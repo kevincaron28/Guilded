@@ -43,10 +43,15 @@ export interface RaidPostProps {
   links?: ReactNode;
   /** My answer buttons, the share button and the reminder offer. */
   children?: ReactNode;
+  /** The next raid at the top of Guild > Raids (page review 1, 22 Dec 2026): the answer sits right under the tiles and team bar,
+   * above the folded roster, so raid night is one tap. */
+  answerFirst?: boolean;
+  /** Small links under the answer (Raid prep, I'm away, My record on the next raid). */
+  footer?: ReactNode;
 }
 
 export function RaidPost(props: RaidPostProps) {
-  const { lang, raidId, title, at, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children } = props;
+  const { lang, raidId, title, at, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children, answerFirst = false, footer } = props;
   const [open, setOpen] = useState(startOpen);
   const [roster, setRoster] = useState<OfficerRoster | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,6 +113,7 @@ export function RaidPost(props: RaidPostProps) {
         <Text style={styles.info}>👑 <Text style={styles.infoLabel}>{t(lang, "postLeader")}</Text>  {leader ?? t(lang, "postLeaderWanted")}</Text>
       </View> : null}
       <TeamBar model={model} lang={lang} />
+      {answerFirst && children ? <View style={styles.answer}>{children}</View> : null}
       {open ? <>
         {loading && !roster && canLoad ? <Text style={common.muted}>{t(lang, "postLoading")}</Text> : null}
         <View style={narrow ? styles.rows : styles.columns}>
@@ -139,7 +145,8 @@ export function RaidPost(props: RaidPostProps) {
         {loading && open ? <ActivityIndicator color={colors.gold} size="small" /> : null}
         <Text style={common.textButtonLabel}>{t(lang, open ? "postHide" : "postShow")} {open ? "▴" : "▾"}</Text>
       </Pressable>
-      {children ? <View style={styles.answer}>{children}</View> : null}
+      {!answerFirst && children ? <View style={styles.answer}>{children}</View> : null}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   </View>;
 }
@@ -259,5 +266,6 @@ const styles = StyleSheet.create({
   officer: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line },
   legend: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 12 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, marginTop: 6 },
-  answer: { borderTopWidth: 1, borderColor: colors.line, marginTop: 4, paddingTop: 4 }
+  answer: { borderTopWidth: 1, borderColor: colors.line, marginTop: 4, paddingTop: 4 },
+  footer: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, borderTopWidth: 1, borderColor: colors.line, marginTop: 6, paddingTop: 4 }
 });

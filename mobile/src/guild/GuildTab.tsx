@@ -6,7 +6,7 @@ import type { GuildPart } from "../routes";
 import { useBack } from "../useBack";
 import { LastUpdated, RetryCard, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
-import { Characters, Raids, Reserves } from "./GuildParts";
+import { Characters, Raids, Reserves, Standings } from "./GuildParts";
 import { ReminderOffer } from "./ReminderOffer";
 import { CraftScreen } from "./CraftScreen";
 import { FeedScreen } from "./FeedScreen";
@@ -35,9 +35,10 @@ const HALL = require("../../assets/signin-hero.webp");
 const styles = StyleSheet.create({
   banner: { borderRadius: 16, overflow: "hidden", marginTop: 4, borderWidth: 1, borderColor: "#3a3424" },
   bannerImage: { opacity: 0.55 },
-  bannerShade: { backgroundColor: "rgba(11,12,11,0.55)", paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12, minHeight: 132, justifyContent: "flex-end" },
-  bannerTitle: { color: colors.text, fontSize: 30, lineHeight: 34, fontWeight: "800", letterSpacing: -0.6, marginTop: 4, textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 8 },
-  bannerSub: { color: "#d8d2c0", fontSize: 13, marginTop: 2 },
+  bannerShade: { backgroundColor: "rgba(11,12,11,0.6)", paddingHorizontal: 14, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 10 },
+  bannerTitle: { color: colors.text, fontSize: 20, lineHeight: 24, fontWeight: "800", letterSpacing: -0.3, textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 8 },
+  bannerSub: { color: "#d8d2c0", fontSize: 12 },
+  serverButton: { minHeight: 40, minWidth: 44, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: "#3a3424", backgroundColor: "rgba(11,12,11,0.6)", alignItems: "center", justifyContent: "center" },
   toolHead: { marginTop: 8 },
   toolTitle: { color: colors.text, fontSize: 22, fontWeight: "800", marginTop: 2 }
 });
@@ -66,6 +67,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   useEffect(() => { if (focus) { setSection(focus.part); setFocusRaid(focus.raidId ?? null); } }, [focus]);
   const pick = (next: Section, viaTools = false) => { setSection(next); setFromTools(viaTools); if (next !== "raids") setFocusRaid(null); };
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
+  // The other servers and Add a server, behind the small button on the banner (page review 1: they had a row of their own).
+  const [showServers, setShowServers] = useState(false);
   const inTools = TOOL_PARTS.includes(section) || (fromTools && RAID_PAGES.includes(section));
   const backTarget: Section = inTools ? "tools" : "raids";
   // Android Back from an opened tool returns to the Tools grid, from any other part to Raids, before it leaves the tab.
@@ -111,22 +114,28 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const standings = snapshot?.standings ?? null;
   return <Screen onRefresh={guild.refresh}>
     {preview ? <Text style={common.banner}>{t(lang, "sampleBanner")}</Text> : null}
-    {/* The guild hall banner (12 Dec 2026 polish: the plain title read "too basic"). */}
+    {/* The guild hall banner (12 Dec 2026 polish: the plain title read "too basic"). Page review 1 (22 Dec 2026, Kevin: "build all 6"):
+        a slim strip, so the next raid shows higher; the server switch sits on it. */}
     <ImageBackground source={HALL} style={styles.banner} imageStyle={styles.bannerImage} resizeMode="cover" accessibilityRole="header">
       <View style={styles.bannerShade}>
-        <Text style={common.kicker}>⚜️ {t(lang, "guildKicker")}</Text>
-        <Text style={styles.bannerTitle} numberOfLines={1}>{guild.guildName || "Guild"}</Text>
-        <Text style={styles.bannerSub} numberOfLines={1}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ") || " "}</Text>
-        {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bannerTitle} numberOfLines={1}>{guild.guildName || "Guild"}</Text>
+          <Text style={styles.bannerSub} numberOfLines={1}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ") || " "}</Text>
+          {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
+        </View>
+        {!preview && session ? <Pressable onPress={() => setShowServers(!showServers)} accessibilityRole="button" accessibilityState={{ expanded: showServers }}
+          accessibilityLabel={t(lang, "servers")} hitSlop={6} style={styles.serverButton}>
+          <Text style={common.textButtonLabel}>⇄</Text>
+        </Pressable> : null}
       </View>
     </ImageBackground>
     {/* Two guild servers (guilds.ts): switch to another one signed in on this phone, or add one. */}
-    {!preview && session ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
-      {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => void guild.switchGuild(other.guildDiscordId)} disabled={guild.loading}
+    {!preview && session && showServers ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
+      {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => { setShowServers(false); void guild.switchGuild(other.guildDiscordId); }} disabled={guild.loading}
         accessibilityRole="button" accessibilityLabel={t(lang, "switchServer", { name: guildLabel(other) })} style={common.textButton}>
         <Text style={common.textButtonLabel}>⇄ {guildLabel(other)}</Text>
       </Pressable>)}
-      <Pressable onPress={() => void guild.addGuild()} accessibilityRole="button" style={common.textButton}>
+      <Pressable onPress={() => { setShowServers(false); void guild.addGuild(); }} accessibilityRole="button" style={common.textButton}>
         <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
       </Pressable>
     </View> : null}
@@ -144,6 +153,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
         <LootTonight lang={lang} session={preview ? null : session} />
         <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
+        <Standings lang={lang} hub={hub} manage={manage} standings={standings} />
         <Text style={common.label}>{t(lang, "yourCharacters").toUpperCase()}</Text>
         <Characters lang={lang} hub={hub} />
       </>}
@@ -167,11 +177,15 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
-      : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}<SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={(next) => pick(next)} />
-      <TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
-      <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
-      {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
-      <Raids shareGuild={session?.guildDiscordId ?? ""} lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
+      : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}
+      <Raids belowNext={<>
+          <TodayCard lang={lang} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
+          <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
+          {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
+        </>}
+        shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
+          <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>
+        </Pressable>)} shareGuild={session?.guildDiscordId ?? ""} lang={lang} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal ? { rosterSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid, onLate: guild.markLate, onLead: guild.markLead } : {})} /></>) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}

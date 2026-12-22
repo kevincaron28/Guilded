@@ -284,6 +284,8 @@ local function newRun(instance)
     name = instance.name,
     difficultyId = instance.difficultyId,
     difficultyName = instance.difficultyName,
+    challengeMode = compat.challengeActive(),
+    activeChallenge = compat.challengeInfo(),
     detectedAt = stamp,
     encounters = {},
     players = {},
@@ -393,7 +395,7 @@ local function finish(state, reason)
   -- final boss is KNOWN (journal id or Compat) and the last successful kill is clearly not it (Wailing Caverns,
   -- 12 November: last kill Verdan, final boss Mutanus, group disbanded): that run is just unfinished. A last kill
   -- that IS the final boss but went unmatched (name variant, id mismatch) is exactly what the trace is for.
-  if state == "ABANDONED" and ns.logDiagnostic then
+  if state == "ABANDONED" and ns.logDiagnostic and not run.challengeMode then
     local last
     for _, encounter in ipairs(run.encounters or {}) do if encounter.success and not encounter.kind then last = encounter end end
     if last then
@@ -506,11 +508,18 @@ serialize = function(run)
     "v=" .. PROTOCOL_VERSION, "av=" .. clean(run.addonVersion), "st=" .. run.state,
     "gb=" .. clean(run.gameBuild or ""), "tr=" .. clean(run.startTrigger or ""),
     "api=" .. tostring(run.interface or ""), "ed=" .. clean(run.gameEdition or ""),
+    "cm=" .. (run.challengeMode and "1" or "0"),
     "i=" .. tostring(run.instanceId or 0), "n=" .. clean(run.name), "d=" .. tostring(run.difficultyId or 0),
     "s=" .. tostring(run.startedAt or 0), "e=" .. tostring(run.endedAt or 0),
     "cb=" .. clean(run.completedBy or run.endReason or ""), "r=" .. clean(run.recorder),
     "enc=" .. table.concat(encounters, ","), "p=" .. table.concat(players, ",")
   }, ";")
+  if run.challenge then
+    local c = run.challenge
+    summary = summary .. ";ch=" .. table.concat({ c.mapId, c.level, c.durationMs, c.timeLimitSec,
+      c.onTime and "1" or "0", c.practiceRun and "1" or "0", c.eligibleForScore and "1" or "0",
+      table.concat(c.affixIds or {}, ",") }, ":")
+  end
   -- Optional fields keep older peers compatible and respect the 20-chunk limit.
   local specs, timeline = {}, {}
   for name, player in pairs(run.players) do
@@ -590,11 +599,25 @@ local function deserialize(id, text)
     id = id, protocolVersion = PROTOCOL_VERSION, addonVersion = fields.av, state = fields.st,
     gameBuild = fields.gb ~= "" and fields.gb or nil, startTrigger = fields.tr ~= "" and fields.tr or nil,
     interface = tonumber(fields.api), gameEdition = fields.ed ~= "" and fields.ed or nil,
+    challengeMode = (fields.cm == "1" and fields.ed == "retail") or nil,
     instanceId = tonumber(fields.i), name = fields.n, difficultyId = tonumber(fields.d),
     startedAt = tonumber(fields.s) ~= 0 and tonumber(fields.s) or nil,
     endedAt = tonumber(fields.e) ~= 0 and tonumber(fields.e) or nil,
     recorder = fields.r, encounters = {}, players = {}, reporters = {}
   }
+  if fields.ch and run.gameEdition == "retail" then
+    local map, level, duration, limit, onTime, practice, eligible, affixes = string.match(fields.ch,
+      "^(%d+):(%d+):(%d+):(%d+):([01]):([01]):([01]):([%d,]*)$")
+    if map then
+      run.challenge = { mapId = tonumber(map), level = tonumber(level), durationMs = tonumber(duration),
+        timeLimitSec = tonumber(limit), onTime = onTime == "1", practiceRun = practice == "1",
+        eligibleForScore = eligible == "1", affixIds = {} }
+      for value in string.gmatch(affixes, "%d+") do
+        if #run.challenge.affixIds >= 10 then run.challenge = nil; break end
+        table.insert(run.challenge.affixIds, tonumber(value))
+      end
+    end
+  end
   if fields.st == "COMPLETED" then run.completedBy = fields.cb else run.endReason = fields.cb end
   if run.startedAt and run.endedAt then run.durationSec = run.endedAt - run.startedAt end
   for encounterId in string.gmatch(fields.enc or "", "[^,]+") do
@@ -685,7 +708,7 @@ dungeon.deserialize = deserialize
 -- of this run (storePeerRun adds it with viaPeer). Nothing else is invented; the end time becomes the kill.
 local RECOVERY_VERSION = 1
 local function recoverOne(run)
-  if not (run.state == "ABANDONED" and run.startedAt and run.endedAt and run.gameEdition == ns.util.gameEdition()) then return false end
+  if not (run.state == "ABANDONED" and not run.challengeMode and run.startedAt and run.endedAt and run.gameEdition == ns.util.gameEdition()) then return false end
   local final
   for _, encounter in ipairs(run.encounters or {}) do
     if encounter.success and not encounter.kind and (encounter.source == "native" or encounter.viaPeer) and tonumber(encounter.id)
@@ -1207,6 +1230,31 @@ local function onEvent(_, event, ...)
     if pending then pending.meterState = nil end
     flush()
     dungeon.flushAckNotices()
+  elseif event == "CHALLENGE_MODE_START" then
+    if ns.util.gameEdition() ~= "retail" then return end -- Mythic+ keystones are Retail only
+    local instance = compat.instance()
+    if not instance or instance.type ~= "party" then return end
+    -- Inserting a new key starts a fresh attempt in the same instance.
+    if d.current and d.current.state == "ACTIVE" then finish("ABANDONED", "challenge restarted") end
+    d.current = nil
+    d.completedInstanceId = nil
+    evaluate()
+    if d.current then
+      d.current.challengeMode = true
+      d.current.activeChallenge = compat.challengeInfo()
+      activate(nil, "challenge start")
+    end
+  elseif event == "CHALLENGE_MODE_RESET" then
+    if ns.util.gameEdition() ~= "retail" then return end
+    if d.current and d.current.challengeMode then finish("ABANDONED", "challenge reset") end
+  elseif event == "CHALLENGE_MODE_COMPLETED" then
+    if ns.util.gameEdition() ~= "retail" then return end
+    local run, instance = d.current, compat.instance()
+    if run and run.challengeMode and run.state == "ACTIVE" and instance
+      and instance.type == "party" and instance.id == run.instanceId then
+      run.challenge = compat.challengeCompletion(run.activeChallenge)
+      finish("COMPLETED", "challenge objectives")
+    end
   elseif event == "ENCOUNTER_START" then
     local encounterId, name = ...
     local run, instance = d.current, compat.instance()
@@ -1227,7 +1275,7 @@ local function onEvent(_, event, ...)
     if run.state == "STARTING" then activate(nil, "encounter end") end
     if not tonumber(encounterId) then return end
     recordEncounter(run, tonumber(encounterId), (not ns.isSecret(name)) and name or nil, success == 1)
-    if success == 1 and ((run.finalEncounterId and tonumber(encounterId) == run.finalEncounterId)
+    if success == 1 and not run.challengeMode and not compat.challengeActive() and ((run.finalEncounterId and tonumber(encounterId) == run.finalEncounterId)
       or compat.isDungeonFinalBoss(run.instanceId, encounterId, name, run.difficultyId)) then
       finish("COMPLETED", "final boss")
     end
@@ -1241,7 +1289,7 @@ local function onEvent(_, event, ...)
     if not instance or instance.type ~= "party" or instance.id ~= run.instanceId then return end
     if not tonumber(encounterId) then return end
     recordEncounter(run, tonumber(encounterId), name, true)
-    if ((run.finalEncounterId and tonumber(encounterId) == run.finalEncounterId)
+    if not run.challengeMode and not compat.challengeActive() and ((run.finalEncounterId and tonumber(encounterId) == run.finalEncounterId)
       or compat.isDungeonFinalBoss(run.instanceId, encounterId, name, run.difficultyId)) then
       finish("COMPLETED", "final boss")
     end
@@ -2316,6 +2364,9 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD
 end
 compat.registerEvent(frame, "BOSS_KILL", true)
 compat.registerEvent(frame, "ENCOUNTER_START", true)
+compat.registerEvent(frame, "CHALLENGE_MODE_START", true)
+compat.registerEvent(frame, "CHALLENGE_MODE_RESET", true)
+compat.registerEvent(frame, "CHALLENGE_MODE_COMPLETED", true)
 -- (9.5.12) Timed like Guilded's main handler (Core.lua): a slow event is kept quietly in /guilded diag with its name (and the kind
 -- of dungeon message), and an error says which event it came from, so a "script ran too long" names its cause next time.
 local SLOW_HANDLER_MS = 50

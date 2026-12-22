@@ -391,6 +391,24 @@ export function rankCharacters(runs: LeaderRun[], filters: PlayerFilters, limit 
 }
 
 /** One row per dungeon: its runs, and its record from the runs `record` accepts (every run when not given; a boss-skip run is counted, never the record). */
+/** How many rows of each phone board to send (page review 18): 10 to 50, 10 when absent or unreadable. */
+export function boardLimit(raw: string | null | undefined): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) ? Math.min(50, Math.max(10, n)) : 10;
+}
+
+/** The phone's per-dungeon boards (page review 18): each dungeon's five fastest record runs and who ran them. */
+export function dungeonBoards(runs: LeaderRun[], rules: BracketedRules, lang: "en" | "fr", perDungeon = 5) {
+  const record = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || rateRun(run, rules).score) && recordRun(run, rules));
+  return dungeonSummaries(record).map((d) => ({
+    instanceId: d.instanceId, name: localDungeonName(d, lang), runs: d.runs, bestSec: d.bestSec,
+    fastest: record.filter((run) => run.instanceId === d.instanceId).sort((a, b) => a.durationSec - b.durationSec || a.endedAt.getTime() - b.endedAt.getTime()).slice(0, perDungeon)
+      .map((run) => ({ runId: run.runId, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
+        // A hidden profile is already its anonymous placeholder name here, as on the site's run lists.
+        players: (run.players as LeaderPlayer[]).map((p) => ({ name: p.displayName || p.character, className: p.className ?? null })) }))
+  })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function dungeonSummaries(runs: LeaderRun[], record: (run: LeaderRun) => boolean = () => true): DungeonSummary[] {
   const map = new Map<number, DungeonSummary>();
   for (const run of runs) {
@@ -2334,13 +2352,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
       return { brackets, runs };
     })() : undefined;
+    // Page review 18 (phone): ?limit=10-50 lists more of each board (10 when absent), and ?dungeons=1 adds each dungeon's
+    // fastest record runs (five each, visible players only). Older phones send neither and get the same answer as before.
+    const limit = boardLimit(ctx.request.query.get("limit"));
+    const dungeonPart = ctx.request.query.get("dungeons") === "1" ? dungeonBoards(all, rules, ctx.lang) : undefined;
     const body = JSON.stringify({
       ...(playerPart ? { player: playerPart } : {}),
+      ...(dungeonPart ? { dungeons: dungeonPart } : {}),
       season: periodName(ctx, period), seasonId: period.id, seasons: periods.map((p) => ({ id: p.id, label: periodName(ctx, p) })),
       brackets: rules.brackets.map((b) => ({
         key: b.key, name: bracketName(ctx, b.key),
-        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
-        guilds: ranks.filter((r) => r.bracket === b.key).slice(0, 10).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
+        characters: scores.filter((row) => row.bracket === b.key).slice(0, limit).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
+        guilds: ranks.filter((r) => r.bracket === b.key).slice(0, limit).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
       }))
     });
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };

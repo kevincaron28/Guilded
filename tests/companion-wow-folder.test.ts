@@ -3,43 +3,64 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { folderEdition, isOtherEditionFolder } from "../companion/wow-folder.mjs";
+import { differentEditionFolders, folderEdition, isOtherEditionFolder } from "../companion/wow-folder.mjs";
 import { checkInstalledAddon } from "../companion/addon-install.mjs";
 import { checkSavedFile } from "../companion/live-folder.mjs";
-import { wowSearchMessage } from "../companion/wow-search.mjs";
 
 const { detectOtherEditionSavedVariables, rankSavedVariables } = createRequire(import.meta.url)("../companion-app/detect-wow.cjs");
 
-// The companion supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md, stage 3).
+// The companion reads every WoW version's game folder (docs/plans/OTHER_WOW_VERSIONS.md, S1b), and keeps to the
+// version of the file it watches.
 describe("game folders", () => {
-  it("names Forever folders; the closed beta client is Forever", () => {
+  it("names each game folder's WoW version; the closed beta client is Forever", () => {
     expect(folderEdition("_forever_")).toBe("forever");
     expect(folderEdition("_classic_beta_")).toBe("forever");
-    for (const other of ["_classic_era_", "_anniversary_", "_retail_"]) expect(folderEdition(other)).toBe("other");
-    expect(folderEdition("World of Warcraft")).toBeNull();
+    expect(folderEdition("_classic_era_")).toBe("classic-era");
+    expect(folderEdition("_anniversary_")).toBe("classic-tbc");
+    expect(folderEdition("_retail_")).toBe("retail");
+    // "_classic_" is ambiguous (Mists Classic and the live Forever client may both use it), so it is never judged.
+    for (const unnamed of ["_classic_", "World of Warcraft", ""]) expect(folderEdition(unnamed)).toBeNull();
   });
 
-  it("skips other WoW versions' folders but never an unnamed or ambiguous folder", () => {
-    for (const other of ["_retail_", "_classic_era_", "_anniversary_"]) expect(isOtherEditionFolder(other)).toBe(true);
-    // "_classic_" is ambiguous (the live Forever client may use it), so it is never skipped.
-    for (const kept of ["_forever_", "_classic_beta_", "_classic_", "World of Warcraft", ""]) expect(isOtherEditionFolder(kept)).toBe(false);
+  it("skips no WoW version Guilded syncs", () => {
+    for (const kept of ["_retail_", "_classic_era_", "_anniversary_", "_forever_", "_classic_beta_", "_classic_", "World of Warcraft", ""]) expect(isOtherEditionFolder(kept)).toBe(false);
+  });
+
+  it("tells two versions' folders apart, and a folder that names none matches any", () => {
+    expect(differentEditionFolders("_forever_", "_retail_")).toBe(true);
+    expect(differentEditionFolders("_classic_era_", "_anniversary_")).toBe(true);
+    expect(differentEditionFolders("_forever_", "_classic_beta_")).toBe(false);
+    expect(differentEditionFolders("_classic_", "_retail_")).toBe(false);
   });
 });
 
 describe("companion", () => {
   const entry = (game: string, exists = true) => ({ path: `C:\\WoW\\${game}\\WTF\\Guilded.lua`, exists, game, modifiedMs: 1 });
 
-  it("counts other WoW versions' saved files separately instead of offering them", () => {
+  it("offers every version's saved file, WoW Forever's first", () => {
     expect(typeof detectOtherEditionSavedVariables).toBe("function");
-    const ranked = rankSavedVariables([entry("_retail_"), entry("_forever_")]);
-    expect(ranked.filter((item: { game: string }) => !isOtherEditionFolder(item.game)).map((item: { game: string }) => item.game)).toEqual(["_forever_"]);
-    expect(rankSavedVariables([entry("_retail_")]).filter((item: { game: string }) => !isOtherEditionFolder(item.game))).toEqual([]);
-    expect(wowSearchMessage({ otherEdition: 1 }).text[0]).toMatch(/WoW Forever only/);
+    expect(rankSavedVariables([entry("_retail_"), entry("_forever_")]).map((item: { game: string }) => item.game)).toEqual(["_forever_", "_retail_"]);
+    expect(rankSavedVariables([entry("_classic_era_")]).map((item: { game: string }) => item.game)).toEqual(["_classic_era_"]);
   });
 
-  it("says plainly that an install of another WoW version is left alone, not an error", async () => {
-    expect(await checkInstalledAddon("C:\\Games\\WoW\\_retail_\\WTF\\Account\\A\\SavedVariables\\Guilded.lua")).toMatchObject({ status: "other-edition" });
+  it("checks the addon installed in each version's folder against that version", async () => {
+    expect(await checkInstalledAddon("C:\\Games\\WoW\\_retail_\\WTF\\Account\\A\\SavedVariables\\Guilded.lua")).toMatchObject({ status: "not-installed", expected: "retail" });
+    expect(await checkInstalledAddon("C:\\Games\\WoW\\_classic_era_\\WTF\\Account\\A\\SavedVariables\\Guilded.lua")).toMatchObject({ status: "not-installed", expected: "classic-era" });
     expect((await checkInstalledAddon("C:\\Games\\WoW\\_forever_\\WTF\\Account\\A\\SavedVariables\\Guilded.lua")).status).toBe("not-installed");
+    expect((await checkInstalledAddon("C:\\Games\\WoW\\_classic_\\WTF\\Account\\A\\SavedVariables\\Guilded.lua")).status).toBe("unchecked");
+  });
+
+  it("accepts the TOC of that version's zip and refuses another version's", async () => {
+    const root = mkdtempSync(join(tmpdir(), "guilded-toc-"));
+    try {
+      const addon = join(root, "_classic_era_", "Interface", "AddOns", "Guilded");
+      mkdirSync(addon, { recursive: true });
+      const watched = join(root, "_classic_era_", "WTF", "Account", "A", "SavedVariables", "Guilded.lua");
+      writeFileSync(join(addon, "Guilded.toc"), "## Interface: 11509\n## X-Guilded-Edition: classic-era\n## Version: 10.3.0\n");
+      expect(await checkInstalledAddon(watched)).toMatchObject({ status: "ok", expected: "classic-era" });
+      writeFileSync(join(addon, "Guilded.toc"), "## Interface: 16002\n## X-Guilded-Edition: forever\n## Version: 10.3.0\n");
+      expect(await checkInstalledAddon(watched)).toMatchObject({ status: "wrong-edition", expected: "classic-era", installed: ["forever"] });
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
   describe("live-folder candidates", () => {

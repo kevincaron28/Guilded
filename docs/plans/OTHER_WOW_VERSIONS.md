@@ -49,10 +49,32 @@ stored rows are still in the database (stage 7 was declined).
    changes one, `--editions` picks some). They ship with the next version after 10.1.2, on the owner's yes; the dry run
    (`node scripts/release/curseforge.mjs`) checks that each game version name exists on CurseForge first. The
    companion still installs and updates the Forever zip only.
-6. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
-   (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft
-   PR #1805; after it, the companion watches `_classic_era_` folders and each feature that still reads `"forever"`
-   (about 190 places in `src/`) reads the in-game guild's edition.
+6. **Discord sync for the other versions** (owner, 22 December 2026: "Finish Discord sync", after "In game only for now"
+   earlier that day), in stages:
+   - **S1a, bot intake** (this stage): `SYNCED_EDITIONS` in `companion/game-edition.mjs` holds all five versions. Guild
+     snapshots and character imports accept any of them (`assertSyncedEdition`), but only into an in-game guild of the
+     same version (`assertSnapshotEdition`, `importCharacter`), so WoW Forever and Classic Era data never mix. `/setup
+     guild add` takes `edition` (WoW Forever by default). A Discord server already holds several in-game guilds (`Guild`
+     rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
+     WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
+   - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
+     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
+     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
+     (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
+     belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
+     another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
+     the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
+     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
+     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
+     Discord.
+   - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`. Each feature that should work for
+     another version's guild reads the in-game guild's edition instead: roster and characters first, then standings,
+     raids, dungeons (each version's rules and catalog), boards and cards. Forever-only features (full names, the realm
+     hotfix, Battle.net) stay as they are.
+   - **S3:** website and phone app pages for another version's guild.
 
 ## Not yet seen in a real client
 

@@ -23,7 +23,7 @@ import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-o
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
-import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
+import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
 import { withEdition } from "./services/edition-context.js";
 import { addonName } from "./services/addon-name.js";
 import { characterKey, realmKey } from "../companion/character-identity.mjs";
@@ -305,7 +305,7 @@ async function signInServers(client: Client | undefined, discordUserId: string) 
     // Cache when the gateway already has this member. The chosen server is
     // checked again with a fresh fetch before a credential is issued.
     const member = discordGuild ? await discordGuild.members.fetch({ user: discordUserId }).catch(() => null) : null;
-    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${guild.gameEdition}` });
+    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${EDITION_LABELS[guild.gameEdition as keyof typeof EDITION_LABELS] ?? guild.gameEdition}` });
   }
   return found;
 }

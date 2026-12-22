@@ -491,7 +491,9 @@ export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: b
   // Loot (review 9): an item on my wishlist dropped for a guildmate.
   wishlistDrops: boolean;
   // Bank (review 11): an officer approved, gave or refused my bank request.
-  bankUpdates: boolean }
+  bankUpdates: boolean;
+  // Polls (review 13): a new guild poll was posted.
+  newPolls: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -599,7 +601,7 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
       groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
-      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false, bankUpdates: row?.bankUpdates !== false,
+      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false, bankUpdates: row?.bankUpdates !== false, newPolls: row?.newPolls !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }

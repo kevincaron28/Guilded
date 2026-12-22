@@ -22,7 +22,9 @@ const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
   // Loot (review 9): an item on my wishlist dropped for a guildmate.
   { key: "wishlistDrops", label: "pushWishlistDrop" },
   // Bank (review 11): an officer handled my bank request.
-  { key: "bankUpdates", label: "pushBank" }
+  { key: "bankUpdates", label: "pushBank" },
+  // Polls (review 13): a new guild poll was posted.
+  { key: "newPolls", label: "pushPoll" }
 ];
 
 export function AlertsTab({ guild, onSignIn, header = null }: { guild: GuildState; onSignIn: () => void; header?: ReactNode }) {

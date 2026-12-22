@@ -1,6 +1,16 @@
 # Changelog
 
-## 10.1.1 — prepared 20 December 2026
+## 10.1.2 — prepared 22 December 2026
+
+Two addon fixes from the 22 December fresh-install test on Kevin's PC, and the bot changes merged since 10.1.1. Guilded Dungeons and Guilded Duels are unchanged (their version follows the shared number); the companion is unchanged. Migrations 20270512120000_core_apply_minimums, 20270512130000_core_member_spec and 20270513100000_dungeon_finder_live (each adds columns or a table with defaults; check the live commit first, a PC session may have applied some). Release notes: docs/V10_1_2_RELEASE_NOTES.md. Checks: docs/V10_1_2_RELEASE_ACCEPTANCE.md.
+
+Addon (Guilded): in Guilded > Guild, with the Dungeon board sub-tab open, Role grades and Duels work again; the locked dungeons pane covered their line and took the clicks (#1798). A brand-new install no longer reports the whole guild as new members on its first login ("497 new guild member(s) seen"); the first session prints no digest (#1798).
+
+Bot: a core roster takes the spec written on the application when the addon has not reported one (#1784); the core card's Officer menu runs the whole core (roster, raid dates, size and roles, one-off raid, apply minimums), a Signups control for officers and raid leaders, DPS split into Melee and Ranged (#1789); generated cards post as plain full-width pictures (#1790); the roster follows each player's main, a Discord name that fits a character only asks "Is this your character?", and a named claim on someone else's character goes to the officer log (#1794); live dungeon finder stage 1 for the phone app and Discord (#1797); npm audit fixes (#1791).
+
+Store: no new companion build is needed for 10.1.2 (the companion is unchanged); 10.1.1.0 can still be submitted.
+
+## 10.1.1 — 21 December 2026 (prepared 20 December)
 
 Fixes from the 17 December alliance raid test, the companion side of GoldCandle's other accounts and the bot fixes merged since 10.1.0. No addon change for Guilded, Guilded Dungeons or Guilded Duels (their version follows the shared number) and migrations 20270508120000_core_members_only, 20270509120000_invite_in_guild, 20270510120000_release_cleanup and 20270511120000_dungeon_post_cleanup (each adds columns with defaults; #1779 and #1780 are already live, so their two are applied). Release notes: docs/V10_1_1_RELEASE_NOTES.md. Checks: docs/V10_1_1_RELEASE_ACCEPTANCE.md.
 

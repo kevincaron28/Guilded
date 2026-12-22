@@ -144,6 +144,13 @@ function ns.playerName()
   if usable(last) then return first .. " " .. last end
   return first
 end
+-- (0.6.2) The name as the mail box takes it. WoW names a Forever character's folder with a dash for the space
+-- (WTF\Account\<account>\<realm>\Lebowski-Holyroller) and the Guilded companion passes those folder names on, but
+-- the To box wants "Lebowski Holyroller". Every dash becomes a space (Forever names hold no dash and no realm).
+function ns.mailName(name)
+  if type(name) ~= "string" then return name end
+  return (name:gsub("%-", " "):gsub("%s+", " "):match("^%s*(.-)%s*$"))
+end
 -- A blank Forever realm may be resolved from a previously verified mapping for this GUID.
 local function playerGUID()
   local guid = UnitGUID and UnitGUID("player")

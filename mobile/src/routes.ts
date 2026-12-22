@@ -1,9 +1,9 @@
 import { APP_LINK_ORIGINS } from "./links";
 import { characterFromLink } from "./v1/quick/names";
 
-export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting";
+export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting" | "bank";
 export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string; character?: string }
-const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting"];
+const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting", "bank"];
 
 /** App links carry destinations, never credentials or untrusted external URLs. */
 export function mobileRoute(url: string): MobileRoute | null {
@@ -50,12 +50,14 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (row.type === "craft") return { section: "crafting", guildDiscordId: row.guildDiscordId };
   // Loot (review 9): an item on my wishlist dropped opens Guild > Loot, where tonight's loot is listed.
   if (row.type === "drop") return { section: "reserves", guildDiscordId: row.guildDiscordId };
+  // Bank (review 11): an officer handled my bank request opens Guild > Bank, where My requests shows it.
+  if (row.type === "bank") return { section: "bank", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
 export type TabName = "guild" | "stats" | "play" | "news" | "me";
-export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting";
+export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting" | "bank";
 /**
  * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
@@ -71,6 +73,7 @@ export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPar
     case "news": return { tab: "guild", part: "news" };
     case "groups": return { tab: "guild", part: "groups" };
     case "crafting": return { tab: "guild", part: "crafting" };
+    case "bank": return { tab: "guild", part: "bank" };
     default: return { tab: "guild", part: "roster" };
   }
 }

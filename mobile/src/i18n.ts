@@ -209,6 +209,7 @@ const copy = {
   pushGroupFull: { en: "A group I posted is full", fr: "Un groupe que j'ai publié est complet" },
   pushGroupMatches: { en: "A new group fits my saved filter (Groups > Filters)", fr: "Un nouveau groupe correspond à mon filtre (Groupes > Filtres)" },
   pushWishlistDrop: { en: "An item on my wishlist drops for a guildmate", fr: "Un objet de ma liste de souhaits tombe pour un coéquipier" },
+  pushBank: { en: "An officer handles my bank request", fr: "Un officier traite ma demande à la banque" },
   pushCraft: { en: "Someone takes or finishes my crafting request", fr: "Quelqu'un prend ou termine ma demande d'artisanat" },
   pushKindsNote: { en: "Push must be on for these.", fr: "Le push doit être activé pour ceux-ci." },
   nudgeLocal: { en: "Starts in 24 hours. You haven't answered yet.", fr: "Commence dans 24 heures. Tu n'as pas encore répondu." },

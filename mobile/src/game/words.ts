@@ -30,6 +30,8 @@ const G = {
   signOut: { en: "Sign out", fr: "Me déconnecter" },
   language: { en: "Language", fr: "Langue" },
   privacy: { en: "Privacy", fr: "Confidentialité" },
+  counter: { en: "Anonymous play counts", fr: "Statistiques anonymes" },
+  counterSub: { en: "Counts like \"a first fight was won\" help make the game better. No name, no account, nothing about you.", fr: "Des comptes comme « un premier combat gagné » aident à améliorer le jeu. Aucun nom, aucun compte, rien sur toi." },
   endless: { en: "Endless Horde", fr: "Horde sans fin" },
   endlessSub: { en: "Survive as long as you can", fr: "Survis le plus longtemps possible" },
   endlessAbout: { en: "No boss, no end: a horde that grows every minute and brings in the next zones' monsters. Your campaign hero, gear and Hall come with you.", fr: "Pas de boss, pas de fin : une horde qui grossit chaque minute et amène les monstres des zones suivantes. Ton héros de campagne, son équipement et le Hall viennent avec toi." },

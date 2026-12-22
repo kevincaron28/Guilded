@@ -3,6 +3,13 @@ import type { Lang } from "../i18n";
 
 const W = {
   title: { en: "Co-op dungeons", fr: "Donjons en coop" },
+  alliesTitle: { en: "Play with AI allies", fr: "Jouer avec des alliés IA" },
+  alliesSub: { en: "No friends online? Take AI allies: they fill the roles your party lacks, at your hero's level and gear.", fr: "Pas d'amis en ligne ? Prends des alliés IA : ils prennent les rôles qui manquent, au niveau et avec l'équipement de ton héros." },
+  alliesRow: { en: "Level {level} · {n} AI allies", fr: "Niveau {level} · {n} alliés IA" },
+  alliesGo: { en: "Go", fr: "Go" },
+  alliesNone: { en: "Level your hero in the campaign to open a dungeon.", fr: "Monte ton héros dans la campagne pour ouvrir un donjon." },
+  alliesDone: { en: "Back", fr: "Retour" },
+  allyName: { en: "{cls} (AI)", fr: "{cls} (IA)" },
   sub: { en: "Two to five heroes, one dungeon. Bring your campaign hero: your level, gear and talents come with you.", fr: "De deux à cinq héros, un donjon. Amène ton héros de campagne : ton niveau, ton équipement et tes talents viennent avec toi." },
   noHero: { en: "Start a hero in the Campaign first: co-op uses your campaign heroes.", fr: "Commence un héros dans la Campagne d'abord : la coop utilise tes héros de campagne." },
   yourHero: { en: "Your hero", fr: "Ton héros" },

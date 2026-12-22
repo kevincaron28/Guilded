@@ -1,6 +1,6 @@
 {
-  "version": "10.1.2",
+  "version": "10.2.0",
   "channel": "release",
-  "notes": "docs/V10_1_2_RELEASE_NOTES.md",
-  "acceptance": "docs/V10_1_2_RELEASE_ACCEPTANCE.md"
+  "notes": "docs/V10_2_0_RELEASE_NOTES.md",
+  "acceptance": "docs/V10_2_0_RELEASE_ACCEPTANCE.md"
 }

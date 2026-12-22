@@ -43,6 +43,8 @@ describe("where a destination lands", () => {
     expect(routeTarget({ section: "groups" })).toEqual({ tab: "guild", part: "groups" });
     expect(routeTarget({ section: "crafting" })).toEqual({ tab: "guild", part: "crafting" });
     expect(notificationRoute({ type: "craft", guildDiscordId: "123456", requestId: "r1", event: "done" })).toEqual({ section: "crafting", guildDiscordId: "123456" });
+    expect(notificationRoute({ type: "drop", guildDiscordId: "123456" })).toEqual({ section: "reserves", guildDiscordId: "123456" });
+    expect(routeTarget({ section: "reserves" })).toEqual({ tab: "guild", part: "roster" });
   });
   it("sends Android Back to the home tab, and leaves the app from there", async () => {
     const { backTarget } = await import("./routes");

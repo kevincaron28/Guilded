@@ -18,7 +18,9 @@ const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
   // Live dungeon finder stage 1 (1.3.0): the group finder pushes, under the raid and help-call switches.
   { key: "groupJoins", label: "pushGroupJoins" }, { key: "groupAccepted", label: "pushGroupAccepted" }, { key: "groupFull", label: "pushGroupFull" }, { key: "groupMatches", label: "pushGroupMatches" },
   // Crafting (review 5): my request was taken or finished.
-  { key: "craftUpdates", label: "pushCraft" }
+  { key: "craftUpdates", label: "pushCraft" },
+  // Loot (review 9): an item on my wishlist dropped for a guildmate.
+  { key: "wishlistDrops", label: "pushWishlistDrop" }
 ];
 
 export function AlertsTab({ guild, onSignIn, header = null }: { guild: GuildState; onSignIn: () => void; header?: ReactNode }) {

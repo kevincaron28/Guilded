@@ -487,7 +487,9 @@ export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: b
   // Live dungeon finder stage 1 (1.3.0): someone joined my group, a spot opened for me, my group is full, a new group fits my saved filter.
   groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean;
   // Crafting (review 5): someone took or finished my crafting request.
-  craftUpdates: boolean }
+  craftUpdates: boolean;
+  // Loot (review 9): an item on my wishlist dropped for a guildmate.
+  wishlistDrops: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -595,7 +597,7 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
       groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
-      craftUpdates: row?.craftUpdates !== false,
+      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }

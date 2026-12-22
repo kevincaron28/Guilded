@@ -48,6 +48,8 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (row.type === "group") return { section: "groups", guildDiscordId: row.guildDiscordId };
   // Crafting (review 5): someone took or finished my crafting request opens Guild > Crafting.
   if (row.type === "craft") return { section: "crafting", guildDiscordId: row.guildDiscordId };
+  // Loot (review 9): an item on my wishlist dropped opens Guild > Loot, where tonight's loot is listed.
+  if (row.type === "drop") return { section: "reserves", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }

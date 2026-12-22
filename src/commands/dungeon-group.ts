@@ -14,7 +14,8 @@ import { DUNGEON_GUIDE_CREATE_ID, DUNGEON_GUIDE_KIND_ID, LFG_ROLE_NAMES } from "
 import { PVP_OPEN_PER_LEADER } from "../services/pvp-group.js";
 import { pvpPostPayload } from "../services/pvp-group-post.js";
 import { activityFromId, activityLabel, FINDER_ACTIVITIES, finderChannelFor, finderIsMerged, isPvpKind, offeredActivities, type FinderActivity } from "../services/group-finder.js";
-import { alertRecipients, dungeonLevelsFromTitle, parseLevelRange, rolesFromTitle, type AlertGroup } from "../services/group-alerts.js";
+import { finderScores, type FinderScores } from "../services/finder-scores.js";
+import { alertRecipients, dungeonLevelsFromTitle, dungeonNameFromTitle, parseLevelRange, rolesFromTitle, type AlertGroup } from "../services/group-alerts.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { asLang, tx, type Lang } from "../i18n.js";
@@ -204,8 +205,17 @@ async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
   const signups = await service.members(groupId);
   const kind = asGroupKind(group.kind);
   const info = GROUP_KINDS[kind];
+  // Finder stage 1: each player's timing rating and role grade beside the name (Guilded's own uploads; nothing when not scored yet).
+  const scores: FinderScores | null = kind === "DUNGEON" ? await finderScores(prisma, group.guildId).catch(() => null) : null;
+  const dungeon = group.dungeonName ?? dungeonNameFromTitle(group.title);
+  const scoreNames = await signupCharacterNames(signups);
+  const scored = (s: (typeof signups)[number]) => {
+    const score = scores?.of(scoreNames.get(s.id) ?? s.member.displayName, s.role, dungeon);
+    const parts = [score?.rating !== null && score?.rating !== undefined ? `⏱${score.rating}` : null, score?.grade !== null && score?.grade !== undefined ? `★${score.grade}` : null].filter(Boolean);
+    return parts.length ? `${s.member.displayName} (${parts.join(" ")})` : s.member.displayName;
+  };
   const line = (role: RaidRole) => {
-    const names = signups.filter((s) => s.role === role && s.status === "SIGNED_UP").map((s) => s.member.displayName);
+    const names = signups.filter((s) => s.role === role && s.status === "SIGNED_UP").map(scored);
     return `${names.length}${info.roles ? `/${GROUP_CAPS[role]}` : ""}${names.length ? ` — ${names.join(", ")}` : ""}`;
   };
   const waiting = signups.filter((s) => s.status === "WAITLISTED").map((s) => `${s.member.displayName} (${ROLE_LABEL[s.role]})`);
@@ -226,9 +236,32 @@ async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
     const min = group.minLevel ?? 1, max = group.maxLevel ?? 80;
     embed.addFields({ name: T("Levels"), value: min === max ? String(min) : max >= 80 ? `${min}+` : `${min}-${max}`, inline: true });
   }
+  const wants = [group.minRating ? T("Rating {rating}+", { rating: group.minRating }) : null, group.minGrade ? T("Role grade {grade}+", { grade: group.minGrade }) : null, group.voiceOptional ? T("Voice optional") : null].filter(Boolean);
+  if (wants.length) embed.addFields({ name: T("Leader asks"), value: wants.join(" · "), inline: true });
+  if (scores && signups.length) embed.addFields({ name: "\u200b", value: T("⏱ timing rating · ★ role grade (Guilded scores)") });
   if (waiting.length) embed.addFields({ name: T("Waitlist"), value: waiting.join(", ").slice(0, 1000) });
   if (group.voiceChannelId) embed.addFields({ name: T("Voice"), value: T("<#{id}> (private to the group; deleted when empty)", { id: group.voiceChannelId }) });
   return embed;
+}
+
+/** The character each signup joined with (phone signups), else the member's main: the name the scores are read under. */
+async function signupCharacterNames(signups: { id: string; memberId: string; characterId?: string | null }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!signups.length) return out;
+  try {
+    const ids = signups.map(row => row.characterId).filter((id): id is string => !!id);
+    const [chosen, mains] = await Promise.all([
+      ids.length ? prisma.character.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, displayName: true } }) : [],
+      prisma.character.findMany({ where: { memberId: { in: signups.map(row => row.memberId) }, isMain: true }, select: { memberId: true, name: true, displayName: true } })
+    ]);
+    const byId = new Map(chosen.map(row => [row.id, row.displayName || row.name]));
+    const byMember = new Map(mains.map(row => [row.memberId, row.displayName || row.name]));
+    for (const row of signups) {
+      const name = (row.characterId ? byId.get(row.characterId) : undefined) ?? byMember.get(row.memberId);
+      if (name) out.set(row.id, name);
+    }
+  } catch { /* names only; the post still draws */ }
+  return out;
 }
 
 function buttons(groupId: string, status: string, lang: Lang) {

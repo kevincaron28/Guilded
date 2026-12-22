@@ -67,7 +67,7 @@ export function useGuild(defaultOrigin: string) {
   // The raid whose "I'm in" brought up the reminder offer (it stays there to say how it went).
   const [reminderOffer, setReminderOffer] = useState<string | null>(null);
   const reminderOffered = useRef(true);
-  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
+  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [pushNeedsSettings, setPushNeedsSettings] = useState(false);
@@ -144,7 +144,8 @@ export function useGuild(defaultOrigin: string) {
     void client.deviceState(current.guildDiscordId).then(async (state) => {
       if (!stillCurrent()) return;
       setRemoteOn(state.enabled);
-      setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges });
+      setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges,
+        groupJoins: state.groupJoins, groupAccepted: state.groupAccepted, groupFull: state.groupFull, groupMatches: state.groupMatches });
       // Push was turned on before calls for help had their own channel: register again, without any prompt.
       if (!state.needsHelpChannel) return;
       const token = await pushToken(true);

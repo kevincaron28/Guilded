@@ -21,3 +21,10 @@ export function duelForm(p: Pick<DuelPlayer, "winRate" | "streak" | "wins" | "lo
     : p.streak < -1 ? (lang === "fr" ? `${-p.streak} défaites de suite` : `${-p.streak} losses in a row`) : null;
   return streak ? `${rate} · ${streak}` : rate;
 }
+
+/** "Aelira beat Borin · +12 / −12" for the latest duels list; an unrated duel shows no rating change, a fled one says so. */
+export function duelLine(d: { winner: string; loser: string; winnerChange: number; loserChange: number; rated: boolean; fled: boolean }, lang: "en" | "fr"): string {
+  const beat = d.fled ? (lang === "fr" ? `${d.loser} a fui devant ${d.winner}` : `${d.loser} fled from ${d.winner}`) : (lang === "fr" ? `${d.winner} a battu ${d.loser}` : `${d.winner} beat ${d.loser}`);
+  const sign = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
+  return d.rated ? `${beat} · ${sign(d.winnerChange)} / ${sign(d.loserChange)}` : beat;
+}

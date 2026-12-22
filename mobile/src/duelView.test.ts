@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duelClasses, duelForm, filterDuels } from "./duelView";
+import { duelClasses, duelForm, duelLine, filterDuels } from "./duelView";
 import type { DuelPlayer } from "./publicApi";
 
 const p = (name: string, className: string | null, ranked: boolean, guild: string | null = null): DuelPlayer =>
@@ -19,5 +19,13 @@ describe("Duels board view (page review 19)", () => {
     expect(duelForm({ winRate: 0.4, streak: -2, wins: 2, losses: 3 }, "fr")).toBe("40% · 2 défaites de suite");
     expect(duelForm({ winRate: 0.5, streak: 1, wins: 1, losses: 1 }, "en")).toBe("50%");
     expect(duelForm({ winRate: 0, streak: 0, wins: 0, losses: 0 }, "en")).toBeNull();
+  });
+});
+
+describe("latest duels (page review 19)", () => {
+  it("says who beat whom and the rating change", () => {
+    expect(duelLine({ winner: "Aelira", loser: "Borin", winnerChange: 12, loserChange: -11, rated: true, fled: false }, "en")).toBe("Aelira beat Borin · +12 / −11");
+    expect(duelLine({ winner: "Aelira", loser: "Borin", winnerChange: 0, loserChange: 0, rated: false, fled: false }, "fr")).toBe("Aelira a battu Borin");
+    expect(duelLine({ winner: "Aelira", loser: "Borin", winnerChange: 5, loserChange: -5, rated: true, fled: true }, "en")).toBe("Borin fled from Aelira · +5 / −5");
   });
 });

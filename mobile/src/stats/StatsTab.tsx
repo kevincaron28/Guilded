@@ -15,7 +15,7 @@ import { PlayersSearch } from "./PlayersSearch";
 import { WeekCard } from "../WeekCard";
 import { useFavourites } from "../useFavourites";
 import { isFollowed, isMyGuild } from "../boardView";
-import { duelClasses, duelForm, filterDuels } from "../duelView";
+import { duelClasses, duelForm, duelLine, filterDuels } from "../duelView";
 import { useCachedResource } from "../useCachedResource";
 
 // Stats tab: the weekly summary card, then Dungeons (the public leaderboards, by season) or Duels (the public duel ladder).
@@ -37,6 +37,7 @@ const words = {
   duelSearch: { en: "Search a name or a guild", fr: "Cherche un nom ou une guilde" }, allClasses: { en: "All classes", fr: "Toutes les classes" },
   rankedOnly: { en: "Ranked only", fr: "Classés seulement" }, duelNoMatch: { en: "No one on the ladder matches.", fr: "Personne sur le classement ne correspond." },
   followed: { en: "followed", fr: "suivi" }, myGuild: { en: "your guild", fr: "ta guilde" },
+  latestDuels: { en: "Latest duels", fr: "Derniers duels" },
   placement: { en: "In placement", fr: "En classement initial" },
   findPlayer: { en: "Find a player", fr: "Trouver un joueur" }
 } as const;
@@ -88,7 +89,16 @@ function DuelsBoard({ origin, lang, myGuild }: { origin: string; lang: Lang; myG
     {!feed.data && feed.failed ? <RetryCard lang={lang} message={w("duelFailed", lang)} onRetry={feed.retry} />
       : !feed.data ? <ActivityIndicator color={colors.gold} />
       : !duels ? <EmptyState art="duel" message={w("duelClosed", lang)} />
-      : <Card style={styles.boardCard}>
+      : <>
+      {/* Page review 19: the latest duels of the season, who beat whom and the rating change (the server already sends them). */}
+      {duels.recent.length ? <Card style={styles.boardCard}>
+        <Text style={styles.label}>{w("latestDuels", lang).toUpperCase()}</Text>
+        {duels.recent.map((d, i) => <View key={`${d.at}-${i}`} style={styles.duelRecent}>
+          <Text style={styles.duelRecentText}>{duelLine(d, lang)}</Text>
+          {d.at ? <Text style={styles.duelRecentWhen}>{new Date(d.at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text> : null}
+        </View>)}
+      </Card> : null}
+      <Card style={styles.boardCard}>
         <Text style={styles.label}>{`${duels.duels} ${w("duelsCounted", lang)}`.toUpperCase()}</Text>
         {duels.players.length === 0 ? <EmptyState art="duel" message={w("duelNone", lang)} /> : (() => {
           const classes = duelClasses(duels.players);
@@ -112,7 +122,8 @@ function DuelsBoard({ origin, lang, myGuild }: { origin: string; lang: Lang; myG
             })}
           </>;
         })()}
-      </Card>}
+      </Card>
+      </>}
   </ScrollView>;
 }
 
@@ -143,6 +154,7 @@ const styles = StyleSheet.create({
   duelChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   duelChip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }, duelChipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   duelChipText: { color: colors.muted, fontSize: 12 }, duelChipTextOn: { color: colors.ink, fontWeight: "700" },
+  duelRecent: { paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line }, duelRecentText: { color: colors.text, fontSize: 14 }, duelRecentWhen: { color: colors.muted, fontSize: 12, marginTop: 2 },
   duelMine: { backgroundColor: "rgba(212,175,55,0.12)", borderRadius: 8, borderLeftWidth: 3, borderLeftColor: colors.gold },
   fill: { flex: 1 },
   pickerBar: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 4 },

@@ -5283,6 +5283,9 @@ model GuildAnnouncement {
   discordChannelId String?
   createdAt DateTime @default(now())
   deletedAt DateTime?
+  // Phone page review 12 (22 Dec 2026): one announcement an officer keeps at the top, and when its text was last changed.
+  pinnedAt DateTime?
+  editedAt DateTime?
   @@index([guildId, createdAt])
 }
 

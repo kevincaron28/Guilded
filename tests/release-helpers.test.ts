@@ -34,16 +34,20 @@ describe("scripts/release", () => {
     const out = mkdtempSync(join(tmpdir(), "release-out-"));
     try {
       const files = releaseFiles("1.2.3", root);
+      const editions = ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"];
       expect(files.map((file) => file.name)).toEqual(["Guilded-v1.2.3.zip", "GuildedDungeons-v1.2.3.zip", "GuildedDuels-v1.2.3.zip",
-        "Guilded-v1.2.3-forever.zip", "GuildedDungeons-v1.2.3-forever.zip", "GuildedDuels-v1.2.3-forever.zip",
+        ...editions.flatMap((edition) => [`Guilded-v1.2.3-${edition}.zip`, `GuildedDungeons-v1.2.3-${edition}.zip`, `GuildedDuels-v1.2.3-${edition}.zip`]),
         "Guilded.Companion.Setup.1.2.3.exe", "Guilded.Companion.Setup.exe"]);
-      expect(gather(files, out)).toHaveLength(5);
-      const fake = files.map((file) => ({ ...file, from: join(root, file.name) }));
-      for (const file of fake.slice(0, 5)) writeFileSync(file.from, file.name);
+      const required = files.filter((file) => !file.optional);
+      expect(required).toHaveLength(13);
+      expect(gather(files, out)).toHaveLength(13);
+      const fake = required.map((file) => ({ ...file, from: join(root, file.name) }));
+      for (const file of fake) writeFileSync(file.from, file.name);
       expect(gather(fake, out)).toEqual([]);
       const sums = readFileSync(join(out, "SHA256SUMS"), "utf8").trim().split("\n");
-      expect(sums).toHaveLength(5);
-      expect(sums[0]).toMatch(/^[0-9a-f]{64} {2}Guilded-v1\.2\.3-forever\.zip$/);
+      expect(sums).toHaveLength(13);
+      expect(sums.some((line) => /^[0-9a-f]{64} {2}Guilded-v1\.2\.3-retail\.zip$/.test(line))).toBe(true);
+      expect(sums.some((line) => /^[0-9a-f]{64} {2}Guilded-v1\.2\.3-forever\.zip$/.test(line))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(out, { recursive: true, force: true });
@@ -84,6 +88,7 @@ describe("scripts/release", () => {
     expect(uploadCommand({ dir: "x" })).toContain("--dry-run");
     expect(uploadCommand({ dir: "x", apply: true })).not.toContain("--dry-run");
     expect(uploadCommand({ dir: "x", type: "beta", gameVersion: "1.60.1" })).toEqual(expect.arrayContaining(["--type", "beta", "--game-version", "1.60.1"]));
+    expect(uploadCommand({ dir: "x", editions: "forever,retail" })).toEqual(expect.arrayContaining(["--editions", "forever,retail"]));
     expect(() => uploadCommand({ type: "final" })).toThrow("--type");
   });
 

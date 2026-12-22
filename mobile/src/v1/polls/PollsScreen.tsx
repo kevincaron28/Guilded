@@ -55,7 +55,7 @@ const SAMPLE = (lang: Lang): Poll[] => lang === "fr" ? [
   { id: "sample-2", question: "Guild event idea", options: ["Duel night", "Dungeon marathon"], maxChoices: 1, closed: true, closesAt: null, createdAt: new Date().toISOString(), counts: [4, 11], total: 15, mine: [1] }
 ];
 
-export function PollsScreen({ lang, session, officer = false }: { lang: Lang; session: Session | null; officer?: boolean }) {
+export function PollsScreen({ lang, session, officer = false, startCreating = false }: { lang: Lang; session: Session | null; officer?: boolean; startCreating?: boolean }) {
   const feed = useCachedResource<Poll[]>(session ? guildCacheKey(session.guildDiscordId, "polls") : `sample.polls.${lang}`, async () => {
     if (!session) return SAMPLE(lang);
     try {
@@ -70,7 +70,8 @@ export function PollsScreen({ lang, session, officer = false }: { lang: Lang; se
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  // Page review 7: the officer shortcut "New poll" on the Tools grid opens the form straight away.
+  const [creating, setCreating] = useState(startCreating);
   const sending = useRef(false);
   const data = feed.data;
 

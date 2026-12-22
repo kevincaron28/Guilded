@@ -25,9 +25,28 @@ describe("edition release archives",()=>{
     expect(packageEdition("Guilded","forever",16002).interface).toBe("16002");
     expect(()=>packageEdition("Guilded","forever",[16001,20506])).toThrow();
   });
-  it("packages no other WoW edition",()=>{
+  // One case per WoW version: packaging three addons (Lua parse and zip) takes a few seconds on CI.
+  it.each([["classic-era","11509"],["classic-tbc","20506"],["classic-mists","50504"],["retail","120107, 120200"]])("packages %s with only its own interfaces (%s)",(edition,api)=>{
+    for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
+      const built=packageEdition(addon,edition);
+      expect(built.interface).toBe(api);
+      expect(built.filename).toBe(`${addon}-v${built.version}-${edition}.zip`);
+      const files=unzipSync(built.packed), decode=(path:string)=>new TextDecoder().decode(files[path]);
+      const toc=decode(`${addon}/${addon}.toc`);
+      expect(toc).toContain(`## Interface: ${api}\n`);
+      expect(toc).toContain(`## X-Guilded-Edition: ${edition}`);
+      expect(toc).not.toContain("WoW Forever");
+      // The companion syncs WoW Forever only, so the notes promise no ladders or leaderboards elsewhere.
+      expect(toc).not.toContain("leaderboards");
+      expect(toc).not.toContain("duel ladders");
+      expect(decode(`${addon}/EDITION.txt`)).toContain("works in game only");
+      if(addon==="Guilded"&&edition==="retail") expect(toc).toContain("for Retail");
+    }
+  },30000);
+  it("refuses an interface of another WoW version",()=>{
     expect(()=>packageEdition("Guilded","retail",16001)).toThrow();
-    expect(()=>packageEdition("Guilded","classic-era",11509)).toThrow();
+    expect(()=>packageEdition("Guilded","classic-era",20506)).toThrow();
     expect(()=>packageEdition("Guilded","forever",11509)).toThrow();
+    expect(()=>packageEdition("Guilded","classic-wrath",30403)).toThrow();
   });
 });

@@ -27,8 +27,10 @@ import { ApplicationsScreen } from "../v1/applications/ApplicationsScreen";
 import { RaidPrepScreen } from "../v1/prep/RaidPrepScreen";
 import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
-import { ToolsHub, toolIcon, type ToolId } from "./ToolsHub";
+import { TOOL_IDS, ToolsHub, toolDesc, toolIcon, type ToolId } from "./ToolsHub";
 import { raidWhen } from "../today";
+import { addRecentTool, DEFAULT_BAR_TOOL, markNewsSeen, parseBarTool, parseRecentTools, parseToolsSeen, type BarTool } from "../toolsPrefs";
+import { readBarTool, readRecentTools, readToolsSeen, saveBarTool, saveRecentTools, saveToolsSeen } from "../storage";
 import { suggestedRole } from "../answerRole";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a literal require() path for a bundled image
@@ -49,10 +51,11 @@ type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" 
 /** Pages opened from the Raids part (phone 1.0); Back returns to Raids, or to Tools when opened there. */
 type RaidPage = "raidPrep" | "away" | "raidRecord";
 const RAID_PAGES: Section[] = ["raidPrep", "away", "raidRecord"];
-/** The parts that live in the Tools grid (12 Dec 2026: replaces the second row of tabs behind More; Crafting moved to the bar). */
-const TOOL_PARTS: Section[] = ["groups", "map", "roster", "bank", "polls", "news", "activity", "applications"];
-const BAR = ["raids", "crafting", "members", "tools"] as const;
-const BAR_ICON: Record<typeof BAR[number], string> = { raids: "⚔️", crafting: "🔨", members: "👥", tools: "🧰" };
+/** The parts that live in the Tools grid (12 Dec 2026: replaces the second row of tabs behind More; Crafting moved to the bar). Page review 7:
+ * the second tab of the bar is the member's choice (Crafting by default), and that tool leaves the grid. */
+const TOOL_PARTS: Section[] = ["groups", "crafting", "map", "roster", "bank", "polls", "news", "activity", "applications"];
+type BarTab = "raids" | BarTool | "members" | "tools";
+const BAR_ICON: Record<"raids" | "members" | "tools", string> = { raids: "⚔️", members: "👥", tools: "🧰" };
 
 /**
  * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
@@ -67,13 +70,29 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const [focusRaid, setFocusRaid] = useState<string | null>(focus?.raidId ?? null);
   // An app link or a tapped reminder opens a given part (Raids for a raid reminder).
   useEffect(() => { if (focus) { setSection(focus.part); setFocusRaid(focus.raidId ?? null); } }, [focus]);
-  const pick = (next: Section, viaTools = false) => { setSection(next); setFromTools(viaTools); if (next !== "raids") setFocusRaid(null); };
+  // Page review 7: the tool in the top bar, the Recent row of the Tools grid, and a form to open with News or Polls (officer shortcuts).
+  const [barTool, setBarTool] = useState<BarTool>(DEFAULT_BAR_TOOL);
+  const [recent, setRecent] = useState<ToolId[]>([]);
+  const [startForm, setStartForm] = useState<"news" | "polls" | null>(null);
+  useEffect(() => {
+    void readBarTool().then((raw) => setBarTool(parseBarTool(raw)));
+    void readRecentTools().then((raw) => setRecent(parseRecentTools(raw, TOOL_IDS) as ToolId[]));
+  }, []);
+  const chooseBarTool = (tool: BarTool) => { setBarTool(tool); void saveBarTool(tool); };
+  const pick = (next: Section, viaTools = false) => {
+    setSection(next); setFromTools(viaTools); if (next !== "raids") setFocusRaid(null);
+    if (next !== "news" && next !== "polls") setStartForm(null);
+    if (viaTools && (TOOL_IDS as string[]).includes(next)) setRecent((now) => { const list = addRecentTool(now, next) as ToolId[]; void saveRecentTools(JSON.stringify(list)); return list; });
+    // Opening News clears its "new" count on the Tools grid.
+    const guildId = guild.session?.guildDiscordId;
+    if (next === "news" && guildId) void readToolsSeen().then((raw) => saveToolsSeen(JSON.stringify(markNewsSeen(parseToolsSeen(raw), guildId, new Date()))));
+  };
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
   // The other servers and Add a server, behind the small button on the banner (page review 1: they had a row of their own).
   const [showServers, setShowServers] = useState(false);
   // The raid an officer just posted from Officer tools, opened in Upcoming (page review 4).
   const [postedRaid, setPostedRaid] = useState<string | null>(null);
-  const inTools = TOOL_PARTS.includes(section) || (fromTools && RAID_PAGES.includes(section));
+  const inTools = (TOOL_PARTS.includes(section) && section !== barTool) || (fromTools && RAID_PAGES.includes(section));
   const backTarget: Section = inTools ? "tools" : "raids";
   // Android Back from an opened tool returns to the Tools grid, from any other part to Raids, before it leaves the tab.
   useBack(section !== "raids", () => pick(section === "tools" ? "raids" : backTarget));
@@ -143,14 +162,17 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
       </Pressable>
     </View> : null}
-    <SegmentedTabs fill options={BAR.map((value) => ({ value, label: t(lang, value), icon: BAR_ICON[value] }))}
-      value={section === "tools" || inTools ? "tools" : RAID_PAGES.includes(section) ? "raids" : section as typeof BAR[number]} onChange={(next) => pick(next)} />
-    {section === "tools" ? <ToolsHub lang={lang} officer={officerHere} onOpen={(tool) => pick(tool, true)} /> : null}
+    <SegmentedTabs<BarTab> fill options={(["raids", barTool, "members", "tools"] as BarTab[]).map((value) => ({ value, label: t(lang, value),
+      icon: value === "raids" || value === "members" || value === "tools" ? BAR_ICON[value] : toolIcon(value) }))}
+      value={section === "tools" || inTools ? "tools" : RAID_PAGES.includes(section) ? "raids" : section as BarTab} onChange={(next) => pick(next)} />
+    {section === "tools" ? <ToolsHub lang={lang} officer={officerHere} session={preview ? null : session} barTool={barTool} recent={recent} onBarTool={chooseBarTool}
+      onOpen={(tool, form) => { pick(tool, true); if (form && (tool === "news" || tool === "polls")) setStartForm(tool); }} /> : null}
     {inTools ? <View style={styles.toolHead}>
       <Pressable onPress={() => pick("tools")} accessibilityRole="button" style={common.textButton} hitSlop={6}>
         <Text style={common.textButtonLabel}>‹ {t(lang, "backToTools")}</Text>
       </Pressable>
       <Text style={styles.toolTitle} accessibilityRole="header">{toolIcon(section as ToolId)} {t(lang, section as ToolId)}</Text>
+      <Text style={common.muted}>{t(lang, toolDesc(section as ToolId))}</Text>
     </View> : null}
     {guild.loading && !snapshot ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} /> : null}
     {section === "roster" ? <>
@@ -162,12 +184,12 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         <Characters lang={lang} hub={hub} />
       </>}
     </> : null}
-    {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} /> : null}
+    {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} officer={preview || Boolean(hub?.officer)} /> : null}
     {section === "bank" ? <BankScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "groups" ? <GroupsScreen lang={lang} session={preview ? null : session} /> : null}
-    {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={Boolean(hub?.officer)} /> : null}
-    {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={preview || Boolean(hub?.officer)} startCreating={startForm === "polls"} /> : null}
+    {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} startComposing={startForm === "news"} /> : null}
     {section === "applications" ? <ApplicationsScreen lang={lang} session={preview ? null : session} /> : null}
     {RAID_PAGES.includes(section) && !inTools ? <>
       <Pressable onPress={() => pick("raids")} accessibilityRole="button" style={common.textButton}>

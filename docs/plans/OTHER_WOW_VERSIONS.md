@@ -66,7 +66,10 @@ stored rows are still in the database (stage 7 was declined).
      belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
      another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
      the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
-     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion.
+     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
+     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
+     Discord.
    - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`. Each feature that should work for
      another version's guild reads the in-game guild's edition instead: roster and characters first, then standings,
      raids, dungeons (each version's rules and catalog), boards and cards. Forever-only features (full names, the realm

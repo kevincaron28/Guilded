@@ -186,6 +186,7 @@ const apiMethods = new Map([
   // Phone page review 5: open guild orders one of my characters can make, and claiming one.
   ["/api/v1/me/craft-orders", ["GET"]],
   ["/api/v1/me/craft-orders/claim", ["POST"]],
+  ["/api/v1/me/map/coming", ["POST"]],
   // Guilded Collection (phone card game): read, open the daily pack, craft.
   ["/api/v1/companion/cards", ["GET"]],
   ["/api/v1/companion/cards/open", ["POST"]],

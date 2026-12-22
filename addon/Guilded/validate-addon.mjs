@@ -9,9 +9,10 @@ const root = new URL(".", import.meta.url);
 const rootPath = fileURLToPath(root);
 const toc = readFileSync(new URL("Guilded.toc", root), "utf8");
 // Guilded supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): 1.60.1 is 16001, 1.60.2 (PTR, Dec 2026) is 16002;
-// Classic Era 1.15.9 is 11509 and TBC Anniversary 2.5.6 is 20506 (in game only, docs/plans/OTHER_WOW_VERSIONS.md).
+// Classic Era 1.15.9 is 11509, TBC Anniversary 2.5.6 is 20506 and Mists Classic 5.5.4 is 50504 (in game only,
+// docs/plans/OTHER_WOW_VERSIONS.md).
 const interfaceLine = (/^## Interface:\s*(.+)$/m.exec(toc)?.[1] ?? "").trim();
-if (interfaceLine !== "16001, 16002, 11509, 20506") throw new Error(`TOC must list WoW Forever's interfaces 16001, 16002 Classic Era's 11509 and TBC Anniversary's 20506, not "${interfaceLine}"`);
+if (interfaceLine !== "16001, 16002, 11509, 20506, 50504") throw new Error(`TOC must list WoW Forever's interfaces 16001, 16002 Classic Era's 11509, TBC Anniversary's 20506 and Mists Classic's 50504, not "${interfaceLine}"`);
 if (!toc.includes("## SavedVariables:")) {
   throw new Error("TOC is missing SavedVariables metadata");
 }

@@ -4,7 +4,8 @@
 // WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): Forever uses the Classic Era aura ids, provisionally.
 export const BUFF_SOURCES = {
   era: "https://github.com/rgd87/LibClassicDurations/blob/master/classAbilities.lua",
-  tbc: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataTBC.lua"
+  tbc: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataTBC.lua",
+  mists: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataMists.lua"
 };
 // labels: [English, French, German, Spanish]. Extra fields (all optional):
 //   need: "mana"   only players with a mana bar need it (Arcane Intellect, Divine Spirit)
@@ -51,13 +52,23 @@ const classicWorld = [
   optional("dire-maul", ["Dire Maul tributes", "Tributs de Hache-Tripes", "Düsterbruch-Tribute", "Tributos de La Masacre"], [], [22817, 22818, 22820], "world"),
   optional("darkmoon", ["Darkmoon Faire fortune", "Destin de Sombrelune", "Dunkelmond-Schicksal", "Fortuna de la Luna Negra"], [], [23768, 23736, 23737, 23738, 23766, 23767, 23769], "world")
 ];
+// Mists Classic raid buff families (as before 7 November 2026): each covers the whole group.
+const mists = [
+  buff("sta", ["Stamina", "Endurance", "Ausdauer", "Aguante"], ["PRIEST", "WARRIOR"], [21562, 469], "group"),
+  buff("int", ["Arcane Brilliance", "Illumination des arcanes", "Arkane Brillanz", "Luminosidad Arcana"], ["MAGE"], [1459], "group"),
+  buff("stats", ["Primary stats", "Caractéristiques principales", "Primärwerte", "Estadísticas principales"], ["DRUID", "PALADIN", "MONK"], [1126, 20217, 117666], "group"),
+  buff("ap", ["Attack power", "Puissance d'attaque", "Angriffskraft", "Poder de ataque"], ["WARRIOR", "HUNTER", "DEATHKNIGHT"], [6673, 19506, 57330], "group"),
+  buff("might", ["Blessing of Might", "Bénédiction de puissance", "Segen der Macht", "Bendición de poderío"], ["PALADIN"], [19740], "group"),
+  buff("tiger", ["Legacy of the White Tiger", "Héritage du Tigre blanc", "Vermächtnis des Weißen Tigers", "Legado del Tigre Blanco"], ["MONK"], [116781], "group")
+];
 export const BUFF_CATALOGS = {
   forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
   // Classic Era runs in game only (the bot refuses its uploads); its catalog is the one Forever copies.
   "classic-era": { provisional: false, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
   // Shared base/rank ids plus client-resolved spell names recognize later TBC ranks. Unresolved or hidden names
   // remain unknown, never assumed equivalent (as before 7 November 2026).
-  "classic-tbc": { provisional: false, source: BUFF_SOURCES.tbc, buffs: [...classic, ...classicUtility] }
+  "classic-tbc": { provisional: false, source: BUFF_SOURCES.tbc, buffs: [...classic, ...classicUtility] },
+  "classic-mists": { provisional: false, source: BUFF_SOURCES.mists, buffs: mists }
 };
 export function raidBuffCatalog(edition) {
   return Object.hasOwn(BUFF_CATALOGS, edition) ? BUFF_CATALOGS[edition] : null;

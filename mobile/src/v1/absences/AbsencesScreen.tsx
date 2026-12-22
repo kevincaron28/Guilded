@@ -8,7 +8,8 @@ import { clearSession, type Session } from "../../storage";
 import { EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { addDays, dayLabel, isAbsences, parseAbsences, spanDays, stepEnd, stepStart, todayOf, type Absences } from "./absences";
+import { addDays, awayByRaid, raidDay as raidDayOf, dayLabel, isAbsences, parseAbsences, quickRange, raidsIn, spanDays, stepEnd, stepStart, todayOf, type Absences, type QuickRange, type RaidDay } from "./absences";
+import { formatWhen } from "../../i18n";
 
 // Absence planner (phone 1.0): "I'm away from A to B". Every raid of the server on those days shows you as Can't come, unless you
 // answer that raid yourself afterwards. Officers and raid leaders also see who is away. Lives in Guild > Raids ("I'm away...") and Me.
@@ -40,7 +41,13 @@ const words = {
   week: { en: "+7", fr: "+7" },
   weekBack: { en: "-7", fr: "-7" },
   dayPlus: { en: "+1", fr: "+1" },
-  dayMinus: { en: "-1", fr: "-1" }
+  dayMinus: { en: "-1", fr: "-1" },
+  tonight: { en: "Tonight", fr: "Ce soir" }, weekend: { en: "This weekend", fr: "Ce week-end" }, nextWeek: { en: "Next 7 days", fr: "7 prochains jours" },
+  preview: { en: "You'll show as Can't come for {n}: {list}", fr: "Tu seras Absent à {n} : {list}" },
+  previewOne: { en: "1 raid", fr: "1 raid" }, previewMany: { en: "{n} raids", fr: "{n} raids" },
+  previewNone: { en: "No raid is planned in those days yet.", fr: "Aucun raid n'est encore prévu ces jours-là." },
+  awayCount: { en: "{n} away", fr: "{n} absent(s)" },
+  otherDates: { en: "Other dates", fr: "Autres dates" }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -65,7 +72,11 @@ function Stepper({ label, day, lang, onStep }: { label: string; day: string; lan
   </View>;
 }
 
-export function AbsencesScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+/**
+ * raids: the guild's upcoming raids, when the screen knows them (page review 3, 22 Dec 2026): the preview of the raids an absence
+ * covers and the officers' list by raid. Without them both fall back to the plain lists.
+ */
+export function AbsencesScreen({ lang, session, raids }: { lang: Lang; session: Session | null; raids?: readonly RaidDay[] }) {
   const feed = useCachedResource<Absences>(session ? guildCacheKey(session.guildDiscordId, "absences") : "sample.absences", async () => {
     if (!session) return sample();
     try {
@@ -114,6 +125,20 @@ export function AbsencesScreen({ lang, session }: { lang: Lang; session: Session
   const length = spanDays(range.startsOn, range.endsOn);
   const lengthText = length === 1 ? w("day", lang) : w("days", lang).replace("{n}", String(length));
   const rangeText = (a: string, b: string) => a === b ? dayLabel(a, lang) : `${dayLabel(a, lang)} - ${dayLabel(b, lang)}`;
+  // Before saving: the raids these days cover (page review 3). Unknown raids (no list passed in): no line.
+  const covered = raids ? raidsIn(raids, range) : null;
+  const preview = covered === null ? null : covered.length === 0 ? w("previewNone", lang)
+    : w("preview", lang).replace("{n}", covered.length === 1 ? w("previewOne", lang) : w("previewMany", lang).replace("{n}", String(covered.length)))
+      .replace("{list}", covered.map((raid) => `${dayLabel(raidDayOf(raid.at), lang)} ${raid.title}`).join(", "));
+  const quick = (kind: QuickRange, label: Word) => {
+    const next = quickRange(kind, today);
+    const on = next.startsOn === range.startsOn && next.endsOn === range.endsOn;
+    return <Pressable key={kind} onPress={() => setRange(next)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+      style={[common.chip, on && { borderColor: colors.gold, backgroundColor: "#2a2416" }]}>
+      <Text style={[common.chipText, on && { color: colors.gold }]}>{w(label, lang)}</Text>
+    </Pressable>;
+  };
+  const grouped = data.away && raids ? awayByRaid(raids, data.away) : null;
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
     {session ? <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} /> : null}
@@ -130,16 +155,34 @@ export function AbsencesScreen({ lang, session }: { lang: Lang; session: Session
       </Pressable>
     </View>)}
     {adding ? <View style={[common.hero, { gap: 4 }]}>
+      <View style={common.chips}>{quick("tonight", "tonight")}{quick("weekend", "weekend")}{quick("week", "nextWeek")}</View>
       <Stepper label={w("from", lang)} day={range.startsOn} lang={lang} onStep={(n) => setRange((r) => stepStart(r, n, today))} />
       <Stepper label={w("to", lang)} day={range.endsOn} lang={lang} onStep={(n) => setRange((r) => stepEnd(r, n))} />
       <Text style={common.muted}>{lengthText}. {w("max", lang)}</Text>
+      {preview ? <Text style={[common.body, { color: covered?.length ? colors.gold : colors.muted, marginTop: 4 }]} accessibilityLiveRegion="polite">{preview}</Text> : null}
       <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={200} accessibilityLabel={w("note", lang)} />
       <Pressable onPress={() => void save()} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w("save", lang)}</Text></Pressable>
       {problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
     </View> : <Pressable onPress={() => { setAdding(true); setNotice(null); }} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{w("add", lang)}</Text></Pressable>}
     {data.officer ? <>
       <Text style={common.label}>{w("away", lang)}</Text>
-      {!data.away || data.away.length === 0 ? <EmptyState art="guild" boxed message={w("awayNone", lang)} /> : data.away.map((a) => <View key={a.id} style={common.row}>
+      {!data.away || data.away.length === 0 ? <EmptyState art="guild" boxed message={w("awayNone", lang)} /> : grouped ? <>
+        {/* By raid (page review 3): who is missing from each upcoming raid, then the absences no raid falls in. */}
+        {grouped.byRaid.map(({ raid, names }) => <View key={raid.id} style={common.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={common.body}>{formatWhen(raid.at, lang)} · {raid.title}</Text>
+            <Text style={common.muted}>{names.join(", ")}</Text>
+          </View>
+          <Text style={[common.body, { color: colors.gold, fontWeight: "700" }]}>{w("awayCount", lang).replace("{n}", String(names.length))}</Text>
+        </View>)}
+        {grouped.other.length ? <Text style={[common.muted, { marginTop: 10 }]}>{w("otherDates", lang)}</Text> : null}
+        {grouped.other.map((a) => <View key={a.id} style={common.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={common.body}>{a.name}{a.mine ? ` (${w("you", lang)})` : ""}</Text>
+            <Text style={common.muted}>{rangeText(a.startsOn, a.endsOn)}{a.note ? ` · ${a.note}` : ""}</Text>
+          </View>
+        </View>)}
+      </> : data.away.map((a) => <View key={a.id} style={common.row}>
         <View style={{ flex: 1 }}>
           <Text style={common.body}>{a.name}{a.mine ? ` (${w("you", lang)})` : ""}</Text>
           <Text style={common.muted}>{rangeText(a.startsOn, a.endsOn)}{a.note ? ` · ${a.note}` : ""}</Text>

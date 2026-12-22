@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { ApiError, GuildedClient } from "../api";
-import { categoryIcon, categoryLabel, categoryPath, childCategories, clampQuantity, MIN_SEARCH, noteWithTip, parentCategory, parseCrafting, parseQuantity, professionLabel, professionsOf, qualityColor, requestAge, sampleCrafting, seenToday, seenTodayCount, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow, type Crafting } from "../crafting";
+import { addRecent, craftersByToday, parseRecent, categoryIcon, categoryLabel, categoryPath, childCategories, clampQuantity, MIN_SEARCH, noteWithTip, parentCategory, parseCrafting, parseQuantity, professionLabel, professionsOf, qualityColor, requestAge, sampleCrafting, seenToday, seenTodayCount, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow, type Crafting } from "../crafting";
 import { errorText } from "../errors";
 import type { Lang } from "../i18n";
-import { clearSession, type Session } from "../storage";
+import { clearSession, readCraftRecent, saveCraftRecent, type Session } from "../storage";
 import { CraftOrders } from "./CraftOrders";
 import { Card, EmptyState, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
@@ -67,7 +67,10 @@ const words = {
   howOnline: { en: "🟢 A crafter was on today: whisper them in game, meet and trade.", fr: "🟢 Un artisan était là aujourd'hui : chuchote-lui en jeu, rejoins-le et fais l'échange." },
   howMail: { en: "📬 A crafter claims it later and mails you the item.", fr: "📬 Un artisan la prendra plus tard et t'enverra l'objet par courrier." },
   howNobody: { en: "⏳ It waits on Discord for a crafter who knows it.", fr: "⏳ La demande attend sur Discord un artisan qui la connaît." },
-  howMats: { en: "Trade the materials, or mail them once someone claims it.", fr: "Échange les composants, ou envoie-les par courrier quand quelqu'un la prend." }
+  howMats: { en: "Trade the materials, or mail them once someone claims it.", fr: "Échange les composants, ou envoie-les par courrier quand quelqu'un la prend." },
+  recent: { en: "RECENT", fr: "RÉCENT" },
+  moreOptions: { en: "More options ▾", fr: "Plus d'options ▾" },
+  lessOptions: { en: "Fewer options ▴", fr: "Moins d'options ▴" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 /** (12 Dec 2026 polish) One-tap searches for what raiders ask crafters most, so the page is never a bare search box. */
@@ -90,6 +93,10 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
   const [category, setCategory] = useState("");
   const [all, setAll] = useState(false);
   const latest = useRef(0);
+  // Page review 5 (22 Dec 2026, Kevin: "All 6"): my last searches as chips, kept on this phone.
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { let live = true; void readCraftRecent().then((raw) => { if (live) setRecent(parseRecent(raw)); }); return () => { live = false; }; }, []);
+  const remember = (q: string) => setRecent((list) => { const next = addRecent(list, q); void saveCraftRecent(next.join("\n")); return next; });
   // Cancelling takes two taps: the first arms the button for that request.
   const [arming, setArming] = useState<string | null>(null);
   const cancelling = useRef(false);
@@ -155,16 +162,17 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
       <Text style={[common.textButtonLabel, arming === row.id && { color: colors.red }]}>{w(arming === row.id ? "confirmCancel" : "cancelIt", lang)}</Text>
     </Pressable> : null}
   </View>;
-  const requests = !data ? null : <>
-    <Text style={common.label}>{w("mineCount", lang).replace("{n}", String(asked.length))}</Text>
-    {asked.length === 0 ? <Text style={common.muted}>{w("noMine", lang)}</Text> : asked.map(requestRow)}
-    {crafting.length > 0 ? <><Text style={common.label}>{w("craftingFor", lang)}</Text>{crafting.map(requestRow)}</> : null}
-  </>;
+  // My open requests first (page review 5): what I come back to check sits above the search, and only when there is one.
+  const requests = !data || (asked.length === 0 && crafting.length === 0) ? null : <Card>
+    {asked.length > 0 ? <><Text style={[common.label, { marginTop: 0 }]}>{w("mineCount", lang).replace("{n}", String(asked.length))}</Text>{asked.map(requestRow)}</> : null}
+    {crafting.length > 0 ? <><Text style={[common.label, asked.length === 0 && { marginTop: 0 }]}>{w("craftingFor", lang)}</Text>{crafting.map(requestRow)}</> : null}
+  </Card>;
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
+    {requests}
     <View>
       <TextInput value={query} onChangeText={(text) => { setQuery(text); setPicked(null); setDone(null); setProfession(null); }} placeholder={w("search", lang)} placeholderTextColor={colors.muted}
-        accessibilityLabel={w("search", lang)} autoCorrect={false} returnKeyType="search" onSubmitEditing={() => Keyboard.dismiss()} maxLength={60} style={[common.input, { paddingRight: 48 }]} />
+        accessibilityLabel={w("search", lang)} autoCorrect={false} returnKeyType="search" onSubmitEditing={() => { Keyboard.dismiss(); remember(query); }} maxLength={60} style={[common.input, { paddingRight: 48 }]} />
       {query ? <Pressable onPress={() => { setQuery(""); setPicked(null); setProfession(null); }} accessibilityRole="button" accessibilityLabel={w("clear", lang)} hitSlop={8}
         style={{ position: "absolute", right: 0, top: 8, width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>
         <Text style={{ color: colors.muted, fontSize: 20 }}>×</Text>
@@ -192,6 +200,13 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
       </View> : null}
       {category && data && !loading && data.items.length === 0 ? <Text style={common.muted}>{w("emptyCategory", lang)}</Text> : null}
     </> : null}
+    {typed === 0 && recent.length > 0 ? <>
+      <Text style={common.label}>{w("recent", lang)}</Text>
+      <View style={common.chips}>
+        {recent.map((q) => <Pressable key={q} onPress={() => { setQuery(q); setPicked(null); setDone(null); setProfession(null); }} accessibilityRole="button" style={common.chip}>
+          <Text style={common.chipText}>🕘 {q}</Text></Pressable>)}
+      </View>
+    </> : null}
     {typed === 0 && !category ? <>
       {tops.length > 0 ? <Text style={common.label}>{w("popular", lang)}</Text> : <Text style={common.muted}>{w("idle", lang)}</Text>}
       <View style={common.chips}>
@@ -215,8 +230,7 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
     {shown.map((item) => picked?.itemKey === item.itemKey
       ? <AskCard key={item.itemKey} lang={lang} item={item} session={session} onCancel={() => setPicked(null)}
         onSent={() => { setPicked(null); setDone(session ? w("sent", lang) : w("sampleSent", lang)); setReload((n) => n + 1); }} />
-      : <ItemRow key={item.itemKey} item={item} lang={lang} now={now} onPress={() => { Keyboard.dismiss(); setPicked(item); setDone(null); }} />)}
-    {requests}
+      : <ItemRow key={item.itemKey} item={item} lang={lang} now={now} onPress={() => { Keyboard.dismiss(); setPicked(item); setDone(null); if (searching) remember(query); }} />)}
     {typed === 0 ? <CraftOrders lang={lang} session={session} reloadKey={reload} onClaimed={() => setReload((n) => n + 1)} /> : null}
   </>;
 }
@@ -226,7 +240,7 @@ function ItemRow({ item, lang, now, onPress }: { item: CraftableItem; lang: Lang
   const today = seenTodayCount(item, now);
   const colour = qualityColor(item.quality);
   const who = item.known === false ? w("nobodyYet", lang)
-    : today > 0 ? `🟢 ${w("seenToday", lang).replace("{n}", String(today))} · ${item.crafters.join(", ")}` : item.crafters.join(", ");
+    : today > 0 ? `🟢 ${w("seenToday", lang).replace("{n}", String(today))} · ${craftersByToday(item, now).map((c) => c.name).join(", ")}` : item.crafters.join(", ");
   const meta = [professionLabel(item.profession, lang), item.level ? w("level", lang).replace("{n}", String(item.level)) : ""].filter(Boolean).join(" · ");
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.itemName}, ${meta}. ${who}. ${w("ask", lang)}`} style={common.row}>
     <View style={{ flex: 1 }}>
@@ -254,6 +268,8 @@ function AskCard({ lang, item, session, onSent, onCancel }: { lang: Lang; item: 
   const [tip, setTip] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Materials, tip and note behind "More options" (page review 5): a quick request is quantity, crafter, Ask.
+  const [more, setMore] = useState(false);
   const send = async () => {
     if (busy) return;
     if (!session) { onSent(); return; }
@@ -283,14 +299,19 @@ function AskCard({ lang, item, session, onSent, onCancel }: { lang: Lang; item: 
     {item.crafters.length > 0 ? <>
       <Text style={common.muted}>{w("crafters", lang)}</Text>
       <View style={common.chips}>{[chip(w("anyone", lang), crafter === null, () => setCrafter(null)),
-        ...item.crafters.map((name) => chip(`${seenToday(item.crafterSeen?.find((c) => c.name === name)?.seen, Date.now()) ? "🟢 " : ""}${name}`, crafter === name, () => setCrafter(name)))]}</View>
+        ...craftersByToday(item, Date.now()).map((row) => chip(`${row.today ? "🟢 " : ""}${row.name}`, crafter === row.name, () => setCrafter(row.name)))]}</View>
     </> : null}
-    <Text style={common.muted}>{w("materials", lang)}</Text>
-    <View style={common.chips}>{[chip(w("crafterBrings", lang), !mats, () => setMats(false)), chip(w("iBring", lang), mats, () => setMats(true))]}</View>
-    <Text style={common.muted}>{w("tip", lang)}</Text>
-    <View style={common.chips}>{[0, 1, 5, 10, 25].map((gold) => chip(gold ? `${gold}g` : w("noTip", lang), tip === gold, () => setTip(gold)))}</View>
     <Text style={[common.muted, { color: colors.text }]}>{deliveryHint(item, crafter, lang)}{mats ? `\n${w("howMats", lang)}` : ""}</Text>
-    <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} accessibilityLabel={w("note", lang)} maxLength={300} style={common.input} />
+    <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} style={common.textButton}>
+      <Text style={common.textButtonLabel}>{w(more ? "lessOptions" : "moreOptions", lang)}</Text>
+    </Pressable>
+    {more ? <>
+      <Text style={common.muted}>{w("materials", lang)}</Text>
+      <View style={common.chips}>{[chip(w("crafterBrings", lang), !mats, () => setMats(false)), chip(w("iBring", lang), mats, () => setMats(true))]}</View>
+      <Text style={common.muted}>{w("tip", lang)}</Text>
+      <View style={common.chips}>{[0, 1, 5, 10, 25].map((gold) => chip(gold ? `${gold}g` : w("noTip", lang), tip === gold, () => setTip(gold)))}</View>
+      <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} accessibilityLabel={w("note", lang)} maxLength={300} style={common.input} />
+    </> : null}
     {problem ? <Text accessibilityRole="alert" style={common.error}>{problem}</Text> : null}
     <Pressable onPress={() => void send()} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[common.primary, busy && common.disabled]}>
       <Text style={common.primaryText}>{busy ? w("asking", lang) : `${w("ask", lang)}${quantity > 1 ? ` (${quantity})` : ""}`}</Text>

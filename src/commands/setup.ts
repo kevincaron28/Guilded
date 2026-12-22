@@ -545,8 +545,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     const followed = await prisma.streamAccount.count({ where: { discordId: guild.id } }).catch(() => 0);
     const platforms = enabledPlatforms().map((p) => PLATFORM_NAMES[p]).join(", ");
     embed.setTitle(fr ? "Streams — salon facultatif" : "Streams — optional channel").setDescription(fr
-      ? "Les membres ajoutent leur chaîne Twitch, Kick ou YouTube avec le bouton épinglé **Ajouter mon stream** (ou `/community stream add`). Le bot vérifie toutes les 2 minutes et publie ici une fois quand quelqu'un passe en direct, puis marque le direct comme terminé. Un membre qui quitte le serveur est retiré tout seul. Rien n'est publié tant qu'aucun salon n'est choisi."
-      : "Members add their Twitch, Kick or YouTube channel with the pinned **Add my stream** button (or `/community stream add`). The bot checks every 2 minutes and posts here once when someone goes live, then marks the stream as ended. A member who leaves the server is removed automatically. Nothing is posted until a channel is picked.");
+      ? "Les membres ajoutent leur chaîne Twitch, Kick ou YouTube avec le bouton épinglé **Ajouter mon stream** (ou `/community stream add`). Le bot vérifie toutes les 2 minutes et publie ici une fois quand quelqu'un passe en direct, puis retire ce message quand le direct se termine. Un membre qui quitte le serveur est retiré tout seul. Rien n'est publié tant qu'aucun salon n'est choisi."
+      : "Members add their Twitch, Kick or YouTube channel with the pinned **Add my stream** button (or `/community stream add`). The bot checks every 2 minutes and posts here once when someone goes live, then removes that post when the stream ends. A member who leaves the server is removed automatically. Nothing is posted until a channel is picked.");
     embed.addFields(
       { name: fr ? "Salon" : "Channel", value: channelLabel(lang, row?.channelId ?? null), inline: true },
       { name: fr ? "Seulement WoW" : "Only WoW streams", value: row?.wowOnly ? (fr ? "Oui" : "Yes") : (fr ? "Non, tous les jeux" : "No, every game"), inline: true },

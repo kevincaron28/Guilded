@@ -21,7 +21,16 @@ end
 ns.mailStore = store
 
 -- Your own characters on this realm and faction, by name (the mail box takes a name).
-local function plainName(name) return (tostring(name or ""):match("^([^%-]+)") or ""):gsub("%s+$", "") end
+local function plainName(name)
+  name = tostring(name or "")
+  -- (0.6.2) "Lebowski-Holyroller" (the game's folder name, or typed that way) is a Forever first and last name, not
+  -- Name-Realm, when one of your characters has it.
+  if not name:find(" ", 1, true) and name:find("-", 1, true) and ns.myCharacters and ns.mailName then
+    local spaced = ns.mailName(name):lower()
+    for _, c in ipairs(ns.myCharacters()) do if c.name:lower() == spaced then return c.name end end
+  end
+  return ((name:match("^([^%-]+)") or ""):gsub("%s+$", ""))
+end
 function ns.myCharacters()
   local out, realm, faction = {}, ns.realmName(), ns.faction()
   for key, c in pairs(ns.db().chars) do
@@ -361,10 +370,76 @@ function ns.mailAltList()
   return out
 end
 
+-- (0.6.2) The To box: the name without the dash, and the box wide enough to show it whole. The game's box is narrow
+-- and showed the end of a long Forever name ("wski Holyroller"), so alts that share a first name looked alike. It
+-- widens up to the Postage label and, past that, uses a smaller font; it is fitted again when the text changes.
+local toBox = {}
+local function postageLeft(box)
+  local frame = SendMailFrame
+  if frame and frame.GetRegions then
+    for _, r in ipairs({ frame:GetRegions() }) do
+      if r and r.GetObjectType and r:GetObjectType() == "FontString" and r.GetText and POSTAGE_COLON and r:GetText() == POSTAGE_COLON and r.GetLeft then
+        return r:GetLeft()
+      end
+    end
+  end
+  local money = SendMailCostMoneyFrame
+  local left = money and money.GetLeft and money:GetLeft()
+  if type(left) == "number" then return left - 70 end
+  local boxLeft = box.GetLeft and box:GetLeft()
+  if type(boxLeft) == "number" and type(toBox.width) == "number" then return boxLeft + toBox.width + 40 end
+end
+function ns.fitMailToBox()
+  local box = SendMailNameEditBox
+  if not box or not box.GetWidth or not box.SetWidth or not box.GetText then return end
+  local width = box:GetWidth()
+  if type(width) ~= "number" or width <= 0 then return end
+  if not toBox.width then
+    toBox.width = width
+    toBox.font = box.GetFontObject and box:GetFontObject() or nil
+    toBox.fontArgs = box.GetFont and { box:GetFont() } or {}
+  end
+  if not toBox.measure and box.CreateFontString then
+    toBox.measure = box:CreateFontString(nil, "BACKGROUND")
+    if toBox.measure and toBox.measure.SetAlpha then toBox.measure:SetAlpha(0) end
+  end
+  local m = toBox.measure
+  if not m or not m.SetText or not m.GetStringWidth then return end
+  local function need(fontObject)
+    if fontObject and m.SetFontObject then m:SetFontObject(fontObject)
+    elseif toBox.fontArgs[1] and m.SetFont then m:SetFont(unpack(toBox.fontArgs))
+    else return 0 end
+    m:SetText(box:GetText() or "")
+    local w = m:GetStringWidth()
+    return type(w) == "number" and (w + 22) or 0
+  end
+  local left, limit = box.GetLeft and box:GetLeft(), postageLeft(box)
+  local most = (type(left) == "number" and type(limit) == "number") and math.max(toBox.width, limit - 6 - left) or toBox.width
+  local wanted = need(toBox.font)
+  local small = wanted > most and GameFontHighlightSmall
+  if small then wanted = need(small) end
+  if small and box.SetFontObject then box:SetFontObject(small)
+  elseif toBox.font and box.SetFontObject then box:SetFontObject(toBox.font)
+  elseif toBox.fontArgs[1] and box.SetFont then box:SetFont(unpack(toBox.fontArgs)) end
+  box:SetWidth(math.min(most, math.max(toBox.width, wanted)))
+end
+function ns.fillMailToBox(to)
+  local box = SendMailNameEditBox
+  if not box or not box.SetText then return end
+  box:SetText(ns.mailName(to))
+  if not toBox.hooked and box.HookScript then
+    toBox.hooked = true
+    box:HookScript("OnTextChanged", function() ns.fitMailToBox() end)
+  end
+  ns.fitMailToBox()
+  -- The start of the name in view (only when GoldCandle fills it, never while you type).
+  if box.SetCursorPosition then box:SetCursorPosition(0) end
+end
+
 -- Fills the Send Mail page for one character (up to the attachment limit). Returns how many stacks went in.
 function ns.fillMailFor(to)
   if ns.inCombat() or not to then return 0 end
-  if SendMailNameEditBox and SendMailNameEditBox.SetText then SendMailNameEditBox:SetText(to) end
+  ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
   local free = 0
   for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
@@ -387,7 +462,7 @@ function ns.fillMail()
   local plan, order = ns.mailPlan()
   local to = order[1]
   if not to then return nil, 0 end
-  if SendMailNameEditBox and SendMailNameEditBox.SetText then SendMailNameEditBox:SetText(to) end
+  ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
   local free = 0
   for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do

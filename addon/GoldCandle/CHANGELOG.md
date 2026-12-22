@@ -1,3 +1,12 @@
+# GoldCandle next version (not released yet)
+
+Mailbox fixes from the 22 December in-game check:
+
+- The alt list beside Send Mail writes names the way the mail box takes them: "Lebowski Holyroller", not "Lebowski-Holyroller". The dash came from the game's character folders, which the Guilded companion reads for characters GoldCandle has not seen yet. A character already known is no longer listed a second time under its folder name, and a name typed with a dash (`/gc banker Lebowski-Holyroller`) finds the right character instead of only its first name.
+- The To box shows the whole name: GoldCandle widens it up to the Postage label when it fills it, and uses a smaller font only when the name still does not fit. Before, the start was cut off ("wski Holyroller").
+- **Open all** stays on the inbox page; it no longer shows half hidden behind the money boxes on the Send Mail page.
+- The alt list is wider, so a long name, its profession and "ready" fit on one line.
+
 # GoldCandle 0.6.1 beta (19 December 2026)
 
 Craft tab polish from the 18 December in-game check:

@@ -57,9 +57,16 @@ stored rows are still in the database (stage 7 was declined).
      guild add` takes `edition` (WoW Forever by default). A Discord server already holds several in-game guilds (`Guild`
      rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
      WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
-   - **S1b, companion:** watch the other versions' game folders (`companion/wow-folder.mjs`, `live-folder.mjs` and
-     `companion-app/detect-wow.cjs` skip `_classic_era_`, `_anniversary_` and `_retail_` today) and upload them to the
-     in-game guild of the same version that the member picked with `/wow use`. Needs a new companion build.
+   - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
+     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
+     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
+     (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
+     belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
+     another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
+     the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
+     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion.
    - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`. Each feature that should work for
      another version's guild reads the in-game guild's edition instead: roster and characters first, then standings,
      raids, dungeons (each version's rules and catalog), boards and cards. Forever-only features (full names, the realm

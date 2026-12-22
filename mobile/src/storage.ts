@@ -258,6 +258,15 @@ export async function saveWeekTicks(raw: string): Promise<void> {
   try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
 }
 
+// Page review 5 (22 Dec 2026): my last crafting searches, newest first, on this phone only.
+const CRAFT_RECENT = "guilded.mobile.craftrecent";
+export async function readCraftRecent(): Promise<string> {
+  try { return (await readKey(CRAFT_RECENT)) ?? ""; } catch { return ""; }
+}
+export async function saveCraftRecent(raw: string): Promise<void> {
+  try { await writeKey(CRAFT_RECENT, raw); } catch { /* kept for this visit */ }
+}
+
 // The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.
 const WIDGET_KEY = "guilded.widget.nextRaid.v1";
 export async function readWidgetText(): Promise<string | null> {

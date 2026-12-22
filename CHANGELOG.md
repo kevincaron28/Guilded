@@ -26,6 +26,8 @@ GoldCandle 0.6.1 beta ships beside it on CurseForge: Craft tab rows pick before 
 
 Store: 10.1.1.0 once the earlier submission passes certification (the companion changed).
 
+
+Bot and phone app 1.3.0 (22 December 2026): live dungeon finder stage 1 (#1797). The Groups screen updates by itself, shows only groups the chosen character can join (ruleset, faction, Hardcore, level, role), a timing rating and role grade beside each player (also on the Discord post), the leader's minimum score and "voice optional", and four group pushes with their own switches. Bot migration 20270513100000_dungeon_finder_live.
 ## 10.1.0 — 17 December 2026
 
 10.0.3 never shipped on its own: its fixes ship here with the 10.1 features (Hardcore death cards, alliance raids, raid plans as Discord status, GoldCandle prices from the companion, `/guilded` anywhere, the raid night shopping list, streamer mode). Release notes: docs/V10_1_0_RELEASE_NOTES.md. Checks: docs/V10_1_0_RELEASE_ACCEPTANCE.md. Test and ship plan: docs/V10_1_0_TEST_AND_SHIP_PLAN.md.

@@ -24,6 +24,9 @@ import { readAccount, type Account } from "../campaign/account";
 import { Hub } from "./Hub";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
+import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders, type ReminderChoice } from "./cryptNotify";
+import { DEFAULT_REMINDER_HOUR, REMINDER_HOURS, type ReminderHour } from "./cryptReminders";
+import { readCryptDays } from "../play/save";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
@@ -74,6 +77,10 @@ export function GameApp({ origin }: { origin: string }) {
     void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { void syncPlayGames(s, a); if (live) { setSave(s); setAccount(a); } }).catch(() => {});
     return () => { live = false; };
   }, [page]);
+  // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
+  useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
+  // Tapping a crypt reminder opens today's crypt.
+  useEffect(() => onCryptReminderOpened(() => setPage("daily")), []);
   const openCampaign = (how: CampaignStart) => { setStart(how); setPage("campaign"); };
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
@@ -184,6 +191,7 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
         { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
       ]} />
+    <ReminderAsk lang={lang} />
   </Screen>;
 }
 
@@ -209,6 +217,45 @@ function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldVie
           })}
     </Card>
   </Screen>;
+}
+
+/** Asked once, on the hub, after the player's first finished crypt: a reminder when the next crypt is waiting. */
+function ReminderAsk({ lang }: { lang: "en" | "fr" }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([readReminderChoice(), readCryptDays()]).then(([choice, days]) => { if (live) setShow(Platform.OS !== "web" && choice === undefined && days.length > 0); });
+    return () => { live = false; };
+  }, []);
+  if (!show) return null;
+  const answer = (choice: ReminderHour | null) => { setShow(false); void setReminderChoice(choice, lang); };
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={styles.askTitle}>{g(lang, "remindAsk")}</Text>
+    <Text style={common.muted}>{g(lang, "remindAskSub")}</Text>
+    <Pressable onPress={() => answer(DEFAULT_REMINDER_HOUR)} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "remindYes")}</Text></Pressable>
+    <Pressable onPress={() => answer(null)} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "remindNo")}</Text></Pressable>
+  </Card>;
+}
+
+const HOUR_WORD: Record<ReminderHour, "hourNoon" | "hour18" | "hour20"> = { 12: "hourNoon", 18: "hour18", 20: "hour20" };
+
+/** Settings: crypt reminder off or at one of three hours. */
+function ReminderSetting({ lang }: { lang: "en" | "fr" }) {
+  const [choice, setChoice] = useState<ReminderChoice>(undefined);
+  const [denied, setDenied] = useState(false);
+  useEffect(() => { void readReminderChoice().then(setChoice); }, []);
+  if (Platform.OS === "web") return null;
+  const pick = (value: string) => {
+    const next: ReminderHour | null = value === "off" ? null : (Number(value) as ReminderHour);
+    setChoice(next);
+    void setReminderChoice(next, lang).then((on) => setDenied(next !== null && !on));
+  };
+  return <>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "reminders").toUpperCase()}</Text>
+    <SegmentedTabs value={typeof choice === "number" ? String(choice) : "off"} onChange={pick}
+      options={[{ value: "off", label: g(lang, "off") }, ...REMINDER_HOURS.map((h) => ({ value: String(h), label: g(lang, HOUR_WORD[h]) }))]} />
+    <Text style={[common.muted, { marginTop: 6 }]}>{denied ? g(lang, "remindersDenied") : g(lang, "remindersSub")}</Text>
+  </>;
 }
 
 /** The four tracks from Jonathan Shaw's "RPG Orchestral Essentials" (CC-BY 3.0: the credit must name each one). */
@@ -243,6 +290,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     <PlayGamesCard lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
     <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
+    <ReminderSetting lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>
     <Card>
       <Text style={styles.creditHead}>{g(lang, "creditsMusic")}</Text>
@@ -278,5 +326,6 @@ const styles = StyleSheet.create({
   score: { color: colors.text, fontWeight: "800", minWidth: 60, textAlign: "right", fontVariant: ["tabular-nums"] },
   cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 12 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  link: { color: colors.gold, fontWeight: "700" }
+  link: { color: colors.gold, fontWeight: "700" },
+  askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

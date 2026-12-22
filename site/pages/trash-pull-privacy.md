@@ -2,6 +2,7 @@
 <p><strong>Trash Pull: Raid Time Killer</strong> is a free Android game by Kevin Caron, the maker of Guilded. This page says what the game keeps and sends. In short: there is no sign-up form, no email and no analytics; ads only play when you press an optional bonus button. The game makes a small online account for you (a random id, a name and a friend code) so friends, invites, quick match and cloud save work; nothing else about you leaves the phone unless you link a Guilded guild or press "Send error report".</p>
 <h2>On your phone only</h2>
 <p>Practice runs and your best practice score, your campaign (heroes, levels, gear, talents, gold), the class you picked, the sound setting and the language stay on your phone. Uninstalling the game removes them.</p>
+<p>The daily crypt reminder is off until you turn it on (Settings, or the question after your first crypt). It is scheduled by your phone itself: no server sends it and nothing is sent when it shows. Turn it off in Settings or in your phone's notification settings.</p>
 <h2>The world board</h2>
 <p>The home screen and the World board page download today's public board from guildedwow.com: the names, guild names, classes and scores of the best scored runs of the day, from guilds that show their runs in public (hidden Guilded profiles are left out). Reading it sends nothing about you; like any web request, the server sees your IP address, which is not stored with anything else.</p>
 <h2>If you link a Guilded guild</h2>

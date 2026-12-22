@@ -50,8 +50,10 @@ function gameVariant(config) {
       package: GAME.package,
       versionCode: GAME.versionCode,
       googleServicesFile: undefined,
-      permissions: [],
-      blockedPermissions: [...(android.blockedPermissions || []), 'android.permission.POST_NOTIFICATIONS', ...(ads ? [] : ['com.google.android.gms.permission.AD_ID'])],
+      // 1.1 (22 December 2026): the daily crypt reminder is a local notification, off until the player says yes, so the game
+      // asks for POST_NOTIFICATIONS at that moment. Still no push (enableRemoteNotifications stays false above).
+      permissions: ['POST_NOTIFICATIONS'],
+      blockedPermissions: [...(android.blockedPermissions || []), ...(ads ? [] : ['com.google.android.gms.permission.AD_ID'])],
       adaptiveIcon: {
         foregroundImage: './assets/game/adaptive-icon.png',
         backgroundImage: './assets/game/adaptive-background.png',

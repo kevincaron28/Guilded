@@ -402,8 +402,8 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     // Two pictures in one post show side by side at half size, so the second card follows as its own post. Best effort: the
     // first post already went out, and a retry would find it and stop.
     if (pictured && second) {
-      await channel.send({ files: [new AttachmentBuilder(extra.png!, { name: cardFileName(job.id, 2) }).setDescription(cardAltText(extra.definition!))], allowedMentions: { parse: [] }, nonce: `${job.id.slice(-24)}2`, enforceNonce: true })
-        .catch((error: unknown) => console.error("Second card could not be posted", error));
+      try { await channel.send({ files: [new AttachmentBuilder(extra.png!, { name: cardFileName(job.id, 2) }).setDescription(cardAltText(extra.definition!))], allowedMentions: { parse: [] }, nonce: `${job.id.slice(-24)}2`, enforceNonce: true }); }
+      catch (error) { console.error("Second card could not be posted", error); }
     }
   } else if (job.kind === "INVITE_CLEANUP") {
     const { runInviteCleanupJob } = await import("./invite-cleanup.js");

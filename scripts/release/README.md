@@ -10,7 +10,7 @@ for example `D:\Kev\Desktop\qgb-rel9512`), after `npm ci` in the root and in `co
 | Step | Script | Needs |
 |---|---|---|
 | 0. Version bump PR merged, CI green | (by hand: `CHANGELOG.md`, release notes, the version files) | |
-| 1. Addon zips, `-forever` editions, gathered with `SHA256SUMS` | `node scripts/release/build-zips.mjs` | |
+| 1. Addon zips, one per WoW version (`-forever`, `-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail`), gathered with `SHA256SUMS` | `node scripts/release/build-zips.mjs` | |
 | 1b. The companion installer | `npm run dist --prefix companion-app`, `npm run companion:selftest`, then `build-zips.mjs --apply --gather-only` | |
 | 2. GitHub release | (by hand, or `gh release create vX.Y.Z <files> --notes-file docs/VX_Y_Z_RELEASE_NOTES.md`) | your GitHub login |
 | 3. Sign `site/releases.json` after its checksums are updated | `node scripts/release/sign-feed.mjs` | `GUILDED_RELEASE_SIGNING_KEY` |
@@ -48,8 +48,12 @@ size. The dry run prints the exact script it would run on the server. It also pr
 ## 5. `curseforge.mjs`
 
 Wraps `scripts/curseforge-upload.mjs`. Without `--apply` it runs that script's own `--dry-run`, which checks the token,
-the game version (`--game-version`, default 1.60.1) and the zips, and uploads nothing. With `--apply` it uploads
-Guilded, Guilded Dungeons and Guilded Duels and prints the links for `site/releases.json` once CurseForge approves them.
+the CurseForge game version of each WoW version (defaults 1.60.1 for WoW Forever, 1.15.9 Classic Era, 2.5.6 TBC
+Anniversary, 5.5.4 Mists Classic, 12.1.7 Retail; `--game-version` changes Forever's, `--game-version-<edition>` another's)
+and the zips, and uploads nothing. `--editions forever,retail` uploads only those versions. With `--apply` it uploads
+Guilded, Guilded Dungeons and Guilded Duels for each version, each file under its own game version, and prints the
+links for `site/releases.json` once CurseForge approves them. Every zip is checked before the first upload, so a
+missing one stops the run before anything goes up.
 
 GoldCandle has its own project (1856816) and version (its `.toc`), so it is not part of `curseforge.mjs`. After
 `npm run goldcandle:zip`, `node scripts/curseforge-upload.mjs --goldcandle --dry-run` checks the token, the game version,

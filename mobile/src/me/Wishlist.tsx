@@ -5,6 +5,7 @@ import { GuildedClient, type ManageView, type WishCharacter } from "../api";
 import { t, type Lang } from "../i18n";
 import type { Session } from "../storage";
 import { Card, EmptyState, SegmentedTabs, colors, shownName } from "../ui";
+import { firstWishes, mw } from "./meView";
 
 // The wishlist (per character). Moved out of GuildScreen for the redesign (docs/plans/APP_REDESIGN.md):
 // it belongs to Me, next to the badges. Same endpoint (/api/v1/manage) and the same behaviour.
@@ -20,6 +21,8 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
   const [busy, setBusy] = useState(false);
   // UX audit 6 Dec (finding 9): the add form opens on "Add an item" instead of always taking a screen.
   const [adding, setAdding] = useState(false);
+  // page review 26: a long wishlist shows its first five until Show all
+  const [allWishes, setAllWishes] = useState(false);
   const activeId = characterId ?? manage?.characters[0]?.id ?? null;
   const selected = manage?.characters.find((character) => character.id === activeId) ?? null;
 
@@ -72,10 +75,11 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
     {!selected ? <EmptyState art="guild" message={t(lang, "noCharacters")} /> : null}
     {selected ? <View style={styles.chips}><SegmentedTabs options={manage.characters.map((character) => ({ value: character.id, label: shownName(character) }))} value={selected.id} onChange={setCharacterId} /></View> : null}
     {notice ? <Text style={styles.muted}>{notice}</Text> : null}
-    {selected && selected.wishlist.length === 0 ? <EmptyState art="search" message={t(lang, "noWishes")} /> : selected?.wishlist.map((wish) => <View key={wish.itemName} style={styles.row}>
+    {selected && selected.wishlist.length === 0 ? <EmptyState art="search" message={t(lang, "noWishes")} /> : firstWishes(selected?.wishlist ?? [], allWishes).shown.map((wish) => <View key={wish.itemName} style={styles.row}>
       <Text style={[styles.body, { flex: 1 }]}>{wish.priority}. {wish.itemName}</Text>
       <Pressable onPress={() => void remove(wish.itemName)} accessibilityRole="button" accessibilityLabel={`${t(lang, "remove")}: ${wish.itemName}`} style={styles.removeButton}><Text style={styles.textButtonLabel}>{t(lang, "remove")}</Text></Pressable>
     </View>)}
+    {selected && firstWishes(selected.wishlist, allWishes).more > 0 ? <Pressable onPress={() => setAllWishes(true)} accessibilityRole="button" style={styles.addOpen}><Text style={styles.textButtonLabel}>{mw(lang, "showAll", { n: selected.wishlist.length })}</Text></Pressable> : null}
     {selected && !adding ? <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={styles.addOpen}><Text style={styles.textButtonLabel}>+ {t(lang, "addItem")}</Text></Pressable> : null}
     {selected && adding ? <Card style={styles.form}>
       <TextInput value={item} onChangeText={setItem} onSubmitEditing={() => void add()} returnKeyType="done" accessibilityLabel={t(lang, "itemPlaceholder")} placeholder={t(lang, "itemPlaceholder")} placeholderTextColor={colors.muted} style={styles.input} />

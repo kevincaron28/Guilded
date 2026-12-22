@@ -1292,21 +1292,6 @@ local function onEvent(_, event, ...)
       or compat.isDungeonFinalBoss(run.instanceId, encounterId, name, run.difficultyId)) then
       finish("COMPLETED", "final boss")
     end
-  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    -- Never register or read combat logs on Retail or Forever (restricted APIs).
-    local edition = ns.util.gameEdition()
-    if edition ~= "classic-era" and edition ~= "classic-tbc" and edition ~= "classic-mists" then return end
-    local run, instance = d.current, compat.instance()
-    if not run or run.state ~= "ACTIVE" or not instance or instance.type ~= "party"
-      or instance.id ~= run.instanceId or not CombatLogGetCurrentEventInfo then return end
-    local _, subevent, _, _, _, _, _, guid, name = CombatLogGetCurrentEventInfo()
-    if subevent ~= "UNIT_DIED" or type(guid) ~= "string" then return end
-    local npcId = tonumber(string.match(guid, "^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
-    if not npcId or not ns.dungeonRoutes.knownNpc(run.instanceId, run.difficultyId, npcId) then return end
-    recordEncounter(run, npcId, name, true, "npc")
-    if not run.challengeMode and ns.dungeonRoutes.sourceFinal(run.instanceId, run.difficultyId, nil, npcId) then
-      finish("COMPLETED", "final boss")
-    end
   elseif event == "PLAYER_DEAD" then
     local run = d.current
     if run and run.state == "ACTIVE" then
@@ -2376,12 +2361,6 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD
   "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ENCOUNTER_END", "PLAYER_DEAD", "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE" }) do
   compat.registerEvent(frame, event)
 end
-local clientEdition = ns.util.gameEdition()
-if clientEdition == "classic-era" or clientEdition == "classic-tbc" or clientEdition == "classic-mists" then
-  compat.registerEvent(frame, "COMBAT_LOG_EVENT_UNFILTERED", true)
-end
--- Do not probe restricted combat-log events on Retail/Forever: even pcall(RegisterEvent) can
--- raise Blizzard's blocked-action popup during addon loading.
 compat.registerEvent(frame, "BOSS_KILL", true)
 compat.registerEvent(frame, "ENCOUNTER_START", true)
 compat.registerEvent(frame, "CHALLENGE_MODE_START", true)

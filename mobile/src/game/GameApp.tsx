@@ -22,6 +22,8 @@ import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { payStreak } from "./streakRewards";
+import { CALENDAR_EMBERS, calendarToday, claimCalendar } from "./returnCalendar";
+import { dayKey as localDay } from "../campaign/bounties";
 import { Hub } from "./Hub";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
@@ -85,6 +87,13 @@ export function GameApp({ origin }: { origin: string }) {
     return () => { live = false; };
   }, [page]);
   const [streakGift, setStreakGift] = useState<{ days: number; embers: number } | null>(null);
+  // 1.1: the 7-day return calendar, claimed on the hub
+  const claimToday = async () => {
+    const { account: a, embers } = claimCalendar(await readAccount(), localDay(new Date()));
+    if (!embers) return;
+    await writeAccount(a);
+    setAccount(a);
+  };
   // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
   useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
   // Tapping a crypt reminder opens today's crypt.
@@ -156,7 +165,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home onClaim={() => void claimToday()} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -178,7 +187,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -202,6 +211,7 @@ function Home({ gift, dropGift, lang, world, reload, go, friendsSub, save, accou
         { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
       ]} />
+    <ReturnCalendar lang={lang} account={account} onClaim={onClaim} />
     <ReminderAsk lang={lang} />
   </Screen>;
 }
@@ -228,6 +238,28 @@ function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldVie
           })}
     </Card>
   </Screen>;
+}
+
+/** The 7-day return calendar on the hub: seven gems, today's lit, one tap to claim. */
+function ReturnCalendar({ lang, account, onClaim }: { lang: "en" | "fr"; account: Account | null; onClaim: () => void }) {
+  if (!account) return null;
+  const today = calendarToday(account.calendar, localDay(new Date()));
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={styles.askTitle}>{g(lang, "calendarTitle", { n: today.day })}</Text>
+    <View style={styles.calRow}>
+      {CALENDAR_EMBERS.map((embers, i) => {
+        const done = i + 1 < today.day || (i + 1 === today.day && !today.open);
+        const now = i + 1 === today.day && today.open;
+        return <View key={i} style={[styles.calDay, done && styles.calDone, now && styles.calNow]}>
+          <Text style={styles.calNum}>{i + 1}</Text>
+          <Text style={styles.calEmbers}>{embers}</Text>
+        </View>;
+      })}
+    </View>
+    {today.open
+      ? <Pressable onPress={onClaim} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "calendarClaim", { embers: today.embers })}</Text></Pressable>
+      : <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "calendarDone")}</Text>}
+  </Card>;
 }
 
 /** Asked once, on the hub, after the player's first finished crypt: a reminder when the next crypt is waiting. */
@@ -340,5 +372,11 @@ const styles = StyleSheet.create({
   link: { color: colors.gold, fontWeight: "700" },
   gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
   giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
+  calRow: { flexDirection: "row", gap: 6, marginTop: 8 },
+  calDay: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 8, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
+  calDone: { opacity: 0.45 },
+  calNow: { borderColor: colors.gold, backgroundColor: "rgba(255,207,138,0.15)" },
+  calNum: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  calEmbers: { color: "#ffcf8a", fontWeight: "800" },
   askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import { classLabel, formatWhen, t, type Lang } from "../i18n";
@@ -38,10 +39,12 @@ type Numbers = { standing: DungeonStanding | null; duels: DuelRecord | null };
 const isNumbers = (data: unknown): data is Numbers => typeof data === "object" && data !== null && "standing" in data && "duels" in data;
 
 /** `backLabel`: the back button's words when the page is opened from somewhere else than My characters (a public board). */
-export function CharacterPage({ lang, origin, name, className, level, onBack, backLabel, favourite }: {
+export function CharacterPage({ lang, origin, name, className, level, onBack, backLabel, favourite, header = null }: {
   lang: Lang; origin: string; name: string; className: string | null; level: number | null; onBack: () => void; backLabel?: string;
   /** Follow this character (favourites, kept on this phone): the star button under the name. */
   favourite?: { on: boolean; toggle: () => void };
+  /** Drawn under the name, above the numbers (page review 6: their guild rank, last seen and alts from Guild > Members). */
+  header?: ReactNode;
 }) {
   useBack(true, onBack);
   const link = characterShareUrl(name);
@@ -63,6 +66,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
       </Pressable> : null}
     </View>
     <Text style={common.muted}>{[classLabel(className, lang), level ? `${t(lang, "level")} ${level}` : null, data?.standing?.season].filter(Boolean).join(" · ")}</Text>
+    {header}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
     <CharacterSheetCard lang={lang} origin={origin} name={name} />
     {!data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />

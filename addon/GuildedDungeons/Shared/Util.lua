@@ -264,10 +264,14 @@ function util.clientInterface()
   if ok and not isSecret(api) and type(api) == "number" then return api end
 end
 
--- Guilded supports WoW Forever only. Any other client is "unknown": nothing edition-specific runs,
--- and the bot refuses its uploads. Old saved data may still carry other edition names.
+-- WoW Forever, plus Classic Era (and its Hardcore realms, 1.15.x = 115xx) in game only: the companion skips Classic
+-- Era folders and the bot refuses their uploads. Any other client is "unknown": nothing edition-specific runs.
+-- Old saved data may still carry other edition names.
 function util.gameEdition()
-  return isForeverInterface(util.clientInterface()) and "forever" or "unknown"
+  local api = util.clientInterface()
+  if isForeverInterface(api) then return "forever" end
+  if type(api) == "number" and api >= 11500 and api < 11600 then return "classic-era" end
+  return "unknown"
 end
 
 -- Blizzard characters are identified by name AND realm; Forever characters by "First Last"

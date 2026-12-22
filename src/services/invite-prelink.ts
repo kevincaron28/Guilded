@@ -7,6 +7,7 @@ import { asLang, t } from "../i18n.js";
 import { gameEditionOf } from "./game-edition.js";
 import { linkPairedCharacter } from "./character-pairing.js";
 import { postToLogChannel } from "./housekeeping.js";
+import { queueNamedClaim } from "./link-conflict-dm.js";
 
 // Pre-linking from the invite channel (9.1): a member who asks for a guild invite names their
 // character to the bot ("First Last", button or typed). That request is the provisional claim. When
@@ -14,10 +15,10 @@ import { postToLogChannel } from "./housekeeping.js";
 // digests), it is linked to the member who asked, provisionally (a PROVISIONAL claim, so the next
 // officer upload can still confirm or move it), and they get one DM.
 //
-// Never links a name that is already linked to anyone, one that two different people asked for
+// Never links a name that is already linked to anyone (one linked to someone else waits for the officers: queueNamedClaim), one that two different people asked for
 // (ambiguous: those wait for an officer), one the member unlinked, or a first name only.
 
-type Database = Pick<PrismaClient, "inviteRequest" | "member" | "character" | "characterVerifyClaim" | "guildRosterEntry" | "$transaction">;
+type Database = Pick<PrismaClient, "inviteRequest" | "member" | "character" | "characterVerifyClaim" | "guildRosterEntry" | "$transaction"> & Partial<Pick<PrismaClient, "characterLinkConflict">>;
 
 /** Lowercase, accents and spacing folded, so "Élodie  Rose" matches "elodie rose". */
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -53,7 +54,13 @@ export async function prelinkInvitedCharacters(database: Database, guildId: stri
     const claimKey = characterKey(entry.name, entry.realm, gameEditionOf(entry));
     const claims = await database.characterVerifyClaim.findMany({ where: { guildId, memberId: member.id, nameKey: claimKey }, select: { status: true } });
     if (claims.some((claim) => claim.status === "BLOCKED" || claim.status === "REMOVED")) continue;
-    if (await linkPairedCharacter(database as PrismaClient, guildId, member.id, entry) !== "linked") continue;
+    const outcome = await linkPairedCharacter(database as PrismaClient, guildId, member.id, entry);
+    if (outcome === "already-linked" && database.characterLinkConflict) {
+      // Asked for in the invite channel but linked to someone else: never switched, the officers confirm (21 Dec 2026).
+      const holder = await database.character.findFirst({ where: { guildId, gameEdition: gameEditionOf(entry), name: { equals: entry.name, mode: "insensitive" }, memberId: { not: member.id } }, select: { id: true } });
+      if (holder) await queueNamedClaim(database as PrismaClient, guildId, member.id, holder.id).catch(() => false);
+    }
+    if (outcome !== "linked") continue;
     await database.characterVerifyClaim.upsert({
       where: { guildId_memberId_nameKey: { guildId, memberId: member.id, nameKey: claimKey } },
       create: { guildId, memberId: member.id, nameKey: claimKey, status: "PROVISIONAL" }, update: { status: "PROVISIONAL" }

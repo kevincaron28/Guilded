@@ -109,19 +109,22 @@ function ns.mergeOtherAccounts(data)
       added = added + 1
     end
   end
-  -- Names only: a character the game knows on this PC that no GoldCandle saw.
+  -- Names only: a character the game knows on this PC that no GoldCandle saw. (0.6.2) The game's folder names
+  -- write a Forever name with a dash ("Lebowski-Holyroller"); it is kept with the space, as the mail box and the
+  -- rest of GoldCandle write it, so the mailbox list shows "Lebowski Holyroller" and the same character is not listed twice.
   local function known(name)
     local lower = name:lower()
     local keys = { [ns.charKey()] = true }
     for key in pairs(chars) do keys[key] = true end
     for key in pairs(keys) do
-      local first = (key:match("^(.-) %- ") or key):lower()
-      if first == lower or first:match("^(%S+)") == lower then return true end
+      local first = ns.mailName(key:match("^(.-) %- ") or key):lower()
+      if first == lower or (not lower:find(" ", 1, true) and first:match("^(%S+)") == lower) then return true end
     end
   end
   for _, n in ipairs(type(data.names) == "table" and data.names or {}) do
-    if type(n) == "table" and type(n.name) == "string" and n.name ~= "" and not known(n.name) then
-      chars[n.name .. " - " .. ns.realmName()] = { other = n.mine and true or n.account, placeholder = true }
+    local name = type(n) == "table" and ns.mailName(n.name)
+    if type(name) == "string" and name ~= "" and not known(name) then
+      chars[name .. " - " .. ns.realmName()] = { other = n.mine and true or n.account, placeholder = true }
       added = added + 1
     end
   end

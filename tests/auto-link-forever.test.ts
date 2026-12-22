@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ pair: vi.fn(), autoLinkCalls: [] as unknown[][] }));
 vi.mock("../src/services/character-pairing.js", () => ({ linkPairedCharacter: mocks.pair }));
 
-import { linkSoleNewcomer, matchUnclaimed, nameCandidates } from "../src/services/character-autolink.js";
+import { soleNewcomer, matchUnclaimed, nameCandidates } from "../src/services/character-autolink.js";
 import { linkUploaderCharacters, repairMissingLinks } from "../src/services/upload-linking.js";
 
 const char = (name: string, extra: Record<string, unknown> = {}) => ({ name, realm: "Forever", class: "PRIEST", level: 10, professions: [], gameEdition: "forever", ...extra });
@@ -90,23 +90,23 @@ describe("one newcomer, one waiting member", () => {
   const since = new Date(Date.now() - 1000);
 
   it("does nothing with two newcomers or two waiting members", async () => {
-    expect(await linkSoleNewcomer(db([row("1", "Ray"), row("2", "Amy")], [{ id: "m", displayName: "M" }]).database as never, "g", since)).toBeNull();
-    expect(await linkSoleNewcomer(db([row("1", "Ray")], [{ id: "m", displayName: "M" }, { id: "n", displayName: "N" }]).database as never, "g", since)).toBeNull();
-    expect(await linkSoleNewcomer(db([row("1", "Ray")], []).database as never, "g", since)).toBeNull();
+    expect(await soleNewcomer(db([row("1", "Ray"), row("2", "Amy")], [{ id: "m", displayName: "M" }]).database as never, "g", since)).toBeNull();
+    expect(await soleNewcomer(db([row("1", "Ray")], [{ id: "m", displayName: "M" }, { id: "n", displayName: "N" }]).database as never, "g", since)).toBeNull();
+    expect(await soleNewcomer(db([row("1", "Ray")], []).database as never, "g", since)).toBeNull();
   });
   it("never steals a name that is already linked, and drops the stale row", async () => {
     const { database } = db([row("1", "Ray")], [{ id: "m", displayName: "M" }], { taken: true });
-    expect(await linkSoleNewcomer(database as never, "g", since)).toBeNull();
+    expect(await soleNewcomer(database as never, "g", since)).toBeNull();
     expect(database.unclaimedCharacter.delete).toHaveBeenCalledWith({ where: { id: "1" } });
   });
   it("respects an unlink or officer removal", async () => {
     const { database } = db([row("1", "Ray")], [{ id: "m", displayName: "M" }], { declined: true });
-    expect(await linkSoleNewcomer(database as never, "g", since)).toBeNull();
+    expect(await soleNewcomer(database as never, "g", since)).toBeNull();
     expect(database.unclaimedCharacter.delete).not.toHaveBeenCalled();
   });
   it("asks only for active members with a live companion credential and no characters", async () => {
     const { database } = db([row("1", "Ray")], []);
-    await linkSoleNewcomer(database as never, "g", since);
+    await soleNewcomer(database as never, "g", since);
     expect(database.member.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { guildId: "g", status: "ACTIVE", characters: { none: {} }, companionCredentials: { some: { revokedAt: null } } } }));
     expect(database.unclaimedCharacter.findMany).toHaveBeenCalledWith({ where: { guildId: "g", lastSeenAt: { gte: since }, gameEdition: "forever" } });
   });

@@ -51,16 +51,16 @@ describe("push texts", () => {
 
 describe("delivery", () => {
   const state = at(86_400_000 - 60_000);
-  const run = async (opts: { signups?: { status: string }[]; payload: Record<string, unknown>; claimed?: boolean; device?: Record<string, unknown>; createdBy?: string; fail?: boolean }) => {
+  const run = async (opts: { signups?: { status: string }[]; payload: Record<string, unknown>; claimed?: boolean; device?: Record<string, unknown>; createdBy?: string; fail?: boolean; status?: string; gone?: boolean }) => {
     vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
-    const raid = { id: RAID, title: state.title, scheduledAt: new Date(state.at), updatedAt: now, signupChannelId: null, status: "PLANNED", createdBy: opts.createdBy ?? "officer", signups: opts.signups ?? [] };
+    const raid = { id: RAID, title: state.title, scheduledAt: new Date(state.at), updatedAt: now, signupChannelId: null, status: opts.status ?? "PLANNED", createdBy: opts.createdBy ?? "officer", signups: opts.signups ?? [] };
     const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", raidNudges: true, newRaids: true, raidSpots: true, helpCalls: true, snapshot: {}, ...opts.device,
       credential: { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } } };
     const update = vi.fn();
     const create = vi.fn(async () => { if (opts.claimed) throw Object.assign(new Error("unique"), { code: "P2002" }); });
     const database = {
       guild: { findFirst: vi.fn().mockResolvedValue({ id: "g", scopeKey: "default" }) },
-      raid: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(raid) },
+      raid: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(opts.gone ? null : raid) },
       mobileDevice: { findFirst: vi.fn().mockResolvedValue({ id: "phone" }), count: vi.fn().mockResolvedValue(1), findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(device) },
       mobileRaidNudge: { create, deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
       mobileDelivery: { deleteMany: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }), update, findMany: vi.fn(async ({ where }) => where.status === "PENDING" ? [{ id: "d", deviceId: "phone", generation: 1, attempts: 0, payload: opts.payload }] : []) }
@@ -79,11 +79,31 @@ describe("delivery", () => {
     expect(bodies[0]).toMatchObject({ body: "You have not answered this raid yet. Tap to answer.", data: { kind: "nudge", raidId: RAID } });
     expect(create).toHaveBeenCalledWith({ data: { deviceId: "phone", raidId: RAID, source: "auto" } });
   });
-  it("sends the plain reminder when the nudge was used, the member answered, or the switch is off", async () => {
-    for (const opts of [{ claimed: true }, { signups: [{ status: "SIGNED_UP" }] }, { device: { raidNudges: false } }]) {
-      const { bodies } = await run({ payload: dayBefore, ...opts });
-      expect(bodies[0]).toMatchObject({ body: "Your raid starts in 24 hours.", data: { kind: "reminder" } });
+  it("sends the plain reminder to a signed-up member, and nothing more to a member with no answer once the nudge is used or off", async () => {
+    expect((await run({ payload: dayBefore, signups: [{ status: "SIGNED_UP" }] })).bodies[0]).toMatchObject({ body: "Your raid starts in 24 hours.", data: { kind: "reminder" } });
+    for (const opts of [{ claimed: true }, { device: { raidNudges: false } }]) {
+      const { send, update } = await run({ payload: dayBefore, ...opts });
+      expect(send).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "DROPPED" }) }));
     }
+  });
+  // Raid notification settings (22 Dec 2026, owner: "Only alert if i signed up for that raid and when one is posted").
+  it("sends changes only to members signed up for the raid, with the switch on", async () => {
+    const payload = { raidId: RAID, kind: "changed", state };
+    for (const status of ["SIGNED_UP", "WAITLISTED", "MAYBE"]) expect((await run({ payload, signups: [{ status }] })).bodies[0]).toMatchObject({ body: "Raid details changed.", data: { kind: "changed" } });
+    for (const opts of [{}, { signups: [{ status: "CANCELLED" }] }, { signups: [{ status: "SIGNED_UP" }], device: { raidChanges: false } }]) {
+      const { send, update } = await run({ payload, ...opts });
+      expect(send).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "DROPPED" }) }));
+    }
+  });
+  it("sends a cancellation to signed-up members, from the snapshot when the raid was deleted", async () => {
+    const payload = { raidId: RAID, kind: "cancelled", state };
+    expect((await run({ payload, status: "CANCELLED", signups: [{ status: "SIGNED_UP" }] })).bodies[0]).toMatchObject({ body: "This raid was cancelled.", data: { kind: "cancelled" } });
+    expect((await run({ payload, status: "CANCELLED" })).send).not.toHaveBeenCalled();
+    expect((await run({ payload: { ...payload, state: { ...state, mine: true } }, gone: true })).send).toHaveBeenCalledOnce();
+    expect((await run({ payload, gone: true })).send).not.toHaveBeenCalled();
+    expect((await run({ payload: { ...payload, state: { ...state, mine: true } }, gone: true, device: { raidChanges: false } })).send).not.toHaveBeenCalled();
   });
   it("gives the nudge back when the send fails, so the retry is still the nudge", async () => {
     const failed = await run({ payload: dayBefore, fail: true });

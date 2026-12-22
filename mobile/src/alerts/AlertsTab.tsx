@@ -12,7 +12,11 @@ import type { PushKinds } from "../api";
 // 0.6.0: help calls and raid spots are sent, each with its own switch. Raid alerts (December 2026): a new raid, and the one
 // "not answered" push a day before (which also covers an officer's reminder from the app). All on by default.
 const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
-  { key: "newRaids", label: "pushNewRaid" }, { key: "raidNudges", label: "pushNudge" }, { key: "helpCalls", label: "pushHelp" }, { key: "raidSpots", label: "pushRaid" }
+  // Raid notification settings (1.3.1): reminders and changes only for raids I signed up for, each with its own switch, after "new raid".
+  { key: "newRaids", label: "pushNewRaid" }, { key: "raidReminders", label: "pushRaidReminders" }, { key: "raidChanges", label: "pushRaidChanges" },
+  { key: "raidNudges", label: "pushNudge" }, { key: "helpCalls", label: "pushHelp" }, { key: "raidSpots", label: "pushRaid" },
+  // Live dungeon finder stage 1 (1.3.0): the group finder pushes, under the raid and help-call switches.
+  { key: "groupJoins", label: "pushGroupJoins" }, { key: "groupAccepted", label: "pushGroupAccepted" }, { key: "groupFull", label: "pushGroupFull" }, { key: "groupMatches", label: "pushGroupMatches" }
 ];
 
 export function AlertsTab({ guild, onSignIn, header = null }: { guild: GuildState; onSignIn: () => void; header?: ReactNode }) {

@@ -6,6 +6,7 @@ import { claimCharacter } from "./character-autolink.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { companionDownloadLine } from "./companion-download.js";
 import { linkUndoRows } from "./companion-link-dm.js";
+import { queueNamedClaim, tellLinkConflicts } from "./link-conflict-dm.js";
 import { foldKey, parseInviteName, type ParsedInviteName } from "./invite-queue.js";
 
 // Owner request (17 November 2026): "why when I message the bot my character name it doesn't link it". A DM that is a full
@@ -19,7 +20,7 @@ export const DM_LINK_REPLY_GAP_MS = 10_000;
 const lastReply = new Map<string, number>();
 
 type Found = { id: string; name: string; displayName: string | null };
-export type Outcome = { kind: "linked"; character: Found } | { kind: "mine"; character: Found } | { kind: "other" } | { kind: "none" };
+export type Outcome = { kind: "linked"; character: Found } | { kind: "mine"; character: Found } | { kind: "other"; queued?: boolean } | { kind: "none" };
 
 interface Place { memberId: string; guildId: string; discordGuildId: string; server: string; lang: Lang }
 
@@ -44,7 +45,11 @@ export async function linkNamedCharacter(database: Database, place: Pick<Place, 
     .filter(same);
   if (held.length) {
     const mine = held.find((row) => row.memberId === place.memberId);
-    return mine ? { kind: "mine", character: mine } : { kind: "other" };
+    if (mine) return { kind: "mine", character: mine };
+    // Linked to someone else: never switched; the officers confirm whose it is (owner, 21 Dec 2026).
+    const theirs = held.length === 1 ? held[0]! : null;
+    const queued = apply && theirs ? await queueNamedClaim(database as never, place.guildId, place.memberId, theirs.id).catch(() => false) : false;
+    return { kind: "other", queued };
   }
   const matching = (await database.unclaimedCharacter.findMany({ where: { guildId: place.guildId }, select: { id: true, name: true, displayName: true }, take: 5_000 })).filter(same);
   // An old first-name-only row ("Chad", shown as "Chad Ho") beside the full-name row ("Chad Ho") is the same character, not
@@ -88,6 +93,7 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
   let someoneElse = false;
   let requested = 0;
   let notWow = 0;
+  const claimed: Place[] = [];
   for (const place of places) {
     const server = escapeMarkdown(place.server);
     if (options.canLink && !(await options.canLink({ discordGuildId: place.discordGuildId }).catch(() => true))) { notWow++; continue; }
@@ -97,19 +103,22 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
       linked++; undo.push(outcome.character); bookGuildId ||= place.guildId;
       lines.push(t(place.lang, "dmlink.linked", { name: escapeMarkdown(displayCharacterName(outcome.character)), server }));
     } else if (outcome.kind === "mine") { known++; lines.push(t(place.lang, "dmlink.mine", { name, server })); }
-    else if (outcome.kind === "other") { someoneElse = true; lines.push(t(place.lang, "dmlink.other", { name, server })); }
+    else if (outcome.kind === "other") {
+      someoneElse = true; lines.push(t(place.lang, outcome.queued ? "dmlink.otherQueued" : "dmlink.other", { name, server }));
+      if (outcome.queued) claimed.push(place);
+    }
     else if (!options.offerOnly && options.requestInvite) {
       const line = await options.requestInvite({ discordGuildId: place.discordGuildId, lang: place.lang }, parsed).catch(() => null);
       if (line) { requested++; lines.push(places.length > 1 ? `**${server}**: ${line}` : line); }
     }
   }
-  if (notWow && !linked && !known && !someoneElse && !requested) return { content: t(lang, "link.wowOnly"), undo, lang, bookGuildId };
-  if (options.offerOnly) return linked ? { content: lines.filter((line) => line.length).join("\n"), undo, lang, bookGuildId } : null;
+  if (notWow && !linked && !known && !someoneElse && !requested) return { content: t(lang, "link.wowOnly"), undo, lang, bookGuildId, claimed };
+  if (options.offerOnly) return linked ? { content: lines.filter((line) => line.length).join("\n"), undo, lang, bookGuildId, claimed } : null;
   if (!linked && !known && !someoneElse && !requested) lines.push(t(lang, "dmlink.none", { name }));
   else if (someoneElse) lines.push(t(lang, "dmlink.otherHow"), companionDownloadLine(lang));
   if (requested) lines.push(t(lang, "dmlink.requested"));
   if (linked) lines.push(t(lang, "dmlink.hint"));
-  return { content: lines.join("\n").slice(0, 1900), undo, lang, bookGuildId };
+  return { content: lines.join("\n").slice(0, 1900), undo, lang, bookGuildId, claimed };
 }
 
 /**
@@ -130,6 +139,10 @@ export async function handleCharacterDm(message: Message, database: Database, op
   if (!answer) return !options.afterInvite;
   const components = answer.undo.length ? linkUndoRows(answer.lang, answer.undo, await loadFullNameBook(database as never, answer.bookGuildId)) : [];
   await message.reply({ content: answer.content, components, allowedMentions: { parse: [] } }).catch(() => undefined);
+  // The officer log hears about each named claim on a character someone else holds (the reply above already told the member).
+  for (const place of answer.claimed) {
+    await tellLinkConflicts(message.client, database as never, { id: place.guildId, discordId: place.discordGuildId }, place.lang, { toldClaimants: [place.memberId] }).catch(() => 0);
+  }
   return true;
 }
 

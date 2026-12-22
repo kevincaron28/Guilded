@@ -10,6 +10,8 @@ import { canonicalClass } from "./character-display.js";
 export type DpsKind = "MELEE" | "RANGED";
 export const DPS_KINDS: readonly DpsKind[] = ["MELEE", "RANGED"];
 export type SpecRole = "TANK" | "HEALER" | DpsKind;
+/** The small emoji of what a spec does, shown beside it in the spec pickers (the core roster's role emojis). */
+export const SPEC_ROLE_EMOJI: Record<SpecRole, string> = { TANK: "🛡️", HEALER: "💚", MELEE: "⚔️", RANGED: "🏹" };
 
 const TANKS = new Set(["Warrior:Protection", "Paladin:Protection", "Druid:Guardian", "Death Knight:Blood", "Monk:Brewmaster", "Demon Hunter:Vengeance"]);
 const HEALERS = new Set(["Paladin:Holy", "Priest:Discipline", "Priest:Holy", "Shaman:Restoration", "Druid:Restoration", "Monk:Mistweaver", "Evoker:Preservation"]);
@@ -47,10 +49,12 @@ export function specsForRole(className: string | null | undefined, role: RaidRol
     && (role === "DPS" ? ["MELEE", "RANGED"].includes(specRole(spec)) : specRole(spec) === role));
 }
 
-// WoW Forever uses the Classic talent trees: the rogue tree is Combat (not Outlaw), there is no Guardian
-// druid tree, and Demon Hunters and Evokers do not exist (the class list is checked by the caller).
+// WoW Forever uses the Classic talent trees: the rogue tree is Combat (not Outlaw), and Demon Hunters and
+// Evokers do not exist (the class list is checked by the caller). The Feral tree tanks in bear form and deals
+// damage in cat form, so the Druid "Guardian" entry stays as the bear tank pick (shown as Feral (bear), see
+// specDisplayName); without it a Druid had no tank spec to pick (owner, 22 December 2026).
 function forever(spec: WowSpecialization): boolean {
-  return !["Rogue:Outlaw", "Demon Hunter:Devourer", "Evoker:Augmentation", "Druid:Guardian"].includes(spec.key);
+  return !["Rogue:Outlaw", "Demon Hunter:Devourer", "Evoker:Augmentation"].includes(spec.key);
 }
 
 /** The spec that counts for a signup: the one picked for this raid, else the character's own. */

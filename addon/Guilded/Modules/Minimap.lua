@@ -1872,13 +1872,32 @@ local function buildDungeonPane(key)
       local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
       off:SetWidth(PAGE_WIDTH)
       off:SetJustifyH("LEFT")
+      -- The pane's own title row is hidden when locked: its tab row (with More) becomes the page's first line, so the
+      -- pane moves up into the gap above the page. Fresh-install test (22 December 2026): never further than that
+      -- gap. A two-line section row (Guild: Role grades and Duels on the second line) ends lower, and the pane, which
+      -- takes mouse clicks, used to cover its second line, so those two buttons did nothing while Dungeon board was open.
+      local function place()
+        if type(pane.ClearAllPoints) ~= "function" then return end
+        if type(pane.GetParent) == "function" and pane:GetParent() ~= page then return end
+        local lift = 0
+        if type(pane.lockTab) == "function" then
+          lift = 30
+          local lines = ui.sectionLines or 0
+          local top = ui.pageTop or (ui.pageTopFor and ui.pageTopFor(nil))
+          if lines > 0 and type(top) == "number" then
+            local rowBottom = SECTION_Y + 22 + SECTION_LINE * (lines - 1)
+            lift = math.max(0, math.min(30, top - rowBottom - 2))
+          end
+        end
+        pane:ClearAllPoints()
+        pane:SetPoint("TOPLEFT", page, "TOPLEFT", 0, lift)
+        page.paneLift = lift
+      end
+      -- The window lays out its section row after the page is shown, then places the page top: place the pane again then.
+      page.placePane = place
       page:HookScript("OnShow", function()
         if type(pane.SetParent) == "function" then pane:SetParent(page) end
-        if type(pane.ClearAllPoints) == "function" then
-          pane:ClearAllPoints()
-          -- The pane's own title row is hidden when locked: its tab row (with More) becomes the page's first line.
-          pane:SetPoint("TOPLEFT", page, "TOPLEFT", 0, type(pane.lockTab) == "function" and 30 or 0)
-        end
+        place()
         pane:Show()
         if type(pane.lockTab) == "function" then pane.lockTab(key) elseif type(pane.setTab) == "function" then pane.setTab(key) end
         pane:Refresh()
@@ -2539,6 +2558,7 @@ function ui.placePageTop()
   if not tab or not panel then return end
   local top, shift = ui.pageTopFor(tab)
   ui.pageTop = top
+  if tab.page and type(tab.page.placePane) == "function" then tab.page.placePane() end
   -- A short title under a one-line section row, in the gap above the page: where you are, and what it is for. Two-line rows
   -- and pages with the Player field have no room and keep the tooltip.
   if ui.pageHint then

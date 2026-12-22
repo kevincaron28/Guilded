@@ -3,7 +3,7 @@ import { CLASSES } from "../wow-data.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
 import type { Lang } from "../i18n.js";
 import { foreverSameName } from "../../companion/character-identity.mjs";
-import { WOW_SPECIALIZATIONS, canonicalSpecialization, type SpecEmojiKey } from "../wow-specializations.js";
+import { WOW_SPECIALIZATIONS, canonicalSpecialization, specDisplayName, type SpecEmojiKey } from "../wow-specializations.js";
 
 type WowClass = typeof CLASSES[number];
 export type RoleEmojiKey = "ROLE:TANK" | "ROLE:HEALER" | "ROLE:DPS";
@@ -259,7 +259,7 @@ export function characterDisplayLine(label: string, character: DisplayCharacter 
   const className = name ? lang === "fr" ? CLASS_NAMES_FR[name] ?? name : name : character.className.slice(0, 50);
   const spec = canonicalSpecialization(name, character.spec);
   const icon = [name && emojis[name], spec && emojis[spec.key]].filter(Boolean).join(" ");
-  const specName = spec ? lang === "fr" ? spec.french : spec.name : character.spec?.trim().slice(0, 50);
+  const specName = spec ? specDisplayName(spec, lang) : character.spec?.trim().slice(0, 50);
   const specialization = specName || (lang === "fr" ? "spé à préciser" : "spec not set");
   const level = character.level && Number.isInteger(character.level) && character.level > 0 ? ` · ${lang === "fr" ? "niv." : "lvl"} ${character.level}` : "";
   const inspected = gear(character, now);

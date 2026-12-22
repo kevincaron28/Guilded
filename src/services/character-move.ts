@@ -143,7 +143,7 @@ export async function detachCharacter(tx: Tx, characterId: string, now = new Dat
   await tx.character.update({ where: { id: characterId }, data: { memberId: holding.id, isMain: false, detachedAt: now, detachedFromMemberId: character.memberId } });
   if (character.isMain) await promoteMain(tx, character.memberId);
   markMemberChanged({ guildId: character.member.guildId, memberId: character.memberId });
-  await tx.characterLinkConflict.updateMany({ where: { characterId, status: { in: ["OPEN", "MOVED", "WEAKER"] } }, data: { status: "RESOLVED" } });
+  await tx.characterLinkConflict.updateMany({ where: { characterId, status: { in: ["OPEN", "MOVED", "WEAKER", "CLAIMED"] } }, data: { status: "RESOLVED" } });
   return { fromMemberId: character.memberId };
 }
 
@@ -227,8 +227,9 @@ export async function contestCharacter(tx: Tx, input: {
   const ownerEvidence = evidenceOf(character, statusOf(character.memberId));
   const where = { characterId_claimantMemberId: { characterId: character.id, claimantMemberId } };
   const earlier = await tx.characterLinkConflict.findUnique({ where });
-  // Undone, decided by an officer, or already waiting for one: nothing moves by itself any more.
-  if (earlier && earlier.status !== "WEAKER" && earlier.status !== "MOVED") return earlier.status === "OPEN" ? "queued" : "declined";
+  // Undone, decided by an officer, or already waiting for one: nothing moves by itself any more. A named claim (CLAIMED,
+  // queueNamedClaim) is no proof: real proof from the claimant still goes through it.
+  if (earlier && earlier.status !== "WEAKER" && earlier.status !== "MOVED" && earlier.status !== "CLAIMED") return earlier.status === "OPEN" ? "queued" : "declined";
   const difference = evidenceRank(evidence) - evidenceRank(ownerEvidence);
   const status = difference > 0 ? "MOVED" : difference === 0 ? "OPEN" : "WEAKER";
   if (earlier?.status === status && earlier.ownerMemberId === character.memberId) return status === "MOVED" ? "declined" : "weaker";
@@ -242,7 +243,7 @@ export async function contestCharacter(tx: Tx, input: {
 export async function officerMoveCharacter(database: PrismaClient, characterId: string, toMemberId: string): Promise<MoveResult | null> {
   return database.$transaction(async (tx) => {
     const moved = await moveCharacter(tx, characterId, toMemberId, { evidence: "officer", by: "officer" });
-    if (moved) await tx.characterLinkConflict.updateMany({ where: { characterId, status: { in: ["OPEN", "MOVED", "WEAKER"] } }, data: { status: "RESOLVED" } });
+    if (moved) await tx.characterLinkConflict.updateMany({ where: { characterId, status: { in: ["OPEN", "MOVED", "WEAKER", "CLAIMED"] } }, data: { status: "RESOLVED" } });
     return moved;
   });
 }

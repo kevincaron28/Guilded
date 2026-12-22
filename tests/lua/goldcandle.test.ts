@@ -1057,6 +1057,40 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(GoldCandleDB.chars[NS.charKey()] ~= nil)`)).toBe("true");
   });
 
+  it("mailbox: Forever folder names with a dash become the name the mail box takes, and the To box fits it", () => {
+    setup();
+    run(`GoldCandleDB.chars["Lebowski Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleOtherAccounts = { chars = {}, names = {
+        { name = "Lebowski-Holyroller", realm = "R", account = "KEV", mine = true },
+        { name = "Lebowski-Banker", realm = "R", account = "KEV", mine = true },
+        { name = "Highpriest-Cheech", realm = "R", account = "TWO", mine = false } } }
+      n = NS.mergeOtherAccounts()`);
+    // The folder name of a character already known is not listed twice; the others keep the space.
+    expect(run(`return n`)).toBe("2");
+    expect(run(`local out = {}; for _, r in ipairs(NS.mailAltList()) do out[#out + 1] = r.name end; table.sort(out); return table.concat(out, ",")`))
+      .toBe("Highpriest Cheech,Lebowski Banker,Lebowski Holyroller");
+    expect(run(`return tostring(GoldCandleDB.chars["Lebowski-Holyroller - " .. NS.realmName()])`)).toBe("nil");
+    // Typed with a dash, it still finds the character (not just the first name).
+    expect(run(`return tostring(NS.charByName("Lebowski-Holyroller"))`)).toBe("Lebowski Holyroller - TestRealm");
+    // The To box gets the name with the space, widens up to the Postage label and shows the start.
+    run(`WIDTH, CURSOR, FONT = 100, nil, "normal"; GameFontHighlightSmall = GameFontHighlightSmall or "small"
+      SendMailNameEditBox = { text = "",
+        SetText = function(self, t) self.text = t; SENT_TO = t end, GetText = function(self) return self.text end,
+        GetWidth = function() return WIDTH end, SetWidth = function(_, w) WIDTH = w end, GetLeft = function() return 100 end,
+        GetFontObject = function() return "normal" end, SetFontObject = function(_, f) FONT = f end,
+        SetCursorPosition = function(_, p) CURSOR = p end,
+        CreateFontString = function() return { SetFontObject = function(self, f) self.f = f end, SetText = function(self, t) self.t = t end,
+          GetStringWidth = function(self) return #(self.t or "") * (self.f == GameFontHighlightSmall and 5 or 7) end, Hide = function() end } end }
+      SendMailCostMoneyFrame = { GetLeft = function() return 340 end }
+      function GetSendMailItem() return nil end`);
+    expect(run(`NS.fillMailFor("Lebowski-Holyroller"); return SENT_TO .. "," .. WIDTH .. "," .. tostring(CURSOR) .. "," .. FONT`))
+      .toBe("Lebowski Holyroller,155,0,normal");
+    // Too long for the room: the smaller font, never wider than the room.
+    expect(run(`NS.fillMailFor("Highpriest Cheechandchongsworth"); return WIDTH .. "," .. tostring(FONT == GameFontHighlightSmall)`)).toBe("164,true");
+    // Short again: back to the game's font and width.
+    expect(run(`NS.fillMailFor("Bo"); return WIDTH .. "," .. FONT`)).toBe("100,normal");
+  });
+
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
     setup();
     run(`OWNED = {

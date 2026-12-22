@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
+import { groupEvent } from "./finder-events.js";
 
 // The group finder: a signup post with a temporary voice channel once the group is ready.
 // A dungeon group is 5 players (1 tank, 1 healer, 3 DPS); the other kinds (leveling, PvP, world
@@ -36,6 +37,12 @@ export const CLOSED_POST_HOURS = 48;
 
 type Db = PrismaClient;
 
+/** Finder stage 1: the optional fields a listing can carry (all may be left out; Discord's form sets none of them yet). */
+export interface FinderListing {
+  dungeonKey?: string | null; dungeonName?: string | null; leaderCharacterId?: string | null; ruleset?: string | null; faction?: string | null;
+  hardcore?: boolean; minRating?: number | null; minGrade?: number | null; voiceOptional?: boolean
+}
+
 export function createDungeonGroupService(database: Db) {
   async function locked<T>(groupId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return database.$transaction(async tx => {
@@ -52,16 +59,23 @@ export function createDungeonGroupService(database: Db) {
   }
 
   return {
-    create(input: { guildId: string; title: string; leaderId: string; channelId: string | null; kind?: GroupKind; activity?: string | null; size?: number | null; minLevel?: number | null; maxLevel?: number | null }) {
+    // Finder stage 1: the optional listing fields (dungeon, leader's character and what it plays on, minimums, voice optional).
+    async create(input: { guildId: string; title: string; leaderId: string; channelId: string | null; kind?: GroupKind; activity?: string | null; size?: number | null; minLevel?: number | null; maxLevel?: number | null } & FinderListing) {
       const title = input.title.trim();
       if (title.length < 3 || title.length > 80) throw new Error("A group title must be 3 to 80 characters.");
       const kind = input.kind ?? "DUNGEON";
-      return database.dungeonGroup.create({
+      const group = await database.dungeonGroup.create({
         data: {
           guildId: input.guildId, title, leaderId: input.leaderId, signupChannelId: input.channelId, kind, activity: input.activity ?? null, maxSize: groupSize(kind, input.size),
-          minLevel: input.minLevel ?? null, maxLevel: input.maxLevel ?? null
+          minLevel: input.minLevel ?? null, maxLevel: input.maxLevel ?? null,
+          ...(input.dungeonKey ? { dungeonKey: input.dungeonKey } : {}), ...(input.dungeonName ? { dungeonName: input.dungeonName } : {}),
+          ...(input.leaderCharacterId ? { leaderCharacterId: input.leaderCharacterId } : {}), ...(input.ruleset ? { ruleset: input.ruleset } : {}),
+          ...(input.faction ? { faction: input.faction } : {}), ...(input.hardcore ? { hardcore: true } : {}),
+          ...(input.minRating ? { minRating: input.minRating } : {}), ...(input.minGrade ? { minGrade: input.minGrade } : {}), ...(input.voiceOptional ? { voiceOptional: true } : {})
         }
       });
+      if (group?.guildId) groupEvent(database, { type: "created", guildId: group.guildId, groupId: group.id });
+      return group;
     },
 
     setMessage(groupId: string, channelId: string, messageId: string) {
@@ -70,8 +84,8 @@ export function createDungeonGroupService(database: Db) {
 
     // Signs up in `role`, or waitlists when that role is full. Signing up again
     // changes role. Returns the new state of the player.
-    async join(groupId: string, guildId: string, memberId: string, role: RaidRole) {
-      return locked(groupId, async tx => {
+    async join(groupId: string, guildId: string, memberId: string, role: RaidRole, characterId?: string | null) {
+      const result = await locked(groupId, async tx => {
         const group = await getOpen(tx, groupId, guildId);
         // Dungeons fill per role; the other kinds fill up to the group's size, any role.
         const roles = GROUP_KINDS[asGroupKind(group.kind)].roles;
@@ -83,17 +97,20 @@ export function createDungeonGroupService(database: Db) {
       const previous = found ? { role: found.role, status: found.status } : null;
       const saved = await tx.dungeonGroupSignup.upsert({
         where: { groupId_memberId: { groupId, memberId } },
-        create: { groupId, memberId, role, status },
-        update: { role, status, joinedAt: new Date() }
+        create: { groupId, memberId, role, status, ...(characterId ? { characterId } : {}) },
+        update: { role, status, joinedAt: new Date(), ...(characterId ? { characterId } : {}) }
       });
       // Moving away from a full role opens its slot for the waitlist.
       const promoted = previous && previous.status === "SIGNED_UP" && previous.role !== role ? await promoteWaitlist(tx, groupId, previous.role) : [];
-      return { group, signup: saved, promoted };
+      return { group, signup: saved, promoted, previous };
       });
+      groupEvent(database, { type: "joined", guildId, groupId, memberId, role, seated: result.signup.status === "SIGNED_UP",
+        changedRole: result.previous?.status === "SIGNED_UP", promotedMemberIds: result.promoted.map(row => row.memberId) });
+      return { group: result.group, signup: result.signup, promoted: result.promoted };
     },
 
     async leave(groupId: string, guildId: string, memberId: string) {
-      return locked(groupId, async tx => {
+      const result = await locked(groupId, async tx => {
         await getOpen(tx, groupId, guildId);
         const existing = await tx.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId } } });
         if (!existing) throw new Error("You are not in this group.");
@@ -101,6 +118,8 @@ export function createDungeonGroupService(database: Db) {
         const promoted = existing.status === "SIGNED_UP" ? await promoteWaitlist(tx, groupId, existing.role) : [];
         return { removed: existing, promoted };
       });
+      groupEvent(database, { type: "left", guildId, groupId, promotedMemberIds: result.promoted.map(row => row.memberId) });
+      return result;
     },
 
     async members(groupId: string) {
@@ -113,11 +132,15 @@ export function createDungeonGroupService(database: Db) {
     },
 
     async markStarted(groupId: string, voiceChannelId: string | null) {
-      return database.dungeonGroup.update({ where: { id: groupId }, data: { status: "STARTED", startedAt: new Date(), voiceChannelId } });
+      const group = await database.dungeonGroup.update({ where: { id: groupId }, data: { status: "STARTED", startedAt: new Date(), voiceChannelId } });
+      if (group?.guildId) groupEvent(database, { type: "changed", guildId: group.guildId, groupId });
+      return group;
     },
 
     async close(groupId: string) {
-      return locked(groupId, tx => tx.dungeonGroup.update({ where: { id: groupId }, data: { status: "CLOSED", closedAt: new Date(), voiceChannelId: null } }));
+      const group = await locked(groupId, tx => tx.dungeonGroup.update({ where: { id: groupId }, data: { status: "CLOSED", closedAt: new Date(), voiceChannelId: null } }));
+      if (group?.guildId) groupEvent(database, { type: "changed", guildId: group.guildId, groupId });
+      return group;
     }
   };
 

@@ -2,13 +2,16 @@
 // Builds every addon zip of a release and gathers them, with the companion installer if it is built, in the release
 // folder with a SHA256SUMS file (scripts/release/README.md, step 1).
 //   node scripts/release/build-zips.mjs            print the plan
-//   node scripts/release/build-zips.mjs --apply    build: Guilded, Guilded Dungeons and Guilded Duels zips, the -forever
-//                                                  editions (npm run addon:editions) and their check; then gather
+//   node scripts/release/build-zips.mjs --apply    build: Guilded, Guilded Dungeons and Guilded Duels zips, one zip per WoW
+//                                                  version (npm run addon:editions) and their check; then gather
 //   node scripts/release/build-zips.mjs --apply --gather-only   only copy what dist/ already holds
 //   --out <folder>   instead of %USERPROFILE%\Desktop\guilded-release-<version>
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { execute, parseArgs, releaseDir, repo, runMain, sha256, step, version } from "./lib.mjs";
+
+/** The WoW versions a release ships a zip for, in the order of scripts/build-addon-editions.mjs. */
+export const RELEASE_EDITIONS = ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"];
 
 /** The files of a release, from dist/, by the names GitHub, the website and CurseForge use. */
 export function releaseFiles(v, root = repo) {
@@ -17,9 +20,11 @@ export function releaseFiles(v, root = repo) {
     { from: join(root, "dist", `Guilded-v${v}.zip`) },
     { from: join(root, "dist", `GuildedDungeons-v${v}.zip`) },
     { from: join(root, "dist", `GuildedDuels-v${v}.zip`) },
-    { from: join(root, "dist", "editions", `Guilded-v${v}-forever.zip`) },
-    { from: join(root, "dist", "editions", `GuildedDungeons-v${v}-forever.zip`) },
-    { from: join(root, "dist", "editions", `GuildedDuels-v${v}-forever.zip`), optional: true },
+    ...RELEASE_EDITIONS.flatMap((edition) => [
+      { from: join(root, "dist", "editions", `Guilded-v${v}-${edition}.zip`) },
+      { from: join(root, "dist", "editions", `GuildedDungeons-v${v}-${edition}.zip`) },
+      { from: join(root, "dist", "editions", `GuildedDuels-v${v}-${edition}.zip`), optional: true }
+    ]),
     { from: installer, name: `Guilded.Companion.Setup.${v}.exe`, optional: true },
     { from: installer, name: "Guilded.Companion.Setup.exe", optional: true }
   ].map((file) => ({ ...file, name: file.name ?? basename(file.from) }));
@@ -30,7 +35,7 @@ export function buildSteps() {
     step("Guilded zip", ["npm", "run", "addon:zip"]),
     step("Guilded Dungeons zip (its sync may rewrite line endings of Shared/*.lua: `git checkout` them afterwards)", ["npm", "run", "dungeons:zip"]),
     step("Guilded Duels zip", ["npm", "run", "duels:zip"]),
-    step("The -forever editions CurseForge and the companion install", ["npm", "run", "addon:editions"]),
+    step("The edition zips CurseForge and the companion install (WoW Forever, Classic Era, TBC Anniversary, Mists Classic, Retail)", ["npm", "run", "addon:editions"]),
     step("Check the edition zips", ["npm", "run", "addon:verify-editions"])
   ];
 }

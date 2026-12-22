@@ -62,6 +62,18 @@ export function dungeonLevelsFromTitle(title: string): { min: number; max: numbe
   return best ? { min: best.min, max: best.max } : null;
 }
 
+// (Finder stage 1) The dungeon a title names, with its usual English name ("deadmines" -> "Deadmines"), or null. Same matching as above.
+export function dungeonNameFromTitle(title: string): string | null {
+  const text = fold(title);
+  let best: { name: string; length: number } | null = null;
+  for (const dungeon of DUNGEON_LEVELS) {
+    for (const name of dungeon.names) {
+      if (containsWord(text, name) && (!best || name.length > best.length)) best = { name: dungeon.names[0]!, length: name.length };
+    }
+  }
+  return best ? best.name.replace(/\b[a-z]/g, letter => letter.toUpperCase()) : null;
+}
+
 // The Levels box: "55-60", "55 à 60", "60", "55+" or empty. Returns null for empty or unreadable.
 export function parseLevelRange(text: string | null | undefined): { min: number; max: number } | null {
   const value = (text ?? "").trim();

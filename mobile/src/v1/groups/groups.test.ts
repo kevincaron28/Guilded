@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultCharacter, filterGroups, isGroupsData, levelText, openRoles, parseGroups, SAMPLE_GROUPS } from "./groups";
+import { defaultCharacter, filterGroups, finderList, isGroupsData, isUnchanged, levelText, NO_FILTER, openRoles, parseGroups, SAMPLE_GROUPS, scoreText, visibleFor } from "./groups";
 
 describe("group finder answers", () => {
   it("keeps good groups, pugs and characters and drops broken ones", () => {
@@ -13,7 +13,8 @@ describe("group finder answers", () => {
       pugBoard: true, characters: [{ name: "Mira", className: "Mage", level: 60, role: "DPS" }, { level: 2 }]
     });
     expect(parsed.groups.map(g => g.id)).toEqual(["a"]);
-    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false }]);
+    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false, rating: null, grade: null, leader: false }]);
+    expect(parsed.groups[0]).toMatchObject({ fits: null, openRoles: null, guild: null, dungeon: null, voiceOptional: false });
     expect(parsed.groups[0]!.joined).toEqual({ role: "TANK", waitlisted: true });
     expect(parsed.pugs[0]!.open).toEqual({ TANK: 1, HEALER: 0, DPS: 0 });
     expect(parsed.characters).toHaveLength(1);
@@ -32,5 +33,26 @@ describe("group finder answers", () => {
     expect(levelText({ minLevel: null, maxLevel: null })).toBeNull();
     expect(defaultCharacter(SAMPLE_GROUPS.characters, "DPS")).toBe("Mira");
     expect(defaultCharacter([], null)).toBeNull();
+  });
+  it("finder stage 1: reads fits, scores and the etag, and lists only what my character could join", () => {
+    const parsed = parseGroups({ etag: "\"gabc\"", characters: [{ name: "Mira", needsRuleset: true, rating: 412, grades: { DPS: 71, TANK: "x" } }],
+      groups: [{ id: "a", kind: "dungeon", activity: "DUNGEON", title: "Deadmines", createdAt: "2026-12-10T20:00:00Z", fits: ["Mira", 3], openRoles: ["DPS", "BARD"], dungeon: "Deadmines", minRating: 300,
+        guild: { name: "QG", mine: true }, members: [{ name: "Borin", role: "TANK", rating: 530, grade: 64, leader: true }] }] });
+    expect(parsed.etag).toBe("\"gabc\"");
+    expect(parsed.characters[0]).toMatchObject({ needsRuleset: true, rating: 412, grades: { DPS: 71 } });
+    expect(parsed.groups[0]).toMatchObject({ fits: ["Mira"], openRoles: ["DPS"], dungeon: "Deadmines", minRating: 300, guild: { name: "QG", mine: true } });
+    expect(scoreText(parsed.groups[0]!.members[0]!)).toBe("⏱530 ★64");
+    expect(scoreText({ rating: null, grade: null })).toBe("");
+    const group = parsed.groups[0]!;
+    expect(visibleFor(group, "Mira")).toBe(true);
+    expect(visibleFor(group, "Grom")).toBe(false);
+    expect(visibleFor({ ...group, mine: true }, "Grom")).toBe(true);
+    expect(visibleFor({ ...group, fits: null }, "Grom")).toBe(true);
+    expect(finderList([group], "Mira", { ...NO_FILTER, role: "TANK" })).toEqual([]);
+    expect(finderList([group], "Mira", { ...NO_FILTER, dungeon: "dead" })).toHaveLength(1);
+    expect(finderList([group], "Mira", { ...NO_FILTER, minRating: 600 })).toEqual([]);
+    expect(finderList([group], "Mira", { ...NO_FILTER, kind: "pvp" })).toEqual([]);
+    expect(isUnchanged({ unchanged: true, etag: "x" })).toBe(true);
+    expect(isUnchanged(parsed)).toBe(false);
   });
 });

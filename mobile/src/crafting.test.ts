@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryIcon, categoryLabel, categoryPath, childCategories, noteWithTip, parentCategory, qualityColor, seenToday, seenTodayCount, clampQuantity, parseCrafting, parseQuantity, professionLabel, professionsOf, requestAge, sampleCrafting, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow } from "./crafting";
+import { addRecent, craftersByToday, parseRecent, categoryIcon, categoryLabel, categoryPath, childCategories, noteWithTip, parentCategory, qualityColor, seenToday, seenTodayCount, clampQuantity, parseCrafting, parseQuantity, professionLabel, professionsOf, requestAge, sampleCrafting, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow } from "./crafting";
 
 describe("crafting answers", () => {
   it("keeps good items and open or claimed requests only", () => {
@@ -85,5 +85,19 @@ describe("the recipe browser (12 Dec 2026)", () => {
     expect(sampleCrafting("", "Armor/Cloth").items).toEqual([]);
     expect(sampleCrafting("", "Armor/Cloth", true).items.map((i) => `${i.itemName}:${i.known}`)).toEqual(["Mooncloth Robe:false"]);
     expect(childCategories(sampleCrafting("").categories ?? [], "").map((c) => c.id)).toEqual(["Consumables", "Bags", "Projectiles", "Armor"]);
+  });
+});
+
+describe("crafting page review 5", () => {
+  it("puts crafters seen today first", () => {
+    const now = Date.parse("2026-12-22T15:00:00Z");
+    const item = { itemKey: 1, itemName: "Bag", profession: "Tailoring", crafters: ["Ana", "Bo", "Cy"], crafterSeen: [{ name: "Bo", seen: "2026-12-22T14:00:00Z" }, { name: "Ana", seen: null }] };
+    expect(craftersByToday(item, now).map((row) => row.name)).toEqual(["Bo", "Ana", "Cy"]);
+  });
+  it("keeps my last five searches, newest first, without repeats", () => {
+    expect(addRecent(["Flask", "Bag"], "flask")).toEqual(["flask", "Bag"]);
+    expect(addRecent(["a1", "a2", "a3", "a4", "a5"], "new")).toEqual(["new", "a1", "a2", "a3", "a4"]);
+    expect(addRecent(["Bag"], "x")).toEqual(["Bag"]);
+    expect(parseRecent("Bag\n\nFlask\n")).toEqual(["Bag", "Flask"]);
   });
 });

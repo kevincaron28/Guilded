@@ -5,14 +5,16 @@ import { createGuildService } from "./guild.js";
 import { nameKey } from "./roster-discovery.js";
 import { cacheAllMembers } from "./member-cache.js";
 import { characterKey } from "../../companion/character-identity.mjs";
-import { tellAutoLinked } from "./companion-link-dm.js";
 import { relinkOwnUnlinked } from "./character-move.js";
+import { askOwners, everAsked, type CharacterAsk } from "./character-ask.js";
 
-// Linking discovered characters to Discord members without anyone typing:
-//   1. automatically, when a member's Discord name (nickname, display name or
-//      username) is the character's name, e.g. "Ray", "[GOLD] Ray", "Ray | Priest";
-//   2. otherwise the owner runs /character link (a pick from a list, no code);
-//   3. or an officer links it with /officer character link.
+// Linking discovered characters to Discord members (owner, 21 Dec 2026: never by name alone, players reuse first names):
+//   1. from proof: the addon reports the characters of the player's own WoW account, a paired companion, an officer;
+//   2. a member's Discord name (nickname, display name or username) that is the character's name ("Ray", "[GOLD] Ray",
+//      "Ray | Priest") only asks them "Is this your character?" (character-ask.ts); nothing links unless they say yes;
+//   3. the owner names it: /character link, a DM to the bot, or the guild invite channel (one held by someone else is
+//      never switched: the officers confirm it, link-conflict-dm.ts queueNamedClaim);
+//   4. or an officer links it with /officer character link.
 
 const strip = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -83,7 +85,10 @@ export async function linkUnclaimed(database: Db, memberId: string, unclaimed: U
     await database.character.update({ where: { id: created.id }, data: { lastSeenAt: unclaimed.lastSeenAt, professionsUpdatedAt: unclaimed.professionsUpdatedAt, ...(options.confirmed ? { confirmedAt: new Date() } : {}) } });
   }
   await database.unclaimedCharacter.delete({ where: { id: unclaimed.id } });
-  return { isMain: !hasMain };
+  // A new, higher character becomes the default main while the member never picked one.
+  const { refreshDefaultMain } = await import("./character-main.js");
+  const moved = await refreshDefaultMain(database, unclaimed.guildId, memberId).catch(() => false);
+  return { isMain: !hasMain || (moved && Boolean(created && (await database.character.findUnique({ where: { id: created.id }, select: { isMain: true } }))?.isMain)) };
 }
 
 // Someone unlinked (or an officer removed) this character from that member: automation must not link it back.
@@ -101,36 +106,35 @@ export async function declinedKeys(database: Pick<Db, "characterVerifyClaim">, g
   return Boolean(claim);
 }
 
-// Links one unclaimed row to a member unless a linked character already owns the name.
-async function linkIfFree(database: Db, guildId: string, memberId: string, row: UnclaimedCharacter): Promise<boolean> {
-  // A linked character with that name already exists (linked by hand meanwhile): drop the stale row.
+// Whether a member may be asked about this unclaimed row: not when a linked character already owns the name (the stale
+// row is dropped), and not when they were asked before, linked it, or said it is not theirs.
+async function askable(database: Db, guildId: string, memberId: string, row: UnclaimedCharacter): Promise<boolean> {
   const taken = await database.character.findFirst({ where: { member: { guildId }, name: { equals: row.name, mode: "insensitive" } } });
   if (taken) { await database.unclaimedCharacter.delete({ where: { id: row.id } }); return false; }
   if (await declined(database, guildId, memberId, row)) return false;
-  await linkUnclaimed(database, memberId, row);
-  return true;
+  return !await everAsked(database, guildId, memberId, row);
 }
 
 /**
- * Elimination for one upload: when exactly one character arrived from it and exactly one active
- * member who has a companion credential has no character yet, those two belong together. Anything
- * less clear (two newcomers, two candidates, a declined link) is left for /character link.
+ * Elimination for one upload: exactly one character arrived from it and exactly one active member who has a companion
+ * credential has no character yet. Only a guess, so it is a question for that member (askOwners), never a link.
  */
-export async function linkSoleNewcomer(database: Db, guildId: string, since: Date): Promise<{ character: string; member: string; memberId: string } | null> {
+export async function soleNewcomer(database: Db, guildId: string, since: Date): Promise<{ row: UnclaimedCharacter; memberId: string; member: string; discordUserId: string } | null> {
   const arrived = await database.unclaimedCharacter.findMany({ where: { guildId, lastSeenAt: { gte: since }, gameEdition: "forever" } });
   if (arrived.length !== 1 || !arrived[0]) return null;
   const waiting = await database.member.findMany({
     where: { guildId, status: "ACTIVE", characters: { none: {} }, companionCredentials: { some: { revokedAt: null } } },
-    select: { id: true, displayName: true },
+    select: { id: true, displayName: true, discordUserId: true },
     take: 2
   });
   if (waiting.length !== 1 || !waiting[0]) return null;
-  if (!await linkIfFree(database, guildId, waiting[0].id, arrived[0])) return null;
-  return { character: arrived[0].name, member: waiting[0].displayName, memberId: waiting[0].id };
+  if (!await askable(database, guildId, waiting[0].id, arrived[0])) return null;
+  return { row: arrived[0], memberId: waiting[0].id, member: waiting[0].displayName, discordUserId: waiting[0].discordUserId };
 }
 
-// Links what can be linked by Discord name (first name, or first AND last name), and, with `since`
-// (the start of the upload that brought characters), the one-newcomer-one-waiting-member case.
+// Asks the members whose Discord name fits a character (first name, or first AND last name) "Is this your character?",
+// and with `since` (the start of the upload that brought characters) the one-newcomer-one-waiting-member case. Links
+// nothing (owner, 21 Dec 2026); returns the characters asked about.
 export async function autoLinkUnclaimed(discordGuild: DiscordGuild, database: Db, guildId: string, options: { since?: Date } = {}): Promise<{ character: string; member: string; memberId: string }[]> {
   const unclaimed = await database.unclaimedCharacter.findMany({ where: { guildId } });
   if (unclaimed.length === 0) return [];
@@ -143,25 +147,22 @@ export async function autoLinkUnclaimed(discordGuild: DiscordGuild, database: Db
     people.push({ id: member.id, names: [...names], display: member.displayName, username: member.user.username });
   }
   const guild = createGuildService(database);
-  const linked: { character: string; member: string; memberId: string }[] = [];
+  const asks: (CharacterAsk & { member: string })[] = [];
   // A Discord nickname cannot prove which realm owns a same-named character.
-  // Blizzard characters use explicit pairing/claiming; retain legacy Forever linking.
+  // Blizzard characters use explicit pairing/claiming; retain legacy Forever matching (as a question only).
   for (const match of matchUnclaimed(unclaimed.filter(row => (row.gameEdition ?? "forever") === "forever"), people)) {
     const character = unclaimed.find((row) => row.id === match.characterId);
     const person = people.find((row) => row.id === match.discordId);
     if (!character || !person) continue;
     const member = await guild.ensureMember(guildId, person.id, person.display);
-    if (await linkIfFree(database, guildId, member.id, character)) linked.push({ character: character.name, member: person.display, memberId: member.id });
+    if (await askable(database, guildId, member.id, character)) asks.push({ memberId: member.id, discordUserId: person.id, row: character, member: person.display });
   }
   if (options.since) {
-    const sole = await linkSoleNewcomer(database, guildId, options.since).catch(() => null);
-    if (sole) linked.push(sole);
+    const sole = await soleNewcomer(database, guildId, options.since).catch(() => null);
+    if (sole && asks.every((ask) => ask.row.id !== sole.row.id)) asks.push({ memberId: sole.memberId, discordUserId: sole.discordUserId, row: sole.row, member: sole.member });
   }
-  // Every automatic link gets the same DM as a companion link, with the "Not mine" undo (companion-link-dm.ts).
-  const counts = new Map<string, number>();
-  for (const link of linked) counts.set(link.memberId, (counts.get(link.memberId) ?? 0) + 1);
-  await tellAutoLinked(discordGuild.client, database, discordGuild.id, guildId, [...counts].map(([memberId, count]) => ({ memberId, count })));
-  return linked;
+  await askOwners(discordGuild.client, database, guildId, asks);
+  return asks.map((ask) => ({ character: ask.row.name, member: ask.member, memberId: ask.memberId }));
 }
 
 // /character link: the caller links one discovered character to themselves.

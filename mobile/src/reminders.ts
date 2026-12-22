@@ -24,23 +24,31 @@ const WORDS = {
   [REMINDER_LEADS_MS[2]]: { en: "60 minutes", fr: "60 minutes" }
 } as const;
 
+/** Answers that count as signed up for reminders (the bot's rule too, src/services/mobile-alerts.ts SIGNED_UP_STATUSES). */
+export const isSignedUp = (status: string | null | undefined): boolean => status === "SIGNED_UP" || status === "WAITLISTED" || status === "MAYBE";
+
 /**
  * One reminder per raid and lead whose moment is still ahead, soonest raid first. A raid the member answered "Can't come"
  * (`skip`) gets none. A raid already inside an hour gets none (it is listed by soonRaids instead).
+ * With `signed` (raid notification settings, 1.3.1), only those raids get the three reminders; an unanswered one still gets its
+ * day-before "not answered" reminder. Left out, every raid gets them (before the answers are read).
  */
 export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "core">[], now = Date.now(), lang: "en" | "fr" = "en", skip: ReadonlySet<string> = new Set(),
   /** Raids I have not answered: their 24-hour reminder says so (the on-device stand-in for the server's "not answered" push). */
-  unanswered: ReadonlySet<string> = new Set()): PlannedReminder[] {
+  unanswered: ReadonlySet<string> = new Set(), signed?: ReadonlySet<string>): PlannedReminder[] {
   const planned: PlannedReminder[] = [];
   const seen = new Set<string>();
   for (const raid of [...raids].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     if (seen.has(raid.id) || skip.has(raid.id)) continue;
     const start = Date.parse(raid.at);
     if (!Number.isFinite(start) || start <= now) continue;
+    const mine = !signed || signed.has(raid.id);
+    if (!mine && !unanswered.has(raid.id)) continue;
     seen.add(raid.id);
     for (const leadMs of REMINDER_LEADS_MS) {
       const fire = start - leadMs;
       if (fire <= now) continue;
+      if (!mine && leadMs !== REMINDER_LEADS_MS[0]) continue;
       const when = WORDS[leadMs][lang];
       const body = leadMs === REMINDER_LEADS_MS[0] && unanswered.has(raid.id) ? t(lang, "nudgeLocal") : lang === "fr"
         ? (raid.core ? `${raid.core} commence dans ${when}.` : `Commence dans ${when}.`)

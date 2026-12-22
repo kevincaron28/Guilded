@@ -3744,6 +3744,11 @@ model MobileDevice {
   // On by default; older apps never send them and keep the defaults.
   newRaids Boolean @default(true)
   raidNudges Boolean @default(true)
+  // Raid notification settings (22 Dec 2026): reminders (24 h, 2 h, 1 h), and changes or cancellations, reach a phone only for
+  // raids its member signed up for (in, waiting list or maybe; Interested for a Discord event), each behind its own switch.
+  // On by default; older apps never send them and keep the defaults.
+  raidReminders Boolean @default(true)
+  raidChanges Boolean @default(true)
   // The app on this phone has the separate Android channel for calls for help. Older apps never say so and keep "raids".
   helpChannel Boolean @default(false)
   // Finder stage 1 (22 Dec 2026): group finder pushes, on by default; older apps never send them and keep the defaults.

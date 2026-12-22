@@ -87,6 +87,35 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
   return result;
 }
 
+/**
+ * Page review 17: the My week reminder the evening before reset, on this phone only. `at` null (or off) cancels it.
+ * Asks for notification permission only when it is turned on; returns whether one is scheduled.
+ */
+export function syncWeekReminder(at: number | null, title: string, body: string | null, ask = false): Promise<boolean> {
+  const work = async (): Promise<boolean> => {
+    if (Platform.OS === "web") return false;
+    try {
+      const Notifications = await import("expo-notifications");
+      await Notifications.cancelScheduledNotificationAsync(WEEK_REMINDER_ID).catch(() => undefined);
+      if (at === null || !body || at <= Date.now()) return false;
+      let granted = (await Notifications.getPermissionsAsync()).granted;
+      if (!granted && ask) granted = (await Notifications.requestPermissionsAsync()).granted;
+      if (!granted) return false;
+      await ensureChannels(Notifications);
+      await Notifications.scheduleNotificationAsync({
+        identifier: WEEK_REMINDER_ID,
+        content: { title, body, data: { type: "week" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId: "raids" }
+      });
+      return true;
+    } catch { return false; }
+  };
+  const result = queue.then(work, work);
+  queue = result;
+  return result;
+}
+const WEEK_REMINDER_ID = "guilded-week-reminder";
+
 /** Why push could not be set up. `needsSettings` means Android will not ask again: the member must allow notifications in phone settings. */
 export class PushSetupError extends Error {
   constructor(readonly key: CopyKey, readonly needsSettings = false) { super(t("en", key)); this.name = "PushSetupError"; }

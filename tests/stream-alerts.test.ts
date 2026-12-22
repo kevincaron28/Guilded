@@ -40,13 +40,13 @@ const fixedProvider = (platform: "twitch" | "kick" | "youtube", live: Record<str
 
 const io = (member: boolean | null = true) => {
   const posts: { channelId: string; content: string }[] = [];
-  const edits: { messageId: string; content: string }[] = [];
+  const removed: { channelId: string; messageId: string }[] = [];
   const value: StreamIo = {
     isMember: async () => member,
     post: async (channelId, payload) => { posts.push({ channelId, content: payload.content }); return { id: `m${posts.length}` }; },
-    edit: async (_channelId, messageId, payload) => { edits.push({ messageId, content: payload.content }); }
+    remove: async (channelId, messageId) => { removed.push({ channelId, messageId }); }
   };
-  return { io: value, posts, edits };
+  return { io: value, posts, removed };
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -159,7 +159,7 @@ describe("checkStreams", () => {
   };
   const at = (minutes: number) => new Date(Date.parse("2026-12-07T16:00:00Z") + minutes * 60_000);
 
-  it("posts once per stream, keeps a short drop as the same stream, then marks it ended", async () => {
+  it("posts once per stream, keeps a short drop as the same stream, then deletes the post once it has ended", async () => {
     const { db, accounts } = await setup();
     const provider = fixedProvider("twitch", { alice: info("s1") });
     const out = io();
@@ -169,13 +169,13 @@ describe("checkStreams", () => {
     expect(await checkStreams(db, [provider], out.io, at(3))).toBe(0);
     provider.set({});
     await checkStreams(db, [provider], out.io, at(8));
-    expect(out.edits).toHaveLength(0);
+    expect(out.removed).toHaveLength(0);
     provider.set({ alice: info("s2") });
     expect(await checkStreams(db, [provider], out.io, at(10))).toBe(0);
     expect(accounts[0]).toMatchObject({ liveId: "s2", messageId: "m1" });
     provider.set({});
     await checkStreams(db, [provider], out.io, at(30));
-    expect(out.edits).toEqual([{ messageId: "m1", content: "⚫ <@u1> was live on Twitch." }]);
+    expect(out.removed).toEqual([{ channelId: "c1", messageId: "m1" }]);
     expect(accounts[0]).toMatchObject({ liveId: null, messageId: null });
     provider.set({ alice: info("s3") });
     expect(await checkStreams(db, [provider], out.io, at(60))).toBe(1);
@@ -200,7 +200,7 @@ describe("checkStreams", () => {
     const { db, configs } = await setup();
     const warn = vi.fn();
     const failing: StreamProvider = { platform: "kick", live: async () => { throw new Error("down"); } };
-    const gone: StreamIo = { isMember: async () => true, post: async () => "gone", edit: async () => undefined, warn };
+    const gone: StreamIo = { isMember: async () => true, post: async () => "gone", remove: async () => undefined, warn };
     await checkStreams(db, [failing, fixedProvider("twitch", { alice: info("s1") })], gone, at(1));
     expect(configs[0]).toMatchObject({ channelId: null });
     // No kick accounts, so the failing provider is never asked.
@@ -226,7 +226,7 @@ describe("community streamers", () => {
     expect(f.accounts[0]).toMatchObject({ displayName: "BigName" });
     provider.set({});
     await checkStreams(f.db, [provider], out.io, at(80));
-    expect(out.edits[0]!.content).toBe("⚫ **BigName** was live on Twitch.");
+    expect(out.removed).toEqual([{ channelId: "c1", messageId: "m1" }]);
   });
 
   it("are kept apart from members: their own limit, never removed with a member, and a member can't claim one", async () => {

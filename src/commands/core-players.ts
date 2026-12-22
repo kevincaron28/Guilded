@@ -8,6 +8,9 @@ import { bindGuildScope } from "../services/guild-scope.js";
 import { createRaidCoreService } from "../services/raid-core.js";
 import { createAuditService } from "../services/audit.js";
 import { classSpecs, findClassSpec, withCoreSpec } from "../services/core-spec.js";
+import { SPEC_ROLE_EMOJI, specRole } from "../services/dps-kind.js";
+import { specDisplayName } from "../wow-specializations.js";
+import { t } from "../i18n.js";
 import { characterName } from "../services/character-display.js";
 import { checkCoreAccess } from "./core-access.js";
 
@@ -40,7 +43,7 @@ const placeWord = (lang: Lang, place: Place) => ({
 
 function specLabel(lang: Lang, className: string, spec: string | null | undefined): string {
   const known = findClassSpec(className, spec);
-  return known ? (lang === "fr" ? known.french : known.name) : (spec ?? "");
+  return known ? specDisplayName(known, lang, true) : (spec ?? "");
 }
 
 function spotLine(lang: Lang, spot: Spot): string {
@@ -92,7 +95,8 @@ export async function playersScreen(guildId: string, coreId: string, memberId: s
         .setPlaceholder(pick(lang, "Spec they play in this core", "Spé jouée dans ce core"))
         .addOptions(
           { label: (reported ? pick(lang, `Their own spec (now ${reported})`, `Leur propre spé (en ce moment ${reported})`) : pick(lang, "Their own spec (from the game)", "Leur propre spé (du jeu)")).slice(0, 100), value: OWN_SPEC, default: !spot.spec },
-          ...classSpecs(spot.character.className).map((spec) => ({ label: lang === "fr" ? spec.french : spec.name, value: spec.name, default: spot.spec === spec.name }))
+          ...classSpecs(spot.character.className).map((spec) => ({ label: specDisplayName(spec, lang, true), description: t(lang, `role.${specRole(spec)}` as const),
+            emoji: SPEC_ROLE_EMOJI[specRole(spec)], value: spec.name, default: spot.spec === spec.name }))
         )));
     }
   }

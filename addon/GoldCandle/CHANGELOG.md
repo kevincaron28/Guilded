@@ -1,4 +1,4 @@
-# GoldCandle next version (not released yet)
+# GoldCandle 0.6.2 beta (22 December 2026)
 
 Mailbox fixes from the 22 December in-game check:
 

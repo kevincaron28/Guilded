@@ -7,7 +7,7 @@
 //   --dir <folder>  --game-version 1.60.1  --type release|beta|alpha  --editions forever,retail   passed through
 import { execute, parseArgs, releaseDir, runMain, step } from "./lib.mjs";
 
-/** @param {{ apply?: boolean, dir?: string, gameVersion?: string, type?: string }} [options] */
+/** @param {{ apply?: boolean, dir?: string, gameVersion?: string, type?: string, editions?: string }} [options] */
 export function uploadCommand({ apply = false, dir, gameVersion, type, editions } = {}) {
   const command = [process.execPath, "scripts/curseforge-upload.mjs", "--dir", releaseDir(undefined, dir)];
   if (gameVersion) command.push("--game-version", gameVersion);

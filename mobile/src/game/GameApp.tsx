@@ -28,6 +28,7 @@ import { counterOn, countOpen, flushCounts, setCounterOn } from "./playCounter";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
+import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
 import { friendCodeFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
@@ -44,7 +45,7 @@ import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -139,6 +140,7 @@ export function GameApp({ origin }: { origin: string }) {
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} onExit={() => { setStart(undefined); setPage("home"); }} />;
+  else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
@@ -150,7 +152,7 @@ export function GameApp({ origin }: { origin: string }) {
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
@@ -185,6 +187,7 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
       tiles={[
         { key: "campaign", title: g(lang, "campaign"), sub: g(lang, "campaignSub"), art: MENU_ART.campaign, onPress: () => openCampaign(fresh ? "first" : "heroes") },
         { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
+        { key: "endless", title: g(lang, "endless"), sub: g(lang, "endlessSub"), art: MENU_ART.settings, onPress: () => (fresh ? openCampaign("first") : go("endless")) },
         { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
       ]} />

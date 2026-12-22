@@ -21,6 +21,12 @@ import { loadGame } from "./skiaReady";
 import { clock, w } from "./words";
 import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes";
 import { parseMeCharacters } from "../me/meData";
+import Constants from "expo-constants";
+import { WEEKLY_CHEST, createWeeklyRun, readWeekly, saveWeekly, weekKey, weeklySeed } from "../game/weeklyCrypt";
+import { readAccount, writeAccount } from "../campaign/account";
+
+/** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
+const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
@@ -38,7 +44,8 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   // play as one of my own characters: their class is the hero, their name is on the unit frame
   const [chars, setChars] = useState<PlayAs[]>([]);
   const [playAs, setPlayAs] = useState<PlayAs | null>(null);
-  const [game, setGame] = useState<{ init: SessionInit; key: number } | null>(null);
+  const [game, setGame] = useState<{ init: SessionInit; key: number; weekly?: string } | null>(null);
+  const [weekly, setWeekly] = useState<{ best: number; chest: boolean; gift: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
   // the phone's own crypt streak (signed out too), shown when the guild's streak is not
@@ -52,6 +59,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
+    if (IS_GAME) { const rec = await readWeekly(weekKey(new Date())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0 })); }
     setLocalStreak((await readCryptStreak(dayKey(new Date()), previousDay)).current);
     // the class last taken into the crypt: the next crypt is one tap away
     const last = await readLastHero();
@@ -115,6 +123,14 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     } catch { setError(w(lang, "couldNotResume")); }
   };
   const startPractice = () => { void writeLastHero(hero); setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
+  const startWeekly = () => {
+    void writeLastHero(hero);
+    const week = weekKey(new Date());
+    setGame({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
+  };
+  const finishWeekly = (week: string, score: number) => {
+    void saveWeekly(week, score, readAccount, writeAccount).then(({ best: b, embers }) => setWeekly({ best: b, chest: true, gift: embers }));
+  };
   const exitGame = (score?: number) => { setGame(null); void (async () => { if (score && score > best) { await writePracticeBest(score); } await load(); })(); };
 
   const resumeSeconds = door?.kind === "resume" ? (() => { const log = decodeLog(door.log); return log ? Math.floor(stepsOf(log) / STEPS_PER_SECOND) : 0; })() : 0;
@@ -211,6 +227,11 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
         <Text style={daily ? styles.practiceSub : styles.ctaSub}>{best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceNote")}</Text>
       </Pressable>
 
+      {IS_GAME && weekly ? <Pressable onPress={startWeekly} accessibilityRole="button" style={({ pressed }) => [styles.practice, styles.weekly, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <Text style={styles.practiceText}>{w(lang, "weekly")}</Text>
+        <Text style={styles.practiceSub}>{weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
+      </Pressable> : null}
+
       {view?.member ? <View style={{ marginTop: 18 }}>
         <SegmentedTabs value={boardTab} onChange={setBoardTab} options={[{ value: "today", label: w(lang, "boardToday") }, { value: "week", label: w(lang, "boardWeek") }]} />
         <Card style={{ marginTop: 10 }}>
@@ -233,7 +254,13 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
 
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
-        practiceBest={best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } void playGamesCrypt(score, game.init.mode === "daily"); }} /> : null}
+        practiceBest={game.weekly ? (weekly?.best ?? 0) : best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()}
+        onPracticeAgain={() => { const again = game.weekly ? startWeekly : startPractice; setGame(null); setTimeout(again, 50); }}
+        onScore={(score) => {
+          if (game.weekly) { finishWeekly(game.weekly, score); return; }
+          if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); }
+          void playGamesCrypt(score, game.init.mode === "daily");
+        }} /> : null}
     </Modal>
   </Screen>;
 }
@@ -278,6 +305,7 @@ const styles = StyleSheet.create({
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, fontFamily: TITLE_FONT },
   ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2 },
   practice: { borderWidth: 1, borderColor: "#5a4a28", borderRadius: 14, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 12, paddingVertical: 8 },
+  weekly: { borderColor: "#7a3b2a", backgroundColor: "rgba(60,14,8,0.35)" },
   practiceText: { color: colors.gold, fontWeight: "800", fontSize: 16 },
   practiceSub: { color: colors.muted, fontSize: 12, marginTop: 2, textAlign: "center", paddingHorizontal: 12 },
   big: { color: colors.gold, fontSize: 22, fontWeight: "800" },

@@ -33,6 +33,7 @@ import { LEVEL_REACH, firstFightLevel, matchFights } from "../online/match";
 import { InviteBtn, fightName, sortFriends } from "../online/FriendsPage";
 import { mmss, ow } from "../online/words";
 import { CoopSession } from "./session";
+import { ALLY_PARTY, AllySession, allySeats } from "./allies";
 import { cw, type CoopWord } from "./words";
 
 /** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
@@ -65,6 +66,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const [listed, setListed] = useState(true);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
+  const [allies, setAllies] = useState<{ fight: string; seed: number; seats: Seat[]; key: number } | null>(null);
   const runKey = useRef(0);
 
   useEffect(() => {
@@ -109,9 +111,14 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (!link || !room || !start || !hero) return;
     void countPlay("coop_end");
     if (gaveUp) link.done();
+    settle(run, gaveUp, { dungeon: start.dungeon, heroic: start.heroic, heat: start.heat ?? {} }, room.seat, seats);
+  };
+  // my share of a party fight, online or with AI allies: my own loot roll, experience, gold, renown and embers
+  const settle = (run: RunState, gaveUp: boolean, start: { dungeon: string; heroic: boolean; heat: Record<string, number> }, me: number, party: Seat[]) => {
+    if (!hero) return;
     const found = FIGHTS.find((d) => d.stage.id === start.dungeon);
     if (!found) return;
-    const me = room.seat, myHero = seats[me]?.hero ?? hero;
+    const myHero = party[me]?.hero ?? hero;
     const h = heroSave(save, myHero);
     const levelBefore = h.level;
     // the party won if the boss fell, even with my hero down at the end; my stars from my own Health
@@ -134,6 +141,18 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain });
   };
   const backToParty = () => { setFinished(null); link.again(); runKey.current++; };
+  // 1.2: a party of AI allies on this phone (coop/allies.ts), no relay and no friends needed
+  const allyName = (id: HeroId) => cw(lang, "allyName", { cls: HEROES.find((h) => h.id === id)!.name[lang] });
+  const startAllies = (fight: string) => {
+    if (!hero) return;
+    const found = FIGHTS.find((d) => d.stage.id === fight);
+    if (!found) return;
+    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown } };
+    const size = found.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon;
+    setFinished(null);
+    setAllies({ fight, seed: (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, seats: allySeats(me, size, allyName), key: Date.now() });
+  };
+  const endAllies = () => { setFinished(null); setAllies(null); };
 
   let body;
   if (!heroes.length || !hero) {
@@ -153,6 +172,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
       <Text style={cs.muted}>{cw(lang, "sub")}</Text>
       <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
       <HeroPicker lang={lang} save={save} hero={hero} onPick={(id) => { if (!link.queue) pickHero(id); }} />
+      <Text style={cs.section}>{cw(lang, "alliesTitle").toUpperCase()}</Text>
+      <Text style={cs.small}>{cw(lang, "alliesSub")}</Text>
+      <AllyFights lang={lang} level={save.heroes[hero]!.level} disabled={!!link.queue} onGo={startAllies} />
       <Text style={cs.section}>{ow(lang, "quick").toUpperCase()}</Text>
       <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} hero={hero} onFind={find} />
       <Status lang={lang} link={link} />
@@ -178,14 +200,38 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
 
   return <View style={{ flex: 1 }}>
     {body}
-    <Modal visible={running || !!finished} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
+    <Modal visible={running || !!finished || !!allies} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {room && start && Game && seats.length ? <Game.screen key={`${start.seed}-${runKey.current}`} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
         onExit={backToParty} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={onFinish}
         heroLevel={seats[room.seat]?.save.level} title={FIGHTS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
         makeSession={() => new CoopSession(link, seats, room.seat)} /> : null}
-      {finished && hero ? <ResultOverlay lang={lang} save={save} hero={seats[room?.seat ?? 0]?.hero ?? hero} finished={finished} onRetry={backToParty} onNext={backToParty}
+      {allies && !room && Game && !finished ? <Game.screen key={allies.key} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
+        onExit={endAllies} onPracticeAgain={() => undefined} onScore={() => undefined}
+        onFinish={(run, gaveUp) => settle(run, gaveUp, { dungeon: allies.fight, heroic: false, heat: account.heat }, 0, allies.seats)}
+        heroLevel={allies.seats[0]!.save.level} title={FIGHTS.find((d) => d.stage.id === allies.fight)?.stage.name[lang]} playerName={allies.seats[0]!.name}
+        makeSession={() => new AllySession(allies.fight, allies.seats, allies.seed, false, account.heat)} /> : null}
+      {finished && hero && allies && !room ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} onRetry={() => startAllies(allies.fight)} onNext={endAllies}
+        onDone={endAllies} doneOnly={cw(lang, "alliesDone")} /> : null}
+      {finished && hero && !(allies && !room) ? <ResultOverlay lang={lang} save={save} hero={seats[room?.seat ?? 0]?.hero ?? hero} finished={finished} onRetry={backToParty} onNext={backToParty}
         onDone={backToParty} doneOnly={cw(lang, "toParty")} extra={room ? <AddParty lang={lang} link={link} room={room} /> : null} /> : null}
     </Modal>
+  </View>;
+}
+
+/** The fights a party of AI allies can take my hero to: the four highest dungeons and raid bosses open at my level. */
+function AllyFights({ lang, level, disabled, onGo }: { lang: Lang; level: number; disabled: boolean; onGo: (fight: string) => void }) {
+  const open = FIGHTS.filter((f) => dungeonOpenFor(f.stage.level, [{ save: { level } }])).reverse().slice(0, 4);
+  if (!open.length) return <Text style={cs.muted}>{cw(lang, "alliesNone")}</Text>;
+  return <View style={{ gap: 8, marginTop: 8 }}>
+    {open.map((f) => <View key={f.stage.id} style={st.allyRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={st.allyName} numberOfLines={1}>{f.stage.name[lang]}</Text>
+        <Text style={cs.small}>{cw(lang, "alliesRow", { level: f.stage.level, n: (f.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon) - 1 })}</Text>
+      </View>
+      <Pressable onPress={() => onGo(f.stage.id)} disabled={disabled} style={[cs.ghostBtn, st.allyGo, disabled && { opacity: 0.45 }]} accessibilityRole="button">
+        <Text style={cs.ghostText}>{cw(lang, "alliesGo")}</Text>
+      </Pressable>
+    </View>)}
   </View>;
 }
 
@@ -387,6 +433,9 @@ function InviteFriends({ lang, link, room }: { lang: Lang; link: CoopLink; room:
 }
 
 const st = StyleSheet.create({
+  allyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
+  allyName: { color: "#fff6e0", fontWeight: "800" },
+  allyGo: { paddingHorizontal: 18 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold, color: colors.ink, textAlign: "center", fontWeight: "900", lineHeight: 20 },
   boxOn: { backgroundColor: colors.gold },

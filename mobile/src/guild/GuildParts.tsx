@@ -16,6 +16,7 @@ import { RaidPost } from "./RaidPost";
 import { raidCalendarLink, type CalendarRaid } from "../calendar";
 import { notAnswered, weekLines } from "../raidWeek";
 import { raidWhen, type MyAnswer } from "../today";
+import type { SuggestedRole } from "../answerRole";
 
 const CHARACTER_SORTS = [{ value: "name", label: "sortName" }, { value: "level", label: "sortLevel" }] as const;
 const STANDING_SORTS = [{ value: "pr", label: "sortPr" }, { value: "ep", label: "sortEp" }, { value: "name", label: "sortName" }] as const;
@@ -74,7 +75,7 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, rosterSession = null, belowNext, shortcuts, openRaidId = null }: {
+export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, rosterSession = null, belowNext, shortcuts, openRaidId = null, suggested = null }: {
   lang: Lang; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
@@ -93,6 +94,8 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
   belowNext?: ReactNode;
   /** A raid to open in Upcoming (page review 4: the raid an officer just posted). */
   openRaidId?: string | null;
+  /** The role my answers start on before I pick one (page review 2: my main's, else my usual one). */
+  suggested?: SuggestedRole | null;
   /** Raid prep, I'm away and My record links, at the foot of the next raid's card (page review 1: they replace a second row of tabs). */
   shortcuts?: ReactNode;
 }) {
@@ -147,7 +150,7 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
       <Text style={common.muted}>{t(lang, "raidGone")}</Text>
     </View> : null}
     {focused ? <RaidPost lang={lang} raidId={focused.id} title={focused.title} at={focused.at} core={focused.core} rows={focused.signups} session={rosterSession}
-      openRaid={openOf(focused.id)} closesAt={answerOf(focused.id)?.closesAt} answerFirst highlight kicker={t(lang, "raidFromAlert").toUpperCase()} reloadKey={reloadKey(focused.id)}
+      openRaid={openOf(focused.id)} closesAt={answerOf(focused.id)?.closesAt} answerFirst highlight kicker={t(lang, "raidFromAlert").toUpperCase()} reloadKey={reloadKey(focused.id)} suggestedRole={suggested}
       links={links(focused, focused.note)}>{foot(focused.id, focused.title)}</RaidPost> : null}
     {!next ? <View style={common.hero}>
       <Text style={[common.label, { marginTop: 0 }]}>{t(lang, "nextRaid")}</Text>
@@ -158,7 +161,7 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
       const tonight = raidWhen(next.scheduledAt, Date.now()) === "tonight";
       // Page review 1 (22 Dec 2026): the answer right under the tiles, the roster folded, the raid pages as links at the foot.
       return <RaidPost lang={lang} raidId={next.id} title={next.title} at={next.scheduledAt} core={next.core} rows={feed?.signups} next={{ players: next.players, maybe: next.maybe }}
-        session={rosterSession} openRaid={openOf(next.id)} closesAt={answerOf(next.id)?.closesAt} answerFirst highlight kicker={t(lang, tonight ? "postTonightKicker" : "postNextKicker")} reloadKey={reloadKey(next.id)}
+        session={rosterSession} openRaid={openOf(next.id)} closesAt={answerOf(next.id)?.closesAt} answerFirst highlight kicker={t(lang, tonight ? "postTonightKicker" : "postNextKicker")} reloadKey={reloadKey(next.id)} suggestedRole={suggested}
         links={links({ title: next.title, at: next.scheduledAt, core: next.core }, feed?.note)} footer={shortcuts}>{foot(next.id, next.title)}</RaidPost>;
     })() : null}
     {belowNext}
@@ -183,7 +186,7 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
             <Text style={styles.chevron}>{isOpen ? "▴" : "▾"}</Text>
           </Pressable>
           {isOpen ? <RaidPost lang={lang} raidId={raid.id} title={raid.title} at={raid.at} core={raid.core} rows={raid.signups} session={rosterSession}
-            openRaid={openOf(raid.id)} closesAt={answerOf(raid.id)?.closesAt} answerFirst reloadKey={reloadKey(raid.id)} links={links(raid, raid.note)}>{foot(raid.id, raid.title)}</RaidPost> : null}
+            openRaid={openOf(raid.id)} closesAt={answerOf(raid.id)?.closesAt} answerFirst reloadKey={reloadKey(raid.id)} suggestedRole={suggested} links={links(raid, raid.note)}>{foot(raid.id, raid.title)}</RaidPost> : null}
         </View>;
       })}
     </View>}

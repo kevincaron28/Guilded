@@ -29,6 +29,7 @@ import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
 import { ToolsHub, toolIcon, type ToolId } from "./ToolsHub";
 import { raidWhen } from "../today";
+import { suggestedRole } from "../answerRole";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a literal require() path for a bundled image
 const HALL = require("../../assets/signin-hero.webp");
@@ -189,7 +190,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         </>}
         shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
           <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>
-        </Pressable>)} shareGuild={session?.guildDiscordId ?? ""} lang={lang} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
+        </Pressable>)} shareGuild={session?.guildDiscordId ?? ""} lang={lang} standings={standings} answers={guild.answers} suggested={suggestedRole(hub?.characters ?? [], guild.answers)} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal ? { rosterSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid, onLate: guild.markLate, onLead: guild.markLead } : {})} /></>) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}

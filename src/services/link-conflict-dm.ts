@@ -26,12 +26,27 @@ function undoRow(lang: Lang, conflictId: string, mine: boolean): ActionRowBuilde
     new ButtonBuilder().setCustomId(`${UNDO}${conflictId}`).setLabel(t(lang, mine ? "linkmove.mine" : "linkmove.notMine")).setStyle(ButtonStyle.Secondary));
 }
 
+/**
+ * A member named a character that is already linked to someone else (a DM, or the guild invite channel): nothing moves
+ * (owner, 21 Dec 2026: "don't switch it; send it to officers to confirm"). One CLAIMED row per character and claimant;
+ * tellLinkConflicts tells the claimant and the officer log once. True when a new claim was queued.
+ */
+export async function queueNamedClaim(database: Pick<PrismaClient, "character" | "characterLinkConflict">, guildId: string, claimantMemberId: string, characterId: string): Promise<boolean> {
+  const character = await database.character.findFirst({ where: { id: characterId, guildId }, select: { memberId: true, linkEvidence: true } });
+  if (!character || character.memberId === claimantMemberId) return false;
+  const existing = await database.characterLinkConflict.findUnique({ where: { characterId_claimantMemberId: { characterId, claimantMemberId } }, select: { id: true } });
+  if (existing) return false;
+  await database.characterLinkConflict.create({ data: { guildId, characterId, ownerMemberId: character.memberId, claimantMemberId, ownerEvidence: character.linkEvidence ?? "named", claimantEvidence: "named", status: "CLAIMED" } });
+  return true;
+}
+
 /** Announces every conflict of this server nobody was told about yet. Never throws; returns how many it announced. */
-export async function tellLinkConflicts(client: Messenger | null | undefined, database: PrismaClient, guild: { id: string; discordId: string }, lang: Lang): Promise<number> {
+export async function tellLinkConflicts(client: Messenger | null | undefined, database: PrismaClient, guild: { id: string; discordId: string }, lang: Lang,
+  options: { toldClaimants?: readonly string[] } = {}): Promise<number> {
   if (!client) return 0;
   try {
     const rows = await database.characterLinkConflict.findMany({
-      where: { guildId: guild.id, notifiedAt: null, status: { in: ["MOVED", "OPEN", "WEAKER"] } },
+      where: { guildId: guild.id, notifiedAt: null, status: { in: ["MOVED", "OPEN", "WEAKER", "CLAIMED"] } },
       include: { character: { select: { name: true, displayName: true } } }, orderBy: { createdAt: "asc" }, take: 25
     });
     if (!rows.length) return 0;
@@ -55,6 +70,10 @@ export async function tellLinkConflicts(client: Messenger | null | undefined, da
       } else if (row.status === "OPEN") {
         await send(claimant, t(lang, "linkmove.queued", vars));
         if (owner && claimant) log.push(t(lang, "linkmove.logQueued", { ...vars, from: owner, to: claimant }));
+      } else if (row.status === "CLAIMED") {
+        // A DM answer already told the member who named it (dm-character-link.ts): only the officers hear it then.
+        if (!options.toldClaimants?.includes(row.claimantMemberId)) await send(claimant, t(lang, "linkmove.claimed", vars));
+        if (owner && claimant) log.push(t(lang, "linkmove.logClaimed", { ...vars, from: owner, to: claimant }));
       } else await send(claimant, t(lang, "linkmove.weaker", vars));
     }
     if (discordGuild && log.length) await postToLogChannel(discordGuild, log.join("\n").slice(0, 1900)).catch(() => undefined);

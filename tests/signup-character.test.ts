@@ -72,7 +72,15 @@ describe("an officer adding someone else to a core", () => {
   });
   it("still asks a member signing up themselves, and names the choices", async () => {
     await expect(ownedSignupCharacter(database as never, "g", "m")).rejects.toThrow(/royaume\. \(Lebowski \(Doomhowl\), Holyroller \(Doomhowl\), Dude \(Soulseeker\)\)/);
-    const noMain = { character: { findMany: vi.fn().mockResolvedValue(rows.map(row => ({ ...row, isMain: false }))) } };
-    await expect(ownedSignupCharacter(noMain as never, "g", "m", undefined, { realm: "Doomhowl" })).rejects.toThrow(/Lebowski \(Doomhowl\), Holyroller \(Doomhowl\)\)$/);
+  });
+  it("takes the highest level when no main was picked, and a picked main over a higher alt", async () => {
+    const levels = [
+      { id: "low", name: "Lebowski", realm: "WoW Forever", isMain: true, level: 11, mainChosenAt: null },
+      { id: "high", name: "Lebowski Holyroller", realm: "WoW Forever", isMain: false, level: 55, mainChosenAt: null }
+    ];
+    const byLevel = { character: { findMany: vi.fn().mockResolvedValue(levels) } };
+    expect((await ownedSignupCharacter(byLevel as never, "g", "m", undefined, { realm: null })).id).toBe("high");
+    const picked = { character: { findMany: vi.fn().mockResolvedValue(levels.map(row => row.id === "low" ? { ...row, mainChosenAt: new Date() } : row)) } };
+    expect((await ownedSignupCharacter(picked as never, "g", "m", undefined, { realm: null })).id).toBe("low");
   });
 });

@@ -193,6 +193,9 @@ const importService = createAddonImportService(prisma);
 async function prelinkAfterUpload(client: Client, database: typeof prisma, guild: { id: string; discordId: string }, seen: Parameters<typeof prelinkInvitedCharacters>[2]): Promise<void> {
   try {
     const results = await prelinkInvitedCharacters(database, guild.id, seen);
+    // A name asked for in the invite channel that someone else holds waits for the officers (queueNamedClaim): tell them now.
+    const settings = await database.guildSettings.findUnique({ where: { guildId: guild.id }, select: { language: true } });
+    await tellLinkConflicts(client, database, guild, asLang(settings?.language));
     if (!results.length) return;
     markGuildChanged(guild.id);
     const language = await database.guildSettings.findUnique({ where: { guildId: guild.id }, select: { language: true } });

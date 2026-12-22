@@ -3,6 +3,7 @@ import { characterReference, realmKey } from "../../companion/character-identity
 import { MemberAnswerError } from "./member-answer.js";
 import { sameRealm } from "./realm-check.js";
 import { displayCharacterName } from "./character-display.js";
+import { effectiveMain } from "./character-main.js";
 
 type Db = Pick<PrismaClient, "character">;
 // Thrown from services that do not know the guild's language, so it carries both.
@@ -11,11 +12,12 @@ const REQUIRED_FR = "Choisis ton personnage pour cette inscription. Ajoute-le av
 export const CHARACTER_REQUIRED = `${REQUIRED_EN} / ${REQUIRED_FR}`;
 const CHARACTER_AMBIGUOUS = `${REQUIRED_EN} Name the character and its realm. / ${REQUIRED_FR} Précise le personnage et son royaume.`;
 
-type Owned = { name: string; displayName?: string | null; realm: string; isMain?: boolean | null };
+type Owned = { id: string; name: string; displayName?: string | null; realm: string; isMain?: boolean | null; level?: number | null; mainChosenAt?: Date | null };
 const listOf = (characters: Owned[]) => characters.slice(0, 10).map(character => `${displayCharacterName(character)} (${character.realm})`).join(", ");
 
 // When an officer picks for someone else (/core add), several matches are narrowed instead of
-// refused: the core's realm first, then the member's main. Signups by the member still ask.
+// refused: the core's realm first, then the member's main: the one they picked, else their highest level
+// (owner, 21 Dec 2026: a level 11 alt must not take a level 55 main's roster spot). Signups by the member still ask.
 export type SignupCharacterPreference = { realm?: string | null };
 function narrow<T extends Owned>(matches: T[], prefer: SignupCharacterPreference): T[] {
   let list = matches;
@@ -25,8 +27,8 @@ function narrow<T extends Owned>(matches: T[], prefer: SignupCharacterPreference
     if (onRealm.length) list = onRealm;
   }
   if (list.length > 1) {
-    const mains = list.filter(character => character.isMain);
-    if (mains.length === 1) list = mains;
+    const main = effectiveMain(list);
+    if (main) list = [main];
   }
   return list;
 }

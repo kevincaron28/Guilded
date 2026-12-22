@@ -292,6 +292,15 @@ export async function saveCraftRecent(raw: string): Promise<void> {
 }
 
 // Groups (page review 8, 22 Dec 2026): my last three group posts (Post again) and, per server, what Notify me watches. On this phone only.
+// Page review 12 (22 Dec 2026): an officer's unfinished announcement, per server, on this phone only.
+const NEWS_DRAFTS = "guilded.mobile.newsdrafts";
+export async function readNewsDrafts(): Promise<string> {
+  try { return (await readKey(NEWS_DRAFTS)) ?? ""; } catch { return ""; }
+}
+export async function saveNewsDrafts(raw: string): Promise<void> {
+  try { await writeKey(NEWS_DRAFTS, raw); } catch { /* kept for this visit */ }
+}
+
 const GROUP_DRAFTS = "guilded.mobile.groupdrafts";
 const GROUP_FILTERS = "guilded.mobile.groupfilters";
 export async function readGroupDrafts(): Promise<string> {

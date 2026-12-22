@@ -448,11 +448,10 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!channel || !channel.isSendable()) return "failed";
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
-        edit: async (channelId, messageId, payload) => {
+        remove: async (channelId, messageId) => {
           const channel = await readyClient.channels.fetch(channelId).catch(() => null);
           if (!channel || !channel.isTextBased()) return;
-          const message = await channel.messages.fetch(messageId).catch(() => null);
-          await message?.edit(payload).catch(() => undefined);
+          await channel.messages.delete(messageId).catch(() => undefined);
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.

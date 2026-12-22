@@ -31,6 +31,11 @@ import { TOOL_IDS, ToolsHub, toolDesc, toolIcon, type ToolId } from "./ToolsHub"
 import { addRecentTool, DEFAULT_BAR_TOOL, markNewsSeen, parseBarTool, parseRecentTools, parseToolsSeen, type BarTool } from "../toolsPrefs";
 import { readBarTool, readRecentTools, readToolsSeen, saveBarTool, saveRecentTools, saveToolsSeen } from "../storage";
 import { suggestedRole } from "../answerRole";
+import type { ManageView } from "../api";
+
+/** My wishlist items, main first (page review 9: offered while typing a reserve). */
+const wishlistNames = (manage: ManageView | null): string[] => [...(manage?.characters ?? [])].sort((a, b) => Number(b.isMain) - Number(a.isMain))
+  .flatMap((character) => [...character.wishlist].sort((a, b) => a.priority - b.priority).map((wish) => wish.itemName));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a literal require() path for a bundled image
 const HALL = require("../../assets/signin-hero.webp");
@@ -175,7 +180,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
         <LootTonight lang={lang} session={preview ? null : session} />
-        <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
+        <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} wishlist={wishlistNames(manage)} />
         <Standings lang={lang} hub={hub} manage={manage} standings={standings} />
         <Text style={common.label}>{t(lang, "yourCharacters").toUpperCase()}</Text>
         <Characters lang={lang} hub={hub} />

@@ -243,6 +243,14 @@ export const noAdsMemory = {
 
 // Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
 const FAVOURITES = "guilded.mobile.favourites";
+// Page review 22: the last five player searches, on this phone only.
+const PLAYER_SEARCHES = "guilded.mobile.playersearches";
+export async function readPlayerSearches(): Promise<string> {
+  try { return (await readKey(PLAYER_SEARCHES)) ?? ""; } catch { return ""; }
+}
+export async function savePlayerSearches(raw: string): Promise<void> {
+  try { await writeKey(PLAYER_SEARCHES, raw); } catch { /* kept for this visit */ }
+}
 const WEEK_TICKS = "guilded.mobile.weekticks";
 
 export async function readFavourites(): Promise<string> {

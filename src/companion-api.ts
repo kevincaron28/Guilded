@@ -1617,7 +1617,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         const view = await hub.view(guild.id, access, checks);
         // The Discord server's own name, from the bot's cache, so the companion can show it beside each character.
         const withServers = { ...view, characters: view.characters.map((c) => ({ ...c, guild: { ...c.guild, serverName: client?.guilds.cache.get(c.guild.discordId)?.name ?? null } })) };
-        json(response, 200, { ...withServers, ...(link ? { link: { battleNet: link.battleNet, characters: link.characters, battleTag } } : {}), botVersion: BOT_VERSION });
+        // Page review 16: the server's icon for the phone's banner (optional; older phones ignore it).
+        const { guildIconUrl } = await import("./services/guild-icon.js");
+        const withIcon = { ...withServers, guild: { ...withServers.guild, iconUrl: guildIconUrl(client, guild.discordId) } };
+        json(response, 200, { ...withIcon, ...(link ? { link: { battleNet: link.battleNet, characters: link.characters, battleTag } } : {}), botVersion: BOT_VERSION });
         return;
       }
       if (isHubEdit) {

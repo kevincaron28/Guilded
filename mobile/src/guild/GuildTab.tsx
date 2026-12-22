@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import { shownEdition, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import type { GuildPart } from "../routes";
@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
   bannerShade: { backgroundColor: "rgba(11,12,11,0.6)", paddingHorizontal: 14, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 10 },
   bannerTitle: { color: colors.text, fontSize: 20, lineHeight: 24, fontWeight: "800", letterSpacing: -0.3, textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 8 },
   bannerSub: { color: "#d8d2c0", fontSize: 12 },
+  serverIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "#3a3424" },
   oldLine: { color: colors.gold, fontSize: 12, fontWeight: "700", marginBottom: 4 },
   serverList: { borderRadius: 12, borderWidth: 1, borderColor: "#3a3424", backgroundColor: colors.panel, paddingHorizontal: 12, paddingVertical: 6 },
   serverRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 10 },
@@ -163,6 +164,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         a slim strip, so the next raid shows higher; the server switch sits on it. */}
     <ImageBackground source={HALL} style={styles.banner} imageStyle={styles.bannerImage} resizeMode="cover" accessibilityRole="header">
       <View style={styles.bannerShade}>
+        {hub?.iconUrl ? <Image source={{ uri: hub.iconUrl }} style={styles.serverIcon} accessibilityIgnoresInvertColors /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle} numberOfLines={1}>{guild.guildName || "Guild"}</Text>
           <Text style={styles.bannerSub} numberOfLines={1}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ") || " "}</Text>

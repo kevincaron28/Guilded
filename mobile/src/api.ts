@@ -133,6 +133,8 @@ export interface HubView {
   reserves: ReserveView;
   battleNet: boolean | null;
   battleTag: string | null;
+  /** The Discord server's icon (page review 16), null on an older server or one without an icon. */
+  iconUrl?: string | null;
 }
 
 export interface WishCharacter {
@@ -341,7 +343,9 @@ export function parseHub(body: unknown): HubView {
     }) : [],
     reserves: parseReserves(row.reserves),
     battleNet: link ? bool(link.battleNet) : null,
-    battleTag: link ? str(link.battleTag) : null
+    battleTag: link ? str(link.battleTag) : null,
+    // Page review 16: the Discord server's icon, only from Discord's own image address (a newer server).
+    iconUrl: typeof guild.iconUrl === "string" && guild.iconUrl.startsWith("https://cdn.discordapp.com/") && guild.iconUrl.length < 300 ? guild.iconUrl : null
   };
 }
 

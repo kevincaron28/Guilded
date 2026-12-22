@@ -42,7 +42,12 @@ describe("the merged group finder's pinned flow", () => {
     const open = async (value: string) => { const i: any = { customId: "dguide:kind", guild: guildWith(), values: [value], reply: vi.fn(), showModal: vi.fn() }; await handleDungeonGuideSelect(i); return i.showModal.mock.calls[0][0].toJSON(); };
     const dungeon = await open("DUNGEON"), arena = await open("ARENA");
     expect(dungeon.custom_id).toBe("dguide:create:DUNGEON");
-    expect(dungeon.components.map((r: any) => r.components[0].custom_id)).toEqual(["title", "levels"]);
+    // The dungeon form's separate boxes (22 December 2026): the dungeon list, the time, the roles list, the levels and a note.
+    expect(dungeon.components.map((label: any) => label.component.custom_id)).toEqual(["dungeon", "when", "roles", "levels", "note"]);
+    expect(dungeon.components[0].component.options.at(0)).toMatchObject({ label: "Ragefire Chasm", value: "rfc" });
+    expect(dungeon.components[0].component.options.at(-1).value).toBe("other");
+    expect(dungeon.components[0].component.options.length).toBeLessThanOrEqual(25);
+    expect(dungeon.components[2].component.options.map((o: any) => o.value)).toEqual(["TANK", "HEALER", "DPS"]);
     expect(arena.custom_id).toBe("dguide:create:ARENA");
     expect(arena.title).toContain("Arena");
     expect(arena.components.map((r: any) => r.components[0].custom_id)).toEqual(["title", "size", "levels"]);

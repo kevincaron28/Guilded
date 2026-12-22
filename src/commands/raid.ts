@@ -34,6 +34,7 @@ import { signupLayout } from "../services/signup-layout.js";
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
 import { SPEC_ROLE_EMOJI, dpsKind, signupSpec, specRole, specsForRole } from "../services/dps-kind.js";
 import { specDisplayName } from "../wow-specializations.js";
+import { expandBossList } from "../services/group-form.js";
 import { signupClassOf, signupDpsKind } from "../services/raid.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
@@ -57,7 +58,7 @@ export const raidCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("title").setDescription("Title (pick a past one, or type)").setMinLength(3).setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm").setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("description").setDescription("Description"))
-    .addStringOption((o) => o.setName("bosses").setDescription("Comma-separated boss names"))
+    .addStringOption((o) => o.setName("bosses").setDescription("Comma-separated boss names").setAutocomplete(true))
     .addStringOption((o) => o.setName("core").setDescription("Raid core (signup priority)").setAutocomplete(true))
     .addStringOption((o) => o.setName("preset").setDescription("Seat preset").setAutocomplete(true))
     .addBooleanOption((o) => o.setName("weekly").setDescription("Repeat weekly"))
@@ -434,7 +435,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   }
   if (subcommand === "create") {
     const description = interaction.options.getString("description");
-    const bosses = interaction.options.getString("bosses");
+    // The "All bosses" suggestion (or "all" / "tous") lists the raid's bosses, from the preset or the title (services/group-form.ts).
+    const bosses = expandBossList(interaction.options.getString("bosses"), interaction.options.getString("preset"), interaction.options.getString("title"));
     const tanks = interaction.options.getInteger("tanks");
     const healers = interaction.options.getInteger("healers");
     const dps = interaction.options.getInteger("dps");

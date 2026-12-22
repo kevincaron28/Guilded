@@ -541,7 +541,6 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
       await interaction.deferReply(publish ? {} : { flags: MessageFlags.Ephemeral });
       const png = await scoreCardPng(raidEndCard(report, lang, await loadCardTimeZone(prisma, context.guildId))).catch(() => null);
       const embed = raidReportEmbed(report, lang);
-      if (png) embed.setImage("attachment://raid.png");
       const note = leader && !publish ? say("Only you can see this. End the raid with `/lead end` to post it.", "Vous seul voyez ceci. Terminez le raid avec `/lead end` pour le publier.") : null;
       await interaction.editReply({ ...(note ? { content: note } : {}), embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "raid.png" })] } : {}), allowedMentions: { parse: [] } });
     }

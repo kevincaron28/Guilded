@@ -7,7 +7,7 @@ import type { DiscordJob, Prisma, PrismaClient } from "../generated/prisma/clien
 import { AttachmentBuilder, EmbedBuilder, type Client, type Guild, type MessageCreateOptions } from "discord.js";
 import { prisma } from "../database.js";
 import { cardAltText } from "./card-alt.js";
-import { messageForDelivery } from "./card-only.js";
+import { cardFileName, isCardFileOf, messageForDelivery, showsNothing } from "./card-only.js";
 import { participationDay } from "./participation-rules.js";
 
 type Db = Pick<PrismaClient, "discordJob">;
@@ -299,7 +299,8 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     const marker = `Guilded delivery ${job.id}`, link = deliveryLink(job.id);
     // Without Read Message History the check is skipped (the nonce still covers most duplicates) instead of failing the post.
     const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-    if (recent?.some(message => message.author.id === guild.client.user?.id && message.embeds.some(embed => embed.footer?.text.includes(marker) || embed.url === link))) return;
+    // A card post may have no embed left (22 Dec 2026): its card file carries the job id instead.
+    if (recent?.some(message => message.author.id === guild.client.user?.id && (message.embeds.some(embed => embed.footer?.text.includes(marker) || embed.url === link) || [...(message.attachments?.values() ?? [])].some(file => isCardFileOf(file.name, job.id))))) return;
     // The card is drawn first: a post may carry a reduced card-only message for when the picture is available.
     // An optional card is drawn here from its stored definition; without an image the post still goes out.
     const { scoreCardPng } = await import("./score-card.js");
@@ -366,8 +367,8 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       return { definition, png: definition ? await scoreCardPng(definition).catch(() => null) : null };
     };
     const { definition: cardDefinition, png: card } = await draw(payload["card"], payload["cardMember"]);
-    // A second card in the same post (the weekly honors' rookie card, 16 Nov 2026): drawn only when the first one was, shown in the second
-    // picture-less embed of the reduced message, and it takes its text line (`dropField`) off the post. Without it the text line stays.
+    // A second card for the same post (the weekly honors' rookie card, 16 Nov 2026): drawn only when the first one was, posted right
+    // after it (22 Dec 2026), and it takes its text line (`dropField`) off the post. Without it the text line stays.
     const extraStored = payload["extraCard"] && typeof payload["extraCard"] === "object" ? payload["extraCard"] as { card?: unknown; member?: unknown; dropField?: unknown } : null;
     const extra = card && extraStored ? await draw(extraStored.card, extraStored.member) : { definition: null, png: null };
     // Every card post tries again later when the picture could not be drawn (the renderer draws two at a time and answers busy), before
@@ -376,29 +377,34 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     // Nobody is notified, except the users a job names explicitly (the hall of fame's opt-in MVP ping).
     const users = Array.isArray(payload["mentionUsers"]) ? payload["mentionUsers"].filter((id): id is string => typeof id === "string" && /^\d{17,20}$/.test(id)).slice(0, 10) : [];
     // The post as it goes out with the picture (the reduced card-only message) or, when the picture is refused, as the full text post.
+    // 22 Dec 2026 (owner): the card is attached as a plain picture, shown full width like the community badges, instead of inside
+    // an embed (Discord shrinks those). The embeds that only carried the picture are left out; text embeds stay, under the picture.
+    const second = Boolean(card && extra.png && extra.definition);
     const compose = (withPicture: boolean): MessageCreateOptions => {
       const message = messageForDelivery(payload["message"] as MessageCreateOptions, payload["cardOnly"], withPicture);
-      const embeds = (message.embeds ?? []).map(embed => new EmbedBuilder("toJSON" in embed ? embed.toJSON() : embed));
-      if (!embeds.length) embeds.push(new EmbedBuilder().setDescription(message.content || "Guilded update"));
-      const last = embeds[embeds.length - 1]!;
-      // An embed without a title keeps its link invisible; with titles everywhere, an extra empty-looking embed would
-      // show, so the last one gets the link and its title simply links to the website.
-      const carrier = embeds.find(embed => !embed.data.title && !embed.data.url) ?? embeds.find(embed => !embed.data.url) ?? last;
-      if (!carrier.data.url) carrier.setURL(link);
-      // The picture sits in the first embed that has no text of its own (so a card can head a post with text embeds under it), else the last one.
-      const bare = embeds.filter(embed => !embed.data.title && !embed.data.description && !embed.data.fields?.length);
-      if (withPicture) (bare[0] ?? last).setImage("attachment://card.png");
-      const second = withPicture && extra.png && extra.definition ? bare[1] : undefined;
-      if (second) {
-        second.setImage("attachment://card2.png");
-        const drop = typeof extraStored?.dropField === "string" ? extraStored.dropField : "";
+      let embeds = (message.embeds ?? []).map(embed => new EmbedBuilder("toJSON" in embed ? embed.toJSON() : embed));
+      if (withPicture) {
+        // The second card (its own picture, posted right after) takes its text line (`dropField`) off the post.
+        const drop = second && typeof extraStored?.dropField === "string" ? extraStored.dropField : "";
         if (drop) for (const embed of embeds) if (embed.data.fields?.some(field => field.name === drop)) embed.setFields(embed.data.fields.filter(field => field.name !== drop));
+        embeds = embeds.filter(embed => !showsNothing(embed.data));
+      } else if (!embeds.length) embeds.push(new EmbedBuilder().setDescription(message.content || "Guilded update"));
+      if (embeds.length) {
+        // An embed without a title keeps its link invisible; with titles everywhere, an extra empty-looking embed would
+        // show, so the last one gets the link and its title simply links to the website.
+        const last = embeds[embeds.length - 1]!;
+        const carrier = embeds.find(embed => !embed.data.title && !embed.data.url) ?? embeds.find(embed => !embed.data.url) ?? last;
+        if (!carrier.data.url) carrier.setURL(link);
       }
-      // The second picture-less embed exists for the second card only: without that card it would show as an empty box.
-      const shown = withPicture && extraStored && bare[1] && !second ? embeds.filter(embed => embed !== bare[1]) : embeds;
-      return { ...message, embeds: shown, ...(withPicture ? { files: [new AttachmentBuilder(card!, { name: "card.png" }).setDescription(cardAltText(cardDefinition!)), ...(second ? [new AttachmentBuilder(extra.png!, { name: "card2.png" }).setDescription(cardAltText(extra.definition!))] : [])] } : {}), allowedMentions: { parse: [], users }, nonce: job.id.slice(-25), enforceNonce: true };
+      return { ...message, embeds, ...(withPicture ? { files: [new AttachmentBuilder(card!, { name: cardFileName(job.id) }).setDescription(cardAltText(cardDefinition!))] } : {}), allowedMentions: { parse: [], users }, nonce: job.id.slice(-25), enforceNonce: true };
     };
-    await sendWithPictureFallback(options => channel.send(options), compose(Boolean(card)), card ? () => compose(false) : null);
+    const pictured = await sendWithPictureFallback(options => channel.send(options), compose(Boolean(card)), card ? () => compose(false) : null);
+    // Two pictures in one post show side by side at half size, so the second card follows as its own post. Best effort: the
+    // first post already went out, and a retry would find it and stop.
+    if (pictured && second) {
+      await channel.send({ files: [new AttachmentBuilder(extra.png!, { name: cardFileName(job.id, 2) }).setDescription(cardAltText(extra.definition!))], allowedMentions: { parse: [] }, nonce: `${job.id.slice(-24)}2`, enforceNonce: true })
+        .catch((error: unknown) => console.error("Second card could not be posted", error));
+    }
   } else if (job.kind === "INVITE_CLEANUP") {
     const { runInviteCleanupJob } = await import("./invite-cleanup.js");
     await runInviteCleanupJob(guild, prisma, job);
@@ -408,9 +414,9 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
 /** A post carrying a picture is refused when the bot lacks Attach Files (50013) or the file is too large (40005). */
 const pictureRefused = (error: unknown) => { const code = (error as { code?: unknown } | null)?.code; return code === 50013 || code === 40005; };
 /** Sends the post with its picture; when Discord refuses the picture, the same post goes out once as text so a missing permission never loses it. */
-export async function sendWithPictureFallback(send: (options: MessageCreateOptions) => Promise<unknown>, withPicture: MessageCreateOptions, plain: (() => MessageCreateOptions) | null): Promise<void> {
-  try { await send(withPicture); }
-  catch (error) { if (!plain || !pictureRefused(error)) throw error; console.error("Card picture refused, posting the text instead", error); await send(plain()); }
+export async function sendWithPictureFallback(send: (options: MessageCreateOptions) => Promise<unknown>, withPicture: MessageCreateOptions, plain: (() => MessageCreateOptions) | null): Promise<boolean> {
+  try { await send(withPicture); return true; }
+  catch (error) { if (!plain || !pictureRefused(error)) throw error; console.error("Card picture refused, posting the text instead", error); await send(plain()); return false; }
 }
 
 /** Only the weekly report (key weekly-wow:) follows its switch; the daily recap shares the route and has its own. */

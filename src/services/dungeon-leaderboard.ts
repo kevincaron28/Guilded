@@ -104,7 +104,7 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     if (emptyNote && best.length + (rating?.length ?? 0) + emptyNote.length < 5800) best.setDescription(`${best.data.description ?? ""}
 
 ${emptyNote}`.trim().slice(0, 4096));
-    // The ladder picture rides on the rating embed (on the best-runs embed for a season without rating rules); without it (drawing busy or failed) the embeds are unchanged.
+    // The ladder picture is attached as a plain picture above the embeds (22 Dec 2026, full width); without it (drawing busy or failed) the embeds are unchanged.
     const ladderRows = (ratingRows ? ratingRows.map((row) => ({ name: row.name, points: row.points, dungeons: row.dungeons, ...(row.bracket ? { bracket: row.bracket } : {}), key: `${row.memberId}:${row.character ?? ""}:${row.bracket ?? ""}` }))
       : cardRows.map((row) => ({ name: row.name, points: row.points, key: row.memberId })))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
@@ -113,7 +113,6 @@ ${emptyNote}`.trim().slice(0, 4096));
     const png = ladderRows.length ? await scoreCardPng(dungeonSeasonCard(ladderRows, season.name, lang === "fr" ? "fr" : "en", Boolean(ratingRows), await loadClassBook(prisma, guild.id).catch(() => new Map<string, string>()), new Date(), moves, await loadCardTimeZone(prisma, guild.id))).catch(() => null) : null;
     // The picture lists the ranked rows: with it the rating embed keeps its rules and drops the same rows in text (no picture: unchanged).
     if (png && ratingRows) rating = ratingEmbed(ratingRows, season.name, lang, season.ratingRules, undefined, true);
-    if (png) (rating ?? best).setImage(`attachment://${DUNGEON_BOARD_CARD_FILE}`);
     const payload = { embeds: rating ? [rating, best] : [best], components: [], files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
 
     const botId = discordGuild.client.user?.id ?? "";

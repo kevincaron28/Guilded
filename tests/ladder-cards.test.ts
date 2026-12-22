@@ -48,9 +48,9 @@ describe("leaderboard cards share the ladder layout", () => {
     expect(rows[0]).not.toHaveProperty("move");
     expect(card.ladder!.columns.map(column => column.label)).toEqual(["Score", "V", "D", "% vict.", "Record", "Série"]);
     expect(card.ladder!.meta).toBe(ladderMeta("fr", at));
-    // With the card attached, the embed drops the top 3 (they repeat the card) and points at the image.
+    // With the card attached (on its own, full width), the embed drops the top 3 (they repeat the card).
     const embed = duelBoardEmbed(duelData(30), "en", "duels.png").toJSON();
-    expect(embed.image?.url).toBe("attachment://duels.png");
+    expect(embed.image).toBeUndefined();
     expect(embed.description).toBeUndefined();
     expect(duelBoardEmbed(duelData(30), "en").toJSON().description!.split("\n")).toHaveLength(10);
   });
@@ -62,7 +62,7 @@ describe("leaderboard cards share the ladder layout", () => {
     expect(card.ladder!.boards.map(board => board.title)).toEqual(["Warsong Gulch · 20-29", "Arathi Basin · 30-39"]);
     expect(card.ladder!.boards[0]!.rows[0]).toMatchObject({ rank: 1, name: "A", values: ["8", "2", "80%", "10", ""] });
     const embed = bgLadderEmbed(data, "en", "battlegrounds.png").toJSON();
-    expect(embed.image?.url).toBe("attachment://battlegrounds.png");
+    expect(embed.image).toBeUndefined();
     expect(embed.fields ?? []).toHaveLength(0);
   });
   it("dungeon season: ranked by points with the season and updated time; dungeons counted when rated", () => {

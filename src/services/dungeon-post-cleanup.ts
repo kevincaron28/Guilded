@@ -2,6 +2,7 @@ import { SnowflakeUtil, type Client, type Message } from "discord.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { DUNGEON_TIMELINE_PREFIX } from "./dungeon-announce.js";
+import { CARD_FILE_PATTERN } from "./card-only.js";
 
 // Old dungeon run cards (owner request, 20 Dec 2026): ordinary run posts leave the dungeon runs channel after two weeks, so
 // the records stay easy to find. Officer switch, off by default: /officer dungeon announce cleanup:true.
@@ -19,12 +20,15 @@ const ORDINARY_LINE = /^(?:⏱️ |🏰 |🌐 |\d+ (?:points de participation|pa
 
 /** True only for the bot's own ordinary run card: no headline, one embed, the Timeline button and nothing to celebrate. Pure. */
 export function isOldOrdinaryRunPost(message: Post, botId: string, now: Date): boolean {
-  if (message.author.id !== botId || message.pinned || message.hasThread || message.content || message.attachments.size) return false;
+  // Since 22 Dec 2026 the run card is attached as a plain picture (no embed when the card says it all); any other file keeps the post.
+  const files = [...message.attachments.values()].map((file) => file.name ?? "");
+  const carded = files.length > 0 && files.every((name) => CARD_FILE_PATTERN.test(name));
+  if (message.author.id !== botId || message.pinned || message.hasThread || message.content || (files.length && !carded)) return false;
   if (message.createdTimestamp > now.getTime() - DUNGEON_POST_KEEP_MS) return false;
-  if (message.embeds.length !== 1 || message.embeds[0]!.fields.length) return false;
+  if (message.embeds.length > 1 || (!message.embeds.length && !carded) || message.embeds[0]?.fields.length) return false;
   const buttons = message.components.flatMap((row) => "components" in row ? [...row.components] : []);
   if (buttons.length !== 1 || !("customId" in buttons[0]!) || !buttons[0].customId?.startsWith(DUNGEON_TIMELINE_PREFIX)) return false;
-  return (message.embeds[0]!.description ?? "").split("\n").every((line) => !line || ORDINARY_LINE.test(line));
+  return (message.embeds[0]?.description ?? "").split("\n").every((line) => !line || ORDINARY_LINE.test(line));
 }
 
 // Where the next pass continues in each channel. Lost on restart, which only means starting again at the two-week mark.

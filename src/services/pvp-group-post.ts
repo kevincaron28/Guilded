@@ -97,7 +97,6 @@ export function pvpGroupEmbed(data: PvpPostData, lang: Lang, image?: string): Em
   if (data.waiting.length) embed.addFields({ name: t(`Queue (${data.waiting.length})`, `File d'attente (${data.waiting.length})`),
     value: data.waiting.slice(0, 15).map((p, i) => `${i + 1}. ${name(p.name)} ${ROLE_ICON[p.role]}`).join("\n").slice(0, 1000) + (data.waiting.length > 15 ? "\n…" : "") });
   if (data.voiceChannelId) embed.addFields({ name: t("Voice", "Vocal"), value: t(`<#${data.voiceChannelId}> (private to the group; deleted when empty)`, `<#${data.voiceChannelId}> (privé pour le groupe ; supprimé quand il est vide)`) });
-  if (image) embed.setImage(`attachment://${image}`);
   return embed.setFooter({ text: t(`Group ${data.id} · the first in line is promoted when a place opens`, `Groupe ${data.id} · le premier en file passe quand une place se libère`) });
 }
 

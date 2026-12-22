@@ -33,6 +33,14 @@ describe("old dungeon run posts", () => {
     expect(removable(post({}, description))).toBe(false);
   });
 
+  it("removes an ordinary run whose card is a plain picture (since 22 Dec 2026), with or without its text embed", () => {
+    const card = new Collection([["a", { name: "guilded-card-cjob123.png" }]]);
+    expect(removable(post({ attachments: card, embeds: [] }))).toBe(true);
+    expect(removable(post({ attachments: card }, "Non classé ×1: Niveaux du groupe inconnus"))).toBe(true);
+    expect(removable(post({ attachments: card }, "🎖️ Premier donjon: Oom"))).toBe(false);
+    expect(removable(post({ attachments: new Collection([["a", { name: "guilded-card-cjob123.png" }], ["b", { name: "photo.png" }]]), embeds: [] }))).toBe(false);
+  });
+
   it("keeps records, pins, threads, files, people's messages and every other kind of post", () => {
     expect(removable(post({ content: "🏆 **Record : Glutton** · Razorfen Downs" }))).toBe(false);
     expect(removable(post({ components: [] }))).toBe(false); // the guild record card has no Timeline button

@@ -1129,6 +1129,10 @@ model GuildSettings {
   dungeonUnrankedPosts     Boolean @default(false)
   // Ordinary run posts older than two weeks are removed from the dungeon runs channel; record posts stay (/officer dungeon announce cleanup:true).
   dungeonPostCleanupEnabled Boolean @default(false)
+  // Raid sign-up channel cleanup (22 Dec 2026, services/raid-signup-sweep.ts): once a raid's date has passed, the bot's sign-up posts of
+  // past raids and members' posts written before that raid leave the channel; with no raid planned, members' posts older than a week go.
+  // Pins and anything about a raid still coming stay. Off by default (/automation raid-cleanup).
+  raidSignupCleanupEnabled Boolean @default(false)
   // 9.3.2 (docs/plans/CROSS_GUILD_RUN_SHARING_2026-11-14.md): runs made with another guild's members also count for this guild's members. Officers can switch it off.
   crossGuildRuns           Boolean @default(true)
   dailyRecapEnabled        Boolean @default(true)

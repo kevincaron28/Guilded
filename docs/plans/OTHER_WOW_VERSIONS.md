@@ -81,7 +81,11 @@ stored rows are still in the database (stage 7 was declined).
        Anniversary and Mists Classic by name, with the plain split of their size; Retail the generic sizes). Kills of
        raids `RAID_CATALOG` does not list are stored for the guild and kept off the public board, as before.
      - **S2c** (next): boards and cards that still read WoW Forever's data only.
-   - **S3:** website and phone app pages for another version's guild.
+   - **S3, website and phone app** (checked 22 December 2026): a guild's own website page (`guild-page.ts`, keyed by
+     the guild's version) and the phone app (which reads the server's answers and names no version) show that
+     guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever
+     only, like dungeon scoring: the other versions' old sections still redirect there (`RETIRED_SECTIONS` in
+     `site/nav.mjs`). Bringing them back is a separate decision.
 
 ## Not yet seen in a real client
 

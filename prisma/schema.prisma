@@ -639,6 +639,9 @@ model Character {
   // 8.5: the pre-8.5 Forever first name this row had before it took its full "First Last" name
   // (owner backfill scripts/forever-names.ts, or the member's own upload). Never a key.
   legacyName         String?
+  // Finder stage 1: the ruleset the member said this character plays on ("normal", "pvp", "rp", "rppvp") when its realm does not
+  // say (the game gives addons an empty realm since the 1.60.1 hotfix). Asked once on the phone; null = unknown.
+  ruleset            String?
   guildRankName     String?
   guildRankIndex    Int?
   guildRankAt       DateTime?
@@ -2453,6 +2456,20 @@ model DungeonGroup {
   voiceChannelId   String?
   // Set while the voice channel has nobody in it; it is deleted after a few minutes.
   voiceEmptySince  DateTime?
+  // Live dungeon finder stage 1 (22 Dec 2026, docs/plans/DUNGEON_FINDER_STAGE1.md), all optional: the dungeon (a ROUTE_BOSSES key and its
+  // name, read from the title or picked on the phone), the leader's character and what it plays on (ruleset key from realm-check.ts,
+  // ALLIANCE or HORDE, a Hardcore character), the minimum timing rating and role grade the leader wants (shown, never enforced on
+  // guildmates), whether voice is optional, and who sees it ("GUILD"; "REALM" waits for the realm board, stage 2).
+  dungeonKey       String?
+  dungeonName      String?
+  leaderCharacterId String?
+  ruleset          String?
+  faction          String?
+  hardcore         Boolean              @default(false)
+  minRating        Int?
+  minGrade         Int?
+  voiceOptional    Boolean              @default(false)
+  visibility       String               @default("GUILD")
   createdAt        DateTime             @default(now())
   startedAt        DateTime?
   closedAt         DateTime?
@@ -2469,6 +2486,8 @@ model DungeonGroupSignup {
   role     RaidRole         @default(DPS)
   status   RaidSignupStatus @default(SIGNED_UP)
   joinedAt DateTime         @default(now())
+  // Finder stage 1: the character the member joined with (phone), for scores on the post. Null from Discord buttons and older rows.
+  characterId String?
   group    DungeonGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
   member   Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
@@ -3723,6 +3742,14 @@ model MobileDevice {
   raidNudges Boolean @default(true)
   // The app on this phone has the separate Android channel for calls for help. Older apps never say so and keep "raids".
   helpChannel Boolean @default(false)
+  // Finder stage 1 (22 Dec 2026): group finder pushes, on by default; older apps never send them and keep the defaults.
+  // groupJoins: someone joined my group; groupAccepted: I moved off a waitlist; groupFull: my group is full; groupMatches: a new
+  // group fits my saved filter (groupFilter, set by the phone: kinds, roles, dungeon text; null = no saved filter, no match pushes).
+  groupJoins Boolean @default(true)
+  groupAccepted Boolean @default(true)
+  groupFull Boolean @default(true)
+  groupMatches Boolean @default(true)
+  groupFilter Json?
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)

@@ -12,6 +12,7 @@ describe("a raid push opens that raid", () => {
     const route = notificationRoute({ type: "raid", guildDiscordId: "123456", raidId: RAID, kind: "nudge" });
     expect(route).toEqual({ section: "raids", guildDiscordId: "123456", raidId: RAID });
     expect(routeTarget(route!)).toEqual({ tab: "guild", part: "raids", raidId: RAID });
+    expect(notificationRoute({ type: "group", guildDiscordId: "123456", groupId: "g1", event: "joined" })).toEqual({ section: "groups", guildDiscordId: "123456" });
     expect(routeTarget({ section: "raids" })).toEqual({ tab: "guild", part: "raids" });
   });
 });
@@ -20,7 +21,7 @@ describe("push switches", () => {
   it("reads the two new kinds, on unless the server says off (an older bot sends none)", async () => {
     const old = new GuildedClient("https://guildedwow.com", "x".repeat(40));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 })));
-    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, needsHelpChannel: false });
+    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, needsHelpChannel: false });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true, newRaids: false, raidNudges: false }), { status: 200 })));
     expect(await old.deviceState("123456")).toMatchObject({ newRaids: false, raidNudges: false });
     vi.unstubAllGlobals();

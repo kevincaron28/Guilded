@@ -24,6 +24,18 @@ function realmGroup(realm: string): RealmGroup {
   return region && ruleset ? { key: `forever:${region}:${ruleset}` } : null;
 }
 
+/**
+ * (Finder stage 1) The region and ruleset a Forever realm name says, each null when it does not say ("WoW Forever", ""). A realm
+ * of a removed edition says nothing either. The finder adds the ruleset a member gave for a character (Character.ruleset).
+ */
+export function foreverRealmParts(realm: string | null | undefined): { region: string | null; ruleset: string | null } {
+  const key = normalized(realm ?? "");
+  if (!key || !FOREVER_REALM.test(key)) return { region: null, ruleset: null };
+  const region = FOREVER_REGION.find(([pattern]) => pattern.test(key))?.[1] ?? null;
+  const ruleset = /rppvp$/.test(key) ? "rppvp" : /rp$/.test(key) ? "rp" : /pvp$/.test(key) ? "pvp" : /(pve|normal)$/.test(key) ? "normal" : null;
+  return { region, ruleset };
+}
+
 export const sameRealm = (a: string, b: string) => {
   const left = realmGroup(a);
   const right = realmGroup(b);

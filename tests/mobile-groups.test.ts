@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createGroupFor, groupsFor, joinGroupFor, leaveGroupFor, type GroupsService } from "../src/services/mobile-groups.js";
+import { createGroupFor, groupsFor, joinGroupFor, leaveGroupFor, setRulesetFor, type GroupsService } from "../src/services/mobile-groups.js";
 
 const now = new Date("2026-12-10T20:00:00Z");
 const member = { id: "m1", guildId: "g1", displayName: "Kev", guild: { name: "Québec Gold", gameEdition: "forever" } };
@@ -35,7 +35,8 @@ describe("groups from the phone", () => {
     const answer = await groupsFor(db() as never, "user", "123456", () => true, now);
     expect(answer?.groups).toHaveLength(1);
     expect(answer?.groups[0]).toMatchObject({ id: "grp1", kind: "dungeon", activity: "DUNGEON", filled: 1, mine: false, joined: null, slots: { TANK: { filled: 1, wanted: 1 }, HEALER: { filled: 0, wanted: 1 }, DPS: { filled: 0, wanted: 3 } }, members: [{ name: "Borin", role: "TANK", waitlisted: false }] });
-    expect(answer?.characters).toEqual([{ name: "Mira", className: "Mage", level: 60, role: "DPS" }]);
+    expect(answer?.characters).toMatchObject([{ name: "Mira", className: "Mage", level: 60, role: "DPS", needsRuleset: true, hardcore: false }]);
+    expect(answer?.groups[0]).toMatchObject({ dungeon: "Deadmines", visibility: "guild", guild: { name: "Québec Gold", mine: true }, openRoles: ["HEALER", "DPS"], members: [{ name: "Borin", leader: true, guildmate: true }] });
     expect(answer?.pugBoard).toBe(false);
   });
   it("answers nothing to a non-member or a server the pilot does not serve, and hides expired groups", async () => {
@@ -103,5 +104,43 @@ describe("groups from the phone", () => {
     expect(database.pugSignup.deleteMany).toHaveBeenCalledWith({ where: { requestId: "pug1", discordUserId: "user", status: "PENDING" } });
     database.pugSignup.deleteMany.mockResolvedValue({ count: 0 });
     expect(await leaveGroupFor(database as never, service(), "user", { ...base, kind: "pug", groupId: "pug1" })).toMatchObject({ status: "refused" });
+  });
+  it("finder stage 1: lists only the characters that could join, with scores, and refuses a character that cannot", async () => {
+    const database = db({ groups: [group({ minLevel: 15, maxLevel: 20, faction: "HORDE", ruleset: "americas:pvp" })] });
+    database.character.findMany = vi.fn().mockResolvedValue([
+      { id: "c1", name: "Mira", displayName: null, className: "Mage", level: 18, raidRole: "DPS", realm: "CAMWOW US2 Realm 4 PvP", race: "Orc", ruleset: null },
+      { id: "c2", name: "Elda", displayName: null, className: "Priest", level: 18, raidRole: "HEALER", realm: "", race: "Human", ruleset: null },
+      { id: "c3", name: "Grom", displayName: null, className: "Warrior", level: 40, raidRole: "TANK", realm: "", race: "Tauren", ruleset: "pvp" }
+    ]);
+    const scores = { of: (name: string, role: string | null) => name === "Borin" ? { rating: 530, dungeon: 120, grade: role === "TANK" ? 64 : null } : { rating: null, dungeon: null, grade: null } };
+    const answer = await groupsFor(database as never, "user", "123456", () => true, now, async () => scores);
+    expect(answer?.groups[0]).toMatchObject({ fits: ["Mira"], unfit: { Elda: "faction", Grom: "level" }, members: [{ name: "Borin", rating: 530, dungeonRating: 120, grade: 64 }] });
+    expect(answer?.characters.find(c => c.name === "Mira")).toMatchObject({ ruleset: "americas:pvp", needsRuleset: false, faction: "HORDE" });
+    expect(answer?.characters.find(c => c.name === "Elda")).toMatchObject({ needsRuleset: true, faction: "ALLIANCE" });
+    const groups = service();
+    database.dungeonGroup.findFirst = vi.fn(async (args: { where: { signups?: unknown } }) => args.where.signups ? null : group({ minLevel: 15, maxLevel: 20, faction: "HORDE", ruleset: "americas:pvp" }));
+    expect(await joinGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", groupId: "grp1", character: "Elda", role: "HEALER" }, () => true, now)).toMatchObject({ status: "refused", message: expect.stringContaining("other faction") });
+    expect(groups.join).not.toHaveBeenCalled();
+    expect(await joinGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", groupId: "grp1", character: "Mira", role: "DPS" }, () => true, now)).toMatchObject({ status: "ok" });
+    expect(groups.join).toHaveBeenCalledWith("grp1", "g1", "m1", "DPS", "c1");
+  });
+  it("finder stage 1: a new listing carries the dungeon, the leader's character and the leader's wishes", async () => {
+    const database = db();
+    database.character.findMany = vi.fn().mockResolvedValue([{ id: "c1", name: "Mira", displayName: null, className: "Mage", level: 18, realm: "", race: "Orc", ruleset: "pvp" }]);
+    const groups = service();
+    await createGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", dungeon: "Deadmines", role: "DPS", character: "Mira", minRating: 300, minGrade: 50, voiceOptional: true, note: "fast" }, () => true, now);
+    expect(groups.create.mock.calls[0]![0]).toMatchObject({ dungeonName: "Deadmines", leaderCharacterId: "c1", ruleset: "?:pvp", faction: "HORDE", minRating: 300, minGrade: 50, voiceOptional: true });
+    expect(groups.join).toHaveBeenCalledWith("new1", "g1", "m1", "DPS", "c1");
+    await createGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", dungeon: "Deadmines", minRating: -4, minGrade: 500, voiceOptional: "yes" }, () => true, now);
+    expect(groups.create.mock.calls[1]![0]).not.toHaveProperty("minRating");
+    expect(groups.create.mock.calls[1]![0]).not.toHaveProperty("minGrade");
+    expect(groups.create.mock.calls[1]![0]).not.toHaveProperty("voiceOptional");
+  });
+  it("finder stage 1: saves the ruleset of my own character only", async () => {
+    const database = { ...db(), character: { findMany: vi.fn().mockResolvedValue([{ id: "c1", name: "Lebowski", displayName: null }]), update: vi.fn().mockResolvedValue({}) } };
+    expect(await setRulesetFor(database as never, "user", { ...base, character: "lebowski", ruleset: "RPPVP" })).toEqual({ status: "ok", guildId: "g1" });
+    expect(database.character.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { ruleset: "rppvp" } });
+    expect(await setRulesetFor(database as never, "user", { ...base, character: "Lebowski", ruleset: "pve" })).toEqual({ status: "invalid" });
+    expect(await setRulesetFor(database as never, "user", { ...base, character: "Someone", ruleset: "pvp" })).toMatchObject({ status: "refused" });
   });
 });

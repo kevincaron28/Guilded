@@ -67,6 +67,12 @@ const copy = {
   yourReserves: { en: "Your reserves", fr: "Tes réserves" },
   nobodyReserved: { en: "Nobody has reserved yet.", fr: "Personne n'a réservé." },
   perPlayer: { en: "{count} per player", fr: "{count} par joueur" },
+  // Page review 9 (22 Dec 2026): Loot.
+  reservedBy: { en: "{count} reserved", fr: "{count} réservé(s)" },
+  myReserves: { en: "MY RESERVES · {used} OF {limit} USED", fr: "MES RÉSERVES · {used} SUR {limit}" },
+  myReservesNoLimit: { en: "MY RESERVES · {used}", fr: "MES RÉSERVES · {used}" },
+  noMyReserves: { en: "You have no reserve on this list yet.", fr: "Tu n'as pas encore de réserve sur cette liste." },
+  fromWishlist: { en: "wishlist", fr: "souhaits" },
   whereToReserve: { en: "Where to reserve", fr: "Où réserver" },
   coresUsing: { en: "Cores using soft reserves", fr: "Cores en soft reserves" },
   noSoftReserveCores: { en: "No raid core uses soft reserves right now.", fr: "Aucun core de raid n'utilise les soft reserves pour le moment." },

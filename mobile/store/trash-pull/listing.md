@@ -81,9 +81,11 @@ Huit zones, des collines vertes de Clairval à la rouille de la Marche-Rouille. 
 DONJONS ET BOSS DE RAID EN COOP ENTRE AMIS
 Crée un groupe, partage le code et joue en ligne de deux à cinq héros. Au niveau 60, attaque trois raids de quatre boss : les Profondeurs ardentes, le perchoir d'Obsidra et la Couronne creuse. Chaque boss de raid a trois phases et une mécanique à apprendre : des molosses qui n'arrêtent jamais d'arriver, une dragonne qui prend son envol, un roi qui met le feu au sol. Tank, soigneur et DPS comptent tous.
 
-9 CLASSES, TROIS RÔLES Guerrier, paladin, chasseur, voleur, prêtre, chaman, mage, démoniste et druide, en tank, soigneur ou dégâts. Chaque classe a son don et ses talents, et chaque héros trouve un meilleur équipement en route.
+9 CLASSES, TROIS RÔLES
+Guerrier, paladin, chasseur, voleur, prêtre, chaman, mage, démoniste et druide, en tank, soigneur ou dégâts. Chaque classe a son don et ses talents, et chaque héros trouve un meilleur équipement en route.
 
-UN NOUVEAU HÉROS À CHAQUE PARTIE Des armes qui s'éveillent, des reliques, des coffres d'élite et du butin de toutes les couleurs. Aucune partie ne se ressemble.
+UN NOUVEAU HÉROS À CHAQUE PARTIE
+Des armes qui s'éveillent, des reliques, des coffres d'élite et du butin de toutes les couleurs. Aucune partie ne se ressemble.
 
 LE HALL
 Chaque partie de campagne et de coop rapporte de la renommée et des braises, victoire ou défaite. Dépense-les au Hall en améliorations partagées par tous tes héros, et déplace-les gratuitement quand tu veux.

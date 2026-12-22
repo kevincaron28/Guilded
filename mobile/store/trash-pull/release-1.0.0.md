@@ -50,17 +50,16 @@ against Play Console on the day you send it, and delete any sentence that is not
 
 **How did you recruit users for your closed test?** (300 characters at most)
 
-> I used Testers Community, a paid testing service, whose testers joined the closed track through a Google Group. I also
-> shared the test with players from my World of Warcraft guild community, the players the game is made for.
+> I used Testers Community, a paid testing service, whose testers joined the closed track through a Google Group.
 
-(Keep the second sentence only if guild members really joined the test.)
+(Owner, 22 December 2026: no guild members joined the test.)
 
 **How easy was it to recruit testers?** Easy (a paid service supplied them). Your call.
 
 **Describe the engagement you received from testers** (300 characters at most)
 
-> Testers stayed opted in for the full 14 days and played the campaign, the daily crypt and co-op. Testers Community sent
-> a written report. Play showed no crashes or ANRs during the test.
+> At least 12 testers stayed opted in for 14 days in a row. Testers Community sent a written report on the game. Play
+> showed no crashes or ANRs during the test.
 
 (Play showed only 3 monthly active devices on 22 December; do not claim more than you saw.)
 
@@ -68,7 +67,7 @@ against Play Console on the day you send it, and delete any sentence that is not
 
 > Through Testers Community's written report on 13 December. Testers found no crashes or bugs. They asked for a rate
 > button, a share button, a review prompt, a confirmation before Back closes the game and a fuller store description.
-> All of these are in 1.0.0.
+> All of these are in the latest build.
 
 **Target audience**
 
@@ -77,8 +76,8 @@ against Play Console on the day you send it, and delete any sentence that is not
 
 **How your game provides value to users**
 
-> Runs of one to five minutes that always move your heroes forward: a campaign to level 60, a new daily crypt with a
-> world leaderboard, co-op dungeons and raids with friends, and Play Games achievements. It plays offline, needs no
+> Runs of one to five minutes that move your heroes forward: a campaign to level 60, a daily crypt with a world
+> leaderboard, co-op dungeons and raids with friends, and Play Games achievements. It plays offline, needs no
 > account, and its only ads are optional bonus buttons that one purchase removes.
 
 **Expected installs in the first year** Pick the honest range in the form.
@@ -86,11 +85,13 @@ against Play Console on the day you send it, and delete any sentence that is not
 **What changes did you make based on what you learned in the closed test?**
 
 > Added rate and share buttons in Settings, a one-time Google Play review prompt after a won stage, a confirmation
-> before Back closes the game, and a longer store description with clearer search words. Released as 1.0.0.
+> before Back closes the game, and a longer store description with clearer search words.
 
 **How did you decide your app is ready for production?**
 
-> The tester report found no crashes or bugs, Play's vitals showed no crashes or ANRs, the requested changes are
-> released, and I tested sign-in, the Remove ads purchase and the changes on my own phone before applying.
+> The tester report found no crashes or bugs, Play's vitals showed no crashes or ANRs during the test, the requested
+> changes are in the latest build, and the 1.0.0 release build passed an automated test that installs it on an Android
+> emulator and walks through its screens.
 
-(Send this only after the phone test is done.)
+(Say only what was really tested. If sign-in and the Remove ads purchase are tried on a device before sending, add
+that, naming the device.)

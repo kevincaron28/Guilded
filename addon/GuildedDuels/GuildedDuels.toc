@@ -1,4 +1,4 @@
-## Interface: 16001, 16002, 11509
+## Interface: 16001, 16002, 11509, 20506
 ## Title: Guilded Duels
 ## Notes: Duel results, a rating that starts at 1000 each season, head-to-head records and an end-of-duel card for WoW Forever. Counts on the Guilded duel ladders with the free companion.
 ## Notes-frFR: Résultats de duels, cote qui part de 1000 à chaque saison, bilans face à face et carte de fin de duel pour WoW Forever.

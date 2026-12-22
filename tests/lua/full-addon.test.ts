@@ -317,8 +317,8 @@ describe("the whole addon, loaded in .toc order", () => {
     expect(diagnostics(s), `rank ${rank}`).toBe("0");
   });
 
-  // Classic Era and its Hardcore realms (1.15.9, interface 11509) run Guilded in game only (docs/plans/OTHER_WOW_VERSIONS.md).
-  it.each([[16002, "forever"], [11509, "classic-era"]])("loads and runs every command on interface %i (%s) without a Lua error", (api, edition) => {
+  // Classic Era and its Hardcore realms (1.15.9, interface 11509) and TBC Anniversary (2.5.6, 20506) run Guilded in game only (docs/plans/OTHER_WOW_VERSIONS.md).
+  it.each([[16002, "forever"], [11509, "classic-era"], [20506, "classic-tbc"]])("loads and runs every command on interface %i (%s) without a Lua error", (api, edition) => {
     const s = fullAddon(1, false, api);
     expect(s.run("return NS.util.gameEdition()")).toBe(edition);
     for (const command of COMMANDS) s.run(`SlashCmdList["GUILDED"](${JSON.stringify(command)})`);

@@ -26,17 +26,20 @@ local function identity()
   if type(name) ~= "string" or name == "" then return nil end
   return realm ~= "" and (name .. "-" .. realm) or name, name, realm
 end
--- WoW Forever and Classic Era; any other client records nothing.
-local EDITIONS = { forever = true, ["classic-era"] = true }
+-- WoW Forever, Classic Era and TBC Anniversary; any other client records nothing.
+local EDITIONS = { forever = true, ["classic-era"] = true, ["classic-tbc"] = true }
+-- Hardcore realms exist on these clients only; elsewhere the check does not apply.
+local HARDCORE_EDITIONS = { forever = true, ["classic-era"] = true }
 local function edition()
   local value = ns.util and ns.util.gameEdition()
   return EDITIONS[value] and value or nil
 end
 local function supported()
-  if not edition() then return false end
+  local current = edition()
+  if not current then return false end
   local hardcore = safe(C_GameRules and C_GameRules.IsHardcoreActive)
   -- Forever and Classic Era have Hardcore realms: missing/secret Hardcore information is unknown, never assumed normal.
-  if hardcore ~= false then return false end
+  if hardcore == true or (HARDCORE_EDITIONS[current] and hardcore ~= false) then return false end
   return C_PvP and type(C_PvP.IsMatchComplete) == "function"
     and type(C_PvP.IsMatchActive) == "function"
     and type(C_PvP.GetActiveMatchBracket) == "function"

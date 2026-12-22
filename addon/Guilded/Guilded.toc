@@ -1,4 +1,4 @@
-## Interface: 16001, 16002, 11509
+## Interface: 16001, 16002, 11509, 20506
 ## Title: Guilded
 ## Notes: Raid attendance, EPGP and four loot systems, soft reserves, recipes, guild calendar, gear checks, guild map, dungeon scores for WoW Forever
 ## Notes-frFR: Présences de raid, EPGP et quatre systèmes de butin, réserves, recettes, calendrier de guilde, vérification d'équipement, carte de guilde, scores de donjon pour WoW Forever

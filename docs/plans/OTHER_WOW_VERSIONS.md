@@ -27,12 +27,15 @@ stored rows are still in the database (stage 7 was declined).
    buff catalog). The companion still skips `_classic_era_` folders and the bot still refuses Era uploads.
    Release zips stay Forever only (`EDITION_INTERFACES`), so nothing ships for Era until a packaging PR adds a
    `classic-era` zip and the owner says yes to a CurseForge file.
-3. **TBC Anniversary**, then **Mists Classic**: same shape (pre-removal branches: enchant level 70/90, extra enchant
-   slots, raid buff catalogs, level caps).
+3. **TBC Anniversary, in game only** (2.5.6, 20506): same shape as Classic Era. Enchant checks from level 70 with the
+   back, head and shoulders, back and ring readiness slots, level cap 70, the TBC raid buff catalog (no Classic world
+   buffs), battleground capture (no Hardcore realms), Scarlet Monastery wings. Then **Mists Classic** (enchant level 90,
+   its own raid buff catalog).
 4. **Retail**: the most work (Midnight secret values, the old Mythic+ keystone code from #567 and #573).
-5. **Discord sync for another version** (owner's choice): accept that edition again in `companion/game-edition.mjs`
-   (`assertForeverEdition`), let the companion watch its folder, and bring back the bot's per-edition rules that a
-   feature needs. Stored rows of that edition become visible again.
+5. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
+   (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft
+   PR #1805; after it, the companion watches `_classic_era_` folders and each feature that still reads `"forever"`
+   (about 190 places in `src/`) reads the in-game guild's edition.
 
 ## Not yet seen in a real client
 

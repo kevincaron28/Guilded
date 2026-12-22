@@ -125,7 +125,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
 
     {/* the other modes as picture tiles */}
     <View style={st.grid}>
-      {tiles.map((t, i) => <Animated.View key={t.key} entering={FadeInDown.delay(160 + i * 50).springify().damping(16)} style={st.cell}>
+      {tiles.map((t, i) => <Animated.View key={t.key} entering={FadeInDown.delay(160 + i * 50).springify().damping(16)} style={[st.cell, tiles.length % 2 === 1 && i === tiles.length - 1 && st.cellWide]}>
         <Pressable onPress={t.onPress} accessibilityRole="button" style={({ pressed }) => [pressed && st.pressed]}>
           <ImageBackground source={t.art} resizeMode="cover" style={st.tile} imageStyle={st.tileImg}>
             <View style={st.tileShade} />
@@ -194,6 +194,8 @@ const st = StyleSheet.create({
   chev: { color: GOLD, fontSize: 28 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginTop: 12 },
   cell: { width: "48.5%", marginBottom: 10 },
+  // an odd last tile takes the whole row
+  cellWide: { width: "100%" },
   tile: { height: 112, borderRadius: 14, overflow: "hidden", padding: 10, justifyContent: "flex-end", borderWidth: 1.5, borderColor: "#6b5326" },
   tileImg: { borderRadius: 13 },
   tileShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,4,14,0.45)" },

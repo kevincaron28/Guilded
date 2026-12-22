@@ -771,7 +771,7 @@ export class GuildedClient {
   }
 
   /** Officers and raid leaders: start a planned raid, or mark one player's attendance. Answers the refreshed sheet. */
-  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { memberId: string; status: string }): Promise<unknown> {
+  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { end: true } | { memberId: string; status: string }): Promise<unknown> {
     const { status, body } = await this.call("/api/v1/mobile/raid-attendance", { method: "POST", body: { guildDiscordId, raidId, ...change } });
     if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
     return body;

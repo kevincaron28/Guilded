@@ -7,31 +7,31 @@ import { RAID_CATALOG, RAID_NAME_HINTS } from "./raid-progress.js";
 // app and the finder keep reading it as before (dungeon name, "Tank", "Heal", "DPS"). Raids: /raid create suggests the raid's bosses.
 // Pure rules; the Discord side is commands/dungeon-group.ts.
 
-export interface FinderDungeon { key: string; en: string; fr: string; short: string; min: number; max: number }
+export interface FinderDungeon { key: string; en: string; short: string; min: number; max: number }
 
-// WoW Forever's 5-player dungeons, by level. Each French name is one of group-alerts.ts's DUNGEON_LEVELS names (or contains one),
-// so the levels and the alerts find the dungeon in a French title as well.
+// WoW Forever's 5-player dungeons, by level, with their English names in both languages (owner, 22 December 2026: "use English names
+// for dungeons bosses raids"). Each is one of group-alerts.ts's DUNGEON_LEVELS names, so the levels and the alerts find it in the title.
 export const FINDER_DUNGEONS: readonly FinderDungeon[] = [
-  { key: "rfc", en: "Ragefire Chasm", fr: "Gouffre de Ragefeu", short: "RFC", min: 13, max: 18 },
-  { key: "wc", en: "Wailing Caverns", fr: "Cavernes des lamentations", short: "WC", min: 17, max: 24 },
-  { key: "dm", en: "Deadmines", fr: "Les Mortemines", short: "VC", min: 17, max: 26 },
-  { key: "sfk", en: "Shadowfang Keep", fr: "Donjon d'Ombrecroc", short: "SFK", min: 22, max: 30 },
-  { key: "bfd", en: "Blackfathom Deeps", fr: "Profondeurs de Brassenoire", short: "BFD", min: 24, max: 32 },
-  { key: "stocks", en: "Stormwind Stockade", fr: "La Prison", short: "Stocks", min: 24, max: 32 },
-  { key: "gnomer", en: "Gnomeregan", fr: "Gnomeregan", short: "Gnomer", min: 29, max: 38 },
-  { key: "rfk", en: "Razorfen Kraul", fr: "Kraal de Tranchebauge", short: "RFK", min: 29, max: 38 },
-  { key: "sm", en: "Scarlet Monastery", fr: "Monastère Écarlate", short: "SM", min: 30, max: 45 },
-  { key: "rfd", en: "Razorfen Downs", fr: "Souilles de Tranchebauge", short: "RFD", min: 37, max: 46 },
-  { key: "ulda", en: "Uldaman", fr: "Uldaman", short: "Ulda", min: 41, max: 51 },
-  { key: "zf", en: "Zul'Farrak", fr: "Zul'Farrak", short: "ZF", min: 44, max: 54 },
-  { key: "mara", en: "Maraudon", fr: "Maraudon", short: "Mara", min: 46, max: 55 },
-  { key: "st", en: "Sunken Temple", fr: "Le temple d'Atal'Hakkar", short: "ST", min: 50, max: 56 },
-  { key: "brd", en: "Blackrock Depths", fr: "Profondeurs de Rochenoire", short: "BRD", min: 52, max: 60 },
-  { key: "lbrs", en: "Lower Blackrock Spire", fr: "Pic de Rochenoire inférieur", short: "LBRS", min: 55, max: 60 },
-  { key: "dme", en: "Dire Maul", fr: "Hache-Tripes", short: "DM", min: 56, max: 60 },
-  { key: "ubrs", en: "Upper Blackrock Spire", fr: "Pic de Rochenoire supérieur", short: "UBRS", min: 58, max: 60 },
-  { key: "scholo", en: "Scholomance", fr: "Scholomance", short: "Scholo", min: 58, max: 60 },
-  { key: "strat", en: "Stratholme", fr: "Stratholme", short: "Strat", min: 58, max: 60 }
+  { key: "rfc", en: "Ragefire Chasm", short: "RFC", min: 13, max: 18 },
+  { key: "wc", en: "Wailing Caverns", short: "WC", min: 17, max: 24 },
+  { key: "dm", en: "Deadmines", short: "VC", min: 17, max: 26 },
+  { key: "sfk", en: "Shadowfang Keep", short: "SFK", min: 22, max: 30 },
+  { key: "bfd", en: "Blackfathom Deeps", short: "BFD", min: 24, max: 32 },
+  { key: "stocks", en: "Stormwind Stockade", short: "Stocks", min: 24, max: 32 },
+  { key: "gnomer", en: "Gnomeregan", short: "Gnomer", min: 29, max: 38 },
+  { key: "rfk", en: "Razorfen Kraul", short: "RFK", min: 29, max: 38 },
+  { key: "sm", en: "Scarlet Monastery", short: "SM", min: 30, max: 45 },
+  { key: "rfd", en: "Razorfen Downs", short: "RFD", min: 37, max: 46 },
+  { key: "ulda", en: "Uldaman", short: "Ulda", min: 41, max: 51 },
+  { key: "zf", en: "Zul'Farrak", short: "ZF", min: 44, max: 54 },
+  { key: "mara", en: "Maraudon", short: "Mara", min: 46, max: 55 },
+  { key: "st", en: "Sunken Temple", short: "ST", min: 50, max: 56 },
+  { key: "brd", en: "Blackrock Depths", short: "BRD", min: 52, max: 60 },
+  { key: "lbrs", en: "Lower Blackrock Spire", short: "LBRS", min: 55, max: 60 },
+  { key: "dme", en: "Dire Maul", short: "DM", min: 56, max: 60 },
+  { key: "ubrs", en: "Upper Blackrock Spire", short: "UBRS", min: 58, max: 60 },
+  { key: "scholo", en: "Scholomance", short: "Scholo", min: 58, max: 60 },
+  { key: "strat", en: "Stratholme", short: "Strat", min: 58, max: 60 }
 ];
 /** The list's last choice: a dungeon not listed, named in the note. */
 export const OTHER_DUNGEON = "other";
@@ -47,7 +47,7 @@ const ROLE_ORDER: RaidRole[] = ["TANK", "HEALER", "DPS"];
 export interface GroupFormInput { dungeon: string; when?: string | null; roles?: readonly string[]; note?: string | null }
 
 /**
- * The post's title from the form's boxes, e.g. "Profondeurs de Rochenoire · 20h00 · Cherche Tank, Heal · run rapide".
+ * The post's title from the form's boxes, e.g. "Blackrock Depths · 20h00 · Cherche Tank, Heal · run rapide" (the dungeon in English).
  * Null when the leader picked "Other" with no note (nothing would say which dungeon). Cut to 100 characters.
  */
 export function groupFormTitle(input: GroupFormInput, lang: "en" | "fr"): string | null {
@@ -57,7 +57,7 @@ export function groupFormTitle(input: GroupFormInput, lang: "en" | "fr"): string
   const roles = ROLE_ORDER.filter(role => input.roles?.includes(role));
   const wanted = roles.length && roles.length < ROLE_ORDER.length
     ? `${lang === "fr" ? "Cherche" : "Need"} ${roles.map(role => ROLE_WORDS[lang][role]).join(", ")}` : "";
-  return [dungeon ? dungeon[lang] : "", clean(input.when, 20), wanted, note].filter(Boolean).join(" · ").slice(0, 100);
+  return [dungeon ? dungeon.en : "", clean(input.when, 20), wanted, note].filter(Boolean).join(" · ").slice(0, 100);
 }
 
 const clean = (text: string | null | undefined, max: number) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, max);

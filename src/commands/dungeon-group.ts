@@ -45,7 +45,7 @@ function dungeonGroupModal(lang: Lang, activityId: FinderActivity = "DUNGEON") {
   if (kind === "DUNGEON") {
     const fr = lang === "fr";
     const dungeons = new StringSelectMenuBuilder().setCustomId("dungeon").setPlaceholder(tx(lang, "Pick the dungeon")).setRequired(true)
-      .addOptions(...FINDER_DUNGEONS.map(row => ({ label: row[lang], value: row.key, description: `${row.short} · ${fr ? "niv." : "lvl"} ${row.min}-${row.max}` })),
+      .addOptions(...FINDER_DUNGEONS.map(row => ({ label: row.en, value: row.key, description: `${row.short} · ${fr ? "niv." : "lvl"} ${row.min}-${row.max}` })),
         { label: tx(lang, "Other (name it in the note)"), value: OTHER_DUNGEON, emoji: "✏️" });
     const roles = new StringSelectMenuBuilder().setCustomId("roles").setPlaceholder(tx(lang, "Any role")).setRequired(false).setMinValues(0).setMaxValues(3)
       .addOptions((["TANK", "HEALER", "DPS"] as const).map(role => ({ label: ROLE_LABELS[lang][role].split(" ")[1]!, value: role, emoji: ROLE_LABELS[lang][role].split(" ")[0]! })));

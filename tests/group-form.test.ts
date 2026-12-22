@@ -9,12 +9,13 @@ describe("the dungeon form's title", () => {
     expect(groupFormTitle({ dungeon: "brd", when: " 8:00 PM ", roles: ["TANK", "HEALER"], note: "" }, "en")).toBe("Blackrock Depths · 8:00 PM · Need Tank, Healer");
     expect(groupFormTitle({ dungeon: "strat", roles: [] }, "fr")).toBe("Stratholme");
     // Every role (or none) picked says nothing: every role is wanted.
-    expect(groupFormTitle({ dungeon: "sm", roles: ["TANK", "HEALER", "DPS"], note: "aile cathédrale" }, "fr")).toBe("Monastère Écarlate · aile cathédrale");
+    expect(groupFormTitle({ dungeon: "sm", roles: ["TANK", "HEALER", "DPS"], note: "aile cathédrale" }, "fr")).toBe("Scarlet Monastery · aile cathédrale");
     expect(groupFormTitle({ dungeon: "other", note: "Karazhan Crypts" }, "en")).toBe("Karazhan Crypts");
     expect(groupFormTitle({ dungeon: "other", note: " " }, "en")).toBeNull();
   });
 
-  it("keeps the alerts and the levels reading the title, in English and in French", () => {
+  it("names the dungeon in English in a French title too, and keeps the alerts and the levels reading it", () => {
+    expect(groupFormTitle({ dungeon: "brd", when: "20h00", roles: ["TANK"] }, "fr")).toBe("Blackrock Depths · 20h00 · Cherche Tank");
     for (const dungeon of FINDER_DUNGEONS) {
       for (const lang of ["en", "fr"] as const) {
         const title = groupFormTitle({ dungeon: dungeon.key, roles: ["HEALER"] }, lang)!;

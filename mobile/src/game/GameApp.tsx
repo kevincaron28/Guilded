@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { music } from "../play/sound";
 import { readSoundOn, writeSoundOn } from "../play/save";
-import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef } from "../play/engine";
+import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { clock } from "../play/words";
@@ -20,10 +20,17 @@ import { common } from "../ui/common";
 import { CampaignPage } from "../campaign/CampaignPage";
 import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
-import { readAccount, type Account } from "../campaign/account";
+import { readAccount, writeAccount, type Account } from "../campaign/account";
+import { payStreak } from "./streakRewards";
+import { CALENDAR_EMBERS, calendarToday, claimCalendar } from "./returnCalendar";
+import { dayKey as localDay } from "../campaign/bounties";
 import { Hub } from "./Hub";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
+import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders, type ReminderChoice } from "./cryptNotify";
+import { DEFAULT_REMINDER_HOUR, REMINDER_HOURS, type ReminderHour } from "./cryptReminders";
+import { readCryptDays } from "../play/save";
+import { counterOn, countOpen, flushCounts, setCounterOn } from "./playCounter";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
@@ -72,9 +79,27 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => {
     if (page !== "home") return;
     let live = true;
-    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { void syncPlayGames(s, a); if (live) { setSave(s); setAccount(a); } }).catch(() => {});
+    void Promise.all([readCampaign(), readAccount(), readCryptDays()]).then(async ([s, before, days]) => {
+      // 1.1: a crypt streak of 3, 7, 14 and 30 days pays embers once per streak
+      const { account: a, paid } = payStreak(before, days, dayKey(new Date()), previousDay);
+      if (paid.length) await writeAccount(a);
+      void syncPlayGames(s, a);
+      if (live) { setSave(s); setAccount(a); if (paid.length) setStreakGift({ days: paid[paid.length - 1]!.days, embers: paid.reduce((n, p) => n + p.embers, 0) }); }
+    }).catch(() => {});
     return () => { live = false; };
   }, [page]);
+  const [streakGift, setStreakGift] = useState<{ days: number; embers: number } | null>(null);
+  // 1.1: the 7-day return calendar, claimed on the hub
+  const claimToday = async () => {
+    const { account: a, embers } = claimCalendar(await readAccount(), localDay(new Date()));
+    if (!embers) return;
+    await writeAccount(a);
+    setAccount(a);
+  };
+  // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
+  useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
+  // Tapping a crypt reminder opens today's crypt.
+  useEffect(() => onCryptReminderOpened(() => setPage("daily")), []);
   const openCampaign = (how: CampaignStart) => { setStart(how); setPage("campaign"); };
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
@@ -119,6 +144,9 @@ export function GameApp({ origin }: { origin: string }) {
   }, [lang]);
   // Counts launches for the one-time review sheet (review.ts), asked after a won campaign stage.
   useEffect(() => { void countSession(); }, []);
+  // 1.1 anonymous play counts (playCounter.ts): an open counts once a day; Home sends what is queued.
+  useEffect(() => { void countOpen(); }, []);
+  useEffect(() => { if (page === "home") void flushCounts(origin); }, [page, origin]);
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
   useEffect(() => {
@@ -143,7 +171,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home onClaim={() => void claimToday()} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -165,7 +193,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -176,6 +204,9 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
   const leader = world?.rows[0];
   const fresh = !!save && Object.keys(save.heroes).length === 0;
   return <Screen onRefresh={reload}>
+    {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
+      <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
+    </Pressable> : null}
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
@@ -187,6 +218,8 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
         { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
       ]} />
+    <ReturnCalendar lang={lang} account={account} onClaim={onClaim} />
+    <ReminderAsk lang={lang} />
   </Screen>;
 }
 
@@ -212,6 +245,79 @@ function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldVie
           })}
     </Card>
   </Screen>;
+}
+
+/** The 7-day return calendar on the hub: seven gems, today's lit, one tap to claim. */
+function ReturnCalendar({ lang, account, onClaim }: { lang: "en" | "fr"; account: Account | null; onClaim: () => void }) {
+  if (!account) return null;
+  const today = calendarToday(account.calendar, localDay(new Date()));
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={styles.askTitle}>{g(lang, "calendarTitle", { n: today.day })}</Text>
+    <View style={styles.calRow}>
+      {CALENDAR_EMBERS.map((embers, i) => {
+        const done = i + 1 < today.day || (i + 1 === today.day && !today.open);
+        const now = i + 1 === today.day && today.open;
+        return <View key={i} style={[styles.calDay, done && styles.calDone, now && styles.calNow]}>
+          <Text style={styles.calNum}>{i + 1}</Text>
+          <Text style={styles.calEmbers}>{embers}</Text>
+        </View>;
+      })}
+    </View>
+    {today.open
+      ? <Pressable onPress={onClaim} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "calendarClaim", { embers: today.embers })}</Text></Pressable>
+      : <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "calendarDone")}</Text>}
+  </Card>;
+}
+
+/** Asked once, on the hub, after the player's first finished crypt: a reminder when the next crypt is waiting. */
+function ReminderAsk({ lang }: { lang: "en" | "fr" }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([readReminderChoice(), readCryptDays()]).then(([choice, days]) => { if (live) setShow(Platform.OS !== "web" && choice === undefined && days.length > 0); });
+    return () => { live = false; };
+  }, []);
+  if (!show) return null;
+  const answer = (choice: ReminderHour | null) => { setShow(false); void setReminderChoice(choice, lang); };
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={styles.askTitle}>{g(lang, "remindAsk")}</Text>
+    <Text style={common.muted}>{g(lang, "remindAskSub")}</Text>
+    <Pressable onPress={() => answer(DEFAULT_REMINDER_HOUR)} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "remindYes")}</Text></Pressable>
+    <Pressable onPress={() => answer(null)} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "remindNo")}</Text></Pressable>
+  </Card>;
+}
+
+const HOUR_WORD: Record<ReminderHour, "hourNoon" | "hour18" | "hour20"> = { 12: "hourNoon", 18: "hour18", 20: "hour20" };
+
+/** Settings: crypt reminder off or at one of three hours. */
+function ReminderSetting({ lang }: { lang: "en" | "fr" }) {
+  const [choice, setChoice] = useState<ReminderChoice>(undefined);
+  const [denied, setDenied] = useState(false);
+  useEffect(() => { void readReminderChoice().then(setChoice); }, []);
+  if (Platform.OS === "web") return null;
+  const pick = (value: string) => {
+    const next: ReminderHour | null = value === "off" ? null : (Number(value) as ReminderHour);
+    setChoice(next);
+    void setReminderChoice(next, lang).then((on) => setDenied(next !== null && !on));
+  };
+  return <>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "reminders").toUpperCase()}</Text>
+    <SegmentedTabs value={typeof choice === "number" ? String(choice) : "off"} onChange={pick}
+      options={[{ value: "off", label: g(lang, "off") }, ...REMINDER_HOURS.map((h) => ({ value: String(h), label: g(lang, HOUR_WORD[h]) }))]} />
+    <Text style={[common.muted, { marginTop: 6 }]}>{denied ? g(lang, "remindersDenied") : g(lang, "remindersSub")}</Text>
+  </>;
+}
+
+/** Settings: the anonymous play counts, on unless the player turns them off. */
+function CounterSetting({ lang }: { lang: "en" | "fr" }) {
+  const [on, setOn] = useState(true);
+  useEffect(() => { void counterOn().then(setOn); }, []);
+  const pick = (value: string) => { const next = value === "on"; setOn(next); void setCounterOn(next); };
+  return <>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "counter").toUpperCase()}</Text>
+    <SegmentedTabs value={on ? "on" : "off"} onChange={pick} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
+    <Text style={[common.muted, { marginTop: 6 }]}>{g(lang, "counterSub")}</Text>
+  </>;
 }
 
 /** The four tracks from Jonathan Shaw's "RPG Orchestral Essentials" (CC-BY 3.0: the credit must name each one). */
@@ -246,6 +352,8 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     <PlayGamesCard lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
     <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
+    <ReminderSetting lang={lang} />
+    <CounterSetting lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>
     <Card>
       <Text style={styles.creditHead}>{g(lang, "creditsMusic")}</Text>
@@ -281,5 +389,14 @@ const styles = StyleSheet.create({
   score: { color: colors.text, fontWeight: "800", minWidth: 60, textAlign: "right", fontVariant: ["tabular-nums"] },
   cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 12 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  link: { color: colors.gold, fontWeight: "700" }
+  link: { color: colors.gold, fontWeight: "700" },
+  gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
+  giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
+  calRow: { flexDirection: "row", gap: 6, marginTop: 8 },
+  calDay: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 8, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
+  calDone: { opacity: 0.45 },
+  calNow: { borderColor: colors.gold, backgroundColor: "rgba(255,207,138,0.15)" },
+  calNum: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  calEmbers: { color: "#ffcf8a", fontWeight: "800" },
+  askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

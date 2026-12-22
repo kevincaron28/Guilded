@@ -283,11 +283,6 @@ export async function removeMemberStreams(db: PrismaClient, discordId: string, u
 
 const isWow = (game?: string) => !!game && /world of warcraft|\bwow\b/i.test(game);
 
-const duration = (ms: number): string => {
-  const minutes = Math.max(1, Math.round(ms / 60_000));
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-};
-
 export interface AnnouncePayload { content: string; embeds: Record<string, unknown>[]; allowedMentions: { roles: string[]; users: string[] } }
 
 export function liveMessage(account: { userId: string; platform: string; displayName: string }, info: LiveInfo, lang: "en" | "fr", pingRoleId: string | null): AnnouncePayload {
@@ -318,39 +313,18 @@ export function liveMessage(account: { userId: string; platform: string; display
   };
 }
 
-export function endedMessage(account: { userId: string; platform: string; displayName: string; login: string }, liveSince: Date | null, endedAt: Date, lang: "en" | "fr"): AnnouncePayload {
-  const platform = account.platform as StreamPlatform;
-  const fr = lang === "fr";
-  const url = streamUrl(platform, account.login);
-  const lasted = liveSince ? duration(endedAt.getTime() - liveSince.getTime()) : null;
-  return {
-    content: (() => {
-      const who = isCommunity(account) ? `**${account.displayName}**` : `<@${account.userId}>`;
-      return fr ? `⚫ ${who} était en direct sur ${PLATFORM_NAMES[platform]}.` : `⚫ ${who} was live on ${PLATFORM_NAMES[platform]}.`;
-    })(),
-    embeds: [{
-      author: { name: `${account.displayName} · ${PLATFORM_NAMES[platform]}`, url },
-      title: fr ? "Direct terminé" : "Stream ended",
-      url,
-      color: 0x4f545c,
-      description: lasted ? (fr ? `Durée : ${lasted}. [Chaîne](${url})` : `Lasted ${lasted}. [Channel](${url})`) : `[${fr ? "Chaîne" : "Channel"}](${url})`,
-      timestamp: endedAt.toISOString()
-    }],
-    allowedMentions: { roles: [], users: [] }
-  };
-}
-
 export interface StreamIo {
   /** false: not on the server any more; null: could not tell. */
   isMember(discordId: string, userId: string): Promise<boolean | null>;
   post(channelId: string, payload: AnnouncePayload): Promise<{ id: string } | "gone" | "failed">;
-  edit(channelId: string, messageId: string, payload: AnnouncePayload): Promise<void>;
+  /** Deletes the go-live post once the stream has ended, so the channel only shows who is live now. */
+  remove(channelId: string, messageId: string): Promise<void>;
   warn?(platform: StreamPlatform, error: unknown): void;
 }
 
 /**
- * One check of every saved stream: posts once per broadcast in the server's streams channel, turns the post into
- * "stream ended" after it has been offline for 15 minutes, and drops streams of members who left. Returns posts made.
+ * One check of every saved stream: posts once per broadcast in the server's streams channel, deletes that post
+ * after the stream has been offline for 15 minutes, and drops streams of members who left. Returns posts made.
  */
 export async function checkStreams(db: PrismaClient, providers: StreamProvider[], io: StreamIo, now = new Date()): Promise<number> {
   if (!providers.length) return 0;
@@ -393,7 +367,7 @@ export async function checkStreams(db: PrismaClient, providers: StreamProvider[]
         const named = isCommunity(account) && info.displayName && info.displayName !== account.displayName ? { displayName: info.displayName.slice(0, 100) } : {};
         await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, liveSince: info.startedAt ?? now, lastLiveAt: now, messageId, ...named } });
       } else if (account.liveId && (!account.lastLiveAt || now.getTime() - account.lastLiveAt.getTime() >= SAME_STREAM_MS)) {
-        if (account.messageId && config?.channelId) await io.edit(config.channelId, account.messageId, endedMessage(account, account.liveSince, account.lastLiveAt ?? now, lang)).catch(() => undefined);
+        if (account.messageId && config?.channelId) await io.remove(config.channelId, account.messageId).catch(() => undefined);
         await db.streamAccount.update({ where: { id: account.id }, data: { liveId: null, messageId: null } });
       }
     }

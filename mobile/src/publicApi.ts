@@ -9,7 +9,8 @@ export interface SeasonChoice { id: string; label: string }
 export interface Boards { season: string; seasonId: string; seasons: SeasonChoice[]; brackets: BoardBracket[] }
 
 export interface DuelPlayer { rank: number | null; name: string; realm: string | null; className: string | null; level: number | null; guild: string | null; rating: number; ranked: boolean; wins: number; losses: number; winRate: number; streak: number }
-export interface Duels { season: string; seasons: SeasonChoice[]; duels: number; players: DuelPlayer[] }
+export interface Duels { season: string; seasons: SeasonChoice[]; duels: number; players: DuelPlayer[]; /** The latest duels, newest first (page review 19). */ recent: RecentDuel[] }
+export interface RecentDuel { at: string; winner: string; loser: string; winnerChange: number; loserChange: number; rated: boolean; fled: boolean }
 
 export interface PublicRosterRow { name: string; className: string; role: "TANK" | "HEALER" | "DPS"; bench: boolean; trial: boolean }
 export interface PublicRankingRow { name: string; ep: number; gp: number; pr: number; belowMin: boolean }
@@ -56,6 +57,11 @@ export function parseDuels(body: unknown): Duels {
       if (!p || !str(p.name)) return [];
       return [{ rank: typeof p.rank === "number" ? p.rank : null, name: str(p.name)!, realm: str(p.realm), className: str(p.className), level: typeof p.level === "number" ? p.level : null, guild: str(p.guild),
         rating: num(p.rating), ranked: p.ranked === true, wins: num(p.wins), losses: num(p.losses), winRate: num(p.winRate), streak: num(p.streak) }];
+    }),
+    recent: arr(data.recent).slice(0, 10).flatMap((raw) => {
+      const d = obj(raw);
+      if (!d || !str(d.winner) || !str(d.loser)) return [];
+      return [{ at: str(d.at) ?? "", winner: str(d.winner)!.slice(0, 40), loser: str(d.loser)!.slice(0, 40), winnerChange: num(d.winnerChange), loserChange: num(d.loserChange), rated: d.rated === true, fled: d.fled === true }];
     })
   };
 }

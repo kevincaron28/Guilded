@@ -263,6 +263,14 @@ export async function saveWeekTicks(raw: string): Promise<void> {
 const RECENT_TOOLS = "guilded.mobile.recenttools";
 const BAR_TOOL = "guilded.mobile.bartool";
 const TOOLS_SEEN = "guilded.mobile.toolsseen";
+// Page review 16: the part last open on each signed-in server.
+const SERVER_PARTS = "guilded.mobile.serverparts";
+export async function readServerParts(): Promise<string> {
+  try { return (await readKey(SERVER_PARTS)) ?? ""; } catch { return ""; }
+}
+export async function saveServerParts(raw: string): Promise<void> {
+  try { await writeKey(SERVER_PARTS, raw); } catch { /* kept for this visit */ }
+}
 export async function readRecentTools(): Promise<string> {
   try { return (await readKey(RECENT_TOOLS)) ?? ""; } catch { return ""; }
 }

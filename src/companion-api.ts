@@ -8,6 +8,7 @@ import { meSection, type MeSectionInput } from "./services/me-layout.js";
 import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
+import { addCounts, allowCount, parseCounts } from "./services/trash-pull-counter.js";
 import { createErrorReportService } from "./services/error-report.js";
 import { createDatabaseCheck } from "./services/database-health.js";
 import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
@@ -892,6 +893,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isSignInPoll = request.method === "POST" && url.pathname === "/api/v1/companion/sign-in/poll";
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
+      const isPlayCount = request.method === "POST" && url.pathname === "/api/v1/trashpull/count";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
       // Phone raid alerts (4 Dec 2026): one raid's sign-ups by role for every member; who has not answered and "Send a reminder"
       // for officers and raid leaders only (services/mobile-raid-officer.ts).
@@ -916,13 +918,22 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isDeviceRegister = request.method === "POST" && url.pathname === "/api/v1/device/register";
       const isDeviceUpload = request.method === "POST" && url.pathname === "/api/v1/device/uploads";
       const isDeviceClaim = request.method === "POST" && url.pathname === "/api/v1/device/claim";
-      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
+      if (!isRenew && !isMobileReport && !isPlayCount && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
         json(response, 404, { error: "Not found" });
         return;
       }
       const address = clientAddress(request);
       if (isLockedOut(address)) {
         json(response, 429, { error: "Too many failed attempts. Try again in a few minutes." });
+        return;
+      }
+      if (isPlayCount) {
+        // Trash Pull's anonymous play counts (services/trash-pull-counter.ts): event names and sizes only, no sign-in.
+        if (!allowCount(networkKey(address))) { json(response, 429, { error: "Too many counts from this network. Try again later." }); return; }
+        const counts = parseCounts(await readBody(request));
+        if (!counts) { json(response, 400, { error: "Not a count." }); return; }
+        await addCounts(prisma, counts);
+        json(response, 200, { ok: true });
         return;
       }
       if (isMobileReport) {

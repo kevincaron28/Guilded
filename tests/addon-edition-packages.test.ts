@@ -16,6 +16,15 @@ describe("edition release archives",()=>{
       if(addon==="GuildedDuels") { expect(files["GuildedDuels/Media/DuelCard.blp"]).toBeDefined(); expect(Object.keys(files).some(name=>name.endsWith(".mjs"))).toBe(false); }
     }
   });
+  it("lists WoW Forever 1.60.1 and 1.60.2 in every package",()=>{
+    for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
+      const built=packageEdition(addon,"forever");
+      expect(built.interface).toBe("16001, 16002");
+      expect(new TextDecoder().decode(unzipSync(built.packed)[`${addon}/EDITION.txt`])).toContain("Interface: 16001, 16002\n");
+    }
+    expect(packageEdition("Guilded","forever",16002).interface).toBe("16002");
+    expect(()=>packageEdition("Guilded","forever",[16001,20506])).toThrow();
+  });
   it("packages no other WoW edition",()=>{
     expect(()=>packageEdition("Guilded","retail",16001)).toThrow();
     expect(()=>packageEdition("Guilded","classic-era",11509)).toThrow();

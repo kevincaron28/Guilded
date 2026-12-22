@@ -7,6 +7,11 @@ Classic, Retail) were first hidden behind a switch (5 November 2026), then remov
 companion, bot, website and docs in staged PRs (#567, #568, #571, #573, #577, #578, #580, #581); the plan and
 inventory are in `docs/plans/FOREVER_ONLY_REMOVAL.md`.
 
+Forever's own patches: the addon, companion and bot treat every interface from 16000 to 16999 as WoW Forever
+(1.60.1 is 16001; 1.60.2, on the PTR since 16 December 2026, is 16002). The addon TOCs list `16001, 16002`, so the
+addons are not "out of date" on either patch. When a later Forever patch brings a new interface, add it to the TOCs
+and to `EDITION_INTERFACES` in `scripts/build-addon-editions.mjs` (the validators check the TOC line).
+
 What stays, on purpose:
 
 - **Stored data.** No migration removed anything: every `gameEdition` column and value, other editions' guilds,

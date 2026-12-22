@@ -8,9 +8,9 @@ import { validateMixinHooks } from "../../scripts/validate-mixin-hooks.mjs";
 const root = new URL(".", import.meta.url);
 const rootPath = fileURLToPath(root);
 const toc = readFileSync(new URL("Guilded.toc", root), "utf8");
-// Guilded supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md); its client is 16001.
+// Guilded supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): 1.60.1 is 16001, 1.60.2 (PTR, Dec 2026) is 16002.
 const interfaceLine = (/^## Interface:\s*(.+)$/m.exec(toc)?.[1] ?? "").trim();
-if (interfaceLine !== "16001") throw new Error(`TOC must list only WoW Forever's interface 16001, not "${interfaceLine}"`);
+if (interfaceLine !== "16001, 16002") throw new Error(`TOC must list WoW Forever's interfaces 16001, 16002, not "${interfaceLine}"`);
 if (!toc.includes("## SavedVariables:")) {
   throw new Error("TOC is missing SavedVariables metadata");
 }

@@ -21,7 +21,8 @@ export function assertForeverEdition(edition) {
 export function editionFromInterface(value) {
   if (!Number.isInteger(value)) return null;
   const api = Number(value);
-  if (api === 16001) return "forever";
+  // WoW Forever: 1.60.1 is 16001, 1.60.2 is 16002; the whole 16xxx range is Forever.
+  if (api >= 16000 && api < 17000) return "forever";
   if (api >= 11500 && api < 11600) return "classic-era";
   if (api >= 20500 && api < 20600) return "classic-tbc";
   if (api >= 50500 && api < 50600) return "classic-mists";

@@ -35,7 +35,7 @@ describe("melee and ranged DPS", () => {
   it("offers the WoW Forever specs that fit the signup's role", () => {
     expect(specsForRole("Rogue", "DPS").map(spec => spec.name)).toEqual(["Assassination", "Combat", "Subtlety"]);
     expect(specsForRole("Druid", "DPS").map(spec => spec.name)).toEqual(["Balance", "Feral"]);
-    expect(specsForRole("Druid", "TANK").map(spec => spec.name)).toEqual([]);
+    expect(specsForRole("Druid", "TANK").map(spec => spec.name)).toEqual(["Guardian"]);
     expect(specsForRole("Priest", "HEALER").map(spec => spec.name)).toEqual(["Discipline", "Holy"]);
     expect(specsForRole(null, "DPS")).toEqual([]);
   });

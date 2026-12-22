@@ -263,14 +263,16 @@ function util.clientInterface()
   if ok and not isSecret(api) and type(api) == "number" then return api end
 end
 
--- WoW Forever, plus in game only Classic Era (and its Hardcore realms, 1.15.x = 115xx) and TBC Anniversary
--- (2.5.x = 205xx): the companion skips their folders and the bot refuses their uploads. Any other client is
--- "unknown": nothing edition-specific runs. Old saved data may still carry other edition names.
+-- WoW Forever, plus in game only Classic Era (and its Hardcore realms, 1.15.x = 115xx), TBC Anniversary
+-- (2.5.x = 205xx) and Mists of Pandaria Classic (5.5.x = 505xx): the companion skips their folders and the bot
+-- refuses their uploads. Any other client is "unknown": nothing edition-specific runs. Old saved data may still
+-- carry other edition names.
 function util.gameEdition()
   local api = util.clientInterface()
   if isForeverInterface(api) then return "forever" end
   if type(api) == "number" and api >= 11500 and api < 11600 then return "classic-era" end
   if type(api) == "number" and api >= 20500 and api < 20600 then return "classic-tbc" end
+  if type(api) == "number" and api >= 50500 and api < 50600 then return "classic-mists" end
   return "unknown"
 end
 

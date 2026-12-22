@@ -29,8 +29,10 @@ stored rows are still in the database (stage 7 was declined).
    `classic-era` zip and the owner says yes to a CurseForge file.
 3. **TBC Anniversary, in game only** (2.5.6, 20506): same shape as Classic Era. Enchant checks from level 70 with the
    back, head and shoulders, back and ring readiness slots, level cap 70, the TBC raid buff catalog (no Classic world
-   buffs), battleground capture (no Hardcore realms), Scarlet Monastery wings. Then **Mists Classic** (enchant level 90,
-   its own raid buff catalog).
+   buffs), battleground capture (no Hardcore realms), Scarlet Monastery wings (#1808). Then **Mists Classic, in game
+   only** (5.5.4, 50504): enchant checks from level 90 with the back and shoulders, back and ring readiness slots,
+   level cap 90, its own group-wide raid buff catalog, battleground capture. Mists challenge modes (the old Retail
+   keystone code) are not back.
 4. **Retail**: the most work (Midnight secret values, the old Mythic+ keystone code from #567 and #573).
 5. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
    (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft

@@ -26,7 +26,7 @@ describe("WoW Forever 1.60.2 (interface 16002)", () => {
     expect(lua.run("return GuildedDB.guildKey")).toBe("Alpha-RealmA");
   });
 
-  it.each([[11509, "classic-era"], [20506, "classic-tbc"], [50504, "unknown"], [120107, "unknown"]])("does not treat interface %i as WoW Forever", (api, edition) => {
+  it.each([[11509, "classic-era"], [20506, "classic-tbc"], [50504, "classic-mists"], [120107, "unknown"]])("does not treat interface %i as WoW Forever", (api, edition) => {
     const lua = client(api);
     expect(lua.run("return tostring(NS.util.isForever())")).toBe("false");
     expect(lua.run("return NS.util.gameEdition()")).toBe(edition);

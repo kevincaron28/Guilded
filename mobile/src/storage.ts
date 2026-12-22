@@ -258,6 +258,30 @@ export async function saveWeekTicks(raw: string): Promise<void> {
   try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
 }
 
+// Guild > Tools (page review 7, 22 Dec 2026): the tools opened last, the tool in the top bar, and when News was last opened per server.
+// On this phone only, never sent anywhere.
+const RECENT_TOOLS = "guilded.mobile.recenttools";
+const BAR_TOOL = "guilded.mobile.bartool";
+const TOOLS_SEEN = "guilded.mobile.toolsseen";
+export async function readRecentTools(): Promise<string> {
+  try { return (await readKey(RECENT_TOOLS)) ?? ""; } catch { return ""; }
+}
+export async function saveRecentTools(raw: string): Promise<void> {
+  try { await writeKey(RECENT_TOOLS, raw); } catch { /* kept for this visit */ }
+}
+export async function readBarTool(): Promise<string> {
+  try { return (await readKey(BAR_TOOL)) ?? ""; } catch { return ""; }
+}
+export async function saveBarTool(raw: string): Promise<void> {
+  try { await writeKey(BAR_TOOL, raw); } catch { /* kept for this visit */ }
+}
+export async function readToolsSeen(): Promise<string> {
+  try { return (await readKey(TOOLS_SEEN)) ?? ""; } catch { return ""; }
+}
+export async function saveToolsSeen(raw: string): Promise<void> {
+  try { await writeKey(TOOLS_SEEN, raw); } catch { /* kept for this visit */ }
+}
+
 // The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.
 const WIDGET_KEY = "guilded.widget.nextRaid.v1";
 export async function readWidgetText(): Promise<string | null> {

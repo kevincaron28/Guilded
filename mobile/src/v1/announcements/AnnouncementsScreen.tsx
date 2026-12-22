@@ -59,7 +59,7 @@ export async function ensureNewsChannel(): Promise<void> {
   } catch { /* notifications unavailable: the push falls back to the default channel */ }
 }
 
-export function AnnouncementsScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+export function AnnouncementsScreen({ lang, session, startComposing = false }: { lang: Lang; session: Session | null; startComposing?: boolean }) {
   const client = () => new GuildedClient(session!.apiOrigin, session!.companionCredential);
   const feed = useCachedResource<AnnouncementList>(session ? guildCacheKey(session.guildDiscordId, "announcements") : `sample.announcements.${lang}`, async () => {
     if (!session) return SAMPLE(lang);
@@ -68,7 +68,8 @@ export function AnnouncementsScreen({ lang, session }: { lang: Lang; session: Se
     catch (error) { if (error instanceof ApiError && error.status === 401) await clearSession(); throw error; }
   }, isAnnouncementList);
   useOnPull(feed.reload);
-  const [composing, setComposing] = useState(false);
+  // Page review 7: the officer shortcut "Write news" on the Tools grid opens the composer straight away.
+  const [composing, setComposing] = useState(startComposing);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [push, setPush] = useState(false);

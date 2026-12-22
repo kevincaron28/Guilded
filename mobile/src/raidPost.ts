@@ -111,3 +111,9 @@ export function startsIn(at: string, lang: Lang, now = Date.now()): string {
 /** Seats still free per capped role, for the "Open spots" line. */
 export const openSpots = (model: RaidPostModel): { role: RaidRoleName; open: number }[] =>
   model.columns.flatMap((column) => column.cap !== null && column.cap > column.players.length ? [{ role: column.role, open: column.cap - column.players.length }] : []);
+
+/** Seats left in one role: null when the role has no cap or the caps are not known yet (they come with the full list). */
+export const roleRoom = (model: RaidPostModel, role: RaidRoleName): number | null => {
+  const column = model.columns.find((item) => item.role === role);
+  return column && column.cap !== null && column.cap > 0 ? Math.max(0, column.cap - column.players.length) : null;
+};

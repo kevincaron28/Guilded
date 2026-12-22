@@ -6,6 +6,25 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.1.2",
+      "date": "2026-12-22",
+      "en": [
+        "Guild page: Role grades and Duels open again while the Dungeon board is showing",
+        "A new install no longer lists the whole guild as new members on its first login",
+        "Raid cores: officers run the roster, raid dates, size and minimums from the core card",
+        "Cards post as full-width pictures",
+        "A Discord name that fits a character now asks before linking it"
+      ],
+      "fr": [
+        "Page Guilde : Notes par rôle et Duels s'ouvrent de nouveau quand Classement donjons est affiché",
+        "Une nouvelle installation ne liste plus toute la guilde comme nouveaux membres à la première connexion",
+        "Cores de raid : les officiers gèrent le roster, les dates, la taille et les minimums depuis la carte du core",
+        "Les cartes s'affichent en images pleine largeur",
+        "Un nom Discord qui correspond à un personnage demande maintenant avant de le lier"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.1.1",
       "date": "2026-12-20",
       "en": [

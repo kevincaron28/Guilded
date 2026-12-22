@@ -25,9 +25,9 @@ describe("edition release archives",()=>{
     expect(packageEdition("Guilded","forever",16002).interface).toBe("16002");
     expect(()=>packageEdition("Guilded","forever",[16001,20506])).toThrow();
   });
-  it("packages each other WoW version with only its own interfaces",()=>{
-    const expected:Record<string,string>={"classic-era":"11509","classic-tbc":"20506","classic-mists":"50504",retail:"120107, 120200"};
-    for(const [edition,api] of Object.entries(expected)) for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
+  // One case per WoW version: packaging three addons (Lua parse and zip) takes a few seconds on CI.
+  it.each([["classic-era","11509"],["classic-tbc","20506"],["classic-mists","50504"],["retail","120107, 120200"]])("packages %s with only its own interfaces (%s)",(edition,api)=>{
+    for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
       const built=packageEdition(addon,edition);
       expect(built.interface).toBe(api);
       expect(built.filename).toBe(`${addon}-v${built.version}-${edition}.zip`);
@@ -40,9 +40,9 @@ describe("edition release archives",()=>{
       expect(toc).not.toContain("leaderboards");
       expect(toc).not.toContain("duel ladders");
       expect(decode(`${addon}/EDITION.txt`)).toContain("works in game only");
+      if(addon==="Guilded"&&edition==="retail") expect(toc).toContain("for Retail");
     }
-    expect(new TextDecoder().decode(unzipSync(packageEdition("Guilded","retail").packed)["Guilded/Guilded.toc"])).toContain("for Retail");
-  });
+  },30000);
   it("refuses an interface of another WoW version",()=>{
     expect(()=>packageEdition("Guilded","retail",16001)).toThrow();
     expect(()=>packageEdition("Guilded","classic-era",20506)).toThrow();

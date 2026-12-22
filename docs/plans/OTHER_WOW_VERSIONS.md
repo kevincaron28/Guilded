@@ -77,7 +77,10 @@ stored rows are still in the database (stage 7 was declined).
      - **S2a** (done): the in-game roster on the phone, the server stats' member trend (roster, joins, leaves), the
        guild participants check and the raid-kill check (`guildKnownNames`, which also knows a player by name when
        the roster keys carry the realm).
-     - **S2b** (next): raids and their catalogs per version (`raid-presets.ts`, `RAID_CATALOG`), then boards and cards.
+     - **S2b** (done): each version's raids as presets for raids and cores (`raid-presets.ts`: Classic Era, TBC
+       Anniversary and Mists Classic by name, with the plain split of their size; Retail the generic sizes). Kills of
+       raids `RAID_CATALOG` does not list are stored for the guild and kept off the public board, as before.
+     - **S2c** (next): boards and cards that still read WoW Forever's data only.
    - **S3:** website and phone app pages for another version's guild.
 
 ## Not yet seen in a real client

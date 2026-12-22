@@ -30,6 +30,8 @@ const G = {
   signOut: { en: "Sign out", fr: "Me déconnecter" },
   language: { en: "Language", fr: "Langue" },
   privacy: { en: "Privacy", fr: "Confidentialité" },
+  counter: { en: "Anonymous play counts", fr: "Statistiques anonymes" },
+  counterSub: { en: "Counts like \"a first fight was won\" help make the game better. No name, no account, nothing about you.", fr: "Des comptes comme « un premier combat gagné » aident à améliorer le jeu. Aucun nom, aucun compte, rien sur toi." },
   sound: { en: "Sound and music", fr: "Son et musique" },
   on: { en: "On", fr: "Activé" },
   off: { en: "Off", fr: "Désactivé" },

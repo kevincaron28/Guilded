@@ -35,8 +35,12 @@ stored rows are still in the database (stage 7 was declined).
    keystone code) are not back.
 4. **Retail, in game only** (12.1.7, 120107; the TOCs also list 12.2.0's 120200, on the PTR): enchant checks from
    level 90 on Retail's slots (head, shoulders, chest, legs, feet, rings, main hand), back and ring readiness slots,
-   level cap 90, the six group-wide Retail raid buffs, battleground capture. Next for Retail: Mythic+ (the keystone
-   tracking, key sharing and run card from before #567), then the Retail bits of dungeon scoring.
+   level cap 90, the six group-wide Retail raid buffs, battleground capture. Then **Retail Mythic+ in game**: a
+   keystone starts the run (`CHALLENGE_MODE_START`), the run ends on the game's own completion (`CHALLENGE_MODE_COMPLETED`,
+   not the last boss), a reset or a new key abandons the attempt, and the run keeps the key level, map, affixes,
+   the official penalty-inclusive timer and whether it was in time; the results window and peer summaries show them.
+   Only Retail runs this path; every other version ignores the challenge events. Not back: key sharing (the
+   Availability module it lived in was removed in #821) and Retail dungeon scoring (the bot scores Forever only).
 5. **Release files for the other versions** (owner, 22 December 2026: "Release prep"): `EDITION_INTERFACES` builds a zip
    per version (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`), each listing only its own
    interfaces, with TOC notes that drop the companion leaderboard and duel ladder lines and an `EDITION.txt` saying it

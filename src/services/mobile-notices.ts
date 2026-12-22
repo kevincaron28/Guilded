@@ -59,3 +59,40 @@ export async function queueRaidSpotPush(database: NoticeDb, spot: { guildId: str
   }
   return devices.length;
 }
+
+/** How far back a tick looks for claims and finished requests: a missed tick or two still pushes; the event key stops repeats. */
+export const CRAFT_PUSH_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Phone page review 5 (22 Dec 2026, Kevin: "All 6"): a push to the requester's phones when a crafter claims their request or marks it
+ * done, wherever that happened (Discord, the addon's Orders page, the phone). Read from the requests themselves each minute, so no
+ * claim path needs a hook. One push per request and event (the event key), dropped at send time if the state changed back.
+ */
+export async function queueCraftUpdates(database: Pick<PrismaClient, "craftRequest" | "mobileDevice" | "mobileDelivery">, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - CRAFT_PUSH_WINDOW_MS);
+  const rows = await database.craftRequest.findMany({
+    where: { OR: [{ status: "CLAIMED", claimedAt: { gte: since } }, { status: "DONE", doneAt: { gte: since } }] },
+    select: { id: true, guildId: true, requesterId: true, crafterId: true, status: true, item: true, quantity: true, crafterCharacter: true, crafter: { select: { displayName: true } } },
+    take: 200
+  });
+  let queued = 0;
+  for (const row of rows) {
+    if (row.crafterId === row.requesterId) continue;
+    const devices = await database.mobileDevice.findMany({
+      where: { enabled: true, craftUpdates: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { id: row.requesterId, guildId: row.guildId, status: "ACTIVE" } } },
+      select: { id: true, generation: true }, take: 10
+    });
+    const event = row.status === "DONE" ? "done" as const : "claimed" as const;
+    const notice: NoticeAlert = { kind: "craft", event, requestId: row.id, item: row.item.slice(0, 80), quantity: row.quantity, crafter: (row.crafterCharacter || row.crafter?.displayName || null)?.slice(0, 60) ?? null };
+    for (const device of devices) {
+      const key = noticeKey(device.generation, { kind: "craft", id: row.id, event });
+      await database.mobileDelivery.upsert({
+        where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } },
+        create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: new Date(now.getTime() + 6 * 3_600_000), payload: notice as unknown as Prisma.InputJsonValue },
+        update: {}
+      });
+      queued++;
+    }
+  }
+  return queued;
+}

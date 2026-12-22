@@ -1,9 +1,9 @@
 import { APP_LINK_ORIGINS } from "./links";
 import { characterFromLink } from "./v1/quick/names";
 
-export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups";
+export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting";
 export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string; character?: string }
-const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups"];
+const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting"];
 
 /** App links carry destinations, never credentials or untrusted external URLs. */
 export function mobileRoute(url: string): MobileRoute | null {
@@ -46,12 +46,14 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (row.type === "news") return { section: "news", guildDiscordId: row.guildDiscordId };
   // Finder stage 1: a group finder push (someone joined my group, a spot opened, my group is full, a group fits my filter) opens Groups.
   if (row.type === "group") return { section: "groups", guildDiscordId: row.guildDiscordId };
+  // Crafting (review 5): someone took or finished my crafting request opens Guild > Crafting.
+  if (row.type === "craft") return { section: "crafting", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
 export type TabName = "guild" | "stats" | "play" | "news" | "me";
-export type GuildPart = "roster" | "map" | "raids" | "news" | "groups";
+export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting";
 /**
  * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
@@ -66,6 +68,7 @@ export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPar
     case "map": return { tab: "guild", part: "map" };
     case "news": return { tab: "guild", part: "news" };
     case "groups": return { tab: "guild", part: "groups" };
+    case "crafting": return { tab: "guild", part: "crafting" };
     default: return { tab: "guild", part: "roster" };
   }
 }

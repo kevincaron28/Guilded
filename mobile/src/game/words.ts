@@ -30,6 +30,7 @@ const G = {
   signOut: { en: "Sign out", fr: "Me déconnecter" },
   language: { en: "Language", fr: "Langue" },
   privacy: { en: "Privacy", fr: "Confidentialité" },
+  streakGift: { en: "{n}-day crypt streak: +{embers} embers", fr: "Série de {n} jours à la crypte : +{embers} braises" },
   reminders: { en: "Crypt reminder", fr: "Rappel de la crypte" },
   remindersSub: { en: "One reminder a day, only when today's crypt is still waiting. Never at night.", fr: "Un rappel par jour, seulement si la crypte du jour t'attend encore. Jamais la nuit." },
   remindersDenied: { en: "Your phone blocks notifications for Trash Pull. Allow them in the phone's settings.", fr: "Ton téléphone bloque les notifications de Trash Pull. Autorise-les dans les réglages du téléphone." },

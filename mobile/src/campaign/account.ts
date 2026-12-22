@@ -8,6 +8,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { RunMods, SpawnEvent } from "../play/engine";
 import { dayKey, parseBountyDay, trackBounties, type BountyDay, type BountyPaid } from "./bounties";
+import { parseStreakPaid, type StreakPaid } from "../game/streakRewards";
 
 export interface Account {
   v: 1;
@@ -23,6 +24,8 @@ export interface Account {
   bounty?: BountyDay;
   /** Lifetime totals over every campaign and co-op run, for the Play Games achievements (game/playGamesProgress.ts). */
   life?: Life;
+  /** The crypt streak milestones already paid for the streak alive now (game/streakRewards.ts). */
+  streakPaid?: StreakPaid;
 }
 export interface Life { runs: number; wins: number; kills: number; elites: number; shrines: number; coopWins: number; raidWins: number; bountyDays: number }
 export const LIFE_KEYS = ["runs", "wins", "kills", "elites", "shrines", "coopWins", "raidWins", "bountyDays"] as const satisfies readonly (keyof Life)[];
@@ -198,7 +201,8 @@ export function parseAccount(text: string | null): Account {
     const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
     const bounty = parseBountyDay(raw.bounty);
     const life = raw.life && typeof raw.life === "object" ? Object.fromEntries(LIFE_KEYS.map((k) => [k, num((raw.life as unknown as Record<string, unknown>)[k])])) as unknown as Life : null;
-    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}), ...(life ? { life } : {}) };
+    const streakPaid = parseStreakPaid(raw.streakPaid);
+    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}), ...(life ? { life } : {}), ...(streakPaid ? { streakPaid } : {}) };
   } catch { return newAccount(); }
 }
 export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }

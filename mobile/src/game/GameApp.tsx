@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { music } from "../play/sound";
 import { readSoundOn, writeSoundOn } from "../play/save";
-import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef } from "../play/engine";
+import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { clock } from "../play/words";
@@ -20,7 +20,8 @@ import { common } from "../ui/common";
 import { CampaignPage } from "../campaign/CampaignPage";
 import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
-import { readAccount, type Account } from "../campaign/account";
+import { readAccount, writeAccount, type Account } from "../campaign/account";
+import { payStreak } from "./streakRewards";
 import { Hub } from "./Hub";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
@@ -74,9 +75,16 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => {
     if (page !== "home") return;
     let live = true;
-    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { void syncPlayGames(s, a); if (live) { setSave(s); setAccount(a); } }).catch(() => {});
+    void Promise.all([readCampaign(), readAccount(), readCryptDays()]).then(async ([s, before, days]) => {
+      // 1.1: a crypt streak of 3, 7, 14 and 30 days pays embers once per streak
+      const { account: a, paid } = payStreak(before, days, dayKey(new Date()), previousDay);
+      if (paid.length) await writeAccount(a);
+      void syncPlayGames(s, a);
+      if (live) { setSave(s); setAccount(a); if (paid.length) setStreakGift({ days: paid[paid.length - 1]!.days, embers: paid.reduce((n, p) => n + p.embers, 0) }); }
+    }).catch(() => {});
     return () => { live = false; };
   }, [page]);
+  const [streakGift, setStreakGift] = useState<{ days: number; embers: number } | null>(null);
   // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
   useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
   // Tapping a crypt reminder opens today's crypt.
@@ -148,7 +156,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -170,7 +178,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -181,6 +189,9 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
   const leader = world?.rows[0];
   const fresh = !!save && Object.keys(save.heroes).length === 0;
   return <Screen onRefresh={reload}>
+    {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
+      <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
+    </Pressable> : null}
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
@@ -327,5 +338,7 @@ const styles = StyleSheet.create({
   cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 12 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
   link: { color: colors.gold, fontWeight: "700" },
+  gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
+  giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
   askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

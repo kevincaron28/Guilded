@@ -118,7 +118,7 @@ describe("groups from the phone", () => {
     expect(answer?.characters.find(c => c.name === "Mira")).toMatchObject({ ruleset: "americas:pvp", needsRuleset: false, faction: "HORDE" });
     expect(answer?.characters.find(c => c.name === "Elda")).toMatchObject({ needsRuleset: true, faction: "ALLIANCE" });
     const groups = service();
-    database.dungeonGroup.findFirst = vi.fn(async (args: { where: { signups?: unknown } }) => args.where.signups ? null : group({ minLevel: 15, maxLevel: 20, faction: "HORDE", ruleset: "americas:pvp" }));
+    database.dungeonGroup.findFirst = vi.fn(async (args: { where: { signups?: unknown } }) => args.where.signups ? null : group({ minLevel: 15, maxLevel: 20, faction: "HORDE", ruleset: "americas:pvp" })) as never;
     expect(await joinGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", groupId: "grp1", character: "Elda", role: "HEALER" }, () => true, now)).toMatchObject({ status: "refused", message: expect.stringContaining("other faction") });
     expect(groups.join).not.toHaveBeenCalled();
     expect(await joinGroupFor(database as never, groups, "user", { ...base, kind: "dungeon", groupId: "grp1", character: "Mira", role: "DPS" }, () => true, now)).toMatchObject({ status: "ok" });

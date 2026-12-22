@@ -70,14 +70,18 @@ function postNewGroup(context: MobileRouteContext, done: CreateDone): void {
 export function parseGroupFilter(value: unknown): GroupFilter | null | undefined {
   if (value === null) return null;
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const raw = value as Record<string, unknown>;
-  const kinds = raw.kinds === undefined ? [] : Array.isArray(raw.kinds) ? raw.kinds : null;
-  const roles = raw.roles === undefined ? [] : Array.isArray(raw.roles) ? raw.roles : null;
+  const raw = value as { kinds?: unknown; roles?: unknown; dungeon?: unknown };
+  const kinds = raw.kinds === undefined ? [] : Array.isArray(raw.kinds) ? raw.kinds as unknown[] : null;
+  const roles = raw.roles === undefined ? [] : Array.isArray(raw.roles) ? raw.roles as unknown[] : null;
   if (!kinds || !roles || kinds.length > 2 || roles.length > 3) return undefined;
   if (!kinds.every(kind => kind === "dungeon" || kind === "pvp") || !roles.every(role => role === "TANK" || role === "HEALER" || role === "DPS")) return undefined;
   const dungeon = raw.dungeon === undefined ? "" : typeof raw.dungeon === "string" ? raw.dungeon.replace(/\p{Cc}+/gu, " ").trim().slice(0, 40) : null;
   if (dungeon === null) return undefined;
-  return { ...(kinds.length ? { kinds: [...new Set(kinds)] as GroupFilter["kinds"] } : {}), ...(roles.length ? { roles: [...new Set(roles)] as GroupFilter["roles"] } : {}), ...(dungeon ? { dungeon } : {}) };
+  const filter: GroupFilter = {};
+  if (kinds.length) filter.kinds = [...new Set(kinds)] as NonNullable<GroupFilter["kinds"]>;
+  if (roles.length) filter.roles = [...new Set(roles)] as NonNullable<GroupFilter["roles"]>;
+  if (dungeon) filter.dungeon = dungeon;
+  return filter;
 }
 
 async function guildIdOf(context: MobileRouteContext, guildDiscordId: string | null): Promise<string | null> {
@@ -146,9 +150,9 @@ export const routes: MobileRoute[] = [
     async handle(context) {
       const body = await writeBody(context, "filter");
       if (!body) return;
-      const filter = parseGroupFilter(body.filter);
+      const filter = parseGroupFilter(body["filter"]);
       if (filter === undefined) { context.fail(400, "That filter is not valid."); return; }
-      const guildId = await guildIdOf(context, typeof body.guildDiscordId === "string" ? body.guildDiscordId : null);
+      const guildId = await guildIdOf(context, typeof body["guildDiscordId"] === "string" ? body["guildDiscordId"] : null);
       if (!guildId) { context.fail(404, "Guild not found."); return; }
       const { count } = await context.prisma.mobileDevice.updateMany({
         where: { credential: { revokedAt: null, member: { guildId, discordUserId: context.discordUserId } } },

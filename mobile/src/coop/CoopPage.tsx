@@ -1,6 +1,7 @@
 // Trash Pull's co-op dungeons: pick a campaign hero, make a party (a five-letter code) or join one, the leader picks one of the
 // eight dungeons, everyone says ready, and the run plays on every phone at once (coop/session.ts). Each hero's experience,
 // gold and loot go to their own campaign save; a co-op clear does not unlock campaign zones.
+import { countPlay } from "../game/playCounter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -101,10 +102,14 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
 
   const start = link?.start ?? null;
   const running = !!(link && room && start && !finished);
+  // 1.1 anonymous play counts: one start per party run
+  const startSeed = start?.seed;
+  useEffect(() => { if (startSeed !== undefined) void countPlay("coop_start"); }, [startSeed]);
   const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save), account: seatAccountOf((s.save as unknown as Record<string, unknown>)["account"]) })) : [];
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
     if (!link || !room || !start || !hero) return;
+    void countPlay("coop_end");
     if (gaveUp) link.done();
     settle(run, gaveUp, { dungeon: start.dungeon, heroic: start.heroic, heat: start.heat ?? {} }, room.seat, seats);
   };

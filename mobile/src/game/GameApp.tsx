@@ -30,6 +30,7 @@ import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders, type ReminderChoice } from "./cryptNotify";
 import { DEFAULT_REMINDER_HOUR, REMINDER_HOURS, type ReminderHour } from "./cryptReminders";
 import { readCryptDays } from "../play/save";
+import { counterOn, countOpen, flushCounts, setCounterOn } from "./playCounter";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
@@ -143,6 +144,9 @@ export function GameApp({ origin }: { origin: string }) {
   }, [lang]);
   // Counts launches for the one-time review sheet (review.ts), asked after a won campaign stage.
   useEffect(() => { void countSession(); }, []);
+  // 1.1 anonymous play counts (playCounter.ts): an open counts once a day; Home sends what is queued.
+  useEffect(() => { void countOpen(); }, []);
+  useEffect(() => { if (page === "home") void flushCounts(origin); }, [page, origin]);
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
   useEffect(() => {
@@ -304,6 +308,18 @@ function ReminderSetting({ lang }: { lang: "en" | "fr" }) {
   </>;
 }
 
+/** Settings: the anonymous play counts, on unless the player turns them off. */
+function CounterSetting({ lang }: { lang: "en" | "fr" }) {
+  const [on, setOn] = useState(true);
+  useEffect(() => { void counterOn().then(setOn); }, []);
+  const pick = (value: string) => { const next = value === "on"; setOn(next); void setCounterOn(next); };
+  return <>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "counter").toUpperCase()}</Text>
+    <SegmentedTabs value={on ? "on" : "off"} onChange={pick} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
+    <Text style={[common.muted, { marginTop: 6 }]}>{g(lang, "counterSub")}</Text>
+  </>;
+}
+
 /** The four tracks from Jonathan Shaw's "RPG Orchestral Essentials" (CC-BY 3.0: the credit must name each one). */
 const MUSIC_CREDITS = ["A Dream of First Flight", "Heated Lands", "Showdown of Misdeeds", "Can't Stop Winning"];
 
@@ -337,6 +353,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
     <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
     <ReminderSetting lang={lang} />
+    <CounterSetting lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>
     <Card>
       <Text style={styles.creditHead}>{g(lang, "creditsMusic")}</Text>

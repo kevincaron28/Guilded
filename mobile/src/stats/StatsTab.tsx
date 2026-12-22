@@ -103,7 +103,7 @@ export function StatsTab({ origin, lang, focus, session }: { origin: string; lan
   return <View style={styles.fill}>
     {picker}
     {section === "duels" ? <DuelsBoard origin={origin} lang={lang} />
-      : section === "pvp" ? <PvpBoard origin={origin} lang={lang} />
+      : section === "pvp" ? <PvpBoard origin={origin} lang={lang} session={session ?? null} />
       : section === "players" ? <PlayersSearch origin={origin} lang={lang} />
       : section === "raids" ? <RaidsBoard origin={origin} lang={lang} session={session ?? null} />
       : <PublicBoards origin={origin} lang={lang} myGuild={session?.guildName ?? null} header={<><WeekCard origin={origin} lang={lang} /><SummaryCard lang={lang} feed={summary} onPlayers={() => setSection("players")} /></>} onPull={summary.reload} />}

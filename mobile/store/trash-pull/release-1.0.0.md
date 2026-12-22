@@ -50,10 +50,9 @@ against Play Console on the day you send it, and delete any sentence that is not
 
 **How did you recruit users for your closed test?** (300 characters at most)
 
-> I used Testers Community, a paid testing service, whose testers joined the closed track through a Google Group. I also
-> shared the test with players from my World of Warcraft guild community, the players the game is made for.
+> I used Testers Community, a paid testing service, whose testers joined the closed track through a Google Group.
 
-(Keep the second sentence only if guild members really joined the test.)
+(Owner, 22 December 2026: no guild members joined the test.)
 
 **How easy was it to recruit testers?** Easy (a paid service supplied them). Your call.
 
@@ -90,7 +89,9 @@ against Play Console on the day you send it, and delete any sentence that is not
 
 **How did you decide your app is ready for production?**
 
-> The tester report found no crashes or bugs, Play's vitals showed no crashes or ANRs, the requested changes are
-> released, and I tested sign-in, the Remove ads purchase and the changes on my own phone before applying.
+> The tester report found no crashes or bugs, Play's vitals showed no crashes or ANRs during the test, the requested
+> changes are released in 1.0.0, and the 1.0.0 release build passed an automated test that installs it on an Android
+> emulator and walks through its screens.
 
-(Send this only after the phone test is done.)
+(Say only what was really tested. If sign-in and the Remove ads purchase are tried on a device before sending, add
+that, naming the device.)

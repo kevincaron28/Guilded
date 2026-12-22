@@ -73,3 +73,31 @@ export function applyBody(target: { guildDiscordId?: string; slug?: string }, dr
     }
   };
 }
+
+// Page review 15 (22 Dec 2026, Kevin: "All 6"): waiting time, role and core filters, folded long answers.
+
+/** Whole days an application has waited, or null without a date. */
+export function waitingDays(createdAt: string, now = Date.now()): number | null {
+  const at = Date.parse(createdAt);
+  return Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / 86_400_000)) : null;
+}
+
+/** The roles that appear among these applications, in Tank, Healer, DPS order. */
+export const rolesIn = (rows: readonly ApplicationRow[]): Role[] => ROLES.filter((role) => rows.some((row) => row.role === role));
+
+/** The cores these applications are for ("general" for none), in first-seen order. */
+export function coresIn(rows: readonly ApplicationRow[]): { id: string; name: string | null }[] {
+  const out: { id: string; name: string | null }[] = [];
+  for (const row of rows) {
+    const id = row.core?.id ?? "general";
+    if (!out.some((core) => core.id === id)) out.push({ id, name: row.core?.name ?? null });
+  }
+  return out;
+}
+
+/** Applications matching the chosen role and core (null: any). */
+export const filterApplications = (rows: readonly ApplicationRow[], role: Role | null, core: string | null): ApplicationRow[] =>
+  rows.filter((row) => (!role || row.role === role) && (!core || (row.core?.id ?? "general") === core));
+
+/** Whether an answer is long enough to fold to three lines. */
+export const isLongAnswer = (text: string): boolean => text.length > 180 || text.split("\n").length > 3;

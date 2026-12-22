@@ -5,6 +5,7 @@ import { withGuildScope } from "../services/guild-scope.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
 import { DEFAULT_TRIAL_DAYS } from "../services/raid-core.js";
 import { ApplicationStatus } from "../generated/prisma/client.js";
+import { cleanCharacterName } from "../services/character-display.js";
 
 // Phone app 1.0: apply to a guild and officer review. The apply routes need only a signed-in Discord user (the applicant may not be in the
 // guild yet); the review routes check the officer role fresh in Discord, never the phone's word.
@@ -127,7 +128,7 @@ async function dmDecisionNote(client: Client, guildName: string | null, applicat
   if (!user) return;
   const what = decision === ApplicationStatus.APPROVED ? "was accepted" : decision === ApplicationStatus.REJECTED ? "was not accepted" : "was updated";
   const where = guildName ? ` to ${guildName}` : "";
-  await user.send({ content: `Your application${where}${application.character ? ` for ${application.character}` : ""} ${what}.\nA note from the officer: ${note}`.slice(0, 1900), allowedMentions: { parse: [] } })
+  await user.send({ content: `Your application${where}${application.character ? ` for ${cleanCharacterName(application.character)}` : ""} ${what}.\nA note from the officer: ${note}`.slice(0, 1900), allowedMentions: { parse: [] } })
     .catch(() => undefined);
 }
 

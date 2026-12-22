@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GuildMember, GuildRoster } from "./guildData";
-import { daysAway, filterPeople, groupPeople, noPeopleFilters, panelCount, rosterSummary } from "./members";
+import { parseGuildRoster } from "./guildData";
+import { daysAway, filterPeople, groupPeople, memberRole, noPeopleFilters, panelCount, rosterSummary } from "./members";
 
 const now = Date.parse("2026-12-22T16:00:00Z");
 const ago = (days: number) => new Date(now - days * 86_400_000 - 60_000).toISOString();
@@ -32,5 +33,15 @@ describe("members page (review 6)", () => {
     expect(filterPeople(roster, { ...noPeopleFilters, seen: "away" }, "seen", now).map((p) => p.lead.name)).toEqual(["Sela", "Mira"]);
     expect(filterPeople(roster, { ...noPeopleFilters, seen: "today" }, "rank", now).map((p) => p.lead.name)).toEqual(["Aldric"]);
     expect(panelCount({ ...noPeopleFilters, className: "Rogue", seen: "away", search: "x" })).toBe(2);
+  });
+
+  it("reads role and professions from a newer bot, and nothing from an older one (item 4)", () => {
+    const [newer, older] = parseGuildRoster({ readAt: null, members: [
+      { name: "Aria", spec: "Holy", professions: ["Tailoring", 5, "Enchanting"] }, { name: "Bram" }] }).members;
+    expect(newer).toMatchObject({ spec: "Holy", raidRole: null, professions: ["Tailoring", "Enchanting"] });
+    expect(memberRole(newer!)).toBe("HEALER");
+    expect(memberRole({ ...newer!, raidRole: "TANK" })).toBe("TANK");
+    expect(older?.professions).toEqual([]);
+    expect(memberRole(older!)).toBeNull();
   });
 });

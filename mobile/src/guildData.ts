@@ -10,6 +10,8 @@ const iso = (v: unknown): string | null => typeof v === "string" && Number.isFin
 export interface GuildMember {
   name: string; level: number | null; className: string | null; rank: string | null; rankIndex: number | null;
   lastOnlineAt: string | null; linked: "main" | "alt" | null; mainName: string | null; mine: boolean;
+  /** Page review 6 (a newer bot only; an older one leaves them out): the linked character's spec and last raid role, and its scanned professions. */
+  spec?: string | null; raidRole?: "TANK" | "HEALER" | "DPS" | null; professions?: string[];
 }
 export interface GuildRoster { readAt: string | null; members: GuildMember[] }
 
@@ -23,7 +25,9 @@ export function parseGuildRoster(body: unknown): GuildRoster {
       const name = str(m?.name, 60);
       if (!m || !name) return [];
       return [{ name, level: int(m.level), className: str(m.className, 30), rank: str(m.rank, 40), rankIndex: int(m.rankIndex), lastOnlineAt: iso(m.lastOnlineAt),
-        linked: m.linked === "main" || m.linked === "alt" ? m.linked : null, mainName: str(m.mainName, 60), mine: m.mine === true }];
+        linked: m.linked === "main" || m.linked === "alt" ? m.linked : null, mainName: str(m.mainName, 60), mine: m.mine === true,
+        spec: str(m.spec, 30), raidRole: m.raidRole === "TANK" || m.raidRole === "HEALER" || m.raidRole === "DPS" ? m.raidRole : null,
+        professions: arr(m.professions).flatMap((p) => { const name = str(p, 30); return name ? [name] : []; }).slice(0, 4) }];
     })
   };
 }

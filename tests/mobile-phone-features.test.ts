@@ -19,9 +19,10 @@ describe("guild member list", () => {
       { nameKey: "cleo", name: "Cleo", level: 12, className: "Priest", rankName: "Initiate", rankIndex: 6, lastOnlineAt: null, observedAt: new Date("2026-12-06T10:00:00Z") }
     ]) },
     character: { findMany: vi.fn(async () => [
-      { memberId: "m1", name: "Aria", displayName: null, realm: "", gameEdition: "forever", isMain: true },
-      { memberId: "m1", name: "Bram", displayName: null, realm: "", gameEdition: "forever", isMain: false }
-    ]) }
+      { memberId: "m1", name: "Aria", displayName: null, realm: "", gameEdition: "forever", isMain: true, spec: "Frost", raidRole: null },
+      { memberId: "m1", name: "Bram", displayName: null, realm: "", gameEdition: "forever", isMain: false, spec: null, raidRole: "DPS" }
+    ]) },
+    recipeKnown: { findMany: vi.fn(async () => [{ character: "Aria", profession: "Tailoring" }, { character: "aria", profession: "Enchanting" }, { character: "Aria", profession: "Tailoring" }]) }
   });
   it("lists the in-game roster with linked main/alt, the alt's main and my own characters", async () => {
     const result = await guildRosterFor(database() as never, "u1", GUILD);
@@ -32,6 +33,12 @@ describe("guild member list", () => {
       expect.objectContaining({ name: "Cleo", linked: null, mine: false })
     ]);
     expect(JSON.stringify(result)).not.toContain("discord");
+  });
+  it("adds the spec, raid role and scanned professions of linked characters (page review 6)", async () => {
+    const result = await guildRosterFor(database() as never, "u1", GUILD);
+    expect(result?.members[0]).toMatchObject({ name: "Aria", spec: "Frost", raidRole: null, professions: ["Tailoring", "Enchanting"] });
+    expect(result?.members[1]).toMatchObject({ name: "Bram", raidRole: "DPS", professions: [] });
+    expect(result?.members[2]).toMatchObject({ name: "Cleo", spec: null, raidRole: null, professions: [] });
   });
   it("answers nothing to a non-member or another server", async () => {
     expect(await guildRosterFor(database(false) as never, "u1", GUILD)).toBeNull();

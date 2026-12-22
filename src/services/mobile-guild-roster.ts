@@ -5,7 +5,7 @@ import { characterKey } from "../../companion/character-identity.mjs";
 // last online) joined to the characters members linked on Guilded (main or alt, linked or not). Members of that guild only
 // (credential -> Discord user -> active member of the server); never public. Discord names and ids are never sent: only characters.
 
-type Db = Pick<PrismaClient, "member" | "guildRosterEntry" | "character">;
+type Db = Pick<PrismaClient, "member" | "guildRosterEntry" | "character" | "recipeKnown">;
 
 export interface RosterMember {
   name: string;
@@ -22,6 +22,10 @@ export interface RosterMember {
   mainName: string | null;
   /** One of my own characters. */
   mine: boolean;
+  /** Page review 6 (22 Dec 2026), optional on the wire: the linked character's spec and last raid role, and the professions its addon scanned. */
+  spec?: string | null;
+  raidRole?: "TANK" | "HEALER" | "DPS" | null;
+  professions?: string[];
 }
 
 export const ROSTER_MAX = 1000;
@@ -32,16 +36,26 @@ export async function guildRosterFor(database: Db, discordUserId: string, guildD
   if (typeof guildDiscordId !== "string" || !GUILD_ID.test(guildDiscordId) || !allows(guildDiscordId)) return null;
   const member = await database.member.findFirst({ where: { discordUserId, status: "ACTIVE", isTest: false, guild: { discordId: guildDiscordId } }, select: { id: true, guildId: true } });
   if (!member) return null;
-  const [entries, characters] = await Promise.all([
+  const [entries, characters, recipes] = await Promise.all([
     database.guildRosterEntry.findMany({ where: { guildId: member.guildId, gameEdition: "forever", inGuild: true }, orderBy: [{ rankIndex: "asc" }, { name: "asc" }], take: ROSTER_MAX,
       select: { nameKey: true, name: true, level: true, className: true, rankName: true, rankIndex: true, lastOnlineAt: true, observedAt: true } }),
     database.character.findMany({ where: { guildId: member.guildId, member: { status: "ACTIVE", isTest: false } }, take: 5000,
-      select: { memberId: true, name: true, displayName: true, realm: true, gameEdition: true, isMain: true } })
+      select: { memberId: true, name: true, displayName: true, realm: true, gameEdition: true, isMain: true, spec: true, raidRole: true } }),
+    // One row per character and profession (the recipes each addon scanned), for the profession names on each row.
+    database.recipeKnown.findMany({ where: { guildId: member.guildId }, distinct: ["character", "profession"], select: { character: true, profession: true }, take: 5000 })
   ]);
-  const byKey = new Map<string, { memberId: string; isMain: boolean }>();
+  const professionsOf = new Map<string, string[]>();
+  for (const row of recipes) {
+    const key = row.character.toLowerCase();
+    const list = professionsOf.get(key) ?? [];
+    if (!list.includes(row.profession) && list.length < 4) list.push(row.profession);
+    professionsOf.set(key, list);
+  }
+  const byKey = new Map<string, { memberId: string; isMain: boolean; spec: string | null; raidRole: "TANK" | "HEALER" | "DPS" | null }>();
   const mainOf = new Map<string, string>();
   for (const row of characters) {
-    byKey.set(characterKey(row.name, row.realm, row.gameEdition ?? "forever"), { memberId: row.memberId, isMain: row.isMain });
+    byKey.set(characterKey(row.name, row.realm, row.gameEdition ?? "forever"), { memberId: row.memberId, isMain: row.isMain, spec: row.spec ?? null,
+      raidRole: row.raidRole === "TANK" || row.raidRole === "HEALER" || row.raidRole === "DPS" ? row.raidRole : null });
     if (row.isMain) mainOf.set(row.memberId, row.displayName || row.name);
   }
   let readAt: Date | null = null;
@@ -54,7 +68,9 @@ export async function guildRosterFor(database: Db, discordUserId: string, guildD
       lastOnlineAt: entry.lastOnlineAt ? entry.lastOnlineAt.toISOString() : null,
       linked: link ? (link.isMain ? "main" : "alt") : null,
       mainName: link && !link.isMain && main && main !== entry.name ? main : null,
-      mine: link?.memberId === member.id
+      mine: link?.memberId === member.id,
+      spec: link?.spec ?? null, raidRole: link?.raidRole ?? null,
+      professions: professionsOf.get(entry.name.toLowerCase()) ?? []
     };
   });
   return { readAt: (readAt as Date | null)?.toISOString() ?? null, members };

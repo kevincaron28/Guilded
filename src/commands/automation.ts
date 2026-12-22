@@ -6,6 +6,7 @@ import { configureQuestionAutomation, configureRecap, recurringScheduleSchema } 
 import { automationChannelAccess } from "../services/recurring-discord.js";
 import { watchWindow } from "../services/group-watch.js";
 import { weeklyQuestionDraftSchema } from "../services/weekly-question.js";
+import { previewRaidSignupSweep, sweepSummary } from "../services/raid-signup-sweep.js";
 
 export const automationCommand = new SlashCommandBuilder().setName("automation").setDescription("Optional reminders and recurring delivery")
   .setDescriptionLocalizations({ fr: "Rappels facultatifs et envois récurrents" })
@@ -20,7 +21,9 @@ export const automationCommand = new SlashCommandBuilder().setName("automation")
     .addStringOption(o => o.setName("quiet").setDescription("Quiet hours HH:mm-HH:mm; default 22:00-08:00")))
   .addSubcommand(s => s.setName("vacancies").setDescription("Officers: deliver matches only for members with active /dungeon watch opt-in")
     .addStringOption(o => o.setName("action").setDescription("Enable, pause or inspect").setRequired(true).addChoices(...["status", "on", "off"].map(value => ({ name: value, value }))))
-    .addChannelOption(o => o.setName("channel").setDescription("Only opportunities posted in this existing channel").addChannelTypes(ChannelType.GuildText)));
+    .addChannelOption(o => o.setName("channel").setDescription("Only opportunities posted in this existing channel").addChannelTypes(ChannelType.GuildText)))
+  .addSubcommand(s => s.setName("raid-cleanup").setDescription("Officers: clear past raids' posts from the raid signup channel; off by default")
+    .addStringOption(o => o.setName("action").setDescription("Preview lists what would go and removes nothing").setRequired(true).addChoices(...["status", "preview", "on", "off"].map(value => ({ name: value, value })))));
 
 export async function executeAutomation(i: ChatInputCommandInteraction) {
   if (!i.guild) { await i.reply({ content: "Server only / Serveur seulement.", flags: MessageFlags.Ephemeral }); return; }
@@ -53,6 +56,8 @@ export async function executeAutomation(i: ChatInputCommandInteraction) {
       content += `\n${scheduleText(schedule, fr)}\n${t("Last delivery", "Dernier envoi")}: ${plan.status}${plan.lastAttemptAt ? ` · <t:${Math.floor(plan.lastAttemptAt.getTime() / 1000)}:f>` : ""}`;
     }
     content += "\n" + t("One private DM per week, only to you. Pause: /automation recap action:off. Uncertain deliveries are held, never blindly resent.", "Un MP par semaine, seulement pour toi. Pause : /automation recap action:off. Un envoi incertain n'est jamais renvoyé automatiquement.");
+  } else if (sub === "raid-cleanup") {
+    content = await raidCleanup(i, ctx.guildId, action, fr);
   } else if (sub === "question") {
     let plan = await prisma.weeklyQuestionPlan.findUnique({ where: { guildId: ctx.guildId } });
     if (!plan) throw new Error("Save /organize poll weekly-preview first / Enregistre d'abord /organize poll weekly-preview.");
@@ -92,4 +97,21 @@ const formatMinute = (minute: number) => `${String(Math.floor(minute / 60)).padS
 function scheduleText(s: { weekday: number; minute: number; timezone: string; quietStart: number; quietEnd: number }, fr: boolean) {
   const days = fr ? ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   return `${days[s.weekday]} ${formatMinute(s.minute)} · ${s.timezone} · ${fr ? "Silence" : "Quiet"} ${formatMinute(s.quietStart)}–${formatMinute(s.quietEnd)}`;
+}
+
+// The raid signup channel cleanup (services/raid-signup-sweep.ts): officers preview it, then switch it on. Every 6 hours once on.
+async function raidCleanup(i: ChatInputCommandInteraction, guildId: string, action: string, fr: boolean): Promise<string> {
+  const t = (en: string, french: string) => fr ? french : en;
+  if (action === "on" || action === "off") await prisma.guildSettings.update({ where: { guildId }, data: { raidSignupCleanupEnabled: action === "on" } });
+  const current = await prisma.guildSettings.findUniqueOrThrow({ where: { guildId }, select: { raidSignupCleanupEnabled: true, raidSignupChannelId: true } });
+  const channelId = current.raidSignupChannelId;
+  const head = t("Raid signup channel cleanup", "Nettoyage du salon des inscriptions de raid") + ` · ${current.raidSignupCleanupEnabled ? "ON" : "OFF"}`
+    + (channelId ? `\n<#${channelId}>` : `\n${t("No raid signup channel is set (/config channel).", "Aucun salon d'inscriptions de raid (/config channel).")}`);
+  const rules = t("Once a raid's date has passed, its signup post and members' posts written before it are removed; with no raid planned, members' posts older than 7 days. Pins, threads and anything about a coming raid stay. Every 6 hours, listed in the officer log. Preview: /automation raid-cleanup action:preview. Stop: action:off.",
+    "Après la date d'un raid, son inscription et les messages des membres écrits avant sont retirés; sans raid prévu, les messages de membres de plus de 7 jours. Épinglés, fils et tout ce qui touche un raid à venir restent. Toutes les 6 h, noté dans le journal des officiers. Aperçu : /automation raid-cleanup action:preview. Arrêt : action:off.");
+  if (action !== "preview" || !channelId || !i.guild) return `${head}\n${rules}`;
+  const channel = await i.guild.channels.fetch(channelId).catch(() => null);
+  if (!channel?.isTextBased()) return `${head}\n${t("The raid signup channel can't be read.", "Le salon des inscriptions de raid est illisible.")}`;
+  const posts = await previewRaidSignupSweep(channel as never, prisma, guildId, channelId, i.client.user.id);
+  return `${head}\n${posts.length ? sweepSummary(posts, channelId, fr ? "fr" : "en", true) : t("Nothing to remove right now.", "Rien à retirer pour le moment.")}\n${t("Nothing was removed.", "Rien n'a été retiré.")}`;
 }

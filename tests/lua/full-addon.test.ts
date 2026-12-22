@@ -43,9 +43,10 @@ const FRAMES = String.raw`
   function UnitIsPlayer() return true end
 `;
 
-function fullAddon(rank: number, guildless = false): LuaSession {
+function fullAddon(rank: number, guildless = false, api = 16001): LuaSession {
   session = newLuaSession();
   session.run(FRAMES);
+  session.run(`function GetBuildInfo() return "test", "1", "Dec 1 2026", ${api} end`);
   session.run(String.raw`
     GuildedDB = nil; NS = {}
     MOCK_UNITS = { player = { name = "Kev", buffs = {} } }
@@ -314,6 +315,16 @@ describe("the whole addon, loaded in .toc order", () => {
     }
     expect(problems(s), `rank ${rank}`).toEqual([]);
     expect(diagnostics(s), `rank ${rank}`).toBe("0");
+  });
+
+  // Classic Era and its Hardcore realms (1.15.9, interface 11509) and TBC Anniversary (2.5.6, 20506) run Guilded in game only (docs/plans/OTHER_WOW_VERSIONS.md).
+  it.each([[16002, "forever"], [11509, "classic-era"], [20506, "classic-tbc"]])("loads and runs every command on interface %i (%s) without a Lua error", (api, edition) => {
+    const s = fullAddon(1, false, api);
+    expect(s.run("return NS.util.gameEdition()")).toBe(edition);
+    for (const command of COMMANDS) s.run(`SlashCmdList["GUILDED"](${JSON.stringify(command)})`);
+    s.run(`NS.windowState().selectTabByName("Home")`);
+    expect(problems(s)).toEqual([]);
+    expect(diagnostics(s)).toBe("0");
   });
 
   it("works for a player with no guild and no Discord", () => {

@@ -1292,9 +1292,20 @@ local READINESS_SLOTS = {
 local ENCHANTABLE = { Chest = true, Legs = true, Feet = true, Wrist = true, Hands = true, MainHand = true }
 -- WoW Forever's level cap is 60.
 local DEFAULT_ENCHANT_MIN_LEVEL = 60
+-- TBC Anniversary: level cap 70, and the back, head and shoulders take enchants too (as before 7 November 2026).
+if ns.util.gameEdition() == "classic-tbc" then
+  DEFAULT_ENCHANT_MIN_LEVEL = 70
+  ENCHANTABLE.Back, ENCHANTABLE.Head, ENCHANTABLE.Shoulder = true, true, true
+end
 -- Below this level an empty head or shoulder slot is normal (levelling gear), so empty slots are
 -- only a note there, not "Not ready". /guilded slots level <n> changes it (1 = always count).
 local DEFAULT_SLOT_MIN_LEVEL = DEFAULT_ENCHANT_MIN_LEVEL
+-- Classic Era and TBC Anniversary also check the back and both rings, as before 7 November 2026.
+if ns.util.gameEdition() == "classic-era" or ns.util.gameEdition() == "classic-tbc" then
+  table.insert(READINESS_SLOTS, { 15, "Back" })
+  table.insert(READINESS_SLOTS, { 11, "Finger0" })
+  table.insert(READINESS_SLOTS, { 12, "Finger1" })
+end
 -- Read-only for other modules (Modules/PugCheck.lua checks other players with the same rules).
 ns.gearSlots, ns.enchantableSlots = READINESS_SLOTS, ENCHANTABLE
 

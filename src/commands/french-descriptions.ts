@@ -574,6 +574,8 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Officers: deliver matches only for members with active /dungeon watch opt-in": "Officiers : livrer les correspondances seulement aux membres qui ont activé /dungeon watch",
   "Enable, pause or inspect": "Activer, mettre en pause ou inspecter",
   "Only opportunities posted in this existing channel": "Seulement les occasions publiées dans ce salon existant",
+  "Officers: clear past raids' posts from the raid signup channel; off by default": "Officiers : vider le salon d'inscriptions des messages des raids passés; désactivé par défaut",
+  "Preview lists what would go and removes nothing": "Aperçu : liste ce qui partirait, sans rien retirer",
   "Create a raid.": "Créer un raid.",
   "Post an open guild raid (no core) and lead it.": "Publier un raid de guilde ouvert (sans core) et le mener.",
   "Loot method (default: need roll, MS > OS)": "Méthode de butin (par défaut : jet Besoin, spé principale > secondaire)",

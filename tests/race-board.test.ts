@@ -77,7 +77,7 @@ describe("race board embed and card", () => {
     expect(json.description).not.toContain("Cooking");
     const withCard = raceBoardEmbed(data(rows), "en", { image: "race.png" }).toJSON();
     expect(withCard.description).toBeUndefined(); // the card carries the leaders, counts and weekly gains
-    expect(withCard.image?.url).toBe("attachment://race.png");
+    expect(withCard.image).toBeUndefined(); // the card is attached on its own, full width
     // without a card (drawing busy) the embed falls back to the full list, gains and count
     const plain = raceBoardEmbed(data(rows), "en").toJSON();
     expect(plain.fields?.map(f => f.name)).toEqual(["Most levels this week", "Level 60"]);

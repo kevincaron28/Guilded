@@ -70,8 +70,11 @@ it("draws a stored card when a queued message is delivered and still posts witho
   await dispatchDiscordJob(d.guild as never, job({ route: "raidLog", channelId: "raid-logs", message: { embeds: [{ title: "Report" }] }, card }) as never);
   const sent = d.send.mock.calls[0]![0];
   expect(sent.files).toHaveLength(1);
-  expect(sent.files[0].name).toBe("card.png");
-  expect(sent.embeds[0].data.image.url).toBe("attachment://card.png");
+  expect(sent.files[0].name).toBe("guilded-card-delivery.png");
+  // A plain picture (full width), not one inside an embed: the text embed stays, without a picture.
+  expect(sent.embeds).toHaveLength(1);
+  expect(sent.embeds[0].data.title).toBe("Report");
+  expect(sent.embeds[0].data.image).toBeUndefined();
   const plain = discord();
   await dispatchDiscordJob(plain.guild as never, job({ route: "raidLog", channelId: "raid-logs", message: { embeds: [{ title: "Report" }] } }) as never);
   expect(plain.send.mock.calls[0]![0].files).toBeUndefined();
@@ -94,7 +97,26 @@ it("keeps the delivery id out of the footer members read, and still skips a post
   }
 });
 
-it("delivers a second card in the same post and takes its text line off only when that card drew", async () => {
+it("posts a card-only message as text and a plain picture, with no empty embed, and finds it again by its file", async () => {
+  mocks.address.mockResolvedValue({ guildId: "guild", channelId: "fame" });
+  const card = { title: "Voix régulière", subtitle: "s", stats: [{ label: "Points", value: "1" }], footer: "f" };
+  const payload = job({ channelId: "fame", mentionUsers: ["337035968668499981"], message: { content: "🎉 <@337035968668499981> a réussi ça", embeds: [{ description: "full text" }] }, card,
+    cardOnly: { content: "🎉 <@337035968668499981> a réussi ça", embeds: [{ color: 0xd4af37 }] } }) as never;
+  const d = discord();
+  await dispatchDiscordJob(d.guild as never, payload);
+  const sent = d.send.mock.calls[0]![0];
+  expect(sent.content).toBe("🎉 <@337035968668499981> a réussi ça");
+  expect(sent.embeds).toEqual([]);
+  expect(sent.files.map((file: { name: string }) => file.name)).toEqual(["guilded-card-delivery.png"]);
+  expect(sent.allowedMentions).toEqual({ parse: [], users: ["337035968668499981"] });
+  // A retry after a crash finds the post by its card file, since no embed carries the link any more.
+  const again = discord();
+  again.fetch.mockResolvedValue({ isTextBased: () => true, messages: { fetch: async () => new Collection([["m", { author: { id: "bot" }, embeds: [], attachments: new Collection([["a", { name: "guilded-card-delivery.png" }]]) }]]) }, send: again.send } as never);
+  await dispatchDiscordJob(again.guild as never, payload);
+  expect(again.send).not.toHaveBeenCalled();
+});
+
+it("delivers a second card as its own post and takes its text line off only when that card drew", async () => {
   mocks.address.mockResolvedValue({ guildId: "guild", channelId: "fame" });
   const card = (title: string) => ({ title, subtitle: "s", stats: [{ label: "Points", value: "1" }], footer: "f" });
   const rookieField = { name: "Rookie", value: "Newbie" };
@@ -103,16 +125,19 @@ it("delivers a second card in the same post and takes its text line off only whe
   const d = discord();
   await dispatchDiscordJob(d.guild as never, payload({ card: card("Newbie"), dropField: rookieField.name }));
   const sent = d.send.mock.calls[0]![0];
-  expect(sent.files.map((file: { name: string }) => file.name)).toEqual(["card.png", "card2.png"]);
-  expect(sent.embeds).toHaveLength(3);
+  expect(sent.files.map((file: { name: string }) => file.name)).toEqual(["guilded-card-delivery.png"]);
+  expect(sent.embeds).toHaveLength(1);
   expect(sent.embeds[0].data.fields ?? []).toHaveLength(0);
-  expect(sent.embeds[1].data.image.url).toBe("attachment://card.png");
-  expect(sent.embeds[2].data.image.url).toBe("attachment://card2.png");
-  // The second card cannot be drawn: one picture, the rookie line stays, no empty embed.
+  expect(sent.embeds[0].data.image).toBeUndefined();
+  const follow = d.send.mock.calls[1]![0];
+  expect(follow.files.map((file: { name: string }) => file.name)).toEqual(["guilded-card-delivery-2.png"]);
+  expect(follow.embeds).toBeUndefined();
+  // The second card cannot be drawn: one picture, one post, the rookie line stays, no empty embed.
   const lone = discord();
   await dispatchDiscordJob(lone.guild as never, payload({ card: null, dropField: rookieField.name }));
+  expect(lone.send).toHaveBeenCalledTimes(1);
   const one = lone.send.mock.calls[0]![0];
   expect(one.files).toHaveLength(1);
-  expect(one.embeds).toHaveLength(2);
+  expect(one.embeds).toHaveLength(1);
   expect(one.embeds[0].data.fields).toHaveLength(1);
 });

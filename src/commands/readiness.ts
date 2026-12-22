@@ -86,7 +86,6 @@ export async function executeReadiness(interaction: ChatInputCommandInteraction)
     const lang = asLang(settings?.language);
     const embed = raidNightEmbed(check, lang);
     const png = await scoreCardPng(raidNightCard(check, lang, settings?.timezone ?? "America/Toronto")).catch(() => null);
-    if (png) embed.setImage("attachment://raid-check.png");
     // 10.1: the raid night shopping list (missing flasks and food, GoldCandle prices, guild crafters) under the check.
     const shopping = await buildShoppingList(prisma, goldCandleData, context.guildId, check, lang, null, now).catch(() => null);
     await interaction.editReply({ embeds: [embed, ...(shopping ? [shoppingListEmbed(shopping, lang)] : [])], ...(png ? { files: [new AttachmentBuilder(png, { name: "raid-check.png" })] } : {}) });

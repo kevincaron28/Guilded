@@ -52,12 +52,12 @@ describe("reach-60 card data", () => {
     expect(unknown.stats.map(s => s.label)).toEqual(["Arrivé au niveau 60", "Date"]);
     expect(unknown.stats[0]?.value).toBe("3e");
   });
-  it("shows the time to 60 and the rank in the embed, and the card as its image", () => {
+  it("shows the time to 60 and the rank in the embed, with the card beside it (not inside)", () => {
     const entry = { order: 3, name: "Aria Stone", className: "Mage", race: "Human", reachedAt: new Date("2026-11-10T03:00:00Z"), firstSeenAt: LAUNCH_AT, professions: null, memberDiscordId: "42", sinceLaunchKnown: true };
-    const json = hallEmbed(entry, "en", "g1", "aria stone", "hall-60.png").toJSON();
+    const json = hallEmbed(entry, "en", "g1", "aria stone").toJSON();
     expect(json.title).toContain("🏆 #3 to reach 60");
     expect(json.description).toContain("5d 4h after launch (4 Nov 2026)");
-    expect(json.image?.url).toBe("attachment://hall-60.png");
+    expect(json.image).toBeUndefined(); // the card is attached on its own, full width
     expect(hallEmbed({ ...entry, sinceLaunchKnown: false }, "en").toJSON().description).not.toContain("after launch");
   });
   it("draws the card as a PNG", async () => {

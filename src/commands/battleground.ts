@@ -254,7 +254,6 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
       const party = await battlegroundParty(prisma, ctx.guildId, ctx.memberId, row).catch(() => []);
       const png = await scoreCardPng(battlegroundEndCard({ ...row, party }, recent, fr ? "fr" : "en", await loadCardTimeZone(prisma, ctx.guildId))).catch(() => null);
       const embed = battlegroundResultCard(row, fr);
-      if (png) embed.setImage("attachment://match.png");
       await i.editReply({ embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "match.png" })] } : {}), allowedMentions: { parse: [] } }); return;
     }
     const description = rows.length ? rows.map(row => `${escapeMarkdown(row.id)} · ${escapeMarkdown(row.gameEdition)} · ${escapeMarkdown(row.mode)} · ${escapeMarkdown(row.bracket)}\n<t:${Math.floor(row.endedAt.getTime() / 1000)}:f> · ${row.outcome} · ${row.status}`).join("\n\n")

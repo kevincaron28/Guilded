@@ -198,7 +198,7 @@ describe("board", () => {
     const text = worldPvpEmbed(data, "en").toJSON();
     expect(text.fields?.[0]?.value).toContain("Walter Sobchak — 5 kills · 3 defends · 0 answered");
     const withImage = worldPvpEmbed(data, "en", "world-pvp.png").toJSON();
-    expect(withImage.image?.url).toBe("attachment://world-pvp.png");
+    expect(withImage.image).toBeUndefined(); // the card is attached on its own, full width
     expect(withImage.fields).toBeUndefined();
     expect(worldPvpEmbed({ weekKey: KEY, standings: [] }, "fr").toJSON().description).toContain("Aucune activité");
     expect(text.footer?.text).toBe("Reported by members' addons · no points");

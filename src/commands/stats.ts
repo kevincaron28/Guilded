@@ -140,7 +140,6 @@ export async function executeStats(interaction: ChatInputCommandInteraction): Pr
     }
     const embed = dailyRecapEmbed(recap, lang);
     const png = await scoreCardPng(dailyRecapCard(recap, lang, interaction.guild?.name ?? "Guilded")).catch(() => null);
-    if (png) embed.setImage("attachment://recap.png");
     await interaction.editReply({ embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "recap.png" })] } : {}), allowedMentions: { parse: [] } });
     return;
   }
@@ -155,7 +154,6 @@ export async function executeStats(interaction: ChatInputCommandInteraction): Pr
       return;
     }
     const png = await scoreCardPng(card).catch(() => null);
-    if (png) embed.setImage("attachment://server-stats.png");
     await interaction.editReply({ embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "server-stats.png" })] } : {}), allowedMentions: { parse: [] } });
     return;
   }

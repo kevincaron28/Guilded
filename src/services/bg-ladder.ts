@@ -96,7 +96,6 @@ export function bgLadderEmbed(data: BgLadderData, lang: Lang, image?: string): E
       embed.addFields({ name: `${ladder.mode} · ${ladder.bracket}`.slice(0, 256), value: rows.join("\n").slice(0, 1024) });
     }
   }
-  if (image && data.brackets.length) embed.setImage(`attachment://${image}`);
   return embed.setFooter({ text: reportedFooter(lang) });
 }
 

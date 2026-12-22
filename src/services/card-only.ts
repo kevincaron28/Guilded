@@ -21,3 +21,19 @@ export function messageForDelivery(message: MessageCreateOptions, cardOnly: unkn
   delete rest.content;
   return { ...rest, ...(typeof reduced.content === "string" && reduced.content ? { content: reduced.content } : {}), embeds: reduced.embeds };
 }
+
+/**
+ * Cards post as plain pictures (22 Dec 2026, owner): Discord shows a picture inside an embed at a reduced size, and a plain
+ * attached picture at full width (like the community badges), so a queued card is attached without an embed pointing at it.
+ * The card file carries the delivery job id in its name, so a retry after a crash still finds a post that has no embed left.
+ */
+export const cardFileName = (jobId: string, index = 1): string => `guilded-card-${jobId}${index > 1 ? `-${index}` : ""}.png`;
+/** A card file the delivery attached (any job): what the dungeon cleanup accepts on an ordinary run post. */
+export const CARD_FILE_PATTERN = /^guilded-card-[A-Za-z0-9]+(?:-\d+)?\.png$/;
+/** True when the file belongs to this job's post. */
+export const isCardFileOf = (name: string | null | undefined, jobId: string): boolean => !!name && (name === cardFileName(jobId) || name.startsWith(`guilded-card-${jobId}-`));
+
+/** An embed that shows nothing once the picture is attached on its own: no text, no picture, no author or footer. */
+export function showsNothing(embed: Partial<APIEmbed>): boolean {
+  return !embed.title && !embed.description && !embed.fields?.length && !embed.author && !embed.footer && !embed.thumbnail && !(embed.image?.url && !embed.image.url.startsWith("attachment://"));
+}

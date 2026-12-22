@@ -57,7 +57,7 @@ describe("personal recap card (9.4)", () => {
     expect(personalWeeklyRecapCard(recap, "fr", "Privé").title).toBe("Mon bilan hebdomadaire");
     const message = await personalWeeklyRecapMessage(recap, "en");
     // Either the picture (with its alt text) or, when it cannot be drawn, the full text: never both and never nothing.
-    expect(message.embeds).toHaveLength(1);
-    expect(message.files.length === 1 || message.embeds[0]!.data.fields?.length === 3).toBe(true);
+    // The picture goes alone (no embed around it, full width).
+    expect(message.files.length === 1 ? message.embeds.length === 0 : message.embeds.length === 1 && message.embeds[0]!.data.fields?.length === 3).toBe(true);
   });
 });

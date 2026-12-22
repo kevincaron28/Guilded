@@ -80,6 +80,6 @@ export async function personalWeeklyRecapMessage(recap: Awaited<ReturnType<typeo
   if (footer) text.setFooter({ text: footer });
   const png = await scoreCardPng(personalWeeklyRecapCard(recap, lang, footer ?? text.data.footer?.text ?? "", timeZone)).catch(() => null);
   if (!png) return { embeds: [text], files: [] };
-  const embed = new EmbedBuilder().setColor(0x57a773).setImage("attachment://recap.png");
-  return { embeds: [embed], files: [cardAttachment(png, "recap.png")] };
+  // 22 Dec 2026: the card goes as a plain picture (full width), with no embed around it.
+  return { embeds: [], files: [cardAttachment(png, "recap.png")] };
 }

@@ -284,7 +284,7 @@ export async function postWeeklyGuildBank(db: WeeklyDb, discordGuild: DiscordGui
   const png = await bankWeekPng(rows, before?.money ?? null, latest?.money ?? null, lang, low, openRequests, hidden).catch(() => null);
   const compact = png ? weeklyBankText(rows, before?.money ?? null, latest?.money ?? null, lang, { low, openRequests, hidden, compact: true }) : null;
   const embed = new EmbedBuilder().setColor(0xd4af37).setDescription(compact ?? text);
-  if (png) embed.setImage("attachment://bank-week.png"); else embed.setTitle(lang === "fr" ? "🏦 Banque de guilde : la semaine" : "🏦 Guild bank: this week");
+  if (!png) embed.setTitle(lang === "fr" ? "🏦 Banque de guilde : la semaine" : "🏦 Guild bank: this week");
   await channel.send({ embeds: [embed], ...(png ? { files: [cardAttachment(png, "bank-week.png")] } : {}), allowedMentions: { parse: [] } });
   await db.guildSettings.update({ where: { guildId: guild.id }, data: { guildBankLastPostAt: now } });
   return true;

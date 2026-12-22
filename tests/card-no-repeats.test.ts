@@ -38,7 +38,7 @@ describe("community podium post", () => {
     expect(embed.fields).toHaveLength(1);
     expect(embed.fields![0]!.value).toBe("**632 pts**");
     expect(embed.footer!.text).toContain("Ex æquo");
-    expect(embed.image!.url).toBe("attachment://c.png");
+    expect(embed.image).toBeUndefined();
   });
   it("without the card: the full top list and the participants line", () => {
     const embed = communityLeaderboardCard(input).embeds[0]!;

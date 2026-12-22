@@ -267,6 +267,22 @@ export async function saveCraftRecent(raw: string): Promise<void> {
   try { await writeKey(CRAFT_RECENT, raw); } catch { /* kept for this visit */ }
 }
 
+// Groups (page review 8, 22 Dec 2026): my last three group posts (Post again) and, per server, what Notify me watches. On this phone only.
+const GROUP_DRAFTS = "guilded.mobile.groupdrafts";
+const GROUP_FILTERS = "guilded.mobile.groupfilters";
+export async function readGroupDrafts(): Promise<string> {
+  try { return (await readKey(GROUP_DRAFTS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupDrafts(raw: string): Promise<void> {
+  try { await writeKey(GROUP_DRAFTS, raw); } catch { /* kept for this visit */ }
+}
+export async function readGroupFilters(): Promise<string> {
+  try { return (await readKey(GROUP_FILTERS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupFilters(raw: string): Promise<void> {
+  try { await writeKey(GROUP_FILTERS, raw); } catch { /* kept for this visit */ }
+}
+
 // The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.
 const WIDGET_KEY = "guilded.widget.nextRaid.v1";
 export async function readWidgetText(): Promise<string | null> {

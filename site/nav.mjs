@@ -51,6 +51,7 @@ export const FOOTER_NAV = [
   { key: "about", column: "about", href: "/about/", en: "About Guilded", fr: "À propos" },
   { key: "contact", column: "about", href: "/contact/", en: "Contact", fr: "Contact" },
   { key: "privacy", column: "about", href: "/docs/PRIVACY.html", en: "Privacy", fr: "Confidentialité" },
+  { key: "terms", column: "about", href: "/terms/", en: "Terms", fr: "Conditions" },
   { key: "support", column: "about", href: "/docs/SUPPORT_GUILDED.html", en: "Support Guilded", fr: "Soutenir Guilded" },
   { key: "releases", column: "about", href: "https://github.com/kevincaron28/Guilded/releases", en: "Releases ↗", fr: "Versions ↗" },
   { key: "quebec-gold", column: "about", href: "/quebec-gold/", en: "Quebec Gold", fr: "Quebec Gold" },

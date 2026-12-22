@@ -305,6 +305,17 @@
     "draft": false
   },
   {
+    "source": "terms.md",
+    "sourceFr": "terms.fr.md",
+    "path": "terms/",
+    "title": "Terms of use",
+    "titleFr": "Conditions d’utilisation",
+    "description": "The terms of use of Guilded: a free fan project for WoW Forever guilds, fair use of the tools, public pages, ads and tips, and no guarantee.",
+    "descriptionFr": "Les conditions d’utilisation de Guilded : un projet de fan gratuit pour les guildes de WoW Forever, l’usage loyal des outils, les pages publiques, les annonces et les pourboires, et aucune garantie.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "articles.md",
     "sourceFr": "articles.fr.md",
     "path": "articles/",

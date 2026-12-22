@@ -76,6 +76,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Admin: add an in-game guild with separate settings, raids and points.": "Admin : ajouter une guilde en jeu avec ses propres réglages, raids et points.",
   "In-game guild name": "Nom de la guilde en jeu",
   "Realm (Forever for WoW Forever)": "Royaume (Forever pour WoW Forever)",
+  "WoW version (default WoW Forever)": "Version de WoW (WoW Forever par défaut)",
   "Officer role for this in-game guild": "Rôle d'officier pour cette guilde en jeu",
   "Member role; omit to allow all server members": "Rôle de membre; laisse vide pour ouvrir à tous les membres du serveur",
   "Officer: bind a channel to an in-game guild, overriding personal choices.": "Officier : lier un salon à une guilde en jeu, par-dessus les choix personnels.",

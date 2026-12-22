@@ -342,6 +342,15 @@ export function useGuild(defaultOrigin: string) {
     setSession(null);
   };
 
+  /** Page review 16: signs out of a server waiting in the list (the one on screen signs out with leave). */
+  const forgetGuild = async (guildDiscordId: string) => {
+    const { chosen, rest } = takeSession(others, guildDiscordId);
+    if (!chosen) return;
+    keepOthers(rest);
+    // The phone forgets it either way; the server's sign-in goes too when it can be reached.
+    try { await new GuildedClient(chosen.apiOrigin, chosen.companionCredential).logout(chosen.guildDiscordId); } catch { /* forgotten on this phone */ }
+  };
+
   /** A finished sign-in: if that server was waiting in the list, its older copy goes. */
   const acceptSession = (next: Session) => {
     if (others.some((other) => sameGuild(other, next))) keepOthers(others.filter((other) => !sameGuild(other, next)));
@@ -394,7 +403,7 @@ export function useGuild(defaultOrigin: string) {
 
   return {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
-    others, switchGuild, addGuild, acceptSession,
+    others, switchGuild, addGuild, forgetGuild, acceptSession,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,

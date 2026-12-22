@@ -51,7 +51,9 @@ const classicWorld = [
   optional("darkmoon", ["Darkmoon Faire fortune", "Destin de Sombrelune", "Dunkelmond-Schicksal", "Fortuna de la Luna Negra"], [], [23768, 23736, 23737, 23738, 23766, 23767, 23769], "world")
 ];
 export const BUFF_CATALOGS = {
-  forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] }
+  forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
+  // Classic Era runs in game only (the bot refuses its uploads); its catalog is the one Forever copies.
+  "classic-era": { provisional: false, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] }
 };
 export function raidBuffCatalog(edition) {
   return Object.hasOwn(BUFF_CATALOGS, edition) ? BUFF_CATALOGS[edition] : null;

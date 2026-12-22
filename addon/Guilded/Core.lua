@@ -1295,6 +1295,12 @@ local DEFAULT_ENCHANT_MIN_LEVEL = 60
 -- Below this level an empty head or shoulder slot is normal (levelling gear), so empty slots are
 -- only a note there, not "Not ready". /guilded slots level <n> changes it (1 = always count).
 local DEFAULT_SLOT_MIN_LEVEL = DEFAULT_ENCHANT_MIN_LEVEL
+-- Classic Era (cap 60 too) also checks the back and both rings, as before 7 November 2026.
+if ns.util.gameEdition() == "classic-era" then
+  table.insert(READINESS_SLOTS, { 15, "Back" })
+  table.insert(READINESS_SLOTS, { 11, "Finger0" })
+  table.insert(READINESS_SLOTS, { 12, "Finger1" })
+end
 -- Read-only for other modules (Modules/PugCheck.lua checks other players with the same rules).
 ns.gearSlots, ns.enchantableSlots = READINESS_SLOTS, ENCHANTABLE
 

@@ -5,8 +5,8 @@
 // they only carry <meta name="robots" content="noindex">. The main boards (/leaderboards/guilds/, /dungeons/, …),
 // guild pages a guild writes itself (/g/<slug>/, guild-page.ts) and every guide and article stay indexable.
 
-/** Query keys that never make a different page: the language switch. */
-const NEUTRAL_KEYS = new Set(["lang"]);
+/** Query keys that never make a different page: the language switch and source tags (?ref=curseforge, utm_*). */
+const isNeutralKey = (key: string) => key === "lang" || key === "ref" || key.startsWith("utm_");
 
 /** One page per guild, character or run on the leaderboards, and one per public player profile. */
 const GENERATED_LEAF = /^\/(?:leaderboards\/(?:guild|character|run)\/[^/]+(?:\/.*)?|players\/[^/]+\/?)$/;
@@ -19,6 +19,6 @@ export function generatedPageNoindex(path: string, query: URLSearchParams): bool
   const bare = path.split("?")[0] || "/";
   if (GENERATED_LEAF.test(bare)) return true;
   if (!FILTERED_SECTIONS.test(bare)) return false;
-  for (const key of query.keys()) if (!NEUTRAL_KEYS.has(key)) return true;
+  for (const key of query.keys()) if (!isNeutralKey(key)) return true;
   return false;
 }

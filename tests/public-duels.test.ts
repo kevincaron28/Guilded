@@ -91,15 +91,14 @@ function appFor(guilds = [{ id: "g1", name: "Quebec Gold", publicSlug: "quebec-g
 }
 
 describe("the public duel page", () => {
-  it("shows ranking, rules box, recent duels and canonical/hreflang, in English and French", async () => {
+  it("shows ranking, rules box and recent duels, noindex like every guild board, in English and French", async () => {
     const get = appFor();
     const en = await get("/leaderboards/guild/quebec-gold/duels");
     expect(en.status).toBe(200);
     expect(en.body).toContain("How scoring works");
     expect(en.body).toContain("c-warrior");
     expect(en.body).toContain("Recent duels");
-    expect(en.body).toContain('rel="canonical"');
-    expect(en.body).toContain('hreflang="fr"');
+    expect(en.body).toContain('<meta name="robots" content="noindex">');
     expect(en.body).toContain(`${DUEL_RULES.basePoints} points`);
     const fr = await get("/leaderboards/guild/quebec-gold/duels?lang=fr");
     expect(fr.body).toContain("Comment fonctionne le score");

@@ -248,7 +248,8 @@ describe("leaderboard and personal pages", () => {
     });
     it("keeps a ?ref= source tag out of the canonical address", async () => {
       const { request } = setup();
-      const page = (await request("GET", "/leaderboards/guild/quebec-gold/?ref=curseforge")).body;
+      // Guild boards are noindex since 22 Dec 2026 (index-policy.ts), so the tag is checked on the guild list.
+      const page = (await request("GET", "/leaderboards/guilds/?ref=curseforge")).body;
       const canonical = /<link rel="canonical" href="([^"]+)"/.exec(page)?.[1];
       expect(canonical).toBeTruthy();
       expect(canonical).not.toContain("ref=");
@@ -270,7 +271,7 @@ describe("leaderboard and personal pages", () => {
       expect(fr.body).toContain("score de donjon WoW Forever | Guilded</title>");
       expect(fr.body).toContain("https://worldofwarcraft.blizzard.com/fr-fr/forever/us/armory/guild/quebec-gold");
     });
-    it("titles a run page and a guild page, and keeps a guild that turned indexing off out of search", async () => {
+    it("titles a run page and a guild page, and keeps both out of search (guild boards noindex since 22 Dec 2026)", async () => {
       const { request } = setup([], true);
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toMatch(/<title>Ragefire Chasm: 25:00 clear, score \d+, WoW Forever dungeon run \| Guilded<\/title>/);
@@ -278,7 +279,7 @@ describe("leaderboard and personal pages", () => {
       const guild = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(guild.body).toContain("WoW Forever guild dungeon score and ranking | Guilded</title>");
       expect(guild.body).toContain("/armory/guild/quebec-gold");
-      expect(guild.body).not.toContain('content="noindex"');
+      expect(guild.body).toContain('content="noindex"');
       expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain('content="noindex"');
     });
   });

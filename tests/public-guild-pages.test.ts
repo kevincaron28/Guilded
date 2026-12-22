@@ -64,15 +64,15 @@ describe("public guild pages", () => {
     expect(slugBase("Лунный колодец", "ckAbC123xyz")).toBe("g-ckabc123xy");
   });
 
-  it("states canonical and language alternates on the guilds page and a guild page", async () => {
+  it("states canonical and language alternates on the guilds page; a guild board is noindex (22 Dec 2026)", async () => {
     const get = appFor(two);
-    for (const path of ["/leaderboards/guilds/", "/leaderboards/guild/quebec-gold"]) {
-      const page = await get(path);
-      expect(page.body).toContain('rel="canonical"');
-      expect(page.body).toContain('hreflang="fr"');
-      expect(page.body).toContain('hreflang="x-default"');
-    }
-    expect((await get("/leaderboards/guild/quebec-gold")).body).toMatch(/rel="canonical" href="[^"]*\/leaderboards\/guild\/quebec-gold"/);
+    const list = (await get("/leaderboards/guilds/")).body;
+    expect(list).toContain('rel="canonical"');
+    expect(list).toContain('hreflang="fr"');
+    expect(list).toContain('hreflang="x-default"');
+    const guild = (await get("/leaderboards/guild/quebec-gold")).body;
+    expect(guild).toContain('<meta name="robots" content="noindex">');
+    expect(guild).not.toContain('rel="canonical"');
   });
 
   it("tags only characters with a public run in their guild and never prints uploader guild text", async () => {

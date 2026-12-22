@@ -9,16 +9,17 @@ describe("generated pages kept out of Google's index (AdSense low value content,
       expect(generatedPageNoindex(path, q())).toBe(true);
     }
   });
-  it("marks filtered or paginated boards, never the language switch alone", () => {
+  it("marks filtered or paginated boards, never the language switch or a source tag alone", () => {
     expect(generatedPageNoindex("/leaderboards/dungeons/", q("dungeon=230&season=s2"))).toBe(true);
     expect(generatedPageNoindex("/players/", q("after=xyz"))).toBe(true);
     expect(generatedPageNoindex("/recruitment/guilds/", q("role=healer&lang=fr"))).toBe(true);
     expect(generatedPageNoindex("/leaderboards/guilds/", q("lang=fr"))).toBe(false);
     expect(generatedPageNoindex("/leaderboards/guilds/", q())).toBe(false);
+    expect(generatedPageNoindex("/leaderboards/guilds/", q("ref=curseforge&utm_medium=addon"))).toBe(false);
   });
   it("leaves guides, articles, written guild pages and the rest alone", () => {
     for (const path of ["/", "/guide/start/", "/articles/forever-raids/", "/g/quebec-gold/", "/players/", "/recruitment/", "/me/"]) {
-      expect(generatedPageNoindex(path, q("utm_source=x"))).toBe(path.startsWith("/players") || path.startsWith("/recruitment"));
+      expect(generatedPageNoindex(path, q("utm_source=x"))).toBe(false);
     }
   });
 });

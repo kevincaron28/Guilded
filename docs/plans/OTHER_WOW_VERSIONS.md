@@ -30,9 +30,20 @@ stored rows are still in the database (stage 7 was declined).
 3. **TBC Anniversary**, then **Mists Classic**: same shape (pre-removal branches: enchant level 70/90, extra enchant
    slots, raid buff catalogs, level caps).
 4. **Retail**: the most work (Midnight secret values, the old Mythic+ keystone code from #567 and #573).
-5. **Discord sync for another version** (owner's choice): accept that edition again in `companion/game-edition.mjs`
-   (`assertForeverEdition`), let the companion watch its folder, and bring back the bot's per-edition rules that a
-   feature needs. Stored rows of that edition become visible again.
+5. **Discord sync** (owner, 22 December 2026: "Sync to Discord too"), Classic Era first, in stages:
+   - **S1a, bot intake:** `SYNCED_EDITIONS = ["forever", "classic-era"]` in `companion/game-edition.mjs`. Guild snapshots
+     and character imports accept Classic Era (`assertSyncedEdition`), and only into an in-game guild of the same
+     edition (`assertSnapshotEdition`, `importCharacter`), so Forever and Classic Era data never mix. `/wow add` takes
+     `edition: Classic Era`. A Discord server already holds several in-game guilds (`Guild` rows per `scopeKey`, each
+     with its `gameEdition`); the roster, character and guild-event writers already store the snapshot's edition.
+     Personal dungeon runs and dungeon rules stay Forever only.
+   - **S1b, companion:** watch `_classic_era_` folders (today `companion/wow-folder.mjs` skips them) and pair them to the
+     Classic Era in-game guild the member picked with `/wow use`.
+   - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`, written during the Forever-only
+     weeks. Each feature that should work for a Classic Era guild reads the in-game guild's edition instead
+     (`currentEdition()`): roster and characters first, then standings, raids, dungeons (Classic Era rules and
+     catalog), boards and cards. Forever-only features (full names, the realm hotfix, Battle.net) stay as they are.
+   - **S3:** website and phone app pages for a Classic Era guild.
 
 ## Not yet seen in a real client
 

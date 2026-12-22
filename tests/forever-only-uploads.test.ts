@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { assertForeverEdition, FOREVER_ONLY_MESSAGE, gameEditionOf, GAME_EDITIONS, SUPPORTED_EDITION } from "../companion/game-edition.mjs";
+import { assertForeverEdition, assertSyncedEdition, FOREVER_ONLY_MESSAGE, gameEditionOf, GAME_EDITIONS, SUPPORTED_EDITION, SYNCED_EDITIONS, UNSYNCED_EDITION_MESSAGE } from "../companion/game-edition.mjs";
 import { assertSnapshotEdition, GameEditionError } from "../src/services/game-edition.js";
 import { validateRun, type DungeonRunInput } from "../src/services/dungeon-rules.js";
 import { importCharacter } from "../src/services/character-import.js";
@@ -26,7 +26,18 @@ describe("WoW Forever only: uploads from another WoW version are refused", () =>
     const snapshot = (gameEdition: string) => ({ gameEdition, alts: [], characters: [], dungeonRuns: [] }) as unknown as AddonSnapshot;
     expect(() => assertSnapshotEdition(snapshot("forever"), "forever")).not.toThrow();
     expect(() => assertSnapshotEdition(snapshot("retail"), "retail")).toThrow(GameEditionError);
-    expect(() => assertSnapshotEdition(snapshot("retail"), "retail")).toThrow(FOREVER_ONLY_MESSAGE);
+    expect(() => assertSnapshotEdition(snapshot("retail"), "retail")).toThrow(UNSYNCED_EDITION_MESSAGE);
+  });
+
+  // docs/plans/OTHER_WOW_VERSIONS.md: Classic Era guilds sync again, into a Classic Era in-game guild only.
+  it("Classic Era guild syncs again, and never into a WoW Forever guild", () => {
+    expect(SYNCED_EDITIONS).toEqual(["forever", "classic-era"]);
+    expect(() => assertSyncedEdition("classic-era")).not.toThrow();
+    for (const edition of ["classic-tbc", "classic-mists", "retail"]) expect(() => assertSyncedEdition(edition)).toThrow(UNSYNCED_EDITION_MESSAGE);
+    const snapshot = (gameEdition: string) => ({ gameEdition, alts: [], characters: [], dungeonRuns: [] }) as unknown as AddonSnapshot;
+    expect(() => assertSnapshotEdition(snapshot("classic-era"), "classic-era")).not.toThrow();
+    expect(() => assertSnapshotEdition(snapshot("classic-era"), "forever")).toThrow(GameEditionError);
+    expect(() => assertSnapshotEdition(snapshot("forever"), "classic-era")).toThrow(GameEditionError);
   });
 
   it("dungeon runs: another WoW version is not a valid run", () => {
@@ -45,7 +56,15 @@ describe("WoW Forever only: uploads from another WoW version are refused", () =>
     const create = vi.fn();
     const db = { member: { findUnique: vi.fn(async () => ({ guildId: "g", guild: { gameEdition: "retail" } })) }, character: { findMany: vi.fn(async () => []), create } };
     const parsed = { name: "Kev", realm: "Realm", className: "Mage", level: 80, gameEdition: "retail" } as never;
-    await expect(importCharacter(db as never, "m", parsed)).rejects.toThrow(FOREVER_ONLY_MESSAGE);
+    await expect(importCharacter(db as never, "m", parsed)).rejects.toThrow(UNSYNCED_EDITION_MESSAGE);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("character import: a Classic Era character goes only into a Classic Era in-game guild", async () => {
+    const create = vi.fn();
+    const db = { member: { findUnique: vi.fn(async () => ({ guildId: "g", guild: { gameEdition: "forever" } })) }, character: { findMany: vi.fn(async () => []), create } };
+    const parsed = { name: "Kev", realm: "Doomhowl", className: "Mage", level: 60, gameEdition: "classic-era" } as never;
+    await expect(importCharacter(db as never, "m", parsed)).rejects.toThrow("Select the matching WoW guild");
     expect(create).not.toHaveBeenCalled();
   });
 });

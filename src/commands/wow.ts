@@ -1,17 +1,20 @@
 import { SlashCommandBuilder, MessageFlags, ChannelType, type ChatInputCommandInteraction } from "discord.js";
+import { SYNCED_EDITIONS } from "../../companion/game-edition.mjs";
 import { prisma } from "../database.js";
 import { createGuildService } from "../services/guild.js";
 import { provisionWowGuild } from "../services/wow-guilds.js";
 import { interactionGuildScope, loadGuildScope, runInGuildScope } from "../services/guild-scope.js";
 import { hasPermission } from "../permissions.js";
 
-export const wowCommand = new SlashCommandBuilder().setName("wow").setDescription("Choose an in-game guild; several WoW Forever guilds can share this Discord server.")
+export const wowCommand = new SlashCommandBuilder().setName("wow").setDescription("Choose an in-game guild; several WoW Forever or Classic Era guilds can share this server.")
   .addSubcommand(s => s.setName("list").setDescription("List the in-game guilds and your current choice."))
   .addSubcommand(s => s.setName("add").setDescription("Admin: add an in-game guild with separate settings, raids and points.")
     .addStringOption(o => o.setName("name").setDescription("In-game guild name").setRequired(true).setMaxLength(80))
     .addStringOption(o => o.setName("realm").setDescription("Realm (Forever for WoW Forever)").setRequired(true).setMaxLength(80))
     .addRoleOption(o => o.setName("officers").setDescription("Officer role for this in-game guild"))
-    .addRoleOption(o => o.setName("members").setDescription("Member role; omit to allow all server members")))
+    .addRoleOption(o => o.setName("members").setDescription("Member role; omit to allow all server members"))
+    .addStringOption(o => o.setName("edition").setDescription("WoW version (default WoW Forever)")
+      .addChoices({ name: "WoW Forever", value: "forever" }, { name: "Classic Era", value: "classic-era" })))
   .addSubcommand(s => s.setName("use").setDescription("Select your in-game guild for commands and companion pairing.")
     .addStringOption(o => o.setName("guild").setDescription("Guild ID from /character guild, or default").setRequired(true)))
   .addSubcommand(s => s.setName("channel").setDescription("Officer: bind a channel to an in-game guild, overriding personal choices.")
@@ -36,8 +39,10 @@ export async function executeWow(interaction: ChatInputCommandInteraction): Prom
   }
   if (sub === "add") {
     if (!member.permissions.has("Administrator")) throw new Error("A server administrator must add in-game guilds.");
-    // WoW Forever only. Existing guilds of other editions keep their stored data.
-    const space = await provisionWowGuild(prisma, root.id, { gameEdition: "forever", name: interaction.options.getString("name", true), realm: interaction.options.getString("realm", true) }, {
+    // WoW Forever or Classic Era (docs/plans/OTHER_WOW_VERSIONS.md). Existing guilds of other editions keep their stored data.
+    const picked = interaction.options.getString("edition") ?? "forever";
+    const gameEdition = SYNCED_EDITIONS.find((edition) => edition === picked) ?? "forever";
+    const space = await provisionWowGuild(prisma, root.id, { gameEdition, name: interaction.options.getString("name", true), realm: interaction.options.getString("realm", true) }, {
       ...(interaction.options.getRole("officers") ? { officer: interaction.options.getRole("officers")!.id } : {}),
       ...(interaction.options.getRole("members") ? { member: interaction.options.getRole("members")!.id } : {})
     });

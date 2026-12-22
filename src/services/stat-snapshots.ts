@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { guildEdition } from "./game-edition.js";
 
 // 8.5 track G: one statistics row per guild per UTC day, the CSV feed built from those rows, and the
 // revocable feed key. Charts (the Statistics page, /report stats server) and Google Sheets read the same rows.
@@ -35,6 +36,7 @@ export async function takeGuildSnapshot(db: Db, guildId: string, discordMembers:
   const dayEnd = new Date(dayStart.getTime() + DAY_MS);
   const since = new Date(now.getTime() - DAY_MS);
   const members = { status: "ACTIVE" as const, isTest: false };
+  const edition = await guildEdition(db, guildId);
   const [linkedMembers, characters, totals, active, raids, dungeonRuns, previous, today, inGuildMembers, joins, leaves] = await Promise.all([
     db.member.count({ where: { guildId, ...members, characters: { some: {} } } }),
     db.character.findMany({ where: { guildId, member: members }, select: { level: true, className: true, lastSeenAt: true }, take: 20_000 }),
@@ -44,10 +46,10 @@ export async function takeGuildSnapshot(db: Db, guildId: string, discordMembers:
     db.dungeonRun.count({ where: { guildId, valid: true, OR: [{ startedAt: { gte: dayStart, lt: dayEnd } }, { startedAt: null, createdAt: { gte: dayStart, lt: dayEnd } }] } }),
     db.guildStatSnapshot.findFirst({ where: { guildId, day: { lt: day } }, orderBy: { day: "desc" }, select: { totalMessages: true, totalVoiceSeconds: true, discordMembers: true } }),
     db.guildStatSnapshot.findUnique({ where: { guildId_day: { guildId, day } }, select: { onlinePeak: true, discordMembers: true, inGuildMembers: true, joins: true, leaves: true } }),
-    // Member trend: the in-game roster (Forever only) and the day's joins and leaves from the game's own event log.
-    db.guildRosterEntry.count({ where: { guildId, gameEdition: "forever", inGuild: true } }),
-    db.guildEventEntry.count({ where: { guildId, gameEdition: "forever", kind: "join", at: { gte: dayStart, lt: dayEnd } } }),
-    db.guildEventEntry.count({ where: { guildId, gameEdition: "forever", kind: { in: ["quit", "remove"] }, at: { gte: dayStart, lt: dayEnd } } })
+    // Member trend: the in-game roster (of the guild's WoW version) and the day's joins and leaves from the game's own event log.
+    db.guildRosterEntry.count({ where: { guildId, gameEdition: edition, inGuild: true } }),
+    db.guildEventEntry.count({ where: { guildId, gameEdition: edition, kind: "join", at: { gte: dayStart, lt: dayEnd } } }),
+    db.guildEventEntry.count({ where: { guildId, gameEdition: edition, kind: { in: ["quit", "remove"] }, at: { gte: dayStart, lt: dayEnd } } })
   ]);
   const levelBands: Record<string, number> = Object.fromEntries(LEVEL_BANDS.map(band => [band, 0]));
   const classCounts: Record<string, number> = {};

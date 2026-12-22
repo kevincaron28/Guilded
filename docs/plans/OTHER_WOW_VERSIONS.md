@@ -70,10 +70,14 @@ stored rows are still in the database (stage 7 was declined).
      the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
      Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
      Discord.
-   - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`. Each feature that should work for
-     another version's guild reads the in-game guild's edition instead: roster and characters first, then standings,
-     raids, dungeons (each version's rules and catalog), boards and cards. Forever-only features (full names, the realm
-     hotfix, Battle.net) stay as they are.
+   - **S2, features:** about 190 places in `src/` (90 files) say `"forever"`. Most are WoW Forever's own rules and
+     stay: realm-less names (`characterKey`), Battle.net, the realm hotfix, dungeon scoring, the public boards. The
+     ones that read one guild's own data under WoW Forever are moved to the guild's version (`guildEdition` in
+     `src/services/game-edition.ts`):
+     - **S2a** (done): the in-game roster on the phone, the server stats' member trend (roster, joins, leaves), the
+       guild participants check and the raid-kill check (`guildKnownNames`, which also knows a player by name when
+       the roster keys carry the realm).
+     - **S2b** (next): raids and their catalogs per version (`raid-presets.ts`, `RAID_CATALOG`), then boards and cards.
    - **S3:** website and phone app pages for another version's guild.
 
 ## Not yet seen in a real client

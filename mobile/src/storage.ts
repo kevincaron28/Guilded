@@ -258,6 +258,30 @@ export async function saveWeekTicks(raw: string): Promise<void> {
   try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
 }
 
+// Guild > Tools (page review 7, 22 Dec 2026): the tools opened last, the tool in the top bar, and when News was last opened per server.
+// On this phone only, never sent anywhere.
+const RECENT_TOOLS = "guilded.mobile.recenttools";
+const BAR_TOOL = "guilded.mobile.bartool";
+const TOOLS_SEEN = "guilded.mobile.toolsseen";
+export async function readRecentTools(): Promise<string> {
+  try { return (await readKey(RECENT_TOOLS)) ?? ""; } catch { return ""; }
+}
+export async function saveRecentTools(raw: string): Promise<void> {
+  try { await writeKey(RECENT_TOOLS, raw); } catch { /* kept for this visit */ }
+}
+export async function readBarTool(): Promise<string> {
+  try { return (await readKey(BAR_TOOL)) ?? ""; } catch { return ""; }
+}
+export async function saveBarTool(raw: string): Promise<void> {
+  try { await writeKey(BAR_TOOL, raw); } catch { /* kept for this visit */ }
+}
+export async function readToolsSeen(): Promise<string> {
+  try { return (await readKey(TOOLS_SEEN)) ?? ""; } catch { return ""; }
+}
+export async function saveToolsSeen(raw: string): Promise<void> {
+  try { await writeKey(TOOLS_SEEN, raw); } catch { /* kept for this visit */ }
+}
+
 // Page review 5 (22 Dec 2026): my last crafting searches, newest first, on this phone only.
 const CRAFT_RECENT = "guilded.mobile.craftrecent";
 export async function readCraftRecent(): Promise<string> {
@@ -265,6 +289,22 @@ export async function readCraftRecent(): Promise<string> {
 }
 export async function saveCraftRecent(raw: string): Promise<void> {
   try { await writeKey(CRAFT_RECENT, raw); } catch { /* kept for this visit */ }
+}
+
+// Groups (page review 8, 22 Dec 2026): my last three group posts (Post again) and, per server, what Notify me watches. On this phone only.
+const GROUP_DRAFTS = "guilded.mobile.groupdrafts";
+const GROUP_FILTERS = "guilded.mobile.groupfilters";
+export async function readGroupDrafts(): Promise<string> {
+  try { return (await readKey(GROUP_DRAFTS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupDrafts(raw: string): Promise<void> {
+  try { await writeKey(GROUP_DRAFTS, raw); } catch { /* kept for this visit */ }
+}
+export async function readGroupFilters(): Promise<string> {
+  try { return (await readKey(GROUP_FILTERS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupFilters(raw: string): Promise<void> {
+  try { await writeKey(GROUP_FILTERS, raw); } catch { /* kept for this visit */ }
 }
 
 // The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.

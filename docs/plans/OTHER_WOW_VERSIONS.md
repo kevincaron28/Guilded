@@ -37,7 +37,15 @@ stored rows are still in the database (stage 7 was declined).
    level 90 on Retail's slots (head, shoulders, chest, legs, feet, rings, main hand), back and ring readiness slots,
    level cap 90, the six group-wide Retail raid buffs, battleground capture. Next for Retail: Mythic+ (the keystone
    tracking, key sharing and run card from before #567), then the Retail bits of dungeon scoring.
-5. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
+5. **Release files for the other versions** (owner, 22 December 2026: "Release prep"): `EDITION_INTERFACES` builds a zip
+   per version (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`), each listing only its own
+   interfaces, with TOC notes that drop the companion leaderboard and duel ladder lines and an `EDITION.txt` saying it
+   works in game only. `scripts/release/build-zips.mjs` gathers them, and `scripts/curseforge-upload.mjs` files each one
+   under its own CurseForge game version (defaults 1.60.1, 1.15.9, 2.5.6, 5.5.4, 12.1.7; `--game-version-<edition>`
+   changes one, `--editions` picks some). They ship with the next version after 10.1.2, on the owner's yes; the dry run
+   (`node scripts/release/curseforge.mjs`) checks that each game version name exists on CurseForge first. The
+   companion still installs and updates the Forever zip only.
+6. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
    (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft
    PR #1805; after it, the companion watches `_classic_era_` folders and each feature that still reads `"forever"`
    (about 190 places in `src/`) reads the in-game guild's edition.

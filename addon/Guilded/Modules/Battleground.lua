@@ -26,8 +26,8 @@ local function identity()
   if type(name) ~= "string" or name == "" then return nil end
   return realm ~= "" and (name .. "-" .. realm) or name, name, realm
 end
--- WoW Forever, Classic Era, TBC Anniversary and Mists Classic; any other client records nothing.
-local EDITIONS = { forever = true, ["classic-era"] = true, ["classic-tbc"] = true, ["classic-mists"] = true }
+-- WoW Forever, Classic Era, TBC Anniversary, Mists Classic and Retail; any other client records nothing.
+local EDITIONS = { forever = true, ["classic-era"] = true, ["classic-tbc"] = true, ["classic-mists"] = true, retail = true }
 -- Hardcore realms exist on these clients only; elsewhere the check does not apply.
 local HARDCORE_EDITIONS = { forever = true, ["classic-era"] = true }
 local function edition()

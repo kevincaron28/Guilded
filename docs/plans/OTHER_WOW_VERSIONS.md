@@ -33,7 +33,10 @@ stored rows are still in the database (stage 7 was declined).
    only** (5.5.4, 50504): enchant checks from level 90 with the back and shoulders, back and ring readiness slots,
    level cap 90, its own group-wide raid buff catalog, battleground capture. Mists challenge modes (the old Retail
    keystone code) are not back.
-4. **Retail**: the most work (Midnight secret values, the old Mythic+ keystone code from #567 and #573).
+4. **Retail, in game only** (12.1.7, 120107; the TOCs also list 12.2.0's 120200, on the PTR): enchant checks from
+   level 90 on Retail's slots (head, shoulders, chest, legs, feet, rings, main hand), back and ring readiness slots,
+   level cap 90, the six group-wide Retail raid buffs, battleground capture. Next for Retail: Mythic+ (the keystone
+   tracking, key sharing and run card from before #567), then the Retail bits of dungeon scoring.
 5. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
    (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft
    PR #1805; after it, the companion watches `_classic_era_` folders and each feature that still reads `"forever"`

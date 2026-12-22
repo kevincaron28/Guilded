@@ -7,6 +7,7 @@ import type { Lang } from "../i18n";
 import { dayKey, previousDay } from "../play/engine";
 import { readCryptDays, streakOfDays } from "../play/save";
 import { REMINDER_PREFIX, isReminderHour, planCryptReminders, type ReminderHour } from "./cryptReminders";
+import { countPlay } from "./playCounter";
 
 const KEY = "trashpull.reminders";
 
@@ -66,8 +67,12 @@ export function syncCryptReminders(lang: Lang, ask = false): Promise<boolean> {
 
 /** The player picked an hour or turned reminders off. Turning on asks the phone's permission once. */
 export async function setReminderChoice(choice: ReminderHour | null, lang: Lang): Promise<boolean> {
+  const before = await readReminderChoice();
   await writeReminderChoice(choice);
-  return syncCryptReminders(lang, choice !== null);
+  const on = await syncCryptReminders(lang, choice !== null);
+  // One anonymous "reminders turned on" count, only when they go from off to on and the phone allows them.
+  if (on && choice !== null && typeof before !== "number") void countPlay("remind_on");
+  return on;
 }
 
 /** Calls `open` when the player taps a crypt reminder, also one that launched the game. Returns the unsubscribe. */

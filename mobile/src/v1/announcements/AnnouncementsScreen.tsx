@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { ApiError, GuildedClient } from "../../api";
 import { guildCacheKey } from "../../cache";
 import { errorText } from "../../errors";
 import { formatWhen, type Lang } from "../../i18n";
-import { clearSession, type Session } from "../../storage";
+import { clearSession, readNewsDrafts, readToolsSeen, saveNewsDrafts, saveToolsSeen, type Session } from "../../storage";
+import { markNewsSeen, parseToolsSeen } from "../../toolsPrefs";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { BODY_MAX, TITLE_MAX, composerProblem, isAnnouncementList, parseAnnouncements, type AnnouncementList } from "./announcements";
+import { BODY_MAX, TITLE_MAX, composerProblem, isAnnouncementList, isLongPost, linkPieces, newSince, parseAnnouncements, parseNewsDrafts, withNewsDraft, type AnnouncementList } from "./announcements";
 
 // Guild > More > News (phone app 1.0): the last 30 officer announcements, read-only for members. Officers also get a composer
 // (title, text, "Send a push") and can delete one. One-way: no replies. The same text is posted to the guild's announcements channel.
@@ -35,7 +36,14 @@ const words = {
   yes: { en: "Yes, delete", fr: "Oui, supprimer" },
   failedDelete: { en: "That announcement was not deleted.", fr: "Cette annonce n'a pas été supprimée." },
   by: { en: "by {name}", fr: "par {name}" },
-  pushed: { en: "push sent", fr: "notification envoyée" }
+  pushed: { en: "push sent", fr: "notification envoyée" },
+  isNew: { en: "NEW", fr: "NOUVEAU" },
+  readMore: { en: "Read more", fr: "Lire la suite" }, readLess: { en: "Show less", fr: "Réduire" },
+  draft: { en: "Continue your draft", fr: "Reprendre ton brouillon" },
+  draftKept: { en: "Your draft is kept on this phone if you leave.", fr: "Ton brouillon reste sur ce téléphone si tu quittes." },
+  preview: { en: "Preview", fr: "Aperçu" }, edit: { en: "Back to writing", fr: "Retour à l'écriture" },
+  previewPush: { en: "Push on members' phones: {title}", fr: "Notification sur les téléphones : {title}" },
+  discard: { en: "Discard draft", fr: "Jeter le brouillon" }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -77,6 +85,35 @@ export function AnnouncementsScreen({ lang, session, startComposing = false }: {
   const [problem, setProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const busy = useRef(false);
+  // Page review 12: when I last opened News (read once, then moved to now), long posts I opened, the composer's preview.
+  const [lastSeen, setLastSeen] = useState<string | undefined>(undefined);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [previewing, setPreviewing] = useState(false);
+  const draftLoaded = useRef(false);
+  const guildId = session?.guildDiscordId ?? null;
+  useEffect(() => {
+    if (!guildId) return;
+    void readToolsSeen().then((raw) => {
+      const seen = parseToolsSeen(raw);
+      setLastSeen(seen[guildId]?.news);
+      void saveToolsSeen(JSON.stringify(markNewsSeen(seen, guildId, new Date())));
+    });
+    void readNewsDrafts().then((raw) => {
+      const draft = parseNewsDrafts(raw)[guildId];
+      if (draft) { setTitle((now) => now || draft.title); setBody((now) => now || draft.body); setPush((now) => now || draft.push); }
+      draftLoaded.current = true;
+    });
+  }, [guildId]);
+  // The officer's unfinished announcement stays on this phone until it is posted or thrown away.
+  useEffect(() => {
+    if (!guildId || !draftLoaded.current) return;
+    const timer = setTimeout(() => void readNewsDrafts().then((raw) => saveNewsDrafts(JSON.stringify(withNewsDraft(parseNewsDrafts(raw), guildId, { title, body, push })))), 400);
+    return () => clearTimeout(timer);
+  }, [guildId, title, body, push]);
+  const discardDraft = () => {
+    setTitle(""); setBody(""); setPush(false); setComposing(false); setPreviewing(false); setProblem(null);
+    if (guildId) void readNewsDrafts().then((raw) => saveNewsDrafts(JSON.stringify(withNewsDraft(parseNewsDrafts(raw), guildId, null))));
+  };
 
   const submit = async () => {
     if (busy.current) return;
@@ -87,7 +124,8 @@ export function AnnouncementsScreen({ lang, session, startComposing = false }: {
       if (!session) { setNotice(w("sample", lang)); setComposing(false); return; }
       const answer = await client().v1("/api/v1/me/announcements", { method: "POST", body: { guildDiscordId: session.guildDiscordId, title: title.trim(), body: body.trim(), push }, fallback: w("failedPost", lang) }) as { pushedTo?: number } | null;
       setNotice(push && answer?.pushedTo ? w("postedPush", lang).replace("{n}", String(answer.pushedTo)) : w("posted", lang));
-      setTitle(""); setBody(""); setPush(false); setComposing(false);
+      setTitle(""); setBody(""); setPush(false); setComposing(false); setPreviewing(false);
+      if (guildId) void readNewsDrafts().then((raw) => saveNewsDrafts(JSON.stringify(withNewsDraft(parseNewsDrafts(raw), guildId, null))));
       feed.reload();
     } catch (error) { setProblem(errorText(error, lang, w("failedPost", lang))); }
     finally { busy.current = false; }
@@ -104,13 +142,30 @@ export function AnnouncementsScreen({ lang, session, startComposing = false }: {
   };
 
   const data = feed.data;
+  const fresh = data ? newSince(data.announcements, lastSeen) : new Set<string>();
+  const hasDraft = Boolean(title.trim() || body.trim());
+  const linked = (text: string) => linkPieces(text).map((piece, i) => piece.url
+    ? <Text key={i} accessibilityRole="link" onPress={() => void Linking.openURL(piece.url!).catch(() => {})} style={{ color: colors.gold, textDecorationLine: "underline" }}>{piece.text}</Text>
+    : <Text key={i}>{piece.text}</Text>);
   if (!data && feed.failed) return <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />;
   if (!data) return <ActivityIndicator color={colors.gold} style={{ marginVertical: 16 }} />;
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
     {session ? <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} /> : null}
     {notice ? <Text style={common.muted} accessibilityLiveRegion="polite">{notice}</Text> : null}
-    {data.officer || !session ? (composing ? <View style={[common.hero, { gap: 8 }]}>
+    {data.officer || !session ? (composing ? (previewing ? <View style={[common.hero, { gap: 8 }]}>
+      <Text style={common.label}>{w("preview", lang).toUpperCase()}</Text>
+      <Card>
+        <Text style={[common.body, { fontWeight: "700" }]}>{title.trim()}</Text>
+        <Text style={common.body}>{linked(body.trim())}</Text>
+      </Card>
+      {push ? <Text style={common.muted}>{w("previewPush", lang).replace("{title}", title.trim())}</Text> : null}
+      <View style={common.langRow}>
+        <Pressable onPress={() => void submit()} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("post", lang)}</Text></Pressable>
+        <Pressable onPress={() => setPreviewing(false)} accessibilityRole="button" style={[common.secondary, { flex: 1 }]}><Text style={common.secondaryText}>{w("edit", lang)}</Text></Pressable>
+      </View>
+      {problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
+    </View> : <View style={[common.hero, { gap: 8 }]}>
       <TextInput value={title} onChangeText={setTitle} placeholder={w("title", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={TITLE_MAX} accessibilityLabel={w("title", lang)} />
       <TextInput value={body} onChangeText={setBody} placeholder={w("text", lang)} placeholderTextColor={colors.muted} style={[common.input, { minHeight: 110, textAlignVertical: "top" }]} multiline maxLength={BODY_MAX} accessibilityLabel={w("text", lang)} />
       <Text style={common.muted}>{body.length}/{BODY_MAX}</Text>
@@ -119,15 +174,23 @@ export function AnnouncementsScreen({ lang, session, startComposing = false }: {
         <Text style={[common.body, { fontWeight: "700", color: push ? colors.gold : colors.muted }]}>{push ? "ON" : "OFF"}</Text>
       </Pressable>
       <View style={common.langRow}>
-        <Pressable onPress={() => void submit()} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("post", lang)}</Text></Pressable>
+        <Pressable onPress={() => { const issue = composerProblem(title, body); if (issue) { setProblem(issue === "title" ? w("needTitle", lang) : issue === "body" ? w("needBody", lang) : w("tooLong", lang)); return; } setProblem(null); setPreviewing(true); }}
+          accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("preview", lang)}</Text></Pressable>
         <Pressable onPress={() => { setComposing(false); setProblem(null); }} accessibilityRole="button" style={[common.secondary, { flex: 1 }]}><Text style={common.secondaryText}>{w("cancel", lang)}</Text></Pressable>
       </View>
+      {session ? <Text style={common.muted}>{w("draftKept", lang)}</Text> : null}
+      {hasDraft ? <Pressable onPress={discardDraft} accessibilityRole="button" style={common.textButton}><Text style={common.muted}>{w("discard", lang)}</Text></Pressable> : null}
       {problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
-    </View> : <Pressable onPress={() => { setComposing(true); setNotice(null); }} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w("write", lang)}</Text></Pressable>) : null}
+    </View>) : <Pressable onPress={() => { setComposing(true); setNotice(null); }} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w(hasDraft ? "draft" : "write", lang)}</Text></Pressable>) : null}
     {!composing && problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
     {data.announcements.length === 0 ? <EmptyState art="guild" boxed message={w("empty", lang)} /> : data.announcements.map((item) => <Card key={item.id}>
-      <Text style={[common.body, { fontWeight: "700" }]}>{item.title}</Text>
-      <Text style={common.body}>{item.body}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {fresh.has(item.id) ? <Text style={{ color: colors.bg, backgroundColor: colors.gold, fontSize: 11, fontWeight: "800", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" }}>{w("isNew", lang)}</Text> : null}
+        <Text style={[common.body, { fontWeight: "700", flex: 1 }]}>{item.title}</Text>
+      </View>
+      <Text style={common.body} numberOfLines={isLongPost(item.body) && !open.has(item.id) ? 4 : undefined}>{linked(item.body)}</Text>
+      {isLongPost(item.body) ? <Pressable onPress={() => setOpen((now) => { const next = new Set(now); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })}
+        accessibilityRole="button" style={common.textButton}><Text style={{ color: colors.gold }}>{w(open.has(item.id) ? "readLess" : "readMore", lang)}</Text></Pressable> : null}
       <Text style={common.muted}>{[item.author ? w("by", lang).replace("{name}", item.author) : null, item.createdAt ? formatWhen(item.createdAt, lang) : null, item.pushed ? w("pushed", lang) : null].filter(Boolean).join(" · ")}</Text>
       {data.officer ? (confirming === item.id ? <View style={common.langRow}>
         <Pressable onPress={() => void remove(item.id)} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("yes", lang)}</Text></Pressable>

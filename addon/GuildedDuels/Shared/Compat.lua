@@ -451,7 +451,7 @@ function compat.isDungeonFinalBoss(instanceId, encounterId, name, difficultyId)
   -- Scarlet wings share map 189. English/French event names identify their endpoints
   -- (the same names the bot uses to tell the wings apart); unknown names still use the
   -- native journal when available.
-  if (ns.util.isForever() or ns.util.gameEdition() == "classic-era") and instanceId == 189 and not secret(name) and type(name) == "string" then
+  if (ns.util.isForever() or ns.util.gameEdition() == "classic-era" or ns.util.gameEdition() == "classic-tbc") and instanceId == 189 and not secret(name) and type(name) == "string" then
     local bosses = { ["Bloodmage Thalnos"]=true, ["Mage de sang Thalnos"]=true,
       ["Arcanist Doan"]=true, ["Arcaniste Doan"]=true, ["Herod"]=true, ["H\195\169rode"]=true,
       ["High Inquisitor Whitemane"]=true, ["Grande Inquisitrice Blanchet\195\170te"]=true }

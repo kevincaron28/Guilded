@@ -3,7 +3,8 @@
 // that a class has learned a spell or that a party aura covers a whole raid.
 // WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): Forever uses the Classic Era aura ids, provisionally.
 export const BUFF_SOURCES = {
-  era: "https://github.com/rgd87/LibClassicDurations/blob/master/classAbilities.lua"
+  era: "https://github.com/rgd87/LibClassicDurations/blob/master/classAbilities.lua",
+  tbc: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataTBC.lua"
 };
 // labels: [English, French, German, Spanish]. Extra fields (all optional):
 //   need: "mana"   only players with a mana bar need it (Arcane Intellect, Divine Spirit)
@@ -53,7 +54,10 @@ const classicWorld = [
 export const BUFF_CATALOGS = {
   forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
   // Classic Era runs in game only (the bot refuses its uploads); its catalog is the one Forever copies.
-  "classic-era": { provisional: false, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] }
+  "classic-era": { provisional: false, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
+  // Shared base/rank ids plus client-resolved spell names recognize later TBC ranks. Unresolved or hidden names
+  // remain unknown, never assumed equivalent (as before 7 November 2026).
+  "classic-tbc": { provisional: false, source: BUFF_SOURCES.tbc, buffs: [...classic, ...classicUtility] }
 };
 export function raidBuffCatalog(edition) {
   return Object.hasOwn(BUFF_CATALOGS, edition) ? BUFF_CATALOGS[edition] : null;

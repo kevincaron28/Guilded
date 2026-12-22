@@ -10,9 +10,9 @@ import { check as copiesMatch, tocFiles } from "../../scripts/build-duels-addon.
 const root = fileURLToPath(new URL(".", import.meta.url));
 const toc = readFileSync(join(root, "GuildedDuels.toc"), "utf8");
 // WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): 1.60.1 is 16001, 1.60.2 (PTR, Dec 2026) is 16002;
-// Classic Era 1.15.9 is 11509 (in game only, docs/plans/OTHER_WOW_VERSIONS.md).
+// Classic Era 1.15.9 is 11509 and TBC Anniversary 2.5.6 is 20506 (in game only, docs/plans/OTHER_WOW_VERSIONS.md).
 const interfaceLine = (/^## Interface:\s*(.+)$/m.exec(toc)?.[1] ?? "").trim();
-if (interfaceLine !== "16001, 16002, 11509") throw new Error(`GuildedDuels.toc must list WoW Forever's interfaces 16001, 16002 and Classic Era's 11509, not "${interfaceLine}"`);
+if (interfaceLine !== "16001, 16002, 11509, 20506") throw new Error(`GuildedDuels.toc must list WoW Forever's interfaces 16001, 16002 Classic Era's 11509 and TBC Anniversary's 20506, not "${interfaceLine}"`);
 if (!toc.includes("## SavedVariables: GuildedDuelsDB")) throw new Error("GuildedDuels.toc is missing SavedVariables metadata");
 if (/## (?:RequiredDeps|Dependencies):/i.test(toc)) throw new Error("GuildedDuels must work without Guilded (no required dependency)");
 if (!/## OptionalDeps: Guilded, GuildedDungeons/.test(toc)) throw new Error("GuildedDuels must load after Guilded and Guilded Dungeons (OptionalDeps) so it can stay quiet");

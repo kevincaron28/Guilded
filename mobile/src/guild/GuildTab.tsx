@@ -29,9 +29,14 @@ import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
 import { TOOL_IDS, ToolsHub, toolDesc, toolIcon, type ToolId } from "./ToolsHub";
 import { raidWhen } from "../today";
-import { addRecentTool, DEFAULT_BAR_TOOL, markNewsSeen, parseBarTool, parseRecentTools, parseToolsSeen, type BarTool } from "../toolsPrefs";
-import { readBarTool, readRecentTools, readToolsSeen, saveBarTool, saveRecentTools, saveToolsSeen } from "../storage";
+import { addRecentTool, DEFAULT_BAR_TOOL, parseBarTool, parseRecentTools, type BarTool } from "../toolsPrefs";
+import { readBarTool, readRecentTools, saveBarTool, saveRecentTools } from "../storage";
 import { suggestedRole } from "../answerRole";
+import type { ManageView } from "../api";
+
+/** My wishlist items, main first (page review 9: offered while typing a reserve). */
+const wishlistNames = (manage: ManageView | null): string[] => [...(manage?.characters ?? [])].sort((a, b) => Number(b.isMain) - Number(a.isMain))
+  .flatMap((character) => [...character.wishlist].sort((a, b) => a.priority - b.priority).map((wish) => wish.itemName));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a literal require() path for a bundled image
 const HALL = require("../../assets/signin-hero.webp");
@@ -83,9 +88,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     setSection(next); setFromTools(viaTools); if (next !== "raids") setFocusRaid(null);
     if (next !== "news" && next !== "polls") setStartForm(null);
     if (viaTools && (TOOL_IDS as string[]).includes(next)) setRecent((now) => { const list = addRecentTool(now, next) as ToolId[]; void saveRecentTools(JSON.stringify(list)); return list; });
-    // Opening News clears its "new" count on the Tools grid.
-    const guildId = guild.session?.guildDiscordId;
-    if (next === "news" && guildId) void readToolsSeen().then((raw) => saveToolsSeen(JSON.stringify(markNewsSeen(parseToolsSeen(raw), guildId, new Date()))));
+    // Opening News clears its "new" count on the Tools grid: AnnouncementsScreen moves the date, after reading it for its NEW marks.
   };
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
   // The other servers and Add a server, behind the small button on the banner (page review 1: they had a row of their own).
@@ -178,7 +181,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
         <LootTonight lang={lang} session={preview ? null : session} />
-        <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
+        <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} wishlist={wishlistNames(manage)} />
         <Standings lang={lang} hub={hub} manage={manage} standings={standings} />
         <Text style={common.label}>{t(lang, "yourCharacters").toUpperCase()}</Text>
         <Characters lang={lang} hub={hub} />

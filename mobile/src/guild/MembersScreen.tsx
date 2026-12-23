@@ -5,7 +5,8 @@ import { guildCacheKey } from "../cache";
 import { classLabel, t, type Lang } from "../i18n";
 import { CharacterPage } from "../me/CharacterPage";
 import { classesIn, lastSeenText, parseGuildRoster, type GuildMember, type GuildRoster, type MemberSort } from "../guildData";
-import { filterPeople, noPeopleFilters, panelCount, rosterSummary, type PeopleFilters, type Person } from "../members";
+import { filterPeople, memberRole, noPeopleFilters, panelCount, ROLE_ICON, rosterSummary, type PeopleFilters, type Person } from "../members";
+import { professionLabel } from "../crafting";
 import { classColor } from "../publicApi";
 import { clearSession, type Session } from "../storage";
 import { Card, EmptyState, LastUpdated, RetryCard, SegmentedTabs, colors, useOnPull } from "../ui";
@@ -52,8 +53,8 @@ const PAGE = 60;
 const isRoster = (data: unknown): data is GuildRoster => typeof data === "object" && data !== null && Array.isArray((data as GuildRoster).members);
 
 const SAMPLE: GuildRoster = { readAt: new Date().toISOString(), members: [
-  { name: "Aldric Stone", level: 60, className: "Warrior", rank: "Guild Master", rankIndex: 0, lastOnlineAt: null, linked: "main", mainName: null, mine: false },
-  { name: "Mira Vale", level: 60, className: "Priest", rank: "Officer", rankIndex: 1, lastOnlineAt: null, linked: "main", mainName: null, mine: true },
+  { name: "Aldric Stone", level: 60, className: "Warrior", rank: "Guild Master", rankIndex: 0, lastOnlineAt: null, linked: "main", mainName: null, mine: false, raidRole: "TANK", professions: ["Blacksmithing", "Mining"] },
+  { name: "Mira Vale", level: 60, className: "Priest", rank: "Officer", rankIndex: 1, lastOnlineAt: null, linked: "main", mainName: null, mine: true, spec: "Holy", professions: ["Tailoring", "Enchanting"] },
   { name: "Tobin Reed", level: 52, className: "Rogue", rank: "Member", rankIndex: 3, lastOnlineAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), linked: "alt", mainName: "Mira Vale", mine: true },
   { name: "Sela Moon", level: 38, className: "Druid", rank: "Initiate", rankIndex: 4, lastOnlineAt: new Date(Date.now() - 6 * 86_400_000).toISOString(), linked: null, mainName: null, mine: false },
   { name: "Brann Ash", level: 44, className: "Hunter", rank: "Member", rankIndex: 3, lastOnlineAt: new Date(Date.now() - 41 * 86_400_000).toISOString(), linked: "main", mainName: null, mine: false }
@@ -108,7 +109,8 @@ export function MembersScreen({ lang, session, origin, officer = false }: { lang
     style={[common.row, alt && { paddingLeft: 16, borderTopWidth: 0, paddingVertical: 8 }]}>
     <View style={{ flex: 1 }}>
       <Text style={[common.body, { color: classColor(m.className), fontWeight: "600" }]}>{m.name}{m.mine ? <Text style={common.muted}> · {w("you", lang)}</Text> : null}</Text>
-      <Text style={common.muted}>{[m.level ? `${t(lang, "level")} ${m.level}` : null, classLabel(m.className, lang), alt ? null : m.rank].filter(Boolean).join(" · ")}</Text>
+      <Text style={common.muted}>{[roleText(m), m.level ? `${t(lang, "level")} ${m.level}` : null, classLabel(m.className, lang), alt ? null : m.rank].filter(Boolean).join(" · ")}</Text>
+      {m.professions?.length ? <Text style={common.muted} numberOfLines={1}>🔨 {m.professions.map((p) => professionLabel(p, lang)).join(", ")}</Text> : null}
       {alt ? null : <Text style={common.muted}>{[lastSeenText(m, lang, now), status(m, lang)].join(" · ")}</Text>}
     </View>
     <Text style={common.muted}>›</Text>
@@ -160,6 +162,12 @@ export function MembersScreen({ lang, session, origin, officer = false }: { lang
         </Pressable> : null}
       </>}
   </>;
+}
+
+/** The role icon (item 4), or nothing when the bot did not send one. */
+function roleText(m: GuildMember): string | null {
+  const role = memberRole(m);
+  return role ? ROLE_ICON[role] : null;
 }
 
 /** Main, alt of someone, or not on Guilded. */

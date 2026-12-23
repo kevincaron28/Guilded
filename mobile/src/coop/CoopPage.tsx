@@ -37,13 +37,10 @@ import { ALLY_PARTY, AllySession, allySeats } from "./allies";
 import { fallbackFight, fallbackPhase } from "./quickFallback";
 import type { QueueFight } from "./relay";
 import { cw, type CoopWord } from "./words";
+import { COOP_RULES, sameRules } from "./rules";
 import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
 import { afterRun } from "../game/seasonRun";
-
-/** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
- * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
-const COOP_RULES = 7; // 4: shorter stages (WAVE_PACE, 9 Dec 2026); 5: balance patch (10 Dec 2026); 6: stage twists; 7: class feats (10 Dec 2026)
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -281,7 +278,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
   const raidPicked = RAID_BOSSES.some((b) => b.stage.id === room.dungeon);
   const tooFew = raidPicked && room.members.length < RAID_MIN;
   // every phone steps the same rules: a member on another version of the game would fall out of step, so nobody can start
-  const mismatch = room.members.some((m) => (m.save as unknown as { rules?: number } | null)?.rules !== COOP_RULES);
+  const mismatch = room.members.some((m) => !sameRules(m.save));
   const checking = (room.check ?? 0) > 0;
   const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew && !mismatch && !checking;
   const open = (level: number) => dungeonOpenFor(level, members);
@@ -313,6 +310,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
           <Text style={[st.memberName, { color: def.color }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
           {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}
           <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
+          {sameRules(room.members[i]?.save) ? null : <Text style={[cs.small, { color: "#e8735a" }]} numberOfLines={1}>{cw(lang, "otherVersion")}</Text>}
         </View>
         <Text style={[st.readyMark, { color: !m.online ? colors.muted : (i === room.host && !checking) || m.ready ? "#7fd67f" : "#d9a441" }]}>
           {!m.online ? cw(lang, "away") : i === room.host && !checking ? cw(lang, "leader") : m.ready ? cw(lang, "ready") : cw(lang, "notReady")}

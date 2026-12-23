@@ -2,8 +2,9 @@
 // Installs or updates the Guilded addon for the member (8.5, track F3). On a fresh PC the
 // AddOns folder is empty and finding _forever_\Interface\AddOns was the stumbling point, but the
 // companion already knows the WoW folder. The addon and the companion share one version, and
-// every GitHub release carries Guilded-v<version>-forever.zip plus SHA256SUMS-v<version>.txt:
-// download that zip, check it against the release's checksum, refuse while WoW runs, back up an
+// every GitHub release carries Guilded-v<version>-<edition>.zip for each WoW version (forever, classic-era,
+// classic-tbc, classic-mists, retail; docs/plans/OTHER_WOW_VERSIONS.md) plus its checksums: download the zip of
+// the watched game folder's version, check it against the release's checksum, refuse while WoW runs, back up an
 // existing Guilded folder and put the new one in place.
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
@@ -39,11 +40,15 @@ function newer(a, b) {
 }
 
 /** The release files for this companion version, or null when the version cannot name a release. */
-function releaseAssets(version, addon = ADDON) {
+// The WoW versions whose zip the companion installs (companion/game-edition.mjs SYNCED_EDITIONS). Each zip's TOC names
+// that version's interface only, so the zip must match the game folder (_forever_, _classic_era_, _anniversary_, _retail_).
+const EDITION_ZIPS = ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"];
+
+function releaseAssets(version, addon = ADDON, edition = "forever") {
   const parts = versionParts(version);
-  if (!parts) return null;
+  if (!parts || !EDITION_ZIPS.includes(edition)) return null;
   const tag = parts.join(".");
-  const zipName = `${addon}-v${tag}-forever.zip`;
+  const zipName = `${addon}-v${tag}-${edition}.zip`;
   return { version: tag, zipName, siteZip: `${SITE_DOWNLOADS}${zipName}`, zip: `${RELEASE_DOWNLOADS}v${tag}/${zipName}`, sums: `${RELEASE_DOWNLOADS}v${tag}/SHA256SUMS-v${tag}.txt` };
 }
 
@@ -61,9 +66,9 @@ function siteChecksumFor(guilded, name) {
 function decideAddonInstall({ addon, companionVersion, wowRunning = false, wowEnabled = true, force = false } = {}) {
   if (!wowEnabled) return { action: "none", reason: "wow-off" };
   if (!addon || !addon.folder) return { action: "none", reason: "unchecked" };
-  // Only the Forever build is published as its own zip (docs/FOREVER_ONLY_FOCUS.md).
-  if (addon.expected !== "forever") return { action: "none", reason: "not-forever" };
-  if (!releaseAssets(companionVersion)) return { action: "none", reason: "no-release" };
+  // Each WoW version Guilded syncs has its own zip (docs/plans/OTHER_WOW_VERSIONS.md, S1b); a folder that names no version is left alone.
+  if (!EDITION_ZIPS.includes(addon.expected)) return { action: "none", reason: "unknown-edition" };
+  if (!releaseAssets(companionVersion, ADDON, addon.expected)) return { action: "none", reason: "no-release" };
   // (9.1.3) Installed Guilded addons (GuildedDungeons) older than this companion.
   const staleExtras = (Array.isArray(addon.extras) ? addon.extras : []).filter((extra) => EXTRA_ADDONS.includes(extra?.name) && (!extra.version || newer(companionVersion, extra.version))).map((extra) => extra.name);
   let decision;
@@ -269,7 +274,7 @@ async function installAddon({ addon, companionVersion, wowRunning = false, force
   const trusted = check?.accept ? siteReleases : null;
   if (beforeInstall) await beforeInstall();
   const installOne = async (name) => {
-    const assets = releaseAssets(companionVersion, name);
+    const assets = releaseAssets(companionVersion, name, addon.expected);
     // The checksum: the website's releases.json when it lists this zip, otherwise the release's SHA256SUMS.
     let expected = siteChecksumFor(trusted, assets.zipName);
     if (!expected) {
@@ -314,4 +319,4 @@ async function installAddon({ addon, companionVersion, wowRunning = false, force
   return { folder: main.folder, backup: main.backup, files: main.files, action: decision.action, version: main.version, updated: done.map((entry) => ({ name: entry.name, folder: entry.folder, backup: entry.backup })), failed };
 }
 
-module.exports = { decideAutoAddonUpdate, EXTRA_ADDONS, installedVersion, releaseAssets, siteChecksumFor, decideAddonInstall, checksumFor, verifyChecksum, readZip, installAddonFiles, pruneAddonBackups, PRUNE_ADDON_BACKUPS, installAddon, MAX_ZIP_BYTES };
+module.exports = { decideAutoAddonUpdate, EDITION_ZIPS, EXTRA_ADDONS, installedVersion, releaseAssets, siteChecksumFor, decideAddonInstall, checksumFor, verifyChecksum, readZip, installAddonFiles, pruneAddonBackups, PRUNE_ADDON_BACKUPS, installAddon, MAX_ZIP_BYTES };

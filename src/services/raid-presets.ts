@@ -1,6 +1,6 @@
 // Editable planning suggestions, not verified encounter requirements. Never infer a
 // preset from a title: an officer must choose it, and explicit seat counts win.
-// Named raids are those open in WoW Forever (docs/raid-loot/FOREVER_RAID_LOOT_2026-10-25.md). Their role split
+// WoW Forever's named raids are those open there (docs/raid-loot/FOREVER_RAID_LOOT_2026-10-25.md). Their role split
 // follows what the first clearing guilds brought (aotc.gg, 11 December 2026, docs/RAID_ROLE_SPLITS.md):
 // Barrow Deeps 2 healers (9 of the top 10), Hyjal Summit 5 (7 of 10), Onyxia 3 tanks and 8 healers
 // (top guilds ran 4-8, guides say about 10). The generic sizes keep the plain split.
@@ -18,6 +18,29 @@ export const RAID_PRESETS = [
   preset("barrow", "Barrow Deeps", 10, ["forever"]),
   preset("hyjal", "Hyjal Summit", 20, ["forever"], [2, 5, 13]),
   preset("onyxia", "Onyxia's Lair", 40, ["forever"], [3, 8, 29]),
+  // The other WoW versions' raids (docs/plans/OTHER_WOW_VERSIONS.md, S2b), with the plain split of their size: no clearing
+  // guilds were studied for them, so officers adjust the seats. Retail gets the generic sizes only (its raids change each season).
+  preset("era-mc", "Molten Core", 40, ["classic-era"]),
+  preset("era-onyxia", "Onyxia's Lair", 40, ["classic-era"]),
+  preset("era-bwl", "Blackwing Lair", 40, ["classic-era"]),
+  preset("era-zg", "Zul'Gurub", 20, ["classic-era"]),
+  preset("era-aq20", "Ruins of Ahn'Qiraj", 20, ["classic-era"]),
+  preset("era-aq40", "Temple of Ahn'Qiraj", 40, ["classic-era"]),
+  preset("era-naxx", "Naxxramas", 40, ["classic-era"]),
+  preset("tbc-kara", "Karazhan", 10, ["classic-tbc"]),
+  preset("tbc-gruul", "Gruul's Lair", 25, ["classic-tbc"]),
+  preset("tbc-mag", "Magtheridon's Lair", 25, ["classic-tbc"]),
+  preset("tbc-ssc", "Serpentshrine Cavern", 25, ["classic-tbc"]),
+  preset("tbc-tk", "Tempest Keep", 25, ["classic-tbc"]),
+  preset("tbc-hyjal", "Hyjal Summit", 25, ["classic-tbc"]),
+  preset("tbc-bt", "Black Temple", 25, ["classic-tbc"]),
+  preset("tbc-za", "Zul'Aman", 10, ["classic-tbc"]),
+  preset("tbc-swp", "Sunwell Plateau", 25, ["classic-tbc"]),
+  preset("mop-msv", "Mogu'shan Vaults", 25, ["classic-mists"]),
+  preset("mop-hof", "Heart of Fear", 25, ["classic-mists"]),
+  preset("mop-toes", "Terrace of Endless Spring", 25, ["classic-mists"]),
+  preset("mop-tot", "Throne of Thunder", 25, ["classic-mists"]),
+  preset("mop-soo", "Siege of Orgrimmar", 25, ["classic-mists"]),
   preset("group10", "10 players", 10, null),
   preset("group20", "20 players", 20, null),
   preset("group25", "25 players", 25, null),

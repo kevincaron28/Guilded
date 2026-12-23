@@ -4,12 +4,12 @@ import { editionFromInterface } from "./game-edition.mjs";
 import { savedFileParts } from "./live-folder.mjs";
 import { isOtherEditionFolder } from "./wow-folder.mjs";
 
-// Wrong-edition install check. Guilded supports WoW Forever only. The client silently skips an
-// addon whose interface it does not accept, so an old build for another WoW version in _forever_
-// never loads, never saves Guilded.lua, and nothing says why. Read the installed Guilded.toc next
-// to the watched saved file and say so. Folders that do not name an edition (_classic_,
-// _classic_beta_, the install folder itself) are not judged.
-const FOLDER_EDITIONS = { _forever_: "forever" };
+// Wrong-edition install check. The client silently skips an addon whose interface it does not accept, so a
+// build for another WoW version never loads, never saves Guilded.lua, and nothing says why. Read the installed
+// Guilded.toc next to the watched saved file and say so. Each game folder that names its WoW version is checked
+// against that version (docs/plans/OTHER_WOW_VERSIONS.md, S1b); folders that do not name one (_classic_, the
+// install folder itself) are not judged.
+const FOLDER_EDITIONS = { _forever_: "forever", _classic_era_: "classic-era", _anniversary_: "classic-tbc", _retail_: "retail" };
 
 /** @param {string} toc @returns {string[]} editions the TOC claims to support */
 export function tocEditions(toc) {
@@ -25,7 +25,7 @@ export function tocEditions(toc) {
  */
 export async function checkInstalledAddon(watchFile) {
   const parts = savedFileParts(watchFile);
-  // A game folder of another WoW version is not an error: it is left alone (Guilded supports WoW Forever only).
+  // A game folder of a WoW version Guilded does not sync is not an error: it is left alone.
   if (parts && isOtherEditionFolder(parts.flavor)) return { status: "other-edition", folder: parts.flavor };
   const expected = parts ? FOLDER_EDITIONS[parts.flavor.toLowerCase()] : undefined;
   if (!parts || !expected) return { status: "unchecked" };

@@ -25,37 +25,48 @@ permissions:
   contents: read
 jobs:
   health:
+    # One machine watches both (22 Dec 2026): GitHub's free plan runs 20 jobs at once across all of Kevin's repos, and the
+    # two-job watch held 2 of them all day while GoldCandle shows waited for machines. Each target still has its own
+    # watcher process, so a Goblin Ledger problem never stops the Guilded watch, and the first failure alerts at once.
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    strategy:
-      # Separate jobs: a Goblin Ledger problem must not stop the watch on Guilded.
-      fail-fast: false
-      matrix:
-        target: [guilded, goblin]
     concurrency:
-      group: uptime-${{ matrix.target }}
+      group: uptime-both
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts
           persist-credentials: false
-      - name: Check
+      - name: Check (Guilded and Goblin Ledger side by side)
         id: check
-        env:
-          TARGET: ${{ matrix.target }}
-          MINUTES: ${{ github.event_name == 'schedule' && '330' || inputs.minutes }}
-        run: node scripts/external-uptime.mjs "$TARGET" --watch-minutes "$MINUTES"
-      - name: Alert on Discord
-        if: failure()
         shell: bash
         env:
+          MINUTES: ${{ github.event_name == 'schedule' && '330' || inputs.minutes }}
           WEBHOOK: ${{ secrets.UPTIME_DISCORD_WEBHOOK }}
-          FAILED: ${{ steps.check.outputs.failed }}
         run: |
-          if [[ -z "$WEBHOOK" ]]; then echo "No UPTIME_DISCORD_WEBHOOK secret: GitHub's failure email is the alert."; exit 0; fi
-          text="⚠️ Uptime check failed: ${FAILED:-the check itself}. <https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}>"
-          curl -fsS --max-time 20 -o /dev/null -H "content-type: application/json" -d "$(jq -n --arg c "$text" '{content: $c, allowed_mentions: {parse: []}}')" "$WEBHOOK" || echo "::warning::Discord alert not sent."
+          alert() {
+            local text="⚠️ Uptime check failed: $1. <https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}>"
+            if [[ -z "$WEBHOOK" ]]; then echo "No UPTIME_DISCORD_WEBHOOK secret: GitHub's failure email is the alert."; return 0; fi
+            curl -fsS --max-time 20 -o /dev/null -H "content-type: application/json" -d "$(jq -n --arg c "$text" '{content: $c, allowed_mentions: {parse: []}}')" "$WEBHOOK" || echo "::warning::Discord alert not sent."
+          }
+          declare -A who
+          for target in guilded goblin; do
+            GITHUB_OUTPUT="$RUNNER_TEMP/out-$target" node scripts/external-uptime.mjs "$target" --watch-minutes "$MINUTES" > >(sed -u "s/^/[$target] /") 2>&1 &
+            who[$!]=$target
+          done
+          failed=()
+          while (( ${#who[@]} )); do
+            done_pid=""; wait -n -p done_pid "${!who[@]}"; code=$?
+            [[ -n "$done_pid" && -n "${who[$done_pid]:-}" ]] || break
+            target=${who[$done_pid]}; unset "who[$done_pid]"
+            why=$(sed -n 's/^failed=//p' "$RUNNER_TEMP/out-$target" 2>/dev/null)
+            if [[ -z "$why" && $code -ne 0 ]]; then why="$target: the check itself"; fi
+            if [[ -n "$why" ]]; then failed+=("$why"); alert "$why"; fi
+          done
+          if (( ${#failed[@]} )); then
+            (IFS=';'; echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"); exit 1
+          fi
   next:
     needs: health
     if: ${{ needs.health.result == 'success' && (github.event_name == 'schedule' || inputs.chain) }}

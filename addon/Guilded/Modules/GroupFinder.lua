@@ -540,19 +540,19 @@ function M.buildPostForm(page, ui, view)
     for role, box in pairs(form.checks) do if box.GetChecked and box:GetChecked() == true then roles[role] = true end end
     return { dungeon = DUNGEONS[form.dungeon] and DUNGEONS[form.dungeon].key, levels = text(form.levels), when = text(form.when), roles = roles, role = form.role, note = text(form.note) }
   end
-  form.postButton = at(newButton(frame, "Post", 100, function()
+  form.postButton = at(newButton(frame, "Post this group", 130, function()
     if M.post(form.read()) then
       if form.note.SetText then form.note:SetText("") end
       view.mode = "list"
     end
     M.refreshView()
   end), frame, 0, -176)
-  at(newButton(frame, "Back to the list", 140, function() view.mode = "list"; M.refreshView() end), frame, 106, -176)
+  at(newButton(frame, "Back to the list", 140, function() view.mode = "list"; M.refreshView() end), frame, 136, -176)
   form.forget = at(newButton(frame, "Forget it", 100, function()
     local waiting = M.waitingPost()
     if waiting then M.forgetPost(waiting.id) end
     M.refreshView()
-  end), frame, 252, -176)
+  end), frame, 282, -176)
   form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -210)
   if ui.width and form.status.SetWidth then form.status:SetWidth(ui.width) end
   local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups. It reaches Discord with the next companion upload.", "GameFontDisableSmall"), frame, 0, -246)

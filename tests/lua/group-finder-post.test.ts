@@ -135,7 +135,7 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(`return NS.groupFinder.view.form.dungeonText.value`)).toBe("Scholomance (58-60)");
     s.run(`local f = NS.groupFinder.view.form; f.levels:SetText("58-60"); f.note:SetText("full clear"); f.checks.HEALER.checked = true`);
     s.run(`BUTTONS["DPS"].scripts.OnClick()`);
-    s.run(`BUTTONS["Post"].scripts.OnClick()`);
+    s.run(`BUTTONS["Post this group"].scripts.OnClick()`);
     expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.levels .. " " .. table.concat(post.roles, ",") .. " " .. post.role .. " " .. post.note`))
       .toBe("scholo 58-60 HEALER TANK full clear");
     expect(s.run(`return NS.groupFinder.view.mode`)).toBe("list");

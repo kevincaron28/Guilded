@@ -8,7 +8,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
-  -- 23 Dec 2026: posting a new group from the Guild groups page (Modules/GroupFinder.lua).
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Retour \195\160 la liste",
   ["Empty: every role"] = "Vide : tous les r\195\180les",
   ["Forget it"] = "Oublier",
@@ -22,6 +22,7 @@ local FR = {
   ["Other (name it in the note)"] = "Autre (nomme-le dans la note)",
   ["Pick a dungeon, or name it in the note."] = "Choisis un donjon, ou nomme-le dans la note.",
   ["Post a group"] = "Publier un groupe",
+  ["Post this group"] = "Publier ce groupe",
   ["Post with one of your linked characters: link this one with the companion first."] = "Publie avec un de tes personnages li\195\169s : lie d'abord celui-ci avec le compagnon.",
   ["Posted on Discord: %s. It shows in this list after the next companion refresh."] = "Publi\195\169 sur Discord : %s. Il s'affiche dans cette liste apr\195\168s la prochaine actualisation du compagnon.",
   ["Posting %s: reaches Discord with the next companion upload."] = "Publication de %s : \195\167a arrive sur Discord au prochain envoi du compagnon.",
@@ -31,11 +32,10 @@ local FR = {
   ["Time (optional)"] = "Heure (facultatif)",
   ["You already have open groups: close one in Discord before posting another."] = "Tu as d\195\169j\195\160 des groupes ouverts : fermes-en un sur Discord avant d'en publier un autre.",
   ["You are not an active member of the guild's Discord server."] = "Tu n'es pas un membre actif du serveur Discord de la guilde.",
+  ["your group"] = "ton groupe",
   ["Your guild has no group finder channel yet. Ask an officer to set one up with /setup."] = "Ta guilde n'a pas encore de salon de recherche de groupe. Demande \195\160 un officier d'en configurer un avec /setup.",
   ["Your last group is still on its way to Discord: wait for the bot's answer."] = "Ton dernier groupe est encore en route vers Discord : attends la r\195\169ponse du bot.",
   ["Your role"] = "Ton r\195\180le",
-  ["your group"] = "ton groupe",
-  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Groupes de la guilde",
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Les groupes ouverts de la guilde, du chercheur de groupe Discord et du t\195\169l\195\169phone : rejoindre, quitter, inviter.",
   ["Invite group"] = "Inviter le groupe",
@@ -1559,7 +1559,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
-  -- 23 Dec 2026: posting a new group from the Guild groups page (Modules/GroupFinder.lua).
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Zur\195\188ck zur Liste",
   ["Empty: every role"] = "Leer: jede Rolle",
   ["Forget it"] = "Vergessen",
@@ -1573,6 +1573,7 @@ local DE = {
   ["Other (name it in the note)"] = "Anderer (in der Notiz nennen)",
   ["Pick a dungeon, or name it in the note."] = "W\195\164hle einen Dungeon oder nenne ihn in der Notiz.",
   ["Post a group"] = "Gruppe posten",
+  ["Post this group"] = "Diese Gruppe posten",
   ["Post with one of your linked characters: link this one with the companion first."] = "Poste mit einem deiner verkn\195\188pften Charaktere: verkn\195\188pfe diesen zuerst mit dem Begleiter.",
   ["Posted on Discord: %s. It shows in this list after the next companion refresh."] = "Auf Discord gepostet: %s. Sie erscheint in dieser Liste nach der n\195\164chsten Aktualisierung des Begleiters.",
   ["Posting %s: reaches Discord with the next companion upload."] = "%s wird gepostet: kommt mit dem n\195\164chsten Upload des Begleiters auf Discord an.",
@@ -1582,11 +1583,10 @@ local DE = {
   ["Time (optional)"] = "Uhrzeit (optional)",
   ["You already have open groups: close one in Discord before posting another."] = "Du hast schon offene Gruppen: schlie\195\159e eine auf Discord, bevor du eine weitere postest.",
   ["You are not an active member of the guild's Discord server."] = "Du bist kein aktives Mitglied des Discord-Servers der Gilde.",
+  ["your group"] = "deine Gruppe",
   ["Your guild has no group finder channel yet. Ask an officer to set one up with /setup."] = "Deine Gilde hat noch keinen Gruppensuche-Kanal. Bitte einen Offizier, einen mit /setup einzurichten.",
   ["Your last group is still on its way to Discord: wait for the bot's answer."] = "Deine letzte Gruppe ist noch unterwegs zu Discord: warte auf die Antwort des Bots.",
   ["Your role"] = "Deine Rolle",
-  ["your group"] = "deine Gruppe",
-  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Gildengruppen",
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Die offenen Gruppen der Gilde aus der Discord-Gruppensuche und vom Handy: beitreten, verlassen, einladen.",
   ["Invite group"] = "Gruppe einladen",
@@ -4582,7 +4582,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
-  -- 23 Dec 2026: posting a new group from the Guild groups page (Modules/GroupFinder.lua).
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Volver a la lista",
   ["Empty: every role"] = "Vac\195\173o: todos los roles",
   ["Forget it"] = "Olvidar",
@@ -4596,6 +4596,7 @@ local ES = {
   ["Other (name it in the note)"] = "Otra (n\195\179mbrala en la nota)",
   ["Pick a dungeon, or name it in the note."] = "Elige una mazmorra, o n\195\179mbrala en la nota.",
   ["Post a group"] = "Publicar un grupo",
+  ["Post this group"] = "Publicar este grupo",
   ["Post with one of your linked characters: link this one with the companion first."] = "Publica con uno de tus personajes vinculados: vincula este primero con el compa\195\177ero.",
   ["Posted on Discord: %s. It shows in this list after the next companion refresh."] = "Publicado en Discord: %s. Aparece en esta lista tras la pr\195\179xima actualizaci\195\179n del compa\195\177ero.",
   ["Posting %s: reaches Discord with the next companion upload."] = "Publicando %s: llega a Discord con la pr\195\179xima subida del compa\195\177ero.",
@@ -4605,11 +4606,10 @@ local ES = {
   ["Time (optional)"] = "Hora (opcional)",
   ["You already have open groups: close one in Discord before posting another."] = "Ya tienes grupos abiertos: cierra uno en Discord antes de publicar otro.",
   ["You are not an active member of the guild's Discord server."] = "No eres un miembro activo del servidor de Discord de la hermandad.",
+  ["your group"] = "tu grupo",
   ["Your guild has no group finder channel yet. Ask an officer to set one up with /setup."] = "Tu hermandad a\195\186n no tiene canal del buscador de grupos. Pide a un oficial que configure uno con /setup.",
   ["Your last group is still on its way to Discord: wait for the bot's answer."] = "Tu \195\186ltimo grupo a\195\186n va de camino a Discord: espera la respuesta del bot.",
   ["Your role"] = "Tu rol",
-  ["your group"] = "tu grupo",
-  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Grupos de la hermandad",
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Los grupos abiertos de la hermandad del buscador de grupos de Discord y del m\195\179vil: unirse, salir, invitar.",
   ["Invite group"] = "Invitar al grupo",

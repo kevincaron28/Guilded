@@ -3,7 +3,7 @@ import type { Session } from "../storage";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { getJsonBounded, parseSummary, type Summary } from "../api";
 import { cacheKey } from "../cache";
-import { classLabel, t, type Lang } from "../i18n";
+import { classLabel, clockOption, t, type Lang } from "../i18n";
 import { PublicBoards, SeasonPicker, type PickedCharacter } from "../PublicBoards";
 import { CharacterPage } from "../me/CharacterPage";
 import { classColor, fetchDuels, type Duels } from "../publicApi";
@@ -95,7 +95,7 @@ function DuelsBoard({ origin, lang, myGuild }: { origin: string; lang: Lang; myG
         <Text style={styles.label}>{w("latestDuels", lang).toUpperCase()}</Text>
         {duels.recent.map((d, i) => <View key={`${d.at}-${i}`} style={styles.duelRecent}>
           <Text style={styles.duelRecentText}>{duelLine(d, lang)}</Text>
-          {d.at ? <Text style={styles.duelRecentWhen}>{new Date(d.at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text> : null}
+          {d.at ? <Text style={styles.duelRecentWhen}>{new Date(d.at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...clockOption() })}</Text> : null}
         </View>)}
       </Card> : null}
       <Card style={styles.boardCard}>

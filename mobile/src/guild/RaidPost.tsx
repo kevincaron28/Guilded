@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { GuildedClient, SignupClosedError } from "../api";
 import { errorText } from "../errors";
-import { t, type Lang } from "../i18n";
+import { clockOption, t, type Lang } from "../i18n";
 import { parseOfficerRoster, type OfficerRoster } from "../officerRaid";
 import type { RaidSignupRow } from "../raidCounts";
 import { openSpots, postFromNext, postFromRoster, postFromRows, roleRoom, startsIn, type PostColumn, type PostPlayer, type RaidPostModel } from "../raidPost";
@@ -167,7 +167,7 @@ export function RaidPost(props: RaidPostProps) {
 }
 
 const postDay = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
-const postTime = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const postTime = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(new Date(iso));
 
 function Tile({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string | undefined }) {
   return <View style={styles.tile} accessible accessibilityLabel={[label, value, sub].filter(Boolean).join(", ")}>

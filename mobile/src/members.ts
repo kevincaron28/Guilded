@@ -1,4 +1,6 @@
+import { specRole } from "./answerRole";
 import type { GuildMember, GuildRoster, MemberSort } from "./guildData";
+import type { RaidRoleName } from "./signups";
 
 // Guild > Members (phone page review 6, 22 Dec 2026): one row per person (alts fold under their main), a summary line whose parts filter
 // the list, the filters behind one button, and an "away 30+ days" view for officers. Pure helpers; MembersScreen.tsx draws them.
@@ -76,3 +78,9 @@ export function filterPeople(roster: GuildRoster, f: PeopleFilters, sort: Member
   };
   return rows.sort(order[sort]);
 }
+
+/** Item 4: their raid role, the one last picked on a sign-up first, else read from their spec; null when the bot sent neither. */
+export function memberRole(m: GuildMember): RaidRoleName | null {
+  return m.raidRole ?? specRole(m.spec);
+}
+export const ROLE_ICON: Record<RaidRoleName, string> = { TANK: "🛡️", HEALER: "✚", DPS: "⚔️" };

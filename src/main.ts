@@ -1362,7 +1362,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     });
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith(DUNGEON_GROUP_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(DUNGEON_GROUP_PREFIX)) {
     try {
       await handleDungeonGroupButton(interaction);
     } catch (error) {

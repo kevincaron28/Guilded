@@ -408,11 +408,18 @@ export function t(lang: Lang, key: CopyKey, vars?: Record<string, string | numbe
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(vars[name] ?? ""));
 }
 
+// Page review 30: 12- or 24-hour times everywhere, or the language's own ("auto"). Set from prefs.ts at launch.
+export type ClockStyle = "auto" | "12" | "24";
+let clockStyle: ClockStyle = "auto";
+export function setClockStyle(style: ClockStyle): void { clockStyle = style; }
+/** The hour12 option for Intl date formats: nothing in "auto", so the language decides. */
+export const clockOption = (): { hour12?: boolean } => (clockStyle === "auto" ? {} : { hour12: clockStyle === "12" });
+
 export function formatWhen(iso: string, lang: Lang): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", {
-    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...clockOption()
   }).format(date);
 }
 

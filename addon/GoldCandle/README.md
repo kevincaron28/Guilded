@@ -215,6 +215,14 @@ Open each profession window once on each character: GoldCandle then knows its re
 - **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
   breaks the next one, and gear on the house listed under its disenchant value (results follow the
   classic disenchant table, valued at today's market).
+- **Favor** (`/gc favor`): Merchant's Favor and your merchant faction (Azeroth Commerce Authority or
+  Durotar Supply and Logistics). It shows your Favor and standing, the fastest way to the rank you pick
+  with **Goal** (the three one-time camp quests, then Craftsman's Writs, then Forged Delivery Receipts
+  for the rest, with their Favor and gold), the crates in your bags and what filling each costs, all 30
+  Waylaid Crates ranked by gold per Favor (the crate's price plus its cheapest bundle; hover one for every
+  bundle and which ones your characters hold), and what each reward still needs. Favor per crate:
+  Apprentice 5 / 10, Journeyman 10 / 20, Expert 15 / 30 (raw / crafted); Artisan 20 / 40 is shown with a ~
+  until it is confirmed in game. Filled crates give Favor, not reputation.
 
 ## Your control (Settings)
 
@@ -241,7 +249,7 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 ## Commands
 
-`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `chart`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
+`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `favor`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `chart`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
 `lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`, `formula`, `customprice`,
 `role`, `list`, `snipe`, `restock`, `post`, `cancel`, `buy`, `run`, `next`. `/candle` and `/goldc` are the same command.
 

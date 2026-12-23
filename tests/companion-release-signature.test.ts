@@ -220,6 +220,18 @@ describe("signatures required, end to end", () => {
       .toEqual(["Guilded-v9.6.0-forever.zip", "GuildedDungeons-v9.6.0-forever.zip", "GuildedDuels-v9.6.0-forever.zip"]);
   });
 
+  // docs/plans/OTHER_WOW_VERSIONS.md, S1b: companions after 10.2.0 install each WoW version's own zip.
+  it("needs every WoW version's zips for companions after 10.2.0", () => {
+    const editions = ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"];
+    const all = (version: string) => Object.fromEntries(["Guilded", "GuildedDungeons", "GuildedDuels"].flatMap((addon) => editions.map((edition) => [`${addon}-v${version}-${edition}.zip`, "a"])));
+    const forever = (version: string) => Object.fromEntries(["Guilded", "GuildedDungeons", "GuildedDuels"].map((addon) => [`${addon}-v${version}-forever.zip`, "a"]));
+    expect(missingAddonZips({ companionDirect: { version: "10.2.0" }, addonZips: forever("10.2.0") })).toEqual([]);
+    expect(missingAddonZips({ companionDirect: { version: "10.3.0" }, addonZips: all("10.3.0") })).toEqual([]);
+    const missing = missingAddonZips({ companionDirect: { version: "10.3.0" }, addonZips: forever("10.3.0") });
+    expect(missing).toHaveLength(12);
+    expect(missing).toContain("GuildedDuels-v10.3.0-retail.zip");
+  });
+
   it("site/releases.json lists every addon zip the companions that require signatures may install", () => {
     const feed = JSON.parse(readFileSync(join(process.cwd(), "site", "releases.json"), "utf8")).guilded;
     expect(missingAddonZips(feed)).toEqual([]);

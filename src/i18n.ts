@@ -358,6 +358,13 @@ const STRINGS = {
     en: "Paste the line from `/guilded character` (or the code from `/guilded share`) into `/character link line_or_code:`. The Windows companion links every character on your PC by itself. A character that isn't yours? `/character unlink`.",
     fr: "Colle la ligne de `/guilded character` (ou le code de `/guilded share`) dans `/character link line_or_code:`. Le compagnon Windows lie tout seul tous les personnages de ton PC. Un personnage qui n'est pas à toi ? `/character unlink`."
   },
+  "ask.intro": { en: "🔗 Is this your character? Your Discord name looks like:", fr: "🔗 Est-ce ton personnage? Ton nom Discord ressemble à :" },
+  "ask.how": { en: "Nothing is linked unless you press Yes. Proof from the Guilded addon or companion links your characters without asking.", fr: "Rien n'est lié sans que tu appuies sur Oui. La preuve de l'addon ou du compagnon Guilded lie tes personnages sans te demander." },
+  "ask.yes": { en: "Yes, {name} is mine", fr: "Oui, {name} est à moi" },
+  "ask.no": { en: "Not mine", fr: "Pas à moi" },
+  "ask.linked": { en: "Linked **{name}** to you.", fr: "**{name}** est maintenant lié à toi." },
+  "ask.declined": { en: "Got it: **{name}** is not yours. I won't ask again.", fr: "Compris : **{name}** n'est pas à toi. Je ne le demanderai plus." },
+  "ask.gone": { en: "That character was already linked or is gone. /character list shows yours.", fr: "Ce personnage est déjà lié ou n'existe plus. /character list montre les tiens." },
   "pair.title": { en: "🔗 Your WoW characters", fr: "🔗 Tes personnages WoW" },
   "pair.linked": { en: "✅ **Already linked to your Discord account on this server:**", fr: "✅ **Déjà liés à ton compte Discord sur ce serveur :**" },
   "pair.main": { en: "⭐ Main: **{name}** — {realm}", fr: "⭐ Personnage principal : **{name}** — {realm}" },
@@ -409,6 +416,7 @@ const STRINGS = {
   "dmlink.linked": { en: "✅ Linked **{name}** to you on **{server}**.", fr: "✅ **{name}** est maintenant lié à toi sur **{server}**." },
   "dmlink.mine": { en: "**{name}** is already linked to you on **{server}**.", fr: "**{name}** est déjà lié à toi sur **{server}**." },
   "dmlink.other": { en: "**{name}** on **{server}** is already linked to another member, so I did not move it.", fr: "**{name}** sur **{server}** est déjà lié à un autre membre, je ne l'ai donc pas déplacé." },
+  "dmlink.otherQueued": { en: "**{name}** on **{server}** is already linked to another member, so I did not move it. I asked the officers to confirm whose it is.", fr: "**{name}** sur **{server}** est déjà lié à un autre membre, je ne l'ai donc pas déplacé. J'ai demandé aux officiers de confirmer à qui il est." },
   "dmlink.otherHow": { en: "If it is really yours, install the Guilded companion and sign in with Discord: that proves it and takes it over.", fr: "Si c'est vraiment le tien, installe le compagnon Guilded et connecte-toi avec Discord : cela le prouve et le reprend." },
   "dmlink.none": { en: "I don't know **{name}** yet. Send me the full name again (first AND last), or type it in the guild-invite channel on the server.", fr: "Je ne connais pas encore **{name}**. Renvoie-moi le nom complet (prénom ET nom), ou écris-le dans le salon d'invitation de guilde du serveur." },
   "dmlink.requested": { en: "Once you are in the guild, the character is linked to you by itself.", fr: "Une fois dans la guilde, le personnage est lié à toi automatiquement." },
@@ -517,6 +525,11 @@ const STRINGS = {
     en: "⚖️ **{name}** is already linked to another member on **{server}**, with the same kind of proof as yours ({proof}). Nothing changed. The officers were told and will decide.",
     fr: "⚖️ **{name}** est déjà lié à un autre membre sur **{server}**, avec le même genre de preuve que la tienne ({proof}). Rien n'a changé. Les officiers ont été avisés et vont trancher."
   },
+  "linkmove.claimed": {
+    en: "⚖️ **{name}** is already linked to another member on **{server}**, so I did not move it. The officers were told and will confirm whose it is.",
+    fr: "⚖️ **{name}** est déjà lié à un autre membre sur **{server}**, je ne l'ai donc pas déplacé. Les officiers ont été avisés et vont confirmer à qui il est."
+  },
+  "linkmove.logClaimed": { en: "⚖️ <@{to}> says {name} is theirs (named it to the bot); it is linked to <@{from}> ({other}). Nothing changed: confirm with `/officer character move` if it is really theirs.", fr: "⚖️ <@{to}> dit que {name} est à lui (nommé au bot); il est lié à <@{from}> ({other}). Rien n'a changé : confirme avec `/officer character move` si c'est vraiment le sien." },
   "linkmove.weaker": {
     en: "**{name}** is already linked to another member on **{server}** with stronger proof ({other}) than yours ({proof}), so it stays there. If it is yours, sign in with Discord in the Guilded companion, or ask an officer.",
     fr: "**{name}** est déjà lié à un autre membre sur **{server}** avec une preuve plus forte ({other}) que la tienne ({proof}), il reste donc là. S'il est à toi, connecte-toi avec Discord dans le compagnon Guilded, ou demande à un officier."

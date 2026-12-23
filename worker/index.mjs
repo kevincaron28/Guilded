@@ -156,6 +156,8 @@ const apiMethods = new Map([
   ["/api/v1/me/groups/join", ["POST"]],
   ["/api/v1/me/groups/leave", ["POST"]],
   ["/api/v1/me/groups/create", ["POST"]],
+  ["/api/v1/me/groups/ruleset", ["POST"]],
+  ["/api/v1/me/groups/filter", ["POST"]],
   ["/api/v1/me/raid-record", ["GET"]],
   ["/api/v1/me/absences", ["GET", "POST"]],
   ["/api/v1/me/absences/delete", ["POST"]],

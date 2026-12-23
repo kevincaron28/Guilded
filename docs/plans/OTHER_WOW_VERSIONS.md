@@ -1,0 +1,82 @@
+# Other WoW versions, again (started 22 December 2026)
+
+Owner request (22 December 2026): "We should start adaptation again for other wow versions".
+
+Guilded ran on five WoW clients until 7 November 2026 (Forever, Classic Era/Hardcore, TBC Anniversary, Mists Classic,
+Retail), then became Forever only ([FOREVER_ONLY_REMOVAL.md](FOREVER_ONLY_REMOVAL.md)). Before the removal, only Retail
+was tried in a real client (12.1.5, 28 to 30 October: load, pages, French, dungeon commands; `docs/archive/RETAIL_ACCEPTANCE_2026-10-28.md`).
+Classic Era, TBC and Mists files were published on CurseForge but never run in a real client. The other editions'
+stored rows are still in the database (stage 7 was declined).
+
+## Client interfaces (warcraft.wiki.gg "Current builds", read 22 December 2026)
+
+| Version | Patch | Interface |
+| --- | --- | --- |
+| WoW Forever | 1.60.1 live; 1.60.2 on the PTR since 16 Dec | 16001; 16002 |
+| Classic Era (and Hardcore) | 1.15.9 | 11509 |
+| Classic Anniversary (TBC) | 2.5.6 | 20506 |
+| Mists of Pandaria Classic | 5.5.4 | 50504 |
+| Retail (Midnight) | 12.1.7; 12.2.0 on the PTR | 120107; 120200 |
+| Titan Reforged (Wrath) | 3.80.2 | 38002 (new since the removal) |
+
+## Order
+
+1. **Forever 1.60.2 ready** (PR #1803): 16000-16999 is Forever in the addon, companion and bot; TOCs list 16001, 16002.
+2. **Classic Era and Hardcore, in game only**: the addons load on 11509 and report `classic-era`; the pre-removal Era
+   paths are back (Scarlet Monastery wings, back and ring readiness slots, battleground and Hardcore checks, the Era raid
+   buff catalog). The companion still skips `_classic_era_` folders and the bot still refuses Era uploads.
+   Release zips stay Forever only (`EDITION_INTERFACES`), so nothing ships for Era until a packaging PR adds a
+   `classic-era` zip and the owner says yes to a CurseForge file.
+3. **TBC Anniversary, in game only** (2.5.6, 20506): same shape as Classic Era. Enchant checks from level 70 with the
+   back, head and shoulders, back and ring readiness slots, level cap 70, the TBC raid buff catalog (no Classic world
+   buffs), battleground capture (no Hardcore realms), Scarlet Monastery wings (#1808). Then **Mists Classic, in game
+   only** (5.5.4, 50504): enchant checks from level 90 with the back and shoulders, back and ring readiness slots,
+   level cap 90, its own group-wide raid buff catalog, battleground capture. Mists challenge modes (the old Retail
+   keystone code) are not back.
+4. **Retail, in game only** (12.1.7, 120107; the TOCs also list 12.2.0's 120200, on the PTR): enchant checks from
+   level 90 on Retail's slots (head, shoulders, chest, legs, feet, rings, main hand), back and ring readiness slots,
+   level cap 90, the six group-wide Retail raid buffs, battleground capture. Then **Retail Mythic+ in game**: a
+   keystone starts the run (`CHALLENGE_MODE_START`), the run ends on the game's own completion (`CHALLENGE_MODE_COMPLETED`,
+   not the last boss), a reset or a new key abandons the attempt, and the run keeps the key level, map, affixes,
+   the official penalty-inclusive timer and whether it was in time; the results window and peer summaries show them.
+   Only Retail runs this path; every other version ignores the challenge events. Not back: key sharing (the
+   Availability module it lived in was removed in #821) and Retail dungeon scoring (the bot scores Forever only).
+5. **Release files for the other versions** (owner, 22 December 2026: "Release prep"): `EDITION_INTERFACES` builds a zip
+   per version (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`), each listing only its own
+   interfaces, with TOC notes that drop the companion leaderboard and duel ladder lines and an `EDITION.txt` saying it
+   works in game only. `scripts/release/build-zips.mjs` gathers them, and `scripts/curseforge-upload.mjs` files each one
+   under its own CurseForge game version (defaults 1.60.1, 1.15.9, 2.5.6, 5.5.4, 12.1.7; `--game-version-<edition>`
+   changes one, `--editions` picks some). They ship with the next version after 10.1.2, on the owner's yes; the dry run
+   (`node scripts/release/curseforge.mjs`) checks that each game version name exists on CurseForge first. The
+   companion still installs and updates the Forever zip only.
+6. **Discord sync for the other versions** (owner, 22 December 2026: "Finish Discord sync", after "In game only for now"
+   earlier that day), in stages:
+   - **S1a, bot intake** (this stage): `SYNCED_EDITIONS` in `companion/game-edition.mjs` holds all five versions. Guild
+     snapshots and character imports accept any of them (`assertSyncedEdition`), but only into an in-game guild of the
+     same version (`assertSnapshotEdition`, `importCharacter`), so WoW Forever and Classic Era data never mix. `/setup
+     guild add` takes `edition` (WoW Forever by default). A Discord server already holds several in-game guilds (`Guild`
+     rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
+     WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
+   - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
+     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
+     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
+     (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
+     belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
+     another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
+     the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
+     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
+     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
+     Discord.
+   - **S2, features:** about 190 places in `src/` (90 files) still say `"forever"`. Each feature that should work for
+     another version's guild reads the in-game guild's edition instead: roster and characters first, then standings,
+     raids, dungeons (each version's rules and catalog), boards and cards. Forever-only features (full names, the realm
+     hotfix, Battle.net) stay as they are.
+   - **S3:** website and phone app pages for another version's guild.
+
+## Not yet seen in a real client
+
+Everything for Classic Era in this plan is tested in the Lua harness only (`tests/lua/classic-era.test.ts`, the whole
+addon on 11509 in `tests/lua/full-addon.test.ts`).

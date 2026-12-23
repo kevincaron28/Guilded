@@ -160,9 +160,8 @@ describe("member trend edge cases (16 Nov 2026 sweep)", () => {
     expect(await postWeeklyMemberTrend(db, guild as never, new Date("2026-11-18T12:00:00Z"))).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
-  it("the embed only points at the picture when one was drawn", () => {
+  it("the embed never holds the picture: the card is attached on its own, full width", () => {
     const card = memberTrendCard(days(3, () => ({ joins: 2, leaves: 1 })), 30, "G", "en");
-    expect(memberTrendEmbed(card, "en").toJSON().image?.url).toBe("attachment://member-trend.png");
-    expect(memberTrendEmbed(card, "en", false).toJSON().image).toBeUndefined();
+    expect(memberTrendEmbed(card, "en").toJSON().image).toBeUndefined();
   });
 });

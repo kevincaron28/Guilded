@@ -186,7 +186,6 @@ export function worldPvpEmbed(data: WorldPvpData, lang: Lang, image?: string): E
     const top = data.season.standings.slice(0, 3).map((p, i) => `${["🥇", "🥈", "🥉"][i] ?? `**${i + 1}.**`} ${name(p.name)} — ${p.kills} ${t("kills", "victoires")} · ${p.defends} ${t("defends", "défenses")}`);
     embed.addFields({ name: t(`${officialSeasonName(data.season.number, "en")} totals`, `Total de la ${officialSeasonName(data.season.number, "fr").toLowerCase()}`), value: top.join("\n").slice(0, 1024) });
   }
-  if (image && data.standings.length) embed.setImage(`attachment://${image}`);
   return embed.setFooter({ text: reportedFooter(lang) });
 }
 

@@ -480,7 +480,12 @@ export function discordEventLink(note: string): string | null {
  * The pushes a phone can turn off one by one, all on by default: a guildmate's call for help and a raid spot opening up (0.6.0), a new raid
  * posted for my guild and the one "you have not answered" push a day before (raid alerts, December 2026).
  */
-export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean }
+export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean;
+  // Raid notification settings (1.3.1): reminders, and changes or cancellations, only for raids I signed up for (the bot decides who
+  // is signed up; these switch each kind off). An older bot leaves them out: they read as on.
+  raidReminders: boolean; raidChanges: boolean;
+  // Live dungeon finder stage 1 (1.3.0): someone joined my group, a spot opened for me, my group is full, a new group fits my saved filter.
+  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -586,6 +591,8 @@ export class GuildedClient {
     if (status !== 200) throw new ApiError(messageOf(body, "Raid alerts could not be checked."), status);
     const row = record(body);
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
+      raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
+      groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }

@@ -1,6 +1,6 @@
 import { errorText } from "../errors";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, Pressable, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { classLabel, specClassLabel, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import { Card, ClassName, EmptyState, Glyph, Screen, SegmentedTabs, SignInCard, colors, shownName } from "../ui";
@@ -15,6 +15,7 @@ import { MyCharacters } from "./MyCharacters";
 import type { MeCharacter } from "./meData";
 import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
+import { mw, wishlistLabel } from "./meView";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
@@ -69,8 +70,25 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
   </Screen>;
   if (page && session && !preview) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
   const characters = hub?.characters ?? [];
+  const wishes = (snapshot?.manage?.characters ?? []).reduce((sum, c) => sum + c.wishlist.length, 0);
+  // page review 26: Sign out asks first (closing the sample guild does not)
+  const leave = () => {
+    if (preview) { void guild.leave(); return; }
+    Alert.alert(mw(lang, "signOutTitle"), mw(lang, "signOutBody"), [
+      { text: mw(lang, "stay"), style: "cancel" },
+      { text: mw(lang, "yesSignOut"), style: "destructive", onPress: () => void guild.leave() }
+    ]);
+  };
+  const shortcut = (label: string, onOpen: () => void) => <Pressable key={label} onPress={onOpen} accessibilityRole="button" accessibilityLabel={label}
+    style={({ pressed }) => [meStyles.shortcut, pressed && { opacity: 0.7 }]}><Text style={common.textButtonLabel} numberOfLines={2}>{label}</Text></Pressable>;
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <Screen onRefresh={guild.refresh}>
+      <View style={meStyles.shortcuts}>
+        {guild.hasGuild ? shortcut(t(lang, "raidRecord"), () => setInfo("raidRecord")) : null}
+        {guild.hasGuild ? shortcut(t(lang, "awayDates"), () => setInfo("awayDates")) : null}
+        {shortcut(t(lang, "notifications"), () => openInfo("notifications"))}
+        {shortcut(t(lang, "settings"), () => setInfo("settings"))}
+      </View>
       {session && !preview ? <>
         <MyCharacters lang={lang} session={session} onOpen={setPage} />
         <PromotionCard lang={lang} session={session} />
@@ -89,20 +107,13 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
       <BadgeSummary lang={lang} session={preview ? null : session} onOpen={(category) => { setAlbumCategory(category); setInfo("album"); }} />
       {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
       {guild.hasGuild ? <>
-        <Text style={common.label}>{t(lang, "wishlist").toUpperCase()}</Text>
+        <Text style={common.label}>{wishlistLabel(t(lang, "wishlist"), wishes, lang)}</Text>
         <Wishlist lang={lang} preview={preview} session={session} manage={snapshot?.manage ?? null}
           {...(snapshot?.errors.manage ? { error: snapshot.errors.manage } : {})}
           onChange={(next) => guild.setSnapshot((current) => current ? { ...current, manage: next } : current)} />
         <Text style={common.muted}>{t(lang, "mapShareHere")}</Text>
       </> : null}
-      {guild.hasGuild ? <>
-        <Text style={[common.label, { marginTop: 18 }]}>{t(lang, "myRaids").toUpperCase()}</Text>
-        <LinkRow lang={lang} label="raidRecord" onOpen={() => setInfo("raidRecord")} />
-        <LinkRow lang={lang} label="awayDates" onOpen={() => setInfo("awayDates")} />
-      </> : null}
-      <NotificationsRow lang={lang} onOpen={() => openInfo("notifications")} />
-      <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
-      <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
+      <Pressable onPress={leave} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
     </Screen>
   </KeyboardAvoidingView>;
 }
@@ -121,14 +132,8 @@ function MyRaidsPage({ guild, page, onBack }: { guild: GuildState; page: "raidRe
   const session = guild.preview ? null : guild.session;
   return <Screen>
     <Pressable onPress={onBack} accessibilityRole="button" style={common.textButton}><Text style={common.textButtonLabel}>‹ {t(guild.lang, "back")}</Text></Pressable>
-    {page === "raidRecord" ? <RaidRecordScreen lang={guild.lang} session={session} /> : <AbsencesScreen lang={guild.lang} session={session} />}
+    {page === "raidRecord" ? <RaidRecordScreen lang={guild.lang} session={session} {...(guild.snapshot?.manage ? { cores: guild.snapshot.manage.cores } : {})} /> : <AbsencesScreen lang={guild.lang} session={session} {...(guild.snapshot?.standings ? { raids: guild.snapshot.standings.raids } : {})} />}
   </Screen>;
-}
-
-function LinkRow({ lang, label, onOpen }: { lang: GuildState["lang"]; label: "raidRecord" | "awayDates"; onOpen: () => void }) {
-  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, label)} style={[common.textButton, linkRow, settingRow]}>
-    <Text style={common.textButtonLabel}>{t(lang, label)}</Text><Glyph name="next" />
-  </Pressable>;
 }
 
 /** The one Settings row on the Me list. */
@@ -290,3 +295,8 @@ function DeleteMyData({ guild }: { guild: GuildState }) {
     </> : null}
   </>;
 }
+
+const meStyles = StyleSheet.create({
+  shortcuts: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
+  shortcut: { flexGrow: 1, flexBasis: "45%", minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 }
+});

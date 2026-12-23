@@ -6,6 +6,63 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.2.0",
+      "date": "2026-12-22",
+      "en": [
+        "The addons now load on Classic Era, TBC Anniversary, Mists Classic and Retail (in game only for now)",
+        "Ready for WoW Forever patch 1.60.2",
+        "Raid reminders and changes reach your phone only for raids you signed up for",
+        "Druids can sign up as bear tanks, and spec menus show each role",
+        "Officers can clean up the raid signup channel (/automation raid-cleanup)"
+      ],
+      "fr": [
+        "Les addons fonctionnent maintenant sur Classic Era, TBC Anniversary, Mists Classic et Retail (en jeu seulement pour l'instant)",
+        "Prêt pour le patch 1.60.2 de WoW Forever",
+        "Les rappels et changements de raid n'arrivent sur votre téléphone que pour les raids où vous êtes inscrit",
+        "Les druides peuvent s'inscrire en tank ours, et les menus de spé montrent chaque rôle",
+        "Les officiers peuvent nettoyer le salon d'inscription aux raids (/automation raid-cleanup)"
+      ]
+    },
+    {
+      "product": "guilded",
+      "version": "10.1.2",
+      "date": "2026-12-22",
+      "en": [
+        "Guild page: Role grades and Duels open again while the Dungeon board is showing",
+        "A new install no longer lists the whole guild as new members on its first login",
+        "Raid cores: officers run the roster, raid dates, size and minimums from the core card",
+        "Cards post as full-width pictures",
+        "A Discord name that fits a character now asks before linking it"
+      ],
+      "fr": [
+        "Page Guilde : Notes par rôle et Duels s'ouvrent de nouveau quand Classement donjons est affiché",
+        "Une nouvelle installation ne liste plus toute la guilde comme nouveaux membres à la première connexion",
+        "Cores de raid : les officiers gèrent le roster, les dates, la taille et les minimums depuis la carte du core",
+        "Les cartes s'affichent en images pleine largeur",
+        "Un nom Discord qui correspond à un personnage demande maintenant avant de le lier"
+      ]
+    },
+    {
+      "product": "guilded",
+      "version": "10.1.1",
+      "date": "2026-12-20",
+      "en": [
+        "Alliance raids: the host's post shows partner players moved off the waitlist",
+        "Raid posts with a Discord event show a clean title, not a raw link",
+        "GoldCandle sees the characters of your other WoW accounts on this PC, through the companion",
+        "The public leaderboards load again with hundreds of guilds listed",
+        "Raid cores can hide their roster channel from the rest of the guild (Members only)"
+      ],
+      "fr": [
+        "Raids d'alliance : la publication de la guilde hôte montre les joueurs partenaires sortis de la liste d'attente",
+        "Les publications de raid avec un événement Discord affichent un titre propre, plus un lien brut",
+        "GoldCandle voit les personnages de tes autres comptes WoW sur ce PC, grâce au compagnon",
+        "Les classements publics se chargent de nouveau avec des centaines de guildes",
+        "Les cores de raid peuvent cacher leur salon de roster au reste de la guilde (Membres seulement)"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.1.0",
       "date": "2026-12-17",
       "en": [

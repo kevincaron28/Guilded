@@ -56,7 +56,7 @@ describe("PvP group post", () => {
     expect(field("⚔️ DPS")).toBe("Cleo, Dax");
     expect(field("Queue (2)")).toBe("1. Eli ⚔️\n2. Fay 💚");
     expect(field("Leader")).toBe("<@42>");
-    expect(pvpGroupEmbed(data(), "en", "pvp-group.png").toJSON().image!.url).toBe("attachment://pvp-group.png");
+    expect(pvpGroupEmbed(data(), "en", "pvp-group.png").toJSON().image).toBeUndefined();
   });
 
   it("shows the voice channel once started, and greys out a closed group", () => {

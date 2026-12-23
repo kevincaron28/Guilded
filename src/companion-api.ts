@@ -8,6 +8,7 @@ import { meSection, type MeSectionInput } from "./services/me-layout.js";
 import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
+import { addCounts, allowCount, parseCounts } from "./services/trash-pull-counter.js";
 import { createErrorReportService } from "./services/error-report.js";
 import { createDatabaseCheck } from "./services/database-health.js";
 import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
@@ -22,7 +23,7 @@ import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-o
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
-import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
+import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
 import { withEdition } from "./services/edition-context.js";
 import { addonName } from "./services/addon-name.js";
 import { characterKey, realmKey } from "../companion/character-identity.mjs";
@@ -193,6 +194,9 @@ const importService = createAddonImportService(prisma);
 async function prelinkAfterUpload(client: Client, database: typeof prisma, guild: { id: string; discordId: string }, seen: Parameters<typeof prelinkInvitedCharacters>[2]): Promise<void> {
   try {
     const results = await prelinkInvitedCharacters(database, guild.id, seen);
+    // A name asked for in the invite channel that someone else holds waits for the officers (queueNamedClaim): tell them now.
+    const settings = await database.guildSettings.findUnique({ where: { guildId: guild.id }, select: { language: true } });
+    await tellLinkConflicts(client, database, guild, asLang(settings?.language));
     if (!results.length) return;
     markGuildChanged(guild.id);
     const language = await database.guildSettings.findUnique({ where: { guildId: guild.id }, select: { language: true } });
@@ -301,7 +305,7 @@ async function signInServers(client: Client | undefined, discordUserId: string) 
     // Cache when the gateway already has this member. The chosen server is
     // checked again with a fresh fetch before a credential is issued.
     const member = discordGuild ? await discordGuild.members.fetch({ user: discordUserId }).catch(() => null) : null;
-    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${guild.gameEdition}` });
+    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${EDITION_LABELS[guild.gameEdition as keyof typeof EDITION_LABELS] ?? guild.gameEdition}` });
   }
   return found;
 }
@@ -889,6 +893,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isSignInPoll = request.method === "POST" && url.pathname === "/api/v1/companion/sign-in/poll";
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
+      const isPlayCount = request.method === "POST" && url.pathname === "/api/v1/trashpull/count";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
       // Phone raid alerts (4 Dec 2026): one raid's sign-ups by role for every member; who has not answered and "Send a reminder"
       // for officers and raid leaders only (services/mobile-raid-officer.ts).
@@ -913,13 +918,22 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isDeviceRegister = request.method === "POST" && url.pathname === "/api/v1/device/register";
       const isDeviceUpload = request.method === "POST" && url.pathname === "/api/v1/device/uploads";
       const isDeviceClaim = request.method === "POST" && url.pathname === "/api/v1/device/claim";
-      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
+      if (!isRenew && !isMobileReport && !isPlayCount && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
         json(response, 404, { error: "Not found" });
         return;
       }
       const address = clientAddress(request);
       if (isLockedOut(address)) {
         json(response, 429, { error: "Too many failed attempts. Try again in a few minutes." });
+        return;
+      }
+      if (isPlayCount) {
+        // Trash Pull's anonymous play counts (services/trash-pull-counter.ts): event names and sizes only, no sign-in.
+        if (!allowCount(networkKey(address))) { json(response, 429, { error: "Too many counts from this network. Try again later." }); return; }
+        const counts = parseCounts(await readBody(request));
+        if (!counts) { json(response, 400, { error: "Not a count." }); return; }
+        await addCounts(prisma, counts);
+        json(response, 200, { ok: true });
         return;
       }
       if (isMobileReport) {
@@ -1499,7 +1513,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         // helpCalls and raidSpots are additive (phone app 0.6.0); older apps read only `enabled`.
         if (request.method === "GET") { json(response, 200, { ok: true, ...await mobileDeviceStatus(prisma, header as string) }); return; }
         const device = await configureMobileDevice(prisma, header as string, payload);
-        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges, helpChannel: device.helpChannel });
+        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges,
+          raidReminders: device.raidReminders, raidChanges: device.raidChanges, helpChannel: device.helpChannel,
+          groupJoins: device.groupJoins, groupAccepted: device.groupAccepted, groupFull: device.groupFull, groupMatches: device.groupMatches, groupFilter: device.groupFilter ?? null });
         return;
       }
       if (isMobileRaidRoster || isMobileRaidReminder) {

@@ -129,8 +129,8 @@ describe("sole-newcomer auto-link counts every character an upload brought, reme
     await applyDiscoveredCharacters(db as never, "g", [entry("Alpha"), entry("Beta")], []);
     const arrived = await db.unclaimedCharacter.findMany({ where: { lastSeenAt: { gte: since }, gameEdition: "forever" } });
     expect(arrived.map((row) => row.name).sort()).toEqual(["Alpha", "Beta"]);
-    const { linkSoleNewcomer } = await import("../src/services/character-autolink.js");
-    expect(await linkSoleNewcomer(db as never, "g", since)).toBeNull();
+    const { soleNewcomer } = await import("../src/services/character-autolink.js");
+    expect(await soleNewcomer(db as never, "g", since)).toBeNull();
     expect(linkedTo).toEqual([]);
     expect(db.member.findMany).not.toHaveBeenCalled();
   });

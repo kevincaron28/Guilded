@@ -32,7 +32,9 @@ import { guildLockouts, raidInstanceOf } from "../services/raid-progress.js";
 import { characterKey } from "../../companion/character-identity.mjs";
 import { signupLayout } from "../services/signup-layout.js";
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
-import { dpsKind, signupSpec, specsForRole } from "../services/dps-kind.js";
+import { SPEC_ROLE_EMOJI, dpsKind, signupSpec, specRole, specsForRole } from "../services/dps-kind.js";
+import { specDisplayName } from "../wow-specializations.js";
+import { expandBossList } from "../services/group-form.js";
 import { signupClassOf, signupDpsKind } from "../services/raid.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
@@ -56,7 +58,7 @@ export const raidCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("title").setDescription("Title (pick a past one, or type)").setMinLength(3).setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm").setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("description").setDescription("Description"))
-    .addStringOption((o) => o.setName("bosses").setDescription("Comma-separated boss names"))
+    .addStringOption((o) => o.setName("bosses").setDescription("Comma-separated boss names").setAutocomplete(true))
     .addStringOption((o) => o.setName("core").setDescription("Raid core (signup priority)").setAutocomplete(true))
     .addStringOption((o) => o.setName("preset").setDescription("Seat preset").setAutocomplete(true))
     .addBooleanOption((o) => o.setName("weekly").setDescription("Repeat weekly"))
@@ -218,7 +220,7 @@ async function specMenu(raidId: string, memberId: string, lang: Lang): Promise<A
   if (!signup || signup.status === "CANCELLED" || !character) return [];
   const specs = specsForRole(character.className, signup.role);
   if (specs.length < 2) return [];
-  const name = (spec: { name: string; french: string }) => lang === "fr" ? spec.french : spec.name;
+  const name = (spec: (typeof specs)[number]) => specDisplayName(spec, lang, true);
   const own = specs.find(spec => spec.name === character.spec);
   const kindWord = (spec: (typeof specs)[number]) => {
     const kind = dpsKind(character.className, spec.name);
@@ -228,7 +230,7 @@ async function specMenu(raidId: string, memberId: string, lang: Lang): Promise<A
     .setCustomId(`${RAID_SPEC_PREFIX}${raidId}`).setPlaceholder(t(lang, "signup.specPrompt"))
     .addOptions(
       { label: (own || character.spec ? t(lang, "signup.specCurrent", { spec: own ? name(own) : character.spec! }) : t(lang, "signup.specNone")).slice(0, 100), value: "current", default: !signup.spec },
-      ...specs.map(spec => ({ label: name(spec).slice(0, 100), description: kindWord(spec).slice(0, 100), value: spec.name, default: signup.spec === spec.name }))
+      ...specs.map(spec => ({ label: name(spec).slice(0, 100), description: kindWord(spec).slice(0, 100), emoji: SPEC_ROLE_EMOJI[specRole(spec)], value: spec.name, default: signup.spec === spec.name }))
     ))];
 }
 
@@ -433,7 +435,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   }
   if (subcommand === "create") {
     const description = interaction.options.getString("description");
-    const bosses = interaction.options.getString("bosses");
+    // The "All bosses" suggestion (or "all" / "tous") lists the raid's bosses, from the preset or the title (services/group-form.ts).
+    const bosses = expandBossList(interaction.options.getString("bosses"), interaction.options.getString("preset"), interaction.options.getString("title"));
     const tanks = interaction.options.getInteger("tanks");
     const healers = interaction.options.getInteger("healers");
     const dps = interaction.options.getInteger("dps");
@@ -541,7 +544,6 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
       await interaction.deferReply(publish ? {} : { flags: MessageFlags.Ephemeral });
       const png = await scoreCardPng(raidEndCard(report, lang, await loadCardTimeZone(prisma, context.guildId))).catch(() => null);
       const embed = raidReportEmbed(report, lang);
-      if (png) embed.setImage("attachment://raid.png");
       const note = leader && !publish ? say("Only you can see this. End the raid with `/lead end` to post it.", "Vous seul voyez ceci. Terminez le raid avec `/lead end` pour le publier.") : null;
       await interaction.editReply({ ...(note ? { content: note } : {}), embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "raid.png" })] } : {}), allowedMentions: { parse: [] } });
     }
@@ -873,7 +875,7 @@ export async function handleRaidSpecSelect(interaction: StringSelectMenuInteract
     const saved = await raidService.setSignupSpec(raidId, guild.id, member.id, value && value !== "current" ? value : null);
     await tellPromoted(interaction, saved.promoted);
     content = saved.chosen
-      ? t(lang, "reply.specSaved", { spec: lang === "fr" ? saved.chosen.french : saved.chosen.name, kind: saved.role === "DPS" && saved.kind ? t(lang, `role.${saved.kind}` as const) : t(lang, `role.${saved.role}` as const) })
+      ? t(lang, "reply.specSaved", { spec: specDisplayName(saved.chosen, lang), kind: saved.role === "DPS" && saved.kind ? t(lang, `role.${saved.kind}` as const) : t(lang, `role.${saved.role}` as const) })
       : t(lang, "reply.specCleared");
   } catch (error) {
     if (!(error instanceof DpsKindFullError)) throw error;

@@ -62,8 +62,8 @@ describe("mobile raid alerts", () => {
   });
   it("fans out once with scoped routing and retires invalid Expo tokens", async () => {
     const policy = vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
-    const raid = { id: "r", title: state.title, scheduledAt: new Date(state.at), updatedAt: now, signupChannelId: "private", status: "PLANNED" };
-    const credential = { revokedAt: null, member: { guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } };
+    const raid = { id: "r", title: state.title, scheduledAt: new Date(state.at), updatedAt: now, signupChannelId: "private", status: "PLANNED", signups: [{ memberId: "m", status: "SIGNED_UP" }] };
+    const credential = { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } };
     const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", snapshot: {}, credential };
     const jobs: { id: string; deviceId: string; payload: unknown; attempts: number; status: string; eventKey: string }[] = [];
     const deviceUpdate = vi.fn().mockResolvedValue({});
@@ -90,12 +90,38 @@ describe("mobile raid alerts", () => {
     send.mockResolvedValue(Response.json({ data: { status: "error", details: { error: "DeviceNotRegistered" } } }));
     await runMobileAlerts(database as never, client as never, now, send);
     expect(deviceUpdate).toHaveBeenCalledWith({ where: { id: "phone", generation: 1, expoPushToken: device.expoPushToken }, data: { enabled: false, expoPushToken: null, generation: { increment: 1 }, snapshot: {} } });
+    // The snapshot remembers that this member signed up, for a cancellation after the raid is deleted.
+    expect(deviceUpdate).toHaveBeenCalledWith({ where: { id: "phone", generation: 1, enabled: true }, data: { snapshot: { r: expect.objectContaining({ mine: true }) } } });
+    expect(database.raid.findMany.mock.calls[0]![0].include).toEqual({ signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } } });
     policy.mockRestore();
   });
-  it.each([["CANCELLED", 0], ["SIGNED_UP", 1], [undefined, 1]] as const)("reminds by the member's answer at delivery time (%s)", async (status, sent) => {
+  it.each([[["u", "x"], true], [["x"], false]] as const)("asks Discord who is Interested in an event with a reminder due (%j)", async (interested, mine) => {
+    const policy = vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
+    const event = { id: "123", guild_id: "discord", channel_id: null, status: 1, scheduled_start_time: state.at, name: state.title };
+    const credential = { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } };
+    const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", snapshot: {}, credential };
+    const upsert = vi.fn();
+    const database = {
+      guild: { findFirst: vi.fn().mockResolvedValue({ id: "g", scopeKey: "default" }) },
+      raid: { findMany: vi.fn().mockResolvedValue([]) },
+      mobileDevice: { findFirst: work(), findMany: vi.fn().mockResolvedValue([device]), updateMany: vi.fn() },
+      mobileDelivery: { deleteMany: vi.fn(), upsert, updateMany: vi.fn().mockResolvedValue({ count: 0 }), findMany: vi.fn().mockResolvedValue([]) },
+      $transaction: async (fn: (tx: unknown) => unknown) => fn(database)
+    };
+    const member = { guild: { channels: { fetch: vi.fn() } } };
+    const get = vi.fn(async (route: string) => route.endsWith("/users") ? interested.map(id => ({ user: { id } })) : [event]);
+    const client = { rest: { get }, guilds: { fetch: vi.fn().mockResolvedValue({ members: { fetch: vi.fn().mockResolvedValue(member) } }) } };
+    await runMobileAlerts(database as never, client as never, now, vi.fn());
+    expect(get).toHaveBeenCalledWith("/guilds/discord/scheduled-events/123/users", expect.anything());
+    expect(upsert).toHaveBeenCalledOnce();
+    expect(upsert.mock.calls[0]![0].create.payload).toMatchObject({ raidId: "discord:123", kind: "reminder", state: { mine } });
+    policy.mockRestore();
+  });
+  // Raid notification settings (22 Dec 2026): reminders only for a raid the member signed up for (in, waiting list or maybe), and only with the switch on.
+  it.each([["CANCELLED", 0, {}], ["SIGNED_UP", 1, {}], ["WAITLISTED", 1, {}], ["MAYBE", 1, {}], [undefined, 0, {}], ["SIGNED_UP", 0, { raidReminders: false }], ["SIGNED_UP", 1, { raidChanges: false }]] as const)("reminds by the member's answer at delivery time (%s, %j)", async (status, sent, switches) => {
     const policy = vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
     const raid = { id: "r", title: state.title, scheduledAt: new Date(state.at), updatedAt: now, signupChannelId: "private", status: "PLANNED", signups: status ? [{ status }] : [] };
-    const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", snapshot: {}, credential: { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } } };
+    const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", snapshot: {}, ...switches, credential: { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } } };
     const findFirst = vi.fn().mockResolvedValue(raid), update = vi.fn();
     const database = {
       guild: { findFirst: vi.fn().mockResolvedValue({ id: "g", scopeKey: "default" }) },
@@ -150,7 +176,7 @@ describe("mobile raid alerts", () => {
     expect(updateMany).toHaveBeenCalledWith({ where: { deviceId: "phone", status: { in: ["PENDING", "ACCEPTED"] } }, data: { status: "DROPPED", payload: {}, tokenHash: null, receiptId: null, receiptCheckAt: null } });
     expect(update).toHaveBeenCalledWith({ where: { id: "phone" }, data: { generation: { increment: 1 } } });
   });
-  it.each(["reminder", "changed", "cancelled", "hidden"])("checks Discord event identity and visibility when delivering %s", async kind => {
+  it.each(["reminder", "changed", "cancelled", "hidden", "not interested"])("checks Discord event identity and visibility when delivering %s", async kind => {
     const policy = vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
     const event = { id: "123", guild_id: "discord", channel_id: "channel", status: kind === "cancelled" ? 4 : 1, scheduled_start_time: state.at, name: state.title };
     const device = { id: "phone", enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", credential: { revokedAt: null, member: { guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "discord" } } } };
@@ -158,13 +184,13 @@ describe("mobile raid alerts", () => {
     const database = {
       mobileDevice: { findFirst: work(), count: vi.fn().mockResolvedValue(1), findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(device) },
       guild: { findFirst: vi.fn().mockResolvedValue({ id: "g", scopeKey: "default" }) },
-      mobileDelivery: { deleteMany: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }), update, findMany: vi.fn(async ({ where }) => where.status === "PENDING" ? [{ id: "d", deviceId: "phone", generation: 1, attempts: 0, payload: { raidId: "discord:123", kind: kind === "hidden" ? "reminder" : kind, state } }] : []) }
+      mobileDelivery: { deleteMany: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }), update, findMany: vi.fn(async ({ where }) => where.status === "PENDING" ? [{ id: "d", deviceId: "phone", generation: 1, attempts: 0, payload: { raidId: "discord:123", kind: kind === "hidden" || kind === "not interested" ? "reminder" : kind, state: { ...state, mine: kind !== "not interested" } } }] : []) }
     };
     const member = { guild: { channels: { fetch: vi.fn().mockResolvedValue({ permissionsFor: () => ({ has: () => kind !== "hidden" }) }) } } };
     const client = { rest: { get: vi.fn().mockResolvedValue([event]) }, guilds: { fetch: vi.fn().mockResolvedValue({ members: { fetch: vi.fn().mockResolvedValue(member) } }) } };
     const send = vi.fn().mockResolvedValue(Response.json({ data: { status: "ok", id: "ticket" } }));
     await runMobileAlerts(database as never, client as never, now, send);
-    if (kind === "hidden") expect(send).not.toHaveBeenCalled();
+    if (kind === "hidden" || kind === "not interested") expect(send).not.toHaveBeenCalled();
     else {
       expect(send).toHaveBeenCalledOnce();
       expect(JSON.parse(send.mock.calls[0]![1].body).data).toMatchObject({ raidId: "discord:123", kind });

@@ -2,6 +2,7 @@ import { ContainerBuilder, EmbedBuilder, MessageFlags, SectionBuilder, Separator
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { createGuildService } from "./guild.js";
 import { applyToCoreButtonRow } from "./application.js";
+import { fillSpecsFromApplications } from "./application-spec.js";
 import { officerEntryRow } from "./officer-buttons.js";
 import { asLootMode, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
@@ -13,6 +14,7 @@ import { CHARACTER_REQUIRED, ownedSignupCharacter } from "./signup-character.js"
 import { CHARACTER_DISPLAY_SELECT, characterDisplayLine, hasStaleGear, loadClassEmojis, staleGearNote, type ClassEmojis, type DisplayCharacter, displayCharacterName } from "./character-display.js";
 import { boundRosterEmbed, clipRosterLines } from "./roster-embed-limits.js";
 import { dpsKind } from "./dps-kind.js";
+import { findClassSpec, fittingCoreSpec, specRaidRole, withCoreSpec } from "./core-spec.js";
 
 // A trial lasts this long unless the officer picks another length (/application trial days:).
 export const DEFAULT_TRIAL_DAYS = 14;
@@ -115,6 +117,11 @@ export function createRaidCoreService(database: Db) {
       if (characterId) {
         await database.raidCoreBackup.deleteMany({ where: { spotId: spot.id, characterId } });
       }
+      // A spec an officer set stays only while it fits the role and the character's class.
+      if (existing?.spec) {
+        const className = character?.className ?? existing.character?.className;
+        if (!fittingCoreSpec(className, existing.spec, role)) await database.raidCoreMember.update({ where: { id: spot.id }, data: { spec: null } });
+      }
       return core;
     },
 
@@ -127,12 +134,45 @@ export function createRaidCoreService(database: Db) {
       if (settings?.characterSignups && !characterName) throw new Error(CHARACTER_REQUIRED);
       const character = characterName ? await ownedSignupCharacter(database, guildId, memberId, characterName) : null;
       if (character) checkCoreRealm(core, memberId, character);
+      const spot = core.members.find(entry => entry.memberId === memberId)!;
       await database.raidCoreMember.update({
         where: { coreId_memberId: { coreId: core.id, memberId } },
-        data: { characterId: character?.id ?? null }
+        // A spec an officer set stays only while it fits the new character's class.
+        data: { characterId: character?.id ?? null, ...(spot.spec && !fittingCoreSpec(character?.className, spot.spec, spot.role) ? { spec: null } : {}) }
       });
       if (character) await database.raidCoreBackup.deleteMany({ where: { spotId: core.members.find(spot => spot.memberId === memberId)!.id, characterId: character.id } });
       return { core, character };
+    },
+
+    // An officer's call on one player's place in this core (owner, 21 Dec 2026: the officer or raid
+    // leader decides what goes where): their role, main roster or bench, and the spec they play here.
+    // A spec picked for another role moves them to that role (Protection makes them a tank); a role
+    // change drops a spec that does not fit it. spec null = their character's own spec again. Moving a
+    // trial player to the main roster or the bench makes them a full member, as /core add does.
+    async setSpot(guildId: string, value: string, memberId: string, change: { role?: RaidRole; bench?: boolean; spec?: string | null }) {
+      const core = await byIdOrName(guildId, value);
+      const spot = core.members.find((entry) => entry.memberId === memberId);
+      if (!spot) throw new Error(`That player is not in ${core.name}.`);
+      let role = change.role ?? spot.role;
+      let spec = spot.spec ?? null;
+      if (change.spec !== undefined) {
+        if (change.spec === null) spec = null;
+        else {
+          if (!spot.character) throw new Error("Set the character they bring to this core first, so Guilded knows their class. / Choisis d'abord leur personnage.");
+          const chosen = findClassSpec(spot.character.className, change.spec);
+          if (!chosen) throw new Error(`That is not a ${spot.character.className} spec.`);
+          spec = chosen.name;
+          if (change.role === undefined) role = specRaidRole(chosen);
+        }
+      }
+      if (spec && !fittingCoreSpec(spot.character?.className, spec, role)) spec = null;
+      const data = {
+        role, spec,
+        ...(change.bench !== undefined ? { bench: change.bench, trial: false } : {})
+      };
+      const before = { role: spot.role, spec: spot.spec ?? null };
+      const saved = await database.raidCoreMember.update({ where: { id: spot.id }, data });
+      return { core, spot: { ...spot, ...saved }, roleChanged: role !== before.role, specCleared: !!before.spec && !spec && change.spec === undefined };
     },
 
     // A backup character the member can bring to this core instead (its own role). Adding one
@@ -288,20 +328,35 @@ type CoreForEmbed = {
 };
 
 type CoreSpot = {
-  role: RaidRole; bench: boolean; trial?: boolean; member: { displayName: string }; character?: ({ name: string } & DisplayCharacter) | null;
+  role: RaidRole; bench: boolean; trial?: boolean; spec?: string | null; member: { displayName: string }; character?: ({ name: string } & DisplayCharacter) | null;
   backups?: { role: RaidRole; character: { name: string } & DisplayCharacter }[];
 };
+
+// The DPS list split into melee and ranged (owner, 21 Dec 2026: "properly separate melee and ranged"), from each spot's
+// character spec, the officer's spec first when one is set (dps-kind.ts); a spot without a character or a spec the bot cannot place (a Druid or Shaman with no spec
+// yet) goes under "spec not known". Sub-headings are bold lines inside the role's list; an empty group is left out.
+export function dpsGroupedLines(spots: CoreSpot[], label: (entry: CoreSpot) => string, lang: Lang): string[] {
+  const groups: Record<"MELEE" | "RANGED" | "UNKNOWN", string[]> = { MELEE: [], RANGED: [], UNKNOWN: [] };
+  for (const entry of spots) groups[(entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) ?? "UNKNOWN"].push(label(entry));
+  const heading = { MELEE: `⚔️ ${tx(lang, "Melee")}`, RANGED: `🏹 ${tx(lang, "Ranged")}`, UNKNOWN: `❔ ${tx(lang, "Spec not known")}` };
+  if (!groups.MELEE.length && !groups.RANGED.length) return groups.UNKNOWN.sort((a, b) => a.localeCompare(b));
+  return (["MELEE", "RANGED", "UNKNOWN"] as const).flatMap((kind) => groups[kind].length
+    ? [`**${heading[kind]} (${groups[kind].length})**`, ...groups[kind].sort((a, b) => a.localeCompare(b))] : []);
+}
 
 // "Kevin · Thrall" when the spot names the character brought to this core, else just the name.
 export function coreSpotLabel(entry: CoreSpot): string {
   return entry.character ? `${entry.member.displayName} · ${displayCharacterName(entry.character)}` : entry.member.displayName;
 }
 
+// The character a core spot shows: with the spec an officer set for this core in place of the reported one.
+const spotCharacter = (entry: CoreSpot) => entry.character ? withCoreSpec(entry.character, entry.spec) : entry.character;
+
 // `guildLootMode` is the guild's raw default (GuildSettings.lootMode); the core's own
 // lootMode overrides it when set, so the message always shows the *effective* mode.
 export function coreRosterEmbed(core: CoreForEmbed, guildLootMode?: string | null, lang: Lang = "en", emojis: ClassEmojis = {}, now = new Date()): EmbedBuilder {
   const ROLE_LABEL = ROLE_LABELS[lang];
-  const label = (entry: CoreSpot) => characterDisplayLine(coreSpotLabel(entry), entry.character, lang, emojis, now);
+  const label = (entry: CoreSpot) => characterDisplayLine(coreSpotLabel(entry), spotCharacter(entry), lang, emojis, now);
   const embed = new EmbedBuilder().setColor(0xd4af37).setTitle(`⚜️ ${core.name}`);
   if (core.description) embed.setDescription(core.description);
   if (core.schedule) embed.addFields({ name: `📅 ${tx(lang, "Schedule")}`, value: core.schedule, inline: true });
@@ -318,12 +373,12 @@ export function coreRosterEmbed(core: CoreForEmbed, guildLootMode?: string | nul
   }
   for (const role of ROLE_ORDER) {
     const spots = core.members.filter((entry) => entry.role === role && !entry.bench && !entry.trial);
-    const names = spots.map(label).sort((a, b) => a.localeCompare(b));
+    const names = role === "DPS" ? dpsGroupedLines(spots, label, lang) : spots.map(label).sort((a, b) => a.localeCompare(b));
     const target = { TANK: core.tankLimit, HEALER: core.healerLimit, DPS: core.dpsLimit }[role];
     // DPS: how many play melee and ranged, from each character's spec.
-    const kinds = role === "DPS" ? spots.map((entry) => entry.character ? dpsKind(entry.character.className, entry.character.spec) : null) : [];
+    const kinds = role === "DPS" ? spots.map((entry) => entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) : [];
     const split = kinds.some(Boolean) ? ` · ${tx(lang, "{melee} melee · {ranged} ranged", { melee: kinds.filter((kind) => kind === "MELEE").length, ranged: kinds.filter((kind) => kind === "RANGED").length })}` : "";
-    embed.addFields({ name: `${ROLE_LABEL[role]} (${names.length}${target == null ? "" : `/${target}`})${split}`, value: clipRosterLines(names), inline: true });
+    embed.addFields({ name: `${ROLE_LABEL[role]} (${spots.length}${target == null ? "" : `/${target}`})${split}`, value: clipRosterLines(names), inline: role !== "DPS" });
   }
   // Trial members (an application moved to Trial) are listed apart until they are approved.
   const trial = core.members.filter((entry) => entry.trial && !entry.bench)
@@ -356,7 +411,7 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
   const emojis = options.emojis ?? {};
   const now = options.now ?? new Date();
   const fr = lang === "fr";
-  const label = (entry: CoreSpot) => characterDisplayLine(coreSpotLabel(entry), entry.character, lang, emojis, now);
+  const label = (entry: CoreSpot) => characterDisplayLine(coreSpotLabel(entry), spotCharacter(entry), lang, emojis, now);
   const sorted = (lines: string[]) => lines.sort((a, b) => a.localeCompare(b));
 
   const header = [
@@ -391,10 +446,10 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
     const players = mains.filter((entry) => entry.role === role);
     const target = { TANK: core.tankLimit, HEALER: core.healerLimit, DPS: core.dpsLimit }[role];
     // DPS: how many play melee and ranged, from each character's spec (dps-kind.ts), as on the signup card.
-    const kinds = role === "DPS" ? players.map((entry) => entry.character ? dpsKind(entry.character.className, entry.character.spec) : null) : [];
+    const kinds = role === "DPS" ? players.map((entry) => entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) : [];
     const split = kinds.some(Boolean) ? `⚔️ ${tx(lang, "{melee} melee · {ranged} ranged", { melee: kinds.filter((kind) => kind === "MELEE").length, ranged: kinds.filter((kind) => kind === "RANGED").length })}` : "";
     return { heading: badge(ROLE_ICON[role], ROLE_LABELS[lang][role].replace(/^\S+\s/, ""), `${players.length}${target == null ? "" : `/${target}`}`),
-      note: split, items: sorted(players.map(label)), separator: "\n" };
+      note: split, items: role === "DPS" ? dpsGroupedLines(players, label, lang) : sorted(players.map(label)), separator: "\n" };
   });
   const listBlocks: { heading: string; note: string; items: string[]; separator: string }[] = [];
   const list = (icon: string, name: string, items: string[]) => {
@@ -470,6 +525,11 @@ async function refreshCoreRoster(discordGuild: DiscordGuild | null, database: Db
       backups: { include: { character: { select: CHARACTER_DISPLAY_SELECT } }, orderBy: { addedAt: "asc" } }
     } } } });
     if (!core) return false;
+    // A character the addon has not reported a spec for shows the one written on its player's application.
+    const spots = core.members.flatMap((entry) => [entry, ...(entry.backups ?? [])])
+      .filter((spot) => spot.characterId && spot.character && !spot.character.spec?.trim());
+    const filled = await fillSpecsFromApplications(database, guildId, spots.map((spot) => ({ ...spot.character!, id: spot.characterId!, memberId: spot.character!.memberId })));
+    for (const spot of spots) if (filled.has(spot.characterId!)) spot.character!.spec = filled.get(spot.characterId!)!;
     // The core's own roster channel when it has one, else the guild's shared roster channel.
     const channelId = core.rosterChannelId ?? settings?.coreChannelId;
     if (!settings || !channelId) return false;

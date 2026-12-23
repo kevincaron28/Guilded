@@ -1,11 +1,21 @@
-// Shared by the companion and the bot. Guilded supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md).
-// GAME_EDITIONS still names the removed editions because stored rows (guilds, characters, runs, seasons)
-// carry their ids and must stay readable: this file PARSES any of them. New data is refused at the upload
-// entry points with assertForeverEdition().
+// Shared by the companion and the bot. Guilded was WoW Forever only from 7 November 2026
+// (docs/plans/FOREVER_ONLY_REMOVAL.md); guild syncs for the other WoW versions came back on 22 December 2026
+// (docs/plans/OTHER_WOW_VERSIONS.md). GAME_EDITIONS names every edition: stored rows (guilds, characters, runs,
+// seasons) carry their ids. Guild uploads are checked with assertSyncedEdition() (and must match the in-game guild
+// they go to); the paths that are still Forever only (personal dungeon runs, dungeon rules) use assertForeverEdition().
 export const GAME_EDITIONS = /** @type {const} */ (["forever", "classic-era", "classic-tbc", "classic-mists", "retail"]);
 
 /** The only edition Guilded accepts new data for. */
 export const SUPPORTED_EDITION = "forever";
+
+/** Editions whose in-game guilds sync with Discord (guild snapshots and character imports). Order: the /wow add choices. */
+export const SYNCED_EDITIONS = /** @type {const} */ (["forever", "classic-era", "classic-tbc", "classic-mists", "retail"]);
+
+/** How each edition is named to players. */
+export const EDITION_LABELS = { forever: "WoW Forever", "classic-era": "Classic Era", "classic-tbc": "TBC Anniversary", "classic-mists": "Mists Classic", retail: "Retail" };
+
+/** The plain answer to a guild upload from a WoW version Guilded does not sync. */
+export const UNSYNCED_EDITION_MESSAGE = "Guilded does not sync this WoW version's guilds yet; nothing was saved.";
 
 /** The one plain answer to data from another WoW version. */
 export const FOREVER_ONLY_MESSAGE = "Guilded supports WoW Forever only. This data comes from another WoW version; nothing was saved.";
@@ -15,13 +25,22 @@ export function assertForeverEdition(edition) {
   if (edition !== SUPPORTED_EDITION) throw new Error(FOREVER_ONLY_MESSAGE);
 }
 
+/** @param {unknown} edition */
+export const isSyncedEdition = (edition) => SYNCED_EDITIONS.some((one) => one === edition);
+
+/** Throws UNSYNCED_EDITION_MESSAGE unless the edition's guilds sync with Discord. @param {string} edition */
+export function assertSyncedEdition(edition) {
+  if (!isSyncedEdition(edition)) throw new Error(UNSYNCED_EDITION_MESSAGE);
+}
+
 /** @typedef {typeof GAME_EDITIONS[number]} GameEdition */
 
 /** @param {unknown} value @returns {GameEdition | null} */
 export function editionFromInterface(value) {
   if (!Number.isInteger(value)) return null;
   const api = Number(value);
-  if (api === 16001) return "forever";
+  // WoW Forever: 1.60.1 is 16001, 1.60.2 is 16002; the whole 16xxx range is Forever.
+  if (api >= 16000 && api < 17000) return "forever";
   if (api >= 11500 && api < 11600) return "classic-era";
   if (api >= 20500 && api < 20600) return "classic-tbc";
   if (api >= 50500 && api < 50600) return "classic-mists";

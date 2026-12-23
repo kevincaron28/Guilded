@@ -16,9 +16,37 @@ describe("edition release archives",()=>{
       if(addon==="GuildedDuels") { expect(files["GuildedDuels/Media/DuelCard.blp"]).toBeDefined(); expect(Object.keys(files).some(name=>name.endsWith(".mjs"))).toBe(false); }
     }
   });
-  it("packages no other WoW edition",()=>{
+  it("lists WoW Forever 1.60.1 and 1.60.2 in every package",()=>{
+    for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
+      const built=packageEdition(addon,"forever");
+      expect(built.interface).toBe("16001, 16002");
+      expect(new TextDecoder().decode(unzipSync(built.packed)[`${addon}/EDITION.txt`])).toContain("Interface: 16001, 16002\n");
+    }
+    expect(packageEdition("Guilded","forever",16002).interface).toBe("16002");
+    expect(()=>packageEdition("Guilded","forever",[16001,20506])).toThrow();
+  });
+  // One case per WoW version: packaging three addons (Lua parse and zip) takes a few seconds on CI.
+  it.each([["classic-era","11509"],["classic-tbc","20506"],["classic-mists","50504"],["retail","120107, 120200"]])("packages %s with only its own interfaces (%s)",(edition,api)=>{
+    for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]){
+      const built=packageEdition(addon,edition);
+      expect(built.interface).toBe(api);
+      expect(built.filename).toBe(`${addon}-v${built.version}-${edition}.zip`);
+      const files=unzipSync(built.packed), decode=(path:string)=>new TextDecoder().decode(files[path]);
+      const toc=decode(`${addon}/${addon}.toc`);
+      expect(toc).toContain(`## Interface: ${api}\n`);
+      expect(toc).toContain(`## X-Guilded-Edition: ${edition}`);
+      expect(toc).not.toContain("WoW Forever");
+      // The companion syncs WoW Forever only, so the notes promise no ladders or leaderboards elsewhere.
+      expect(toc).not.toContain("leaderboards");
+      expect(toc).not.toContain("duel ladders");
+      expect(decode(`${addon}/EDITION.txt`)).toContain("works in game only");
+      if(addon==="Guilded"&&edition==="retail") expect(toc).toContain("for Retail");
+    }
+  },30000);
+  it("refuses an interface of another WoW version",()=>{
     expect(()=>packageEdition("Guilded","retail",16001)).toThrow();
-    expect(()=>packageEdition("Guilded","classic-era",11509)).toThrow();
+    expect(()=>packageEdition("Guilded","classic-era",20506)).toThrow();
     expect(()=>packageEdition("Guilded","forever",11509)).toThrow();
+    expect(()=>packageEdition("Guilded","classic-wrath",30403)).toThrow();
   });
 });

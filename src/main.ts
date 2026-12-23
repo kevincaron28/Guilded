@@ -183,6 +183,7 @@ import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
 import { updateCommunityLeaderboard } from "./services/community-leaderboard.js";
 import { cleanupPastRaidPosts } from "./services/raid-post-cleanup.js";
 import { cleanupRaidAlerts } from "./services/raid-alert-cleanup.js";
+import { sweepRaidSignups } from "./services/raid-signup-sweep.js";
 import { cleanupDungeonPosts } from "./services/dungeon-post-cleanup.js";
 import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
@@ -448,11 +449,10 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!channel || !channel.isSendable()) return "failed";
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
-        edit: async (channelId, messageId, payload) => {
+        remove: async (channelId, messageId) => {
           const channel = await readyClient.channels.fetch(channelId).catch(() => null);
           if (!channel || !channel.isTextBased()) return;
-          const message = await channel.messages.fetch(messageId).catch(() => null);
-          await message?.edit(payload).catch(() => undefined);
+          await channel.messages.delete(messageId).catch(() => undefined);
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.
@@ -826,6 +826,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const cleanupRaids = async () => {
     await cleanupPastRaidPosts(readyClient, prisma).catch(reportJobError("Past raid signup posts"));
     await cleanupRaidAlerts(readyClient, prisma).catch(reportJobError("Past raid alerts"));
+    // The raid sign-up channel's older posts (past raids' sign-ups, members' earlier posts), where officers switched it on.
+    await sweepRaidSignups(readyClient, prisma).catch(reportJobError("Raid signup channel cleanup"));
     // Ordinary dungeon run posts older than two weeks, where officers switched it on.
     await cleanupDungeonPosts(readyClient, prisma).catch(reportJobError("Old dungeon posts"));
   };

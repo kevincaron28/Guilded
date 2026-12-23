@@ -75,7 +75,6 @@ export function duelBoardEmbed(data: DuelBoardData, lang: Lang, image?: string):
         `<t:${Math.floor(duel.endedAt.getTime() / 1000)}:R> · **${name(duel.winner)}** ${duel.reason === "retreat" ? t("won (opponent fled) against", "gagne (adversaire en fuite) contre") : t("beat", "bat")} ${name(duel.loser)}`).join("\n").slice(0, 1024) });
     }
   }
-  if (image && data.standings.length) embed.setImage(`attachment://${image}`);
   if (data.mode === "rating" && data.seasonId) return embed.setFooter({ text: `${plural(lang, data.duels, ["counted duel", "counted duels"], ["duel compté", "duels comptés"])} · ${ratingFooter(lang, ratingSeasonName(data.seasonId, lang), data.startsAt)}`.slice(0, 2000) });
   return embed.setFooter({ text: t(`${plural(lang, data.duels, ["counted duel", "counted duels"], ["", ""])} · score: 10 per win, +2 per level the opponent is above you, -2 per level below (0-20) · no rewards`, `${plural(lang, data.duels, ["", ""], ["duel compté", "duels comptés"])} · score : 10 par victoire, +2 par niveau de l'adversaire au-dessus de toi, -2 en dessous (0-20) · aucune récompense`) });
 }

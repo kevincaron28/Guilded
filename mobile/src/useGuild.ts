@@ -6,7 +6,7 @@ import { ApiError, GuildedClient, parseHub, parseManage, parseStandings, type Hu
 import { errorText } from "./errors";
 import { t, type Lang } from "./i18n";
 import { PushSetupError, pushToken, syncRaidReminders, type ReminderSync } from "./notify";
-import { offersReminders, planReminders, soonRaids } from "./reminders";
+import { isSignedUp, offersReminders, planReminders, soonRaids } from "./reminders";
 import { parseSignupAnswer, parseSignups, signable, type Choice, type MySignup, type RaidRoleName } from "./signups";
 import { localSample, sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
 import { phoneLang } from "./phoneLang";
@@ -67,7 +67,7 @@ export function useGuild(defaultOrigin: string) {
   // The raid whose "I'm in" brought up the reminder offer (it stays there to say how it went).
   const [reminderOffer, setReminderOffer] = useState<string | null>(null);
   const reminderOffered = useRef(true);
-  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
+  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [pushNeedsSettings, setPushNeedsSettings] = useState(false);
@@ -144,7 +144,9 @@ export function useGuild(defaultOrigin: string) {
     void client.deviceState(current.guildDiscordId).then(async (state) => {
       if (!stillCurrent()) return;
       setRemoteOn(state.enabled);
-      setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges });
+      setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges,
+        raidReminders: state.raidReminders, raidChanges: state.raidChanges,
+        groupJoins: state.groupJoins, groupAccepted: state.groupAccepted, groupFull: state.groupFull, groupMatches: state.groupMatches });
       // Push was turned on before calls for help had their own channel: register again, without any prompt.
       if (!state.needsHelpChannel) return;
       const token = await pushToken(true);
@@ -194,7 +196,11 @@ export function useGuild(defaultOrigin: string) {
   // Without push, the day-before reminder of a bot raid I have not answered says so (the on-device stand-in for the server's nudge).
   // Only once the answers were read: an empty list from an older bot must not call every raid unanswered.
   const unansweredIds = useMemo(() => answersRead ? new Set((raids ?? []).filter((raid) => signable(raid.id) && !answers[raid.id]?.status).map((raid) => raid.id)) : new Set<string>(), [raids, answers, answersRead]);
-  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds, pushKinds.raidNudges ? unansweredIds : new Set()), [raids, lang, declinedIds, unansweredIds, pushKinds.raidNudges]);
+  // Raid notification settings (1.3.1): on-device reminders follow the push rule, only for raids I signed up for (in, waiting list
+  // or maybe), and none with the reminders switch off. Before the answers are read, every raid keeps its reminders, as before.
+  const signedIds = useMemo(() => answersRead ? new Set(Object.values(answers).filter((answer) => isSignedUp(answer.status)).map((answer) => answer.raidId)) : undefined, [answers, answersRead]);
+  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds, pushKinds.raidNudges ? unansweredIds : new Set(), pushKinds.raidReminders ? signedIds : new Set()),
+    [raids, lang, declinedIds, unansweredIds, pushKinds.raidNudges, pushKinds.raidReminders, signedIds]);
   const imminent = useMemo(() => soonRaids(raids ?? []), [raids]);
 
   useEffect(() => {
@@ -336,6 +342,15 @@ export function useGuild(defaultOrigin: string) {
     setSession(null);
   };
 
+  /** Page review 16: signs out of a server waiting in the list (the one on screen signs out with leave). */
+  const forgetGuild = async (guildDiscordId: string) => {
+    const { chosen, rest } = takeSession(others, guildDiscordId);
+    if (!chosen) return;
+    keepOthers(rest);
+    // The phone forgets it either way; the server's sign-in goes too when it can be reached.
+    try { await new GuildedClient(chosen.apiOrigin, chosen.companionCredential).logout(chosen.guildDiscordId); } catch { /* forgotten on this phone */ }
+  };
+
   /** A finished sign-in: if that server was waiting in the list, its older copy goes. */
   const acceptSession = (next: Session) => {
     if (others.some((other) => sameGuild(other, next))) keepOthers(others.filter((other) => !sameGuild(other, next)));
@@ -388,7 +403,7 @@ export function useGuild(defaultOrigin: string) {
 
   return {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
-    others, switchGuild, addGuild, acceptSession,
+    others, switchGuild, addGuild, forgetGuild, acceptSession,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,

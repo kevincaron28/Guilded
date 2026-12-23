@@ -205,7 +205,6 @@ export function raceBoardEmbed(data: RaceBoardData, lang: Lang, options: { image
     if (gainers.length && !hall && !options.image) embed.addFields({ name: t("Most levels this week", "Plus de niveaux cette semaine"), value: gainers.map(row => `${escapeMarkdown(row.name).slice(0, 32)} +${row.weekGain}`).join("\n").slice(0, 1024), inline: true });
     if (!options.image) embed.addFields({ name: t("Level 60", "Niveau 60"), value: String(data.finished), inline: true });
   }
-  if (options.image && data.total) embed.setImage(`attachment://${options.image}`);
   const note = data.rosterStale && data.rosterAt ? t(` · roster last updated ${data.rosterAt.toISOString().slice(0, 10)}`, ` · liste de la guilde mise à jour le ${data.rosterAt.toISOString().slice(0, 10)}`) : "";
   return embed.setFooter({ text: t("/character race near finds partners at your level", "/character race near trouve des partenaires de ton niveau") + note });
 }
@@ -259,8 +258,8 @@ export function hallCard(entry: HallRecord, lang: Lang, memberName: string | nul
   };
 }
 
-/** Pure: one permanent Hall of Fame post. `image` is the attachment name the card is sent under. */
-export function hallEmbed(entry: HallRecord, lang: Lang, guildId = "", nameKey = "", image?: string): EmbedBuilder {
+/** Pure: one permanent Hall of Fame post's text. Its card is attached beside it as a plain picture (22 Dec 2026), not inside the embed. */
+export function hallEmbed(entry: HallRecord, lang: Lang, guildId = "", nameKey = ""): EmbedBuilder {
   const fr = lang === "fr";
   const t = (en: string, french: string) => fr ? french : en;
   const days = Math.max(0, Math.floor((entry.reachedAt.getTime() - entry.firstSeenAt.getTime()) / 86_400_000));
@@ -273,13 +272,13 @@ export function hallEmbed(entry: HallRecord, lang: Lang, guildId = "", nameKey =
   if (entry.memberDiscordId) lines.push(`<@${entry.memberDiscordId}>`);
   const embed = new EmbedBuilder().setColor(0xffd100).setTitle(cheerLine(fr ? "fr" : "en", "hallTitle", `${entry.order}:${entry.name}`, { order: entry.order }, guildId)).setDescription(lines.join("\n"))
     .setFooter({ text: `${HALL_MARKER} • ${guildId} • ${nameKey}`.slice(0, 2048) });
-  return image ? embed.setImage(`attachment://${image}`) : embed;
+  return embed;
 }
 
 /** The message payload of one Hall of Fame post: the embed and its card (no card when drawing is busy or fails). */
 export async function hallPayload(entry: HallRecord, lang: Lang, guildId: string, nameKey: string, memberName: string | null = null, timeZone?: string): Promise<HallPayload> {
   const png = await scoreCardPng(hallCard(entry, lang, memberName, timeZone ?? await loadCardTimeZone(prisma, guildId))).catch(() => null);
-  return { embeds: [hallEmbed(entry, lang, guildId, nameKey, png ? HALL_CARD_FILE : undefined)], files: png ? [cardAttachment(png, HALL_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
+  return { embeds: [hallEmbed(entry, lang, guildId, nameKey)], files: png ? [cardAttachment(png, HALL_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
 }
 
 /** Pure: the single message that replaces individual posts for every 60 found on the first run. */

@@ -64,7 +64,6 @@ export function communityLeaderboardCard(input: {
   const together = points(ranked.reduce((total, row) => total + row.points, 0));
   podium.addFields({ name: say(lang, "🤝 Together, we’ve earned", "🤝 Les efforts de la gang"),
     value: drawn ? `**${together} pts**` : `${points(ranked.length)} ${say(lang, "participants", "participants")} · **${together} pts**`, inline: false });
-  if (drawn) podium.setImage(`attachment://${input.image}`);
 
   const guide = new EmbedBuilder().setColor(0x2b8a78)
     .setTitle(say(lang, "✨ TAKE YOUR PLACE", "✨ À TOI DE JOUER"))
@@ -230,7 +229,8 @@ export async function updateCommunityLeaderboard(rest: REST, database: PrismaCli
   const upload = file && png ? { files: [{ name: file, data: png }] } : {};
   if (message) {
     const sameFile = (message.attachments ?? []).map(a => a.filename).join() === (file ?? "");
-    const same = sameFile && JSON.stringify({ embeds: plain(message.embeds), components: message.components }) === JSON.stringify({ embeds: plain(body.embeds), components: body.components });
+    // A board posted before 22 Dec 2026 shows its card inside the embed: it is redrawn once so the card stands alone at full width.
+    const same = sameFile && !message.embeds.some(e => e.image) && JSON.stringify({ embeds: plain(message.embeds), components: message.components }) === JSON.stringify({ embeds: plain(body.embeds), components: body.components });
     if (!same) await rest.patch(Routes.channelMessage(channel.id, message.id), { body: { ...body, ...(sameFile ? {} : { attachments }) }, ...(sameFile ? {} : upload) });
   } else message = await rest.post(Routes.channelMessages(channel.id), { body: { ...body, attachments, nonce: `cp:${channel.id}`, enforce_nonce: true }, ...upload }) as APIMessage;
   if (!pins.items.some(item => item.message.id === message!.id)) await rest.put(Routes.channelMessagesPin(channel.id, message.id));

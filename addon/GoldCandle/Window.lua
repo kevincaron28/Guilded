@@ -2332,7 +2332,9 @@ function ns.refreshMail()
 end
 ns.on("MAIL_SHOW", function()
   if mailButton or not MailFrame or ns.inCombat() then ns.refreshMail(); return end
-  mailButton = flatButton(MailFrame, L("Open all"), 110, 22, function()
+  -- (0.6.2) On the inbox page only: parented to the mail window it stayed on the Send Mail page, half hidden behind
+  -- the money boxes.
+  mailButton = flatButton(InboxFrame or MailFrame, L("Open all"), 110, 22, function()
     if ns.isOpeningMail() then ns.stopMail() else ns.openAll() end
     ns.refreshMail()
   end)
@@ -2396,7 +2398,7 @@ end
 local function buildAltPanel()
   if altPanel or not MailFrame then return end
   altPanel = CreateFrame("Frame", nil, MailFrame, "BackdropTemplate")
-  altPanel:SetSize(230, 46 + ALT_ROWS * 24)
+  altPanel:SetSize(270, 46 + ALT_ROWS * 24)
   altPanel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
   setBackdrop(altPanel)
   local title = altPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -2404,12 +2406,12 @@ local function buildAltPanel()
   title:SetText("|cffd4b038GoldCandle|r  " .. L("Send to"))
   altPanel.empty = altPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   altPanel.empty:SetPoint("TOPLEFT", 10, -34)
-  altPanel.empty:SetWidth(210)
+  altPanel.empty:SetWidth(250)
   altPanel.empty:SetJustifyH("LEFT")
   altPanel.empty:SetText(L("Log in once on each character so GoldCandle knows it."))
   altPanel.rows = {}
   for i = 1, ALT_ROWS do
-    local b = flatButton(altPanel, "", 210, 22, nil)
+    local b = flatButton(altPanel, "", 250, 22, nil)
     b:SetPoint("TOPLEFT", 10, -32 - (i - 1) * 24)
     b.text:SetJustifyH("LEFT")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRaidRecord, percentText } from "./raidRecord";
+import { myLootRanks, parseRaidRecord, percentText } from "./raidRecord";
 
 describe("raid record parsing", () => {
   it("reads a full answer and rejects a foreign shape", () => {
@@ -17,4 +17,13 @@ describe("raid record parsing", () => {
     expect(record.points).toEqual({ method: "EPGP", pools: [{ name: "Core A", ep: 10, gp: 5, pr: 2 }] });
   });
   it("shows percentages", () => { expect(percentText(0.756)).toBe("76%"); expect(percentText(null)).toBe("-"); });
+});
+
+describe("my loot priority rank (page review 3)", () => {
+  it("finds me in each team's order", () => {
+    expect(myLootRanks([
+      { name: "Core A", rows: [{ rank: 1, me: false }, { rank: 2, me: false }, { rank: 3, me: false }, { rank: 4, me: true }] },
+      { name: "Core B", rows: [{ rank: 1, me: false }] }
+    ])).toEqual([{ core: "Core A", rank: 4, of: 4 }]);
+  });
 });

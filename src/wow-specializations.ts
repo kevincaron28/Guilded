@@ -61,9 +61,37 @@ export const WOW_SPECIALIZATIONS: readonly WowSpecialization[] = [
   spec("Evoker", "Augmentation", "Augmentation", "evoker_aug", "classicon_evoker_augmentation")
 ];
 
+// WoW Forever has the Classic talent trees: one Feral tree for bear tanks and cat damage alike. The bot keeps
+// the bear as the Druid "Guardian" entry (the spec table's tank, so a pick stores the right role) and shows it
+// as Feral (bear). In a spec picker the damage entry reads Feral (cat), so the two Feral picks stand apart
+// (owner, 22 December 2026: "i only have 3 specs to select not 4"). Elsewhere Feral stays plain Feral, because
+// the addon reports Feral for bears and cats alike.
+export function specDisplayName(spec: WowSpecialization, lang: "en" | "fr", picker = false): string {
+  if (spec.key === "Druid:Guardian") return lang === "fr" ? "Farouche (ours)" : "Feral (bear)";
+  if (picker && spec.key === "Druid:Feral") return lang === "fr" ? "Farouche (félin)" : "Feral (cat)";
+  return lang === "fr" ? spec.french : spec.name;
+}
+
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/gi, "").toLowerCase();
 export function canonicalSpecialization(className: WowClass | undefined, value?: string | null): WowSpecialization | undefined {
   if (!className || !value?.trim()) return undefined;
   const key = normalize(value);
   return WOW_SPECIALIZATIONS.find(spec => spec.className === className && [spec.name, spec.french, ...spec.aliases].some(name => normalize(name) === key));
+}
+
+// A specialization named somewhere in free text, such as an application's "Protection (tank)" or
+// "prot pala": the whole text first, then each word and each pair of words (for "Beast Mastery").
+// Only a text that names exactly one of the class's specializations counts.
+export function specializationInText(className: WowClass | undefined, text?: string | null): WowSpecialization | undefined {
+  const whole = canonicalSpecialization(className, text);
+  if (whole || !className || !text?.trim()) return whole;
+  const words = text.split(/[^\p{L}]+/u).filter(Boolean);
+  const found = new Set<WowSpecialization>();
+  for (let i = 0; i < words.length; i++) {
+    for (const phrase of [words[i], words[i + 1] ? `${words[i]} ${words[i + 1]}` : ""]) {
+      const spec = canonicalSpecialization(className, phrase);
+      if (spec) found.add(spec);
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined;
 }

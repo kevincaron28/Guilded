@@ -1,6 +1,8 @@
 import type { PrismaClient, Prisma } from "../generated/prisma/client.js";
 import { parseWeeklySchedule, weeklyOccurrences, weeklyScheduleData } from "./core-weekly-time.js";
 import { planningOptions } from "./core-planning.js";
+import { createRaidService } from "./raid.js";
+import { enqueueDiscordJob } from "./discord-jobs.js";
 
 async function locked<T>(database: PrismaClient, coreId: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
   return database.$transaction(async tx => {
@@ -61,4 +63,21 @@ export async function fillGuildWeeklyRaids(database: PrismaClient, guildId: stri
     try { await fillCoreWeeklyRaids(database, guildId, core.id, now); }
     catch (error) { onError(error); }
   }
+}
+
+// A one-off raid for a core outside its weekly dates (core card, Officer > One-off raid; owner, 21 Dec 2026): the same
+// raid /lead create core: makes (the core's limits, planned absences applied), posted in the core's signup channel by the
+// durable post job. It has no weekly identity, so the weekly fill never claims or repeats it.
+export async function createCoreOneOffRaid(database: PrismaClient, guildId: string, coreId: string,
+  input: { scheduledAt: Date; title?: string | null; description?: string | null; createdBy: string }) {
+  const core = await database.raidCore.findFirst({ where: { id: coreId, guildId }, select: { name: true, description: true, archivedAt: true } });
+  if (!core) throw new Error("Raid core not found in this guild.");
+  if (core.archivedAt) throw new Error("ARCHIVED");
+  const description = input.description?.trim() || core.description;
+  const raid = await createRaidService(database).create({
+    guildId, coreId, title: (input.title?.trim() || `Raid — ${core.name}`).slice(0, 100), scheduledAt: input.scheduledAt,
+    createdBy: input.createdBy, ...(description ? { description } : {})
+  });
+  await enqueueDiscordJob(database, guildId, `raid:${raid.id}`, "RAID_POST", { raidId: raid.id });
+  return raid;
 }

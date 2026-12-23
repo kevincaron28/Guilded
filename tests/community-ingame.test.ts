@@ -235,7 +235,7 @@ describe("the community card and podium", () => {
     expect(JSON.stringify(body.embeds[0])).not.toContain("Kevin");
     const plain = communityLeaderboardCard({ lang: "en", discordId: "guild", season: { id: "s", name: "Season 1", status: "ACTIVE" }, board, names: new Map([["a", "Kevin"]]) });
     expect(plain.embeds[0]!.fields![0]!.value).toContain("**303 pts** · 💬 180 · 🏰 68 · ⚔️ 55");
-    expect(body.embeds[0]!.image?.url).toBe("attachment://community-board-abc.png");
+    expect(body.embeds[0]!.image).toBeUndefined(); // the card is attached on its own, full width
     expect(JSON.stringify(body)).not.toMatch(/weekly cap|cap\b/i);
   });
   it("the retirement notice points at the community leaderboard, in French too", () => {

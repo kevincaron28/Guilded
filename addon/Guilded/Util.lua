@@ -242,12 +242,19 @@ function util.dungeonRole(value)
   return nil
 end
 
+-- WoW Forever clients report 1600x (1.60.1 is 16001, 1.60.2 is 16002) and later 16xxx; no other WoW
+-- version uses that range. Treat the whole range as Forever so a Forever patch does not turn Guilded off.
+local function isForeverInterface(api)
+  return type(api) == "number" and api >= 16000 and api < 17000
+end
+util.isForeverInterface = isForeverInterface
+
 -- Forever's second UnitName result is a surname, not a realm. Since 8.5 Forever keys are the
 -- full "First Last" (see util.characterKey); never treat the surname as a realm.
 function util.isForever()
   if not GetBuildInfo then return false end
   local ok, _, _, _, interface = pcall(GetBuildInfo)
-  return ok and not isSecret(interface) and interface == 16001
+  return ok and not isSecret(interface) and isForeverInterface(interface)
 end
 
 function util.clientInterface()
@@ -256,10 +263,18 @@ function util.clientInterface()
   if ok and not isSecret(api) and type(api) == "number" then return api end
 end
 
--- Guilded supports WoW Forever only. Any other client is "unknown": nothing edition-specific runs,
--- and the bot refuses its uploads. Old saved data may still carry other edition names.
+-- WoW Forever, plus in game only Classic Era (and its Hardcore realms, 1.15.x = 115xx), TBC Anniversary
+-- (2.5.x = 205xx), Mists of Pandaria Classic (5.5.x = 505xx) and Retail (Midnight 12.x = 12xxxx): the companion skips
+-- their folders and the bot refuses their uploads. Any other client is "unknown": nothing edition-specific runs.
+-- Old saved data may still carry other edition names.
 function util.gameEdition()
-  return util.clientInterface() == 16001 and "forever" or "unknown"
+  local api = util.clientInterface()
+  if isForeverInterface(api) then return "forever" end
+  if type(api) == "number" and api >= 11500 and api < 11600 then return "classic-era" end
+  if type(api) == "number" and api >= 20500 and api < 20600 then return "classic-tbc" end
+  if type(api) == "number" and api >= 50500 and api < 50600 then return "classic-mists" end
+  if type(api) == "number" and api >= 120000 and api < 130000 then return "retail" end
+  return "unknown"
 end
 
 -- Blizzard characters are identified by name AND realm; Forever characters by "First Last"

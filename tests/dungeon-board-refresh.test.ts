@@ -86,7 +86,7 @@ describe("dungeon leaderboard panel", () => {
       expect(await updateDungeonLeaderboard(f.guild, true)).toBe(true);
       const payload = (edit.mock.calls[0] as unknown as [{ embeds: EmbedBuilder[]; files: unknown[] }])[0];
       expect(payload.embeds).toHaveLength(1);
-      expect(payload.embeds[0]!.toJSON().image?.url).toBe("attachment://dungeon-season.png");
+      expect(payload.embeds[0]!.toJSON().image).toBeUndefined(); // the card is attached on its own, full width
       expect(payload.files).toHaveLength(1);
     } finally { boardState.rows = []; }
   });

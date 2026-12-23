@@ -16,7 +16,7 @@ const G = {
   renownLeft: { en: "{n} renown to go", fr: "Encore {n} de renommée" },
   startHere: { en: "Start here", fr: "Commence ici" },
   startHereTitle: { en: "Your first fight", fr: "Ton premier combat" },
-  startHereSub: { en: "A warrior, a forest road and its first monsters. About two minutes.", fr: "Un guerrier, une route en forêt et ses premiers monstres. Environ deux minutes." },
+  startHereSub: { en: "A warrior, a forest road and its first monsters. About a minute.", fr: "Un guerrier, une route en forêt et ses premiers monstres. Environ une minute." },
   coopNew: { en: "Best after a few campaign stages", fr: "Mieux après quelques étapes de campagne" },
   campaignSub: { en: "Levels 1 to 60: eight zones, dungeons, gear and talents", fr: "Niveaux 1 à 60 : huit zones, donjons, équipement et talents" },
   coop: { en: "Co-op dungeons", fr: "Donjons en coop" },
@@ -75,6 +75,7 @@ const G = {
   worldEmpty: { en: "No one has finished today's crypt yet. Be the first.", fr: "Personne n'a encore fini la crypte du jour. Sois le premier." },
   worldOff: { en: "The world board could not be reached. Pull down to try again.", fr: "Impossible de joindre le classement mondial. Tire vers le bas pour réessayer." },
   worldNote: { en: "Scored daily runs of guilds that show their runs in public. Hidden profiles are left out.", fr: "Parties du jour comptées des guildes qui montrent leurs parties en public. Les profils cachés n'y sont pas." },
+  whatsNewClose: { en: "Got it", fr: "Compris" },
   newCryptIn: { en: "New crypt in {time}", fr: "Nouvelle crypte dans {time}" }
 } as const;
 

@@ -109,7 +109,7 @@ describe("keyed dungeons: the run", () => {
     const h = sixty();
     const id = keyDungeons()[0]!.id;
     const plain = stageRun("warrior", h, id, 42, true);
-    const keyed = stageRun("warrior", h, id, 42, false, undefined, { level: 10, twists: ["hulking", "frenzy"] });
+    const keyed = stageRun("warrior", h, id, 42, false, undefined, { key: { level: 10, twists: ["hulking", "frenzy"] } });
     expect(keyed.mods?.twist).toBe("hulking");
     expect(keyed.mods!.foeHp).toBeGreaterThan(plain.mods!.foeHp);
     expect(keyed.mods!.bossHp).toBeGreaterThan(plain.mods!.bossHp);

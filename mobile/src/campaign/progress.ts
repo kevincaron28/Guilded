@@ -8,6 +8,7 @@ import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
+import { FIRST_FIGHT, quickStage } from "./firstFight";
 import { keyGoldMult, keyLootShift, keyMods, parseKeys, type KeySave } from "./keys";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
@@ -273,18 +274,26 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
 /** A keyed run (keys.ts): the key's level and the week's twists (the first one shown, the second from key 7). */
 export interface KeyRun { level: number; twists: TwistId[] }
 
-/** A run of a stage for a hero. A keyed run is always Heroic, with the week's twists in place of the seed's. */
-export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, key?: KeyRun): RunState {
+/** How a run differs from the stage's own: a new player's very first fight (firstFight.ts: the named foe sooner and with
+ * less Health), or a keyed run (always Heroic, with the week's twists in place of the seed's). */
+export interface StageRunOpts { quick?: boolean; key?: KeyRun }
+
+/** A run of a stage for a hero. */
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
   ensureCampaignContent();
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
+  const key = opts.key;
   if (key) heroic = true;
   const twist = key ? key.twists[0] : stageTwist(stage, seed), shrines = stageShrines(stage, seed);
   const second = key?.twists[1];
-  let base = stageMods(hero, h, stage, heroic, twist);
+  // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
+  const paced = opts.quick && !heroic ? quickStage(stage) : stage;
+  const mods0 = stageMods(hero, h, stage, heroic, twist);
+  let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
   if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
-  let waves = stageWaves(zone, stage, seed, heroic, twist);
+  let waves = stageWaves(zone, paced, seed, heroic, twist);
   if (second) waves = twistWaves(waves, second);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {

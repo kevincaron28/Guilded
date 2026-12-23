@@ -61,7 +61,7 @@ for (const def of HEROES) {
     const h = heroSave(save, hero);
     const stage = dungeons[i % dungeons.length]!;
     const level = keys.level;
-    const run = play(stageRun(hero, h, stage.id, seed++, true, undefined, { level, twists: keyTwists(week, level) }), heroPower(hero, h).secondWind);
+    const run = play(stageRun(hero, h, stage.id, seed++, true, undefined, { key: { level, twists: keyTwists(week, level) } }), heroPower(hero, h).secondWind);
     const result = judge(run, stage);
     reward(save, hero, stage.id, run, result, true, level);
     keys = settleKey(keys, stage.id, level, result.won, result.timeLeft, stage.length * STEPS_PER_SECOND, week).keys;

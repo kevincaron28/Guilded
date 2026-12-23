@@ -31,6 +31,7 @@ import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCrypt
 import { DEFAULT_REMINDER_HOUR, REMINDER_HOURS, type ReminderHour } from "./cryptReminders";
 import { readCryptDays } from "../play/save";
 import { counterOn, countOpen, flushCounts, setCounterOn } from "./playCounter";
+import { readWhatsNew, seeWhatsNew, whatsNewLines, type WhatsNewEntry } from "./whatsNew";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
@@ -87,11 +88,16 @@ export function GameApp({ origin }: { origin: string }) {
       const { account: a, paid } = payStreak(before, days, dayKey(new Date()), previousDay);
       if (paid.length) await writeAccount(a);
       void syncPlayGames(s, a);
+      // 1.1: the "What's new" card, read once a launch (a fresh install never sees it: whatsNew.ts)
+      if (!whatsNewRead.current) { whatsNewRead.current = true; void readWhatsNew(Object.keys(s.heroes).length > 0 || a.renown > 0 || days.length > 0).then(setWhatsNew).catch(() => {}); }
       if (live) { setSave(s); setAccount(a); if (paid.length) setStreakGift({ days: paid[paid.length - 1]!.days, embers: paid.reduce((n, p) => n + p.embers, 0) }); }
     }).catch(() => {});
     return () => { live = false; };
   }, [page]);
   const [streakGift, setStreakGift] = useState<{ days: number; embers: number } | null>(null);
+  const [whatsNew, setWhatsNew] = useState<WhatsNewEntry | null>(null);
+  const whatsNewRead = useRef(false);
+  const dropWhatsNew = () => { setWhatsNew(null); void seeWhatsNew(); };
   // 1.1: the 7-day return calendar, claimed on the hub
   const claimToday = async () => {
     const { account: a, embers } = claimCalendar(await readAccount(), localDay(new Date()));
@@ -184,7 +190,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home onClaim={() => void claimToday()} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onClaim={() => void claimToday()} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -206,7 +212,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ whatsNew, dropWhatsNew, onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -220,6 +226,7 @@ function Home({ onClaim, gift, dropGift, lang, world, reload, go, friendsSub, sa
     {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
       <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
     </Pressable> : null}
+    {whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} /> : null}
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
@@ -289,6 +296,16 @@ function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang:
             sub={`${r.guild} · ${clock(r.seconds)}`} tag={i === meAt && standing && "band" in standing && standing.band ? bandText(lang, standing.band) : null} />)}
     </Card>
   </Screen>;
+}
+
+/** Shown once after an update (whatsNew.ts): the version's highlights and one button to close it for good. */
+function WhatsNewCard({ lang, entry, onClose }: { lang: "en" | "fr"; entry: WhatsNewEntry; onClose: () => void }) {
+  const { title, lines } = whatsNewLines(entry, lang);
+  return <Card style={styles.whatsNew}>
+    <Text style={styles.askTitle}>✨ {title}</Text>
+    {lines.map((line) => <Text key={line} style={styles.whatsNewLine}>• {line}</Text>)}
+    <Pressable onPress={onClose} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "whatsNewClose")}</Text></Pressable>
+  </Card>;
 }
 
 /** The 7-day return calendar on the hub: seven gems, today's lit, one tap to claim. */
@@ -444,5 +461,7 @@ const styles = StyleSheet.create({
   calNow: { borderColor: colors.gold, backgroundColor: "rgba(255,207,138,0.15)" },
   calNum: { color: colors.muted, fontSize: 11, fontWeight: "700" },
   calEmbers: { color: "#ffcf8a", fontWeight: "800" },
+  whatsNew: { marginBottom: 10, borderColor: colors.gold, borderWidth: 1 },
+  whatsNewLine: { color: colors.text, fontSize: 13, marginTop: 4, lineHeight: 18 },
   askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

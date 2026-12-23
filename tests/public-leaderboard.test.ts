@@ -204,18 +204,16 @@ describe("leaderboard and personal pages", () => {
   });
 
   describe("sitemaps", () => {
-    it("lists only guild pages, never a guild that turned indexing off; player and run pages are no longer listed", async () => {
-      const hiddenRun = leaderRun("hid", 1700, [{ ...player("Ghost", "Rogue", "DPS"), hidden: true }]);
-      const { request } = setup([hiddenRun], true);
+    it("lists no generated page: player, run and guild board files answer 404 (AdSense low value content, 22 Dec 2026)", async () => {
+      const { request } = setup([], true);
       const index = await request("GET", "/leaderboards/sitemap.xml");
       expect(index.status).toBe(200);
       expect(index.headers["content-type"]).toContain("xml");
-      expect(index.body).toContain(`${SITE}/forever/leaderboards/sitemap-guilds-1.xml`);
-      for (const kind of ["players", "runs"]) expect(index.body).not.toContain(`sitemap-${kind}-`);
-      const guilds = (await request("GET", "/leaderboards/sitemap-guilds-1.xml")).body;
-      expect(guilds).toContain("/leaderboards/guild/quebec-gold<");
-      expect(guilds).not.toContain("private-guild");
-      for (const kind of ["players", "runs"]) expect((await request("GET", `/leaderboards/sitemap-${kind}-1.xml`)).status).toBe(404);
+      expect(index.body).toContain("<sitemapindex");
+      for (const kind of ["players", "guilds", "runs"]) {
+        expect(index.body).not.toContain(`sitemap-${kind}-`);
+        expect((await request("GET", `/leaderboards/sitemap-${kind}-1.xml`)).status).toBe(404);
+      }
     });
     it("marks single player and run pages noindex (AdSense low value content, 5 Dec 2026)", async () => {
       const { request } = setup([], true);
@@ -223,6 +221,16 @@ describe("leaderboard and personal pages", () => {
       expect(character.body).toContain('<meta name="robots" content="noindex">');
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toContain('<meta name="robots" content="noindex">');
+    });
+    it("marks guild boards and filtered boards noindex, and keeps the plain boards indexable (22 Dec 2026)", async () => {
+      const { request } = setup([], true);
+      const noindex = '<meta name="robots" content="noindex">';
+      expect((await request("GET", "/leaderboards/guild/quebec-gold/")).body).toContain(noindex);
+      expect((await request("GET", "/leaderboards/?season=all&bracket=15-29")).body).toContain(noindex);
+      const plain = (await request("GET", "/leaderboards/")).body;
+      expect(plain).not.toContain(noindex);
+      expect(plain).toContain('rel="canonical"');
+      expect((await request("GET", "/leaderboards/?lang=fr")).body).not.toContain(noindex);
     });
   });
 
@@ -240,7 +248,8 @@ describe("leaderboard and personal pages", () => {
     });
     it("keeps a ?ref= source tag out of the canonical address", async () => {
       const { request } = setup();
-      const page = (await request("GET", "/leaderboards/guild/quebec-gold/?ref=curseforge")).body;
+      // Guild boards are noindex since 22 Dec 2026 (index-policy.ts), so the tag is checked on the guild list.
+      const page = (await request("GET", "/leaderboards/guilds/?ref=curseforge")).body;
       const canonical = /<link rel="canonical" href="([^"]+)"/.exec(page)?.[1];
       expect(canonical).toBeTruthy();
       expect(canonical).not.toContain("ref=");
@@ -262,7 +271,7 @@ describe("leaderboard and personal pages", () => {
       expect(fr.body).toContain("score de donjon WoW Forever | Guilded</title>");
       expect(fr.body).toContain("https://worldofwarcraft.blizzard.com/fr-fr/forever/us/armory/guild/quebec-gold");
     });
-    it("titles a run page and a guild page, and keeps a guild that turned indexing off out of search", async () => {
+    it("titles a run page and a guild page, and keeps both out of search (guild boards noindex since 22 Dec 2026)", async () => {
       const { request } = setup([], true);
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toMatch(/<title>Ragefire Chasm: 25:00 clear, score \d+, WoW Forever dungeon run \| Guilded<\/title>/);
@@ -270,7 +279,7 @@ describe("leaderboard and personal pages", () => {
       const guild = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(guild.body).toContain("WoW Forever guild dungeon score and ranking | Guilded</title>");
       expect(guild.body).toContain("/armory/guild/quebec-gold");
-      expect(guild.body).not.toContain('content="noindex"');
+      expect(guild.body).toContain('content="noindex"');
       expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain('content="noindex"');
     });
   });

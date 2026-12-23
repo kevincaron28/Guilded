@@ -2500,17 +2500,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     });
   }
 
-  // Sitemap of the public guild pages (robots.txt names /leaderboards/sitemap.xml). Single player and run pages are no longer
-  // listed and carry noindex (AdSense "low value content", 5 Dec 2026): thousands of generated one-table pages drowned the
-  // guides and articles. They stay public and linked; old sitemap-players/-runs files answer 404. A guild needs indexable === true.
+  // Sitemap of the leaderboards (robots.txt names /leaderboards/sitemap.xml). Single player and run pages left it on
+  // 5 Dec 2026 and guild boards on 22 Dec 2026 (AdSense "low value content", twice): thousands of generated one-table pages
+  // drowned the guides and articles, so all three carry noindex (index-policy.ts). They stay public and linked; the index
+  // stays (empty) for crawlers that remember it, and every sitemap-players/-guilds/-runs file answers 404.
   async function sitemap(ctx: WebContext, file: string): Promise<WebResponse> {
     const absolute = (path: string) => siteUrl(editionHref(path, currentEdition()));
-    await ensureIndex(ctx);
-    const guilds: SitemapEntry[] = (await cached("guilds", () => deps.store.guilds())).filter((guild) => guild.indexable === true).flatMap((guild) => {
-      const path = guildPath(ctx, guild);
-      return path ? [{ path }] : [];
-    }).sort((a, b) => a.path.localeCompare(b.path));
-    const lists: Record<SitemapKind, SitemapEntry[]> = { players: [], guilds, runs: [] };
+    const lists: Record<SitemapKind, SitemapEntry[]> = { players: [], guilds: [], runs: [] };
     const send = (status: number, body: string): WebResponse => ({ status, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": status === 200 ? "public, max-age=3600" : "no-store", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body });
     if (file === "index") return send(200, sitemapIndex(sitemapFiles({ players: lists.players.length, guilds: lists.guilds.length, runs: lists.runs.length }), absolute));
     const part = parseSitemapPath(file);

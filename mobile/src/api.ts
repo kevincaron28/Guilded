@@ -866,6 +866,13 @@ export class GuildedClient {
   }
 
   /** The guildmate map: signed-in members of this guild only (Track M). */
+  /** "I'm coming" on a guildmate's call for help (page review 10): one push to the caller. 404/405 from an older server reads as not offered. */
+  async helpComing(guildDiscordId: string, id: string): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/map/coming", { method: "POST", body: { guildDiscordId, id } });
+    if (status === 405) throw new ApiError("This Guilded server does not offer this yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "That did not reach them."), status);
+  }
+
   async guildMap(guildDiscordId: string): Promise<GuildMap> {
     const { status, body } = await this.call(`/api/v1/companion/guild-map?guild=${encodeURIComponent(guildDiscordId)}`);
     if (status === 404) throw new ApiError("This Guilded address does not publish the guild map yet.", 404);

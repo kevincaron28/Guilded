@@ -9,11 +9,12 @@ import { routes as raidPrep } from "./raid-prep.js";
 import { routes as announcements } from "./announcements.js";
 import { routes as raidStatus } from "./raid-status.js";
 import { routes as craftOrders } from "./craft-orders.js";
+import { routes as helpComing } from "./help-coming.js";
 
 export type { MobileRoute, MobileRouteContext } from "./types.js";
 
 /** Every phone app 1.0 route, by feature. */
-export const MOBILE_V1_ROUTES: readonly MobileRoute[] = [...groupFinder, ...raidRecord, ...quickAnswers, ...absences, ...polls, ...applications, ...raidPrep, ...announcements, ...raidStatus, ...craftOrders];
+export const MOBILE_V1_ROUTES: readonly MobileRoute[] = [...groupFinder, ...raidRecord, ...quickAnswers, ...absences, ...polls, ...applications, ...raidPrep, ...announcements, ...raidStatus, ...craftOrders, ...helpComing];
 
 export function findMobileRoute(method: string | undefined, pathname: string): MobileRoute | null {
   return MOBILE_V1_ROUTES.find((route) => route.method === method && route.path === pathname) ?? null;

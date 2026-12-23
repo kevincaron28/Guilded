@@ -74,7 +74,9 @@ export type NoticeAlert =
   // Phone page review 5 (mobile-notices.ts queueCraftUpdates): my craft request was claimed by a crafter, or is done.
   | { kind: "craft"; event: "claimed" | "done"; requestId: string; item: string; quantity: number; crafter: string | null }
   // Phone page review 9 (mobile-notices.ts queueWishlistDrops): an item on my wishlist was given to a guildmate in a raid.
-  | { kind: "drop"; awardId: string; item: string; winner: string | null; boss: string | null };
+  | { kind: "drop"; awardId: string; item: string; winner: string | null; boss: string | null }
+  // Phone page review 10 (mobile-v1/help-coming.ts): a guildmate answered my call for help with "I'm coming".
+  | { kind: "coming"; helpCallId: string; helper: string; zone: string };
 const EARLY_REMINDERS_MS = [86_400_000, 7_200_000];
 /** The early reminder that becomes the "you have not answered" push for a member with no answer on a bot raid. */
 export const NUDGE_LEAD_MS = 86_400_000;
@@ -266,7 +268,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     try {
       const device = await database.mobileDevice.findUnique({ where: { id: delivery.deviceId }, include: { credential: { include: { member: { include: { guild: true } } } } } });
       const notice = delivery.payload as unknown as NoticeAlert | Alert;
-      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news" || notice.kind === "group" || notice.kind === "craft" || notice.kind === "drop") {
+      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news" || notice.kind === "group" || notice.kind === "craft" || notice.kind === "drop" || notice.kind === "coming") {
         if (!device) { await drop(database, delivery.id); continue; }
         const outcome = await deliverNotice(database, client, device, delivery, notice, now, send);
         if (outcome === "drop") await drop(database, delivery.id);
@@ -337,6 +339,8 @@ export function noticeText(notice: NoticeAlert, fr: boolean): { title: string; b
   if (notice.kind === "news") return { title: notice.title, body: fr ? "Nouvelle annonce de la guilde. Touche pour la lire." : "New guild announcement. Tap to read it." };
   if (notice.kind === "craft") return craftPushText(notice, fr);
   if (notice.kind === "drop") return dropPushText(notice, fr);
+  if (notice.kind === "coming") return { title: fr ? "Du renfort arrive" : "Help is on the way",
+    body: fr ? `${cleanCharacterName(notice.helper)} arrive pour t'aider à ${notice.zone}.` : `${cleanCharacterName(notice.helper)} is coming to help you in ${notice.zone}.` };
   return {
     title: notice.state.title,
     body: fr ? "Une place s'est libérée : tu es dans le raid." : "A spot opened up: you are in the raid."
@@ -425,7 +429,7 @@ export function snowflakeTime(id: string): number | null {
 async function deliverNotice(database: PrismaClient, client: Client, device: DeviceRow, delivery: DeliveryRow, notice: NoticeAlert, now: Date, send: typeof fetch): Promise<"sent" | "drop"> {
   if (!device.enabled || !device.expoPushToken || device.generation !== delivery.generation || device.credential.revokedAt || device.credential.member.status !== "ACTIVE") return "drop";
   if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : notice.kind === "nudge" ? device.raidNudges === false
-    : notice.kind === "group" ? device[GROUP_SWITCH[notice.event]] === false : notice.kind === "craft" ? device.craftUpdates === false : notice.kind === "drop" ? device.wishlistDrops === false : false) return "drop";
+    : notice.kind === "group" ? device[GROUP_SWITCH[notice.event]] === false : notice.kind === "craft" ? device.craftUpdates === false : notice.kind === "drop" ? device.wishlistDrops === false : notice.kind === "coming" ? !device.helpCalls : false) return "drop";
   const owner = device.credential.member;
   const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
   if (!member) return "drop";
@@ -441,6 +445,10 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
     // Still mine and still in that state (a claim given back or a cancel drops it).
     const row = await database.craftRequest.findFirst({ where: { id: notice.requestId, guildId: owner.guildId, requesterId: owner.id }, select: { status: true } });
     if (!row || (notice.event === "claimed" ? row.status !== "CLAIMED" && row.status !== "DONE" : row.status !== "DONE")) return "drop";
+  } else if (notice.kind === "coming") {
+    // Still my call and not cleared (an "all clear" before the push goes drops it).
+    const call = await database.guildHelpCall.findFirst({ where: { id: notice.helpCallId, guildId: owner.guildId, memberId: owner.id }, select: { clearedAt: true, calledAt: true } });
+    if (!call || call.clearedAt || now.getTime() - call.calledAt.getTime() > HELP_PUSH_FRESH_MS) return "drop";
   } else if (notice.kind === "drop") {
     // The award still stands (an undone award drops it).
     const row = await database.lootAward.findFirst({ where: { id: notice.awardId, guildId: owner.guildId }, select: { id: true } });
@@ -462,9 +470,10 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
     : notice.kind === "group" ? { type: "group", guildDiscordId: owner.guild.discordId, groupId: notice.groupId, event: notice.event }
     : notice.kind === "craft" ? { type: "craft", guildDiscordId: owner.guild.discordId, requestId: notice.requestId, event: notice.event }
     : notice.kind === "drop" ? { type: "drop", guildDiscordId: owner.guild.discordId }
+    : notice.kind === "coming" ? { type: "help", guildDiscordId: owner.guild.discordId }
     : { type: "raid", guildDiscordId: owner.guild.discordId, raidId: notice.raidId, kind: notice.kind };
-  const ttl = notice.kind === "help" ? 900 : notice.kind === "news" || notice.kind === "craft" ? 86_400 : notice.kind === "drop" ? 21_600 : notice.kind === "group" ? Math.max(1, Math.min(3_600, Math.floor((Date.parse(notice.at) - now.getTime()) / 1000))) : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
-  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
+  const ttl = notice.kind === "help" || notice.kind === "coming" ? 900 : notice.kind === "news" || notice.kind === "craft" ? 86_400 : notice.kind === "drop" ? 21_600 : notice.kind === "group" ? Math.max(1, Math.min(3_600, Math.floor((Date.parse(notice.at) - now.getTime()) / 1000))) : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
+  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: (notice.kind === "help" || notice.kind === "coming") && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
   if (!response.ok) throw new Error("push unavailable");
   const result = await response.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
   if (result.data?.details?.error === "DeviceNotRegistered") { await retireToken(database, device.id, device.generation, hashCompanionSecret(device.expoPushToken)); return "drop"; }

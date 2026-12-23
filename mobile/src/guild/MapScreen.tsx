@@ -59,6 +59,9 @@ const words = {
   noName: { en: "no name seen", fr: "aucun nom vu" },
   diedTo: { en: "Died to", fr: "Tué par" },
   enemies: { en: "Enemy list", fr: "Liste d'ennemis" },
+  // Page review 10: "I'm coming" on a call for help.
+  coming: { en: "I'm coming", fr: "J'arrive" }, comingSent: { en: "They know you're coming", fr: "Prévenu que tu arrives" },
+  comingFailed: { en: "That did not reach them.", fr: "Ça ne les a pas joints." },
   // Page review 10 (22 Dec 2026).
   short: { en: "Last seen positions, members of this guild only.", fr: "Dernières positions, membres de cette guilde seulement." },
   sharingOn: { en: "You share your position", fr: "Tu partages ta position" }, sharingOff: { en: "You don't share your position", fr: "Tu ne partages pas ta position" },
@@ -79,6 +82,20 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [width, setWidth] = useState(0);
+  // Calls answered with "I'm coming" on this visit (the server keeps it to one push per call anyway).
+  const [coming, setComing] = useState<Set<string>>(new Set());
+  const comingBusy = useRef(false);
+  const sayComing = async (pin: HelpPin) => {
+    if (!pin.id || comingBusy.current || coming.has(pin.id)) return;
+    comingBusy.current = true; setError(null);
+    try {
+      if (session) await new GuildedClient(session.apiOrigin, session.companionCredential).helpComing(session.guildDiscordId, pin.id);
+      setComing((now) => new Set(now).add(pin.id!));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) await clearSession();
+      setError(errorText(e, lang, w("comingFailed", lang)));
+    } finally { comingBusy.current = false; }
+  };
   // Page review 10: the long privacy text behind ⓘ, and two map filters.
   const [about, setAbout] = useState(false);
   const [fresh, setFresh] = useState(false);
@@ -139,7 +156,10 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
       {...(pin.continentId !== null && pin.cx !== null ? { onPress: () => { setContinent(pin.continentId); setPicked(pinKey(pin)); } } : {})}
       name={`${pin.name}${pin.mine ? ` (${w("you", lang)})` : ""} · ${[pin.zone, pin.subzone].filter(Boolean).join(", ")}`}
       sub={pin.attackers.length ? `${w("attackers", lang)}: ${attackersLine(pin)}` : null}
-      trailing={<Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
+      trailing={pin.active && !pin.mine && pin.id ? <Pressable onPress={() => void sayComing(pin)} disabled={coming.has(pin.id)} accessibilityRole="button" accessibilityLabel={`${w("coming", lang)}, ${pin.name}`}
+        style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: coming.has(pin.id) ? colors.line : colors.gold }}>
+        <Text style={coming.has(pin.id) ? styles.muted : styles.badge}>{coming.has(pin.id) ? `✓ ${w("comingSent", lang)}` : `🏃 ${w("coming", lang)}`}</Text>
+      </Pressable> : <Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
       : <EmptyState message={w("noCalls", lang)} />}
   </Card>;
   const callNow = map.calls.some((pin) => pin.active);

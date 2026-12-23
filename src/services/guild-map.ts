@@ -165,6 +165,8 @@ export interface MapHelpPin {
   character: string; name: string; mine: boolean; zone: string; subzone: string | null; continentId: number | null; cx: number | null; cy: number | null;
   mapId: number | null; x: number | null; y: number | null; attackers: { name: string; class: string | null; level: number | null }[];
   calledAt: string; active: boolean; cleared: boolean;
+  /** Page review 10 (optional on the wire): the call's id, so a guildmate can answer "I'm coming" from the phone. */
+  id?: string;
 }
 /** Gank log line (ROADMAP E1): additive for the phone app; names only. kind (10.1, E5): "death" is a guildmate's death and attackers = [killer]. */
 export interface MapGankLine { kind?: "call" | "death"; character: string; zone: string; attackers: string[]; calledAt: string; cleared: boolean; listed: string[] }
@@ -228,7 +230,7 @@ const round = (value: number) => Math.round(value * 10_000) / 10_000;
 export function buildGuildMapView(input: {
   enabled: boolean; sharing: boolean; viewerMemberId: string; now: Date;
   sightings: SightingRow[]; characters: Map<string, CharacterInfo>;
-  calls: { memberId: string; character: string; zone: string; subzone: string | null; mapId: number | null; x: number | null; y: number | null; continentId: number | null; cx: number | null; cy: number | null; attackers: unknown; calledAt: Date; clearedAt: Date | null }[];
+  calls: { id?: string; memberId: string; character: string; zone: string; subzone: string | null; mapId: number | null; x: number | null; y: number | null; continentId: number | null; cx: number | null; cy: number | null; attackers: unknown; calledAt: Date; clearedAt: Date | null }[];
 }): GuildMapView {
   const info = (character: string) => input.characters.get(nameKey(character));
   const shown = (character: string) => info(character)?.displayName || character;
@@ -247,7 +249,8 @@ export function buildGuildMapView(input: {
       character: call.character, name: shown(call.character), mine: call.memberId === input.viewerMemberId, zone: call.zone, subzone: call.subzone,
       continentId: call.continentId, cx: call.cx, cy: call.cy, mapId: call.mapId, x: call.x, y: call.y, attackers,
       calledAt: call.calledAt.toISOString(), cleared: call.clearedAt !== null,
-      active: call.clearedAt === null && input.now.getTime() - call.calledAt.getTime() <= CALL_ACTIVE_MINUTES * 60_000
+      active: call.clearedAt === null && input.now.getTime() - call.calledAt.getTime() <= CALL_ACTIVE_MINUTES * 60_000,
+      ...(call.id ? { id: call.id } : {})
     };
   }).sort((a, b) => b.calledAt.localeCompare(a.calledAt));
   return { enabled: input.enabled, sharing: input.sharing, days: SIGHTING_DAYS, mates, continents: heatByContinent(input.sightings), calls };
@@ -290,7 +293,7 @@ export async function guildMapFor(db: ViewDb, guildId: string, viewerMemberId: s
     }),
     db.guildHelpCall.findMany({
       where: { guildId, calledAt: { gte: new Date(now.getTime() - CALL_PIN_HOURS * 3_600_000) }, member: { status: "ACTIVE" } },
-      select: { memberId: true, character: true, zone: true, subzone: true, mapId: true, x: true, y: true, continentId: true, cx: true, cy: true, attackers: true, calledAt: true, clearedAt: true },
+      select: { id: true, memberId: true, character: true, zone: true, subzone: true, mapId: true, x: true, y: true, continentId: true, cx: true, cy: true, attackers: true, calledAt: true, clearedAt: true },
       orderBy: { calledAt: "desc" }, take: 50
     }),
     db.character.findMany({ where: { guildId, member: { status: "ACTIVE" } }, select: { name: true, displayName: true, className: true, level: true } })

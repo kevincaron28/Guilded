@@ -1,10 +1,12 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
-import type { AddonGroupAnswer } from "../integrations/addon.js";
+import type { AddonGroupAnswer, AddonGroupPost } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { characterName } from "./character-display.js";
 import { GROUP_CAPS, GROUP_KINDS, asGroupKind, createDungeonGroupService, shouldExpireOpenGroup } from "./dungeon-group.js";
 import { finderFit } from "./finder-fit.js";
 import { FIT_REFUSAL, hardcoreNames } from "./mobile-groups.js";
+import { OTHER_DUNGEON, findFinderDungeon } from "./group-form.js";
+import { markGuildChanged } from "./standings-feed.js";
 
 // The group finder in game (owner, 23 December 2026: "I want this group finder in discord linked with the application groupfinder and
 // addon"). The bot stays the one list: every group is a DungeonGroup row that Discord and the phone already show.
@@ -138,4 +140,162 @@ export async function applyGroupAnswers(db: ApplyDb, guildId: string, jobs: read
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Posting a new group from the addon (23 December 2026, roadmap: "Not built yet: posting a new group from the addon").
+//   * The Guild groups page's "Post a group" form saves db.groupPosts[requestId] = { dungeon, levels, when, roles, role, note, at, name };
+//     the companion uploads the ones the bot has not answered yet (groupPosts in the upload, optional: older addons send none).
+//   * The import turns each into ONE GROUP_POST Discord job keyed `group-post:<memberId>:<requestId>` (created, never upserted), so a
+//     request uploaded again and again makes one group. The job creates the group through the phone's createGroupFor (same channel,
+//     open-group limit, own-character and level rules), then posts it with the Discord form's postGroup.
+//   * The answer goes back in the member's own feed (groupPosts: requestId -> posted / refused / waiting), so the addon can stop showing
+//     "on its way" and say why when it was refused.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** A post request older than this when the bot first sees it is refused (a companion that was off for a day must not post stale groups). */
+export const GROUP_POST_MAX_AGE_MS = 6 * 3_600_000;
+/** Requests taken per member and upload (the addon itself keeps one waiting at a time). */
+export const GROUP_POSTS_PER_UPLOAD = 2;
+/** How long the answer stays in the member's feed. */
+export const GROUP_POST_RESULT_MS = 2 * 86_400_000;
+export const GROUP_POST_KIND = "GROUP_POST";
+export const groupPostKey = (memberId: string, requestId: string) => `group-post:${memberId}:${requestId}`;
+
+/** Refusal codes the addon translates (Locale.lua); `message` carries the bot's own words for anything else. */
+export type GroupPostCode = "no-channel" | "too-many" | "character" | "invalid" | "too-old" | "not-member" | "other";
+export interface GroupPostResult { status: "posted" | "refused"; groupId?: string; channelId?: string; lang?: string; title?: string; code?: GroupPostCode; message?: string; at: string }
+
+export interface GroupPostJob {
+  requestId: string; memberId: string; character: string; at: string;
+  dungeon: string; levels?: string; when?: string; roles?: RaidRole[]; role?: RaidRole; note?: string;
+  /** Filled in by the job once it has run (the request is never applied twice). */
+  result?: GroupPostResult;
+}
+
+/** Post requests from the upload -> one job each, for the uploader's own linked characters; the newest first, a few per member. */
+export function planGroupPosts(posts: readonly AddonGroupPost[], characters: readonly LinkedCharacter[], now = new Date()): GroupPostJob[] {
+  const perMember = new Map<string, number>();
+  const out: GroupPostJob[] = [];
+  const seen = new Set<string>();
+  for (const post of [...posts].sort((a, b) => b.at.getTime() - a.at.getTime())) {
+    const character = findCharacter(characters, post.character, post.realm);
+    if (!character || seen.has(`${character.memberId}:${post.id}`)) continue;
+    // Too old to post now, or from a clock far in the future: left out (the addon keeps showing it as waiting until it expires).
+    if (post.at.getTime() < now.getTime() - GROUP_POST_MAX_AGE_MS || post.at.getTime() > now.getTime() + 15 * 60_000) continue;
+    const count = perMember.get(character.memberId) ?? 0;
+    if (count >= GROUP_POSTS_PER_UPLOAD) continue;
+    perMember.set(character.memberId, count + 1);
+    seen.add(`${character.memberId}:${post.id}`);
+    out.push({
+      requestId: post.id, memberId: character.memberId, character: character.name, at: post.at.toISOString(), dungeon: post.dungeon,
+      ...(post.levels ? { levels: post.levels } : {}), ...(post.when ? { when: post.when } : {}),
+      ...(post.roles.length ? { roles: [...new Set(post.roles)] } : {}), ...(post.role ? { role: post.role } : {}), ...(post.note ? { note: post.note } : {})
+    });
+  }
+  return out;
+}
+
+type JobsDb = Pick<PrismaClient, "discordJob">;
+
+/** Inside the import transaction: one job per new request. A request already seen keeps its job (and its answer) untouched. */
+export async function enqueueGroupPosts(tx: JobsDb, guildId: string, jobs: readonly GroupPostJob[]): Promise<number> {
+  if (!jobs.length) return 0;
+  const { count } = await tx.discordJob.createMany({
+    data: jobs.map(job => ({ guildId, key: groupPostKey(job.memberId, job.requestId), kind: GROUP_POST_KIND, payload: JSON.parse(JSON.stringify(job)) })),
+    skipDuplicates: true
+  });
+  return count;
+}
+
+const ROLE_WORDS: Record<"en" | "fr", Record<RaidRole, string>> = { en: { TANK: "Tank", HEALER: "Healer", DPS: "DPS" }, fr: { TANK: "Tank", HEALER: "Heal", DPS: "DPS" } };
+
+/** The phone's create body for a request: the dungeon's English name, the time, "Need Tank, Healer" (as the Discord form writes it) and the note. */
+export function groupPostBody(job: GroupPostJob, guildDiscordId: string, lang: string): Record<string, unknown> | null {
+  const dungeon = findFinderDungeon(job.dungeon);
+  const note = (job.note ?? "").replace(/\s+/g, " ").trim();
+  // "Other": the note names the dungeon (as on Discord's form).
+  const what = dungeon ? dungeon.en : job.dungeon === OTHER_DUNGEON ? note : "";
+  if (what.length < 2) return null;
+  const roles = (["TANK", "HEALER", "DPS"] as const).filter(role => job.roles?.includes(role));
+  const words = ROLE_WORDS[lang === "fr" ? "fr" : "en"];
+  const wanted = roles.length && roles.length < 3 ? `${lang === "fr" ? "Cherche" : "Need"} ${roles.map(role => words[role]).join(", ")}` : "";
+  const rest = [wanted, dungeon ? note : ""].filter(Boolean).join(" · ").slice(0, 60);
+  return {
+    guildDiscordId, kind: "dungeon", dungeon: what.slice(0, 40), character: job.character, role: job.role ?? "DPS",
+    ...(job.when ? { when: job.when } : {}), ...(rest ? { note: rest } : {}),
+    // Left out: the levels are guessed from the dungeon in the title, as on Discord.
+    ...(job.levels ? { levels: job.levels } : {})
+  };
+}
+
+/** The refusal code for createGroupFor's words (the phone shows them as they are; the addon says them in the player's language). */
+export function groupPostCode(message: string): GroupPostCode {
+  if (/no group finder channel/i.test(message)) return "no-channel";
+  if (/already have open groups/i.test(message)) return "too-many";
+  if (/own characters/i.test(message)) return "character";
+  return "other";
+}
+
+type PostDb = Pick<PrismaClient, "member" | "guildSettings" | "discordJob" | "dungeonGroup">;
+export interface GroupPostDeps {
+  /** The phone's createGroupFor with its database and the group service bound (mobile-groups.ts). */
+  create: (discordUserId: string, body: Record<string, unknown>) => Promise<{ status: "ok"; groupId: string; channelId: string; lang: string; title: string } | { status: "invalid" } | { status: "gone" } | { status: "refused"; message: string }>;
+  /** Posts the group in Discord as the Discord form does (commands/dungeon-group.ts postGroup); throws to retry the job. */
+  post: (groupId: string, channelId: string, leaderDiscordId: string, lang: string) => Promise<void>;
+}
+
+/**
+ * Runs one GROUP_POST job: creates the group once (the answer is saved in the job before anything is posted), then posts it in
+ * Discord unless the post is already there. Throws only when the Discord post failed, so the job tries the post again later.
+ */
+export async function runGroupPost(db: PostDb, guildId: string, guildDiscordId: string, jobId: string, job: GroupPostJob, deps: GroupPostDeps, now = new Date()): Promise<GroupPostResult> {
+  let result = job.result;
+  const member = await db.member.findUnique({ where: { id: job.memberId }, select: { discordUserId: true, guildId: true } });
+  if (!result) {
+    const refused = (code: GroupPostCode, message: string): GroupPostResult => ({ status: "refused", code, message: message.slice(0, 200), at: now.toISOString() });
+    const lang = (await db.guildSettings.findUnique({ where: { guildId }, select: { language: true } }))?.language ?? "en";
+    const body = groupPostBody(job, guildDiscordId, lang);
+    if (!member || member.guildId !== guildId) result = refused("not-member", "You are not an active member of this server.");
+    else if (new Date(job.at).getTime() < now.getTime() - GROUP_POST_MAX_AGE_MS) result = refused("too-old", "This request is too old: post it again.");
+    else if (!body) result = refused("invalid", "Pick a dungeon, or name it in the note.");
+    else {
+      const outcome = await deps.create(member.discordUserId, body);
+      result = outcome.status === "ok" ? { status: "posted", groupId: outcome.groupId, channelId: outcome.channelId, lang: outcome.lang, title: outcome.title.slice(0, 80), at: now.toISOString() }
+        : outcome.status === "refused" ? refused(groupPostCode(outcome.message), outcome.message)
+        : outcome.status === "gone" ? refused("not-member", "You are not an active member of this server.")
+        : refused("invalid", "That group request is not valid.");
+    }
+    // Saved before the Discord post: a retry after a failed post never creates a second group.
+    await db.discordJob.update({ where: { id: jobId }, data: { payload: JSON.parse(JSON.stringify({ ...job, result })) } });
+    markGuildChanged(guildId);
+  }
+  if (result.status === "posted" && result.groupId && result.channelId && member) {
+    const group = await db.dungeonGroup.findUnique({ where: { id: result.groupId }, select: { status: true, signupMessageId: true } });
+    if (group && group.status !== "CLOSED" && !group.signupMessageId) await deps.post(result.groupId, result.channelId, member.discordUserId, result.lang ?? "en");
+  }
+  return result;
+}
+
+/** The member's post requests of the last two days and their answers, for the addon (requestId -> answer; "waiting" until the job ran). */
+export async function groupPostResults(db: JobsDb, guildId: string, memberId: string, now = new Date()): Promise<Record<string, { status: "posted" | "refused" | "waiting"; groupId?: string; title?: string; code?: string; message?: string }>> {
+  try {
+    const prefix = groupPostKey(memberId, "");
+    const rows = await db.discordJob.findMany({
+      where: { guildId, kind: GROUP_POST_KIND, key: { startsWith: prefix }, createdAt: { gte: new Date(now.getTime() - GROUP_POST_RESULT_MS) } },
+      orderBy: { createdAt: "desc" }, take: 10, select: { key: true, payload: true }
+    });
+    const out: Record<string, { status: "posted" | "refused" | "waiting"; groupId?: string; title?: string; code?: string; message?: string }> = {};
+    for (const row of rows) {
+      const requestId = row.key.slice(prefix.length);
+      const result = (row.payload as unknown as { result?: GroupPostResult } | null)?.result;
+      out[requestId] = !result ? { status: "waiting" } : result.status === "posted"
+        ? { status: "posted", ...(result.groupId ? { groupId: result.groupId } : {}), ...(result.title ? { title: result.title } : {}) }
+        : { status: "refused", ...(result.code ? { code: result.code } : {}), ...(result.message ? { message: result.message } : {}) };
+    }
+    return out;
+  } catch (error) {
+    console.warn("Group post answers for the addon unavailable:", error instanceof Error ? error.message : String(error));
+    return {};
+  }
 }

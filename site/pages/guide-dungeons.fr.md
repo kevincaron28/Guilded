@@ -15,6 +15,21 @@ donne un score de donjon et peut vous placer, avec votre groupe et votre guilde,
 2. **Entrez dans un donjon avec votre groupe.** L’enregistrement démarre seul et l’essai se termine au dernier boss.
 3. **Voyez le résultat en jeu** dans la fenêtre Donjons (`/gdg`) : temps, score et meilleur résultat de la saison.
 
+## Trouver un groupe
+
+La recherche de groupe de la guilde est la même liste sur Discord, dans l’application mobile et dans le jeu :
+
+- **Sur Discord**, un officier ou un membre publie un groupe avec `/dungeon group`. Chaque joueur apparaît comme sur une
+  inscription de raid : classe, personnage, niveau, niveau d’objet, et pour un donjon sa cote de temps, sa note de rôle et ses
+  essais de ce donjon cette saison. Une ligne sous les rôles donne le niveau moyen et le niveau d’objet moyen du groupe.
+- **Rejoignez avec un bouton** (Tank, Heal ou DPS). Si vous avez plusieurs personnages, vous choisissez lequel rejoint, et
+  vous pouvez le changer ensuite avec **Changer de perso**. Un personnage hors des niveaux, du type de royaume, de la faction
+  ou du royaume Hardcore du groupe est refusé, avec la raison.
+- **Sur le téléphone**, la page Groupes montre les mêmes groupes, les vôtres en premier, avec le niveau et le niveau d’objet de chaque joueur.
+- **Dans le jeu**, la page Groupes de la guilde (ou `/guilded groups`) montre les groupes ouverts, avec Tank, Heal et DPS pour
+  rejoindre, Quitter, et Inviter le groupe pour le chef. Un clic dans le jeu arrive sur Discord et sur le téléphone au prochain
+  envoi du compagnon.
+
 ## Apparaître dans les classements
 
 Un addon ne peut pas joindre Internet : un essai passe par un **compagnon**, l’application Windows gratuite.

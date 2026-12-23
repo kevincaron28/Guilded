@@ -1,3 +1,4 @@
+import { loadPrefs, usePrefs } from "./src/prefs";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View, type ImageSourcePropType } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -71,7 +72,10 @@ function GuildedApp() {
   const [newApk, setNewApk] = useState<ApkRelease | null>(null);
   const [chosen, setChosen] = useState<Tab | null>(null);
   // Opens on Guild when signed in (or in the sample), or while adding a second server (its sign-in sits there); on Stats otherwise.
-  const home: Tab = guild.signedIn || guild.others.length > 0 ? "guild" : "stats";
+  // Page review 30: Settings > Start on can pick the tab the app opens on; "auto" keeps the rule above.
+  const prefs = usePrefs();
+  useEffect(() => { void loadPrefs(); }, []);
+  const home: Tab = prefs.startTab !== "auto" ? prefs.startTab : guild.signedIn || guild.others.length > 0 ? "guild" : "stats";
   const tab: Tab = chosen ?? home;
   const { lang } = guild;
   const insets = useSafeAreaInsets();

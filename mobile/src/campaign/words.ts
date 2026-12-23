@@ -50,6 +50,8 @@ const C = {
   defeat: { en: "Defeat", fr: "Défaite" },
   gaveUp: { en: "Retreated", fr: "Retraite" },
   firstClear: { en: "First clear", fr: "Première victoire" },
+  nextGoal: { en: "Next goal", fr: "Prochain objectif" },
+  nextGoalUnlock: { en: "{n} renown to your next unlock: {name}", fr: "Encore {n} de renommée avant ton prochain déblocage : {name}" },
   xp: { en: "Experience", fr: "Expérience" },
   gold: { en: "Gold", fr: "Or" },
   loot: { en: "Loot", fr: "Butin" },

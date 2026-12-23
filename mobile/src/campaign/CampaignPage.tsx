@@ -31,7 +31,7 @@ import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
-import { BountyBoard, HallPage, RenownBar, UnlockRow } from "./HallPage";
+import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
 import { hw } from "./hallWords";
 import { c } from "./words";
@@ -39,6 +39,7 @@ import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
 import { stageTwist, twistDef, type TwistId } from "./twists";
 import { useCues } from "../play/sound";
+import { firstFightOf, nextGoalOf } from "./firstFight";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
@@ -97,7 +98,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     if (!found) return;
     const hs = heroSave(save, hero);
     const seed = chosenSeed ?? ((Math.floor(Math.random() * 0xffffffff) >>> 0) || 1);
-    const run = stageRun(hero, hs, stageId, seed, hard, account);
+    // 1.1: a new player's very first fight is shorter (firstFight.ts)
+    const run = stageRun(hero, hs, stageId, seed, hard, account, !hard && firstFightOf(save, stageId));
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
@@ -153,7 +155,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
-      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} onBonusGold={(copper) => { save.gold += copper; changed(); }}
+      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }}
         onRetry={() => { const id = finished.stageId, hard = finished.heroic; closeGame(); setTimeout(() => startStage(id, hard), 60); }}
         onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
         onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
@@ -393,7 +395,7 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
   return <Text style={style}>{prefix}{shown.toLocaleString()}</Text>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, renown }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
@@ -401,6 +403,8 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   onBonusGold?: (copper: number) => void;
   /** Co-op: shown above the buttons (the party members to add as friends). */
   extra?: ReactNode;
+  /** Solo campaign only: the account's renown after the run, for the "next goal" line after a first win in the first zone. */
+  renown?: number;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
@@ -412,6 +416,8 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
     const n = stages[i + 1];
     return n && stageOpen(h, n.id, finished.heroic) ? n.id : null;
   }, [finished, h, doneOnly]);
+  const goal = renown === undefined ? null : nextGoalOf(finished.stageId, result.won, r.firstClear, nextId, renown);
+  const goalStage = goal ? stageById(goal.stageId)?.stage : undefined;
   const title = result.won ? c(lang, "victory") : gaveUp ? c(lang, "gaveUp") : c(lang, "defeat");
   const tone = result.won ? "#ffd36a" : "#e0624f";
   // each reward lands with its own sound, in step with its animation below: the stars climb, the gold clinks, loot drops
@@ -461,6 +467,12 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
           : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
         {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
+      {goal && goalStage ? <Animated.View entering={FadeInUp.delay(1800)} style={[styles.rewardBox, styles.goalBox]}>
+        <Text style={styles.goalKicker}>{c(lang, "nextGoal").toUpperCase()}</Text>
+        <Text style={styles.goalName}>▶ {goalStage.name[lang]}</Text>
+        <Text style={styles.small}>{goalStage.story[lang]}</Text>
+        {goal.unlock ? <Text style={[styles.small, { marginTop: 4, color: "#c9a8ff" }]}>{c(lang, "nextGoalUnlock", { n: goal.renownLeft, name: unlockName(lang, goal.unlock) })}</Text> : null}
+      </Animated.View> : null}
       {extra}
       {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
         <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
@@ -474,6 +486,9 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
 }
 
 export const styles = StyleSheet.create({
+  goalBox: { borderColor: colors.gold, borderWidth: 1.5 },
+  goalKicker: { color: colors.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
+  goalName: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginTop: 2 },
   lootGlow: { borderWidth: 1, borderRadius: 8, padding: 6, marginVertical: 3, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
   lootTag: { fontSize: 10, fontWeight: "900", letterSpacing: 1.5, marginBottom: 2 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },

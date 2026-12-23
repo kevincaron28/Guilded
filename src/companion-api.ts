@@ -150,6 +150,7 @@ import { prismaWebStore } from "./services/web-store.js";
 import { prismaSupporterStore, supporterStatusFor } from "./services/supporters.js";
 import { KOFI_MAX_BODY, KOFI_PATH } from "./services/kofi-webhook.js";
 import { cleanLedger, ledgerByKey, saveLedger } from "./services/market-ledger.js";
+import { cleanSharedUpload, sharedResponse, shareGuildPrices } from "./services/goldcandle-guild-prices.js";
 import { createKofiWebhook } from "./services/kofi-webhook-live.js";
 import { createSupporterWeb } from "./services/supporter-web.js";
 import { supporterCodeTools } from "./services/supporter-codes-live.js";
@@ -928,9 +929,11 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeRaidLoot = request.method === "GET" && url.pathname === "/api/v1/me/raid-loot";
       // GoldCandle "My trading": the signed-in companion's Guilded Market ledger summary (services/market-ledger.ts).
       const isMeMarketLedger = request.method === "POST" && url.pathname === "/api/v1/me/market-ledger";
+      // GoldCandle prices shared between guildmates (GP8, services/goldcandle-guild-prices.ts).
+      const isMeGuildPrices = request.method === "POST" && url.pathname === "/api/v1/me/goldcandle-prices";
       // Phone app 1.0 (December 2026): one file per feature in src/mobile-v1/.
       const mobileV1Route = findMobileRoute(request.method, url.pathname);
-      const isMeApi = mobileV1Route !== null || isMeMarketLedger || isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
+      const isMeApi = mobileV1Route !== null || isMeMarketLedger || isMeGuildPrices || isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1370,6 +1373,17 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!summary) { json(response, 400, { error: "That ledger summary is not valid." }); return; }
           await saveLedger(prisma, discordUserId, summary);
           privateJson(response, { ok: true, items: summary.items.length });
+          return;
+        }
+        if (isMeGuildPrices) {
+          if (!allowCompanionRevocation(`goldcandle-prices:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
+          const upload = cleanSharedUpload(await readBody(request).catch(() => null), Math.floor(Date.now() / 1000));
+          if (!upload) { json(response, 400, { error: "Those prices are not valid." }); return; }
+          const answer = await shareGuildPrices(prisma, discordUserId, upload, (id) => hostedPilot.allows(id));
+          if (answer.status === "not-member") { json(response, 403, { error: "Guild prices are for members of a Guilded server.", reason: "not-member" }); return; }
+          const packed = sharedResponse({ ok: true, houses: answer.houses }, acceptsGzip(request.headers["accept-encoding"]));
+          response.writeHead(200, packed.headers);
+          response.end(packed.body);
           return;
         }
         if (isMeSupporter) { privateJson(response, await supporterStatusFor(prismaSupporterStore(prisma), discordUserId, new Date())); return; }

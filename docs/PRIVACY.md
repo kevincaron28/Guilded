@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 15 December / décembre 2026.
+Last updated / Dernière mise à jour : 23 December / décembre 2026.
 
 ## English
 
@@ -97,6 +97,11 @@ leaderboard page of a guild that has chosen to publish its leaderboards, next to
 your main character's class and level; a position can be approximate (the last one
 the game allowed). Records are kept about five weeks and are removed by "Delete my
 data". Guilds that do not publish show nothing.
+
+GoldCandle guild prices: when the companion is signed in with Discord and GoldCandle is installed, it sends
+your own recent GoldCandle auction scans (per item only the market value, the lowest listing, how many were
+listed and the scan time, for your auction house and faction) and receives your guild's. Nothing names you,
+your characters or your gold; each price is kept at most 14 days. `/gc market guild off` in game stops it.
 
 Optional Path of Exile 2 tracking reads recognized events from your selected
 Client.txt log and sends parsed map-visit records with your configured character
@@ -390,6 +395,12 @@ publier ses classements, avec la classe et le niveau de votre personnage princip
 une position peut être approximative (la dernière que le jeu a permise). Les
 enregistrements sont conservés environ cinq semaines et supprimés par « Delete my
 data ». Les guildes qui ne publient pas n'affichent rien.
+
+Prix de guilde GoldCandle : quand le companion est connecté avec Discord et que GoldCandle est installé, il
+envoie vos analyses récentes de l'hôtel des ventes faites par GoldCandle (par objet seulement la valeur du
+marché, la vente la moins chère, la quantité en vente et l'heure de l'analyse, pour votre hôtel des ventes et
+votre faction) et reçoit celles de votre guilde. Rien ne vous nomme, ni vos personnages ni votre or; chaque prix
+est conservé au plus 14 jours. `/gc market guild off` en jeu l'arrête.
 
 Le suivi Path of Exile 2 facultatif lit les événements reconnus de Client.txt et
 transmet les visites de cartes analysées, avec le personnage et la ligue configurés.

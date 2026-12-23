@@ -20,6 +20,8 @@
 -- Where it is applied: every Guilded chat line (Core.lua's message, so the Guilded chat tab too), the places that
 -- show these values in windows and tooltips (Modules/CompanionLink.lua, GuildBank.lua, EnemyList.lua, Tooltip.lua),
 -- and copy boxes: a copy box holding a hidden value shows no text, and Ctrl+A then Ctrl+C still copies all of it.
+-- Outside Guilded (SM7): GoldCandle reads the switch through GuildedAPI.IsStreamerMode("gold") and masks your gold and
+-- profit; the companion window reads it from the saved file and leaves out your Discord name and account details.
 local addonName, ns = ...
 ns = ns or {}
 

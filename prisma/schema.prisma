@@ -5197,6 +5197,24 @@ model MarketLedger {
   createdAt     DateTime  @default(now())
 }
 
+// GoldCandle prices shared between guildmates (GP8, 23 December 2026; services/goldcandle-guild-prices.ts): per Guilded
+// server and auction house (region and house number), the freshest scan price per item that its members' companions sent.
+// No member is named in it. At most 8,000 items, each dropped 14 days after its scan.
+model GuildMarketPrices {
+  id        String   @id @default(cuid())
+  guildId   String
+  region    String
+  house     Int
+  // { [itemId]: [market, lowest, listed, scannedAt] } (copper, unix seconds).
+  items     Json
+  count     Int      @default(0)
+  // Raised on every change: a write checks it, so two members' merges never overwrite each other.
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, region, house])
+}
+
 // Go-live announcements (7 December 2026, owner): one Discord server's streams channel. Keyed by the Discord server id,
 // not by in-game guild, because streams belong to the server's members whatever their guild.
 model StreamAnnounceConfig {

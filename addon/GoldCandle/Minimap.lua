@@ -16,14 +16,14 @@ end
 function ns.minimapTooltip(tooltip)
   tooltip:AddLine("|cffd4b038GoldCandle|r")
   local progress, total, goal = ns.goalProgress()
-  tooltip:AddDoubleLine(L("Gold on your characters"), ns.money(total), 0.8, 0.8, 0.8, 1, 1, 1)
-  if progress then tooltip:AddDoubleLine(L("Gold goal"), string.format("%d%% %s %s", math.floor(progress * 100), L("of"), ns.money(goal)), 0.8, 0.8, 0.8, 1, 1, 1) end
+  tooltip:AddDoubleLine(L("Gold on your characters"), ns.ownMoney(total), 0.8, 0.8, 0.8, 1, 1, 1)
+  if progress then tooltip:AddDoubleLine(L("Gold goal"), string.format("%d%% %s %s", math.floor(progress * 100), L("of"), ns.ownMoney(goal)), 0.8, 0.8, 0.8, 1, 1, 1) end
   local t = ns.flipTotals(ns.now() - 86400, nil)
   tooltip:AddDoubleLine(L("Profit, last 24 hours"), ns.signedMoney(t.profit), 0.8, 0.8, 0.8, 1, 1, 1)
   local a = ns.listingTotals()
   tooltip:AddDoubleLine(L("Auctions up"), string.format(L("%d (%d undercut)"), a.count, a.under), 0.8, 0.8, 0.8, 1, 1, 1)
   local m = ns.mailTotals()
-  tooltip:AddDoubleLine(L("In the mail"), string.format(L("%d mails, %s"), m.mails, ns.money(m.money)), 0.8, 0.8, 0.8, 1, 1, 1)
+  tooltip:AddDoubleLine(L("In the mail"), string.format(L("%d mails, %s"), m.mails, ns.ownMoney(m.money)), 0.8, 0.8, 0.8, 1, 1, 1)
   if m.expiring > 0 then tooltip:AddLine("|cffe05050" .. string.format(L("%d mails run out soon"), m.expiring) .. "|r") end
   tooltip:AddLine(L("Click: open. Right-click: mail. Drag: move."), 0.6, 0.6, 0.6, true)
 end

@@ -331,6 +331,28 @@ end
 -- Money ---------------------------------------------------------------------
 
 local GOLD, SILVER, COPPER = "|cffffd100", "|cffc7c7cf", "|cffeda55f"
+-- Streamer mode (SM7): GoldCandle follows the Guilded addon's switch (/guilded streamer, read through GuildedAPI, or
+-- GuildedDB from an older Guilded). While it hides gold amounts, your own gold (totals, per character, the gold goal,
+-- mail gold) and your profit lines show *** instead. Auction prices stay: they belong to the house, not to you. Nothing
+-- saved changes.
+ns.STREAMER_MASK = "***"
+function ns.streamerHidesGold()
+  local api = GuildedAPI
+  if type(api) == "table" then
+    local ok, on = pcall(function() return api.IsStreamerMode and api.IsStreamerMode("gold") end)
+    if ok and on ~= nil then return on == true end
+  end
+  local db = GuildedDB
+  local s = type(db) == "table" and type(db.settings) == "table" and db.settings or nil
+  if not s or s.streamerMode ~= true then return false end
+  return not (type(s.streamerHide) == "table" and s.streamerHide.gold == false)
+end
+-- Your own gold: masked while streamer mode hides gold.
+function ns.ownMoney(copper, plain)
+  if ns.streamerHidesGold() then return ns.STREAMER_MASK end
+  return ns.money(copper, plain)
+end
+
 function ns.money(copper, plain)
   if type(copper) ~= "number" then return "-" end
   local negative = copper < 0
@@ -461,6 +483,7 @@ local function help()
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue, /gc favor Merchant's Favor: the cheapest crates and the fastest way up the merchant reputation."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
   ns.tell(L("/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp||normal||rp||rppvp [us||eu||kr||tw] picks your house, /gc market off||on."))
+  ns.tell(L("/gc market guild off||on shares your scans with your guildmates through Guilded, /gc lone off||on leaves a lone listing far under the rest out of the lowest price."))
 end
 
 -- /gc market: the GoldCandle app prices the Guilded companion writes (AddOns\GoldCandleData, Prices.lua). The house the
@@ -471,6 +494,14 @@ local MARKET_REGIONS = { us = "US", eu = "EU", kr = "KR", tw = "TW" }
 function ns.marketCommand(args)
   local db = ns.db()
   local word = (args[2] or ""):lower()
+  if word == "guild" then
+    local switch = (args[3] or ""):lower()
+    if switch == "off" or switch == "on" then db.settings.guildPrices = switch == "on" end
+    ns.tell(db.settings.guildPrices ~= false and L("Guild prices are on: the Guilded companion shares your fresh scans with your guildmates and fills in theirs. /gc market guild off stops both.")
+      or L("Guild prices are off: your scans are not shared and your guildmates' are not used. /gc market guild on turns them back on."))
+    if ns.refresh then ns.refresh() end
+    return
+  end
   if word == "off" or word == "on" then
     db.settings.companionPrices = word == "on"
     ns.tell(word == "on" and L("GoldCandle app prices are used again for items this house has no fresh scan of.") or L("GoldCandle app prices are off: only your own scans, Auctionator and TSM are used."))
@@ -504,6 +535,18 @@ function ns.marketCommand(args)
     ns.tell(string.format(L("GoldCandle app prices: %s %s, %s, %d items, from %s."), MARKET_REGIONS[data.region] or tostring(data.region),
       MARKET_RULESETS[data.ruleset] or tostring(data.ruleset), L(ns.faction()), count, ns.ago(house.t)))
     if data.guessed then ns.tell(L("The companion guessed your house. If it is wrong: /gc market pvp||normal||rp||rppvp [us||eu||kr||tw].")) end
+  end
+  -- Guild prices (GP8): how many items your guildmates' scans fill in, and the newest of them.
+  local guild = db.settings.companionPrices ~= false and db.settings.guildPrices ~= false and ns.guildHouse()
+  if guild then
+    local count, newest = 0, nil
+    for _, row in pairs(guild.items) do
+      count = count + 1
+      if type(row) == "table" and type(row[4]) == "number" and (not newest or row[4] > newest) then newest = row[4] end
+    end
+    if count > 0 then ns.tell(string.format(L("Guild prices: %d items from your guildmates' scans, the newest from %s."), count, ns.ago(newest))) end
+  elseif db.settings.guildPrices == false then
+    ns.tell(L("Guild prices are off. /gc market guild on turns them back on."))
   end
 end
 function ns.parseMarketHouse(text)
@@ -627,6 +670,12 @@ SlashCmdList.GOLDCANDLE = function(input)
     ns.tell(L("Auction house realm: ") .. ns.realmName())
   elseif cmd == "market" then
     ns.marketCommand(args)
+  elseif cmd == "lone" then
+    local db = ns.db()
+    local word = (args[2] or ""):lower()
+    if word == "on" or word == "off" then db.settings.ignoreLoneListing = word == "on" end
+    ns.tell(db.settings.ignoreLoneListing ~= false and L("A lone listing far under the rest is left out when matching the lowest price. /gc lone off matches it.")
+      or L("The lowest listing is always matched, even a lone one far under the rest. /gc lone on leaves it out."))
   elseif cmd == "tooltip" then
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false

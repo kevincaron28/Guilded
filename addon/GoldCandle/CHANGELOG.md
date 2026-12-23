@@ -7,6 +7,14 @@ Merchant's Favor (Craft tab > **Favor**, or `/gc favor`):
 - All 30 Waylaid Crates ranked by gold per Favor at your house's prices: the crate plus its cheapest bundle, every bundle and what your characters already hold on hover. Crates in your bags show only the fill.
 - What each reward (Pack Kodo, Packmule Treat, Advertising License Application, tabard, certifications, receipts, quills) still needs in Favor, crates and gold.
 
+Prices shared with your guild, and other ideas from Blackthornes Tradeskills:
+
+- **Guild prices**: with the Guilded companion signed in, your fresh scans are shared with your guildmates through Guilded, and theirs fill in items you have not scanned lately. Your own fresh scan still comes first; then the newer of a guildmate's scan and the GoldCandle app's price. Only item prices and scan times are shared, never a character or your gold. `/gc market guild off` stops it.
+- **A lone listing far under the rest** is left out when posting and cancelling: GoldCandle matches the next price instead of selling everything far too cheap (`/gc lone off` matches it again).
+- **Sells fast / slowly** in item tooltips, from the GoldCandle app's sales of the last 24 hours against what is listed now.
+
+Streamer mode: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***` in GoldCandle's window, minimap tooltip and cards. Auction prices stay.
+
 # GoldCandle 0.6.3 beta (23 December 2026)
 
 Ready for WoW Forever 1.60.2:

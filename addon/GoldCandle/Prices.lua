@@ -161,6 +161,22 @@ function ns.companionQuote(id)
   return row, house.t
 end
 local function positive(v) return type(v) == "number" and v > 0 and v or nil end
+-- "Sells fast / slowly" (GP8, from Blackthornes Tradeskills): from the GoldCandle app's units sold in the last 24 hours
+-- and units listed now on this house. Fast: at least 5 sold and as many sold in a day as are listed. Slowly: at least 3
+-- listed and a week or more of stock at that pace (nothing sold counts too). nil when the app counted no sales for the
+-- item, its prices are older than 14 days, or it sits in between. Returns the mark, sold and listed.
+ns.FAST_SOLD, ns.SLOW_DAYS = 5, 7
+function ns.saleSpeed(id)
+  local row, t = ns.companionQuote(id)
+  if not row then return nil end
+  local age = ageOf(t)
+  local sold = type(row[5]) == "number" and row[5] >= 0 and row[5] or nil
+  if not age or age > HISTORY_MAX_AGE or not sold then return nil end
+  local listed = positive(row[3]) or 0
+  if sold >= ns.FAST_SOLD and sold >= listed then return "fast", sold, listed end
+  if listed >= 3 and listed >= sold * ns.SLOW_DAYS then return "slow", sold, listed end
+  return nil, sold, listed
+end
 local function companionConfidence(id)
   local row, t = ns.companionQuote(id)
   if not row then return nil end
@@ -174,6 +190,31 @@ local function companionConfidence(id)
   return {source=ns.L("GoldCandle app"), age=age, historyAge=age, qty=listed, market=market, min=min,
     historical=positive(row[4]), stale=false, current=age <= CURRENT_MAX_AGE, companion=true}
 end
+-- Prices your guildmates shared through Guilded (GP8): the Guilded companion sends your own fresh scans and writes the
+-- guild's freshest price per item into AddOns\GoldCandleData\GuildPrices.lua: { [itemID] = { market, lowest, listed,
+-- scanned at } } per faction. /gc market guild off (or /gc market off) leaves them out.
+function ns.guildHouse()
+  local settings = ns.db().settings
+  if settings.companionPrices == false or settings.guildPrices == false then return nil end
+  local data = GoldCandleGuildPrices
+  if type(data) ~= "table" or type(data.houses) ~= "table" then return nil end
+  local house = data.houses[ns.faction()]
+  if type(house) ~= "table" or type(house.items) ~= "table" then return nil end
+  return house, data
+end
+local function guildConfidence(id)
+  local house = ns.guildHouse()
+  local row = house and house.items[ns.itemID(id) or 0]
+  if type(row) ~= "table" then return nil end
+  local market = positive(row[1])
+  local age = ageOf(positive(row[4]))
+  if not market or not age or age > HISTORY_MAX_AGE then return nil end
+  local listed = positive(row[3]) or 0
+  return {source=ns.L("Guildmates"), age=age, historyAge=age, qty=listed, market=market, min=listed > 0 and positive(row[2]) or nil,
+    stale=false, current=age <= CURRENT_MAX_AGE, guild=true}
+end
+-- Order (GP3 and GP8): your own fresh scan; then whichever is newer of a guildmate's scan and the GoldCandle app's
+-- prices (the app's on a tie); then your own older scan, Auctionator and TSM.
 function ns.priceConfidence(id)
   local e = ns.priceEntry(id)
   local age = e and ageOf(e.seen)
@@ -188,6 +229,8 @@ function ns.priceConfidence(id)
     if not own.stale then return own end
   end
   local app = companionConfidence(id)
+  local guild = guildConfidence(id)
+  if guild and (not app or guild.age < app.age) then return guild end
   if app then return app end
   if own then return own end
   local external = ns.auctionatorPrice(id)
@@ -198,7 +241,7 @@ end
 function ns.market(id) return ns.priceConfidence(id).market end
 function ns.historical(id)
   local confidence = ns.priceConfidence(id)
-  if confidence.companion then return confidence.historical or confidence.market end
+  if confidence.companion or confidence.guild then return confidence.historical or confidence.market end
   local e = ns.priceEntry(id)
   if e and type(e.h) == "number" and e.h > 0 then return e.h end
   return confidence.market
@@ -343,8 +386,8 @@ function ns.tooRare(id, rule)
 end
 
 -- For other addons (the way Blackthornes Tradeskills offers BlackthornesTS_API): GoldCandle's market price of an item
--- (ID, link or "item:" string) in copper, how old it is in seconds, and where it came from ("GoldCandle", "GoldCandle app"
--- or "Auctionator"). nil when GoldCandle knows no price. Read only.
+-- (ID, link or "item:" string) in copper, how old it is in seconds, and where it came from ("GoldCandle", "Guildmates",
+-- "GoldCandle app", "Auctionator" or "TSM"; the shared ones in the player's language). nil when GoldCandle knows no price. Read only.
 GoldCandle_API = type(GoldCandle_API) == "table" and GoldCandle_API or {}
 function GoldCandle_API.GetPrice(item)
   if not ns.itemID(item) then return nil end
@@ -354,6 +397,11 @@ function GoldCandle_API.GetPriceAge(item)
   if not ns.itemID(item) then return nil end
   local confidence = ns.priceConfidence(item)
   return confidence.market and confidence.age or nil
+end
+-- "fast", "slow" or nil, with the units sold in the last 24 hours and listed now (GoldCandle app data).
+function GoldCandle_API.GetSaleSpeed(item)
+  if not ns.itemID(item) then return nil end
+  return ns.saleSpeed(item)
 end
 function GoldCandle_API.GetPriceSource(item)
   if not ns.itemID(item) then return nil end

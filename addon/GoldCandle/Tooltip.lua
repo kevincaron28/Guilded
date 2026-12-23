@@ -21,6 +21,12 @@ function ns.tooltipLines(id)
     if market then lines[#lines + 1] = { L("Market"), ns.money(market) .. "  |cff808080" .. provenance .. "|r" } end
     if e.min then lines[#lines + 1] = { L("Lowest listed"), ns.money(e.min) .. "  |cff808080" .. provenance .. "|r" } end
   end
+  -- Sells fast / slowly (GP8): the GoldCandle app's units sold in the last 24 hours against units listed now.
+  local speed, sold, listed = ns.saleSpeed(id)
+  if speed then
+    lines[#lines + 1] = { L("Sells"), string.format("%s  |cff808080%s|r", speed == "fast" and ("|cff40c040" .. L("fast") .. "|r") or ("|cffe0a040" .. L("slowly") .. "|r"),
+      string.format(L("%d sold in 24 h, %d listed"), sold, listed)) }
+  end
   local trend = ns.priceTrend and ns.trendText(ns.priceTrend(id))
   if trend then lines[#lines + 1] = { L("Lowest price, 7 days"), trend } end
   local cost = ns.costBasis(id)

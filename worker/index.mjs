@@ -134,6 +134,8 @@ const apiMethods = new Map([
   ["/api/v1/companion/achievements", ["GET"]],
   // Phone app 0.5.0: my characters (Make main, Unlink) and my promotion progress, the member's own data under the companion sign-in.
   ["/api/v1/me/market-ledger", ["POST"]],
+  // GoldCandle prices shared between guildmates (GP8): the member's own scans in, the guild's freshest prices out.
+  ["/api/v1/me/goldcandle-prices", ["POST"]],
   ["/api/v1/goldcandle/ledger", ["GET"]],
   ["/api/v1/me/characters", ["GET"]],
   ["/api/v1/me/characters/main", ["POST"]],

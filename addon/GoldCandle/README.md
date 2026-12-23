@@ -108,7 +108,10 @@ The big gold button does one thing per click, as the game requires: post, cancel
   undercut (the house sells the newest listing first at equal prices). Under your floor it stays in your
   bags, unless only a few commodity units are under it (up to half your post limit): those sell first, so
   GoldCandle matches the next price at or above your floor. Nobody selling: the usual price. Everyone too high: the highest price. Never below what a
-  merchant pays, after the house's cut, plus 8%.
+  merchant pays, after the house's cut, plus 8%. A lone listing far under the rest is left out, as Blackthornes
+  Tradeskills does: one listing (at most a tenth of the units others list) under half the next price, with at least
+  two more units above it. It sells first anyway, so GoldCandle matches the next price ("One listing far under the
+  rest left out"), and Cancel does not cancel your auction for it. `/gc lone off` matches it again.
 - **Cancel**: your auctions that someone listed cheaper, or newer at your price, when reposting stays at
   or above your floor; and auctions that can be reposted at least the repost threshold higher (max(5s, 5% of safe market)).
 - **Buy**: your grouped items listed at or under their buy price. It follows your lessons: an item
@@ -177,6 +180,35 @@ and advice. A line at login says when you have dead stock (once a day).
 Every character's auctions, saved each time it opens the auction house: undercut ones first (someone
 listed it cheaper since), ended ones, sold ones whose gold waits in the mail, with the time left. Click
 an undercut one at the auction house to go to Cancel.
+
+## Prices from the Guilded companion
+
+With the Guilded companion app open on the PC, GoldCandle has prices before your first scan:
+
+- **The GoldCandle app's prices**: the companion downloads your auction house's latest prices (lowest, market,
+  listed, 7-day average) about every 30 minutes into the `GoldCandleData` addon, read at login or `/reload`.
+  `/gc market` shows the house, faction, item count and age; `/gc market pvp|normal|rp|rppvp [us|eu|kr|tw]` picks
+  your house when the companion guessed it; `/gc market off|on`.
+- **Guild prices** (when the companion is signed in with Discord and you are a member of a Guilded server): the
+  companion shares your own fresh scans (per item only the market value, the lowest listing, how many were listed
+  and when you scanned, for your house and faction; never a character, realm or gold) and brings back the freshest
+  price per item from your guildmates' scans, kept for 14 days. Your scans are shared only when the house is known
+  (`/gc market` or the realm names), so a guessed house never mixes two houses' prices. `/gc market guild off|on`
+  stops or restarts both ways; `/gc market off` stops them too. Other addons see them as the source "Guildmates".
+- **Which price is used**: your own fresh scan (up to 14 days old); then whichever is newer of a guildmate's scan
+  and the GoldCandle app's price (the app's on a tie); then your own older scan, Auctionator, then TSM.
+- **Sells fast / slowly** in item tooltips, from the GoldCandle app's units sold in the last 24 hours against the
+  units listed now: fast when at least 5 sold and a day's sales clear what is listed; slowly when at least 3 are
+  listed and that is a week or more of sales at that pace (or nothing sold). Items the app counted no sales for
+  get no mark. `GoldCandle_API.GetSaleSpeed(item)` gives "fast", "slow" or nil, with the sold and listed counts.
+
+## Streamer mode
+
+GoldCandle follows the Guilded addon's streamer mode (`/guilded streamer`, or Settings > General > Streaming in
+Guilded). While it hides gold amounts, your own gold shows `***`: the totals in the window's title and the minimap
+tooltip, the gold goal, Ledger (in, spent, profit, house cut, per character, Alts, Gold), the Daily page's last 24
+hours, the mail and daily run cards. Auction prices, craft and deal estimates stay, because they are the house's,
+not yours. `/guilded streamer hide gold off` shows gold again in both addons. Without the Guilded addon nothing changes.
 
 ## Prices, gold and the window
 
@@ -250,7 +282,7 @@ Open each profession window once on each character: GoldCandle then knows its re
 ## Commands
 
 `/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `favor`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `chart`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
-`lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`, `formula`, `customprice`,
+`lessons`, `import [profile]`, `legacy`, `realm`, `market`, `lone`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`, `formula`, `customprice`,
 `role`, `list`, `snipe`, `restock`, `post`, `cancel`, `buy`, `run`, `next`. `/candle` and `/goldc` are the same command.
 
 0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.

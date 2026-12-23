@@ -39,6 +39,16 @@ describe("GuildedAPI (read only, v1)", () => {
     expect(s.run(`local r = GuildedAPI.GetActiveRaid(); return r.title .. tostring(r.secret)`)).toBe("MCnil");
   });
 
+  it("says whether streamer mode hides a part (GoldCandle masks your gold with it)", () => {
+    const s = withApi();
+    expect(s.run(`return tostring(GuildedAPI.IsStreamerMode("gold"))`)).toBe("false");
+    s.run(`ON = true; HIDE = { gold = true, discord = false }
+      NS.streamer = { on = function() return ON end, knownPart = function(p) return HIDE[p] ~= nil end, partOn = function(p) return HIDE[p] == true end }`);
+    expect(s.run(`return tostring(GuildedAPI.IsStreamerMode("gold")) .. "," .. tostring(GuildedAPI.IsStreamerMode("discord")) .. "," .. tostring(GuildedAPI.IsStreamerMode("nope")) .. "," .. tostring(GuildedAPI.IsStreamerMode())`)).toBe("true,false,false,true");
+    s.run(`ON = false`);
+    expect(s.run(`return tostring(GuildedAPI.IsStreamerMode()) .. "," .. tostring(GuildedAPI.IsStreamerMode("gold"))`)).toBe("false,false");
+  });
+
   it("returns copies, so callers cannot change saved data", () => {
     const s = withApi();
     s.run(`local r = GuildedAPI.GetReadiness("Bob"); r.status = "HACKED"; r.findings[1].code = "X"`);

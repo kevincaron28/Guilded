@@ -26,7 +26,8 @@ local scrollOffset = 0
 
 local REASONS = {
   match = "Matches the lowest price", alone = "Nobody else sells it: usual price", abovemax = "Others ask too much: highest price",
-  belowfloor = "Lowest is under your floor", thinwall = "A few cheap units go first: matches the next price", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
+  belowfloor = "Lowest is under your floor", thinwall = "A few cheap units go first: matches the next price",
+  lone = "One listing far under the rest left out: matches the next price", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
@@ -483,8 +484,8 @@ local function drawToday()
   end
   head(L("Last 24 hours"))
   local t = st.totals
-  line(string.format(L("Sold %d"), t.soldCount), ns.money(t.net))
-  line(string.format(L("Bought %d"), t.boughtCount), ns.money(t.bought))
+  line(string.format(L("Sold %d"), t.soldCount), ns.ownMoney(t.net))
+  line(string.format(L("Bought %d"), t.boughtCount), ns.ownMoney(t.bought))
   line(L("Profit on what sold"), ns.signedMoney(t.profit))
   head(L("Before you start"))
   local mail = st.mail[1]
@@ -500,7 +501,7 @@ local function drawToday()
       L("Mail with items or gold that runs out soon, on any character. Click to see it."))
   end
   local progress, total, goal = ns.goalProgress()
-  if progress then line(L("Gold goal"), string.format("%s / %s  (%d%%)", ns.money(total), ns.money(goal), math.floor(progress * 100))) end
+  if progress then line(L("Gold goal"), string.format("%s / %s  (%d%%)", ns.ownMoney(total), ns.ownMoney(goal), math.floor(progress * 100))) end
   local fresh = st.fullScan and ns.now() - st.fullScan < 6 * 3600
   line(L("Whole house scan"), (fresh and "|cff40c040" or "|cffe0a040") .. ns.ago(st.fullScan) .. "|r", function() if ns.ahOpen then ns.startFullScan(); ns.refresh() end end,
     L("Market values come from it. Click to scan the whole house (once every 15 minutes) before the run when it is older than a few hours."))
@@ -526,16 +527,21 @@ end
 
 -- What a flipper wants to know about one item, on hover in the resale view.
 local function pct(v) return math.floor(100 * v + 0.5) .. "%" end
-local function signed(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
+-- A market estimate (a craft's or a deal's profit): never masked. Your own profit (signed) is masked in streamer mode.
+local function plainSigned(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
+local function signed(copper)
+  if ns.streamerHidesGold() then return "|cff9d9d9d" .. ns.STREAMER_MASK .. "|r" end
+  return plainSigned(copper)
+end
 ns.signedMoney = signed
 
 local function resaleHint(r)
   local lines = {}
   local market = ns.market(r.id)
   if r.soldQty > 0 then
-    lines[#lines + 1] = string.format(L("Sold %d for %s, the house kept %s: %s in."), r.soldQty, ns.money(r.gross), ns.money(r.fees), ns.money(r.net))
+    lines[#lines + 1] = string.format(L("Sold %d for %s, the house kept %s: %s in."), r.soldQty, ns.ownMoney(r.gross), ns.ownMoney(r.fees), ns.ownMoney(r.net))
     if r.costQty > 0 then
-      lines[#lines + 1] = string.format(L("Those units cost %s (oldest first): profit %s, %s per unit."), ns.money(r.cost), ns.money(r.profit), ns.money(math.floor(r.profit / r.soldQty + 0.5)))
+      lines[#lines + 1] = string.format(L("Those units cost %s (oldest first): profit %s, %s per unit."), ns.ownMoney(r.cost), ns.ownMoney(r.profit), ns.ownMoney(math.floor(r.profit / r.soldQty + 0.5)))
     end
     if (r.noCost or 0) > 0 then lines[#lines + 1] = string.format(L("%d sold with no buy on record (crafted, farmed or older than the ledger): counted at no cost."), r.noCost) end
   end
@@ -581,8 +587,8 @@ local function drawItemPage()
   end
   line(L("Bought"), function(r) return r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or nil end)
   line(L("Sold"), function(r) return r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or nil end)
-  line(L("House cut"), function(r) return (r.fees or 0) > 0 and ns.money(r.fees) or nil end)
-  line(L("Cost of sold"), function(r) return (r.cost or 0) > 0 and ns.money(r.cost) or nil end)
+  line(L("House cut"), function(r) return (r.fees or 0) > 0 and ns.ownMoney(r.fees) or nil end)
+  line(L("Cost of sold"), function(r) return (r.cost or 0) > 0 and ns.ownMoney(r.cost) or nil end)
   line(L("Profit"), function(r) return (r.soldQty > 0) and signed(r.profit) or nil end)
   line(L("Per unit"), function(r) return (r.soldQty > 0) and signed(math.floor(r.profit / r.soldQty + 0.5)) or nil end)
   line(L("Margin"), function(r) return (r.cost or 0) > 0 and pct(r.profit / r.cost) or nil end)
@@ -662,7 +668,7 @@ local function drawLedger()
   data = {}
   local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
   local totals = ns.flipTotals(since, ledgerChar)
-  footer.status:SetText(string.format(L("In %s   Spent %s   Profit %s   Cut %s"), ns.money(totals.net), ns.money(totals.bought), signed(totals.profit), ns.money(totals.fees))
+  footer.status:SetText(string.format(L("In %s   Spent %s   Profit %s   Cut %s"), ns.ownMoney(totals.net), ns.ownMoney(totals.bought), signed(totals.profit), ns.ownMoney(totals.fees))
     .. (ledgerChar and ("   |cffd4b038" .. shortChar(ledgerChar) .. "|r") or ""))
   if footer.charButton then footer.charButton:SetLabel(ledgerChar and shortChar(ledgerChar) or L("All characters")) end
   if ledgerView == "item" and itemOpen then return drawItemPage() end
@@ -688,8 +694,8 @@ local function drawLedger()
     setHeaders(L("In"), L("Spent"), L("Profit"), L("Character"))
     for _, t in ipairs(ns.characterReport(since)) do
       local key = t.key
-      data[#data + 1] = { noIcon = true, indent = 8, name = shortChar(key), a = ns.money(t.net), b = ns.money(t.bought), c = signed(t.profit),
-        hint = string.format(L("%d sold, %d bought. House cut %s. Click to see only this character."), t.soldCount, t.boughtCount, ns.money(t.fees)),
+      data[#data + 1] = { noIcon = true, indent = 8, name = shortChar(key), a = ns.ownMoney(t.net), b = ns.ownMoney(t.bought), c = signed(t.profit),
+        hint = string.format(L("%d sold, %d bought. House cut %s. Click to see only this character."), t.soldCount, t.boughtCount, ns.ownMoney(t.fees)),
         onClick = function() ledgerChar = key; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
     end
     list.emptyText = L("Nothing recorded in this period yet.")
@@ -711,7 +717,7 @@ local function drawLedger()
       if t.auctions > 0 then hint[#hint + 1] = string.format(L("%d auctions up"), t.auctions) end
       data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or "")
           .. (t.other and ("  |cff9d9d9d" .. (t.placeholder and L("not seen yet") or L("other account")) .. "|r") or ""),
-        a = t.level and tostring(t.level) or "?", b = t.money and ns.money(t.money) or "?", c = ns.profText(t.profs, true),
+        a = t.level and tostring(t.level) or "?", b = t.money and ns.ownMoney(t.money) or "?", c = ns.profText(t.profs, true),
         hint = table.concat(hint, "\n"),
         sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }
     end
@@ -719,7 +725,7 @@ local function drawLedger()
     if #data <= 1 then
       data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. L("Only characters with GoldCandle on show here: at character select, AddOns, tick GoldCandle for all characters, then log in on each once. The Guilded companion adds your other WoW account's characters by itself.") .. "|r" }
     end
-    footer.status:SetText(string.format(L("All characters: %s"), ns.money(total)))
+    footer.status:SetText(string.format(L("All characters: %s"), ns.ownMoney(total)))
     list.emptyText = L("Log in on each character once so GoldCandle knows it.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
     setHeaders(L("Qty"), L("Total"), ledgerView == "sales" and L("Buyer") or L("Seller"))
@@ -746,18 +752,18 @@ local function drawLedger()
       if v then
         local ago = #history - i
         data[#data + 1] = { noIcon = true, indent = 8, name = ago == 0 and L("Today") or ago == 1 and L("Yesterday") or string.format(L("%d days ago"), ago),
-          bar = top > 0 and v / top or 0, c = ns.money(v) }
+          bar = top > 0 and v / top or 0, c = ns.ownMoney(v) }
       end
     end
     local chars = {}
     for key, c in pairs(ns.db().chars) do if c.money then chars[#chars + 1] = { key, c.money } end end
     table.sort(chars, function(a, b) return a[2] > b[2] end)
     local first = history[1]
-    footer.status:SetText(string.format(L("All characters: %s"), ns.money(ns.totalGold())) .. (first and string.format(L("   %d days: %s"), days, ns.money(ns.totalGold() - first)) or ""))
-    for _, c in ipairs(chars) do data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. c[1] .. "|r", c = ns.money(c[2]) } end
+    footer.status:SetText(string.format(L("All characters: %s"), ns.ownMoney(ns.totalGold())) .. (first and string.format(L("   %d days: %s"), days, ns.ownMoney(ns.totalGold() - first)) or ""))
+    for _, c in ipairs(chars) do data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. c[1] .. "|r", c = ns.ownMoney(c[2]) } end
     local stock, priced, unpriced = ns.stockValue()
     if priced > 0 or unpriced > 0 then
-      table.insert(data, 1, { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Stock in this market") .. "|r", c = "|cffd4b038" .. ns.money(stock) .. "|r",
+      table.insert(data, 1, { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Stock in this market") .. "|r", c = "|cffd4b038" .. ns.ownMoney(stock) .. "|r",
         hint = string.format(L("Recorded snapshots \194\183 %d priced units \194\183 %d unpriced"), priced, unpriced) })
     end
     list.emptyText = L("Gold is recorded as you play each character.")
@@ -1080,7 +1086,7 @@ local function drawProfits()
       if #who > 0 then hint[#hint + 1] = L("Crafted by: ") .. table.concat(who, ", ") end
       hint[#hint + 1] = "|cff9d9d9d" .. L("Click to pick it, then Queue 1 or Queue 5 below.") .. "|r"
       data[#data + 1] = { id = key, name = qualityName(key) .. (r.speed and string.format("  |cff9d9d9d%.1f/" .. L("day") .. "|r", r.speed) or ""),
-        a = r.cost and ns.money(r.cost) or ("|cff9d9d9d" .. L("no price") .. "|r"), b = ns.money(r.value), c = r.profit and signed(r.profit) or "-",
+        a = r.cost and ns.money(r.cost) or ("|cff9d9d9d" .. L("no price") .. "|r"), b = ns.money(r.value), c = r.profit and plainSigned(r.profit) or "-",
         hint = table.concat(hint, "\n"), mark = r.profit and r.profit > 0 and r.speed and r.speed >= 1,
         selected = craftPick ~= nil and craftPick.view == "profit" and craftPick.key == key,
         onClick = function() craftPick = { view = "profit", key = key }; ns.redraw() end,
@@ -1110,7 +1116,7 @@ local function drawQueue()
       hint = L("Click: one less. Right-click: take it off the queue.") .. (who and who ~= ns.charKey() and ("\n" .. string.format(L("Log on %s to craft it."), shortChar(who))) or ""),
       onClick = function() ns.unqueue(e.key, 1) end, onRightClick = function() ns.unqueue(e.key) end }
   end
-  footer.status:SetText(string.format(L("Queue costs %s and is worth %s: %s."), ns.money(total), ns.money(worth), signed(worth - total)))
+  footer.status:SetText(string.format(L("Queue costs %s and is worth %s: %s."), ns.money(total), ns.money(worth), plainSigned(worth - total)))
   list.emptyText = L("Nothing queued. Pick a craft in Profit and press Queue 1, or Queue all profitable.")
 end
 
@@ -1207,7 +1213,7 @@ local function drawDisenchant()
   for _, item in ipairs(bags) do
     local blocked = rank and item.skill and rank < item.skill
     data[#data + 1] = { id = item.id, link = item.link, name = qualityName(item.id) .. (blocked and ("  |cffe05050" .. string.format(L("needs %d"), item.skill) .. "|r") or ""),
-      a = ns.money(item.value), b = ns.money(item.sell), c = signed(item.gain), dim = blocked }
+      a = ns.money(item.value), b = ns.money(item.sell), c = plainSigned(item.gain), dim = blocked }
   end
   local nowT = GetTime and GetTime() or 0
   if not dealsCache or nowT - dealsAt > 30 then dealsCache, dealsAt = ns.disenchantDeals(), nowT end
@@ -1219,7 +1225,7 @@ local function drawDisenchant()
     if i > 80 then break end
     if matches(d.id) then
       data[#data + 1] = { id = d.id, name = qualityName(d.id) .. (d.skill and ("  |cff9d9d9d" .. string.format(L("needs %d"), d.skill) .. "|r") or ""),
-        a = ns.money(d.value), b = ns.money(d.price), c = signed(d.profit), hint = string.format(L("Seen %s."), ns.ago(d.seen)) }
+        a = ns.money(d.value), b = ns.money(d.price), c = plainSigned(d.profit), hint = string.format(L("Seen %s."), ns.ago(d.seen)) }
     end
   end
   footer.status:SetText((rank and string.format(L("Enchanting %d."), rank) or L("No enchanting on this character (open its profession window if it has it).")) .. "  "
@@ -1576,13 +1582,15 @@ local function drawSettings()
   list.emptyText = ""
 end
 
-local headerCache, headerAt = nil, 0
+local headerCache, headerAt, headerMasked = nil, 0, nil
 function ns.headerText()
   local nowT = GetTime and GetTime() or 0
-  if not headerCache or nowT - headerAt > 30 then
+  local masked = ns.streamerHidesGold()
+  if not headerCache or nowT - headerAt > 30 or masked ~= headerMasked then
+    headerMasked = masked
     local t = ns.flipTotals(ns.now() - 86400, nil)
     local progress = ns.goalProgress()
-    headerCache, headerAt = ns.money(ns.totalGold()) .. (progress and (" |cff9d9d9d(" .. math.floor(progress * 100) .. "%)|r") or "") .. "   " .. ns.signedMoney(t.profit) .. " |cff9d9d9d" .. L("24 h") .. "|r", nowT
+    headerCache, headerAt = ns.ownMoney(ns.totalGold()) .. (progress and (" |cff9d9d9d(" .. math.floor(progress * 100) .. "%)|r") or "") .. "   " .. ns.signedMoney(t.profit) .. " |cff9d9d9d" .. L("24 h") .. "|r", nowT
   end
   return headerCache
 end
@@ -2601,7 +2609,7 @@ function ns.showMailSummary(sum)
   if MailFrame and MailFrame:IsShown() then summaryCard:SetPoint("TOPLEFT", MailFrame, "BOTTOMLEFT", 0, -6)
   else summaryCard:SetPoint("TOP", UIParent, "TOP", 0, -140) end
   summaryCard.title:SetText(sum.title or L("Mail collected"))
-  summaryCard.gold:SetText(sum.big or ("+" .. ns.money(sum.money or 0)))
+  summaryCard.gold:SetText(sum.big or ("+" .. ns.ownMoney(sum.money or 0)))
   local lines = {}
   for _, line in ipairs(sum.lines or {}) do lines[#lines + 1] = line end
   if (sum.sales or 0) > 0 then
@@ -2622,8 +2630,8 @@ end
 function ns.showRunCard(run)
   if ns.inCombat() or not ns.switchOn("runCard", true) then return end
   local lines = {
-    string.format(L("Cancelled %d \194\183 posted %d worth %s"), run.cancel or 0, run.post or 0, ns.money(run.postValue or 0, true)),
-    string.format(L("Bought %d for %s"), run.buy or 0, ns.money(run.spent or 0, true)),
+    string.format(L("Cancelled %d \194\183 posted %d worth %s"), run.cancel or 0, run.post or 0, ns.ownMoney(run.postValue or 0, true)),
+    string.format(L("Bought %d for %s"), run.buy or 0, ns.ownMoney(run.spent or 0, true)),
     "|cff9d9d9d" .. string.format(L("Done in %s. Next: Open all at a mailbox tomorrow."), ns.duration(run.dur or 0)) .. "|r",
   }
   ns.showMailSummary({ title = L("Daily run done"), big = L("Expected profit") .. " " .. ns.signedMoney(run.profit or 0), lines = lines, force = true })

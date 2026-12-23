@@ -148,7 +148,7 @@ export async function groupsFor(database: Db, discordUserId: string, guildDiscor
 }
 
 /** The member's living Hardcore characters, as "memberId:name" (lower case). Best effort: unknown = not Hardcore. */
-async function hardcoreNames(database: Db, guildId: string, memberIds: string[]): Promise<Set<string>> {
+export async function hardcoreNames(database: Db, guildId: string, memberIds: string[]): Promise<Set<string>> {
   try {
     const rows = await database.hardcoreCharacter?.findMany({ where: { guildId, memberId: { in: memberIds }, diedAt: null }, select: { memberId: true, name: true }, take: 200 }) ?? [];
     return new Set(rows.map(row => `${row.memberId}:${row.name.toLowerCase()}`));

@@ -3,6 +3,7 @@ import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { cooperativeGoalStatus, saveCooperativeGoal } from "../services/cooperative-goal.js";
 import type { Lang } from "../i18n.js";
+import { BRAND } from "../brand.js";
 
 export async function executeCooperativeGoal(interaction: ChatInputCommandInteraction, guildId: string, lang: Lang) {
   const fr = lang === "fr", target = interaction.options.getInteger("goal"), pause = interaction.options.getBoolean("pause");
@@ -31,6 +32,6 @@ export async function executeCooperativeGoal(interaction: ChatInputCommandIntera
       + (fr ? "Au moins deux membres admissibles par parcours. Les corrections peuvent modifier ce bilan." : "At least two eligible members per run. Corrections can change this progress.")
       + (result.ended ? fr ? "\nPériode terminée." : "\nPeriod ended." : "");
   }
-  await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x57a773).setTitle(fr ? "Jouer ensemble" : "Playing together")
+  await interaction.editReply({ embeds: [new EmbedBuilder().setColor(BRAND.colors.good).setTitle(fr ? "Jouer ensemble" : "Playing together")
     .setDescription(text).setFooter({ text: fr ? "Reconnaissance visuelle seulement · Aucun point ni changement de cote" : "Cosmetic recognition only · No points or rating changes" })], allowedMentions: { parse: [] } });
 }

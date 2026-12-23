@@ -9,6 +9,7 @@ import type { BracketedRules } from "./dungeon-november-rules.js";
 import { configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, SeasonCalendarError, type OfficialWindow } from "./official-seasons.js";
 import { prismaLeaderboardStore } from "./public-leaderboard.js";
 import { publicRules } from "./public-score.js";
+import { BRAND } from "../brand.js";
 
 // Owner tools around the Season 2 proposal. Read-only except activateSeason2, which only the
 // bot owner's /guilded-season season2-activate reaches.
@@ -42,7 +43,7 @@ const bracketLabel = (key: string) => key === "60" ? "Level 60" : `Levels ${key}
 
 export function observationsEmbed(loaded: LoadedObservations): EmbedBuilder {
   const { window, observations: o } = loaded;
-  const embed = new EmbedBuilder().setColor(0x0ea5e9).setTitle(`Observed completion times · ${window.name}`)
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(`Observed completion times · ${window.name}`)
     .setDescription([
       `${o.totalRuns} public runs in this season · ${o.ratedRuns} ranked (${o.penalisedRuns} over-level, not timed) · ${o.v2Runs} would also pass current-v2.`,
       "Observation only: **nothing here changes a score or a target.** The season keeps its frozen rules. `count` is every ranked run; `samples` is one per crew per day, the number Season 2's formula trusts (it needs 20 samples, 5 crews, 3 days to move a target by itself).",
@@ -74,7 +75,7 @@ export async function reviewSeason2(database: PrismaClient, startsAt: Date, now:
 export function season2Embed(review: Season2Review): EmbedBuilder {
   const { proposal, loaded, startsAt } = review;
   const c = proposal.counts;
-  const embed = new EmbedBuilder().setColor(0x22c55e).setTitle(`${SEASON2_NAME} · proposed targets (not active)`)
+  const embed = new EmbedBuilder().setColor(BRAND.colors.good).setTitle(`${SEASON2_NAME} · proposed targets (not active)`)
     .setDescription([
       `Computed from ${loaded.window.name}'s observed times. Starts **<t:${Math.floor(startsAt.getTime() / 1000)}:f>**; evidence policy **${review.proposal.rules.evidencePolicy}**; levels, brackets, best-N and over-level penalty unchanged.`,
       `${c.measured} measured · ${c.blended} blended · ${proposal.rows.filter(r => r.basis === "carried" && !r.added).length} carried (kept at their ${loaded.window.name} estimate) · ${proposal.added} new endgame routes (levels 45-60: measured or blended from the clears ${loaded.window.name} recorded on them, else their design target). Each target is within ${TARGET_POLICY.floor}x–${TARGET_POLICY.ceiling}x of the old one and rounded to a minute.`,

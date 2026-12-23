@@ -9,6 +9,7 @@ import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 import { FIRST_FIGHT, quickStage } from "./firstFight";
+import { keyGoldMult, keyLootShift, keyMods, parseKeys, type KeySave } from "./keys";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
 export function layoutFor(zone: ZoneDef, stage: StageDef): readonly string[] | undefined {
@@ -40,6 +41,8 @@ export interface CampaignSave {
   hero: HeroId;
   /** Dungeon and raid drops since the last epic (bad-luck protection). */
   dry?: number;
+  /** Trash Pull 1.4: the keyed-dungeon ladder (keys.ts); missing in older saves. */
+  keys?: KeySave;
 }
 
 export const newHero = (hero: HeroId): HeroSave => {
@@ -73,6 +76,7 @@ export function parseSave(text: string | null): CampaignSave {
         wins: clampInt(r.wins ?? 0, 0, 1e9), losses: clampInt(r.losses ?? 0, 0, 1e9)
       };
     }
+    if (raw.keys !== undefined) save.keys = parseKeys(raw.keys);
     for (const it of save.bag) seenUid(it.uid);
     for (const h of Object.values(save.heroes)) for (const it of Object.values(h.gear)) if (it) seenUid(it.uid);
     return save;
@@ -269,22 +273,33 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   return twistWaves(events, twist).sort((a, b) => a.t - b.t || a.m - b.m);
 }
 
+/** A keyed run (keys.ts): the key's level and the week's twists (the first one shown, the second from key 7). */
+export interface KeyRun { level: number; twists: TwistId[] }
+
+/** How a run differs from the stage's own: a new player's very first fight (firstFight.ts: the named foe sooner and with
+ * less Health), or a keyed run (always Heroic, with the week's twists in place of the seed's). */
+export interface StageRunOpts { quick?: boolean; key?: KeyRun }
+
 /** A run of a stage for a hero. */
-export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">,
-  /** A new player's very first fight (firstFight.ts): the named foe sooner and with less Health. */
-  quick = false): RunState {
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
   ensureCampaignContent();
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
-  const twist = stageTwist(stage, seed), shrines = stageShrines(stage, seed);
+  const key = opts.key;
+  if (key) heroic = true;
+  const twist = key ? key.twists[0] : stageTwist(stage, seed), shrines = stageShrines(stage, seed);
+  const second = key?.twists[1];
   // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
-  const paced = quick && !heroic ? quickStage(stage) : stage;
+  const paced = opts.quick && !heroic ? quickStage(stage) : stage;
   const mods0 = stageMods(hero, h, stage, heroic, twist);
-  const base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
+  let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
+  if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
+  let waves = stageWaves(zone, paced, seed, heroic, twist);
+  if (second) waves = twistWaves(waves, second);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
-    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, paced, seed, heroic, twist), heat), layout: layoutFor(zone, stage),
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(waves, heat), layout: layoutFor(zone, stage),
     mods: { ...(account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base), ...(shrines.length ? { shrines } : {}) }
   });
   const p = heroPower(hero, h);
@@ -349,7 +364,7 @@ const QUALITY_ODDS: Record<StageKind, number[]> = {
 };
 
 /** Experience, gold and loot for a finished stage; applied to the save (stars, level, bag). */
-export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: RunState, result: StageResult, heroic = false): Reward {
+export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: RunState, result: StageResult, heroic = false, key = 0): Reward {
   const found = stageById(stageId)!;
   const { zone, stage } = found;
   const h = heroSave(save, hero);
@@ -366,7 +381,7 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
   const tw = twistReward(run.mods?.twist);
   const xp = Math.round(tw.xp * base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (run.kills * xpToLevel(level) * span) / 2500);
   // gold: copper from every kill, more from elites and the boss
-  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1) * tw.gold);
+  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1) * tw.gold * (key ? keyGoldMult(key) : 1));
   const items: Item[] = [];
   let bagFull = false;
   if (result.won) {
@@ -376,7 +391,8 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
     for (let i = 0; i < drops; i++) {
       const odds = QUALITY_ODDS[stage.kind].slice();
       // luck and heroic move chances from the low qualities to the high ones
-      const shift = p.luck + (heroic ? 25 : 0) + (result.stars - 1) * 3;
+      // a keyed run (keys.ts) moves them further, by its level; item levels stay Heroic's
+      const shift = p.luck + (heroic ? 25 : 0) + (result.stars - 1) * 3 + (key ? keyLootShift(key) : 0);
       for (let q = 0; q < 4 && shift > 0; q++) { const moved = Math.min(odds[q]!, (odds[q]! * shift) / 100); odds[q]! -= moved; odds[q + 1]! += moved; }
       let roll = rng() * 100, quality: Quality = 0;
       for (let q = 0; q < 5; q++) { roll -= odds[q]!; if (roll <= 0) { quality = q as Quality; break; } quality = q as Quality; }

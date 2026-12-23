@@ -12,6 +12,7 @@ import { promotionCard } from "./card-promotion.js";
 import { textlessEmbed } from "./card-only.js";
 import { guildChannelLikes, guildPostable, wowChatChannel, type ChannelLike, type Postable, type WowChatDb } from "./wow-chat.js";
 import { isAltRank, isNeverPromotedRank, keepsDate } from "./alt-rank.js";
+import { BRAND } from "../brand.js";
 
 // The alt-rank rule lives in alt-rank.ts (no Discord or config imports, so guild-data.ts can use it); re-exported for existing callers.
 export { ALT_RANK_NAMES, MUTE_RANK_NAMES, isAltRank, isMuteRank, isNeverPromotedRank, keepsDate } from "./alt-rank.js";
@@ -389,7 +390,7 @@ export async function postWeeklyPromotions(db: Db & Pick<PrismaClient, "guildSet
   const channel = await discordGuild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased() || !("send" in channel)) return false;
   const lang = settings.language === "fr" ? "fr" : "en";
-  const embed = new EmbedBuilder().setColor(0x2f855a).setTitle(lang === "fr" ? "⬆️ Promotions possibles" : "⬆️ Ready to promote").setDescription(formatPromotionPlan(plan, rule, lang));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.good).setTitle(lang === "fr" ? "⬆️ Promotions possibles" : "⬆️ Ready to promote").setDescription(formatPromotionPlan(plan, rule, lang));
   await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
   await db.guildSettings.update({ where: { guildId: guild.id }, data: { promotionLastPostAt: now } });
   return true;

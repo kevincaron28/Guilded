@@ -8,6 +8,7 @@ import { asLang, type Lang } from "../i18n.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
 import { guildWhere } from "./guild-scope.js";
 import { killDeathRatio, loadWorldPvpData, weekKeyOf, weekRange, type WorldPvpStanding } from "./world-pvp.js";
+import { BRAND } from "../brand.js";
 
 // World PvP extras (docs/plans/WPVP_REVIEW_2026-11-10.md, recommendations 6, 7, 8). Three officer switches, every one ON by default
 // (owner decision, 13 November 2026) and switched off by an officer with /bg world-pvp: the weekly recap with the defender line, hot zones
@@ -252,6 +253,6 @@ export async function loadWorldPvpExtras(db: Pick<PrismaClient, "guild" | "guild
   const data = await loadWorldPvpData(db, guildId, guild?.gameEdition ?? "forever", now);
   const fields = await loadExtrasFields(db, guildId, settings, data.standings, lang, now);
   if (!fields.length) return [];
-  return [new EmbedBuilder().setColor(0xb91c1c).setTitle(lang === "fr" ? "⚔️ JcJ en monde ouvert cette semaine" : "⚔️ World PvP this week").addFields(fields)
+  return [new EmbedBuilder().setColor(BRAND.colors.alert).setTitle(lang === "fr" ? "⚔️ JcJ en monde ouvert cette semaine" : "⚔️ World PvP this week").addFields(fields)
     .setFooter({ text: reportedFooter(lang) })];
 }

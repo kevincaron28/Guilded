@@ -5,6 +5,7 @@ import { forEachGuildScope, guildWhere } from "./guild-scope.js";
 import { weekStart } from "./dungeon-rules.js";
 import { recentSnapshots, type StatSnapshot } from "./stat-snapshots.js";
 import { scoreCardPng, type ScoreCard } from "./score-card.js";
+import { BRAND } from "../brand.js";
 
 // Officer member-trend graph: in-game roster, Discord members and active members over 30 or 90 days, from the daily
 // GuildStatSnapshot rows (stat-snapshots.ts). Officer-only: `/officer stats trend` (private) and a weekly post in the
@@ -79,7 +80,7 @@ export function memberTrendCard(rows: readonly StatSnapshot[], days: 30 | 90, gu
 export function memberTrendEmbed(card: ScoreCard, lang: Lang): EmbedBuilder {
   const trend = card.trend!;
   const lines = trend.tiles.map(tile => `**${tile.label}**: ${tile.value} (${tile.deltas.map(d => `${d.label} ${d.text}`).join(", ")})`);
-  const embed = new EmbedBuilder().setColor(0xffd100).setTitle(`${lang === "fr" ? "Tendance des membres" : "Member trend"} · ${card.title}`.slice(0, 256))
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(`${lang === "fr" ? "Tendance des membres" : "Member trend"} · ${card.title}`.slice(0, 256))
     .setDescription([...(trend.emptyNote ? [trend.emptyNote] : []), ...lines].join("\n"));
   return embed;
 }

@@ -21,6 +21,7 @@ import { queueWeeklyRecords } from "../services/weekly-records.js";
 import { dailyRecap, dailyRecapCard, dailyRecapEmbed, queueDailyRecaps, recapDay, recapIsEmpty } from "../services/daily-recap.js";
 import { hasPermission } from "../permissions.js";
 import { dungeonShare } from "../services/community-ingame.js";
+import { BRAND } from "../brand.js";
 
 export const statsCommand = new SlashCommandBuilder()
   .setName("stats")
@@ -193,7 +194,7 @@ export function weeklyReportEmbeds(report: WeeklyReport, lang: Lang = "en", lead
 
   const d = report.dungeons;
   if (d.runs > 0) {
-    const dungeons = new EmbedBuilder().setTitle(t(lang, "weekly.dungeons")).setColor(0x5865f2)
+    const dungeons = new EmbedBuilder().setTitle(t(lang, "weekly.dungeons")).setColor(BRAND.colors.gold)
       .setDescription(t(lang, "weekly.dungeonRuns", { completed: d.completed, runs: d.runs }));
     if (d.fastest.length) dungeons.addFields({ name: t(lang, "weekly.fastest"), value: d.fastest.slice(0, 10).map((row) => `${row.dungeon}: ${formatDuration(row.durationSec)} (${row.players.join(", ")})`).join("\n").slice(0, 1024) });
     if (d.topPoints.length) dungeons.addFields({ name: t(lang, "weekly.topPoints"), value: d.topPoints.map((row, i) => `${["🥇", "🥈", "🥉"][i]} ${row.name}: ${dungeonShare(row.points)}`).join("\n") });
@@ -213,7 +214,7 @@ export function weeklyCardExtra(report: WeeklyReport, lang: Lang, embeds: EmbedB
   void _guildName; // kept so callers need no change: the card title is the week, not the server
   if (weekIsEmpty(report)) return {};
   const url = embeds.find(embed => embed.data.title === t(lang, "weekly.dungeons"))?.data.url;
-  const link = url ? [new EmbedBuilder().setColor(0x5865f2).setDescription(t(lang, "weekly.leaderboard", { url })).toJSON()] : [];
+  const link = url ? [new EmbedBuilder().setColor(BRAND.colors.gold).setDescription(t(lang, "weekly.leaderboard", { url })).toJSON()] : [];
   return { card: weeklyReportCard(report, lang, timeZone), cardOnly: { embeds: [textlessEmbed(0xd4af37), ...link] } };
 }
 

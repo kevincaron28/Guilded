@@ -15,6 +15,7 @@ import { currentOfficialSeason, officialSeasonName } from "./season-calendar.js"
 import { loadExtrasFields } from "./world-pvp-extras.js";
 import { loadWorldPvpData, worldPvpCard, worldPvpEmbed, WORLD_PVP_CARD_FILE } from "./world-pvp.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
+import { BRAND } from "../brand.js";
 
 /** The snapshot board id of one mode and bracket. */
 export const bgBoardKey = (ladder: { mode: string; bracket: string }) => `bg:${ladder.mode}:${ladder.bracket}`.slice(0, 120);
@@ -85,7 +86,7 @@ export function bgLadderCard(data: BgLadderData, lang: Lang, classes: ClassBook 
 export function bgLadderEmbed(data: BgLadderData, lang: Lang, image?: string): EmbedBuilder {
   const t = (en: string, french: string) => lang === "fr" ? french : en;
   const name = (value: string) => escapeMarkdown(value).slice(0, 32);
-  const embed = new EmbedBuilder().setColor(0x1d4ed8).setTitle(t("🏴 Battleground ladder", "🏴 Classement des champs de bataille"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.alert).setTitle(t("🏴 Battleground ladder", "🏴 Classement des champs de bataille"));
   if (!data.brackets.length) {
     embed.setDescription(t("No battleground report yet. Members' postmatch reports fill this ladder.", "Aucun rapport de champ de bataille. Les rapports après match des membres remplissent ce classement."));
   } else {

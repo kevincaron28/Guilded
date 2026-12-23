@@ -8,6 +8,7 @@ import { SCORING_V2, SEASON2_DATE } from "../services/dungeon-season2.js";
 import {
   cancelNextSeason, configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, scheduledNext, SeasonCalendarError, type OfficialWindow
 } from "../services/official-seasons.js";
+import { BRAND } from "../brand.js";
 
 // /guilded-season: the bot owner's season calendar (services/official-seasons.ts). Registered only in
 // the owner's server (OWNER_CONSOLE_GUILD_ID, services/owner-commands.ts) and refused for anyone but the Discord application's owner,
@@ -60,7 +61,7 @@ export function calendarEmbed(windows: OfficialWindow[], now = new Date()): Embe
     "Guild officers cannot start or end dungeon seasons; the public leaderboards use the same seasons."
   ];
   const past = windows.filter((w) => w.end && w.end <= now).slice(-5).reverse();
-  const embed = new EmbedBuilder().setColor(0x8b5cf6).setTitle("Dungeon season calendar").setDescription(lines.join("\n\n"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle("Dungeon season calendar").setDescription(lines.join("\n\n"));
   if (past.length) embed.addFields({ name: "Past seasons", value: past.map((w) => `**${w.name}** · ${at(w.start, "d")} → ${at(w.end!, "d")}`).join("\n") });
   return embed;
 }

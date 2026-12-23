@@ -19,6 +19,7 @@ import type { Client } from "discord.js";
 import { createParticipationService } from "../services/participation.js";
 import { eligibleParticipationMember } from "../services/participation-discord.js";
 import { participationRules } from "../services/participation-rules.js";
+import { BRAND } from "../brand.js";
 
 const service = createPollService(prisma);
 const board = createBoardService(prisma);
@@ -68,7 +69,7 @@ export async function pollEmbed(pollId: string): Promise<EmbedBuilder> {
   const expired = !!poll.closesAt && poll.closesAt.getTime() <= Date.now();
   const closed = poll.closed || expired;
   return new EmbedBuilder()
-    .setColor(closed ? 0x808080 : 0x5865f2)
+    .setColor(closed ? 0x808080 : BRAND.colors.gold)
     .setTitle(`📊 ${poll.question}`)
     .setDescription(poll.options.map((option, index) => `**${option}**\n${resultBar(counts[index] ?? 0, total)}`).join("\n\n"))
     .addFields(
@@ -216,7 +217,7 @@ async function showWeeklyQuestionReview(interaction: ChatInputCommandInteraction
   const days = fr ? ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"] : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const clock = `${String(Math.floor(settings.minute / 60)).padStart(2, "0")}:${String(settings.minute % 60).padStart(2, "0")}`;
   await interaction.editReply({ allowedMentions: { parse: [] },
-    embeds: [new EmbedBuilder().setColor(0x5865f2).setTitle(fr ? "Question hebdomadaire · aperçu avant envoi" : "Weekly question · review before posting")
+    embeds: [new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "Question hebdomadaire · aperçu avant envoi" : "Weekly question · review before posting")
       .setDescription([escapeMarkdown(settings.question), ...settings.options.map((option, index) => `${index + 1}. ${escapeMarkdown(option)}`)].join("\n"))
       .addFields({ name: fr ? "Destination et horaire indicatif" : "Destination and proposed schedule", value: `<#${settings.channelId}> · ${days[settings.weekday]} ${clock} · ${settings.timezone}` },
         { name: fr ? "État" : "Status", value: `${review.weekKey} · ${plan.paused ? fr ? "En pause" : "Paused" : occurrence?.status ?? (fr ? "À valider" : "Ready for review")}` })
@@ -250,7 +251,7 @@ export async function handleWeeklyQuestionButton(interaction: ButtonInteraction)
       send: async (settings, pollId) => {
         const channel = await guild.channels.fetch(settings.channelId);
         if (!channel?.isTextBased() || !("send" in channel) || channel.isThread()) throw new Error("Channel unavailable");
-        const message = await channel.send({ embeds: [pollId ? await pollEmbed(pollId) : new EmbedBuilder().setColor(0x5865f2).setTitle(fr ? "Question de la semaine" : "Question of the week").setDescription(escapeMarkdown(settings.question))],
+        const message = await channel.send({ embeds: [pollId ? await pollEmbed(pollId) : new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "Question de la semaine" : "Question of the week").setDescription(escapeMarkdown(settings.question))],
           components: pollId ? pollButtons(pollId, settings.options, false) : [], allowedMentions: { parse: [] } });
         return message.id;
       }

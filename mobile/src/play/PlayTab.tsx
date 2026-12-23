@@ -27,6 +27,7 @@ import { readAccount, writeAccount } from "../campaign/account";
 import { CharacterPage } from "../me/CharacterPage";
 import { DEFAULT_WEB_ORIGIN } from "../links";
 import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView";
+import { bw, nameKey } from "../game/boards";
 
 /** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
 const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
@@ -38,7 +39,9 @@ const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
+export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildState;
+  /** Trash Pull 1.4: my friends' names (game/boards.ts friendNames): their rows show first on the guild board. */
+  friends?: Set<string> }) {
   const session = guild?.session ?? null;
   const preview = guild?.preview ?? false;
   const guildId = !preview && session && !session.personal ? session.guildDiscordId : null;
@@ -172,6 +175,10 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     <Text style={styles.small}>{w(lang, "runs", { n: r.runs })}</Text>
     <Text style={styles.score}>{r.total.toLocaleString()}</Text>
   </View>;
+  // 1.4 (game only): friends on the guild board first, with their place on it, then the whole board
+  const friendsOn = <T extends { name: string }>(rows: T[]) => (IS_GAME && friends?.size ? rows.map((r, i) => ({ r, i })).filter((x) => friends.has(nameKey(x.r.name))) : []);
+  const friendsToday = friendsOn(view?.board ?? []), friendsWeek = friendsOn(view?.week ?? []);
+  const friendRows = boardTab === "today" ? friendsToday.map((x) => todayRow(x.r, x.i)) : friendsWeek.map((x) => weekRow(x.r, x.i));
   const pinned = (rows: ReactElement | null) => rows ? <><Text style={[common.muted, styles.pinLabel]}>{dw(lang, "yourPlace").toUpperCase()}</Text>{rows}</> : null;
 
   return <Screen onRefresh={load}>
@@ -280,6 +287,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
         <SegmentedTabs value={boardTab} onChange={setBoardTab} options={[{ value: "today", label: w(lang, "boardToday") }, { value: "week", label: w(lang, "boardWeek") }]} />
         <Card style={{ marginTop: 10 }}>
           {boardTab === "today" && GUILDED && played ? <Text style={[common.muted, styles.played]}>{played}</Text> : null}
+          {friendRows.length ? <><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "friends").toUpperCase()}</Text><View>{friendRows}</View><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "guild").toUpperCase()}</Text></> : null}
           {boardTab === "today"
             ? (view.board.length ? <>{(GUILDED ? todayPin.top : view.board.slice(0, BOARD_ROWS)).map(todayRow)}{GUILDED && todayPin.mine ? pinned(todayRow(todayPin.mine.row, todayPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>)
             : view.week.length ? <>{(GUILDED ? weekPin.top : view.week.slice(0, BOARD_ROWS)).map(weekRow)}{GUILDED && weekPin.mine ? pinned(weekRow(weekPin.mine.row, weekPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>}

@@ -3,6 +3,7 @@ import { prisma } from "../database.js";
 import { asLang } from "../i18n.js";
 import { loadOfficialWindows, officialWindowAt, scheduledNext, type OfficialWindow } from "../services/official-seasons.js";
 import { guildService, requireGuildContext } from "./context.js";
+import { BRAND } from "../brand.js";
 
 // /organize dungeon-seasons preview: read-only view of the bot owner's season calendar
 // (services/official-seasons.ts). Officers no longer start, end or schedule dungeon seasons.
@@ -31,7 +32,7 @@ export function scheduleEmbed(windows: OfficialWindow[], active: { name: string;
       : "New seasons use the same frozen official rules for every guild. Old local settings are not carried over.",
     fr ? "Classement de la semaine : remis à zéro à la réinitialisation hebdomadaire (mardi 15 h UTC)." : "Weekly board: resets at the weekly reset (Tuesday 15:00 UTC)."
   ].filter(Boolean);
-  return new EmbedBuilder().setColor(0x8b5cf6).setTitle(fr ? "Saisons de donjon" : "Dungeon seasons").setDescription(lines.join("\n\n"));
+  return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "Saisons de donjon" : "Dungeon seasons").setDescription(lines.join("\n\n"));
 }
 
 export async function executeDungeonSchedule(interaction: ChatInputCommandInteraction): Promise<void> {

@@ -67,7 +67,8 @@ import { ALLIANCE_SIGNUP_PREFIX } from "./services/raid-alliance-posts.js";
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
-import { handleOfficerPanelButton, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleCoreRecruit } from "./commands/core-recruit.js";
 import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
 import { expireTransfers } from "./services/character-transfer.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
@@ -448,11 +449,10 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!channel || !channel.isSendable()) return "failed";
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
-        edit: async (channelId, messageId, payload) => {
+        remove: async (channelId, messageId) => {
           const channel = await readyClient.channels.fetch(channelId).catch(() => null);
           if (!channel || !channel.isTextBased()) return;
-          const message = await channel.messages.fetch(messageId).catch(() => null);
-          await message?.edit(payload).catch(() => undefined);
+          await channel.messages.delete(messageId).catch(() => undefined);
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.
@@ -1396,6 +1396,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       reportInteractionError("Character move", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not do that.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isChannelSelectMenu() || interaction.isModalSubmit()) && isCoreRecruitId(interaction.customId)) {
+    try {
+      await handleCoreRecruit(interaction);
+    } catch (error) {
+      reportInteractionError("Core recruiting post", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not prepare that post.");
+      if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
     return;

@@ -32,6 +32,14 @@ describe("verifyEditionZip", () => {
     expect(verifyEditionZip(zip("Guilded-v8.4.2-forever.zip", "forever", "16001, 20506")).join("\n")).toContain("is not only forever interfaces");
   });
 
+  it("accepts the zips of the other WoW versions", () => {
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-classic-era.zip", "classic-era", 11509))).toEqual([]);
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-classic-tbc.zip", "classic-tbc", 20506))).toEqual([]);
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-classic-mists.zip", "classic-mists", 50504))).toEqual([]);
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-retail.zip", "retail", "120107, 120200"))).toEqual([]);
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-retail.zip", "retail", "120107, 16001")).join("\n")).toContain("is not only retail interfaces");
+  });
+
   it("catches the TBC build uploaded in the Forever slot", () => {
     const problems = verifyEditionZip(zip("Guilded-v8.4.2-forever.zip", "classic-tbc", 20506));
     expect(problems.join("\n")).toContain("is not only forever interfaces");
@@ -40,8 +48,8 @@ describe("verifyEditionZip", () => {
 
   it("catches a stale stamp and an unknown package name", () => {
     expect(verifyEditionZip(zip("Guilded-v8.4.2-forever.zip", "forever", 16001, "retail")).join("\n")).toContain("EDITION.txt does not say Edition: forever");
-    // Guilded publishes WoW Forever only: another edition's package name is not a Guilded package.
-    expect(verifyEditionZip(zip("Guilded-v8.4.2-retail.zip", "retail", 120105))[0]).toContain("not an edition package name");
+    // A WoW version Guilded does not publish is not a Guilded package name.
+    expect(verifyEditionZip(zip("Guilded-v8.4.2-classic-wrath.zip", "classic-wrath", 30403))[0]).toContain("not an edition package name");
     expect(verifyEditionZip(zip("Guilded.zip", "forever", 16001))[0]).toContain("not an edition package name");
   });
 });

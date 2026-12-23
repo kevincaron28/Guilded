@@ -11,6 +11,8 @@ import { classLabel, roleLabel, ROLES } from "./recruitment.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
 import { escapeHtml, link, options } from "./web-layout.js";
 import type { WebContext, WebRoute } from "./web-app.js";
+import { followButton, followedBox, followScriptRoute, withFollowScript } from "./follow-players.js";
+import { bestRunIndex, bestStanding, bracketLabel, STANDING_CSS, standingsTable, topPercent, topText, winRatePercent, type ProfileStanding, type StandingQuery } from "./player-standing.js";
 
 export interface ProfileCharacter { name: string; gameEdition?: string; displayName?: string | null; realm: string; source: "guild" | "companion"; isMain?: boolean }
 export interface PlayerProfile { id: string; name: string; public: boolean; /** The player hid their profile (profile-privacy.ts): only they can open it. */ hidden?: boolean; characters: ProfileCharacter[]; runs: LeaderRun[] }
@@ -146,14 +148,49 @@ export function profileDescription(profile: PlayerProfile, t: (en: string, fr: s
 
 export interface ProfileAchievements { publicSection(ctx: WebContext, accountId: string): Promise<string>; imagePath(accountId: string): string }
 
-export function createPlayerProfiles(store: ProfileStore, achievements?: ProfileAchievements): { route: WebRoute; meSection(ctx: WebContext): Promise<string> } {
+/** What the profile asks the leaderboards for its summary: each character by its short and full names (website pick WP5). */
+export const standingQueries = (profile: Pick<PlayerProfile, "characters">): StandingQuery[] =>
+  profile.characters.slice(0, 25).map((char) => ({ names: [...new Set([char.displayName ?? "", char.name].filter(Boolean))], realm: char.realm || null }));
+
+/**
+ * The summary at the top of a player profile (website pick WP5, from phone #1863): the best place in a level range with its Top N%,
+ * the best dungeon score, the duel rating and record, the public runs and the characters; then the place in every level range.
+ */
+export function profileSummary(ctx: Pick<WebContext, "t" | "lang">, profile: PlayerProfile, standing: ProfileStanding | null): string {
+  const { t, lang } = ctx;
+  const tile = (k: string, v: string, sub = "") => `<div class="ptile"><div class="k">${escapeHtml(k)}</div><div class="v">${escapeHtml(v)}</div>${sub ? `<div class="s muted">${escapeHtml(sub)}</div>` : ""}</div>`;
+  const tiles: string[] = [];
+  const best = bestStanding(standing?.brackets ?? []);
+  if (best) {
+    const top = topPercent(best.rank, best.of);
+    tiles.push(tile(t("Best rank", "Meilleur rang"), `#${best.rank}`, [bracketLabel(best.bracket, t), top !== null ? topText(top, lang) : null, best.character ?? null].filter(Boolean).join(" · ")));
+  }
+  const points = profile.runs.map((run) => scoreRun(run, publicRules())?.points ?? null);
+  const top = profile.runs[bestRunIndex(points)];
+  if (top) tiles.push(tile(t("Best dungeon score", "Meilleur score de donjon"), String(points[profile.runs.indexOf(top)]), top.dungeonName));
+  const duel = standing?.duel;
+  if (duel) {
+    const rate = winRatePercent(duel.wins, duel.losses);
+    tiles.push(tile(t("Duel rating", "Cote en duel"), String(duel.rating), [duel.rank ? `#${duel.rank}` : t("in placement", "en placement"), `${duel.wins}–${duel.losses}`, rate !== null ? (lang === "fr" ? `${rate} %` : `${rate}%`) : null].filter(Boolean).join(" · ")));
+  }
+  const last = profile.runs[0];
+  tiles.push(tile(t("Public runs", "Donjons publics"), String(profile.runs.length), last ? `${t("last", "dernier")} ${last.endedAt.toISOString().slice(0, 10)}` : t("none yet", "aucun pour l'instant")));
+  tiles.push(tile(t("Characters", "Personnages"), String(profile.characters.length)));
+  const ranks = standing?.brackets.length ? `<h2>${t("Dungeon ranks this season", "Rangs en donjon cette saison")}</h2>` + standingsTable(standing.brackets, ctx, escapeHtml) : "";
+  return STANDING_CSS + `<div class="psum" aria-label="${escapeHtml(t("Summary", "Résumé"))}">${tiles.join("")}</div>` + ranks;
+}
+
+export function createPlayerProfiles(store: ProfileStore, achievements?: ProfileAchievements, standings?: (characters: StandingQuery[]) => Promise<ProfileStanding>): { route: WebRoute; meSection(ctx: WebContext): Promise<string> } {
   const path = (id: string) => `/players/${encodeURIComponent(id)}`;
   function details(ctx: WebContext, profile: PlayerProfile): string {
     const { t, lang } = ctx;
     const characters = profile.characters.map(char => `<li><a href="${link(characterPath({ character: char.name, realm: char.realm }), lang, { edition: char.gameEdition ?? "forever" })}">${escapeHtml(char.displayName || char.name)}</a>${armoryAnchor(char, t)} · ${escapeHtml(char.realm)} <span class="tag">${char.source === "guild" ? t("Linked in Discord", "Lié dans Discord") : t("Companion character", "Personnage du compagnon")}</span></li>`).join("");
-    const runs = profile.runs.map(run => {
-      const score = scoreRun(run, publicRules());
-      return `<tr><td><a href="${link(runPath(run.runId), lang, { edition: run.gameEdition ?? "forever" })}">${escapeHtml(run.dungeonName)}</a></td><td>${run.endedAt.toISOString().slice(0, 10)}</td><td>${formatDuration(run.durationSec)}</td><td>${score ? `${score.points}` : "—"}</td><td>${run.confirmations >= 2 ? t("Party confirmed", "Confirmé par le groupe") : t("One upload", "Un envoi")}</td></tr>`;
+    // WP5: the run with the most points is marked "Best run".
+    const scores = profile.runs.map(run => scoreRun(run, publicRules()));
+    const bestAt = bestRunIndex(scores.map(score => score?.points ?? null));
+    const runs = profile.runs.map((run, i) => {
+      const score = scores[i];
+      return `<tr><td><a href="${link(runPath(run.runId), lang, { edition: run.gameEdition ?? "forever" })}">${escapeHtml(run.dungeonName)}</a>${i === bestAt ? ` <span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td><td>${run.endedAt.toISOString().slice(0, 10)}</td><td>${formatDuration(run.durationSec)}</td><td>${score ? `${score.points}` : "—"}</td><td>${run.confirmations >= 2 ? t("Party confirmed", "Confirmé par le groupe") : t("One upload", "Un envoi")}</td></tr>`;
     }).join("");
     return `<h2>${t("Characters", "Personnages")}</h2>${characters ? `<ul>${characters}</ul>` : `<p>${t("No linked characters yet. Link a character in your guild's Discord, or upload a completed run with your personal companion.", "Aucun personnage lié. Lie un personnage dans le Discord de ta guilde ou envoie un donjon terminé avec ton compagnon personnel.")}</p>`}`
       + `<h2>${t("Recent public runs", "Donjons publics récents")}</h2><p>${t("Latest 50 accepted runs. Open a character for seasonal scores and best runs. Uploads are community reports, not Blizzard verification.", "Les 50 derniers donjons acceptés. Ouvre un personnage pour ses scores saisonniers et meilleurs donjons. Les envois sont des rapports communautaires, sans vérification de Blizzard.")}</p>`
@@ -162,6 +199,7 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
   const route: WebRoute = async (ctx, kit) => {
     const { t, lang } = ctx;
     const target = ctx.request.path;
+    if (target === "/players/follow.js") return followScriptRoute(ctx, kit);
     // /players/search.json (phone app, December 2026: character search in the app): the same public rows as the directory, as JSON.
     if (target === "/players/search.json") {
       if (!["GET", "HEAD"].includes(ctx.request.method)) return { status: 405, headers: { "content-type": "application/json; charset=utf-8", allow: "GET, HEAD" }, body: "" };
@@ -193,12 +231,12 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
         + `<div><button class="button" type="submit">${t("Search", "Rechercher")}</button></div></form>`;
       const card = (row: PlayerRow) => `<article class="card"><h2><a href="${link(path(row.id), lang)}">${escapeHtml(row.character)}</a></h2>`
         + `<p class="tag">${escapeHtml([row.className && classLabel(row.className, lang), row.role && roleLabel(row.role, lang), row.level ? `${t("level", "niveau")} ${row.level}` : null, row.realm, row.guild].filter(Boolean).join(" · "))}</p></article>`;
-      return kit.page(200, t("Players", "Joueurs"), `<h1>${t("Guilded players", "Joueurs Guilded")}</h1><p>${t("Public player profiles: characters, dungeon runs and scores. Each player shows once, by their character.", "Profils publics : personnages, donjons et scores. Chaque joueur apparaît une fois, par son personnage.")}</p>`
-        + form
+      return withFollowScript(kit.page(200, t("Players", "Joueurs"), `<h1>${t("Guilded players", "Joueurs Guilded")}</h1><p>${t("Public player profiles: characters, dungeon runs and scores. Each player shows once, by their character.", "Profils publics : personnages, donjons et scores. Chaque joueur apparaît une fois, par son personnage.")}</p>`
+        + followedBox(ctx) + form
         + (shown.length ? `<div class="cards">${shown.map(card).join("")}</div>` : `<p class="muted">${t("No player matches these filters.", "Aucun joueur ne correspond à ces filtres.")}</p>`)
         + `<p>${after ? `<a href="${link("/players/", lang, keep)}">${t("First page", "Première page")}</a> ` : ""}`
         + (rows.length > PAGE_SIZE ? `<a href="${link("/players/", lang, { ...keep, after: encodeCursor(shown[shown.length - 1]!) })}">${t("Next", "Suivant")}</a>` : "") + "</p>",
-        { description: PLAYERS_DESCRIPTION[lang] });
+        { description: PLAYERS_DESCRIPTION[lang] }));
     }
     const match = /^\/players\/([a-z0-9]{20,40})\/?$/.exec(target);
     if (!match) return null;
@@ -208,7 +246,11 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
     if (!stored?.public || (stored.hidden && ctx.account?.id !== stored.id)) return kit.page(404, t("Not found", "Introuvable"), `<h1>${t("Profile unavailable", "Profil indisponible")}</h1>`, { noindex: true });
     const profile = stored;
     const badges = achievements ? await achievements.publicSection(ctx, profile.id) : "";
-    return kit.page(200, profile.name, `<h1>${escapeHtml(profile.name)}</h1>${badges}${details(ctx, profile)}`, { description: profileDescription(profile, ctx.t), ...(badges && achievements ? { shareImage: achievements.imagePath(profile.id) } : {}) });
+    // WP5: the summary first (a failed read of the leaderboards only leaves the ranks and duels out); WP11: follow the main character.
+    const standing = standings && profile.characters.length ? await standings(standingQueries(profile)).catch(() => null) : null;
+    const main = profile.characters[0];
+    const follow = main ? followButton(ctx, { name: main.displayName || main.name, realm: main.realm || null, path: characterPath({ character: main.name, realm: main.realm }) }) : "";
+    return withFollowScript(kit.page(200, profile.name, `<h1>${escapeHtml(profile.name)}</h1>${follow}${profileSummary(ctx, profile, standing)}${badges}${details(ctx, profile)}`, { description: profileDescription(profile, ctx.t), ...(badges && achievements ? { shareImage: achievements.imagePath(profile.id) } : {}) }));
   };
   return {
     route,
@@ -220,7 +262,7 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
       const { t, lang } = ctx;
       return `<h2>${t("Your player profile", "Ton profil joueur")}</h2><p>${t("Everything is shared: your display name, linked characters, badges and public runs appear on your public profile and the leaderboards. Pairing codes and application messages stay private.", "Tout est partagé : ton nom affiché, tes personnages liés, tes badges et tes donjons publics apparaissent sur ton profil public et les classements. Les codes et messages de candidature restent privés.")}</p>`
         + `<p><a href="${link(path(profile.id), lang)}">${t("View your public profile", "Voir ton profil public")}</a></p>`
-        + details(ctx, profile);
+        + STANDING_CSS + details(ctx, profile);
     }
   };
 }

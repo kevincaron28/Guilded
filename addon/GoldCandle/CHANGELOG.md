@@ -1,4 +1,4 @@
-# GoldCandle next version (not released yet)
+# GoldCandle 0.7.0 beta (23 December 2026)
 
 Merchant's Favor (Craft tab > **Favor**, or `/gc favor`):
 

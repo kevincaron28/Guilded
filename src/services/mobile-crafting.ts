@@ -164,3 +164,60 @@ export async function requestCraftFor(database: Db, discordUserId: string, input
     return { status: "refused", message: error instanceof Error ? error.message : "That request was not saved." };
   }
 }
+
+// Phone page review 5 (22 Dec 2026, Kevin: "All 6"): "Orders I can make". The guild's open requests that one of my characters knows
+// the recipe for (the recipes their addons scanned), not my own, and not asked of someone else by name; Claim takes it like the
+// Discord button, as that character.
+export interface CraftOrder { id: string; item: string; quantity: number; requester: string; profession: string | null; character: string; note: string | null; materials: boolean; createdAt: string }
+export const ORDERS_MAX = 30;
+
+async function myRecipes(database: Pick<PrismaClient, "recipeKnown" | "character">, guildId: string, memberId: string): Promise<Map<number, string>> {
+  const characters = await database.character.findMany({ where: { guildId, memberId }, select: { name: true }, take: 30 });
+  if (!characters.length) return new Map();
+  const names = characters.map((row) => row.name);
+  const rows = await database.recipeKnown.findMany({ where: { guildId, character: { in: names, mode: "insensitive" } }, select: { itemKey: true, character: true }, take: 5000 });
+  const byKey = new Map<number, string>();
+  for (const row of rows) if (!byKey.has(row.itemKey)) byKey.set(row.itemKey, row.character);
+  return byKey;
+}
+
+export async function craftOrdersFor(database: Pick<PrismaClient, "member" | "recipeKnown" | "character" | "craftRequest">, discordUserId: string, guildDiscordId: unknown,
+  allows: (id: string) => boolean = () => true): Promise<{ orders: CraftOrder[] } | null> {
+  const member = await memberIn(database, discordUserId, guildDiscordId, allows);
+  if (!member) return null;
+  const recipes = await myRecipes(database, member.guildId, member.id);
+  if (!recipes.size) return { orders: [] };
+  const rows = await database.craftRequest.findMany({
+    where: { guildId: member.guildId, status: "OPEN", requesterId: { not: member.id }, itemKey: { in: [...recipes.keys()] } },
+    select: { id: true, item: true, quantity: true, profession: true, note: true, materialsProvided: true, createdAt: true, itemKey: true, askedCharacter: true, requester: { select: { displayName: true } } },
+    orderBy: { createdAt: "asc" }, take: 100
+  });
+  const mine = new Set([...recipes.values()].map((name) => name.toLowerCase()));
+  const orders = rows.filter((row) => !row.askedCharacter || mine.has(row.askedCharacter.toLowerCase())).slice(0, ORDERS_MAX).map((row) => ({
+    id: row.id, item: row.item, quantity: row.quantity, requester: row.requester.displayName, profession: row.profession,
+    character: row.askedCharacter ?? recipes.get(row.itemKey ?? 0) ?? "", note: row.note, materials: row.materialsProvided, createdAt: row.createdAt.toISOString()
+  }));
+  return { orders };
+}
+
+export type CraftClaimOutcome = { status: "ok"; id: string; guildId: string; guildDiscordId: string; memberId: string; character: string } | { status: "invalid" | "gone" } | { status: "refused"; message: string };
+
+/** Claim an open order from the phone, only one a character of mine can make; recorded as that character, from "phone". */
+export async function claimCraftFor(database: Pick<PrismaClient, "member" | "recipeKnown" | "character" | "craftRequest">, discordUserId: string, input: { guildDiscordId?: unknown; id?: unknown },
+  allows: (id: string) => boolean = () => true): Promise<CraftClaimOutcome> {
+  if (typeof input.id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(input.id)) return { status: "invalid" };
+  const member = await memberIn(database, discordUserId, input.guildDiscordId, allows);
+  if (!member) return { status: "gone" };
+  const request = await database.craftRequest.findFirst({ where: { id: input.id, guildId: member.guildId }, select: { id: true, itemKey: true, askedCharacter: true } });
+  if (!request || request.itemKey === null) return { status: "gone" };
+  const recipes = await myRecipes(database, member.guildId, member.id);
+  const character = request.askedCharacter && [...recipes.values()].some((name) => name.toLowerCase() === request.askedCharacter!.toLowerCase()) ? request.askedCharacter : recipes.get(request.itemKey);
+  if (!character || (request.askedCharacter && request.askedCharacter.toLowerCase() !== character.toLowerCase())) return { status: "refused", message: "None of your characters can make this one." };
+  try {
+    await createCraftService(database).claim(member.guildId, request.id, member.id);
+    await database.craftRequest.updateMany({ where: { id: request.id, status: "CLAIMED", crafterId: member.id }, data: { crafterCharacter: character, claimSource: "phone" } });
+    return { status: "ok", id: request.id, guildId: member.guildId, guildDiscordId: input.guildDiscordId as string, memberId: member.id, character };
+  } catch (error) {
+    return { status: "refused", message: error instanceof Error ? error.message : "That order was not claimed." };
+  }
+}

@@ -5,6 +5,7 @@ import { addRecent, craftersByToday, parseRecent, categoryIcon, categoryLabel, c
 import { errorText } from "../errors";
 import type { Lang } from "../i18n";
 import { clearSession, readCraftRecent, saveCraftRecent, type Session } from "../storage";
+import { CraftOrders } from "./CraftOrders";
 import { Card, EmptyState, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 
@@ -230,6 +231,7 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
       ? <AskCard key={item.itemKey} lang={lang} item={item} session={session} onCancel={() => setPicked(null)}
         onSent={() => { setPicked(null); setDone(session ? w("sent", lang) : w("sampleSent", lang)); setReload((n) => n + 1); }} />
       : <ItemRow key={item.itemKey} item={item} lang={lang} now={now} onPress={() => { Keyboard.dismiss(); setPicked(item); setDone(null); if (searching) remember(query); }} />)}
+    {typed === 0 ? <CraftOrders lang={lang} session={session} reloadKey={reload} onClaimed={() => setReload((n) => n + 1)} /> : null}
   </>;
 }
 

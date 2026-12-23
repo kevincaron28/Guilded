@@ -41,6 +41,8 @@ describe("where a destination lands", () => {
     expect(routeTarget({ section: "reserves" })).toEqual({ tab: "guild", part: "roster" });
     // Finder stage 1: a group finder push opens Guild > Groups.
     expect(routeTarget({ section: "groups" })).toEqual({ tab: "guild", part: "groups" });
+    expect(routeTarget({ section: "crafting" })).toEqual({ tab: "guild", part: "crafting" });
+    expect(notificationRoute({ type: "craft", guildDiscordId: "123456", requestId: "r1", event: "done" })).toEqual({ section: "crafting", guildDiscordId: "123456" });
   });
   it("sends Android Back to the home tab, and leaves the app from there", async () => {
     const { backTarget } = await import("./routes");

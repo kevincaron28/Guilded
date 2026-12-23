@@ -489,7 +489,9 @@ export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: b
   // is signed up; these switch each kind off). An older bot leaves them out: they read as on.
   raidReminders: boolean; raidChanges: boolean;
   // Live dungeon finder stage 1 (1.3.0): someone joined my group, a spot opened for me, my group is full, a new group fits my saved filter.
-  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean }
+  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean;
+  // Crafting (review 5): someone took or finished my crafting request.
+  craftUpdates: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -597,6 +599,7 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
       groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
+      craftUpdates: row?.craftUpdates !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }
@@ -808,6 +811,22 @@ export class GuildedClient {
   async cancelCraft(guildDiscordId: string, id: string): Promise<void> {
     const { status, body } = await this.call("/api/v1/me/craft-request/cancel", { method: "POST", body: { guildDiscordId, id } });
     if (status !== 200) throw new ApiError(messageOf(body, "That request was not cancelled."), status);
+  }
+
+  /** Open requests from guildmates that one of my characters can make (review 5). 404/405: an older server, so the section stays hidden. */
+  async craftOrders(guildDiscordId: string): Promise<unknown | null> {
+    const { status, body } = await this.call(`/api/v1/me/craft-orders?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 404 || status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "Orders could not be loaded."), status);
+    return body;
+  }
+
+  /** Takes one of those orders for the character that knows the recipe; the craft board post and the requester hear about it. */
+  async claimCraftOrder(guildDiscordId: string, id: string): Promise<{ character: string | null }> {
+    const { status, body } = await this.call("/api/v1/me/craft-orders/claim", { method: "POST", body: { guildDiscordId, id } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That order was not claimed."), status);
+    const row = record(body);
+    return { character: typeof row?.character === "string" ? row.character : null };
   }
 
   /** The guild activity feed of one server (0.6.0). 404/405: this server does not offer it yet. */

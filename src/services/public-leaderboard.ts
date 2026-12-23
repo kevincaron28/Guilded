@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
+import type { LandingSnapshots } from "./landing-snapshot.js";
 import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { HIDDEN_MARK, NOBODY_HIDDEN, hiddenKey, hiddenLookup, isHiddenKey, isHiddenPlayer, showHiddenMarks, type HiddenIdentity } from "./profile-privacy.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
@@ -832,7 +833,9 @@ export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalSt
   /** The same picture from the address Blizzard's character-media gave (the Armory sheet's figureUrl). */
   figureFromUrl?: (url: string) => Promise<Buffer | null>;
   /** Blizzard Armory character sheets and item icons (armory-profile.ts); no sheet without it. */
-  sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> } }
+  sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> };
+  /** The landing page's last good copy for signed-out visitors (landing-snapshot.ts), served while a restart's cold build runs. */
+  snapshots?: LandingSnapshots }
 
 export { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
 
@@ -904,7 +907,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   // Empties the cache at once: called when a guild turns its public pages on or off, changes its address, or a member hides or shows a profile.
   // Rendered pictures of the homepage carousel (recent activity): a few dozen at most, served only while their item is still in the feed.
   const recentPictures = new Map<string, { at: number; bytes: Buffer }>();
-  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); guildEntriesCache.clear(); coldLoads.clear(); recentPictures.clear(); };
+  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); guildEntriesCache.clear(); coldLoads.clear(); recentPictures.clear(); deps.snapshots?.drop(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
   const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
@@ -2579,6 +2582,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     let edition;
     try { edition = gameEditionOf({ gameEdition: ctx.request.query.get("edition") ?? "forever" }); }
     catch { return Promise.resolve(kit.page(400, "Unknown WoW edition", "")); }
-    return withEdition(edition, async () => { await refreshSeasons(); return route(ctx, kit); }).then((response) => response && typeof response.body === "string" ? { ...response, body: showHiddenMarks(response.body, ctx.lang) } : response);
+    const render = () => withEdition(edition, async () => { await refreshSeasons(); return route(ctx, kit); }).then((response) => response && typeof response.body === "string" ? { ...response, body: showHiddenMarks(response.body, ctx.lang) } : response);
+    // The bare landing page for a signed-out visitor: after a restart, the last good copy while the cold build runs (no 502).
+    const bare = ctx.request.path === "/leaderboards/" && ctx.request.method === "GET" && !ctx.account
+      && [...ctx.request.query.keys()].every((key) => key === "lang" || key === "edition");
+    return bare && deps.snapshots ? deps.snapshots.serve(`${edition}-${ctx.lang}`, render) : render();
   }, meSection: async (context) => { await refreshSeasons(); return meSection(context); }, warm, clear, recentlyUsed: () => lastRequestAt > 0 && now().getTime() - lastRequestAt < 600_000 };
 }

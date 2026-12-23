@@ -150,6 +150,7 @@ import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
+import { createLandingSnapshots, defaultLandingSnapshotDir } from "./services/landing-snapshot.js";
 import { exchangePersonalCode, isPersonalCode, issuePersonalCredential, personalAccess, prismaPersonalStore } from "./services/personal-pairing.js";
 import { claimDevice, DEVICE_FEATURES, DEVICE_LIMITS, networkKey, DeviceError, deviceFor, handleDeviceUpload, memberForCredential, pickServer, prismaInstallStore, registerDevice, windowLimiter } from "./services/companion-device.js";
 import { loadOfficialWindows } from "./services/official-seasons.js";
@@ -332,7 +333,7 @@ export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
   const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) } });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: createLandingSnapshots({ dir: defaultLandingSnapshotDir() }) });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
   // takes longer than the website waits, so the first visitor after a quiet night got an error).

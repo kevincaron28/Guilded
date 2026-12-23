@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { cacheKey } from "./cache";
-import type { Lang } from "./i18n";
+import { clockOption, type Lang } from "./i18n";
 import { fetchRaids, type RaidBoard } from "./publicApi";
 import { countdown, nextWeeklyReset, phoneRegion, upcomingUnlock } from "./resets";
 import { Card, colors } from "./ui";
@@ -33,7 +33,7 @@ const isRaidBoard = (data: unknown): data is RaidBoard => typeof data === "objec
 
 /** The phone's own day and time for a moment, e.g. "Tue 10:00 a.m.". */
 function localTime(at: number, lang: Lang): string {
-  try { return new Date(at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }); } catch { return new Date(at).toISOString().slice(0, 16).replace("T", " "); }
+  try { return new Date(at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { weekday: "short", hour: "numeric", minute: "2-digit", ...clockOption() }); } catch { return new Date(at).toISOString().slice(0, 16).replace("T", " "); }
 }
 
 /** "My week": the weekly raid reset, the raid unlock until it passes, and a weekly checklist kept on this phone. No sign-in or guild needed; the unlock date and the raid names are the public raid board's. */

@@ -4,7 +4,7 @@ import { ApiError, GuildedClient } from "../api";
 import { guildCacheKey } from "../cache";
 import { byDay, feedLine, money, parseFeed, type Feed, type FeedItem } from "../feed";
 import { FEED_FILTERS, filterFeed, foldGifts, rowCharacter, weekSummary, type FeedFilter, type FeedRow } from "../feedView";
-import type { Lang } from "../i18n";
+import { clockOption, type Lang } from "../i18n";
 import { CharacterPage } from "../me/CharacterPage";
 import { sampleFeed } from "../sample";
 import { clearSession, type Session } from "../storage";
@@ -25,7 +25,8 @@ const words = {
   week: { en: "This week: {joined} joined, {left} left, {gifts} gifts, {kills} kills", fr: "Cette semaine : {joined} arrivées, {left} départs, {gifts} dons, {kills} victoires" },
   all: { en: "All", fr: "Tout" }, members: { en: "Members", fr: "Membres" }, ranks: { en: "Ranks", fr: "Rangs" }, gifts: { en: "Bank gifts", fr: "Dons" }, kills: { en: "Raid kills", fr: "Victoires" },
   gave: { en: "{name} gave {n} gifts to the guild bank", fr: "{name} a fait {n} dons à la banque de guilde" },
-  back: { en: "Back", fr: "Retour" }
+  back: { en: "Back", fr: "Retour" },
+  older: { en: "Show older (30 days)", fr: "Voir plus ancien (30 jours)" }, failedOlder: { en: "The older activity did not load.", fr: "L'activité plus ancienne n'a pas pu être chargée." }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -40,14 +41,23 @@ export function FeedScreen({ lang, session }: { lang: Lang; session: Session | n
     try { return parseFeed(await new GuildedClient(session.apiOrigin, session.companionCredential).guildFeed(session.guildDiscordId)); }
     catch (error) { if (error instanceof ApiError && error.status === 401) await clearSession(); throw error; }
   }, isFeed);
-  useOnPull(feed.reload);
   const [about, setAbout] = useState(false);
   const [filter, setFilter] = useState<FeedFilter>("all");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [character, setCharacter] = useState<string | null>(null);
-  const data = feed.data;
+  // Page review 14: "Show older" loads 30 days for this visit (a newer server; an older one answers with 14 and the button goes).
+  const [older, setOlder] = useState<Feed | null>(null);
+  const [olderState, setOlderState] = useState<"idle" | "loading" | "failed">("idle");
+  const loadOlder = async () => {
+    if (!session || olderState === "loading") return;
+    setOlderState("loading");
+    try { setOlder(parseFeed(await new GuildedClient(session.apiOrigin, session.companionCredential).guildFeed(session.guildDiscordId, 30))); setOlderState("idle"); }
+    catch { setOlderState("failed"); }
+  };
+  useOnPull(() => { setOlder(null); setOlderState("idle"); feed.reload(); });
+  const data = older ?? feed.data;
   if (character && session) return <CharacterPage lang={lang} origin={session.apiOrigin} name={character} className={null} level={null} onBack={() => setCharacter(null)} backLabel={w("back", lang)} />;
-  const time = (at: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  const time = (at: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(new Date(at));
   const line = (dot: string, text: string, at: string, who: string | null, key: string) => <Pressable key={key} disabled={!who || !session} onPress={() => who && setCharacter(who)}
     accessibilityRole={who && session ? "button" : undefined} accessibilityLabel={text} style={[common.row, { alignItems: "flex-start" }]}>
     <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, marginRight: 10, backgroundColor: dot }} />
@@ -92,6 +102,9 @@ export function FeedScreen({ lang, session }: { lang: Lang; session: Session | n
           <Text style={common.label}>{group.day.toUpperCase()}</Text>
           {foldGifts(group.items).map((r, i) => row(r, group.day, i))}
         </View>)}
+        {session && data.days < 30 && !older ? <Pressable onPress={() => void loadOlder()} disabled={olderState === "loading"} accessibilityRole="button" style={common.secondary}>
+          <Text style={common.secondaryText}>{w("older", lang)}</Text></Pressable> : null}
+        {olderState === "loading" ? <ActivityIndicator color={colors.gold} /> : olderState === "failed" ? <Text style={common.error}>{w("failedOlder", lang)}</Text> : null}
       </>}
   </>;
 }

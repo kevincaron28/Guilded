@@ -3,7 +3,7 @@
 export const TITLE_MAX = 80;
 export const BODY_MAX = 1000;
 
-export interface Announcement { id: string; title: string; body: string; author: string | null; pushed: boolean; createdAt: string; mine: boolean }
+export interface Announcement { id: string; title: string; body: string; author: string | null; pushed: boolean; createdAt: string; mine: boolean; pinned: boolean; edited: boolean }
 export interface AnnouncementList { announcements: Announcement[]; officer: boolean }
 
 const obj = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -16,7 +16,9 @@ export function parseAnnouncements(data: unknown): AnnouncementList {
     const row = obj(raw);
     if (!row || typeof row["id"] !== "string" || typeof row["title"] !== "string" || typeof row["body"] !== "string") continue;
     announcements.push({ id: row["id"], title: row["title"], body: row["body"], author: typeof row["author"] === "string" ? row["author"] : null,
-      pushed: row["pushed"] === true, createdAt: typeof row["createdAt"] === "string" ? row["createdAt"] : "", mine: row["mine"] === true });
+      pushed: row["pushed"] === true, createdAt: typeof row["createdAt"] === "string" ? row["createdAt"] : "", mine: row["mine"] === true,
+      // Page review 12 (optional, from newer servers): the pinned post and whether its text was changed after posting.
+      pinned: row["pinned"] === true, edited: typeof row["editedAt"] === "string" });
   }
   return { announcements: announcements.slice(0, 30), officer: root?.["officer"] === true };
 }

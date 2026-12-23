@@ -19,9 +19,10 @@ describe("guild member list", () => {
       { nameKey: "cleo", name: "Cleo", level: 12, className: "Priest", rankName: "Initiate", rankIndex: 6, lastOnlineAt: null, observedAt: new Date("2026-12-06T10:00:00Z") }
     ]) },
     character: { findMany: vi.fn(async () => [
-      { memberId: "m1", name: "Aria", displayName: null, realm: "", gameEdition: "forever", isMain: true },
-      { memberId: "m1", name: "Bram", displayName: null, realm: "", gameEdition: "forever", isMain: false }
-    ]) }
+      { memberId: "m1", name: "Aria", displayName: null, realm: "", gameEdition: "forever", isMain: true, spec: "Frost", raidRole: null },
+      { memberId: "m1", name: "Bram", displayName: null, realm: "", gameEdition: "forever", isMain: false, spec: null, raidRole: "DPS" }
+    ]) },
+    recipeKnown: { findMany: vi.fn(async () => [{ character: "Aria", profession: "Tailoring" }, { character: "aria", profession: "Enchanting" }, { character: "Aria", profession: "Tailoring" }]) }
   });
   it("lists the in-game roster with linked main/alt, the alt's main and my own characters", async () => {
     const result = await guildRosterFor(database() as never, "u1", GUILD);
@@ -32,6 +33,12 @@ describe("guild member list", () => {
       expect.objectContaining({ name: "Cleo", linked: null, mine: false })
     ]);
     expect(JSON.stringify(result)).not.toContain("discord");
+  });
+  it("adds the spec, raid role and scanned professions of linked characters (page review 6)", async () => {
+    const result = await guildRosterFor(database() as never, "u1", GUILD);
+    expect(result?.members[0]).toMatchObject({ name: "Aria", spec: "Frost", raidRole: null, professions: ["Tailoring", "Enchanting"] });
+    expect(result?.members[1]).toMatchObject({ name: "Bram", raidRole: "DPS", professions: [] });
+    expect(result?.members[2]).toMatchObject({ name: "Cleo", spec: null, raidRole: null, professions: [] });
   });
   it("answers nothing to a non-member or another server", async () => {
     expect(await guildRosterFor(database(false) as never, "u1", GUILD)).toBeNull();
@@ -93,6 +100,7 @@ describe("officer tools on the phone", () => {
   const raids = () => ({
     create: vi.fn(async (input: { title: string; scheduledAt: Date }) => ({ id: "n".repeat(24), title: input.title, scheduledAt: input.scheduledAt })),
     start: vi.fn(async () => ({})),
+    end: vi.fn(async () => ({})),
     recordAttendance: vi.fn(async () => ({}))
   });
   it("posts a raid from a template at its usual time, in the guild's time zone", async () => {
@@ -118,5 +126,16 @@ describe("officer tools on the phone", () => {
     planned.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "PLANNED", scheduledAt: new Date() }));
     expect(await manageRaid(planned as never, service as never, "g1", "o", { raidId: RAID, start: true })).toEqual({ status: "ok" });
     expect(service.start).toHaveBeenCalledWith(RAID, "g1");
+  });
+  it("ends only a running raid (page review 4)", async () => {
+    const service = raids();
+    const planned = database();
+    planned.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "PLANNED", scheduledAt: new Date() }));
+    expect(await manageRaid(planned as never, service as never, "g1", "o", { raidId: RAID, end: true })).toMatchObject({ status: "refused" });
+    expect(service.end).not.toHaveBeenCalled();
+    const running = database();
+    running.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "ACTIVE", scheduledAt: new Date() }));
+    expect(await manageRaid(running as never, service as never, "g1", "o", { raidId: RAID, end: true })).toEqual({ status: "ok" });
+    expect(service.end).toHaveBeenCalledWith(RAID, "g1");
   });
 });

@@ -21,7 +21,7 @@ describe("home-screen raid widget", () => {
     const data = widgetData([{ id: "a", title: "Molten night", at: at(2.5), core: "Core A" }, { id: "b", title: "Second", at: at(26), core: null }],
       { a: { status: "SIGNED_UP", late: true } }, "en", now);
     const view = widgetView(parseWidgetData(JSON.stringify(data)), now);
-    expect(view).toMatchObject({ title: "Molten night · Core A", when: "in 2 h 30", status: "You're in · running late", answered: true });
+    expect(view).toMatchObject({ title: "Molten night · Core A", when: "in 2 h 30 · 8:30 PM", status: "You're in · running late", answered: true, link: "guilded://raids?raidId=a" });
     expect(view.next).toMatch(/^Then: Second, tomorrow /);
   });
 
@@ -37,5 +37,24 @@ describe("home-screen raid widget", () => {
     expect(countdownText(at(0.5), now, "en")).toBe("in 30 min");
     expect(countdownText(at(3), now, "fr")).toBe("dans 3 h");
     expect(countdownText(at(26), now, "en")).toMatch(/^tomorrow \d\d:\d\d$/);
+  });
+
+  it("opens the raid, says who's coming and when the copy is old", () => {
+    const data = widgetData([{ id: "r1", title: "Molten", at: at(3), core: null, signups: [{ role: "T", status: "S" }, { role: "H", status: "S" }, { role: "D", status: "S" }, { role: "D", status: "M" }] },
+      { id: "r2", title: "Onyxia", at: at(30), core: null }, { id: "r3", title: "ZG", at: at(50), core: null }, { id: "r4", title: "AQ", at: at(70), core: null }], { r2: { status: "MAYBE" } }, "en", now, "123456789");
+    const read = parseWidgetData(JSON.stringify(data));
+    const view = widgetView(read, now);
+    expect(view.link).toBe("guilded://raids?raidId=r1&guild=123456789");
+    expect(view.who).toBe("3 signed up · 1 tank · 1 healer");
+    expect(view.old).toBeNull();
+    expect(view.rows.map((row) => row.title)).toEqual(["Molten", "Onyxia", "ZG"]);
+    expect(view.rows[1]).toMatchObject({ status: "Maybe", answered: true });
+    expect(widgetView(read, now + 7 * 3_600_000).old).toBe("Updated 7 h ago · open Guilded");
+    expect(widgetView(widgetData([], {}, "fr", now), now + 3 * 86_400_000).old).toBe("Mis à jour il y a 3 jours · ouvre Guilded");
+  });
+
+  it("reads an older saved copy without ids or counts", () => {
+    const view = widgetView(parseWidgetData(JSON.stringify({ savedAt: new Date(now).toISOString(), lang: "en", raids: [{ title: "Old", at: at(2), core: null, answer: null, late: false }] })), now);
+    expect(view).toMatchObject({ link: "guilded://raids", who: null, answered: false });
   });
 });

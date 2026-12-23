@@ -218,7 +218,7 @@ export function useGuild(defaultOrigin: string) {
   // The Android home-screen widget redraws from a saved copy of the next raids and my answers (not in the sample guild).
   useEffect(() => {
     if (!snapshot || preview || !session || session.personal) return;
-    void refreshRaidWidget(widgetData(raids ?? [], answers, lang));
+    void refreshRaidWidget(widgetData(raids ?? [], answers, lang, Date.now(), session.guildDiscordId));
   }, [snapshot, preview, session, raids, answers, lang]);
 
   /**
@@ -414,7 +414,7 @@ export function useGuild(defaultOrigin: string) {
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, reminderLeads, setReminderLeads, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind, setPushKindsMany,
-    hasGuild, signedIn, guildName
+    hasGuild, signedIn, guildName, answersRead
   };
 }
 

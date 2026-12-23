@@ -53,7 +53,7 @@ describe("PvP group post", () => {
     expect(json.description).toContain("<t:1794160800:R>");
     const field = (name: string) => json.fields!.find(f => f.name.startsWith(name))!.value;
     expect(field("🛡️ Tank")).toBe("Aria");
-    expect(field("⚔️ DPS")).toBe("Cleo, Dax");
+    expect(field("⚔️ DPS")).toBe("Cleo\nDax");
     expect(field("Queue (2)")).toBe("1. Eli ⚔️\n2. Fay 💚");
     expect(field("Leader")).toBe("<@42>");
     expect(pvpGroupEmbed(data(), "en", "pvp-group.png").toJSON().image).toBeUndefined();
@@ -91,6 +91,13 @@ describe("PvP group post", () => {
     expect(payload.files).toHaveLength(1);
     const json = payload.embeds[0]!.toJSON();
     expect(json.fields!.find(f => f.name.startsWith("Queue"))!.value).toBe("1. Brom ⚔️");
+  });
+});
+
+describe("battleground names", () => {
+  it("keeps the English battleground name on a French card", () => {
+    expect(pvpGroupCard(data({ title: "Warsong Gulch" }), "fr").title).toBe("Warsong Gulch");
+    expect(pvpGroupEmbed(data({ title: "Arathi Basin" }), "fr").toJSON().title).toBe("⚔️ Arathi Basin");
   });
 });
 

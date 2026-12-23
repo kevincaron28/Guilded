@@ -50,7 +50,7 @@ describe("WP12: battleground maps", () => {
     expect(html).toContain("Win rate");
     expect(html).not.toContain("still move a lot"); // 12 games: no "few games" note
     const fr = pvpMapsHtml(env("fr"), board, true);
-    for (const text of ["Par champ de bataille", "Goulet des Chanteguerres", "Bassin d'Arathi", "Taux", "Défaites"]) expect(fr).toContain(text);
+    for (const text of ["Par champ de bataille", "Goulet des Chanteguerres", "Bassin d&#39;Arathi", "Taux", "Défaites"]) expect(fr).toContain(text);
   });
 
   it("reads well with zero or few battlegrounds", () => {

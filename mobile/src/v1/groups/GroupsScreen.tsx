@@ -9,7 +9,7 @@ import { addDraft, draftOf, dungeonChoices, myGroups, neededRoles, parseDrafts, 
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, openRoles, parseGroups, scoreText, ROLES,
+import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, memberDetail, openRoles, parseGroups, ROLES,
   type Activity, type FinderFilter, type Filter, type GroupRow, type GroupsData, type PugRow, type Role, type Ruleset } from "./groups";
 
 // Guild tab > More > Groups (phone 1.0): the open dungeon and PvP groups of the guild (the same posts as the Discord group finder),
@@ -221,7 +221,7 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
             {needs.map((r, i) => <Text key={r} style={{ color: ROLE_COLOR[r], fontWeight: "700" }}>{i ? ", " : ""}{ROLE_MARK[r]} {w(r, lang)}</Text>)}
           </>}</Text> : null}
           {wants.length ? <Text style={common.muted}>{w("wants", lang)}: {wants.join(", ")}</Text> : null}
-          {group.members.length ? <Text style={common.body}>{group.members.map(m => { const score = scoreText(m); return `${m.name}${group.slots ? ` (${w(m.role, lang)})` : ""}${score ? ` ${score}` : ""}${m.leader ? ` · ${w("leader", lang)}` : ""}${m.waitlisted ? ` · ${w("waiting", lang)}` : ""}`; }).join(", ")}</Text> : null}
+          {group.members.length ? <Text style={common.body}>{group.members.map(m => { const score = memberDetail(m, lang); return `${m.name}${group.slots ? ` (${w(m.role, lang)})` : ""}${score ? ` · ${score}` : ""}${m.leader ? ` · ${w("leader", lang)}` : ""}${m.waitlisted ? ` · ${w("waiting", lang)}` : ""}`; }).join(", ")}</Text> : null}
           {group.joined ? <Text style={[common.body, { color: colors.gold }]}>{fill(w(group.joined.waitlisted ? "youWait" : "you", lang), { role: w(group.joined.role, lang) })}</Text> : null}
         </Pressable>
         {group.joined && open !== group.id ? <Pressable onPress={() => void call("/api/v1/me/groups/leave", { kind: group.kind, groupId: group.id }, () => w("left", lang))} accessibilityRole="button"

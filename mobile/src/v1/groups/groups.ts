@@ -20,7 +20,8 @@ export interface GroupRow {
   fits: string[] | null;
   openRoles: Role[] | null;
 }
-export interface Member { name: string; role: Role; waitlisted: boolean; rating: number | null; grade: number | null; leader: boolean }
+export interface Member { name: string; role: Role; waitlisted: boolean; rating: number | null; grade: number | null; leader: boolean;
+  /** (23 Dec 2026) Level and item level as on the Discord post; null from an older server or when not known. */ level?: number | null; itemLevel?: number | null }
 export interface PugRow { id: string; guildName: string; raidTitle: string; scheduledAt: string; note: string | null; open: Record<Role, number>; joined: { role: string; status: string } | null }
 export interface MyCharacter { name: string; className: string; level: number | null; role: Role | null;
   needsRuleset: boolean; hardcore: boolean; rating: number | null; grades: Partial<Record<Role, number>> }
@@ -43,7 +44,7 @@ export function parseGroups(value: unknown): GroupsData {
     if (!g || !id || !title || !createdAt || !activity || (g.kind !== "dungeon" && g.kind !== "pvp")) return [];
     const slots = rec(g.slots);
     const members = (Array.isArray(g.members) ? g.members : []).flatMap((m): Member[] => { const r = rec(m); const name = str(r?.name); const rl = role(r?.role);
-      return r && name && rl ? [{ name, role: rl, waitlisted: r.waitlisted === true, rating: num(r.rating), grade: num(r.grade), leader: r.leader === true }] : []; });
+      return r && name && rl ? [{ name, role: rl, waitlisted: r.waitlisted === true, rating: num(r.rating), grade: num(r.grade), leader: r.leader === true, level: num(r.level), itemLevel: num(r.itemLevel) }] : []; });
     const joined = rec(g.joined);
     const guild = rec(g.guild);
     return [{
@@ -103,6 +104,14 @@ export function finderList(groups: GroupRow[], character: string | null, filter:
 /** "⏱412 ★73" beside a player, or "" when not scored yet. */
 export function scoreText(member: Pick<Member, "rating" | "grade">): string {
   return [member.rating !== null ? `⏱${member.rating}` : null, member.grade !== null ? `★${member.grade}` : null].filter(Boolean).join(" ");
+}
+
+/** (23 Dec 2026) "lvl 60 · ilvl 57 · ⏱412 ★73" beside a player, as on the Discord post; "" when nothing is known. */
+export function memberDetail(member: Pick<Member, "rating" | "grade" | "level" | "itemLevel">, lang: "en" | "fr"): string {
+  const level = typeof member.level === "number" && member.level > 0 ? `${lang === "fr" ? "niv." : "lvl"} ${member.level}` : null;
+  const itemLevel = typeof member.itemLevel === "number" && member.itemLevel > 0 ? `ilvl ${Math.round(member.itemLevel * 10) / 10}` : null;
+  const score = scoreText(member);
+  return [level, itemLevel, score || null].filter(Boolean).join(" · ");
 }
 
 /** The long poll's next wait (seconds): 10, under the phone's 15-second request limit and the server's 12. */

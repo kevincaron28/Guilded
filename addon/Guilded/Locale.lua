@@ -8,6 +8,29 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["Guild groups"] = "Groupes de la guilde",
+  ["Invite group"] = "Inviter le groupe",
+  ["Invited %d player(s) to %s."] = "%d joueur(s) invit\195\169(s) pour %s.",
+  ["Joining %s as %s."] = "Tu rejoins %s comme %s.",
+  ["Joining as %s: reaches Discord with the next companion upload."] = "Tu rejoins comme %s : \195\167a arrive sur Discord au prochain envoi du compagnon.",
+  ["Leave"] = "Quitter",
+  ["Leaving %s."] = "Tu quittes %s.",
+  ["Leaving: reaches Discord with the next companion upload."] = "Tu quittes : \195\167a arrive sur Discord au prochain envoi du compagnon.",
+  ["Levels"] = "Niveaux",
+  ["No invite was sent: you may be in combat, not the party's leader, or the game refused it. Type /invite and the name."] = "Aucune invitation envoy\195\169e : tu es peut-\195\170tre en combat, pas chef du groupe, ou le jeu l'a refus\195\169e. Tape /invite et le nom.",
+  ["No open guild groups known yet. Post one with the pinned button in Discord or on the phone; the companion brings them here."] = "Aucun groupe de guilde ouvert pour l'instant. Publie-en un avec le bouton \195\169pingl\195\169 sur Discord ou sur le t\195\169l\195\169phone ; le compagnon les am\195\168ne ici.",
+  ["Nobody yet"] = "Personne pour l'instant",
+  ["Only the group's leader can invite its players."] = "Seul le chef du groupe peut inviter ses joueurs.",
+  ["Started"] = "D\195\169marr\195\169",
+  ["The guild group finder is turned off."] = "La recherche de groupe de la guilde est d\195\169sactiv\195\169e.",
+  ["The same groups as the Discord group finder and the phone. Your clicks reach Discord with the next companion upload; new groups show after it refreshes the standings."] = "Les m\195\170mes groupes que la recherche de groupe Discord et le t\195\169l\195\169phone. Tes choix arrivent sur Discord au prochain envoi du compagnon ; les nouveaux groupes s'affichent quand il actualise les classements.",
+  ["Use the number from /guilded groups."] = "Utilise le num\195\169ro de /guilded groups.",
+  ["You are in as %s."] = "Tu es dans le groupe comme %s.",
+  ["You are not in this group."] = "Tu n'es pas dans ce groupe.",
+  ["You are on the waitlist as %s."] = "Tu es en liste d'attente comme %s.",
+  ["the guild's open groups from Discord and the phone: join or leave"] = "les groupes ouverts de la guilde sur Discord et le t\195\169l\195\169phone : rejoindre ou quitter",
+  ["waiting"] = "en attente",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artisan la prend. En ligne : rejoins-le pour l'\195\169change. Hors ligne : il t'envoie l'objet par courrier. Discord te pr\195\169vient quand c'est fait.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Un petit pourboire remercie l'artisan pour son temps et ses recettes rares.",
@@ -1508,6 +1531,28 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["Guild groups"] = "Gildengruppen",
+  ["Invite group"] = "Gruppe einladen",
+  ["Invited %d player(s) to %s."] = "%d Spieler zu %s eingeladen.",
+  ["Joining %s as %s."] = "Du trittst %s als %s bei.",
+  ["Joining as %s: reaches Discord with the next companion upload."] = "Beitritt als %s: kommt mit dem n\195\164chsten Upload des Begleiters auf Discord an.",
+  ["Leave"] = "Verlassen",
+  ["Leaving %s."] = "Du verl\195\164sst %s.",
+  ["Leaving: reaches Discord with the next companion upload."] = "Verlassen: kommt mit dem n\195\164chsten Upload des Begleiters auf Discord an.",
+  ["No invite was sent: you may be in combat, not the party's leader, or the game refused it. Type /invite and the name."] = "Keine Einladung gesendet: Du bist vielleicht im Kampf, nicht Gruppenleiter, oder das Spiel hat sie abgelehnt. Tippe /invite und den Namen.",
+  ["No open guild groups known yet. Post one with the pinned button in Discord or on the phone; the companion brings them here."] = "Noch keine offenen Gildengruppen bekannt. Erstelle eine mit dem angehefteten Knopf auf Discord oder am Handy; der Begleiter bringt sie hierher.",
+  ["Nobody yet"] = "Noch niemand",
+  ["Only the group's leader can invite its players."] = "Nur der Gruppenleiter kann die Spieler einladen.",
+  ["Started"] = "Gestartet",
+  ["The guild group finder is turned off."] = "Die Gruppensuche der Gilde ist ausgeschaltet.",
+  ["The same groups as the Discord group finder and the phone. Your clicks reach Discord with the next companion upload; new groups show after it refreshes the standings."] = "Dieselben Gruppen wie in der Discord-Gruppensuche und am Handy. Deine Klicks kommen mit dem n\195\164chsten Upload des Begleiters auf Discord an; neue Gruppen erscheinen, wenn er die Ranglisten aktualisiert.",
+  ["Use the number from /guilded groups."] = "Nutze die Nummer aus /guilded groups.",
+  ["You are in as %s."] = "Du bist als %s dabei.",
+  ["You are not in this group."] = "Du bist nicht in dieser Gruppe.",
+  ["You are on the waitlist as %s."] = "Du stehst als %s auf der Warteliste.",
+  ["the guild's open groups from Discord and the phone: join or leave"] = "die offenen Gruppen der Gilde von Discord und vom Handy: beitreten oder verlassen",
+  ["waiting"] = "wartet",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Ein Hersteller \195\188bernimmt ihn. Online: trefft euch und handelt. Offline: er schickt dir den Gegenstand per Post. Discord sagt dir, wenn er fertig ist.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Ein kleines Trinkgeld dankt dem Hersteller f\195\188r seine Zeit und seltene Rezepte.",
@@ -4481,6 +4526,28 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["Guild groups"] = "Grupos de la hermandad",
+  ["Invite group"] = "Invitar al grupo",
+  ["Invited %d player(s) to %s."] = "%d jugador(es) invitado(s) a %s.",
+  ["Joining %s as %s."] = "Te unes a %s como %s.",
+  ["Joining as %s: reaches Discord with the next companion upload."] = "Te unes como %s: llega a Discord con la pr\195\179xima subida del compa\195\177ero.",
+  ["Leave"] = "Salir",
+  ["Leaving %s."] = "Sales de %s.",
+  ["Leaving: reaches Discord with the next companion upload."] = "Sales: llega a Discord con la pr\195\179xima subida del compa\195\177ero.",
+  ["No invite was sent: you may be in combat, not the party's leader, or the game refused it. Type /invite and the name."] = "No se envi\195\179 ninguna invitaci\195\179n: quiz\195\161 est\195\161s en combate, no eres el l\195\173der del grupo o el juego la rechaz\195\179. Escribe /invite y el nombre.",
+  ["No open guild groups known yet. Post one with the pinned button in Discord or on the phone; the companion brings them here."] = "A\195\186n no hay grupos abiertos de la hermandad. Publica uno con el bot\195\179n fijado en Discord o en el m\195\179vil; el compa\195\177ero los trae aqu\195\173.",
+  ["Nobody yet"] = "Nadie todav\195\173a",
+  ["Only the group's leader can invite its players."] = "Solo el l\195\173der del grupo puede invitar a sus jugadores.",
+  ["Started"] = "Empezado",
+  ["The guild group finder is turned off."] = "El buscador de grupos de la hermandad est\195\161 desactivado.",
+  ["The same groups as the Discord group finder and the phone. Your clicks reach Discord with the next companion upload; new groups show after it refreshes the standings."] = "Los mismos grupos que el buscador de grupos de Discord y el m\195\179vil. Tus clics llegan a Discord con la pr\195\179xima subida del compa\195\177ero; los grupos nuevos aparecen cuando actualiza las clasificaciones.",
+  ["Use the number from /guilded groups."] = "Usa el n\195\186mero de /guilded groups.",
+  ["You are in as %s."] = "Est\195\161s dentro como %s.",
+  ["You are not in this group."] = "No est\195\161s en este grupo.",
+  ["You are on the waitlist as %s."] = "Est\195\161s en la lista de espera como %s.",
+  ["the guild's open groups from Discord and the phone: join or leave"] = "los grupos abiertos de la hermandad en Discord y el m\195\179vil: unirse o salir",
+  ["waiting"] = "en espera",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artesano lo acepta. Conectado: quedad y comerciad. Desconectado: te env\195\173a el objeto por correo. Discord te avisa cuando est\195\161 hecho.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Una peque\195\177a propina agradece al artesano su tiempo y sus recetas raras.",

@@ -43,6 +43,7 @@ Data\Reagents.lua
 Modules\Recipes.lua
 Modules\Calendar.lua
 Modules\RaidSignup.lua
+Modules\GroupFinder.lua
 Modules\PublicRaids.lua
 Modules\RaidBuffCatalog.lua
 Modules\ConsumableData.lua

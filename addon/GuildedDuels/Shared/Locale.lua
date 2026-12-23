@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Clique pour le m\195\169tier suivant ; apr\195\168s le dernier, tous les m\195\169tiers.",
   ["Weapons"] = "Armes",
@@ -240,7 +241,6 @@ local FR = {
   ["Alert me for"] = "M'alerter pour",
   ["Close mine"] = "Fermer le mien",
   ["DPS"] = "DPS",
-  ["Groups"] = "Groupes",
   ["Guilded dungeon score: %d (%d dungeons)"] = "Score de donjon Guilded : %d (%d donjons)",
   ["Leveling"] = "Mont\195\169e de niveau",
   ["No dungeon scores yet: complete a dungeon with Guilded running."] = "Pas encore de scores de donjon : termine un donjon avec Guilded actif.",
@@ -318,6 +318,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Klicke f\195\188r den n\195\164chsten Beruf; nach dem letzten wieder alle Berufe.",
   ["Weapons"] = "Waffen",
@@ -509,7 +510,6 @@ local DE = {
   ["Fun and runs"] = "Spa\195\159 und L\195\164ufe",
   ["Give loot"] = "Beute vergeben",
   ["GRM confirmation: IMPORT. Recovery: UNDO IMPORT. Archives stay on this character; no guild notes are changed."] = "GRM-Best\195\164tigung: IMPORT. R\195\188ckg\195\164ngig: UNDO IMPORT. Archive bleiben auf diesem Charakter; Gildennotizen werden nicht ge\195\164ndert.",
-  ["Groups"] = "Gruppen",
   ["guild calendar and Discord raids"] = "Gildenkalender und Discord-Raids",
   ["Guild duel leaderboard:"] = "Gildenduell-Rangliste:",
   ["Guild members only. Local records and shared snapshots may be incomplete."] = "Nur Gildenmitglieder. Lokale Aufzeichnungen und geteilte Datenst\195\164nde k\195\182nnen unvollst\195\164ndig sein.",
@@ -926,6 +926,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Haz clic para la siguiente profesi\195\179n; tras la \195\186ltima, todas otra vez.",
   ["Weapons"] = "Armas",
@@ -1117,7 +1118,6 @@ local ES = {
   ["Fun and runs"] = "Diversi\195\179n y recorridos",
   ["Give loot"] = "Dar bot\195\173n",
   ["GRM confirmation: IMPORT. Recovery: UNDO IMPORT. Archives stay on this character; no guild notes are changed."] = "Confirmaci\195\179n GRM: IMPORT. Recuperaci\195\179n: UNDO IMPORT. Los archivos permanecen en este personaje; no se cambian notas de hermandad.",
-  ["Groups"] = "Grupos",
   ["guild calendar and Discord raids"] = "calendario de hermandad y bandas de Discord",
   ["Guild duel leaderboard:"] = "Clasificaci\195\179n de duelos de hermandad:",
   ["Guild members only. Local records and shared snapshots may be incomplete."] = "Solo miembros de la hermandad. Los registros locales y las instant\195\161neas compartidas pueden estar incompletos.",

@@ -518,9 +518,9 @@ describe("the tools window (sidebar and Home page)", () => {
   });
 
   it("officers see every group in order; members only what they can use", () => {
-    expect(visibleTabs(openWindow(1))).toBe("Home,Guild overview,Crafting,Me,Open raids,Layer invite,Standings,Gear,Ready,Reserves,Signups,Calendar,Raid,EPGP,Local guild,Officer tools,Loot,Council,Duels,Tools");
+    expect(visibleTabs(openWindow(1))).toBe("Home,Guild overview,Crafting,Me,Open raids,Layer invite,Standings,Gear,Ready,Reserves,Signups,Calendar,Raid,EPGP,Local guild,Officer tools,Loot,Council,Guild groups,Duels,Tools");
     session?.close();
-    expect(visibleTabs(openWindow(5))).toBe("Home,Guild overview,Crafting,Me,Open raids,Layer invite,Standings,Reserves,Signups,Duels,Tools");
+    expect(visibleTabs(openWindow(5))).toBe("Home,Guild overview,Crafting,Me,Open raids,Layer invite,Standings,Reserves,Signups,Guild groups,Duels,Tools");
   });
 
   it("lets ordinary members page through open raids, filter them and copy the matching host", () => {

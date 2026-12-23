@@ -5,6 +5,7 @@ import { dungeonLevelsFromTitle, dungeonNameFromTitle, parseLevelRange } from ".
 import { asRuleset, characterFactionOf, characterRuleset, finderFit, needsRuleset, type FitCharacter, type FitReason } from "./finder-fit.js";
 import { finderScores, type FinderScores } from "./finder-scores.js";
 import { ROUTE_BOSSES } from "./dungeon-bosses.js";
+import { groupItemLevel } from "./finder-members.js";
 import { PVP_OPEN_PER_LEADER } from "./pvp-group.js";
 import { PUG_ROLES, PugError, mayShowPug, openCounts, signUpForPug, type PugCounts } from "./pug-requests.js";
 
@@ -28,7 +29,9 @@ export interface GroupRow {
   minLevel: number | null; maxLevel: number | null; createdAt: string; expiresAt: string;
   /** Per role for a dungeon (filled and wanted), null for the groups that take any role. */
   slots: Record<RaidRole, { filled: number; wanted: number }> | null;
-  members: { name: string; role: RaidRole; waitlisted: boolean; rating: number | null; dungeonRating: number | null; grade: number | null; guildmate: true; leader: boolean }[];
+  members: { name: string; role: RaidRole; waitlisted: boolean; rating: number | null; dungeonRating: number | null; grade: number | null; guildmate: true; leader: boolean;
+    /** (23 Dec 2026, additive) The character's class, level and item level (a gear check of the last week), as on the Discord post. */
+    className: string | null; level: number | null; itemLevel: number | null }[];
   /** My own signup, or null. */
   joined: { role: RaidRole; waitlisted: boolean } | null;
   /** I posted it. */
@@ -83,7 +86,7 @@ export async function groupsFor(database: Db, discordUserId: string, guildDiscor
     database.dungeonGroup.findMany({
       where: { guildId: member.guildId, status: { in: ["OPEN", "STARTED"] }, kind: { in: ["DUNGEON", "PVP", "WORLDPVP"] }, createdAt: { gt: new Date(now.getTime() - 24 * 3_600_000) } },
       orderBy: { createdAt: "desc" }, take: 40,
-      include: { signups: { orderBy: { joinedAt: "asc" }, include: { member: { select: { id: true, displayName: true, characters: { where: { isMain: true }, select: { id: true, name: true, displayName: true }, take: 1 } } } } } }
+      include: { signups: { orderBy: { joinedAt: "asc" }, include: { member: { select: { id: true, displayName: true, characters: { where: { isMain: true }, select: { id: true, name: true, displayName: true, className: true, level: true, readinessSnapshots: { orderBy: { inspectedAt: "desc" as const }, take: 1, select: { itemLevel: true, inspectedAt: true } } }, take: 1 } } } } } }
     }),
     database.character.findMany({ where: { memberId: member.id }, orderBy: [{ isMain: "desc" }, { name: "asc" }], take: 30, select: { id: true, name: true, displayName: true, className: true, level: true, raidRole: true, realm: true, race: true, ruleset: true } }),
     database.pugBoardGuild.findUnique({ where: { guildId: member.guildId } }),
@@ -92,9 +95,15 @@ export async function groupsFor(database: Db, discordUserId: string, guildDiscor
   ]);
   // The characters players joined with (phone signups carry one; Discord buttons fall back to the member's main).
   const joinedWith = new Map<string, string>();
+  // (23 Dec 2026) Each player's class, level and item level, as on the Discord post (finder-members.ts): one read for every group.
+  type Detail = { className?: string | null; level?: number | null; readinessSnapshots?: { itemLevel: number | null; inspectedAt: Date }[] };
+  const detailOf = new Map<string, Detail>();
   const signupCharacterIds = [...new Set(rows.flatMap(row => row.signups.map(signup => (signup as { characterId?: string | null }).characterId).filter((id): id is string => !!id)))];
   if (signupCharacterIds.length) {
-    for (const row of await database.character.findMany({ where: { id: { in: signupCharacterIds } }, select: { id: true, name: true, displayName: true }, take: 200 })) joinedWith.set(row.id, row.displayName || row.name);
+    for (const row of await database.character.findMany({ where: { id: { in: signupCharacterIds } }, select: { id: true, name: true, displayName: true, className: true, level: true, readinessSnapshots: { orderBy: { inspectedAt: "desc" as const }, take: 1, select: { itemLevel: true, inspectedAt: true } } }, take: 200 })) {
+      joinedWith.set(row.id, row.displayName || row.name);
+      detailOf.set(row.id, row as Detail);
+    }
   }
   const mine: (FitCharacter & { label: string })[] = characters.map(row => ({
     label: row.displayName || row.name, name: row.name, className: row.className ?? null, level: row.level ?? null, realm: row.realm ?? null,
@@ -110,7 +119,10 @@ export async function groupsFor(database: Db, discordUserId: string, guildDiscor
       const characterId = (signup as { characterId?: string | null }).characterId;
       const name = (characterId ? joinedWith.get(characterId) : null) || signup.member.characters[0]?.displayName || signup.member.characters[0]?.name || signup.member.displayName;
       const score = scores?.of(name, signup.role, dungeon) ?? { rating: null, dungeon: null, grade: null };
-      return { memberId: signup.member.id, name, role: signup.role, waitlisted: signup.status === "WAITLISTED", rating: score.rating, dungeonRating: score.dungeon, grade: info.roles ? score.grade : null, guildmate: true as const, leader: signup.member.id === row.leaderId };
+      const detail: Detail | undefined = (characterId ? detailOf.get(characterId) : undefined) ?? signup.member.characters[0] as Detail | undefined;
+      const level = typeof detail?.level === "number" && detail.level > 0 ? detail.level : null;
+      return { memberId: signup.member.id, name, role: signup.role, waitlisted: signup.status === "WAITLISTED", rating: score.rating, dungeonRating: score.dungeon, grade: info.roles ? score.grade : null, guildmate: true as const, leader: signup.member.id === row.leaderId,
+        className: detail?.className ?? null, level, itemLevel: groupItemLevel(detail ? { name, ...detail } : null, now) };
     });
     const seated = named.filter(entry => !entry.waitlisted);
     const mySignup = row.signups.find(signup => signup.memberId === member.id);
@@ -126,7 +138,7 @@ export async function groupsFor(database: Db, discordUserId: string, guildDiscor
       id: row.id, kind, activity, title: row.title, size: row.maxSize, filled: seated.length, waiting: named.length - seated.length, started: row.status === "STARTED",
       minLevel: row.minLevel ?? null, maxLevel: row.maxLevel ?? null, createdAt: row.createdAt.toISOString(), expiresAt: new Date(row.createdAt.getTime() + 24 * 3_600_000).toISOString(),
       slots: info.roles ? Object.fromEntries(ROLES.map(role => [role, { filled: seated.filter(entry => entry.role === role).length, wanted: GROUP_CAPS[role] }])) as GroupRow["slots"] : null,
-      members: named.map(({ name, role, waitlisted, rating, dungeonRating, grade, guildmate, leader }) => ({ name, role, waitlisted, rating, dungeonRating, grade, guildmate, leader })),
+      members: named.map(({ name, role, waitlisted, rating, dungeonRating, grade, guildmate, leader, className, level, itemLevel }) => ({ name, role, waitlisted, rating, dungeonRating, grade, guildmate, leader, className, level, itemLevel })),
       joined: mySignup ? { role: mySignup.role, waitlisted: mySignup.status === "WAITLISTED" } : null,
       mine: row.leaderId === member.id,
       dungeon, minRating: row.minRating ?? null, minGrade: row.minGrade ?? null, voiceOptional: row.voiceOptional ?? false, hardcore: row.hardcore ?? false,

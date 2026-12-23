@@ -5,6 +5,7 @@ import {
 import { asLang, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { executeBank } from "./bank.js";
+import { recruitId } from "./core-recruit.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { executeDni } from "./do-not-invite.js";
 import { executeDungeonAdmin } from "./dungeon-admin.js";
@@ -16,6 +17,7 @@ import type { Handler } from "./router.js";
 // /officer panel: one message with a button per officer list, so officers stop hunting for commands. It adds no power:
 // each button runs the existing command's own read-only list for the clicker (privately), with the same role check as
 // the command. Whatever changes something (approve, void, release) stays where it already was.
+// One exception: "Recruit for a core" (core-recruit.ts) writes a post, after a private preview.
 
 export const OFFICER_PANEL_PREFIX = "opanel:";
 
@@ -48,11 +50,15 @@ export function officerPanelMessage(guildId: string, lang: Lang) {
   const buttons = PANEL_TOOLS.map((tool) => new ButtonBuilder()
     .setCustomId(`${OFFICER_PANEL_PREFIX}${guildId}:${tool.key}`).setLabel(tool.label[lang]).setStyle(ButtonStyle.Secondary));
   const components = [0, 3].map((from) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(from, from + 3)));
+  components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder()
+    .setCustomId(recruitId(guildId)).setLabel(lang === "fr" ? "Recruter pour un core" : "Recruit for a core").setEmoji("📣").setStyle(ButtonStyle.Primary)));
   const title = lang === "fr" ? "**Outils des officiers**" : "**Officer tools**";
   const intro = lang === "fr"
     ? "Chaque bouton t'affiche la liste, à toi seulement. Pour agir, utilise la commande indiquée."
     : "Each button shows you its list, only to you. To act on something, use the command shown.";
   const lines = PANEL_TOOLS.map((tool) => `• ${tool.label[lang]}${lang === "fr" ? " :" : ":"} \`${tool.more}\``);
+  lines.push(lang === "fr" ? "• 📣 Recruter pour un core : prépare le message, te montre l'aperçu, puis le publie"
+    : "• 📣 Recruit for a core: prepares the post, shows you a preview, then posts it");
   return { content: `${title}\n${intro}\n${lines.join("\n")}`, components, allowedMentions: { parse: [] as never[] } };
 }
 
@@ -93,6 +99,9 @@ export function asCommand(button: ButtonInteraction, command: string, sub: strin
     }
   }) as unknown as ChatInputCommandInteraction;
 }
+
+/** Any step of "Recruit for a core" (its buttons, menus and form). */
+export const isCoreRecruitId = (customId: string) => customId.startsWith(OFFICER_PANEL_PREFIX) && customId.split(":")[2] === "recruit";
 
 export async function handleOfficerPanelButton(interaction: ButtonInteraction, tools: readonly PanelTool[] = PANEL_TOOLS): Promise<void> {
   const key = interaction.customId.split(":")[2];

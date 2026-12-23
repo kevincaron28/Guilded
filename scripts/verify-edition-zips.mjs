@@ -11,8 +11,8 @@ import { editionFromInterface } from "../companion/game-edition.mjs";
 //   node scripts/verify-edition-zips.mjs [folder-or-zip ...]     (default: dist/editions)
 // The edition comes from the name, Guilded[Dungeons]-vX.Y.Z-<edition>.zip, which is also what
 // CurseForge's game-version/flavor choice for each upload should match:
-// CurseForge flavor. Guilded publishes WoW Forever only.
-export const CURSEFORGE_FLAVORS = { forever: "Forever" };
+// CurseForge flavor of each WoW version Guilded publishes (docs/plans/OTHER_WOW_VERSIONS.md).
+export const CURSEFORGE_FLAVORS = { forever: "Forever", "classic-era": "Classic Era", "classic-tbc": "TBC Anniversary", "classic-mists": "Mists Classic", retail: "Retail" };
 
 export function verifyEditionZip(file) {
   const name = basename(file);

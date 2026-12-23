@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterKey } from "../../companion/character-identity.mjs";
+import { guildEdition } from "./game-edition.js";
 
 // Phone app (December 2026): the guild's member list. The in-game roster the addon reads (GuildRosterEntry: name, level, class, rank,
 // last online) joined to the characters members linked on Guilded (main or alt, linked or not). Members of that guild only
@@ -37,7 +38,7 @@ export async function guildRosterFor(database: Db, discordUserId: string, guildD
   const member = await database.member.findFirst({ where: { discordUserId, status: "ACTIVE", isTest: false, guild: { discordId: guildDiscordId } }, select: { id: true, guildId: true } });
   if (!member) return null;
   const [entries, characters, recipes] = await Promise.all([
-    database.guildRosterEntry.findMany({ where: { guildId: member.guildId, gameEdition: "forever", inGuild: true }, orderBy: [{ rankIndex: "asc" }, { name: "asc" }], take: ROSTER_MAX,
+    database.guildRosterEntry.findMany({ where: { guildId: member.guildId, gameEdition: await guildEdition(database, member.guildId), inGuild: true }, orderBy: [{ rankIndex: "asc" }, { name: "asc" }], take: ROSTER_MAX,
       select: { nameKey: true, name: true, level: true, className: true, rankName: true, rankIndex: true, lastOnlineAt: true, observedAt: true } }),
     database.character.findMany({ where: { guildId: member.guildId, member: { status: "ACTIVE", isTest: false } }, take: 5000,
       select: { memberId: true, name: true, displayName: true, realm: true, gameEdition: true, isMain: true, spec: true, raidRole: true } }),

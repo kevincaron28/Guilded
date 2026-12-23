@@ -35,12 +35,57 @@ stored rows are still in the database (stage 7 was declined).
    keystone code) are not back.
 4. **Retail, in game only** (12.1.7, 120107; the TOCs also list 12.2.0's 120200, on the PTR): enchant checks from
    level 90 on Retail's slots (head, shoulders, chest, legs, feet, rings, main hand), back and ring readiness slots,
-   level cap 90, the six group-wide Retail raid buffs, battleground capture. Next for Retail: Mythic+ (the keystone
-   tracking, key sharing and run card from before #567), then the Retail bits of dungeon scoring.
-5. **Discord sync for another version**: on hold (owner, 22 December 2026: "In game only for now"). The first stage
-   (the bot takes Classic Era guild uploads into a Classic Era in-game guild only, `/wow add` edition option) is draft
-   PR #1805; after it, the companion watches `_classic_era_` folders and each feature that still reads `"forever"`
-   (about 190 places in `src/`) reads the in-game guild's edition.
+   level cap 90, the six group-wide Retail raid buffs, battleground capture. Then **Retail Mythic+ in game**: a
+   keystone starts the run (`CHALLENGE_MODE_START`), the run ends on the game's own completion (`CHALLENGE_MODE_COMPLETED`,
+   not the last boss), a reset or a new key abandons the attempt, and the run keeps the key level, map, affixes,
+   the official penalty-inclusive timer and whether it was in time; the results window and peer summaries show them.
+   Only Retail runs this path; every other version ignores the challenge events. Not back: key sharing (the
+   Availability module it lived in was removed in #821) and Retail dungeon scoring (the bot scores Forever only).
+5. **Release files for the other versions** (owner, 22 December 2026: "Release prep"): `EDITION_INTERFACES` builds a zip
+   per version (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`), each listing only its own
+   interfaces, with TOC notes that drop the companion leaderboard and duel ladder lines and an `EDITION.txt` saying it
+   works in game only. `scripts/release/build-zips.mjs` gathers them, and `scripts/curseforge-upload.mjs` files each one
+   under its own CurseForge game version (defaults 1.60.1, 1.15.9, 2.5.6, 5.5.4, 12.1.7; `--game-version-<edition>`
+   changes one, `--editions` picks some). They ship with the next version after 10.1.2, on the owner's yes; the dry run
+   (`node scripts/release/curseforge.mjs`) checks that each game version name exists on CurseForge first. The
+   companion still installs and updates the Forever zip only.
+6. **Discord sync for the other versions** (owner, 22 December 2026: "Finish Discord sync", after "In game only for now"
+   earlier that day), in stages:
+   - **S1a, bot intake** (this stage): `SYNCED_EDITIONS` in `companion/game-edition.mjs` holds all five versions. Guild
+     snapshots and character imports accept any of them (`assertSyncedEdition`), but only into an in-game guild of the
+     same version (`assertSnapshotEdition`, `importCharacter`), so WoW Forever and Classic Era data never mix. `/setup
+     guild add` takes `edition` (WoW Forever by default). A Discord server already holds several in-game guilds (`Guild`
+     rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
+     WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
+   - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
+     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
+     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
+     (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
+     belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
+     another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
+     the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
+     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
+     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
+     Discord.
+   - **S2, features:** about 190 places in `src/` (90 files) say `"forever"`. Most are WoW Forever's own rules and
+     stay: realm-less names (`characterKey`), Battle.net, the realm hotfix, dungeon scoring, the public boards. The
+     ones that read one guild's own data under WoW Forever are moved to the guild's version (`guildEdition` in
+     `src/services/game-edition.ts`):
+     - **S2a** (done): the in-game roster on the phone, the server stats' member trend (roster, joins, leaves), the
+       guild participants check and the raid-kill check (`guildKnownNames`, which also knows a player by name when
+       the roster keys carry the realm).
+     - **S2b** (done): each version's raids as presets for raids and cores (`raid-presets.ts`: Classic Era, TBC
+       Anniversary and Mists Classic by name, with the plain split of their size; Retail the generic sizes). Kills of
+       raids `RAID_CATALOG` does not list are stored for the guild and kept off the public board, as before.
+     - **S2c** (next): boards and cards that still read WoW Forever's data only.
+   - **S3, website and phone app** (checked 22 December 2026): a guild's own website page (`guild-page.ts`, keyed by
+     the guild's version) and the phone app (which reads the server's answers and names no version) show that
+     guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever
+     only, like dungeon scoring: the other versions' old sections still redirect there (`RETIRED_SECTIONS` in
+     `site/nav.mjs`). Bringing them back is a separate decision.
 
 ## Not yet seen in a real client
 

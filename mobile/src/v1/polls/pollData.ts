@@ -63,3 +63,38 @@ export function newPollBody(guildDiscordId: string, form: { question: string; op
   if (!Number.isFinite(hours) || hours < 0 || hours > 720) return null;
   return { guildDiscordId, question: question.slice(0, 250), options, closesInHours: hours, multi: form.multi && options.length > 2 };
 }
+
+// Page review 13 (22 Dec 2026, Kevin: "All 6"): not voted first, clear winners, a countdown and faster officer forms.
+
+/** Open polls I have not voted in first, the rest after, each keeping its order. */
+export function notVotedFirst(polls: readonly Poll[]): Poll[] {
+  return [...polls.filter((poll) => poll.mine.length === 0), ...polls.filter((poll) => poll.mine.length > 0)];
+}
+
+/** The options with the most votes (two or more on a tie); none when nobody voted. */
+export function winners(poll: Pick<Poll, "counts" | "total">): number[] {
+  const top = Math.max(0, ...poll.counts);
+  if (poll.total <= 0 || top <= 0) return [];
+  return poll.counts.flatMap((count, index) => count === top ? [index] : []);
+}
+
+/** How long until a poll closes, in the largest whole unit, and whether that is within a day. Null when it has no end or is over. */
+export function closesIn(closesAt: string | null, now = Date.now()): { n: number; unit: "min" | "h" | "d"; soon: boolean } | null {
+  if (!closesAt) return null;
+  const left = Date.parse(closesAt) - now;
+  if (!Number.isFinite(left) || left <= 0) return null;
+  const minutes = Math.max(1, Math.round(left / 60_000));
+  const soon = left < 86_400_000;
+  if (minutes < 60) return { n: minutes, unit: "min", soon };
+  const hours = Math.round(left / 3_600_000);
+  if (hours < 48) return { n: hours, unit: "h", soon };
+  return { n: Math.round(left / 86_400_000), unit: "d", soon };
+}
+
+/** Close-time chips on the officers' form: hours, 0 = stays open. */
+export const CLOSE_CHOICES = [24, 72, 168, 0] as const;
+
+/** The "Which night?" starter: the seven weekdays, in the app's language. */
+export function nightOptions(lang: "en" | "fr"): string[] {
+  return lang === "fr" ? ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+}

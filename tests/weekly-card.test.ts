@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { weeklyDungeonCard, weeklyReportCard } from "../src/services/weekly-card.js";
+import { weekIsEmpty, weeklyReportCard } from "../src/services/weekly-card.js";
+import { drawWeeklyRecap } from "../src/services/card-weekly-recap.js";
+import { assertCardRules } from "../src/services/card-kit.js";
+import { isGuildRun } from "../src/services/weekly-report.js";
+import { weeklyRecapExtras, EMPTY_EXTRAS } from "../src/services/weekly-recap-data.js";
+import sharp from "sharp";
 import { wowWeeklyStillWanted } from "../src/services/discord-jobs.js";
 import { weeklyCardExtra } from "../src/commands/stats.js";
 import { weeklyReportEmbeds } from "../src/commands/stats.js";
@@ -14,28 +19,103 @@ const report = { weekStart: new Date("2026-12-08T15:00:00Z"), weekEnd: new Date(
   dungeons: { runs: 12, completed: 10, fastest: [], firsts: ["A (Deadmines)"], records: ["B (RFC)", "C (WC)"], topPoints: [], marathon: { name: "Aldric", runs: 4 } },
   raiderOfWeek: { name: "Brenna", ep: 30, raids: 3 }, dungeonHero: { name: "Cedric", points: 120 } } as unknown as WeeklyReport;
 
-describe("weekly report card", () => {
-  it("shows the week against the one before and the players of the week", async () => {
+describe("weekly report card (one card, 23 Dec 2026)", () => {
+  it("puts the week's figures, with the change against last week, and the panels on one card", async () => {
     const card = weeklyReportCard(report, "en");
-    expect(card.stats.map(s => `${s.value} ${s.note ?? ""}`.trim())).toEqual(["3 +1 vs last week · 18 raiders/raid", "9 same as last week", "10 12 runs"]);
-    expect(card.rows?.map(r => r.sub)).toEqual(["Raider of the week", "Dungeon hero", "Dungeon marathon", "2 raids · 6 boss kills · 88 % present · 2 items (60 GP)"]);
-    // Records and first clears have one home, the weekly records post: never a badge here.
+    expect(card.weeklyRecap?.tiles.map(tile => `${tile.value} ${tile.label} ${tile.note ?? ""}`.trim())).toEqual(["3 raids +1 vs last week", "10 dungeon clears", "+2 new members"]);
+    expect(card.weeklyRecap?.tiles[0]!.trend).toBe("up");
+    expect(card.weeklyRecap?.panels.map(panel => panel.key)).toEqual(["players", "cores", "guild"]);
+    // The marathon runner who is not in the top points gets a row of his own; the raider of the week comes first.
+    expect(card.weeklyRecap?.panels[0]!.rows.map(row => row.sub)).toEqual(["Raider of the week", "Dungeon marathon"]);
+    expect(card.weeklyRecap?.raid).toBeUndefined();
     expect(card.badges).toBeUndefined();
     expect(card.footer).toBe("Reported by members' addons · no points");
     expect(card.backdrop).toEqual({ kind: "board", key: "weekly", fallbackKey: "activity" });
     expect(cardAltText(card)).toContain("The guild's week");
-    expect((await scoreCardPng(card))?.subarray(1, 4).toString()).toBe("PNG");
+    const png = await scoreCardPng(card);
+    expect(png?.subarray(1, 4).toString()).toBe("PNG");
+    expect((await sharp(png!).metadata()).width).toBe(1200);
   });
 
-  it("speaks French and drops empty parts", () => {
-    const quiet = { ...report, raiderOfWeek: null, dungeonHero: null, cores: [], guild: { ...report.guild, newMembers: 0 }, dungeons: { ...report.dungeons, marathon: null, records: [], firsts: [] } } as unknown as WeeklyReport;
+  it("speaks French, never shows a zero and leaves empty parts out", () => {
+    const quiet = { ...report, raiderOfWeek: null, dungeonHero: null, cores: [], guild: { ...report.guild, raids: 0, newMembers: 0, applications: 0 }, dungeons: { ...report.dungeons, marathon: null, records: [], firsts: [] } } as unknown as WeeklyReport;
     const card = weeklyReportCard(quiet, "fr");
     expect(card.title).toBe("La semaine de la guilde");
-    // A quiet week shows the week before as its next useful fact; with nothing before it either, nothing is added.
-    expect(card.rows).toEqual([{ name: "Semaine passée", sub: "2 raids · 9 victoires" }]);
-    expect(weeklyReportCard({ ...quiet, previous: stats(0, 0) }, "fr").rows).toEqual([]);
-    expect(card.badges).toBeUndefined();
+    expect(card.weeklyRecap?.tiles.map(tile => tile.label)).toEqual(["donjons terminés"]);
+    expect(card.weeklyRecap?.panels).toEqual([]);
+    expect(JSON.stringify(card.weeklyRecap)).not.toMatch(/"value":"0"|"right":"0/);
     expect(card.footer).toBe("Rapporté par les addons des membres · aucun point");
+  });
+
+  it("shows one row per player: points, runs, and hero and marathon together", () => {
+    const week = { ...report, raiderOfWeek: null, dungeons: { ...report.dungeons, marathon: { name: "Détergents", runs: 21 }, topPoints: [{ name: "Détergents", points: 500, runs: 21 }, { name: "Deifo (Vaneesia)", points: 500, runs: 14 }] } } as unknown as WeeklyReport;
+    const rows = weeklyReportCard(week, "fr").weeklyRecap!.panels[0]!.rows;
+    expect(rows.map(row => row.name)).toEqual(["Détergents", "Deifo"]);
+    expect(rows[0]!.sub).toBe("21 donjons · héros et marathon");
+    expect(rows[1]!.sub).toBe("Vaneesia · 14 donjons");
+  });
+
+  it("draws the raid progress from the members' addons, the next raid, PvP, level 60s, records and the guild log", async () => {
+    const full = { ...report, guild: { ...report.guild, raids: 0 }, cores: [], worldPvp: { kills: 49, defends: 3, helped: 5, deaths: 46 },
+      dungeons: { ...report.dungeons, previousCompleted: 12, fastest: [{ dungeon: "City of Dalaran", durationSec: 1415, players: ["Adozen", "Largeboulas", "George", "Frothy", "Drezlak"] }] },
+      extras: { ...EMPTY_EXTRAS, raids: [{ instanceId: 3052, name: "Barrow Deeps", size: 10, total: 8, killed: 1, kills: [{ boss: "Chillhowl", first: true, durationSec: 252 }], tries: [{ boss: "Elder Tangleclaw", wipes: 7, bestPct: 0.18 }], artBoss: "Chillhowl" }],
+        nextRaid: { title: "Barrow Deeps", at: new Date("2026-12-27T01:00:00Z"), signed: 8, seats: 10 }, newSixties: [{ name: "Frothy", className: "Rogue" }],
+        joined: ["Mira", "Torvak", "Elyss", "Bram"], promoted: [{ name: "Kop", rank: "Membre" }], pvp: { duels: 31, topDueler: { name: "Kop", wins: 9 }, bgPlayed: 8, bgWon: 5 },
+        records: [{ kind: "clear" as const, dungeonName: "Blackmaw Hold", valueSec: 282, previousSec: 313 }] } } as unknown as WeeklyReport;
+    const card = weeklyReportCard(full, "fr", "America/Toronto");
+    const v = card.weeklyRecap!;
+    expect(v.tiles.map(tile => tile.value)).toEqual(["1/8", "10", "1", "49"]);
+    expect(v.tiles[0]!.note).toBe("+1 boss vs semaine passée");
+    expect(v.tiles[1]).toMatchObject({ trend: "down", note: "−2 vs semaine passée" });
+    expect(v.raid).toMatchObject({ name: "Barrow Deeps", size: "10 joueurs", killed: 1, total: 8, bossArt: "boss-chillhowl" });
+    expect(v.raid!.lines.map(line => `${line.name}: ${line.text}`)).toEqual([
+      "Chillhowl: vaincu · 4:12 · 1re fois pour la guilde !", "Elder Tangleclaw: 7 essais · meilleur essai à 18 % de vie", "Prochain raid: 26 déc. 2026, 20 h 00 · 8/10 inscrits"]);
+    expect(v.panels.map(panel => panel.key)).toEqual(["players", "dungeons", "records", "pvp", "levels", "guild"]);
+    expect(v.panels[1]!.rows[0]).toMatchObject({ name: "City of Dalaran", sub: "Adozen, Largeboulas, George +2", right: "23:35" });
+    expect(v.panels.find(panel => panel.key === "guild")!.rows[0]).toEqual({ name: "+4 nouveaux membres", sub: "Bienvenue Mira, Torvak, Elyss +1" });
+    const { png, report: rules } = await drawWeeklyRecap(card);
+    assertCardRules(rules);
+    expect((await sharp(png).metadata()).height).toBeGreaterThan(1000);
+  }, 60_000);
+
+  it("keeps long names inside their panels and the text above the size and contrast floor", async () => {
+    const long = { ...report, dungeons: { ...report.dungeons, topPoints: [{ name: "Aldric-de-la-Vallée-des-Tempêtes-Sombres (Lebowski le Magnifique Gardien des Flammes)", points: 9999, runs: 99 }],
+      fastest: [{ dungeon: "Scarlet Monastery: Cathedral of the Eternal Night", durationSec: 3599, players: ["Aaaaaaaaaaaaaaaaaaaaaaaaaaaa", "B", "C", "D"] }] } } as unknown as WeeklyReport;
+    const { report: rules } = await drawWeeklyRecap(weeklyReportCard(long, "fr"));
+    assertCardRules(rules);
+  }, 60_000);
+});
+
+describe("the guild's own week (23 Dec 2026)", () => {
+  it("leaves simulations and runs with no guild player out", () => {
+    expect(isGuildRun({ runRef: "abc", players: [{ memberId: "m1" }] })).toBe(true);
+    expect(isGuildRun({ runRef: "abc", players: [{ inGuild: true }] })).toBe(true);
+    expect(isGuildRun({ runRef: "SIM-1", players: [{ memberId: "m1" }] })).toBe(false);
+    expect(isGuildRun({ runRef: "abc", players: [{ memberId: null, inGuild: false }] })).toBe(false);
+  });
+
+  it("reads raid kills and wipes in English, the first kill of a boss, and skips tables it lacks", async () => {
+    const start = new Date("2026-12-15T15:00:00Z"), end = new Date("2026-12-22T15:00:00Z");
+    const db = {
+      raidKill: { findMany: async ({ where }: { where: { killedAt: { gte?: Date; lt: Date } } }) => where.killedAt.gte?.getTime() === start.getTime()
+        ? [{ instanceId: 3052, instanceName: "Les Profondeurs", encounterId: 3491, difficultyId: 175, bossName: "Hurlegel", durationSec: 252 }, { instanceId: 3052, instanceName: "Les Profondeurs", encounterId: 3491, difficultyId: 175, bossName: "Hurlegel", durationSec: 300 }]
+        : [] },
+      raidPull: { findMany: async () => [{ instanceId: 3052, instanceName: "x", encounterId: 3486, difficultyId: 175, bossName: "y", wipes: 7, bestPct: 0.18, lastPullAt: new Date("2026-12-20T03:00:00Z") },
+        { instanceId: 3052, instanceName: "x", encounterId: 3491, difficultyId: 175, bossName: "y", wipes: 3, bestPct: 0.4, lastPullAt: new Date("2026-12-18T03:00:00Z") }] },
+      guildSettings: { findUnique: async () => ({ weeklyRecordsEnabled: true }) }
+    };
+    const extras = await weeklyRecapExtras(db as never, "g1", start, end, end);
+    expect(extras.raids).toEqual([{ instanceId: 3052, name: "Barrow Deeps", size: 10, total: 8, killed: 1, kills: [{ boss: "Chillhowl", first: true, durationSec: 252 }], tries: [{ boss: "Elder Tangleclaw", wipes: 7, bestPct: 0.18 }], artBoss: "Chillhowl" }]);
+    // The server's own records post is on: records live there only, never twice.
+    expect(extras.records).toBeNull();
+    expect(extras.nextRaid).toBeNull();
+    expect(extras.pvp).toBeNull();
+  });
+
+  it("posts no card for a week with nothing in it, but does for a week with only raid pulls", () => {
+    const empty = { ...report, guild: { ...report.guild, raids: 0, lootCount: 0 }, dungeons: { ...report.dungeons, runs: 0 } } as unknown as WeeklyReport;
+    expect(weekIsEmpty(empty)).toBe(true);
+    expect(weekIsEmpty({ ...empty, extras: { ...EMPTY_EXTRAS, raids: [{ instanceId: 3052, name: "Barrow Deeps", size: 10, total: 8, killed: 0, kills: [], tries: [{ boss: "Chillhowl", wipes: 2, bestPct: 0.5 }] }] } })).toBe(false);
   });
 });
 
@@ -80,13 +160,14 @@ describe("weekly report text that stays", () => {
     expect(JSON.stringify(weeklyReportEmbeds(report, "en"))).not.toContain("Daily Dungeon Run");
   });
 
-  it("keeps EP, loot and GP as text under the card, and posts no card for an empty week", () => {
+  it("keeps only the leaderboard link as text under the card (no box of EP, loot and zeros), and posts no card for an empty week", () => {
     const full = { ...report, guild: { ...report.guild, coreId: undefined, topAttendance: [{ name: "Brenna", raids: 3 }], topLoot: [] } } as unknown as WeeklyReport;
-    const extra = weeklyCardExtra(full, "en", weeklyReportEmbeds(full, "en")) as { card?: unknown; cardOnly?: { embeds: { fields?: { name: string }[] }[] } };
+    const extra = weeklyCardExtra(full, "en", weeklyReportEmbeds(full, "en", "https://example.test/lb")) as { card?: unknown; extraCard?: unknown; cardOnly?: { embeds: unknown[] } };
     expect(extra.card).toBeTruthy();
+    expect(extra.extraCard).toBeUndefined();
     const text = JSON.stringify(extra.cardOnly!.embeds);
-    expect(text).toContain("EP");
-    expect(text).toContain("Brenna (3)");
+    expect(text).not.toContain("EP");
+    expect(text).toContain("https://example.test/lb");
     const empty = { ...report, guild: { ...report.guild, coreId: undefined, raids: 0, lootCount: 0 }, dungeons: { ...report.dungeons, runs: 0 } } as unknown as WeeklyReport;
     expect(weeklyCardExtra(empty, "en", weeklyReportEmbeds(empty, "en"))).toEqual({});
   });
@@ -108,21 +189,11 @@ describe("weekly report 9.4: cores in the card, a dungeon card, records once", (
     expect(text).not.toContain("A (Deadmines)");
   });
 
-  it("draws the dungeon week as a second card and keeps the leaderboard link as text", () => {
-    const card = weeklyDungeonCard(withRuns, "en", "Quebec Gold")!;
-    expect(card.recap?.sections.map(s => s.title)).toEqual(["Fastest clear per dungeon", "Also on the dungeon board"]);
-    expect(card.recap?.sections[0]!.rows[0]).toMatchObject({ name: "Deadmines", right: "25:00" });
+  it("draws one card: fastest clears are a panel of it, and the text report keeps the cores and the dungeon week as the fallback", () => {
+    const card = weeklyReportCard(withRuns, "en");
+    expect(card.weeklyRecap?.panels.find(panel => panel.key === "dungeons")?.rows[0]).toMatchObject({ name: "Deadmines", right: "25:00" });
     expect(JSON.stringify(card)).not.toContain("B (RFC)");
-    expect(weeklyDungeonCard({ ...withRuns, dungeons: { ...withRuns.dungeons, runs: 0 } } as unknown as WeeklyReport, "en", "Quebec Gold")).toBeNull();
-    const embeds = weeklyReportEmbeds(withRuns, "en", "https://example.test/lb");
-    const extra = weeklyCardExtra(withRuns, "en", embeds, undefined, "Quebec Gold") as { extraCard?: { card: unknown }; cardOnly?: { embeds: { title?: string; description?: string }[] } };
-    expect(extra.extraCard?.card).toBeTruthy();
-    const titles = extra.cardOnly!.embeds.map(embed => embed.title);
-    expect(titles).not.toContain("⚔️ Raid cores");
-    expect(titles).not.toContain("🗝️ Dungeon week");
-    expect(JSON.stringify(extra.cardOnly)).toContain("https://example.test/lb");
-    // No dungeon card (no timed clear): the dungeon text stays.
-    const noCard = weeklyCardExtra(report, "en", weeklyReportEmbeds(report, "en"));
-    expect((noCard as { extraCard?: unknown }).extraCard).toBeUndefined();
+    const titles = weeklyReportEmbeds(withRuns, "en").map(embed => embed.data.title);
+    expect(titles).toContain("🗝️ Dungeon week");
   });
 });

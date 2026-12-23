@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { guildWhere } from "../services/guild-scope.js";
 import { loadRaidBoard, RAIDS_OPEN_AT, type RaidBoard } from "../services/raid-progress.js";
 import { perRaidEmbedFields } from "../services/raid-boards.js";
+import { BRAND } from "../brand.js";
 
 // /leaderboard board:raids (per-raid boards, December 2026): the public raid progress board in Discord, one field per raid with its
 // top guilds and, when the caller's guild is on that board, its bosses with the kill date and fight length. The same kills as the
@@ -14,7 +15,7 @@ type Lang = "en" | "fr";
 /** The embed of the per-raid boards. `ownGuildId` is the bot's id of the caller's guild (its line and bosses are shown). */
 export function raidBoardEmbed(board: RaidBoard, lang: Lang, now: Date, options: { ownGuildId?: string | null; siteUrl?: string | null } = {}): EmbedBuilder {
   const fr = lang === "fr";
-  const embed = new EmbedBuilder().setColor(0xb4232c).setTitle(fr ? "Progression en raid" : "Raid progress");
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "Progression en raid" : "Raid progress");
   const url = options.siteUrl ? `${new URL(options.siteUrl).origin}${fr ? "/fr" : ""}/leaderboards/raids/` : null;
   if (url) embed.setURL(url);
   if (!board.raids.length) {

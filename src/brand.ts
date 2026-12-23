@@ -12,6 +12,15 @@ export const BRAND = {
   emoji: "⚜️",
   // Embed accent colour.
   color: 0xd4af37,
+  // The one colour style for the bot's posts (owner, 23 Dec 2026): gold for nearly everything,
+  // green for good news and recaps, red for PvP, warnings and resets, grey for closed or ended posts.
+  // Item quality, class and honor-role colours keep their own meaning and are not part of this.
+  colors: {
+    gold: 0xd4af37,
+    good: 0x57a773,
+    alert: 0xb91c1c,
+    muted: 0x7f8c8d
+  },
   // Prefix for channels the bot creates (e.g. guilded-announcements).
   channelPrefix: "guilded"
 } as const;

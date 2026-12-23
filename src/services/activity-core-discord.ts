@@ -3,6 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkd
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { sessionInclude, teamInclude } from "./activity-core.js";
 import { battlegroundDescription, readBattlegroundPlan } from "./battleground-policy.js";
+import { BRAND } from "../brand.js";
 
 export const TEAM_BUTTON_PREFIX = "team:";
 type Session = Prisma.ActivitySessionGetPayload<{ include: typeof sessionInclude }>;
@@ -26,7 +27,7 @@ export async function requireTeamChannel(guild: Guild, channelId: string, member
 
 export function teamRosterEmbed(core: Team, fr: boolean) {
   const t = (en: string, french: string) => teamText(fr, en, french);
-  const embed = new EmbedBuilder().setColor(core.kind === "PVP" ? 0xb14565 : 0x4186b8)
+  const embed = new EmbedBuilder().setColor(core.kind === "PVP" ? BRAND.colors.alert : BRAND.colors.gold)
     .setTitle(`${core.kind === "PVP" ? "⚔️" : "🗝️"} ${clean(core.name)}`)
     .setDescription([core.goal ? clean(core.goal) : t("A weekly team. Confirm separately for each session.", "Un core hebdomadaire. Confirme chaque séance séparément."),
       core.archived ? t("Archived", "Archivé") : `${core.weeklySchedule ?? t("Schedule paused", "Horaire en pause")} (${core.timezone})`,
@@ -47,7 +48,7 @@ export function teamSessionEmbed(session: Session, fr: boolean) {
   const bg = readBattlegroundPlan(core.battlegroundPlan);
   const states: Record<string, string> = { PLANNED: t("Planned", "Prévu"), ACTIVE: t("In progress", "En cours"), COMPLETED: t("Completed", "Terminé"), CANCELLED: t("Cancelled", "Annulé") };
   const labels: Record<string, string> = { CONFIRMED: t("Confirmed", "Confirmés"), WAITLISTED: t("Waiting / substitutes", "En attente / remplaçants"), ABSENT: t("Unavailable", "Indisponibles"), TENTATIVE: t("Tentative", "Incertains") };
-  const embed = new EmbedBuilder().setColor(core.kind === "PVP" ? 0xb14565 : 0x4186b8)
+  const embed = new EmbedBuilder().setColor(core.kind === "PVP" ? BRAND.colors.alert : BRAND.colors.gold)
     .setTitle(`${clean(core.name)} · ${states[session.status]}`)
     .setDescription((bg ? `${clean(battlegroundDescription(bg, fr))}\n` : "") + `${stamp(session.scheduledAt)} → <t:${Math.floor(session.endsAt.getTime() / 1000)}:t>\n`
       + `${session.openRecruitment ? t("Recruitment open to members who can see this channel.", "Recrutement ouvert aux membres ayant accès au salon.") : t("Team members and substitutes first.", "Membres du core et remplaçants en priorité.")}\n`

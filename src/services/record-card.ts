@@ -6,6 +6,7 @@ import type { DungeonHighlightItem } from "./dungeon-records.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { dungeonRunCard, dungeonTheme } from "./dungeon-card.js";
 import type { DungeonCardMember, ScoreCard } from "./score-card.js";
+import { BRAND } from "../brand.js";
 
 // The "new guild record" card (owner, 7 November 2026: records were missable among the run cards in the completed-dungeons
 // channel). A run that sets a guild record (or the first guild clear of a dungeon) gets this card as its own message right after
@@ -73,5 +74,5 @@ export function recordEmbed(run: DungeonImportResult, item: DungeonHighlightItem
   const title = item.kind === "first" ? `🚩 ${fr ? "Premier record de guilde" : "First guild record"}${colon}${where}` : `🏆 ${visual.ribbon}${colon}${where}${diff}`;
   const lines = [`${fr ? "Le groupe" : "The party"}${colon}${visual.party.map(member => `**${escapeMarkdown(member.name)}**${member.roleLabel ? ` (${member.roleLabel})` : ""}`).join(", ")}`];
   if (visual.previousSec !== undefined) lines.push(`${visual.oldLabel}${visual.previousHolders.length ? ` · ${visual.previousLabel} ${visual.previousHolders.map(name => escapeMarkdown(name)).join(", ")}` : ""}`);
-  return new EmbedBuilder().setColor(0xffd100).setTitle(title.slice(0, 256)).setDescription(lines.join("\n").slice(0, 2000));
+  return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(title.slice(0, 256)).setDescription(lines.join("\n").slice(0, 2000));
 }

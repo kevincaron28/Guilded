@@ -7,6 +7,7 @@ import { crafterLine, professionLegend, professionTitle } from "./profession-sty
 import { buildItemEmbed } from "./item-preview-embed.js";
 import type { ItemDetails } from "./item-preview-data.js";
 import type { ProfessionPost, ProfessionRecipe } from "./profession-board.js";
+import { BRAND } from "../brand.js";
 
 // 8.5 (owner batch 3 #2): profession posts stay one compact line per recipe; the full item preview (what the
 // chat-link previews show: quality, id, Wowhead link, and every crafter with last seen) sits behind a "Details"
@@ -83,7 +84,7 @@ export function professionDetailsEmbed(post: ProfessionPost, recipe: ProfessionR
   // A positive key is an item id (verified, Wowhead link); a negative one is an enchant's spell id, shown without a link.
   const base = recipe.itemKey > 0
     ? buildItemEmbed({ itemId: recipe.itemKey, name: recipe.itemName, verified: true }, details, lang)
-    : { title: recipe.itemName.slice(0, 100) || String(recipe.itemKey), description: `${fr ? "Enchantement" : "Enchant"} (spell ${-recipe.itemKey})`, color: 0x5865f2 };
+    : { title: recipe.itemName.slice(0, 100) || String(recipe.itemKey), description: `${fr ? "Enchantement" : "Enchant"} (spell ${-recipe.itemKey})`, color: BRAND.colors.gold };
   const embed = new EmbedBuilder().setColor(base.color).setTitle(base.title.slice(0, 256));
   if (base.description) embed.setDescription(base.description);
   if ("url" in base && base.url) embed.setURL(base.url);

@@ -67,7 +67,7 @@ export function communityLeaderboardCard(input: {
   podium.addFields({ name: say(lang, "🤝 Together, we’ve earned", "🤝 Les efforts de la gang"),
     value: drawn ? `**${together} pts**` : `${points(ranked.length)} ${say(lang, "participants", "participants")} · **${together} pts**`, inline: false });
 
-  const guide = new EmbedBuilder().setColor(0x2b8a78)
+  const guide = new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(say(lang, "✨ TAKE YOUR PLACE", "✨ À TOI DE JOUER"))
     .setDescription(say(lang, "You can join halfway through a season. Pick one activity and make your first move.", "Même si la saison est commencée, tu peux embarquer. Choisis une activité et lance-toi !"))
     .addFields({ name: say(lang, "🎲 A little luck, every day", "🎲 Ta chance du jour"),

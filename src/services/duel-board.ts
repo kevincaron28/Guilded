@@ -15,6 +15,7 @@ import { displayCharacterName, loadFullNameBook, type FullNameBook } from "./cha
 import { classOf, loadClassBook, type ClassBook } from "./ladder-classes.js";
 import { classColor, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
+import { BRAND } from "../brand.js";
 
 // The live "Duels de la guilde" board (8.4.6): ONE bot message in the PvP statistics channel, edited in place after
 // every duel upload and on a schedule. On by default (GuildSettings.duelBoardEnabled), it posts once the ladder channel
@@ -60,7 +61,7 @@ export function duelBoardEmbed(data: DuelBoardData, lang: Lang, image?: string):
   const fr = lang === "fr";
   const t = (en: string, french: string) => fr ? french : en;
   const name = (value: string) => escapeMarkdown(value).slice(0, 40);
-  const embed = new EmbedBuilder().setColor(0xb91c1c).setTitle(t("⚔️ Guild duels", "⚔️ Duels de la guilde"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.alert).setTitle(t("⚔️ Guild duels", "⚔️ Duels de la guilde"));
   if (!data.standings.length) {
     embed.setDescription(t("No duel recorded yet. Challenge a guild member!", "Aucun duel enregistré — défie un membre de la guilde!"));
   } else {

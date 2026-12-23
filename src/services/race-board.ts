@@ -21,6 +21,7 @@ import { isOwnBoard } from "./board-identity.js";
 import { RANK_MAX_AGE_MS } from "./rank-roles.js";
 import { cheerLine } from "./cheer-lines.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
+import { BRAND } from "../brand.js";
 
 // The live "Race to 60" leaderboard and Hall of Fame (8.5, track B1). The channel's FIRST message is the live board: the
 // top N guild characters (default 50, officers pick 10-50) with class, race, level bar, professions, last seen and the
@@ -178,7 +179,7 @@ export function raceBoardEmbed(data: RaceBoardData, lang: Lang, options: { image
   const fr = lang === "fr";
   const t = (en: string, french: string) => fr ? french : en;
   const hall = options.hall === true;
-  const embed = new EmbedBuilder().setColor(0xffd100).setTitle(hall ? t("🏆 Hall of Fame — level 60", "🏆 Temple de la renommée — niveau 60") : t("🏁 Race to 60", "🏁 Course au niveau 60"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(hall ? t("🏆 Hall of Fame — level 60", "🏆 Temple de la renommée — niveau 60") : t("🏁 Race to 60", "🏁 Course au niveau 60"));
   if (!data.total) {
     embed.setDescription(t("No levelled character reported yet. Officers' addon uploads fill this board.", "Aucun personnage avec niveau rapporté. Les envois de l'addon des officiers remplissent ce tableau."));
   } else {
@@ -270,7 +271,7 @@ export function hallEmbed(entry: HallRecord, lang: Lang, guildId = "", nameKey =
   if (entry.reachedAt.getTime() > entry.firstSeenAt.getTime()) lines.push(t(`${days} day${days === 1 ? "" : "s"} after first being seen in the guild`, `${days} jour${days === 1 ? "" : "s"} après sa première apparition dans la guilde`));
   if (entry.professions) lines.push(canonicalProfessionText(entry.professions).split(", ").map(part => { const match = /^(.*?)\s+(\d+)$/.exec(part); return match ? `${professionName(match[1] ?? part, lang)} ${match[2]}` : professionName(part, lang); }).join(", "));
   if (entry.memberDiscordId) lines.push(`<@${entry.memberDiscordId}>`);
-  const embed = new EmbedBuilder().setColor(0xffd100).setTitle(cheerLine(fr ? "fr" : "en", "hallTitle", `${entry.order}:${entry.name}`, { order: entry.order }, guildId)).setDescription(lines.join("\n"))
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(cheerLine(fr ? "fr" : "en", "hallTitle", `${entry.order}:${entry.name}`, { order: entry.order }, guildId)).setDescription(lines.join("\n"))
     .setFooter({ text: `${HALL_MARKER} • ${guildId} • ${nameKey}`.slice(0, 2048) });
   return embed;
 }
@@ -291,7 +292,7 @@ export function hallSummaryEmbed(entries: HallRecord[], lang: Lang, guildId = ""
     if (used + line.length + 1 > DESCRIPTION_BUDGET) { lines.push("…"); break; }
     lines.push(line); used += line.length + 1;
   }
-  return new EmbedBuilder().setColor(0xffd100).setTitle(t("🏆 Hall of Fame — already at level 60", "🏆 Temple de la renommée — déjà niveau 60"))
+  return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(t("🏆 Hall of Fame — already at level 60", "🏆 Temple de la renommée — déjà niveau 60"))
     .setDescription(`${t("Found when the Hall of Fame started, in order of their recorded date:", "Trouvés au démarrage du temple, selon la date enregistrée :")}\n\n${lines.join("\n")}`)
     .setFooter({ text: `${HALL_MARKER} • ${guildId} • summary` });
 }

@@ -30,6 +30,7 @@ import { describeCalendar, runCalendarPlan, type CalendarSummary } from "./calen
 import type { HeldRow } from "./addon-import.js";
 import type { Lang } from "../i18n.js";
 import { currentGuildScope, withGuildScope } from "./guild-scope.js";
+import { BRAND } from "../brand.js";
 
 type ImportResult = Awaited<ReturnType<ReturnType<typeof createAddonImportService>["apply"]>>;
 
@@ -117,7 +118,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
     // removed above when an officer switched records off, so this follows the same switch. No mentions.
     const run = dungeons.results.find(result => result.runRef === runs[index]!.runRef);
     for (const item of run ? recordItems(run.highlights) : []) {
-      await notifyDungeon(discordGuild, (lang) => ({ embed: recordEmbed(run!, item, lang), card: recordCard(run!, item, lang, timeZone), cardOnly: { embed: new EmbedBuilder().setColor(0xffd100) } }));
+      await notifyDungeon(discordGuild, (lang) => ({ embed: recordEmbed(run!, item, lang), card: recordCard(run!, item, lang, timeZone), cardOnly: { embed: new EmbedBuilder().setColor(BRAND.colors.gold) } }));
     }
   }
   return hasCompletedRun(dungeons);

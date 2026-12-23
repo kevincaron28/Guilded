@@ -5,6 +5,7 @@ import type { DungeonConfig } from "./dungeon-rules.js";
 import { hasDungeonRating, levelRuleText, provisionalNote, seasonDungeonCatalog } from "./dungeon-rating.js";
 import { BETA_DUNGEONS } from "./dungeon-beta-preset.js";
 import { leniencyOf, validBracketedRules, validNovemberRules, type BracketedRules } from "./dungeon-november-rules.js";
+import { BRAND } from "../brand.js";
 
 // Values come from guild configuration; this explains current imports, not archived rules.
 export function dungeonScoringGuide(config: DungeonConfig, lang: Lang, rules?: unknown): EmbedBuilder {
@@ -13,7 +14,7 @@ export function dungeonScoringGuide(config: DungeonConfig, lang: Lang, rules?: u
   if (validBracketedRules(rules)) return bracketGuide(rules, fr);
   if (hasDungeonRating(rules) && (rules as { version: number }).version === 4) return bestEightGuide(rules, fr);
   const repeats = config.weeklyRepeat.map(value => `${Math.round(value * 100)}%`).join(" → ");
-  return new EmbedBuilder().setColor(0x8b5cf6)
+  return new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(fr ? "Comment les points de donjon sont calculés" : "How dungeon points are calculated")
     .setDescription(fr
       ? "Deux scores distincts : la cote de donjon par personnage et les points de communauté par compte. Voici les règles actuelles du code; les archives conservent leurs anciennes règles."
@@ -38,7 +39,7 @@ export function dungeonScoringGuide(config: DungeonConfig, lang: Lang, rules?: u
 }
 
 function novemberGuide(fr: boolean): EmbedBuilder {
-  return new EmbedBuilder().setColor(0x8b5cf6)
+  return new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(fr ? "Niveau 60 · comment les points fonctionnent" : "Level 60 · how points work")
     .setDescription(fr ? "Cote par personnage; points de communauté par compte. Les archives bêta gardent leurs résultats. Un résultat d’équipe ne mesure pas à lui seul le talent individuel."
       : "Rating belongs to each character; community points belong to the account. Beta archives keep their results. A team result alone does not measure individual skill.")
@@ -64,7 +65,7 @@ function bracketGuide(rules: BracketedRules, fr: boolean): EmbedBuilder {
     const levels = b.min === b.max ? `${b.min}` : `${b.min}–${b.max}`;
     return `**${fr ? "Niveaux" : "Levels"} ${levels}** · ${fr ? `${b.bestCount} meilleurs sur ${routes.length} parcours` : `best ${b.bestCount} of ${routes.length} routes`}`;
   }).join("\n");
-  return new EmbedBuilder().setColor(0x8b5cf6)
+  return new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(fr ? "Tous niveaux · comment les points fonctionnent" : "All levels · how points work")
     .setDescription(fr ? "Cote par personnage et par tranche de niveaux; points de communauté par compte. Un résultat d’équipe ne mesure pas à lui seul le talent individuel."
       : "Rating belongs to each character in each level bracket; community points belong to the account. A team result alone does not measure individual skill.")
@@ -113,7 +114,7 @@ function bestEightGuide(rules: unknown, fr: boolean): EmbedBuilder {
   const bands = (rules as { participationLevelBands?: Record<string, unknown> }).participationLevelBands ?? {};
   const ratedKeys = new Set(catalog.map(d => d.dungeonKey));
   const leveling = BETA_DUNGEONS.filter(d => Object.hasOwn(bands, d.key) && !ratedKeys.has(d.key));
-  return new EmbedBuilder().setColor(0x8b5cf6)
+  return new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(fr ? "Bêta Best 8 · comment les points fonctionnent" : "Best 8 beta · how points work")
     .setDescription(fr ? "Phase de test avant la première saison officielle prévue le 4 novembre. L’ancienne bêta est archivée; les points de communauté acquis sont conservés. Deux scores distincts : cote par personnage et points de communauté par compte."
       : "Test phase ahead of the first official season planned for November 4. The previous beta is archived; earned community points are preserved. Two separate scores: rating per character and community points per account.")

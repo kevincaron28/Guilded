@@ -3,6 +3,7 @@ import type { Lang } from "../i18n.js";
 import { BETA_DUNGEONS } from "./dungeon-beta-preset.js";
 import { DEFAULT_DUNGEON_BRACKETS, DEFAULT_OVERLEVEL_PENALTY } from "./dungeon-november-rules.js";
 import { novemberDungeonCatalog } from "./dungeon-november-catalog.js";
+import { BRAND } from "../brand.js";
 
 // PROVISIONAL all-level plan (owner request, 18 October 2026): a starting point
 // until real launch runs replace it. Never season rules: it has no map IDs,
@@ -83,7 +84,7 @@ export function bracketPlanEmbed(lang: Lang): EmbedBuilder {
   const fr = lang === "fr";
   const names = new Map(novemberDungeonCatalog().routes.map(r => [r.id, r.name]));
   const p = DEFAULT_OVERLEVEL_PENALTY;
-  return new EmbedBuilder().setColor(0x8b5cf6)
+  return new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle(fr ? "Tous niveaux · plan provisoire" : "All levels · provisional plan")
     .setDescription(fr
       ? `Recommandations en attendant de vrais chronos du lancement; rien n'est activé. Plage = niveaux admis pour la cote; cible = temps pour 200 points. Au-dessus de la plage : −${p.percentPerLevel} % par niveau, jusqu’à ${p.maxLevels} niveaux; au-delà : 0. * = estimation (sinon données bêta).`

@@ -5,6 +5,7 @@ import { requireGuildContext } from "./context.js";
 import { issueCharacterPairingCode } from "../services/character-pairing.js";
 import { companionLinkText } from "../services/companion-links.js";
 import { createPoeMappingService, poeAreaName, POE_MODES } from "../services/poe-mapping.js";
+import { BRAND } from "../brand.js";
 
 export const poeCommand = new SlashCommandBuilder().setName("poe").setDescription("PoE2 mapping journal and companion")
   .addSubcommand(sub => sub.setName("setup").setDescription("Enable or pause PoE2 tracking (officers)").addBooleanOption(option => option.setName("enabled").setDescription("Accept personal mapping journals").setRequired(true)))
@@ -50,7 +51,7 @@ export async function executePoe(interaction: ChatInputCommandInteraction): Prom
     ));
     return;
   }
-  const embed = new EmbedBuilder().setColor(0xbb9145).setFooter({ text: notice });
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setFooter({ text: notice });
   if (sub === "runs") {
     const rows = await service.recent(guildId, memberId, interaction.options.getString("league")?.trim());
     embed.setTitle(T("PoE2 — Your map visits", "PoE2 — Tes visites de cartes")).setDescription(rows.map(row =>

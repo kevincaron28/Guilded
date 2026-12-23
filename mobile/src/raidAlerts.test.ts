@@ -12,7 +12,7 @@ describe("a raid push opens that raid", () => {
     const route = notificationRoute({ type: "raid", guildDiscordId: "123456", raidId: RAID, kind: "nudge" });
     expect(route).toEqual({ section: "raids", guildDiscordId: "123456", raidId: RAID });
     expect(routeTarget(route!)).toEqual({ tab: "guild", part: "raids", raidId: RAID });
-    expect(notificationRoute({ type: "group", guildDiscordId: "123456", groupId: "g1", event: "joined" })).toEqual({ section: "groups", guildDiscordId: "123456" });
+    expect(notificationRoute({ type: "group", guildDiscordId: "123456", groupId: "g1", event: "joined" })).toEqual({ section: "groups", guildDiscordId: "123456", groupId: "g1" });
     expect(routeTarget({ section: "raids" })).toEqual({ tab: "guild", part: "raids" });
   });
 });

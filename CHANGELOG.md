@@ -1,6 +1,18 @@
 # Changelog
 
-## 10.2.0 — prepared 22 December 2026
+## 10.3.0 — prepared 23 December 2026
+
+The group finder is linked across Discord, the phone app and the addon; Discord sync takes every WoW version; Retail records Mythic+ keystone runs; and the bot changes merged since 10.2.0. Migrations 20270514120000_craft_push, 20270514130000_wishlist_drop_push, 20270514140000_bank_request_push, 20270514150000_announcement_pin_edit, 20270514160000_new_poll_push, 20270514170000_application_note_push and 20270515090000_trash_pull_play_counts (each adds columns or a table with defaults; check the live commit first, a PC session may have applied some). Release notes: docs/V10_3_0_RELEASE_NOTES.md. Checks: docs/V10_3_0_RELEASE_ACCEPTANCE.md.
+
+Addon (Guilded): a Guild groups page (Dungeons > Groups, `/guilded groups`) lists the guild's open groups from the Discord group finder and the phone, with players, roles and what the leader needs; join, leave and invite from the game, sent through the companion (#1876). Addons (Guilded, Guilded Dungeons): on Retail a keystone run starts when the key goes in and ends on the game's own completion, with key level, affixes and the official timer (#1843). Guilded Duels is unchanged (its version follows the shared number).
+
+Companion: signs in to an in-game guild of any WoW version and syncs that version's saved file (#1851); writes the guild's open groups for the addon and uploads its join and leave clicks (#1876).
+
+Bot: group finder cards (dungeon, PvP and other groups) list each player with level, item level, score and runs, the group's averages, and a character picker on join (#1872); answers from the addon join and leave groups (#1876); Discord sync for every WoW version, with rosters, stats and raid kills by version (#1851, #1854); Recruit for a core on `/officer panel` (#1783); a stream's go-live post is removed when it ends (#1852); phone pushes and actions for crafting, members, wishlist drops, calls for help, bank requests, polls and applications (#1820, #1822, #1827, #1829, #1832, #1837, #1842); the leaderboards landing page stays up through restarts (#1871); heap limit 3072 MB (#1870).
+
+Store: a new companion build is needed (10.3.0.0).
+
+## 10.2.0 — 22 December 2026 (prepared 22 December)
 
 The addons work again on the other WoW versions, in game only (owner, 22 December 2026: "In game only for now"), with a release file for each; Forever patch 1.60.2 counts as WoW Forever; and the bot changes merged since 10.1.2. Migrations 20270514100000_raid_signup_cleanup and 20270514110000_raid_push_settings (columns with defaults only). Release notes: docs/V10_2_0_RELEASE_NOTES.md. Checks: docs/V10_2_0_RELEASE_ACCEPTANCE.md.
 

@@ -6,6 +6,8 @@ import { ENGINE_VERSION } from "../play/engine";
 export interface WorldRow { name: string; guild: string; score: number; won: boolean; hero: string; seconds: number; kills: number }
 export interface WorldView { day: string; nextDayAt: string | null; engineVersion: number; rows: WorldRow[] }
 
+/** The most rows read from the bot's answer. */
+export const WORLD_MAX = 200;
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
 const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 
@@ -21,7 +23,8 @@ export function parseWorld(body: unknown): WorldView | null {
     const name = text(r["name"], 40);
     if (!name) continue;
     rows.push({ name, guild: text(r["guild"], 60), score: count(r["score"]), won: r["won"] === true, hero: text(r["hero"], 20), seconds: count(r["seconds"]), kills: count(r["kills"]) });
-    if (rows.length >= 20) break;
+    // 1.4: up to 200 rows, so a bot that one day sends a longer board shows rank bands (boards.ts); today's bot sends 20
+    if (rows.length >= WORLD_MAX) break;
   }
   return { day: b["day"], nextDayAt: typeof b["nextDayAt"] === "string" ? b["nextDayAt"] : null, engineVersion: count(b["engineVersion"]), rows };
 }

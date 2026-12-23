@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { music } from "../play/sound";
 import { readSoundOn, writeSoundOn } from "../play/save";
-import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
+import { ARENAS, BOSSES, ENGINE_VERSION, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { clock } from "../play/words";
@@ -45,6 +45,9 @@ import { restore, snapshot } from "../online/cloud";
 import { ow } from "../online/words";
 import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
+import { bandText, bw, friendNames, friendRuns, myWorldIndex, rankBand, worldStanding } from "./boards";
+import { GuildedClient } from "../api";
+import { parseDaily, type DailyView } from "../play/daily";
 import { g } from "./words";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 
@@ -163,17 +166,27 @@ export function GameApp({ origin }: { origin: string }) {
   }, []);
 
   const loadWorld = useCallback(async () => { setWorld(await fetchWorld(origin)); }, [origin]);
+  // 1.4: the guild's board of the day (signed in to a guild), shown under Friends on the world board page
+  const session = guild.session;
+  const boardGuild = !guild.preview && session && !session.personal ? session.guildDiscordId : null;
+  const [guildBoard, setGuildBoard] = useState<DailyView | null | undefined>(undefined);
+  const loadGuildBoard = useCallback(async () => {
+    if (!boardGuild || !session) { setGuildBoard(null); return; }
+    try { setGuildBoard(parseDaily(await new GuildedClient(session.apiOrigin, session.companionCredential).dailyRun(boardGuild, ENGINE_VERSION))); } catch { setGuildBoard(null); }
+  }, [boardGuild, session]);
+  useEffect(() => { if (page === "world") void loadGuildBoard(); }, [page, loadGuildBoard]);
+  const friendSet = friendNames(link.friends);
   useEffect(() => { void loadWorld(); }, [loadWorld]);
   // Coming back home shows the newest board (a run just finished may have moved it).
   useEffect(() => { if (page === "home") void loadWorld(); }, [page, loadWorld]);
 
   let body;
-  if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
+  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
-  else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
+  else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
@@ -230,26 +243,57 @@ function Home({ whatsNew, dropWhatsNew, onClaim, gift, dropGift, lang, world, re
   </Screen>;
 }
 
-function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void> }) {
+/** One row of a board: rank, class portrait, name (and the guild or where it was found), score; my row lit, with a band on a large board. */
+function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank: number; name: string; sub: string; hero?: string | null; won?: boolean; score: number; me?: boolean; tag?: string | null; lang: "en" | "fr" }) {
+  const def = HEROES.find((h) => h.id === hero);
+  return <View style={[styles.row, me && styles.rowMe]}>
+    <Text style={[styles.rank, rank <= 3 && { color: colors.gold }]}>{rank}</Text>
+    {def ? <Image source={PORTRAITS[def.id]} style={styles.rowHero} /> : null}
+    <View style={{ flex: 1 }}>
+      <Text style={[styles.name, def && { color: def.color }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <Text style={{ color: colors.gold }}> ♛</Text> : null}</Text>
+      <Text style={styles.small} numberOfLines={1}>{sub}</Text>
+    </View>
+    {tag ? <Text style={styles.band}>{tag}</Text> : null}
+    <Text style={styles.score}>{score.toLocaleString()}</Text>
+  </View>;
+}
+
+/** The boards page (1.4: friends first): my friends' runs today, then my guild's board, then the world board. */
+function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>;
+  friends: Set<string>; guildBoard: DailyView | null | undefined; linked: boolean }) {
+  const worldRows = world?.rows ?? [];
+  const guildRows = guildBoard?.member ? guildBoard.board : [];
+  const mine = guildRows.find((r) => r.me) ?? null;
+  const runs = friendRuns(friends, worldRows, guildRows);
+  const meAt = myWorldIndex(worldRows, mine);
+  const standing = worldStanding(worldRows, mine);
   return <Screen onRefresh={reload}>
     <Text style={styles.pageTitle}>{g(lang, "world")}</Text>
     <Text style={common.muted}>{g(lang, "worldNote")}</Text>
     <PlayGamesBoardsButton lang={lang} />
-    <Card style={{ marginTop: 12 }}>
+    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "friends").toUpperCase()}</Text>
+    <Card>
+      {!friends.size ? <Text style={common.muted}>{bw(lang, "friendsNone")}</Text>
+        : !runs.length ? <Text style={common.muted}>{bw(lang, "friendsEmpty")}</Text>
+          : runs.map((f, i) => <BoardLine key={`f-${f.row.name}-${i}`} lang={lang} rank={i + 1} name={f.row.name} hero={f.row.hero} won={f.row.won} score={f.row.score}
+            sub={`${bw(lang, f.board === "world" ? "worldRank" : "guildRank", { n: f.rank })}${"guild" in f.row && f.row.guild ? ` · ${f.row.guild}` : ""} · ${clock(f.row.seconds)}`} />)}
+    </Card>
+    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "guild").toUpperCase()}</Text>
+    <Card>
+      {!linked ? <Text style={common.muted}>{bw(lang, "guildOut")}</Text>
+        : guildBoard === undefined ? <ActivityIndicator color={colors.gold} />
+          : !guildRows.length ? <Text style={common.muted}>{bw(lang, "guildEmpty")}</Text>
+            : guildRows.map((r, i) => <BoardLine key={`g-${r.name}-${i}`} lang={lang} rank={i + 1} name={r.name} hero={r.hero} won={r.won} score={r.score} me={r.me}
+              sub={clock(r.seconds)} tag={r.me ? (() => { const b = rankBand(i + 1, guildRows.length); return b ? bandText(lang, b) : null; })() : null} />)}
+    </Card>
+    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "world").toUpperCase()}</Text>
+    <Card>
+      {standing && "rank" in standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "yourPlace", { n: standing.rank })}{standing.band ? ` · ${bandText(lang, standing.band)}` : ""}</Text>
+        : standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "below", { n: worldRows.length })}</Text> : null}
       {world === undefined ? <ActivityIndicator color={colors.gold} /> : world === null ? <Text style={common.muted}>{g(lang, "worldOff")}</Text>
         : world.rows.length === 0 ? <Text style={common.muted}>{g(lang, "worldEmpty")}</Text>
-          : world.rows.map((r, i) => {
-            const hero = HEROES.find((h) => h.id === r.hero);
-            return <View key={`${r.name}-${i}`} style={styles.row}>
-              <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
-              {hero ? <Image source={PORTRAITS[hero.id]} style={styles.rowHero} /> : null}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.name, hero && { color: hero.color }]} numberOfLines={1}>{r.name}{r.won ? <Text style={{ color: colors.gold }}> ♛</Text> : null}</Text>
-                <Text style={styles.small} numberOfLines={1}>{r.guild} · {clock(r.seconds)}</Text>
-              </View>
-              <Text style={styles.score}>{r.score.toLocaleString()}</Text>
-            </View>;
-          })}
+          : world.rows.map((r, i) => <BoardLine key={`w-${r.name}-${i}`} lang={lang} rank={i + 1} name={r.name} hero={r.hero} won={r.won} score={r.score} me={i === meAt}
+            sub={`${r.guild} · ${clock(r.seconds)}`} tag={i === meAt && standing && "band" in standing && standing.band ? bandText(lang, standing.band) : null} />)}
     </Card>
   </Screen>;
 }
@@ -400,6 +444,8 @@ const styles = StyleSheet.create({
   pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line },
   rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  rowMe: { backgroundColor: "#2a2416", borderRadius: 8, paddingHorizontal: 4 },
+  band: { color: colors.ink, backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, fontWeight: "900", overflow: "hidden" },
   rowHero: { width: 32, height: 32 },
   name: { color: colors.text, fontWeight: "700" },
   small: { color: colors.muted, fontSize: 12 },

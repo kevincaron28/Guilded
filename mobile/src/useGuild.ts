@@ -407,7 +407,7 @@ export function useGuild(defaultOrigin: string) {
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,
-    hasGuild, signedIn, guildName
+    hasGuild, signedIn, guildName, answersRead
   };
 }
 

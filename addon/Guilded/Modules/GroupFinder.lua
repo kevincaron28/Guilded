@@ -12,10 +12,18 @@
 --     "waiting for the next upload"; the bot skips a click older than the member's last change made on Discord or the phone.
 -- The leader's Invite group sends the party invites (util.partyInvite); nothing here is automatic: every answer is a click.
 --
+-- Posting a new group (23 Dec 2026, roadmap "posting a new group from the addon"): Post a group picks a dungeon (English names, as on
+-- Discord), the levels, a time, the roles wanted, your own role and a note. It saves db.groupPosts[requestId] = { dungeon, levels, when,
+-- roles = { "TANK", ... }, role, note, at, name }; the companion uploads it and the bot creates the group with the phone's rules (the
+-- guild's finder channel, at most three open groups, your own linked character) and posts it in Discord. The bot's answer comes back as
+-- GuildedGroupPosts[requestId] = { status = "posted"|"refused"|"waiting", group, title, code, message }; until then it shows as on its way.
+-- One post waits at a time; an answered post is marked done (the companion stops sending it).
+--
 --   /guilded groups                       the open groups
 --   /guilded groups join N [tank|healer|dps]
 --   /guilded groups leave N
 --   /guilded groups invite N              the leader invites the group's players
+--   /guilded groups post DUNGEON [tank|healer|dps]   post a new group (the dungeon's short name, e.g. brd, or its English name)
 local _, ns = ...
 local M = {}
 ns.groupFinder = M
@@ -207,6 +215,199 @@ function M.prune()
 end
 
 -- ---------------------------------------------------------------------
+-- Posting a new group from the game
+-- ---------------------------------------------------------------------
+
+-- WoW Forever's 5-player dungeons, the same keys and English names as the Discord form (src/services/group-form.ts FINDER_DUNGEONS).
+local DUNGEONS = {
+  { key = "rfc", name = "Ragefire Chasm", short = "RFC", min = 13, max = 18 },
+  { key = "wc", name = "Wailing Caverns", short = "WC", min = 17, max = 24 },
+  { key = "dm", name = "Deadmines", short = "VC", min = 17, max = 26 },
+  { key = "sfk", name = "Shadowfang Keep", short = "SFK", min = 22, max = 30 },
+  { key = "bfd", name = "Blackfathom Deeps", short = "BFD", min = 24, max = 32 },
+  { key = "stocks", name = "Stormwind Stockade", short = "Stocks", min = 24, max = 32 },
+  { key = "gnomer", name = "Gnomeregan", short = "Gnomer", min = 29, max = 38 },
+  { key = "rfk", name = "Razorfen Kraul", short = "RFK", min = 29, max = 38 },
+  { key = "sm", name = "Scarlet Monastery", short = "SM", min = 30, max = 45 },
+  { key = "rfd", name = "Razorfen Downs", short = "RFD", min = 37, max = 46 },
+  { key = "ulda", name = "Uldaman", short = "Ulda", min = 41, max = 51 },
+  { key = "zf", name = "Zul'Farrak", short = "ZF", min = 44, max = 54 },
+  { key = "mara", name = "Maraudon", short = "Mara", min = 46, max = 55 },
+  { key = "st", name = "Sunken Temple", short = "ST", min = 50, max = 56 },
+  { key = "brd", name = "Blackrock Depths", short = "BRD", min = 52, max = 60 },
+  { key = "lbrs", name = "Lower Blackrock Spire", short = "LBRS", min = 55, max = 60 },
+  { key = "dme", name = "Dire Maul", short = "DM", min = 56, max = 60 },
+  { key = "ubrs", name = "Upper Blackrock Spire", short = "UBRS", min = 58, max = 60 },
+  { key = "scholo", name = "Scholomance", short = "Scholo", min = 58, max = 60 },
+  { key = "strat", name = "Stratholme", short = "Strat", min = 58, max = 60 },
+  -- Last: a dungeon not listed, named in the note (as "Other" on Discord's form).
+  { key = "other", name = "Other (name it in the note)", short = "", min = nil, max = nil },
+}
+M.DUNGEONS = DUNGEONS
+-- The bot refuses a request older than this; the addon stops waiting for it then.
+local POST_WAIT = 6 * 3600
+local KEEP_POSTS = 86400
+local NOTE_MAX = 40
+
+function M.dungeonIndex(key)
+  for i, dungeon in ipairs(DUNGEONS) do if dungeon.key == key then return i end end
+  return nil
+end
+
+-- A dungeon by its key, short name or English name (any case), for /guilded groups post.
+function M.findDungeon(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local wanted = string.lower(text)
+  for _, dungeon in ipairs(DUNGEONS) do
+    if dungeon.key == wanted or string.lower(dungeon.short) == wanted or string.lower(dungeon.name) == wanted then return dungeon end
+  end
+  for _, dungeon in ipairs(DUNGEONS) do
+    if dungeon.key ~= "other" and string.sub(string.lower(dungeon.name), 1, #wanted) == wanted and #wanted >= 3 then return dungeon end
+  end
+  return nil
+end
+
+-- The dungeon a character of this level most likely wants: the highest one whose levels include it.
+function M.dungeonFor(level)
+  level = tonumber(level)
+  local best = nil
+  if level then
+    for i, dungeon in ipairs(DUNGEONS) do
+      if dungeon.min and level >= dungeon.min and level <= dungeon.max then best = i end
+    end
+  end
+  return best or M.dungeonIndex("brd")
+end
+
+-- "55-60", "60" or "55+" (the Discord form's Levels box), or empty.
+function M.validLevels(text)
+  if type(text) ~= "string" then return true end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then return true end
+  return text:match("^%d%d?%s*%-%s*%d%d?$") ~= nil or text:match("^%d%d?%+?$") ~= nil
+end
+
+local function clean(text, max)
+  if type(text) ~= "string" then return "" end
+  text = text:gsub("[%c|]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  return string.sub(text, 1, max)
+end
+
+-- The bot's answer to one of my posts (GuildedGroupPosts, written by the companion), or nil.
+local function resultFor(id)
+  local list = type(GuildedGroupPosts) == "table" and GuildedGroupPosts or nil
+  local result = list and list[id]
+  return type(result) == "table" and result or nil
+end
+
+-- My posts, newest first, each with its state: "pending" (on its way or the bot has not run it yet), "posted", "refused" or
+-- "expired" (no answer in time: the companion did not upload it). An answered post is marked done, so the companion stops sending it.
+function M.posts()
+  local d = db()
+  local list = d and d.groupPosts
+  local out = {}
+  if type(list) ~= "table" then return out end
+  local now = epoch()
+  for id, post in pairs(list) do
+    if type(post) == "table" then
+      local result = resultFor(id)
+      local entry = { id = id, post = post, state = "pending", at = tonumber(post.at) or 0 }
+      if result and (result.status == "posted" or result.status == "refused") then
+        entry.state, entry.result = result.status, result
+        post.done = true
+      elseif entry.at < now - POST_WAIT then
+        entry.state = "expired"
+        post.done = true
+      end
+      out[#out + 1] = entry
+    end
+  end
+  table.sort(out, function(a, b) return a.at > b.at end)
+  return out
+end
+
+-- A post still on its way (one waits at a time).
+function M.waitingPost()
+  for _, entry in ipairs(M.posts()) do if entry.state == "pending" then return entry end end
+  return nil
+end
+
+local REFUSALS = {
+  ["no-channel"] = "Your guild has no group finder channel yet. Ask an officer to set one up with /setup.",
+  ["too-many"] = "You already have open groups: close one in Discord before posting another.",
+  ["character"] = "Post with one of your linked characters: link this one with the companion first.",
+  ["invalid"] = "Pick a dungeon, or name it in the note.",
+  ["too-old"] = "It waited too long for the companion: post it again.",
+  ["not-member"] = "You are not an active member of the guild's Discord server.",
+}
+
+local function dungeonText(post)
+  local i = M.dungeonIndex(post.dungeon)
+  if i and post.dungeon ~= "other" then return DUNGEONS[i].name end
+  local note = type(post.note) == "string" and post.note or ""
+  return note ~= "" and note or L("your group")
+end
+
+-- One line for a post: on its way, posted, or why not.
+function M.postText(entry)
+  if type(entry) ~= "table" then return "" end
+  local name = dungeonText(entry.post)
+  if entry.state == "posted" then
+    local title = entry.result and type(entry.result.title) == "string" and entry.result.title ~= "" and entry.result.title or name
+    return string.format(L("Posted on Discord: %s. It shows in this list after the next companion refresh."), title)
+  elseif entry.state == "refused" then
+    local result = entry.result or {}
+    local why = REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
+    return string.format(L("Not posted: %s"), why)
+  elseif entry.state == "expired" then
+    return string.format(L("Not posted: %s"), L(REFUSALS["too-old"]))
+  end
+  return string.format(L("Posting %s: reaches Discord with the next companion upload."), name)
+end
+
+-- Saves a new group for the companion. form = { dungeon = key, levels, when, roles = { TANK = true, ... }, role, note }.
+function M.post(form)
+  if not active() then say(L("The guild group finder is turned off.")) return false end
+  if type(form) ~= "table" then return false end
+  local name = me()
+  if not name then return false end
+  local waiting = M.waitingPost()
+  if waiting then say(L("Your last group is still on its way to Discord: wait for the bot's answer.")) return false end
+  local index = M.dungeonIndex(form.dungeon)
+  local note = clean(form.note, NOTE_MAX)
+  if not index or (form.dungeon == "other" and #note < 2) then say(L("Pick a dungeon, or name it in the note.")) return false end
+  local levels = clean(form.levels, 9)
+  if not M.validLevels(levels) then say(L("Levels: one level or a range, like 60 or 55-60.")) return false end
+  local role = ROLE_TEXT[form.role] and form.role or M.role()
+  local roles = {}
+  for _, wanted in ipairs({ "TANK", "HEALER", "DPS" }) do
+    if type(form.roles) == "table" and form.roles[wanted] then roles[#roles + 1] = wanted end
+  end
+  local at = epoch()
+  local id = "p" .. tostring(at) .. tostring(math.random(100, 999))
+  local d = db()
+  if not d then return false end
+  d.groupPosts = d.groupPosts or {}
+  d.groupPosts[id] = { dungeon = DUNGEONS[index].key, levels = levels ~= "" and levels or nil, when = clean(form.when, 20) ~= "" and clean(form.when, 20) or nil,
+    roles = roles, role = role, note = note ~= "" and note or nil, at = at, name = name }
+  M.setRole(role)
+  say(string.format(L("Posting %s: reaches Discord with the next companion upload."), dungeonText(d.groupPosts[id])))
+  if M.refreshView then M.refreshView() end
+  return true, id
+end
+
+local function prunePosts()
+  local d = db()
+  local list = d and d.groupPosts
+  if not list then return end
+  local now = epoch()
+  for id, post in pairs(list) do
+    if type(post) ~= "table" or (tonumber(post.at) or 0) < now - KEEP_POSTS then list[id] = nil end
+  end
+end
+M.prunePosts = prunePosts
+
+-- ---------------------------------------------------------------------
 -- The Guild groups page of the tools window (Minimap.lua passes its widget helpers)
 -- ---------------------------------------------------------------------
 
@@ -235,8 +436,29 @@ function M.buildPage(page, ui)
   if ui.width and view.empty.SetWidth then view.empty:SetWidth(ui.width) end
   view.prev = at(newButton(page, "Previous", 90, function() view.offset = math.max(0, view.offset - PER_PAGE); M.refreshView() end), page, 0, -52 - PER_PAGE * ROW)
   view.next = at(newButton(page, "Next", 90, function() view.offset = view.offset + PER_PAGE; M.refreshView() end), page, 96, -52 - PER_PAGE * ROW)
+  -- (23 Dec 2026) Post a group: the form replaces the list until it is posted or Back is pressed.
+  view.mode = "list"
+  view.postButton = at(newButton(page, "Post a group", 120, function() view.mode = "post"; M.refreshView() end), page, 200, -52 - PER_PAGE * ROW)
+  -- Where my newest post stands (on its way, posted, or why not), beside the button.
+  view.myPost = at(newLabel(page, "", "GameFontDisableSmall"), page, 330, -54 - PER_PAGE * ROW)
+  if ui.width and view.myPost.SetWidth then view.myPost:SetWidth(math.max(120, ui.width - 330)) end
+  if ui.newEdit and ui.newCheck then M.buildPostForm(page, ui, view) end
   function M.refreshView()
     if not (page.IsShown and page:IsShown()) then return end
+    local latest = M.posts()[1]
+    view.myPost:SetText(latest and M.postText(latest) or "")
+    if view.mode == "post" and view.form then
+      for _, block in ipairs(view.blocks) do
+        block.entry = nil
+        block.text:Hide(); block.mine:Hide(); block.tank:Hide(); block.heal:Hide(); block.dps:Hide(); block.leave:Hide(); block.invite:Hide()
+      end
+      view.empty:SetText(""); view.prev:Hide(); view.next:Hide(); view.postButton:Hide(); view.myPost:Hide()
+      view.form.refresh()
+      return
+    end
+    if view.form then view.form.frame:Hide() end
+    if view.form then view.postButton:Show() else view.postButton:Hide() end
+    view.myPost:Show()
     local groups = M.groups()
     if view.offset >= #groups then view.offset = 0 end
     for i, block in ipairs(view.blocks) do
@@ -268,6 +490,96 @@ function M.buildPage(page, ui)
   M.refreshView()
 end
 
+-- The Post a group form (Minimap.lua passes newEdit and newCheck): dungeon, levels, time, roles wanted, your role, a note.
+function M.buildPostForm(page, ui, view)
+  local newLabel, newButton, newEdit, newCheck, at = ui.newLabel, ui.newButton, ui.newEdit, ui.newCheck, ui.at
+  local frame = CreateFrame("Frame", nil, page)
+  frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -52)
+  frame:SetWidth(ui.width or 560)
+  frame:SetHeight(300)
+  local form = { frame = frame, dungeon = M.dungeonFor(type(UnitLevel) == "function" and UnitLevel("player") or nil), role = M.role(), roles = {} }
+  view.form = form
+  at(newLabel(frame, "Dungeon"), frame, 0, -4)
+  form.dungeonText = at(newLabel(frame, "", "GameFontHighlight"), frame, 280, -4)
+  local function step(by)
+    form.dungeon = ((form.dungeon or 1) - 1 + by) % #DUNGEONS + 1
+    form.refresh()
+  end
+  at(newButton(frame, "Previous", 90, function() step(-1) end), frame, 90, 0)
+  at(newButton(frame, "Next", 90, function() step(1) end), frame, 186, 0)
+  at(newLabel(frame, "Levels (optional)"), frame, 0, -40)
+  form.levels = at(newEdit(frame, 70), frame, 150, -36)
+  at(newLabel(frame, "Time (optional)"), frame, 240, -40)
+  form.when = at(newEdit(frame, 120), frame, 370, -36)
+  at(newLabel(frame, "Roles wanted"), frame, 0, -74)
+  form.checks = {
+    TANK = at(newCheck(frame, "Tank"), frame, 150, -68),
+    HEALER = at(newCheck(frame, "Healer"), frame, 230, -68),
+    DPS = at(newCheck(frame, "DPS"), frame, 320, -68),
+  }
+  at(newLabel(frame, "Empty: every role", "GameFontDisableSmall"), frame, 400, -74)
+  at(newLabel(frame, "Your role"), frame, 0, -108)
+  local order = { "TANK", "HEALER", "DPS" }
+  form.roleButton = at(newButton(frame, "DPS", 100, function()
+    local pick = 1
+    for i, role in ipairs(order) do if role == form.role then pick = i % #order + 1 end end
+    form.role = order[pick]
+    form.refresh()
+  end), frame, 150, -104)
+  at(newLabel(frame, "Note (optional)"), frame, 0, -142)
+  form.note = at(newEdit(frame, 280), frame, 150, -138)
+  if form.note.SetMaxLetters then form.note:SetMaxLetters(NOTE_MAX) end
+  if form.levels.SetMaxLetters then form.levels:SetMaxLetters(9) end
+  if form.when.SetMaxLetters then form.when:SetMaxLetters(20) end
+  local function text(box)
+    local value = box and box.GetText and box:GetText()
+    return type(value) == "string" and value or ""
+  end
+  form.read = function()
+    local roles = {}
+    for role, box in pairs(form.checks) do if box.GetChecked and box:GetChecked() == true then roles[role] = true end end
+    return { dungeon = DUNGEONS[form.dungeon] and DUNGEONS[form.dungeon].key, levels = text(form.levels), when = text(form.when), roles = roles, role = form.role, note = text(form.note) }
+  end
+  form.postButton = at(newButton(frame, "Post", 100, function()
+    if M.post(form.read()) then
+      if form.note.SetText then form.note:SetText("") end
+      view.mode = "list"
+    end
+    M.refreshView()
+  end), frame, 0, -176)
+  at(newButton(frame, "Back to the list", 140, function() view.mode = "list"; M.refreshView() end), frame, 106, -176)
+  form.forget = at(newButton(frame, "Forget it", 100, function()
+    local waiting = M.waitingPost()
+    if waiting then M.forgetPost(waiting.id) end
+    M.refreshView()
+  end), frame, 252, -176)
+  form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -210)
+  if ui.width and form.status.SetWidth then form.status:SetWidth(ui.width) end
+  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups. It reaches Discord with the next companion upload.", "GameFontDisableSmall"), frame, 0, -246)
+  if ui.width and hint.SetWidth then hint:SetWidth(ui.width) end
+  form.refresh = function()
+    frame:Show()
+    local dungeon = DUNGEONS[form.dungeon] or DUNGEONS[1]
+    form.dungeonText:SetText(dungeon.min and string.format("%s (%d-%d)", dungeon.name, dungeon.min, dungeon.max) or L(dungeon.name))
+    form.roleButton:SetText(L(ROLE_TEXT[form.role] or "DPS"))
+    local latest = M.posts()[1]
+    form.status:SetText(latest and M.postText(latest) or "")
+    if latest and latest.state == "pending" then form.forget:Show() else form.forget:Hide() end
+  end
+  frame:Hide()
+  return form
+end
+
+-- Drops a post that is still on its way from this addon (the companion stops sending it). One the companion already sent may still be posted.
+function M.forgetPost(id)
+  local d = db()
+  if not (d and d.groupPosts and d.groupPosts[id]) then return false end
+  d.groupPosts[id] = nil
+  say(L("Forgotten here. If the companion already sent it, the group still shows on Discord: close it there."))
+  if M.refreshView then M.refreshView() end
+  return true
+end
+
 -- ---------------------------------------------------------------------
 -- /guilded groups
 -- ---------------------------------------------------------------------
@@ -278,6 +590,16 @@ ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["groups"] = function(args)
   if not active() then say(L("The guild group finder is turned off.")) return end
   local first = string.lower(args[1] or "")
+  if first == "post" then
+    local dungeon = M.findDungeon(args[2])
+    if not dungeon then say(L("Name the dungeon: its short name (brd, strat) or its English name.")) return end
+    local role, from = ROLE_WORD[string.lower(args[3] or "")], 3
+    if role then from = 4 end
+    local note = {}
+    for i = from, #args do note[#note + 1] = args[i] end
+    M.post({ dungeon = dungeon.key, role = role, note = table.concat(note, " ") })
+    return
+  end
   local groups = M.groups()
   if first == "join" or first == "leave" or first == "invite" then
     local entry = groups[tonumber(args[2]) or 0]
@@ -294,8 +616,8 @@ ns.commandHandlers["groups"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded groups [join N [tank||healer||dps] || leave N || invite N] - the guild's open groups from Discord and the phone")
+table.insert(ns.commandHelp, "/guilded groups [join N [tank||healer||dps] || leave N || invite N || post DUNGEON [role]] - the guild's open groups from Discord and the phone")
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function() pcall(M.prune) end)
+frame:SetScript("OnEvent", function() pcall(M.prune); pcall(prunePosts) end)

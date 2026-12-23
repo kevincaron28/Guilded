@@ -78,7 +78,7 @@ import { nextRaidRoster } from "./services/raid-roster.js";
 import { itemInsights } from "./services/item-insights.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
-import { groupsForAddon } from "./services/finder-addon.js";
+import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { publicRaids } from "./services/public-raids.js";
 import { createPlayerProfiles, prismaProfileStore } from "./services/player-profiles.js";
 import { createAchievementsWeb } from "./services/achievements-web.js";
@@ -633,7 +633,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -644,7 +644,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // A member's feed never carries it; the stamp is per member and officer flag, so it cannot reach a member through the shared part.
     access.officer ? dniNamesForGuild(prisma, guild.id).catch(() => null) : Promise.resolve(null),
     publicRaids(prisma, hostedPilot.allows),
-    calendarRead
+    calendarRead,
+    // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
+    groupPostResults(prisma, guild.id, access.memberId)
   ]);
   const raids = mergeCalendarEvents(botRaids, scheduledEvents);
   // One snapshot per guild, shared like the reads above; only this member's ledger refs are read for them (they only grow, so reading
@@ -662,6 +664,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       bank,
+      ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
       publicRaids: { raids: pilotRaids } },
     // (9.3.5) A new or changed result card changes the stamp too, so a card that arrives after its run was acknowledged is fetched and written.
     stampOnly: { botRaids, runCards, cancelledRaids },

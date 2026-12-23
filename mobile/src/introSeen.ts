@@ -10,3 +10,8 @@ export async function readIntroSeen(): Promise<boolean> {
 export async function markIntroSeen(): Promise<void> {
   try { await AsyncStorage.setItem(KEY, "1"); } catch { /* it shows once more next launch */ }
 }
+
+// Page review 32: Settings > Help > "Show the intro again" asks the app to show it once more (App listens).
+const listeners = new Set<() => void>();
+export function onIntroRequest(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }
+export function requestIntro(): void { for (const listener of listeners) listener(); }

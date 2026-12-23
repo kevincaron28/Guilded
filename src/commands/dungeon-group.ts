@@ -15,6 +15,10 @@ import { PVP_OPEN_PER_LEADER } from "../services/pvp-group.js";
 import { pvpPostPayload } from "../services/pvp-group-post.js";
 import { activityFromId, activityLabel, FINDER_ACTIVITIES, finderChannelFor, finderIsMerged, isPvpKind, offeredActivities, type FinderActivity } from "../services/group-finder.js";
 import { finderScores, type FinderScores } from "../services/finder-scores.js";
+import { groupAverages, loadFinderMembers, memberLegend, memberLine } from "../services/finder-members.js";
+import { characterName, loadClassEmojis, localClassName, type ClassEmojis } from "../services/character-display.js";
+import { finderFit } from "../services/finder-fit.js";
+import { FIT_REFUSAL, hardcoreNames } from "../services/mobile-groups.js";
 import { FINDER_DUNGEONS, OTHER_DUNGEON, groupFormTitle } from "../services/group-form.js";
 import { alertRecipients, dungeonLevelsFromTitle, dungeonNameFromTitle, parseLevelRange, rolesFromTitle, type AlertGroup } from "../services/group-alerts.js";
 import { guildService, requireGuildContext } from "./context.js";
@@ -135,7 +139,7 @@ export async function postGroup(
   const mentions = [...(ping ? [`<@&${ping}>`] : []), ...users.map((id) => `<@${id}>`)];
   const message = await channel.send({
     ...(mentions.length ? { content: mentions.join(" ") } : {}),
-    ...await groupBody(group.id, kind, lang),
+    ...await groupBody(group.id, kind, lang, guild),
     components: buttons(group.id, group.status, lang),
     allowedMentions: { roles: ping ? [ping] : [], users }
   });
@@ -219,12 +223,13 @@ async function groupLang(guildId: string): Promise<Lang> {
 }
 
 /** The post's picture and embed: the PvP finder has its own card layout (services/pvp-group-post.ts), the others a plain embed. */
-async function groupBody(groupId: string, kind: GroupKind, lang: Lang): Promise<{ embeds: EmbedBuilder[]; files: AttachmentBuilder[] }> {
-  if (isPvpKind(kind)) return pvpPostPayload(prisma, groupId, lang);
-  return { embeds: [await groupEmbed(groupId)], files: [] };
+async function groupBody(groupId: string, kind: GroupKind, lang: Lang, guild?: DiscordGuild): Promise<{ embeds: EmbedBuilder[]; files: AttachmentBuilder[] }> {
+  const emojis = guild ? await loadClassEmojis(guild).catch(() => ({})) : {};
+  if (isPvpKind(kind)) return pvpPostPayload(prisma, groupId, lang, emojis);
+  return { embeds: [await groupEmbed(groupId, emojis)], files: [] };
 }
 
-async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
+async function groupEmbed(groupId: string, emojis: ClassEmojis = {}): Promise<EmbedBuilder> {
   const group = await prisma.dungeonGroup.findUniqueOrThrow({ where: { id: groupId } });
   const lang = await groupLang(group.guildId);
   const T = (english: string, vars: Record<string, string | number> = {}) => tx(lang, english, vars);
@@ -232,63 +237,46 @@ async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
   const signups = await service.members(groupId);
   const kind = asGroupKind(group.kind);
   const info = GROUP_KINDS[kind];
-  // Finder stage 1: each player's timing rating and role grade beside the name (Guilded's own uploads; nothing when not scored yet).
+  // Each player shows like on a raid sign-up (owner, 23 December 2026): icon, character, level, item level, then the dungeon's
+  // timing rating, role grade and runs of this dungeon this season (Guilded's own uploads; a fact not known is left out).
   const scores: FinderScores | null = kind === "DUNGEON" ? await finderScores(prisma, group.guildId).catch(() => null) : null;
   const dungeon = group.dungeonName ?? dungeonNameFromTitle(group.title);
-  const scoreNames = await signupCharacterNames(signups);
-  const scored = (s: (typeof signups)[number]) => {
-    const score = scores?.of(scoreNames.get(s.id) ?? s.member.displayName, s.role, dungeon);
-    const parts = [score?.rating !== null && score?.rating !== undefined ? `⏱${score.rating}` : null, score?.grade !== null && score?.grade !== undefined ? `★${score.grade}` : null].filter(Boolean);
-    return parts.length ? `${s.member.displayName} (${parts.join(" ")})` : s.member.displayName;
-  };
-  const line = (role: RaidRole) => {
-    const names = signups.filter((s) => s.role === role && s.status === "SIGNED_UP").map(scored);
-    return `${names.length}${info.roles ? `/${GROUP_CAPS[role]}` : ""}${names.length ? ` — ${names.join(", ")}` : ""}`;
-  };
-  const waiting = signups.filter((s) => s.status === "WAITLISTED").map((s) => `${s.member.displayName} (${ROLE_LABEL[s.role]})`);
-  const inGroup = signups.filter((s) => s.status === "SIGNED_UP").length;
+  const members = await loadFinderMembers(prisma, signups, {
+    guildId: group.guildId, kind, dungeonName: dungeon, dungeonKey: group.dungeonKey ?? null, minLevel: group.minLevel, maxLevel: group.maxLevel, scores
+  });
+  const seated = members.filter(m => m.status === "SIGNED_UP");
+  const lines = (rows: typeof members) => rows.map(m => memberLine(m, lang, emojis)).join("\n").slice(0, 1024);
+  const inGroup = seated.length;
+  const levels = group.minLevel !== null || group.maxLevel !== null
+    ? (() => { const min = group.minLevel ?? 1, max = group.maxLevel ?? 80; return min === max ? String(min) : max >= 80 ? `${min}+` : `${min}-${max}`; })()
+    : null;
   const embed = new EmbedBuilder()
     .setColor(group.status === "CLOSED" ? 0x808080 : 0xd4af37)
     .setTitle(`${info.emoji} ${group.title}`)
-    .setDescription(tx(lang, info.label))
-    .addFields(
-      { name: ROLE_LABEL.TANK, value: line("TANK"), inline: true },
-      { name: ROLE_LABEL.HEALER, value: line("HEALER"), inline: true },
-      { name: ROLE_LABEL.DPS, value: line("DPS"), inline: true },
-      { name: T("Status"), value: group.status === "OPEN" ? T("Open — {count}/{size}", { count: inGroup, size: group.maxSize }) : group.status === "STARTED" ? T("Started") : T("Closed"), inline: true },
-      { name: T("Leader"), value: `<@${(await prisma.member.findUnique({ where: { id: group.leaderId }, select: { discordUserId: true } }))?.discordUserId ?? "0"}>`, inline: true }
-    )
-    .setFooter({ text: T("Group {id}", { id: group.id }) });
-  if (group.minLevel !== null || group.maxLevel !== null) {
-    const min = group.minLevel ?? 1, max = group.maxLevel ?? 80;
-    embed.addFields({ name: T("Levels"), value: min === max ? String(min) : max >= 80 ? `${min}+` : `${min}-${max}`, inline: true });
+    .setDescription(`${tx(lang, info.label)}${levels ? ` · ${T("Levels")} ${levels}` : ""}`);
+  if (info.roles) {
+    for (const role of ["TANK", "HEALER", "DPS"] as const) {
+      const rows = seated.filter(m => m.role === role);
+      embed.addFields({ name: `${ROLE_LABEL[role]} ${rows.length}/${GROUP_CAPS[role]}`, value: rows.length ? lines(rows) : `— ${T("open seat")}` });
+    }
+  } else {
+    embed.addFields({ name: `${T("Players")} ${inGroup}/${group.maxSize}`, value: seated.length ? lines(seated) : "—" });
   }
+  const leader = (await prisma.member.findUnique({ where: { id: group.leaderId }, select: { discordUserId: true } }))?.discordUserId ?? "0";
+  embed.addFields(
+    { name: T("Status"), value: group.status === "OPEN" ? T("Open — {count}/{size}", { count: inGroup, size: group.maxSize }) : group.status === "STARTED" ? T("Started") : T("Closed"), inline: true },
+    { name: T("Leader"), value: `<@${leader}>`, inline: true }
+  );
+  const average = groupAverages(members, lang);
+  if (average) embed.addFields({ name: T("Average"), value: average, inline: true });
   const wants = [group.minRating ? T("Rating {rating}+", { rating: group.minRating }) : null, group.minGrade ? T("Role grade {grade}+", { grade: group.minGrade }) : null, group.voiceOptional ? T("Voice optional") : null].filter(Boolean);
   if (wants.length) embed.addFields({ name: T("Leader asks"), value: wants.join(" · "), inline: true });
-  if (scores && signups.length) embed.addFields({ name: "\u200b", value: T("⏱ timing rating · ★ role grade (Guilded scores)") });
-  if (waiting.length) embed.addFields({ name: T("Waitlist"), value: waiting.join(", ").slice(0, 1000) });
+  const waiting = members.filter(m => m.status === "WAITLISTED");
+  if (waiting.length) embed.addFields({ name: T("Waitlist"), value: waiting.map(m => `${memberLine(m, lang, emojis)} (${ROLE_LABEL[m.role]})`).join("\n").slice(0, 1000) });
+  const legend = memberLegend(members, lang);
+  if (legend) embed.addFields({ name: "\u200b", value: legend });
   if (group.voiceChannelId) embed.addFields({ name: T("Voice"), value: T("<#{id}> (private to the group; deleted when empty)", { id: group.voiceChannelId }) });
-  return embed;
-}
-
-/** The character each signup joined with (phone signups), else the member's main: the name the scores are read under. */
-async function signupCharacterNames(signups: { id: string; memberId: string; characterId?: string | null }[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  if (!signups.length) return out;
-  try {
-    const ids = signups.map(row => row.characterId).filter((id): id is string => !!id);
-    const [chosen, mains] = await Promise.all([
-      ids.length ? prisma.character.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, displayName: true } }) : [],
-      prisma.character.findMany({ where: { memberId: { in: signups.map(row => row.memberId) }, isMain: true }, select: { memberId: true, name: true, displayName: true } })
-    ]);
-    const byId = new Map(chosen.map(row => [row.id, row.displayName || row.name]));
-    const byMember = new Map(mains.map(row => [row.memberId, row.displayName || row.name]));
-    for (const row of signups) {
-      const name = (row.characterId ? byId.get(row.characterId) : undefined) ?? byMember.get(row.memberId);
-      if (name) out.set(row.id, name);
-    }
-  } catch { /* names only; the post still draws */ }
-  return out;
+  return embed.setFooter({ text: T("Group {id}", { id: group.id }) });
 }
 
 function buttons(groupId: string, status: string, lang: Lang) {
@@ -298,7 +286,7 @@ function buttons(groupId: string, status: string, lang: Lang) {
     new ButtonBuilder().setCustomId(`${DUNGEON_GROUP_PREFIX}${groupId}:${action}`).setLabel(label).setStyle(style);
   const roleRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     b("TANK", "Tank", ButtonStyle.Primary), b("HEALER", T("Healer"), ButtonStyle.Success), b("DPS", "DPS", ButtonStyle.Danger),
-    b("LEAVE", T("Leave"), ButtonStyle.Secondary)
+    b("CHAR", T("Change character"), ButtonStyle.Secondary), b("LEAVE", T("Leave"), ButtonStyle.Secondary)
   );
   const leaderRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     ...(status === "OPEN" ? [b("START", T("Start now (voice)"), ButtonStyle.Success)] : []),
@@ -315,7 +303,7 @@ export async function syncGroupPost(guild: DiscordGuild, groupId: string): Promi
     if (!channel?.isTextBased()) return;
     const message = await channel.messages.fetch(group.signupMessageId).catch(() => null);
     const lang = await groupLang(group.guildId);
-    const body = await groupBody(groupId, asGroupKind(group.kind), lang);
+    const body = await groupBody(groupId, asGroupKind(group.kind), lang, guild);
     await message?.edit({ ...body, ...(body.files.length ? { attachments: [] } : {}), components: buttons(groupId, group.status, lang), allowedMentions: { parse: [] } });
   } catch (error) {
     console.error("Failed to sync dungeon group post", error);
@@ -413,19 +401,51 @@ const isLeadership = (member: GuildMember | null) => !!member && hasPermission(m
 
 // Creating a voice channel can take longer than Discord's 3 second window,
 // so acknowledge first and answer with editReply; errors are shown to the clicker.
-export async function handleDungeonGroupButton(interaction: ButtonInteraction): Promise<void> {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+export async function handleDungeonGroupButton(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
+  // The character picker replaces its own private message; a button opens a new private reply.
+  if (interaction.isStringSelectMenu()) await interaction.deferUpdate();
+  else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     const groupId = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":")[0] ?? "";
     await serializeDungeonGroup(groupId, () => handleDungeonGroupAction(interaction));
   } catch (error) {
     const text = error instanceof Error && error.message.length < 200 ? error.message : tx(await groupLang((await guildService.ensureGuild(interaction.guildId ?? "", interaction.guild?.name ?? "")).id).catch(() => "en" as Lang), "Could not update the group.");
-    await interaction.editReply({ content: text }).catch(() => undefined);
+    await interaction.editReply({ content: text, components: [] }).catch(() => undefined);
   }
 }
 
-async function handleDungeonGroupAction(interaction: ButtonInteraction): Promise<void> {
-  const [groupId, action] = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":");
+/** A member's characters for the picker: main first, then by level (Discord lists 25 at most). */
+async function ownCharacters(memberId: string) {
+  return prisma.character.findMany({ where: { memberId }, orderBy: [{ isMain: "desc" }, { level: "desc" }, { name: "asc" }], take: 25,
+    select: { id: true, name: true, displayName: true, className: true, level: true, realm: true, race: true, ruleset: true } }).catch(() => []);
+}
+type OwnCharacter = Awaited<ReturnType<typeof ownCharacters>>[number];
+
+/** The private "which character?" menu for a role (owner, 23 December 2026: join with the character you play, not always the main). */
+function characterPicker(groupId: string, role: RaidRole, characters: OwnCharacter[], lang: Lang, current?: string | null) {
+  const fr = lang === "fr";
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${DUNGEON_GROUP_PREFIX}${groupId}:pick:${role}`)
+    .setPlaceholder(tx(lang, "Pick your character"))
+    .addOptions(characters.map((c, index) => {
+      const description = [c.className ? localClassName(c.className, lang) : null, c.level ? `${fr ? "niv." : "lvl"} ${c.level}` : null].filter(Boolean).join(" · ").slice(0, 100);
+      return { label: characterName(c).slice(0, 100), value: c.id, default: current ? c.id === current : index === 0, ...(description ? { description } : {}) };
+    })));
+}
+
+/** Whether this character can join this group in game (levels, ruleset, faction, Hardcore): the phone's check, now on the Discord buttons too. */
+async function fitRefusal(group: DungeonGroup, memberId: string, character: OwnCharacter, lang: Lang): Promise<string | null> {
+  const hardcore = await hardcoreNames(prisma as never, group.guildId, [memberId]);
+  const verdict = finderFit({ name: character.name, className: character.className ?? null, level: character.level ?? null, realm: character.realm ?? null, ruleset: character.ruleset ?? null, race: character.race ?? null,
+    hardcore: hardcore.has(`${memberId}:${character.name.toLowerCase()}`) },
+  { roles: false, minLevel: group.minLevel ?? null, maxLevel: group.maxLevel ?? null, ruleset: group.ruleset ?? null, faction: group.faction ?? null, hardcore: group.hardcore ?? false, openRoles: ["TANK", "HEALER", "DPS"] });
+  if (verdict.fits) return null;
+  const [en, fr] = FIT_REFUSAL[verdict.reason].split(" / ");
+  return (lang === "fr" ? fr : en) ?? FIT_REFUSAL[verdict.reason];
+}
+
+async function handleDungeonGroupAction(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
+  const [groupId, action, pickedRole] = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":");
   if (!interaction.guild || !groupId || !action) return;
   const guild = interaction.guild;
   const record = await guildService.ensureGuild(guild.id, guild.name);
@@ -436,15 +456,19 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction): Promise
   const ROLE_LABEL = ROLE_LABELS[lang];
   const group = await prisma.dungeonGroup.findFirst({ where: { id: groupId, guildId: record.id } });
   if (!group || group.status === "CLOSED") {
-    await interaction.editReply({ content: T("That group is closed.") });
+    await interaction.editReply({ content: T("That group is closed."), components: [] });
     return;
   }
   const canManage = group.leaderId === member.id || isLeadership(interaction.member as GuildMember | null);
   let content = "";
+  // The role the member joins as (a role button, or the role a character pick was opened for).
+  let joinedAs: RaidRole | null = null;
 
-  if (action === "TANK" || action === "HEALER" || action === "DPS") {
-    const { signup } = await service.join(groupId, record.id, member.id, action);
-    content = signup.status === "SIGNED_UP" ? T("You're in as {role}.", { role: ROLE_LABEL[action] }) : T("{role} is full: you're on the waitlist and will move up if a slot opens.", { role: ROLE_LABEL[action] });
+  const isRole = (value: string | undefined): value is RaidRole => value === "TANK" || value === "HEALER" || value === "DPS";
+  const join = async (role: RaidRole, characterId: string | null) => {
+    const { signup } = await service.join(groupId, record.id, member.id, role, characterId);
+    joinedAs = role;
+    content = signup.status === "SIGNED_UP" ? T("You're in as {role}.", { role: ROLE_LABEL[role] }) : T("{role} is full: you're on the waitlist and will move up if a slot opens.", { role: ROLE_LABEL[role] });
     // Someone joining a started group gets into its voice channel.
     if (group.status === "STARTED" && group.voiceChannelId && signup.status === "SIGNED_UP") {
       const voice = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
@@ -453,6 +477,38 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction): Promise
         content += ` ${T("Voice: <#{id}>", { id: voice.id })}`;
       }
     }
+  };
+
+  if (isRole(action)) {
+    const existing = await prisma.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId: member.id } }, select: { characterId: true } }).catch(() => null);
+    const characters = existing?.characterId ? [] : await ownCharacters(member.id);
+    if (!existing?.characterId && characters.length > 1) {
+      await interaction.editReply({ content: T("Which character do you join with?"), components: [characterPicker(groupId, action, characters, lang)] });
+      return;
+    }
+    // One character (or none linked): join with it right away; a member already in keeps their character when changing role.
+    const only = characters[0];
+    if (only && !existing && group.leaderId !== member.id) {
+      const refusal = await fitRefusal(group, member.id, only, lang);
+      if (refusal) throw new Error(refusal);
+    }
+    await join(action, existing?.characterId ?? only?.id ?? null);
+  } else if (action === "pick" && isRole(pickedRole) && interaction.isStringSelectMenu()) {
+    const character = (await ownCharacters(member.id)).find(c => c.id === interaction.values[0]);
+    if (!character) throw new Error(T("Pick one of your own characters."));
+    if (group.leaderId !== member.id) {
+      const refusal = await fitRefusal(group, member.id, character, lang);
+      if (refusal) throw new Error(refusal);
+    }
+    await join(pickedRole, character.id);
+    content = `${characterName(character)} · ${content}`;
+  } else if (action === "CHAR") {
+    const existing = await prisma.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId: member.id } }, select: { role: true, characterId: true } }).catch(() => null);
+    if (!existing) throw new Error(T("Join with a role first, then change your character."));
+    const characters = await ownCharacters(member.id);
+    if (characters.length < 2) throw new Error(T("You have only one linked character."));
+    await interaction.editReply({ content: T("Which character do you play in this group?"), components: [characterPicker(groupId, existing.role, characters, lang, existing.characterId)] });
+    return;
   } else if (action === "LEAVE") {
     const { promoted } = await service.leave(groupId, record.id, member.id);
     content = T("You left the group.");
@@ -470,16 +526,16 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction): Promise
     content = T("Group closed.");
   }
 
-  if (["TANK", "HEALER", "DPS", "LEAVE"].includes(action)) {
+  if (joinedAs || action === "LEAVE") {
     await syncDungeonVoiceAccess(guild, groupId).catch((error: unknown) => {
       console.warn("Dungeon voice access update failed", error);
       content += ` ${T("Your signup was saved, but voice access could not be updated. Ask an officer.")}`;
     });
   }
-  await interaction.editReply({ content: content || T("Done.") });
+  await interaction.editReply({ content: content || T("Done."), components: [] });
   if (action !== "START" && action !== "CLOSE") await syncGroupPost(guild, groupId);
   // A full open group starts by itself.
-  if ((action === "TANK" || action === "HEALER" || action === "DPS") && group.status === "OPEN" && (await service.isFull(groupId))) {
+  if (joinedAs && group.status === "OPEN" && (await service.isFull(groupId))) {
     await startGroup(guild, groupId);
     await interaction.followUp({ content: T("The group is full: I created its voice channel. Check the post."), flags: MessageFlags.Ephemeral }).catch(() => undefined);
   }

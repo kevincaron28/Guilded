@@ -47,6 +47,14 @@ export async function clearGuildCaches(): Promise<void> {
   } catch { /* nothing more to clear */ }
 }
 
+/** Page review 30: forget every saved copy (public boards, news, guild views) so the next visit loads fresh. Sign-in stays. */
+export async function clearAllCaches(): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX));
+    if (keys.length) await AsyncStorage.multiRemove(keys);
+  } catch { /* nothing more to clear */ }
+}
+
 /** "just now", "5 min ago", "3 h ago", "2 d ago" (and the French forms) for a "last updated" line. */
 export function updatedAgo(savedAt: number, now: number, lang: "en" | "fr"): string {
   const minutes = Math.max(0, Math.floor((now - savedAt) / 60_000));

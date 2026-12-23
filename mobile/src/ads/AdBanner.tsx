@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { countSession } from "../review";
@@ -44,6 +44,13 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
   const [ready, setReady] = useState<AdsReady | null>(null);
   const [height, setHeight] = useState(BANNER_RESERVE);
   const [failed, setFailed] = useState(false);
+  // Page review 34: no banner while the keyboard is open (searches, sign-in codes), so it never sits over typing.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => setTyping(true));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!nativeReady || !configOn) return;
@@ -70,7 +77,8 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
   if (!ads || !ready || failed) return null;
   const { BannerAd, BannerAdSize } = ads;
   const offer = removeAds.price && !removeAds.owned ? t(lang, "removeAdsBuy", { price: removeAds.price }) : null;
-  return <>
+  // Hidden, not unmounted, while typing, so the loaded banner is not asked for again.
+  return <View style={typing ? styles.hidden : undefined}>
     {offer || adFree.ready ? <View style={styles.offers}>
       {adFree.ready ? <Pressable onPress={() => void watchForAdFreeDay()} disabled={adFree.busy} accessibilityRole="button" accessibilityLabel={t(lang, "adFreeWatch")} hitSlop={4} style={styles.remove}>
         <Text style={styles.removeText}>{t(lang, "adFreeWatch")}</Text>
@@ -89,12 +97,14 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
       onAdFailedToLoad={() => { setFailed(true); setHeight(BANNER_RESERVE); }}
     />
     </View>
-  </>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: "none" },
   slot: { alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: BANNER_GAP },
   offers: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginRight: 12, marginBottom: 10 },
-  remove: { paddingHorizontal: 6, paddingVertical: 2 },
-  removeText: { color: "#a9a2b6", fontSize: 11, textDecorationLine: "underline" }
+  // Page review 34: small outlined chips, easier to read and tap than the old grey underlined links.
+  remove: { paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: "#5a5266", borderRadius: 14, minHeight: 32, justifyContent: "center" },
+  removeText: { color: "#d6cfe0", fontSize: 12, fontWeight: "600" }
 });

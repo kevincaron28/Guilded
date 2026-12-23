@@ -30,6 +30,7 @@ import { RaidPrepScreen } from "../v1/prep/RaidPrepScreen";
 import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
 import { TOOL_IDS, ToolsHub, toolDesc, toolIcon, type ToolId } from "./ToolsHub";
+import { raidWhen } from "../today";
 import { addRecentTool, DEFAULT_BAR_TOOL, parseBarTool, parseRecentTools, type BarTool } from "../toolsPrefs";
 import { readBarTool, readRecentTools, saveBarTool, saveRecentTools } from "../storage";
 import { suggestedRole } from "../answerRole";
@@ -112,6 +113,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
   // The other servers and Add a server, behind the small button on the banner (page review 1: they had a row of their own).
   const [showServers, setShowServers] = useState(false);
+  // The raid an officer just posted from Officer tools, opened in Upcoming (page review 4).
+  const [postedRaid, setPostedRaid] = useState<string | null>(null);
   const inTools = (TOOL_PARTS.includes(section) && section !== barTool) || (fromTools && RAID_PAGES.includes(section));
   const backTarget: Section = inTools ? "tools" : "raids";
   // Android Back from an opened tool returns to the Tools grid, from any other part to Raids, before it leaves the tab.
@@ -248,10 +251,11 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
       : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}
-      <Raids belowNext={<>
+      <Raids openRaidId={postedRaid} belowNext={<>
           <TodayCard lang={lang} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
           <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
-          {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
+          {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()}
+            tonight={standings?.nextRaid && raidWhen(standings.nextRaid.scheduledAt, Date.now()) === "tonight" ? { title: standings.nextRaid.title } : null} onPosted={setPostedRaid} /> : null}
         </>}
         shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
           <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>

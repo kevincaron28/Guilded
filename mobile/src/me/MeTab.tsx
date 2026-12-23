@@ -16,6 +16,12 @@ import type { MeCharacter } from "./meData";
 import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
 import { mw, wishlistLabel } from "./meView";
+import Constants from "expo-constants";
+import { clearAllCaches } from "../cache";
+import { START_TABS, setClock, setStartTab, usePrefs } from "../prefs";
+import { clearSavedLists } from "../storage";
+import { whatsNew } from "../whatsNew";
+import { START_LABEL, sw, versionLine } from "./settingsView";
 import { pushCount } from "../alerts/alertsView";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
@@ -183,12 +189,37 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
   // became tabs, like the website's My Guilded page: one group on screen at a time, General first.
   const [tab, setTab] = useState<SettingsTab>("settingsGeneral");
   const tabs = SETTINGS_TABS.map((key) => ({ value: key, label: t(lang, TAB_LABEL[key]) }));
+  // Page review 30: start tab, clock style, signed-in line, what's new, clear saved data, version.
+  const prefs = usePrefs();
+  const [newOpen, setNewOpen] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const pick = (on: boolean, label: string, onPress: () => void) => <Pressable key={label} onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }}
+    style={[settingsStyles.chip, on && settingsStyles.chipOn]}><Text style={[settingsStyles.chipText, on && settingsStyles.chipTextOn]}>{label}</Text></Pressable>;
+  const clearData = () => Alert.alert(sw(lang, "clearTitle"), sw(lang, "clearBody"), [
+    { text: sw(lang, "clearKeep"), style: "cancel" },
+    { text: sw(lang, "clearYes"), style: "destructive", onPress: () => void Promise.all([clearAllCaches(), clearSavedLists()]).then(() => setCleared(true)) }
+  ]);
+  const build = (Constants.platform?.android as { versionCode?: number } | undefined)?.versionCode ?? null;
+  const signedIn = guild.session && !guild.preview ? (guild.session.personal ? sw(lang, "personal") : guild.session.guildName ?? guild.session.guildDiscordId) : null;
   return <>
     <Text style={common.title}>{t(lang, "settings")}</Text>
     <View style={{ marginTop: 12, marginBottom: 8 }}><SegmentedTabs fill options={tabs} value={tab} onChange={setTab} /></View>
     {tab === "settingsGeneral" ? <>
       <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "language")}</Text>
       <Language lang={lang} setLang={guild.setLang} />
+      {signedIn ? <>
+        <Text style={[common.body, { marginTop: 12 }]}>{sw(lang, "signedInTo")}: <Text style={{ fontWeight: "700" }}>{signedIn}</Text></Text>
+        <Pressable onPress={() => Alert.alert(mw(lang, "signOutTitle"), mw(lang, "signOutBody"), [
+          { text: mw(lang, "stay"), style: "cancel" },
+          { text: mw(lang, "yesSignOut"), style: "destructive", onPress: () => void guild.leave() }
+        ])} accessibilityRole="button" style={[common.textButton, { alignSelf: "flex-start" }]}>
+          <Text style={common.textButtonLabel}>{t(lang, "signOut")}</Text>
+        </Pressable>
+      </> : null}
+      <Text style={[common.muted, { marginTop: 12 }]}>{sw(lang, "startOn")}</Text>
+      <View style={settingsStyles.chips}>{START_TABS.map((tab) => pick(prefs.startTab === tab, START_LABEL[tab][lang], () => setStartTab(tab)))}</View>
+      <Text style={[common.muted, { marginTop: 12 }]}>{sw(lang, "clock")}</Text>
+      <View style={settingsStyles.chips}>{(["auto", "12", "24"] as const).map((style) => pick(prefs.clock === style, sw(lang, style === "auto" ? "clockAuto" : style === "12" ? "clock12" : "clock24"), () => setClock(style)))}</View>
       {row(t(lang, "notifications"), () => onOpen("notifications"))}
       <RemoveAds lang={lang} signedIn={Boolean(guild.session) && !guild.preview} />
     </> : tab === "settingsHelp" ? <>
@@ -196,11 +227,18 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
       {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
       {row(t(lang, "rateApp"), () => void openRating(), true)}
       {row(t(lang, "shareApp"), () => void shareApp(lang))}
+      <Pressable onPress={() => setNewOpen(!newOpen)} accessibilityRole="button" accessibilityState={{ expanded: newOpen }} style={[common.textButton, linkRow, settingRow]}>
+        <Text style={common.textButtonLabel}>{sw(lang, "whatsNew")}</Text><Text style={common.textButtonLabel}>{newOpen ? "−" : "+"}</Text>
+      </Pressable>
+      {newOpen ? <View style={{ gap: 6, marginTop: 8 }}>{whatsNew(lang).map((line) => <Text key={line} style={common.body}>• {line}</Text>)}</View> : null}
     </> : <>
       {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
       {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
+      {row(sw(lang, "clearData"), clearData)}
+      {cleared ? <Text accessibilityRole="alert" style={common.muted}>{sw(lang, "cleared")}</Text> : null}
       <DeleteMyData guild={guild} />
     </>}
+    <Text style={[common.muted, { marginTop: 24, textAlign: "center" }]}>{versionLine(lang, Constants.expoConfig?.version, build)}</Text>
   </>;
 }
 
@@ -300,4 +338,12 @@ function DeleteMyData({ guild }: { guild: GuildState }) {
 const meStyles = StyleSheet.create({
   shortcuts: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   shortcut: { flexGrow: 1, flexBasis: "45%", minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 }
+});
+
+const settingsStyles = StyleSheet.create({
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
+  chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  chipText: { color: colors.muted, fontSize: 13 },
+  chipTextOn: { color: colors.ink, fontWeight: "700" }
 });

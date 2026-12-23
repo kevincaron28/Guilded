@@ -19,9 +19,9 @@ describe("public boards and duels", () => {
     const fetchMock = answer({ season: "S", brackets: [] });
     vi.stubGlobal("fetch", fetchMock);
     await fetchBoards("https://guildedwow.com", "fr", "season-1");
-    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=fr&season=season-1");
+    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=fr&limit=50&dungeons=1&season=season-1");
     await fetchBoards("https://guildedwow.com", "en");
-    expect(String(fetchMock.mock.calls[1]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=en");
+    expect(String(fetchMock.mock.calls[1]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=en&limit=50&dungeons=1");
   });
   it("reads the duel ladder and asks for a season with ?when=", async () => {
     const body = { season: "2026-12", seasons: [{ id: "2026-12", label: "December 2026" }], duels: 12, players: [
@@ -102,5 +102,17 @@ describe("(10.0) role grade boards", () => {
     expect(parseRoleBoard({ role: "x", players: [] }).role).toBe("dps");
     expect(() => parseRoleBoard(null)).toThrow();
     expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
+  });
+});
+
+describe("each dungeon's board (page review 18)", () => {
+  it("reads the dungeons part and nothing from an older server", async () => {
+    const { parseBoards } = await import("./publicApi");
+    expect(parseBoards({ season: "S1", brackets: [] }).dungeons).toBeUndefined();
+    const boards = parseBoards({ season: "S1", brackets: [], dungeons: [
+      { instanceId: 36, name: "The Deadmines", runs: 12, bestSec: 1500, fastest: [{ runId: "r1", durationSec: 1500, endedAt: "2026-12-20T00:00:00Z", players: [{ name: "Aelira", className: "Priest" }, { bad: 1 }] }, { durationSec: 3 }] },
+      { name: "No id" }
+    ] });
+    expect(boards.dungeons).toEqual([{ instanceId: 36, name: "The Deadmines", runs: 12, bestSec: 1500, fastest: [{ runId: "r1", durationSec: 1500, endedAt: "2026-12-20T00:00:00Z", players: [{ name: "Aelira", className: "Priest" }] }] }]);
   });
 });

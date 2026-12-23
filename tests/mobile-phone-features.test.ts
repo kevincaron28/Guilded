@@ -93,6 +93,7 @@ describe("officer tools on the phone", () => {
   const raids = () => ({
     create: vi.fn(async (input: { title: string; scheduledAt: Date }) => ({ id: "n".repeat(24), title: input.title, scheduledAt: input.scheduledAt })),
     start: vi.fn(async () => ({})),
+    end: vi.fn(async () => ({})),
     recordAttendance: vi.fn(async () => ({}))
   });
   it("posts a raid from a template at its usual time, in the guild's time zone", async () => {
@@ -118,5 +119,16 @@ describe("officer tools on the phone", () => {
     planned.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "PLANNED", scheduledAt: new Date() }));
     expect(await manageRaid(planned as never, service as never, "g1", "o", { raidId: RAID, start: true })).toEqual({ status: "ok" });
     expect(service.start).toHaveBeenCalledWith(RAID, "g1");
+  });
+  it("ends only a running raid (page review 4)", async () => {
+    const service = raids();
+    const planned = database();
+    planned.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "PLANNED", scheduledAt: new Date() }));
+    expect(await manageRaid(planned as never, service as never, "g1", "o", { raidId: RAID, end: true })).toMatchObject({ status: "refused" });
+    expect(service.end).not.toHaveBeenCalled();
+    const running = database();
+    running.raid.findFirst = vi.fn(async () => ({ id: RAID, title: "T", status: "ACTIVE", scheduledAt: new Date() }));
+    expect(await manageRaid(running as never, service as never, "g1", "o", { raidId: RAID, end: true })).toEqual({ status: "ok" });
+    expect(service.end).toHaveBeenCalledWith(RAID, "g1");
   });
 });

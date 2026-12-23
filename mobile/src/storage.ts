@@ -207,6 +207,15 @@ export async function saveReminders(on: boolean): Promise<void> {
   try { await writeKey(REMINDERS, on ? "1" : "0"); } catch { /* the switch still applies for this visit */ }
 }
 
+// Page review 29 (22 Dec 2026): which phone reminders to keep (minutes before the raid), on this phone only.
+const REMINDER_LEADS = "guilded.mobile.reminderleads";
+export async function readReminderLeads(): Promise<string | null> {
+  try { return await readKey(REMINDER_LEADS); } catch { return null; }
+}
+export async function saveReminderLeads(raw: string): Promise<void> {
+  try { await writeKey(REMINDER_LEADS, raw); } catch { /* kept for this visit */ }
+}
+
 /** True once the reminder offer after "I'm in" was answered: it is made once. */
 export async function readReminderOffered(): Promise<boolean> {
   try { return (await readKey(REMINDER_OFFER)) === "1"; } catch { return true; } // a broken store must not ask forever
@@ -348,4 +357,24 @@ export async function readWidgetText(): Promise<string | null> {
 }
 export async function saveWidgetText(text: string | null): Promise<void> {
   await (text === null ? deleteKey(WIDGET_KEY) : writeKey(WIDGET_KEY, text)).catch(() => {});
+}
+
+// Page review 30 (22 Dec 2026): the tab the app opens on and the clock style, on this phone only.
+const START_TAB = "guilded.mobile.starttab";
+const CLOCK_STYLE = "guilded.mobile.clock";
+export async function readStartTab(): Promise<string | null> {
+  try { return await readKey(START_TAB); } catch { return null; }
+}
+export async function saveStartTab(tab: string): Promise<void> {
+  try { await writeKey(START_TAB, tab); } catch { /* kept for this visit */ }
+}
+export async function readClockStyle(): Promise<string | null> {
+  try { return await readKey(CLOCK_STYLE); } catch { return null; }
+}
+export async function saveClockStyle(style: string): Promise<void> {
+  try { await writeKey(CLOCK_STYLE, style); } catch { /* kept for this visit */ }
+}
+/** "Clear saved data on this phone": the lists kept for offline use and for convenience, never the sign-in or settings. */
+export async function clearSavedLists(): Promise<void> {
+  for (const key of ["guilded.mobile.newsstate", "guilded.mobile.playersearches", "guilded.mobile.craftrecent"]) await deleteKey(key).catch(() => {});
 }

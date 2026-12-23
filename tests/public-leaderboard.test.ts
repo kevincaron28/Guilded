@@ -687,6 +687,25 @@ describe("leaderboard and personal pages", () => {
     if (run.status === 200) expect(run.body).toContain("The Deadmines");
   });
 
+  it("lists each dungeon's fastest record runs, folded per dungeon (website pick WP2)", async () => {
+    const deadmines = (id: string, sec: number) => leaderRun(id, sec, [player("Kev", "Warrior", "TANK", 20), player("Amy", "Priest", "HEALER", 20)], { instanceId: 36, dungeonName: "The Deadmines" });
+    const runs = [deadmines("d1", 2000), deadmines("d2", 1900), deadmines("d3", 2300), deadmines("d4", 2100), deadmines("d5", 2200), deadmines("d6", 2400)];
+    const { request } = setup(runs);
+    const en = await request("GET", "/leaderboards/dungeons/?lang=en");
+    const all = en.body.slice(en.body.indexOf("Fastest runs by dungeon"));
+    expect(all).toContain('<details class="fastest">');
+    const from = all.indexOf("<b>The Deadmines</b>");
+    expect(from).toBeGreaterThan(-1);
+    const part = all.slice(from, all.indexOf("</details>", from));
+    expect(part).toContain("record 31:40");
+    expect(part.indexOf("/leaderboards/run/d2")).toBeGreaterThan(-1);
+    expect(part.indexOf("/leaderboards/run/d2")).toBeLessThan(part.indexOf("/leaderboards/run/d1"));
+    expect(part).not.toContain("/leaderboards/run/d6");
+    expect(part).toContain("dungeon=36");
+    const fr = await request("GET", "/leaderboards/dungeons/?lang=fr");
+    expect(fr.body).toContain("Essais les plus rapides par donjon");
+  });
+
   it("shows scores, top runs this week, class colours, confirmation badges and history", async () => {
     const { request } = setup();
     const home = await request("GET", "/leaderboards/dungeons/");

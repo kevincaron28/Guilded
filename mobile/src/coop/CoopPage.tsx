@@ -34,6 +34,8 @@ import { InviteBtn, fightName, sortFriends } from "../online/FriendsPage";
 import { mmss, ow } from "../online/words";
 import { CoopSession } from "./session";
 import { ALLY_PARTY, AllySession, allySeats } from "./allies";
+import { fallbackFight, fallbackPhase } from "./quickFallback";
+import type { QueueFight } from "./relay";
 import { cw, type CoopWord } from "./words";
 
 /** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
@@ -67,6 +69,8 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [allies, setAllies] = useState<{ fight: string; seed: number; seats: Seat[]; key: number } | null>(null);
+  // the fights the quick-match search asked for: the AI allies take the first one if no party comes (quickFallback.ts)
+  const [searchFights, setSearchFights] = useState<QueueFight[]>([]);
   const runKey = useRef(0);
 
   useEffect(() => {
@@ -97,7 +101,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
-  const find = (raid: boolean) => { if (!hero) return; link.findParty(myName(), hero, sent(hero), COOP_RULES, matchFights(save.heroes[hero]!.level, raid)); };
+  const find = (raid: boolean) => { if (!hero) return; const fights = matchFights(save.heroes[hero]!.level, raid); setSearchFights(fights); link.findParty(myName(), hero, sent(hero), COOP_RULES, fights); };
   const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, sent(id)); };
 
   const start = link?.start ?? null;
@@ -153,6 +157,8 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     setAllies({ fight, seed: (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, seats: allySeats(me, size, allyName), key: Date.now() });
   };
   const endAllies = () => { setFinished(null); setAllies(null); };
+  // 1.2: a quick match with no full party after 20 seconds plays the same fight with AI allies (quickFallback.ts)
+  const alliesFromSearch = () => { const fight = fallbackFight(searchFights); if (!fight || link.room) return; link.stopFinding(); startAllies(fight); };
 
   let body;
   if (!heroes.length || !hero) {
@@ -176,7 +182,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
       <Text style={cs.small}>{cw(lang, "alliesSub")}</Text>
       <AllyFights lang={lang} level={save.heroes[hero]!.level} disabled={!!link.queue} onGo={startAllies} />
       <Text style={cs.section}>{ow(lang, "quick").toUpperCase()}</Text>
-      <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} hero={hero} onFind={find} />
+      <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} hero={hero} onFind={find} onAllies={searchFights.length ? alliesFromSearch : undefined} />
       <Status lang={lang} link={link} />
       {!link.queue ? <OpenParties lang={lang} link={link} level={save.heroes[hero]!.level} onJoin={(c) => join(c)} /> : null}
       <Text style={cs.section}>{cw(lang, "create").toUpperCase()}</Text>
@@ -349,11 +355,24 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
 
 const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 /** Quick match: two buttons (dungeon, raid), or the search with its wait and what role is needed. */
-function QuickMatch({ lang, link, level, hero, onFind }: { lang: Lang; link: CoopLink; level: number; hero: HeroId; onFind: (raid: boolean) => void }) {
+function QuickMatch({ lang, link, level, hero, onFind, onAllies }: { lang: Lang; link: CoopLink; level: number; hero: HeroId; onFind: (raid: boolean) => void;
+  /** Start the searched fight with AI allies instead (none: no fallback). */
+  onAllies?: () => void }) {
   const [, tick] = useState(0);
   useEffect(() => { if (!link.queue) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [link.queue]);
   const q = link.queue;
   const role = HEROES.find((h) => h.id === hero)!.role;
+  // the AI allies fallback: the search it was stopped for, and the search it already started for (each search is its `since`)
+  const [stoppedFor, setStoppedFor] = useState<number | null>(null);
+  const started = useRef<number | null>(null);
+  const phase = q && onAllies ? fallbackPhase((Date.now() - q.since) / 1000, stoppedFor === q.since) : null;
+  const go = phase?.kind === "go";
+  const since = q?.since;
+  useEffect(() => {
+    if (!go || since === undefined || started.current === since || !onAllies) return;
+    started.current = since;
+    onAllies();
+  }, [go, since, onAllies]);
   if (q) {
     const est = q.est[role];
     return <View style={st.queue}>
@@ -363,6 +382,12 @@ function QuickMatch({ lang, link, level, hero, onFind }: { lang: Lang; link: Coo
       <Text style={cs.small}>{est !== null ? ow(lang, "estimate", { role: ow(lang, role), time: mmss(est) }) : ow(lang, "estimateNone")}</Text>
       {q.short && q.short !== role ? <Text style={[cs.small, { color: "#ffd36a" }]}>{ow(lang, `need_${q.short}`)}</Text> : null}
       <Text style={cs.small}>{ow(lang, "relax")}</Text>
+      {phase?.kind === "wait" ? <Text style={[cs.small, { marginTop: 6 }]}>{cw(lang, "quickAlliesWait", { n: phase.left })}</Text> : null}
+      {phase && phase.kind !== "wait" ? <View style={st.fallback}>
+        <Text style={st.fallbackText}>{phase.kind === "count" ? cw(lang, "quickAlliesIn", { n: phase.left }) : cw(lang, "quickAlliesOffer")}</Text>
+        <Pressable onPress={onAllies} style={[cs.startBtn, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.startText}>{cw(lang, "quickAlliesNow")}</Text></Pressable>
+        {phase.kind === "count" ? <Pressable onPress={() => setStoppedFor(q.since)} style={[cs.ghostBtn, { marginTop: 8, alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.ghostText}>{cw(lang, "quickAlliesKeep")}</Text></Pressable> : null}
+      </View> : null}
       <Pressable onPress={() => link.stopFinding()} style={[cs.ghostBtn, { marginTop: 10, alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "stop")}</Text></Pressable>
     </View>;
   }
@@ -433,6 +458,8 @@ function InviteFriends({ lang, link, room }: { lang: Lang; link: CoopLink; room:
 }
 
 const st = StyleSheet.create({
+  fallback: { alignSelf: "stretch", marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.gold, backgroundColor: "rgba(255,211,106,0.08)" },
+  fallbackText: { color: "#ffd36a", fontWeight: "800", textAlign: "center" },
   allyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   allyName: { color: "#fff6e0", fontWeight: "800" },
   allyGo: { paddingHorizontal: 18 },

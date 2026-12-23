@@ -124,3 +124,21 @@ export async function createPhonePoll(database: Db, discordUserId: string, input
   const [poll] = await polls(database, member.guildId, member.id, { id: created.id }, now);
   return { status: "ok", poll: poll as PhonePoll, guildId: member.guildId, channelId: settings?.notifyChannelId ?? null };
 }
+
+export type CloseResult = { status: "ok"; poll: PhonePoll; guildId: string } | { status: "invalid" } | { status: "forbidden" } | { status: "gone" } | { status: "refused"; message: string };
+
+/** Phone page review 13 (22 Dec 2026, Kevin: "All 6"): an officer closes a poll early, as /organize poll close does. */
+export async function closePhonePoll(database: Db, discordUserId: string, input: Record<string, unknown>, isOfficer: (guildId: string) => Promise<boolean>, allows: (id: string) => boolean = () => true, now = new Date()): Promise<CloseResult> {
+  const pollId = input["pollId"];
+  if (typeof pollId !== "string" || !POLL_ID.test(pollId)) return { status: "invalid" };
+  const member = await activeMember(database, discordUserId, input["guildDiscordId"], allows);
+  if (!member) return { status: "forbidden" };
+  if (!await isOfficer(member.guildId)) return { status: "forbidden" };
+  try { await createPollService(database as unknown as PrismaClient).close(pollId, member.guildId); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : "That poll was not closed.";
+    return /not found/i.test(message) ? { status: "gone" } : { status: "refused", message: message.slice(0, 200) };
+  }
+  const [poll] = await polls(database, member.guildId, member.id, { id: pollId }, now);
+  return poll ? { status: "ok", poll, guildId: member.guildId } : { status: "gone" };
+}

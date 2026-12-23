@@ -1,5 +1,5 @@
 import type { MobileRoute } from "./types.js";
-import { createPhonePoll, pollsFor, votePoll } from "../services/mobile-polls.js";
+import { closePhonePoll, createPhonePoll, pollsFor, votePoll } from "../services/mobile-polls.js";
 import { hasPermission } from "../permissions.js";
 import { withGuildScope } from "../services/guild-scope.js";
 
@@ -39,15 +39,7 @@ export const routes: MobileRoute[] = [
       const input = await body();
       if (!input) return fail(400, "Send the question and the options.");
       // Same permission as /organize poll create: Officers and Guild Masters, checked live in Discord.
-      const isOfficer = async (guildId: string) => {
-        if (!client) return false;
-        const record = await prisma.guild.findUnique({ where: { id: guildId }, select: { discordId: true } });
-        if (!record) return false;
-        const guild = await client.guilds.fetch(record.discordId).catch(() => null);
-        const member = guild ? await guild.members.fetch({ user: discordUserId, force: true }).catch(() => null) : null;
-        return !!member && await withGuildScope(prisma, guildId, async () => hasPermission(member, "officer"));
-      };
-      const result = await createPhonePoll(prisma, discordUserId, input, isOfficer, allows);
+      const result = await createPhonePoll(prisma, discordUserId, input, officerCheck(prisma, client, discordUserId), allows);
       if (result.status === "invalid") return fail(400, result.message);
       if (result.status === "forbidden") return fail(403, "Only Officers and Guild Masters can create polls.");
       markGuildChanged(result.guildId);
@@ -59,8 +51,38 @@ export const routes: MobileRoute[] = [
       }
       ok({ poll: result.poll, posted });
     }
+  },
+  {
+    // Page review 13 (22 Dec 2026): an officer closes a poll early; the Discord message loses its buttons, as after /organize poll close.
+    method: "POST", path: "/api/v1/me/polls/close",
+    async handle({ prisma, client, discordUserId, allows, body, allowWrite, markGuildChanged, ok, fail }) {
+      if (!allowWrite(`polls-close:${discordUserId}`)) return fail(429, "Too many changes. Try again in a minute.");
+      const input = await body();
+      if (!input) return fail(400, "Send the poll to close.");
+      const result = await closePhonePoll(prisma, discordUserId, input, officerCheck(prisma, client, discordUserId), allows);
+      if (result.status === "invalid") return fail(400, "Pick a poll to close.");
+      if (result.status === "forbidden") return fail(403, "Only Officers and Guild Masters can close polls.");
+      if (result.status === "gone") return fail(404, "That poll no longer exists.");
+      if (result.status === "refused") return fail(409, result.message);
+      markGuildChanged(result.guildId);
+      if (client) void import("../commands/poll.js").then((poll) => poll.syncPollById(client, result.poll.id))
+        .catch((error: unknown) => console.warn("Poll refresh after a phone close failed", error));
+      ok({ poll: result.poll });
+    }
   }
 ];
+
+/** Officers and Guild Masters, checked live in Discord (false when Discord cannot be reached). */
+function officerCheck(prisma: import("../generated/prisma/client.js").PrismaClient, client: import("discord.js").Client | null, discordUserId: string) {
+  return async (guildId: string): Promise<boolean> => {
+    if (!client) return false;
+    const record = await prisma.guild.findUnique({ where: { id: guildId }, select: { discordId: true } });
+    if (!record) return false;
+    const guild = await client.guilds.fetch(record.discordId).catch(() => null);
+    const member = guild ? await guild.members.fetch({ user: discordUserId, force: true }).catch(() => null) : null;
+    return !!member && await withGuildScope(prisma, guildId, async () => hasPermission(member, "officer"));
+  };
+}
 
 async function postToDiscord(prisma: import("../generated/prisma/client.js").PrismaClient, client: import("discord.js").Client, guildId: string, channelId: string, pollId: string): Promise<boolean> {
   const record = await prisma.guild.findUnique({ where: { id: guildId }, select: { discordId: true } });

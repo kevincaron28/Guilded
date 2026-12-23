@@ -42,6 +42,8 @@ const words = {
   savedOnly: { en: "Poll saved. It could not be posted in Discord, so only the app shows it.", fr: "Sondage enregistré. Il n'a pas pu être publié sur Discord, donc seule l'appli l'affiche." },
   failedPost: { en: "The poll was not posted.", fr: "Le sondage n'a pas été publié." },
   checkForm: { en: "Add a question and at least two different options.", fr: "Ajoute une question et au moins deux options différentes." },
+  closeNow: { en: "Close the poll now", fr: "Fermer le sondage maintenant" }, closeSure: { en: "Yes, close it", fr: "Oui, le fermer" },
+  closedNow: { en: "Poll closed.", fr: "Sondage fermé." }, failedClose: { en: "The poll was not closed.", fr: "Le sondage n'a pas été fermé." },
   notVoted: { en: "NOT VOTED", fr: "PAS VOTÉ" },
   tie: { en: "Tie", fr: "Égalité" },
   closesInMin: { en: "Closes in {n} min", fr: "Se ferme dans {n} min" }, closesInH: { en: "Closes in {n} h", fr: "Se ferme dans {n} h" }, closesInD: { en: "Closes in {n} days", fr: "Se ferme dans {n} jours" },
@@ -80,6 +82,23 @@ export function PollsScreen({ lang, session, officer = false, startCreating = fa
   // Page review 7: the officer shortcut "New poll" on the Tools grid opens the form straight away.
   const [creating, setCreating] = useState(startCreating);
   const sending = useRef(false);
+  // Page review 13: officers close a poll early (asked twice: it cannot be opened again).
+  const [closing, setClosing] = useState<string | null>(null);
+  const closePoll = async (poll: Poll) => {
+    if (sending.current) return;
+    setNotice(null); setProblem(null);
+    if (!session) { setLocal({ ...local, [poll.id]: { ...poll, closed: true } }); setClosing(null); setNotice(w("sample", lang)); return; }
+    sending.current = true; setBusy(poll.id);
+    try {
+      const body = await new GuildedClient(session.apiOrigin, session.companionCredential).v1("/api/v1/me/polls/close", { method: "POST", body: { guildDiscordId: session.guildDiscordId, pollId: poll.id }, fallback: w("failedClose", lang) });
+      const saved = parsePoll((body as { poll?: unknown } | null)?.poll);
+      setLocal((current) => ({ ...current, [poll.id]: saved ?? { ...poll, closed: true } }));
+      setClosing(null); setNotice(w("closedNow", lang));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) await clearSession();
+      setProblem({ id: poll.id, text: errorText(error, lang, w("failedClose", lang)) });
+    } finally { sending.current = false; setBusy(null); }
+  };
   const data = feed.data;
 
   const vote = async (poll: Poll, option: number) => {
@@ -135,6 +154,10 @@ export function PollsScreen({ lang, session, officer = false, startCreating = fa
           : <View key={index}>{row}</View>;
       })}
       {problem?.id === poll.id ? <Text style={common.error} accessibilityRole="alert">{problem.text}</Text> : null}
+      {officer && live ? (closing === poll.id ? <View style={common.langRow}>
+        <Pressable onPress={() => void closePoll(poll)} disabled={busy === poll.id} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("closeSure", lang)}</Text></Pressable>
+        <Pressable onPress={() => setClosing(null)} accessibilityRole="button" style={[common.secondary, { flex: 1 }]}><Text style={common.secondaryText}>{w("cancel", lang)}</Text></Pressable>
+      </View> : <Pressable onPress={() => setClosing(poll.id)} accessibilityRole="button" accessibilityLabel={`${w("closeNow", lang)}: ${poll.question}`} style={common.secondary}><Text style={common.secondaryText}>{w("closeNow", lang)}</Text></Pressable>) : null}
     </Card>;
   };
   return <>

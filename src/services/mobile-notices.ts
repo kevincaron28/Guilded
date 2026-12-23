@@ -172,3 +172,33 @@ export async function queueBankUpdates(database: Pick<PrismaClient, "bankRequest
   }
   return queued;
 }
+
+/**
+ * Phone page review 13 (22 Dec 2026, Kevin: "All 6"): a push to the guild's members when a new poll is posted, from Discord or the
+ * phone. Read from the polls each minute (created in the window, still open), one push per poll and phone, never to its author.
+ */
+export async function queueNewPolls(database: Pick<PrismaClient, "poll" | "mobileDevice" | "mobileDelivery">, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - CRAFT_PUSH_WINDOW_MS);
+  const rows = await database.poll.findMany({
+    where: { createdAt: { gte: since }, closed: false, OR: [{ closesAt: null }, { closesAt: { gt: now } }] },
+    select: { id: true, guildId: true, question: true, createdBy: true }, take: 50
+  });
+  let queued = 0;
+  for (const row of rows) {
+    const devices = await database.mobileDevice.findMany({
+      where: { enabled: true, newPolls: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { guildId: row.guildId, status: "ACTIVE", isTest: false, discordUserId: { not: row.createdBy } } } },
+      select: { id: true, generation: true }, take: 1000
+    });
+    const notice: NoticeAlert = { kind: "poll", pollId: row.id, question: row.question.slice(0, 120) };
+    for (const device of devices) {
+      const key = noticeKey(device.generation, { kind: "poll", id: row.id });
+      await database.mobileDelivery.upsert({
+        where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } },
+        create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: new Date(now.getTime() + 24 * 3_600_000), payload: notice as unknown as Prisma.InputJsonValue },
+        update: {}
+      });
+      queued++;
+    }
+  }
+  return queued;
+}

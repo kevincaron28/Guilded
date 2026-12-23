@@ -27,3 +27,18 @@ export function assertSnapshotEdition(snapshot: AddonSnapshot, expected: GameEdi
     throw new GameEditionError(error instanceof Error ? error.message : "Invalid WoW edition metadata.");
   }
 }
+
+type GuildEditionDb = { guild?: { findUnique?: (args: { where: { id: string }; select: { gameEdition: true } }) => Promise<{ gameEdition: string } | null> } };
+
+/**
+ * The WoW version of an in-game guild (docs/plans/OTHER_WOW_VERSIONS.md, stage S2): its roster, events and characters
+ * are stored under it. WoW Forever when the row cannot be read (a guild created before editions, or a test double).
+ */
+export async function guildEdition(database: unknown, guildId: string): Promise<GameEdition> {
+  const find = (database as GuildEditionDb)?.guild?.findUnique;
+  if (typeof find !== "function") return "forever";
+  try {
+    const row = await find.call((database as GuildEditionDb).guild, { where: { id: guildId }, select: { gameEdition: true } });
+    return row?.gameEdition && isSyncedEdition(row.gameEdition) ? row.gameEdition as GameEdition : "forever";
+  } catch { return "forever"; }
+}

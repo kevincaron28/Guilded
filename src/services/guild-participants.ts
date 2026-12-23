@@ -1,4 +1,5 @@
 import { anchored } from "./run-trust.js";
+import { guildEdition } from "./game-edition.js";
 
 // Guild-only Discord (14 November 2026): a guild's own lane (run row, card, rank, points) takes a run only when at least one of its players is
 // a participant of that guild. A run without one is not dropped: it goes to the public lane like any single-report run (see splitStrangerRuns).
@@ -68,7 +69,7 @@ async function readMembership(database: unknown, guildId: string, now: Date): Pr
       ? db.character.findMany({ where: { member: { guildId, status: { not: "LEFT" } } }, select: { name: true }, take: 20_000 }) as Promise<{ name: string }[]>
       : null;
     linkedRead?.catch(() => undefined);
-    const roster = await db.guildRosterEntry.findMany({ where: { guildId, gameEdition: "forever" }, select: { nameKey: true, inGuild: true, observedAt: true, updatedAt: true }, take: 5000 }) as
+    const roster = await db.guildRosterEntry.findMany({ where: { guildId, gameEdition: await guildEdition(database, guildId) }, select: { nameKey: true, inGuild: true, observedAt: true, updatedAt: true }, take: 5000 }) as
       { nameKey: string; inGuild?: boolean; observedAt?: Date | null; updatedAt?: Date | null }[];
     const current = roster.filter((row) => row.inGuild !== false);
     if (!current.length) { console.info(`guild-participants guild=${guildId.slice(-6)} gate off: roster empty`); return { gate: false, names: [], skipped: "roster empty" }; }

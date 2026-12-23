@@ -8,7 +8,7 @@ import { classLabel, roleLabel, shownEdition, type Lang } from "./i18n";
 import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, SegmentedTabs, colors, usePullToRefresh } from "./ui";
 import { CharacterPage } from "./me/CharacterPage";
 import { useFavourites } from "./useFavourites";
-import { classesOn, filterCharacters, filterGuilds, firstRows, FIRST_ROWS, isFollowed, isMyGuild, rolesOn } from "./boardView";
+import { classesOn, clock, filterCharacters, filterGuilds, firstRows, FIRST_ROWS, isFollowed, isMyGuild, rolesOn } from "./boardView";
 
 /** A character tapped on a public board: its public page (UX audit 6 Dec, finding 12). */
 export interface PickedCharacter { name: string; className: string | null; level: number | null }
@@ -42,6 +42,9 @@ const words = {
   noMatch: { en: "No one on this board matches.", fr: "Personne sur ce classement ne correspond." },
   showAll: { en: "Show all {n}", fr: "Tout afficher ({n})" },
   followed: { en: "followed", fr: "suivi" }, myGuild: { en: "your guild", fr: "ta guilde" },
+  byDungeon: { en: "By dungeon", fr: "Par donjon" }, pickDungeon: { en: "Pick a dungeon to see its fastest runs.", fr: "Choisis un donjon pour voir ses parcours les plus rapides." },
+  noRuns: { en: "No record run in this dungeon yet.", fr: "Aucun parcours record dans ce donjon pour l'instant." },
+  dungeonRuns: { en: "{n} runs this season", fr: "{n} parcours cette saison" },
   roleNone: { en: "No one is graded yet. A run gets grades once enough players of the same role compare in a dungeon, and a player shows here with graded runs in a few dungeons.", fr: "Personne n'est encore noté. Un parcours reçoit ses notes quand assez de joueurs du même rôle se comparent dans un donjon, et un joueur apparaît ici avec des parcours notés dans quelques donjons." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -80,6 +83,7 @@ export function PublicBoards({ origin, lang, header, onPull, myGuild }: { origin
   const [query, setQuery] = useState("");
   const [allCharacters, setAllCharacters] = useState(false);
   const [allGuilds, setAllGuilds] = useState(false);
+  const [dungeonPick, setDungeonPick] = useState<number | null>(null);
   const [bracket, setBracket] = useState(0);
   const [slug, setSlug] = useState<string | null>(null);
   const [picked, setPicked] = useState<PickedCharacter | null>(null);
@@ -137,6 +141,26 @@ export function PublicBoards({ origin, lang, header, onPull, myGuild }: { origin
           leading={<Place origin={origin} rank={g.rank} />} name={g.name} sub={mine ? w("myGuild", lang) : null} score={g.points} trailing={g.slug ? <Glyph name="next" /> : undefined}
           onPress={() => { if (g.slug) setSlug(g.slug); }} disabled={!g.slug} /></View>; })}</Card>
         {more(firstRows(guilds, allGuilds).length, guilds.length, allGuilds || guilds.length < current.guilds.length, () => setAllGuilds(true))}
+        {/* Page review 18: each dungeon's own board, its fastest record runs and who ran them (a newer server sends them). */}
+        {boards.dungeons?.length ? <>
+          <Text style={styles.label}>{w("byDungeon", lang).toUpperCase()}</Text>
+          <View style={styles.tabs}>{boards.dungeons.map((d) => chip(dungeonPick === d.instanceId, d.name, () => setDungeonPick(dungeonPick === d.instanceId ? null : d.instanceId), String(d.instanceId)))}</View>
+          {(() => {
+            const picked = boards.dungeons.find((d) => d.instanceId === dungeonPick);
+            if (!picked) return <Text style={styles.sub}>{w("pickDungeon", lang)}</Text>;
+            return <Card style={styles.card}>
+              <Text style={styles.coreName}>{picked.name}</Text>
+              <Text style={styles.sub}>{w("dungeonRuns", lang).replace("{n}", String(picked.runs))}</Text>
+              {picked.fastest.length === 0 ? <Text style={styles.sub}>{w("noRuns", lang)}</Text> : picked.fastest.map((run, i) => <View key={run.runId} style={styles.rosterRow}>
+                <Place origin={origin} rank={i + 1} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.score}>{clock(run.durationSec)}</Text>
+                  <Text style={styles.sub}>{run.players.map((p) => p.name).join(", ")}</Text>
+                </View>
+              </View>)}
+            </Card>;
+          })()}
+        </> : null}
       </>}
     </>}
   </ScrollView>;

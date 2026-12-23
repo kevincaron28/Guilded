@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import { shownEdition, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import type { GuildPart } from "../routes";
@@ -30,6 +30,7 @@ import { RaidPrepScreen } from "../v1/prep/RaidPrepScreen";
 import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
 import { TOOL_IDS, ToolsHub, toolDesc, toolIcon, type ToolId } from "./ToolsHub";
+import { raidWhen } from "../today";
 import { addRecentTool, DEFAULT_BAR_TOOL, parseBarTool, parseRecentTools, type BarTool } from "../toolsPrefs";
 import { readBarTool, readRecentTools, saveBarTool, saveRecentTools } from "../storage";
 import { suggestedRole } from "../answerRole";
@@ -48,6 +49,7 @@ const styles = StyleSheet.create({
   bannerShade: { backgroundColor: "rgba(11,12,11,0.6)", paddingHorizontal: 14, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 10 },
   bannerTitle: { color: colors.text, fontSize: 20, lineHeight: 24, fontWeight: "800", letterSpacing: -0.3, textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 8 },
   bannerSub: { color: "#d8d2c0", fontSize: 12 },
+  serverIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "#3a3424" },
   oldLine: { color: colors.gold, fontSize: 12, fontWeight: "700", marginBottom: 4 },
   serverList: { borderRadius: 12, borderWidth: 1, borderColor: "#3a3424", backgroundColor: colors.panel, paddingHorizontal: 12, paddingVertical: 6 },
   serverRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 10 },
@@ -114,6 +116,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const [showServers, setShowServers] = useState(false);
   // Page review 33: the server name in the app header opens this list.
   useEffect(() => { if (focus?.servers) setShowServers(true); }, [focus]);
+  // The raid an officer just posted from Officer tools, opened in Upcoming (page review 4).
+  const [postedRaid, setPostedRaid] = useState<string | null>(null);
   const inTools = (TOOL_PARTS.includes(section) && section !== barTool) || (fromTools && RAID_PAGES.includes(section));
   const backTarget: Section = inTools ? "tools" : "raids";
   // Android Back from an opened tool returns to the Tools grid, from any other part to Raids, before it leaves the tab.
@@ -165,6 +169,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         a slim strip, so the next raid shows higher; the server switch sits on it. */}
     <ImageBackground source={HALL} style={styles.banner} imageStyle={styles.bannerImage} resizeMode="cover" accessibilityRole="header">
       <View style={styles.bannerShade}>
+        {hub?.iconUrl ? <Image source={{ uri: hub.iconUrl }} style={styles.serverIcon} accessibilityIgnoresInvertColors /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.bannerTitle} numberOfLines={1}>{guild.guildName || "Guild"}</Text>
           <Text style={styles.bannerSub} numberOfLines={1}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ") || " "}</Text>
@@ -250,10 +255,11 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
       : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}
-      <Raids belowNext={<>
+      <Raids openRaidId={postedRaid} belowNext={<>
           <TodayCard lang={lang} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
           <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
-          {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
+          {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()}
+            tonight={standings?.nextRaid && raidWhen(standings.nextRaid.scheduledAt, Date.now()) === "tonight" ? { title: standings.nextRaid.title } : null} onPosted={setPostedRaid} /> : null}
         </>}
         shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
           <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>

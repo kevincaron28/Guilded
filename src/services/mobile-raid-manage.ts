@@ -6,14 +6,15 @@ import { findTemplate, listTemplates, raidFromTemplate } from "./raid-templates.
 // Phone app officer tools (December 2026): post a raid from one of the server's raid templates, start a raid, and take attendance,
 // the phone's side of /raid-template use, /lead start and /lead attendance. The caller (companion-api.ts) has already checked the
 // credential and the officer or raid leader role in Discord (companionAccess), and refreshes the Discord sign-up post afterwards.
-// Ending a raid stays in Discord: it shows the EP proposal with Approve / Cancel.
+// Ending a raid (phone page review 4, 22 Dec 2026, Kevin: "All 6") ends it like /lead end; the caller then posts the EP proposal with
+// Approve / Cancel in the officer log channel, so EP is still approved in Discord.
 
 const RAID_ID = /^[a-z0-9]{20,40}$/;
 const MEMBER_ID = /^[a-z0-9]{20,40}$/;
 const STATUSES: RaidAttendanceStatus[] = ["PRESENT", "LATE", "BENCHED", "ABSENT"];
 
 type Db = Pick<PrismaClient, "raidTemplate" | "guildSettings" | "raid" | "raidSignup" | "raidAttendance">;
-type Raids = Pick<RaidService, "create" | "start" | "recordAttendance">;
+type Raids = Pick<RaidService, "create" | "start" | "end" | "recordAttendance">;
 
 export interface TemplateRow { id: string; name: string; title: string; time: string | null; weekly: boolean }
 
@@ -70,8 +71,8 @@ export async function attendanceView(database: Db, guildId: string, raidId: unkn
 
 export type ManageResult = { status: "ok" } | { status: "invalid" } | { status: "gone" } | { status: "refused"; message: string };
 
-/** One player's attendance (raid started or ended), or `start: true` to start a planned raid. */
-export async function manageRaid(database: Db, raids: Raids, guildId: string, recordedBy: string, input: { raidId?: unknown; start?: unknown; memberId?: unknown; status?: unknown }): Promise<ManageResult> {
+/** One player's attendance (raid started or ended), `start: true` to start a planned raid, or `end: true` to end a running one. */
+export async function manageRaid(database: Db, raids: Raids, guildId: string, recordedBy: string, input: { raidId?: unknown; start?: unknown; end?: unknown; memberId?: unknown; status?: unknown }): Promise<ManageResult> {
   if (typeof input.raidId !== "string" || !RAID_ID.test(input.raidId)) return { status: "invalid" };
   const raid = await database.raid.findFirst({ where: { id: input.raidId, guildId, isTest: false }, select: { id: true, status: true } });
   if (!raid) return { status: "gone" };
@@ -79,6 +80,11 @@ export async function manageRaid(database: Db, raids: Raids, guildId: string, re
     if (input.start === true) {
       if (raid.status !== "PLANNED") return { status: "refused", message: "This raid has already started or ended." };
       await raids.start(raid.id, guildId);
+      return { status: "ok" };
+    }
+    if (input.end === true) {
+      if (raid.status !== "ACTIVE") return { status: "refused", message: "Only a raid that has started can be ended." };
+      await raids.end(raid.id, guildId);
       return { status: "ok" };
     }
     if (typeof input.memberId !== "string" || !MEMBER_ID.test(input.memberId) || !STATUSES.includes(input.status as RaidAttendanceStatus)) return { status: "invalid" };

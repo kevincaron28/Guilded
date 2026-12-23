@@ -37,6 +37,20 @@ function proposalEmbed(proposal: EpProposal): EmbedBuilder {
     .setFooter({ text: `Attendance EP + ${breakdown}. ${proposal.coreName ? `Rules: ${proposal.coreName} core (/core rules; anything it doesn't change follows /config).` : "Amounts come from /config (attendance, late, boss kill, full-clear bonus)."}${proposal.poolCoreId ? ` Paid into the ${proposal.coreName} pool.` : ""}` });
 }
 
+/**
+ * The EP proposal as a message for the officer log channel (phone page review 4: a raid ended from the phone). Null when nobody is
+ * marked yet, so there is nothing to approve. The buttons are the same as /lead end's, with the same officer check on press.
+ */
+export async function epProposalMessage(guildId: string, raidId: string, header: string): Promise<{ content: string; embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } | null> {
+  const proposal = await computeRaidEpProposal(prisma, guildId, raidId);
+  if (proposal.rows.length === 0) return null;
+  const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`${EP_AWARD_PREFIX}approve:${raidId}`).setLabel(`Approve ${proposal.rows.length} awards`).setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`${EP_AWARD_PREFIX}cancel:${raidId}`).setLabel("Cancel").setStyle(ButtonStyle.Secondary)
+  );
+  return { content: header, embeds: [proposalEmbed(proposal)], components: [buttons] };
+}
+
 // Shows the proposed EP for a raid to the officer with Approve / Cancel
 // buttons. Used by /lead end and /lead award-ep. Nothing is written yet.
 export async function showEpProposal(interaction: ChatInputCommandInteraction, guildId: string, raidId: string, header: string): Promise<void> {

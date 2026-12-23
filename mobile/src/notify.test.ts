@@ -22,7 +22,7 @@ describe("native reminder mutations", () => {
     const day = { ...reminder, id: "raid-2", fireAt: "2098-12-31T20:00:00Z", leadMs: 24 * 3_600_000 };
     await syncRaidReminders(true, [{ ...reminder, leadMs: 3_600_000 }, day], "123456", "fr");
     expect(fixture.category.mock.calls[0]?.[1]).toMatchObject([{ identifier: "coming" }, { identifier: "late", buttonTitle: "⏱ En retard" }, { identifier: "cant", buttonTitle: "Je ne peux pas" }]);
-    expect(fixture.category.mock.calls[1]?.[1]).toMatchObject([{ identifier: "coming", buttonTitle: "J'y vais" }, { identifier: "cant" }]);
+    expect(fixture.category.mock.calls[1]?.[1]).toMatchObject([{ identifier: "coming", buttonTitle: "J'y vais" }, { identifier: "maybe", buttonTitle: "Peut-être" }, { identifier: "cant" }]);
     expect(fixture.schedule.mock.calls[0]?.[0].content.categoryIdentifier).toBe(LATE_CATEGORY);
     expect(fixture.schedule.mock.calls[1]?.[0].content.categoryIdentifier).toBe("guilded-raid-answer");
   });

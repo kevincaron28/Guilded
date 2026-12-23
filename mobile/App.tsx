@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { offlineLine, unansweredCount } from "./src/headerView";
 import { loadPrefs, usePrefs } from "./src/prefs";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View, type ImageSourcePropType } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View, type ImageSourcePropType } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
@@ -23,8 +23,8 @@ import { markIntroSeen, onIntroRequest, readIntroSeen } from "./src/introSeen";
 import { noAdsMemory, readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
-import { LATE_ACTION } from "./src/notify";
-import { runQuickAnswer } from "./src/v1/quick/actions";
+import { showQuickNote } from "./src/notify";
+import { otherServerWord, quickChoice, quickNote, quickTarget, quickTitle, runQuickAnswer, unknownServer } from "./src/v1/quick/actions";
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
 import { GameApp } from "./src/game/GameApp";
@@ -82,7 +82,7 @@ function GuildedApp() {
   const { lang } = guild;
   const insets = useSafeAreaInsets();
   // Which part of the Guild tab a link asked for; `n` makes the same link work twice.
-  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string; late?: true; servers?: true } | null>(null);
+  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string; late?: true; servers?: true; groupId?: string } | null>(null);
   // Page review 33: tapping the tab already open goes back to its main page (a new key remounts it).
   const [tabKey, setTabKey] = useState(0);
   const pickTab = (next: Tab) => {
@@ -126,11 +126,22 @@ function GuildedApp() {
       // A push or link for another signed-in server switches to it first (guilds.ts).
       const g = guildRef.current;
       if (route.guildDiscordId && g.session?.guildDiscordId !== route.guildDiscordId && g.others.some((other) => other.guildDiscordId === route.guildDiscordId)) void g.switchGuild(route.guildDiscordId);
+      // Page review 36: a server this phone is not signed in to is said so, not opened as the current one.
+      else if (unknownServer(route.guildDiscordId, g.session && !g.session.personal && !g.preview ? g.session.guildDiscordId : null, g.others)) {
+        const lang = g.lang;
+        setChosen("guild");
+        Alert.alert(otherServerWord("title", lang), otherServerWord("body", lang), [
+          { text: otherServerWord("notNow", lang), style: "cancel" },
+          { text: otherServerWord("add", lang), onPress: () => { void g.addGuild(); } }
+        ]);
+        return;
+      }
       const target = routeTarget(route);
       setChosen(target.tab);
       if (target.notifications) setNotifications((n) => n + 1);
       if (target.character) setStatsFocus((current) => ({ character: target.character!, n: (current?.n ?? 0) + 1 }));
-      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId, ...(late ? { late: true as const } : {}) } : {}) }));
+      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId, ...(late ? { late: true as const } : {}) } : {}),
+        ...(target.groupId ? { groupId: target.groupId } : {}) }));
     };
     void Linking.getInitialURL().then((url) => { if (url) accept(mobileRoute(url)); }).catch(() => {});
     const links = Linking.addEventListener("url", ({ url }) => accept(mobileRoute(url)));
@@ -142,9 +153,16 @@ function GuildedApp() {
         const data = response.notification.request.content.data;
         const g = guildRef.current;
         const outcome = await runQuickAnswer({ actionIdentifier: response.actionIdentifier, data, currentGuildDiscordId: g.session && !g.session.personal ? g.session.guildDiscordId : null,
-          answer: (raidId, choice) => g.answerRaid(raidId, choice) });
-        if (outcome === "ignore") accept(notificationRoute(data), response.actionIdentifier === LATE_ACTION);
-        else if (outcome === "open") accept(notificationRoute(data));
+          answer: (raidId, choice) => g.answerRaid(raidId, choice), late: (raidId) => g.markLate(raidId, true) });
+        const choice = quickChoice(response.actionIdentifier);
+        // Page review 36: a short note says what a button saved, or that it could not (that note opens the raid when tapped).
+        if (choice && outcome !== "ignore") {
+          const raidId = quickTarget(data)?.raidId;
+          const title = quickTitle(data) || g.snapshot?.standings?.raids.find((raid) => raid.id === raidId)?.title || "";
+          void showQuickNote(quickNote(outcome, choice, title, g.lang), outcome === "open" && data && typeof data === "object" ? data as Record<string, unknown> : undefined);
+        }
+        if (outcome === "ignore") accept(notificationRoute(data));
+        else if (outcome === "open") accept(notificationRoute(data), choice === "LATE");
       };
       const subscription = notifications.addNotificationResponseReceivedListener((response) => { void handle(response); });
       removeNotifications = () => subscription.remove();

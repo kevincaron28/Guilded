@@ -25,7 +25,7 @@ async function ensureChannels(Notifications: typeof import("expo-notifications")
 
 /**
  * Action buttons on raid notifications (v1/quick/actions.ts): reminders within two hours get Coming, Late, Can't come ("Late"
- * opens that raid and marks me late); the other reminders and "new raid" pushes get Coming and Can't come, answered without opening the app.
+ * marks me late, page review 36: without opening the app); the other reminders and "new raid" pushes get Coming, Maybe and Can't come.
  */
 /** Which reminders carry the "Running late" button: only the ones close to the start. */
 export const carriesLateAction = (leadMs: number | undefined): boolean => typeof leadMs === "number" && leadMs <= 2 * 60 * 60 * 1000;
@@ -151,4 +151,20 @@ export async function sendTestNotification(title: string, body: string): Promise
     await Notifications.scheduleNotificationAsync({ content: { title, body, data: { type: "test" } }, trigger: Platform.OS === "android" ? { channelId: "raids" } : null });
     return true;
   } catch { return false; }
+}
+
+/**
+ * Page review 36: the short note after a raid answered from a notification's button ("Saved: you're in for …"), or that it
+ * could not be saved. `data` makes the note open that raid when tapped. Never asks for permission (the answered push proves it).
+ */
+export async function showQuickNote(note: { title: string; body: string }, data?: Record<string, unknown>): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    const Notifications = await import("expo-notifications");
+    await ensureChannels(Notifications);
+    await Notifications.scheduleNotificationAsync({
+      content: { title: note.title, ...(note.body ? { body: note.body } : {}), data: { ...(data ?? {}), quickNote: true } },
+      trigger: Platform.OS === "android" ? { channelId: "raids" } : null
+    });
+  } catch { /* the answer itself was handled; a missing note is not an error */ }
 }

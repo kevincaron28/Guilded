@@ -162,7 +162,10 @@ export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | 
   | "meteor" | "spread"
   // campaign and raid bosses (engine 3.1): ward crystals that shield the boss, a breath everywhere but one safe circle, a
   // marked circle a hero must stand in when it lands (or everyone is hurt)
-  | "shield" | "safe" | "soak";
+  | "shield" | "safe" | "soak"
+  // raid bosses only (Trash Pull 1.4, The Sunken Court): a ring of water closing in on the boss with one marked gap to slip
+  // out through, and a marked line of blasts from the boss to a hero that lands a moment later
+  | "undertow" | "rift";
 export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
   /** Campaign only: never the daily crypt's boss. */
   zone?: boolean;
@@ -1713,6 +1716,32 @@ function bossAct(run: RunState, m: Monster): void {
       const x = clamp(m.tx + ((COS(a) * far) >> 10), r, ARENA - r), y = clamp(m.ty + ((SINE(a) * far) >> 10), r, ARENA - r);
       if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: safe ? "breath" : "soak", x, y, vx: 0, vy: 0, r, dmg: safe ? idiv(m.dmg * 3, 2) : m.dmg * 2, life: 91, slow: 0, delay: 90 });
       run.effects.push({ k: safe ? "safe" : "soak", x, y, r, d: 0, ttl: 90 });
+      break;
+    }
+    case "undertow": {
+      // a ring of water closes in on the boss: 32 drops less three, and the gap (marked green) is the way out
+      // (d 2 on its marks and on the rift's: the game screen names the move)
+      const R = 300, gap = below(fx, 32) * 2, life = idiv(R * STEPS_PER_SECOND, 105) - 4;
+      for (let i = 0; i < 32; i++) {
+        const a = i * 2, off = (a - gap + 64) & 63;
+        if (off <= 2 || off >= 62) continue;
+        hazard(run, "water", m.x + ((COS(a) * R * SUB) >> 10), m.y + ((SINE(a) * R * SUB) >> 10), (a + 32) & 63, 105, 16, 18, life);
+      }
+      run.effects.push({ k: "warn", x: m.x, y: m.y, r: R * SUB, d: 0, ttl: 30 });
+      run.effects.push({ k: "safe", x: m.x + ((COS(gap) * R * SUB) >> 10), y: m.y + ((SINE(gap) * R * SUB) >> 10), r: 70 * SUB, d: 2, ttl: 75 });
+      break;
+    }
+    case "rift": {
+      // a line of blasts from the boss to one hero (in a party, each hero in turn), landing from the boss outward
+      const spots = partyTargets ?? [run.x, run.y], n = spots.length >> 1, j = (idiv(run.tick, 120) % n) * 2;
+      const dx = spots[j]! - m.x, dy = spots[j + 1]! - m.y, d = isqrt(dx * dx + dy * dy);
+      const ux = d ? idiv(dx * 1024, d) : 0, uy = d ? idiv(dy * 1024, d) : 1024;
+      const step = 70 * SUB, count = imin(10, imax(4, idiv(d + 60 * SUB, step) + 1));
+      for (let i = 0; i < count; i++) {
+        const far = m.r + 20 * SUB + i * step, x = clamp(m.x + ((ux * far) >> 10), 0, ARENA), y = clamp(m.y + ((uy * far) >> 10), 0, ARENA), wait = 50 + i * 4;
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r: 44 * SUB, dmg: idiv(m.dmg * 3, 4), life: wait + 1, slow: 0, delay: wait });
+        run.effects.push({ k: "warn", x, y, r: 44 * SUB, d: 2, ttl: wait });
+      }
       break;
     }
     case "spread": {

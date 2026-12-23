@@ -366,8 +366,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         if ((run.wards ?? 0) > wardsSeen.current) { warn(fr ? "Brise les cristaux de garde !" : "Break the ward crystals!"); sound.play("horn"); }
         wardsSeen.current = run.wards ?? 0;
         if (now - mechAt.current > 2500) {
-          const mech = run.effects.find((e) => (e.k === "safe" || e.k === "soak") && e.ttl > 70);
-          if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
+          // The Sunken Court's two moves mark their circles with d 2 (engine "undertow" and "rift")
+          const gapMark = run.effects.find((e) => e.k === "safe" && e.d === 2 && e.ttl > 60);
+          const riftMark = run.effects.find((e) => e.k === "warn" && e.d === 2 && e.ttl > 40);
+          const mech = run.effects.find((e) => (e.k === "safe" || e.k === "soak") && e.d !== 2 && e.ttl > 70);
+          if (gapMark) { mechAt.current = now; warn(fr ? "La vague se referme : sors par la brèche verte !" : "The wave is closing: slip out through the green gap!"); }
+          else if (riftMark) { mechAt.current = now; warn(fr ? "Sors de la ligne rouge !" : "Step off the red line!"); }
+          else if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
         }
         for (const e of out.events) {
           if (e.k === "boss") { warn(run.rush ? `${w(lang, "bossArrives", { name: bossName })}\n${w(lang, "roar")}` : w(lang, "bossArrives", { name: bossName })); say("arrive"); }

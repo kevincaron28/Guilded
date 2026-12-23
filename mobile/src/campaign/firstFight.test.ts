@@ -36,7 +36,7 @@ describe("Trash Pull 1.1 quicker first fight", () => {
     ensureCampaignContent();
     const h = heroSave(newSave(), "warrior");
     const plain = stageRun("warrior", h, firstStageId(), 7, false);
-    const quick = stageRun("warrior", h, firstStageId(), 7, false, undefined, true);
+    const quick = stageRun("warrior", h, firstStageId(), 7, false, undefined, { quick: true });
     expect(quick.mods!.bossAt).toBe(FIRST_FIGHT.bossAt * STEPS_PER_SECOND);
     expect(quick.mods!.bossAt).toBeLessThan(plain.mods!.bossAt);
     expect(quick.mods!.endAt).toBeLessThan(plain.mods!.endAt);
@@ -47,7 +47,7 @@ describe("Trash Pull 1.1 quicker first fight", () => {
     const before = (r: typeof plain) => r.waves.filter((w) => w.t < r.mods!.bossAt).reduce((n, w) => n + w.n, 0);
     expect(before(quick)).toBeLessThan(before(plain));
     // a heroic run is never quickened
-    const heroic = stageRun("warrior", h, firstStageId(), 7, true, undefined, true);
+    const heroic = stageRun("warrior", h, firstStageId(), 7, true, undefined, { quick: true });
     expect(heroic.mods!.bossAt).toBe(stageRun("warrior", h, firstStageId(), 7, true).mods!.bossAt);
   });
 });

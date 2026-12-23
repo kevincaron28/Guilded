@@ -3,12 +3,12 @@ import type { PushKinds } from "../api";
 import { REMINDER_LEADS_MS, type PlannedReminder } from "../reminders";
 import { PUSH_GROUPS, keepLeads, leadWord, leadsText, parseLeads, pushCount, toFlip } from "./alertsView";
 
-const kinds: PushKinds = { helpCalls: true, raidSpots: false, newRaids: true, raidNudges: false, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: false, groupMatches: true, craftUpdates: true, wishlistDrops: true };
+const kinds: PushKinds = { helpCalls: true, raidSpots: false, newRaids: true, raidNudges: false, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: false, groupMatches: true, craftUpdates: true, wishlistDrops: true, bankUpdates: true };
 
 describe("Notifications page", () => {
   it("covers every switch once", () => {
     const keys = PUSH_GROUPS.flatMap((g) => g.kinds.map((k) => k.key));
-    expect(new Set(keys).size).toBe(12);
+    expect(new Set(keys).size).toBe(13);
     expect(keys.sort()).toEqual(Object.keys(kinds).sort());
   });
   it("flips only what differs", () => {
@@ -16,7 +16,7 @@ describe("Notifications page", () => {
     expect(toFlip(PUSH_GROUPS[1]!, kinds, false)).toEqual(["helpCalls"]);
   });
   it("counts the switches that are on", () => {
-    expect(pushCount(kinds, true, "en")).toBe("9 of 12 on");
+    expect(pushCount(kinds, true, "en")).toBe("10 of 13 on");
     expect(pushCount(kinds, false, "en")).toBeNull();
   });
   it("keeps the chosen phone reminders", () => {

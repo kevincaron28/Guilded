@@ -189,6 +189,7 @@ const apiMethods = new Map([
   ["/api/v1/me/craft-orders", ["GET"]],
   ["/api/v1/me/craft-orders/claim", ["POST"]],
   ["/api/v1/me/map/coming", ["POST"]],
+  ["/api/v1/me/bank-request/cancel", ["POST"]],
   // Guilded Collection (phone card game): read, open the daily pack, craft.
   ["/api/v1/companion/cards", ["GET"]],
   ["/api/v1/companion/cards/open", ["POST"]],

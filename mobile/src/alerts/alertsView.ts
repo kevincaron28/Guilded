@@ -27,7 +27,8 @@ export const PUSH_GROUPS: PushGroup[] = [
   ] },
   { key: "guild", title: { en: "Guild", fr: "Guilde" }, kinds: [
     { key: "craftUpdates", title: { en: "Crafting requests", fr: "Demandes d'artisanat" }, when: "pushCraft" },
-    { key: "wishlistDrops", title: { en: "Wishlist drops", fr: "Objets de ma liste" }, when: "pushWishlistDrop" }
+    { key: "wishlistDrops", title: { en: "Wishlist drops", fr: "Objets de ma liste" }, when: "pushWishlistDrop" },
+    { key: "bankUpdates", title: { en: "Bank requests", fr: "Demandes à la banque" }, when: "pushBank" }
   ] }
 ];
 

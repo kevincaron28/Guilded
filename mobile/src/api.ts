@@ -493,7 +493,9 @@ export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: b
   // Crafting (review 5): someone took or finished my crafting request.
   craftUpdates: boolean;
   // Loot (review 9): an item on my wishlist dropped for a guildmate.
-  wishlistDrops: boolean }
+  wishlistDrops: boolean;
+  // Bank (review 11): an officer approved, gave or refused my bank request.
+  bankUpdates: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -601,7 +603,7 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
       groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
-      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false,
+      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false, bankUpdates: row?.bankUpdates !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }
@@ -866,6 +868,13 @@ export class GuildedClient {
   }
 
   /** The guildmate map: signed-in members of this guild only (Track M). */
+  /** Cancel one of my open bank requests (page review 11). 404/405 from an older server reads as not offered. */
+  async cancelBankRequest(guildDiscordId: string, id: string): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/bank-request/cancel", { method: "POST", body: { guildDiscordId, id } });
+    if (status === 405) throw new ApiError("This Guilded server does not offer this yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "That request was not cancelled."), status);
+  }
+
   /** "I'm coming" on a guildmate's call for help (page review 10): one push to the caller. 404/405 from an older server reads as not offered. */
   async helpComing(guildDiscordId: string, id: string): Promise<void> {
     const { status, body } = await this.call("/api/v1/me/map/coming", { method: "POST", body: { guildDiscordId, id } });

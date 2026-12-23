@@ -137,3 +137,38 @@ export async function queueWishlistDrops(database: Pick<PrismaClient, "lootAward
   }
   return queued;
 }
+
+/**
+ * Phone page review 11 (22 Dec 2026, Kevin: "All 6"): a push to the requester's phones when an officer approves, gives or refuses
+ * their bank request, beside the Discord DM. Read from the requests each minute (handledAt in the window), so the Discord buttons,
+ * /bank set and the addon need no hook. One push per request and status (the event key).
+ */
+export async function queueBankUpdates(database: Pick<PrismaClient, "bankRequest" | "mobileDevice" | "mobileDelivery">, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - CRAFT_PUSH_WINDOW_MS);
+  const rows = await database.bankRequest.findMany({
+    where: { status: { in: ["APPROVED", "FULFILLED", "DENIED"] }, handledAt: { gte: since } },
+    select: { id: true, guildId: true, memberId: true, status: true, item: true, quantity: true, reply: true, handledBy: true, member: { select: { discordUserId: true } } },
+    take: 200
+  });
+  let queued = 0;
+  for (const row of rows) {
+    if (row.status !== "APPROVED" && row.status !== "FULFILLED" && row.status !== "DENIED") continue;
+    // An officer handling their own request needs no push.
+    if (row.handledBy && row.handledBy === row.member.discordUserId) continue;
+    const devices = await database.mobileDevice.findMany({
+      where: { enabled: true, bankUpdates: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { id: row.memberId, guildId: row.guildId, status: "ACTIVE" } } },
+      select: { id: true, generation: true }, take: 10
+    });
+    const notice: NoticeAlert = { kind: "bank", requestId: row.id, status: row.status, item: row.item.slice(0, 80), quantity: row.quantity, reply: row.reply?.slice(0, 120) ?? null };
+    for (const device of devices) {
+      const key = noticeKey(device.generation, { kind: "bank", id: row.id, status: row.status });
+      await database.mobileDelivery.upsert({
+        where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } },
+        create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: new Date(now.getTime() + 24 * 3_600_000), payload: notice as unknown as Prisma.InputJsonValue },
+        update: {}
+      });
+      queued++;
+    }
+  }
+  return queued;
+}

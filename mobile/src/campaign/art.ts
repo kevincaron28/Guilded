@@ -78,7 +78,9 @@ export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
   sunscar: require("../../assets/play/banners/sunscar.jpg"), frosthollow: require("../../assets/play/banners/frosthollow.jpg"),
   cinderdeep: require("../../assets/play/banners/cinderdeep.jpg"), blightmarch: require("../../assets/play/banners/blightmarch.jpg"),
   hollowcrown: require("../../assets/play/banners/hollowcrown.jpg"), searingdepths: require("../../assets/play/banners/searingdepths.jpg"),
-  obsidraroost: require("../../assets/play/banners/obsidraroost.jpg")
+  obsidraroost: require("../../assets/play/banners/obsidraroost.jpg"),
+  // The Sunken Court reuses the Mirefen painting until it gets a painted banner of its own
+  sunkencourt: require("../../assets/play/banners/mirefen.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
   brightvale: require("../../assets/play/floor-vale.jpg"), harrowfields: require("../../assets/play/floor-fields.jpg"),

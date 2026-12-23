@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -1616,6 +1616,106 @@ describe("GoldCandle", () => {
 
     it("ships the recipe data the CSV files give", () => {
       expect(execFileSync("node", ["scripts/build-goldcandle-recipes.mjs", "--check"], { encoding: "utf8" })).toMatch(/is current \(\d+ recipes\)/);
+    });
+  });
+
+  describe("Merchant's Favor", () => {
+    const PRICES = String.raw`
+      ITEMS[248708] = { "Waylaid Crate: Expert Fabrics", 2, 1, 0 }
+      ITEMS[248703] = { "Waylaid Crate: Apprentice Ingots", 2, 1, 0 }
+      ITEMS[4339] = { "Bolt of Mageweave", 1, 20, 100 }
+      ITEMS[4236] = { "Cured Heavy Hide", 1, 20, 100 }
+      ITEMS[2841] = { "Bronze Bar", 1, 20, 100 }
+      NS.recordScan(248708, {{price=30000,qty=5}}); NS.recordScan(248703, {{price=40000,qty=5}})
+      NS.recordScan(4339, {{price=2000,qty=50}}); NS.recordScan(4236, {{price=9000,qty=50}}); NS.recordScan(2841, {{price=3000,qty=50}})`;
+    const GAME = String.raw`
+      C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3402 then return { name = "Merchant's Favor", quantity = 230 } end end }
+      GetNumFactions = function() return 2 end
+      GetFactionInfo = function(i)
+        if i == 1 then return "Other", "", 4, 0, 3000, 0, false, false, true end
+        return "Durotar Supply and Logistics", "", 5, 9000, 21000, 12500, false, false, false, false, false, false, false, 2702
+      end`;
+
+    it("knows the 30 Waylaid Crates, their Favor and what fills them", () => {
+      setup();
+      expect(run(`local n = 0; for _ in pairs(NS.FAVOR_CRATES) do n = n + 1 end; return n`)).toBe("30");
+      // Raw / crafted: Apprentice 5 / 10, Journeyman 10 / 20, Expert 15 / 30, Artisan 20 / 40 (not confirmed yet).
+      expect(run(`local out = {}; for _, id in ipairs({248682, 248702, 248686, 248706, 248690, 248709, 248695, 248712}) do local c = NS.crateInfo(id); out[#out + 1] = c.favor .. (c.confirmed and "" or "~") end; return table.concat(out, ",")`)).toBe("5,10,10,20,15,30,20~,40~");
+      expect(run(`local c = NS.crateInfo(248709); return c.rankName .. " " .. c.level .. " " .. c.kind`)).toBe("Expert 20 crafted");
+      expect(run(`local c = NS.FAVOR_CRATES[248703]; return c[4][1] .. "x" .. c[4][2] .. "," .. c[5][1] .. "x" .. c[5][2] .. "," .. c[6][1] .. "x" .. c[6][2]`)).toBe("2840x20,3576x20,2841x10");
+      expect(run(`return tostring(NS.isCrate(2589))`)).toBe("false");
+    });
+
+    it("ranks crates by gold per Favor: crate price plus the cheapest bundle", () => {
+      setup();
+      run(PRICES);
+      // Expert Fabrics: 8 Bolt of Mageweave (16,000) beats 2 Cured Heavy Hide (18,000); plus the crate (30,000) = 46,000 for 30 Favor.
+      expect(run(`local r = NS.favorCrates()[1]; return r.id .. " " .. r.best.id .. " " .. r.fill .. " " .. r.total .. " " .. r.perFavor`)).toBe("248708 4339 16000 46000 1533");
+      // Apprentice Ingots: 10 Bronze Bar (30,000) + crate (40,000) = 70,000 for 10 Favor.
+      expect(run(`local r = NS.favorCrates()[2]; return r.id .. " " .. r.perFavor`)).toBe("248703 7000");
+      expect(run(`return tostring(NS.favorCrates()[3].perFavor)`)).toBe("nil");
+      expect(run(`return NS.cheapestFavor().id`)).toBe("248708");
+      // A crate already in the bags costs only its fill.
+      run(`BAGS[0][1] = { 248708, 2, false }`);
+      expect(run(`for _, r in ipairs(NS.favorCrates()) do if r.id == 248708 then return r.held .. " " .. r.fillPerFavor end end`)).toBe("2 533");
+      // Favor still missing for the Pack Kodo, in crates and gold at the cheapest crate.
+      expect(run(`local need, crates, gold = NS.favorToGo(6000, 230, NS.cheapestFavor()); return need .. " " .. crates .. " " .. gold`)).toBe("5770 193 8878000");
+      expect(run(`local need, crates = NS.favorToGo(200, 230, NS.cheapestFavor()); return need .. " " .. tostring(crates)`)).toBe("0 nil");
+    });
+
+    it("plans the fastest way up: camp quests, then writs, then receipts", () => {
+      setup();
+      // From nothing to Honored: the three one-time camp quests are exactly 9,000.
+      expect(run(`local s, t = NS.favorRepPlan(0, 9000, { level = 60 }); return #s .. " " .. t.rep .. " " .. t.earnFavor .. " " .. s[1].name .. "," .. s[3].name`)).toBe("3 9000 105 Shipping Label,Special Deliveries");
+      // Honored to Exalted with the quests done: Artisan, Expert, then Journeyman writs, no receipt needed.
+      expect(run(`local s = NS.favorRepPlan(12500, 42000, { shipping = true, level = 60 }); local out = {}
+        for _, st in ipairs(s) do out[#out + 1] = st.kind .. ":" .. st.count .. (st.ifNotDone and "?" or "") end; return table.concat(out, ",")`)).toBe("quest:1?,quest:1?,writ:45,writ:60,writ:15");
+      // At level 15 only Journeyman writs: receipts (15 Favor + an empty crate each) fill the rest.
+      expect(run(`local s, t = NS.favorRepPlan(12500, 42000, { shipping = true, level = 15, favorPrice = 100, crate = 500 }); local r = s[#s]
+        return r.kind .. " " .. r.count .. " " .. r.favor .. " " .. r.gold .. " " .. t.rep`)).toBe("receipt 433 6495 866000 29525");
+      // Diplomat rank 5: 55 per receipt.
+      expect(run(`local s = NS.favorRepPlan(41000, 42000, { shipping = true, level = 1, bonus = 0.1 }); return s[#s].count`)).toBe("19");
+      expect(run(`local n, favor, gold = NS.receiptsFor(1000, 100, 500); return n .. " " .. favor .. " " .. gold`)).toBe("20 300 40000");
+      expect(run(`return #NS.favorRepPlan(42000, 42000, {})`)).toBe("0");
+      expect(run(`local r = NS.rankOf(12500); local nr = select(2, NS.rankOf(12500)); return r.key .. " " .. nr.at`)).toBe("honored 21000");
+    });
+
+    it("reads Merchant's Favor and the merchant reputation from the game", () => {
+      setup();
+      run(GAME);
+      expect(run(`return NS.readFavor()`)).toBe("230");
+      expect(run(`local f = NS.readMerchantFaction(); return f.name .. " " .. f.value`)).toBe("Durotar Supply and Logistics 12500");
+      expect(run(`return GoldCandleDB.settings.favorFaction`)).toBe("2702");
+      // Older clients: the currency list, matched by the link's id.
+      run(`C_CurrencyInfo = nil
+        GetCurrencyListSize = function() return 2 end
+        GetCurrencyListInfo = function(i) if i == 1 then return "Honor", false, false, false, false, 5 end return "Faveur du marchand", false, false, false, false, 77 end
+        GetCurrencyListLink = function(i) return i == 2 and "|cffffffff|Hcurrency:3402:0|h[Faveur du marchand]|h|r" or "|Hcurrency:1901:0|h" end`);
+      expect(run(`return NS.readFavor()`)).toBe("77");
+      // Shipping Label done or not, by the faction's quest id.
+      run(`C_QuestLog = { IsQuestFlaggedCompleted = function(q) return q == 98248 end }`);
+      expect(run(`return tostring(NS.shippingLabelDone())`)).toBe("true");
+      run(`FACTION = "Alliance"`);
+      expect(run(`return tostring(NS.shippingLabelDone())`)).toBe("false");
+    });
+
+    it("shows the Favor page in the Craft tab, in English and French", () => {
+      setup();
+      run(PRICES);
+      run(GAME);
+      run(`BAGS[0][1] = { 248708, 2, false }`);
+      run(`SlashCmdList.GOLDCANDLE("favor")`);
+      const names = () => run(`local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = d.name end; return table.concat(out, "\\n")`).replace(/\|c[0-9a-fA-F]{8}|\|r/g, "");
+      const page = names();
+      expect(page).toContain("Durotar Supply and Logistics: Honored (12,500 of 21,000)");
+      expect(page).toContain("Fastest way to Exalted: 29,500 reputation to go");
+      expect(page).toContain("Artisan Craftsman's Writs");
+      expect(page).toContain("Crates in your bags");
+      expect(page).toContain("Reins of the Pack Kodo");
+      expect(run(`for _, d in ipairs(NS.listRows()) do if d.id == 248708 then return d.c end end`).replace(/\|c[0-9a-fA-F]{8}|\|r/g, "")).toBe("5s 33c");
+      expect(run(`for _, d in ipairs(NS.listRows()) do if d.id == 248708 and d.hint:find("cheapest") then return d.hint end end`)).toContain("8 Bolt of Mageweave");
+      run(`GetLocale = function() return "frFR" end; NS.redraw()`);
+      expect(names()).toContain("Le plus rapide jusqu'\u00e0 Exalt\u00e9 : encore 29,500 de r\u00e9putation");
     });
   });
 

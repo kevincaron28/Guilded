@@ -27,7 +27,7 @@ import { createSelfCharacter } from "./character-pairing.js";
 import { excludeHistoryBeforeReset } from "./import-reset.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
 import { planSignupAnswers } from "./signup-answers.js";
-import { planGroupAnswers } from "./finder-addon.js";
+import { enqueueGroupPosts, planGroupAnswers, planGroupPosts } from "./finder-addon.js";
 import { queueCharacterDisplayRefresh } from "./character-display-refresh.js";
 import { assertSnapshotEdition, gameEditionOf } from "./game-edition.js";
 import { characterKey } from "../../companion/character-identity.mjs";
@@ -506,6 +506,9 @@ export function createAddonImportService(database: PrismaClient) {
         // (23 Dec 2026) Group finder answers given in game (Groups page), same rule: own characters only, applied after this commits.
         const groupJobs = planGroupAnswers((snapshot.groupAnswers ?? []).filter(answer => findCharacter(own, answer.character, answer.realm)),
           characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
+        // (23 Dec 2026) New groups posted in game (Guild groups page "Post a group"): own characters only, one job per request, posted after this commits.
+        const groupPostJobs = planGroupPosts((snapshot.groupPosts ?? []).filter(post => findCharacter(own, post.character, post.realm)),
+          characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
 
         // In-game raid presence -> Discord raid attendance (best effort, like
         // readiness: an unmatched raid or character doesn't block the import).
@@ -575,6 +578,7 @@ export function createAddonImportService(database: PrismaClient) {
         }
         if (signupJobs.length) await enqueueDiscordJob(tx, guildId, `signup-answers:${imported.id}`, "SIGNUP_ANSWERS", { answers: JSON.parse(JSON.stringify(signupJobs)) });
         if (groupJobs.length) await enqueueDiscordJob(tx, guildId, `group-answers:${imported.id}`, "GROUP_ANSWERS", { answers: JSON.parse(JSON.stringify(groupJobs)) });
+        if (groupPostJobs.length) await enqueueGroupPosts(tx, guildId, groupPostJobs);
         if (calendarPlan.matches.length) await enqueueDiscordJob(tx, guildId, `calendar:${imported.id}`, "CALENDAR", { plan: JSON.parse(JSON.stringify(calendarPlan)) });
         if (Date.now() - applyStarted > 3_000) { sec("enqueue"); console.info(`import-apply-sections import=${imported.id.slice(-8)} total=${Date.now() - applyStarted} ${sections.join(",") || "-"}`); }
         return {

@@ -28,7 +28,8 @@ const duels = Array.from({ length: 5 }, (_, i) => ({ reportKey: `k${i}`, winnerI
 
 function cards(lang: "en" | "fr"): [string, ScoreCard][] {
   return [
-    ["weekly-report", weeklyReportCard(report, lang)],
+    // A weekly card queued before the 23 Dec 2026 redesign has no `weeklyRecap` and keeps the banner layout; the new one is tested in weekly-card.test.ts.
+    ["weekly-report", (({ weeklyRecap: _drop, ...rest }) => { void _drop; return rest; })(weeklyReportCard(report, lang))],
     ["raid-report", raidEndCard(raid as never, lang)],
     ["rookie-of-the-week", weeklyRookieCard(lang, { name: "Brenna Ironwood", points: 40, place: 2, ranked: 8, week: "2026-12-07" })],
     ["welcome", welcomeCard(lang, { name: "Brenna Ironwood", guildName: "Québec Gold", memberCount: 41 })],

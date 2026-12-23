@@ -193,9 +193,12 @@ describe("weekly report", () => {
       member: { count: async () => 0 },
       application: { count: async () => 0 },
       dungeonRun: { findMany: async () => [
-        { dungeonName: "Deadmines", state: "COMPLETED", durationSec: 1500, players: [{ character: "Ann" }] },
-        { dungeonName: "Deadmines", state: "COMPLETED", durationSec: 1200, players: [{ character: "Bob" }, { character: "Cy" }] },
-        { dungeonName: "Stockades", state: "ABANDONED", durationSec: null, players: [] }
+        { runRef: "r-1", dungeonName: "Deadmines", state: "COMPLETED", durationSec: 1500, players: [{ character: "Ann", memberId: "a" }] },
+        { runRef: "r-2", dungeonName: "Deadmines", state: "COMPLETED", durationSec: 1200, players: [{ character: "Cy", inGuild: true }, { character: "Bob", memberId: "b" }] },
+        { runRef: "r-3", dungeonName: "Stockades", state: "ABANDONED", durationSec: null, players: [{ character: "Ann", memberId: "a" }] },
+        // 23 Dec 2026: a simulation and a run with no guild player are not the guild's week.
+        { runRef: "SIM-1", dungeonName: "Deadmines", state: "COMPLETED", durationSec: 600, players: [{ character: "Ann", memberId: "a" }] },
+        { runRef: "r-4", dungeonName: "Deadmines", state: "COMPLETED", durationSec: 500, players: [{ character: "Stranger" }] }
       ] },
       dungeonPointTransaction: { findMany: async () => [
         { memberId: "b", amount: 20, source: "rule:guildRecord", reason: "Guild record — Deadmines", member: { displayName: "Bob" } },
@@ -206,9 +209,10 @@ describe("weekly report", () => {
     expect(report.cores).toEqual([{ name: "Tuesday MC", raids: 2, attendancePct: 75, bossKills: 4, loot: 2, gp: 150, perfect: ["Ann"] }]);
     expect(report.raiderOfWeek).toMatchObject({ name: "Ann", ep: 60 });
     expect(report.dungeons).toMatchObject({ runs: 3, completed: 2, firsts: ["Cy (Deadmines)"] });
+    // Guild players first (both are), then by name.
     expect(report.dungeons.fastest).toEqual([{ dungeon: "Deadmines", durationSec: 1200, players: ["Bob", "Cy"] }]);
     expect(report.dungeons.records[0]).toContain("Bob");
-    expect(report.dungeonHero).toEqual({ name: "Bob", points: 20 });
+    expect(report.dungeonHero).toEqual({ name: "Bob", points: 20, runs: 1 });
 
     const embeds = weeklyReportEmbeds(report, "en").map((embed) => JSON.stringify(embed.toJSON()));
     expect(embeds.length).toBeGreaterThanOrEqual(2);

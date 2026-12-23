@@ -89,7 +89,22 @@ export interface ScoreCard { eyebrow?: string; title: string; subtitle: string; 
   /** 16 Dec 2026: the raid boss kill "end of boss" screen (card-raid-kill.ts). Kill cards queued before it lack this and keep the banner layout. */
   raidKill?: RaidKillVisual;
   /** Ticked rows (the bosses a raid killed): the banner layout draws them in one or two columns; the older layout ignores them. */
-  checks?: string[] }
+  checks?: string[];
+  /** 23 Dec 2026: the redesigned weekly recap (one card, card-weekly-recap.ts). Weekly cards queued before it lack this and keep the banner layout. */
+  weeklyRecap?: WeeklyRecapVisual }
+
+/**
+ * The weekly recap card (23 Dec 2026, owner pick "One card"): a painted banner, up to four big figures with the change against the week
+ * before, the raid progress panel (a bar of the raid's bosses, kills, wipes and the next raid) and up to six panels of rows. Every part
+ * is left out when empty, so a quiet week draws a short card. `art` names an optional faint painting (site/card-art/weekly-recap/<key>.jpg).
+ */
+export type RecapTone = "gold" | "green" | "blue" | "red";
+export interface WeeklyRecapVisual {
+  tiles: { value: string; label: string; note?: string | undefined; tone: RecapTone; trend?: "up" | "down" | undefined }[];
+  raid?: { label: string; name: string; size?: string | undefined; killed: number; total: number | null; bossArt?: string | undefined;
+    lines: { tone: RecapTone; name: string; text: string }[] } | undefined;
+  panels: { key: string; title: string; tone: RecapTone; rows: CardRow[]; more?: string | undefined }[];
+}
 
 /**
  * The weekly honors card (one picture for the whole weekly post): the MVP, the top of the week with medals, the rookie and the guild's

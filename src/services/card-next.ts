@@ -20,6 +20,7 @@ const isDate = (part: string) => /^\d{4}-\d{2}-\d{2}/.test(part) || /^\d{1,2} \S
 
 export async function renderNextCard(card: ScoreCard, options: { branded?: boolean } = {}): Promise<Buffer | null> {
   const fit = !options.branded; // Discord posts are cut to their content; the website's share images keep 1200 x 630
+  if (card.weeklyRecap) return (await import("./card-weekly-recap.js")).renderWeeklyRecapCard(card);
   if (card.dungeon) return dungeonCard(card);
   if (card.raidKill) return raidKillScreen(card, card.raidKill);
   const recapped = await renderRecapKind(card, fit);

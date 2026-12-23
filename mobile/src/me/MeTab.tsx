@@ -29,6 +29,8 @@ import { openRating, shareApp } from "../review";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
 import { supporterActive } from "../ads/policy";
 import { buyRemoveAds, restoreRemoveAds, useRemoveAds } from "../ads/removeAds";
+import { useAdFreeDay, watchForAdFreeDay } from "../ads/useAdFreeDay";
+import { adFreeLine, adw } from "../ads/adsView";
 import { readSupporter } from "../storage";
 import { FeedbackScreen, HelpScreen, PrivacyScreen } from "./InfoScreens";
 import * as clashEntry from "../clash/entry";
@@ -255,6 +257,8 @@ const TAB_LABEL = { settingsGeneral: "settingsTabGeneral", settingsHelp: "settin
  */
 function RemoveAds({ lang, signedIn }: { lang: GuildState["lang"]; signedIn: boolean }) {
   const ads = useRemoveAds();
+  // Page review 34: the 24 h video can be watched here too (once a video is loaded, which needs ad consent), and its time left shows.
+  const adFree = useAdFreeDay();
   const [supporter, setSupporter] = useState(false);
   useEffect(() => {
     let active = true;
@@ -262,21 +266,28 @@ function RemoveAds({ lang, signedIn }: { lang: GuildState["lang"]; signedIn: boo
     void readSupporter().then((mark) => { if (active) setSupporter(supporterActive(mark, Date.now())); });
     return () => { active = false; };
   }, [signedIn]);
-  if (!ads.owned && !ads.price) return null;
+  const freeLine = adFree.active ? adFreeLine(adFree.until, Date.now(), lang) : null;
+  if (!ads.owned && !ads.price && !freeLine && !adFree.ready) return null;
   const note = ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
   return <>
     <Text style={[common.label, { marginTop: 26 }]} accessibilityRole="header">{t(lang, "removeAdsTitle").toUpperCase()}</Text>
     {ads.owned ? <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsOwned")}</Text>
       : supporter ? <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsSupporter")}</Text>
       : <>
-        <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsIntro")}</Text>
-        <Pressable onPress={() => void buyRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityState={{ disabled: ads.busy, busy: ads.busy }}
+        <Text style={[common.muted, { marginTop: 8 }]}>{adw(lang, "why")}</Text>
+        {freeLine ? <Text style={[common.muted, { marginTop: 8, color: colors.gold }]} accessibilityLiveRegion="polite">{freeLine}</Text> : null}
+        {adFree.ready && !freeLine ? <Pressable onPress={() => void watchForAdFreeDay()} disabled={adFree.busy} accessibilityRole="button" accessibilityState={{ busy: adFree.busy }}
+          accessibilityLabel={adw(lang, "watch")} style={[common.textButton, linkRow, settingRow]}>
+          <Text style={common.textButtonLabel}>{adw(lang, "watch")}</Text><Glyph name="next" />
+        </Pressable> : null}
+        {ads.price ? <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsIntro")}</Text> : null}
+        {ads.price ? <><Pressable onPress={() => void buyRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityState={{ disabled: ads.busy, busy: ads.busy }}
           accessibilityLabel={t(lang, "removeAdsBuy", { price: ads.price ?? "" })} style={[common.primary, { marginTop: 12 }, ads.busy && common.disabled]}>
           <Text style={common.primaryText}>{t(lang, "removeAdsBuy", { price: ads.price ?? "" })}</Text>
         </Pressable>
         <Pressable onPress={() => void restoreRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityLabel={t(lang, "removeAdsRestore")} style={[common.textButton, linkRow, settingRow]}>
           <Text style={common.textButtonLabel}>{t(lang, "removeAdsRestore")}</Text><Glyph name="next" />
-        </Pressable>
+        </Pressable></> : null}
       </>}
     {note && !ads.owned ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{t(lang, note)}</Text> : null}
   </>;

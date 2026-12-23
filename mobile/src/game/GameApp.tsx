@@ -46,12 +46,19 @@ import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
 import { g } from "./words";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
+import { SeasonPage } from "./SeasonPage";
+import { CodexPage, codexCount } from "./CodexPage";
+import { WinterEventPage } from "./WinterEventPage";
+import { GRACE_DAYS, addDays, claimable, currentSeason, daysBetween, seasonState, tierProgress } from "./season";
+import { FROSTFALL, eventPhase } from "./winterEvent";
+import { seasonPreview } from "./seasonRun";
+import { shortDate, sw } from "./seasonWords";
 
 // Trash Pull, the standalone Daily Dungeon Run game (APP_VARIANT=game in app.config.js, docs/plans/DAILY_DUNGEON_RUN.md
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "event";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -62,7 +69,11 @@ const MENU_ART = {
   campaign: require("../../assets/play/banners/brightvale.jpg"),
   coop: require("../../assets/play/banners/gloamwood.jpg"),
   friends: require("../../assets/play/banners/harrowfields.jpg"),
-  settings: require("../../assets/play/banners/cinderdeep.jpg")
+  settings: require("../../assets/play/banners/cinderdeep.jpg"),
+  // 1.3: reused banners (proper tile art could come later)
+  season: require("../../assets/play/banners/frosthollow.jpg"),
+  codex: require("../../assets/play/banners/page-armory.jpg"),
+  event: require("../../assets/play/banners/obsidraroost.jpg")
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -165,6 +176,9 @@ export function GameApp({ origin }: { origin: string }) {
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "event") body = <WinterEventPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
@@ -176,7 +190,7 @@ export function GameApp({ origin }: { origin: string }) {
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && page !== "event" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
@@ -216,11 +230,31 @@ function Home({ onClaim, gift, dropGift, lang, world, reload, go, friendsSub, sa
         { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
         { key: "endless", title: g(lang, "endless"), sub: g(lang, "endlessSub"), art: MENU_ART.settings, onPress: () => (fresh ? openCampaign("first") : go("endless")) },
         { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
-        { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
+        { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") },
+        ...seasonTiles(lang, account, go)
       ]} />
     <ReturnCalendar lang={lang} account={account} onClaim={onClaim} />
     <ReminderAsk lang={lang} />
   </Screen>;
+}
+
+/** 1.3: the season track's and the codex's tiles, and the Frostfall event's while it runs. */
+function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page) => void) {
+  const today = localDay(new Date()), preview = seasonPreview();
+  const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
+  const cur = currentSeason(today, preview);
+  if (cur) {
+    const open = account ? claimable(account, cur.def, today, preview).length : 0;
+    const tier = account ? tierProgress(seasonState(account, cur.def).points).tier : 0;
+    const sub = cur.phase === "soon" ? sw(lang, "seasonTileSoon", { date: shortDate(lang, cur.def.start) })
+      : cur.phase === "grace" ? sw(lang, "seasonTileGrace", { date: shortDate(lang, addDays(cur.def.end, GRACE_DAYS)) })
+        : open ? sw(lang, "seasonTileLive", { n: tier, open }) : sw(lang, "seasonTileLiveNone", { n: tier, days: Math.max(0, daysBetween(today, cur.def.end) + 1) });
+    tiles.push({ key: "season", title: cur.def.name[lang], sub, art: MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
+  }
+  if (eventPhase(FROSTFALL, today, preview) === "live") tiles.push({ key: "event", title: sw(lang, "eventTile"), sub: sw(lang, "eventTileSub", { date: shortDate(lang, FROSTFALL.end) }), art: MENU_ART.event, badge: "❄", onPress: () => go("event") });
+  const count = codexCount(account);
+  tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });
+  return tiles;
 }
 
 function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void> }) {

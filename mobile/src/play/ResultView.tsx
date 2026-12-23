@@ -1,6 +1,8 @@
 // The end of a run: victory, survived or fallen, the score counting up, the run's numbers, the best weapon, the guild board of
 // the day (daily runs) or the practice best, and the way out.
 import { countPlay } from "../game/playCounter";
+import { cryptAfterRun, type SeasonGain } from "../game/seasonRun";
+import { sw } from "../game/seasonWords";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -66,6 +68,9 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
   // Trash Pull 1.1 anonymous play counts (a no-op in the Guilded app)
   useEffect(() => { if (rush) void countPlay("crypt_end"); }, [rush]);
   useEffect(() => { if (!rush) return; void markCryptDay(result.day ?? dayKey(new Date()), previousDay).then((s) => setStreak(s.current)); }, [rush, result.day]);
+  // Trash Pull 1.3: season points and codex finds for a finished crypt (a no-op in the Guilded app)
+  const [season, setSeason] = useState<SeasonGain | null>(null);
+  useEffect(() => { if (rush) void cryptAfterRun(run, mode, score).then(setSeason); }, [rush, run, mode, score]);
   const share = () => { void Share.share({ message: rushShareText(lang, run, score, result.day ?? null) }).catch(() => {}); };
 
   return <Animated.View entering={FadeIn.duration(300)} style={[StyleSheet.absoluteFill, styles.root]}>
@@ -87,6 +92,8 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
         <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
         {streak > 0 ? <Text style={styles.streak}>🔥 {w(lang, "playStreak", { n: streak })}</Text> : null}
+        {season?.points ? <Text style={[styles.streak, { color: "#9fd8ff" }]}>❄ {sw(lang, "gainSeason", { n: season.points })}</Text> : null}
+        {season?.codex.found.length ? <Text style={[styles.streak, { color: "#ffcf8a" }]}>📖 {sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</Text> : null}
         <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
       </Animated.View> : null}
       <View style={styles.grid}>

@@ -30,6 +30,9 @@ import {
 import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
+import { shownLook } from "../game/cosmetics";
+import { afterRun, type SeasonGain } from "../game/seasonRun";
+import { sw } from "../game/seasonWords";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { bountyText } from "./bounties";
@@ -41,7 +44,9 @@ import { stageTwist, twistDef, type TwistId } from "./twists";
 import { useCues } from "../play/sound";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
-export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
+export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
+  /** 1.3: season points and codex finds (game/seasonRun.ts). */
+  season?: SeasonGain }
 
 export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () => void;
   /** From the hub's Play button: "first" = a new player's warrior on the first stage's briefing; "continue" = the last hero's next stage briefing. */
@@ -100,6 +105,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     const run = stageRun(hero, hs, stageId, seed, hard, account);
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
+    const look = shownLook(account);
+    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
     setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);
@@ -123,8 +130,10 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
     if (extraXp) { r.levels += gainXp(heroSave(save, hero), extraXp); r.xp += extraXp; }
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    // 1.3: season points and codex finds
+    const season = afterRun(account, run, "stage", result.won);
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain });
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
@@ -393,6 +402,15 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
   return <Text style={style}>{prefix}{shown.toLocaleString()}</Text>;
 }
 
+/** 1.3: what the run gave the season track and the codex, under the renown and embers. */
+function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
+  if (!gain || (!gain.points && !gain.codex.found.length)) return null;
+  return <>
+    {gain.points ? <Text style={[styles.small, { color: "#9fd8ff", marginTop: 4 }]}>❄ {sw(lang, "gainSeason", { n: gain.points })}</Text> : null}
+    {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>📖 {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
+  </>;
+}
+
 export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
@@ -443,6 +461,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
       {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
         <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
           <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
+        <SeasonLine lang={lang} gain={finished.season} />
         {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
         {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(1600 + i * 250).springify().damping(12)} style={styles.rewardRow}>

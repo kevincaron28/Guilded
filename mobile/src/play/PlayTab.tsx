@@ -24,6 +24,7 @@ import { parseMeCharacters } from "../me/meData";
 import Constants from "expo-constants";
 import { WEEKLY_CHEST, createWeeklyRun, readWeekly, saveWeekly, weekKey, weeklySeed } from "../game/weeklyCrypt";
 import { readAccount, writeAccount } from "../campaign/account";
+import { lockAccount, weeklyAfterRun } from "../game/seasonRun";
 import { CharacterPage } from "../me/CharacterPage";
 import { DEFAULT_WEB_ORIGIN } from "../links";
 import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView";
@@ -138,7 +139,12 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setGame({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
   };
   const finishWeekly = (week: string, score: number) => {
-    void saveWeekly(week, score, readAccount, writeAccount).then(({ best: b, embers }) => setWeekly({ best: b, chest: true, gift: embers }));
+    // one account write at a time (the result screen saves season points and codex finds at the same moment); then the
+    // season's weekly share (1.3: more for the week's first finished run; nothing in the Guilded app)
+    void lockAccount(() => saveWeekly(week, score, readAccount, writeAccount)).then(({ best: b, embers }) => {
+      setWeekly({ best: b, chest: true, gift: embers });
+      if (score > 0) void weeklyAfterRun(embers > 0);
+    });
   };
   const exitGame = (score?: number) => { setGame(null); void (async () => { if (score && score > best) { await writePracticeBest(score); } await load(); })(); };
 

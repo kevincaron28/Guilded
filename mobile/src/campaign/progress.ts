@@ -163,10 +163,11 @@ const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.85, zon
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId): RunMods {
+/** `levelAt`: play the stage at this level instead of its own (the winter event meets each hero at their level). */
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, levelAt?: number): RunMods {
   const p = heroPower(hero, h);
   const zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage));
-  const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
+  const stageLevel = levelAt ?? (heroic ? HEROIC_LEVEL : stage.level);
   // the first zone teaches the game: much easier, getting harder stage by stage, and the second zone a little easier
   const step = Number(stage.id.split("-")[1]);
   // balance 10 Dec 2026: zone two 0.88 -> 0.74: Harrowfields was the sim's worst zone (38% first-try, stages 2, 5, 9 under 25%)
@@ -266,14 +267,15 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   return twistWaves(events, twist).sort((a, b) => a.t - b.t || a.m - b.m);
 }
 
-/** A run of a stage for a hero. */
-export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+/** A run of a stage for a hero. `opts` (events only): a set twist instead of the seed's, and a set level. */
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">,
+  opts?: { twist?: TwistId; level?: number }): RunState {
   ensureCampaignContent();
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
-  const twist = stageTwist(stage, seed), shrines = stageShrines(stage, seed);
-  const base = stageMods(hero, h, stage, heroic, twist);
+  const twist = opts?.twist ?? stageTwist(stage, seed), shrines = stageShrines(stage, seed);
+  const base = stageMods(hero, h, stage, heroic, twist, opts?.level);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
     arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic, twist), heat), layout: layoutFor(zone, stage),

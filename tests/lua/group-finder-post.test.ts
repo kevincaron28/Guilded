@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { newLuaSession, type LuaSession } from "./harness.js";
+
+let session: LuaSession | undefined;
+afterEach(() => { session?.close(); session = undefined; });
+
+const NOW = Math.floor(Date.UTC(2026, 11, 23, 12, 0) / 1000);
+
+// Posting a new group from the addon's Guild groups page (23 Dec 2026): the request is saved for the companion, shown as on its
+// way until the bot's answer comes back in GuildedGroupPosts (companion/standings-format.mjs groupPostsToLua), then posted or refused.
+function module(extra = ""): LuaSession {
+  session = newLuaSession();
+  session.run(String.raw`
+    NOW = ${NOW}
+    function GetServerTime() return NOW end
+    DB = {}
+    CHAT = {}
+    GuildedGroups = { updatedAt = "2026-12-23T11:50:00Z", list = {} }
+    NS = {
+      L = function(t) return t end,
+      moduleActive = function() return true end,
+      normalizeName = function(n) return (string.gsub(n or "", "%-.*", "")) end,
+      playerName = function() return PLAYER or "Lebowski" end,
+      getDb = function() return DB end,
+      message = function(t) CHAT[#CHAT + 1] = t end,
+      commandHandlers = {}, commandHelp = {}
+    }
+    ${extra}
+  `);
+  session.load("Modules/GroupFinder.lua");
+  return session;
+}
+const onlyPost = `local id, post = next(DB.groupPosts); return id, post`;
+
+describe("GroupFinder.lua: posting a new group", () => {
+  it("saves the request for the companion with the dungeon, levels, time, roles wanted, the player's role and note", () => {
+    const s = module();
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "brd", levels = " 55-60 ", when = "20:00", roles = { TANK = true, HEALER = true }, role = "DPS", note = "quick|run" })))`)).toBe("true");
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return string.format("%s %s %s %s %s %s %s %d %s", string.sub(id, 1, 1), post.dungeon, post.levels, post.when, table.concat(post.roles, ","), post.role, post.note, post.at - NOW, post.name)`))
+      .toBe("p brd 55-60 20:00 TANK,HEALER DPS quick run 0 Lebowski");
+    expect(s.run(`return tostring(string.match((next(DB.groupPosts)), "^[%w_-]+$") ~= nil and #(next(DB.groupPosts)) >= 4)`)).toBe("true");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Blackrock Depths: reaches Discord with the next companion upload.");
+    expect(s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toBe("Posting Blackrock Depths: reaches Discord with the next companion upload.");
+    expect(s.run(`return NS.groupFinder.role()`)).toBe("DPS");
+  });
+
+  it("keeps one post waiting at a time, and refuses a missing dungeon or bad levels", () => {
+    const s = module();
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "other" })))`)).toBe("false");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Pick a dungeon, or name it in the note.");
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "brd", levels = "sixty" })))`)).toBe("false");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Levels: one level or a range, like 60 or 55-60.");
+    expect(s.run(`return tostring(DB.groupPosts)`)).toBe("nil");
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "other", note = "Onyxia attunement", role = "TANK" })))`)).toBe("true");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Onyxia attunement: reaches Discord with the next companion upload.");
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "strat" })))`)).toBe("false");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Your last group is still on its way to Discord: wait for the bot's answer.");
+  });
+
+  it("shows the bot's answer: posted with its title, or refused with the reason in the player's words, and marks it done", () => {
+    const s = module(`DB.groupPosts = {
+      p1 = { dungeon = "brd", roles = {}, role = "TANK", at = NOW - 60, name = "Lebowski" },
+      p2 = { dungeon = "strat", roles = {}, role = "TANK", at = NOW - 120, name = "Lebowski" },
+      p3 = { dungeon = "scholo", roles = {}, role = "TANK", at = NOW - 180, name = "Lebowski" },
+      p4 = { dungeon = "zf", roles = {}, role = "TANK", at = NOW - 240, name = "Lebowski" } }
+      GuildedGroupPosts = {
+        p1 = { status = "posted", group = "grp1", title = "Blackrock Depths, Need Tank", code = "", message = "" },
+        p2 = { status = "refused", group = "", title = "", code = "too-many", message = "You already have open groups" },
+        p3 = { status = "refused", group = "", title = "", code = "something-new", message = "The bot's own words." },
+        p4 = { status = "waiting", group = "", title = "", code = "", message = "" } }`);
+    const texts = s.run(`local out = {} for _, entry in ipairs(NS.groupFinder.posts()) do out[#out + 1] = entry.state .. ": " .. NS.groupFinder.postText(entry) end return table.concat(out, "\\n")`).split("\n");
+    expect(texts).toEqual([
+      "posted: Posted on Discord: Blackrock Depths, Need Tank. It shows in this list after the next companion refresh.",
+      "refused: Not posted: You already have open groups: close one in Discord before posting another.",
+      "refused: Not posted: The bot's own words.",
+      "pending: Posting Zul'Farrak: reaches Discord with the next companion upload."
+    ]);
+    expect(s.run(`return tostring(DB.groupPosts.p1.done) .. tostring(DB.groupPosts.p2.done) .. tostring(DB.groupPosts.p4.done)`)).toBe("truetruenil");
+    // A waiting answer still blocks a second post.
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "brd" })))`)).toBe("false");
+  });
+
+  it("stops waiting after six hours (the bot refuses older requests), lets the player forget a waiting one, and drops posts after a day", () => {
+    const s = module(`DB.groupPosts = { old = { dungeon = "brd", roles = {}, at = NOW - 7 * 3600, name = "Lebowski" }, gone = { dungeon = "brd", roles = {}, at = NOW - 2 * 86400, name = "Lebowski" } }`);
+    expect(s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toBe("Not posted: It waited too long for the companion: post it again.");
+    expect(s.run(`return tostring(DB.groupPosts.old.done)`)).toBe("true");
+    s.run(`NS.groupFinder.prunePosts()`);
+    expect(s.run(`return tostring(DB.groupPosts.old ~= nil) .. " " .. tostring(DB.groupPosts.gone)`)).toBe("true nil");
+    s.run(`NS.groupFinder.post({ dungeon = "brd" })`);
+    const id = s.run(`return NS.groupFinder.waitingPost().id`);
+    expect(s.run(`return tostring(NS.groupFinder.forgetPost("${id}"))`)).toBe("true");
+    expect(s.run(`return tostring(NS.groupFinder.waitingPost())`)).toBe("nil");
+  });
+
+  it("picks the dungeon for the player's level and finds one by its short or English name", () => {
+    const s = module();
+    const key = (code: string) => s.run(`return NS.groupFinder.DUNGEONS[${code}].key`);
+    expect(key(`NS.groupFinder.dungeonFor(55)`)).toBe("lbrs");
+    expect(key(`NS.groupFinder.dungeonFor(20)`)).toBe("dm");
+    expect(key(`NS.groupFinder.dungeonFor(nil)`)).toBe("brd");
+    expect(s.run(`return NS.groupFinder.findDungeon("BRD").key .. NS.groupFinder.findDungeon("stratholme").key .. NS.groupFinder.findDungeon("scarlet").key`)).toBe("brdstratsm");
+    expect(s.run(`return tostring(NS.groupFinder.findDungeon("x"))`)).toBe("nil");
+    expect(s.run(`return tostring(NS.groupFinder.validLevels("60")) .. tostring(NS.groupFinder.validLevels("55+")) .. tostring(NS.groupFinder.validLevels("55 - 60")) .. tostring(NS.groupFinder.validLevels("6000"))`)).toBe("truetruetruefalse");
+  });
+
+  it("answers /guilded groups post DUNGEON [role] [note]", () => {
+    const s = module();
+    s.run(`NS.commandHandlers.groups({ "post", "strat", "healer", "living", "side" })`);
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.role .. " " .. post.note`)).toBe("strat HEALER living side");
+    s.run(`DB.groupPosts = nil`);
+    s.run(`NS.commandHandlers.groups({ "post", "nowhere" })`);
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Name the dungeon: its short name (brd, strat) or its English name.");
+  });
+
+  it("builds the Post a group form on the page and posts what it holds", () => {
+    const s = module(`
+      BUTTONS = {}
+      local function widget() local w = CreateFrame(); w.SetText = function(self, t) self.value = t end; w.GetText = function(self) return self.value end; return w end
+      UI = {
+        width = 560,
+        at = function(w) return w end,
+        newLabel = function(_, text) local w = widget(); w.value = text; return w end,
+        newButton = function(_, text, _, fn) local b = widget(); b.value = text; b.scripts.OnClick = fn; BUTTONS[text] = b; return b end,
+        newEdit = function() return widget() end,
+        newCheck = function(_, text) local c = widget(); c.label = text; c.GetChecked = function(self) return self.checked == true end; return c end,
+      }
+      PAGE = CreateFrame()`);
+    s.run(`NS.groupFinder.buildPage(PAGE, UI)`);
+    expect(s.run(`return NS.groupFinder.view.mode`)).toBe("list");
+    s.run(`BUTTONS["Post a group"].scripts.OnClick()`);
+    expect(s.run(`return NS.groupFinder.view.mode`)).toBe("post");
+    // UnitLevel is 60 in the harness: the last level-60 dungeon is picked; Next moves on to Other, then back to the first.
+    expect(s.run(`return NS.groupFinder.view.form.dungeonText.value`)).toBe("Stratholme (58-60)");
+    s.run(`BUTTONS["Previous"].scripts.OnClick()`);
+    expect(s.run(`return NS.groupFinder.view.form.dungeonText.value`)).toBe("Scholomance (58-60)");
+    s.run(`local f = NS.groupFinder.view.form; f.levels:SetText("58-60"); f.note:SetText("full clear"); f.checks.HEALER.checked = true`);
+    s.run(`BUTTONS["DPS"].scripts.OnClick()`);
+    s.run(`BUTTONS["Post this group"].scripts.OnClick()`);
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.levels .. " " .. table.concat(post.roles, ",") .. " " .. post.role .. " " .. post.note`))
+      .toBe("scholo 58-60 HEALER TANK full clear");
+    expect(s.run(`return NS.groupFinder.view.mode`)).toBe("list");
+    expect(s.run(`return NS.groupFinder.view.myPost.value`)).toBe("Posting Scholomance: reaches Discord with the next companion upload.");
+  });
+});

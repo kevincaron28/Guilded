@@ -329,6 +329,16 @@ export function groupsToLua(groups, updatedAt) {
   return [`GuildedGroups = { updatedAt = ${luaString(updatedAt ?? "")}, list = {`, ...rows, "} }"];
 }
 
+// (23 Dec 2026) The bot's answers to the groups this member posted from the addon (Modules/GroupFinder.lua "Post a group"): posted
+// (with the group's id and title), refused (a code the addon translates and the bot's own words) or still waiting. Nothing from an older bot.
+export function groupPostsToLua(posts) {
+  if (!posts || typeof posts !== "object" || Array.isArray(posts)) return ["GuildedGroupPosts = nil"];
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const rows = Object.entries(posts).filter(([id, post]) => /^[A-Za-z0-9_-]{4,40}$/.test(id) && post && ["posted", "refused", "waiting"].includes(post.status)).slice(0, 10)
+    .map(([id, post]) => `  [${luaString(id)}] = { status = ${luaString(post.status)}, group = ${luaString(/^[A-Za-z0-9_-]{1,80}$/.test(String(post.groupId ?? "")) ? post.groupId : "")}, title = ${luaString(text(post.title, 80))}, code = ${luaString(text(post.code, 20))}, message = ${luaString(text(post.message, 200))} },`);
+  return ["GuildedGroupPosts = {", ...rows, "}"];
+}
+
 /** @param {any} data @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */
 export function standingsToLua(data, shape = null) {
   const rows = data.standings.map((row) =>
@@ -373,6 +383,7 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- (23 Dec 2026) The guild's open groups (dungeons, PvP, world): the addon's Groups page, the same list as Discord and the phone.",
     ...groupsToLua(data.groups, data.updatedAt),
+    ...groupPostsToLua(data.groupPosts),
     "",
     "-- Item tooltips: who wishlisted an item and what it usually costs (key = lowercase item name).",
     ...((data.items ?? []).length ? [

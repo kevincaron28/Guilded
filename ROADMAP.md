@@ -55,6 +55,30 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
 
+## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")
+
+Analysis of the phone app page review (46 PRs, #1812 to #1875, list in the guilded-mobile-application channel's `FINAL_PR_LIST.md`) and the other Guilded PRs of 22 and 23 December (#1871, #1872, #1874, #1876, #1877), compared with the live guildedwow.com pages on 23 December. Ranked by value to players, then effort. Nothing here is built yet: **Kevin picks which to build.** Because AdSense refused the site for low-value generated pages (#1816 keeps them out of Google), the picks favour making the main boards, guides and guild pages richer, not adding more thin pages. Every website change is served by the bot, so each one goes live with a bot redeploy after merge. Free tools only; dungeons, bosses and raids keep their English names.
+
+What the website already has, so it is not on this list: role and class filters on the dungeon boards (phone #1850 caught up with them), a "Dungeon records" table, duel win rate, streak, recent duels and head-to-head compare (#1855), the PvP K/D column (#1857), and a character page with best run per dungeon, score history and next improvement (#1863 is the phone catching up).
+
+| # | Website change | Comes from | Effort | State |
+| --- | --- | --- | --- | --- |
+| WP1 | Raids board: a progress bar of each guild's bosses per raid, "Newest kills" (the five latest boss kills, also on the leaderboards landing page), world firsts grouped by raid with their dates, and a guild search. The data is already in `raids.json` | #1856 | Small | Waiting for Kevin's pick |
+| WP2 | Dungeons board: "By dungeon" with each dungeon's five fastest record runs and who ran them, in place of the one-line Dungeon records table | #1853 (server half merged, live after the next redeploy) | Small | Waiting for Kevin's pick |
+| WP3 | A search box for a name or a guild on the Characters, Dungeons, Duels, PvP, Raids, Race to 60 and Guilds boards, with "Show all" under each short list. Today only the landing page has a search | #1850, #1855, #1856, #1857, #1858 | Small to medium | Waiting for Kevin's pick |
+| WP4 | Phone app page (`/mobile/`, EN and FR) and guides refreshed for what the phone now does: raid prep and record, officer raid tools, crafting and bank pushes, wishlist drop pushes, "I'm coming" on calls for help, the home-screen widget and notification settings; the Discord guide for the group finder player lines and the linked addon page (#1872, #1876) and the new default setup (#1877, once merged). New real screenshots once the Play build is out. Guides are indexable, so this also helps AdSense | All 46 phone PRs, #1872, #1876, #1877 | Small | Waiting for Kevin's pick (after the Play build) |
+| WP5 | Richer character and player pages: rank and "Top N%" for every level range, a duel section (rating, W-L, win rate, streak, last duel), a "Best run" mark in recent runs, and a summary at the top of the player profile (`/players/<id>`), which today shows only achievements | #1863, #1858 | Medium | Waiting for Kevin's pick |
+| WP6 | The weekly recap on the guild's own page (`/g/<slug>/`): the week's big figures, raid progress, fastest clears and records, with hidden members left out. Guild pages stay indexable, so this adds real content | #1874 (not merged yet) | Medium | Waits for #1874, then Kevin's pick |
+| WP7 | Keep the main boards up through a bot restart: the last good copy that #1871 serves for the landing page, also for the Dungeons, Raids, Duels, PvP and Characters boards | #1871 | Small | Waiting for Kevin's pick |
+| WP8 | For a signed-in member: their guild's rows in gold with "your guild", and a pinned "Your guild: #12" line when it sits below the first rows, on every board | #1850, #1855, #1856, #1857, #1858 | Medium | Waiting for Kevin's pick |
+| WP9 | Badges on the website: tier counts (Gold, Silver, Bronze), "Next up" per category and recently unlocked on the profile's achievements section | #1864 | Small | Waiting for Kevin's pick |
+| WP10 | A group finder for members on My Guilded (today `/me/groups` is an officer list of group posts): open groups with levels, seats and player lines, and Tank / Healer / DPS to join, the same list as Discord, the phone and the addon | #1872, #1876 (not merged yet) | Large | Waits for #1876, then Kevin's pick |
+| WP11 | Follow players on the website (★ saved in the browser) and compare two players' dungeon ranks beside the duel compare that exists | #1858 | Medium | Waiting for Kevin's pick |
+| WP12 | PvP board: each battleground map's win rate with a bar, and "Show all" past the first rows. Little value until battlegrounds are recorded (0 in the last 30 days on 23 December) | #1857 | Small | Later |
+| WP13 | Members-only website pages for guild news (pinned announcements), polls, the activity feed and My week, which exist on the phone only | #1833, #1834, #1836, #1837, #1838, #1839, #1849 | Large | Later |
+
+Not recommended: a website copy of the phone's Wowhead news tab (#1860). It would be headlines from another site, the kind of low-value content AdSense refused.
+
 ## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
 
 Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.

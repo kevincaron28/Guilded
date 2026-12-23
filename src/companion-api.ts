@@ -78,7 +78,7 @@ import { nextRaidRoster } from "./services/raid-roster.js";
 import { itemInsights } from "./services/item-insights.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
-import { groupsForAddon } from "./services/finder-addon.js";
+import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { publicRaids } from "./services/public-raids.js";
 import { createPlayerProfiles, prismaProfileStore } from "./services/player-profiles.js";
 import { createAchievementsWeb } from "./services/achievements-web.js";
@@ -109,6 +109,10 @@ import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardServi
 import { asLang } from "./i18n.js";
 import { serveCompanionWeb } from "./services/companion-redirect.js";
 import { createGuildPageServer, loadGuildPageView } from "./services/guild-page.js";
+import { createGuildRecapLookup } from "./services/guild-page-recap.js";
+import { weeklyReport } from "./services/weekly-report.js";
+import { weeklyRecapExtras } from "./services/weekly-recap-data.js";
+import { hiddenLookup } from "./services/profile-privacy.js";
 import type { Client } from "discord.js";
 import { CompanionUnavailable, companionAccess, personalSnapshot } from "./services/companion-access.js";
 import { createMemberData, memberDataStore } from "./services/member-data.js";
@@ -152,6 +156,7 @@ import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
 import { createLandingSnapshots, defaultLandingSnapshotDir } from "./services/landing-snapshot.js";
+import { prismaYourGuildSlugs, withBoardSnapshot, withYourGuild } from "./services/board-extras.js";
 import { exchangePersonalCode, isPersonalCode, issuePersonalCredential, personalAccess, prismaPersonalStore } from "./services/personal-pairing.js";
 import { claimDevice, DEVICE_FEATURES, DEVICE_LIMITS, networkKey, DeviceError, deviceFor, handleDeviceUpload, memberForCredential, pickServer, prismaInstallStore, registerDevice, windowLimiter } from "./services/companion-device.js";
 import { loadOfficialWindows } from "./services/official-seasons.js";
@@ -237,8 +242,16 @@ const hub = createCompanionHub(prisma, { baselineAchievements: (guildId) => base
 // Public guild pages (/g/<slug>/): read-only HTML, no pairing needed.
 // A guild that publishes its runs also shows its members' top scores, recent runs and records there.
 const guildPageRuns = prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true });
+// The last raid week on the guild page (roadmap WP6): the weekly recap's own data, kept an hour per guild; names only for guilds that publish runs.
+const recapHidden = hiddenLookup(prisma);
+const guildRecaps = createGuildRecapLookup({
+  report: (guildId, now) => weeklyReport(prisma, guildId, now),
+  records: (guildId, start, end) => weeklyRecapExtras({ dungeonHighlight: prisma.dungeonHighlight }, guildId, start, end, end).then((extras) => extras.records ?? []),
+  hidden: () => recapHidden.get()
+});
 const guildPages = createGuildPageServer(async (slug) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
+  if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))
@@ -334,7 +347,9 @@ export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
   const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: createLandingSnapshots({ dir: defaultLandingSnapshotDir() }) });
+  // One set of last good board copies (WP7): the leaderboard pages' and the Raids board's, all dropped by the leaderboard cache's clear.
+  const boardSnapshots = createLandingSnapshots({ dir: defaultLandingSnapshotDir() });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: boardSnapshots });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
   // takes longer than the website waits, so the first visitor after a quiet night got an error).
@@ -371,8 +386,11 @@ export function createSiteApp(client?: Client) {
   const memberData = createMemberData(memberDataStore(prisma, memberAccess));
   // Members-only gank log and enemy list (ROADMAP E1/E2 website part, 16 Dec 2026).
   const gankLogWeb = createGankLogWeb(memberAccess, (guildId, now) => loadGankLogView(prisma, guildId, now));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, gankLogWeb.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, gankLogWeb.route, withBoardSnapshot(createRaidProgressWeb(prisma).route, boardSnapshots), createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
     createSheetCreateWeb(prisma, googleOAuthConfig(process.env), () => { try { return sheetsClientFromEnv(); } catch { return null; } }).route];
+  // WP8 (board-extras.ts): a signed-in member's own guild rows marked on every board page; every other page passes through unchanged.
+  const yourGuild = prismaYourGuildSlugs(prisma);
+  const siteRoutes = routes.map((route) => withYourGuild(route, yourGuild));
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
     meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
@@ -383,7 +401,7 @@ export function createSiteApp(client?: Client) {
   ];
   return createWebApp({
     publicRaids: now => publicRaids(prisma, hostedPilot.allows, now),
-    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections, supporters: prismaSupporterStore(prisma), ...(linkedSignIns ? { linkedSignIns } : {}),
+    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes: siteRoutes, meSections, supporters: prismaSupporterStore(prisma), ...(linkedSignIns ? { linkedSignIns } : {}),
     postApplication: (view) => view.guildId ? withGuildScope(prisma, view.guildId, () => postWebApplication(client, view)) : postWebApplication(client, view),
     tellOwner: async (text) => {
       const target = await ownerLogTarget(client ?? null);
@@ -633,7 +651,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -644,7 +662,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // A member's feed never carries it; the stamp is per member and officer flag, so it cannot reach a member through the shared part.
     access.officer ? dniNamesForGuild(prisma, guild.id).catch(() => null) : Promise.resolve(null),
     publicRaids(prisma, hostedPilot.allows),
-    calendarRead
+    calendarRead,
+    // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
+    groupPostResults(prisma, guild.id, access.memberId)
   ]);
   const raids = mergeCalendarEvents(botRaids, scheduledEvents);
   // One snapshot per guild, shared like the reads above; only this member's ledger refs are read for them (they only grow, so reading
@@ -662,6 +682,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       bank,
+      ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
       publicRaids: { raids: pilotRaids } },
     // (9.3.5) A new or changed result card changes the stamp too, so a card that arrives after its run was acknowledged is fetched and written.
     stampOnly: { botRaids, runCards, cancelledRaids },

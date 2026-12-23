@@ -1227,10 +1227,121 @@ local function drawDisenchant()
   list.emptyText = L("Nothing worth disenchanting. Scan the whole house to find gear listed under its disenchant value.")
 end
 
+-- Favor: Merchant's Favor and the merchant factions (Favor.lua has the data and the sums).
+local function section(text, hint) data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. text .. "|r", hint = hint } end
+
+local function favorText(info) return (info.confirmed and "" or "~") .. info.favor end
+
+local function crateHint(r)
+  local hint = { string.format(L("%s crate, level %d: %s Merchant's Favor once filled and handed in at the camp."), L(r.rankName), r.level, favorText(r)) }
+  if not r.confirmed then hint[#hint + 1] = "|cff9d9d9d" .. L("Artisan crates: the Favor follows the other ranks but is not confirmed in game yet.") .. "|r" end
+  hint[#hint + 1] = L("Fill it with any one bundle:")
+  for _, b in ipairs(r.bundles) do
+    local line = string.format("  %d %s: %s", b.qty, ns.itemName(b.id), b.cost and (ns.money(b.cost) .. " (" .. L(HOW_TEXT[b.how] or "buy") .. ")") or L("no price"))
+    if b.have and b.have > 0 then line = line .. "  |cff40c040" .. string.format(L("you hold %d"), b.have) .. "|r" end
+    if r.best and b.id == r.best.id then line = line .. "  |cffd4b038" .. L("cheapest") .. "|r" end
+    hint[#hint + 1] = line
+  end
+  hint[#hint + 1] = r.cratePrice and string.format(L("The empty crate costs %s on the auction house."), ns.money(r.cratePrice)) or L("No price for the empty crate yet: scan the whole house.")
+  return table.concat(hint, "\n")
+end
+
+local PLAN_HINT = {
+  quest = "Once per character, at your faction's camp: Marcy Baker (Three Corners, Redridge) or Dokimi (west of the Crossroads, Barrens).",
+  writ = "Craftsman's Writs drop from monsters and sell on the auction house. Each one asks for one crafted item and counts once per character.",
+  receipt = "Forged Delivery Receipts: 15 Favor each at the camp from Friendly, used on an empty crate (any kind). No limit, so they fill whatever is left.",
+}
+
+local function drawFavor()
+  local p = ns.favorPage()
+  setHeaders(L("Favor"), L("Cost"), L("Per Favor"), L("Merchant's Favor"))
+  local rank, nextRank = ns.rankOf(p.rep)
+  if p.faction then
+    section(string.format(L("%s: %s (%s of %s)"), p.faction.name, L(rank.name), ns.thousands(p.rep), ns.thousands(nextRank and nextRank.at or p.rep)),
+      p.faction.saved and string.format(L("Last seen %s. Open the reputation panel to refresh it."), ns.ago(ns.now() - p.faction.saved)) or nil)
+  else
+    section(L("No merchant reputation on this character yet."), L("Fill a Waylaid Crate and hand it in at your faction's camp to start."))
+  end
+
+  -- Reputation: the cheapest way to the goal.
+  if p.rep >= p.goal.at then
+    data[#data + 1] = { noIcon = true, indent = 16, name = string.format(L("You are %s already. The Goal button below picks another rank."), L(p.goal.name)) }
+  else
+    section(string.format(L("Fastest way to %s: %s reputation to go"), L(p.goal.name), ns.thousands(p.goal.at - p.rep)),
+      L("One-time camp quests first, then Craftsman's Writs (no Favor), then Forged Delivery Receipts for the rest. Diplomat (legacy talent) adds up to 10%."))
+    for _, st in ipairs(p.steps) do
+      local name, cost
+      if st.kind == "quest" then
+        name = L(st.name) .. "  |cff9d9d9d" .. L(st.note) .. (st.ifNotDone and (", " .. L("if not done yet")) or "") .. "|r"
+        cost = "|cff40c040+" .. st.earn .. " " .. L("Favor") .. "|r"
+      elseif st.kind == "writ" then
+        name = string.format(L("%s Craftsman's Writs"), L(st.name))
+        cost = L("their item")
+      else
+        name = L("Forged Delivery Receipts")
+        cost = ns.thousands(st.favor) .. " " .. L("Favor")
+      end
+      local hint = L(PLAN_HINT[st.kind])
+      if st.kind == "receipt" and st.gold and st.gold > 0 then hint = hint .. "\n" .. string.format(L("About %s in gold at the cheapest crate below, empty crates included."), ns.money(st.gold)) end
+      data[#data + 1] = { noIcon = true, indent = 16, name = name, a = "+" .. ns.thousands(st.rep), b = "x" .. st.count, c = cost, hint = hint, dim = st.ifNotDone }
+    end
+    -- Writs come only as they drop: the same goal with receipts alone, for comparison.
+    local n, favor, gold = ns.receiptsFor(p.goal.at - math.max(p.rep, ns.FAVOR_RECEIPT.rank), p.cheapest and p.cheapest.perFavor, p.emptyCrate)
+    if n > 0 then
+      data[#data + 1] = { noIcon = true, indent = 16, dim = true, name = L("Or receipts only, from Friendly"), a = "+" .. ns.FAVOR_RECEIPT.rep, b = "x" .. ns.thousands(n),
+        c = ns.thousands(favor) .. " " .. L("Favor"),
+        hint = L(PLAN_HINT.receipt) .. (gold > 0 and p.cheapest and ("\n" .. string.format(L("About %s in gold at the cheapest crate below, empty crates included."), ns.money(gold))) or "") }
+    end
+  end
+
+  -- Crates already in the bags: only the fill to pay.
+  local held = {}
+  for _, r in ipairs(p.crates) do if r.held > 0 and matches(r.id, ns.itemInfo(r.id) or r.name) then held[#held + 1] = r end end
+  if #held > 0 then
+    section(L("Crates in your bags"), L("Filling costs only the bundle. Green: your characters hold enough of it."))
+    for _, r in ipairs(held) do
+      local ready = r.best and r.best.have >= r.best.qty
+      data[#data + 1] = { id = r.id, name = qualityName(r.id, r.name) .. "  x" .. r.held, a = favorText(r),
+        b = ready and ("|cff40c040" .. L("you hold it") .. "|r") or (r.fill and ns.money(r.fill) or "-"), c = r.fillPerFavor and ns.money(r.fillPerFavor) or "-",
+        hint = crateHint(r), mark = ready, sort = { name = r.name, a = r.favor, b = r.fill or math.huge, c = r.fillPerFavor or math.huge } }
+    end
+  end
+
+  -- Every crate, cheapest Favor first.
+  section(L("Cheapest Favor: crate and fill bought today"), L("Per Favor: the crate's price plus its cheapest bundle, divided by the Favor it gives."))
+  for _, r in ipairs(p.crates) do
+    if matches(r.id, ns.itemInfo(r.id) or r.name) then
+      data[#data + 1] = { id = r.id, name = qualityName(r.id, r.name), a = favorText(r), b = r.total and ns.money(r.total) or ("|cff9d9d9d" .. L("no price") .. "|r"),
+        c = r.perFavor and ns.money(r.perFavor) or "-", hint = crateHint(r), dim = not r.perFavor, mark = p.cheapest == r,
+        sort = { name = r.name, a = r.favor, b = r.total or math.huge, c = r.perFavor or math.huge } }
+    end
+  end
+
+  -- Rewards: Favor still missing and what it costs at the cheapest crate.
+  section(L("What Favor buys"), L("Gold: the Favor still missing, made with the cheapest crate above."))
+  for _, w in ipairs(ns.FAVOR_REWARDS) do
+    local need, crates, gold = ns.favorToGo(w.cost, p.favor, p.cheapest)
+    local needRank = w.rank and ns.rankAt(w.rank)
+    local rankText = needRank and ((p.rep >= needRank.at and "" or "|cffe05050") .. L(needRank.name) .. "|cff9d9d9d, ") or ""
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(w.name) .. "  |cff9d9d9d" .. rankText .. ns.thousands(w.cost) .. " " .. L("Favor") .. "|r",
+      a = need == 0 and ("|cff40c040" .. L("ok") .. "|r") or ns.thousands(need), b = crates and ("x" .. crates) or "", c = gold and ns.money(gold) or "",
+      hint = (w.note and (L(w.note) .. "\n") or "") .. (crates and p.cheapest and string.format(L("%d %s."), crates, p.cheapest.name) or L("Scan the whole house so GoldCandle can price the crates.")) }
+  end
+
+  if footer.favorGoal then footer.favorGoal:SetLabel(L("Goal") .. ": " .. L(p.goal.name)) end
+  if p.cheapest then
+    footer.status:SetText(string.format(L("You have %s Favor. Cheapest Favor: %s at %s each."), p.favor and ns.thousands(p.favor) or "?", p.cheapest.name, ns.money(p.cheapest.perFavor)))
+  else
+    footer.status:SetText(string.format(L("You have %s Favor. Scan the whole house to price the 30 crates and their bundles."), p.favor and ns.thousands(p.favor) or "?"))
+  end
+  list.emptyText = L("No crate matches the search.")
+end
+
 local function drawCraft()
   data = {}
   if craftView == "queue" then drawQueue() elseif craftView == "shopping" then drawShopping()
-  elseif craftView == "level" then drawLevel() elseif craftView == "disenchant" then drawDisenchant() else drawProfits() end
+  elseif craftView == "level" then drawLevel() elseif craftView == "disenchant" then drawDisenchant()
+  elseif craftView == "favor" then drawFavor() else drawProfits() end
   for key, frames in pairs(footer.craftOnlyFor) do for _, f in ipairs(frames) do f:SetShown(view == "craft" and key == craftView) end end
   if footer.craftBuy then footer.craftBuy:SetShown(view == "craft" and (craftView == "shopping" or craftView == "disenchant")) end
   ns.placeDisenchantButton(view == "craft" and craftView == "disenchant")
@@ -1854,7 +1965,7 @@ local function build()
   -- Craft controls.
   footer.craftOnly, footer.craftTabs, footer.craftOnlyFor = {}, {}, {}
   x = 12
-  for _, def in ipairs({ { "profit", "Profit" }, { "queue", "Queue" }, { "shopping", "Shopping" }, { "level", "Level up" }, { "disenchant", "Disenchant" } }) do
+  for _, def in ipairs({ { "profit", "Profit" }, { "queue", "Queue" }, { "shopping", "Shopping" }, { "level", "Level up" }, { "disenchant", "Disenchant" }, { "favor", "Favor" } }) do
     local b = flatButton(window, L(def[2]), 84, 22, function() craftView = def[1]; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
     x = x + 88
@@ -1884,6 +1995,9 @@ local function build()
   footer.craftRoute:SetPoint("BOTTOMLEFT", 296, 12)
   footer.craftOnlyFor.level = { footer.craftProf, queueStep, footer.craftRoute }
   footer.craftOnlyFor.shopping = { clearQueueButton(170) }
+  footer.favorGoal = flatButton(window, L("Goal") .. ": " .. L("Exalted"), 160, 22, function() ns.cycleFavorGoal(); scrollOffset = 0; ns.redraw() end)
+  footer.favorGoal:SetPoint("BOTTOMLEFT", 12, 12)
+  footer.craftOnlyFor.favor = { footer.favorGoal }
   footer.craftBuy = flatButton(window, L("Buy at the house"), 150, 22, function()
     if not ns.ahOpen then ns.tell(L("Open the auction house to buy.")); return end
     ns.startShop(craftView == "disenchant" and ns.disenchantScanList() or ns.shoppingScanList())

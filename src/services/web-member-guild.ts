@@ -99,15 +99,15 @@ export function prismaWebMemberGuild(prisma: PrismaClient, client: Client | null
 // ---------------------------------------------------------------------------------------------------------------------------
 // Pure helpers (the phone's own rules, written again here because the phone's code lives in mobile/)
 
+const webUrl = (url: string): boolean => { try { return ["http:", "https:"].includes(new URL(url).protocol); } catch { return false; } };
+
 /** Text with its web links made clickable; everything else escaped, line breaks kept. */
 export function linkedText(text: string): string {
   let out = "";
   let last = 0;
   for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
     const url = match[0].replace(/[).,!?;:]+$/, "");
-    let safe = false;
-    try { safe = ["http:", "https:"].includes(new URL(url).protocol); } catch { safe = false; }
-    if (!safe) continue;
+    if (!webUrl(url)) continue;
     const at = match.index ?? 0;
     out += h(text.slice(last, at)) + `<a href="${h(url)}" rel="nofollow noopener noreferrer ugc">${h(url)}</a>`;
     last = at + url.length;

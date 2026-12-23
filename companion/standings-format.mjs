@@ -312,6 +312,23 @@ export function enemiesToLua(enemies, updatedAt) {
   return [`GuildedEnemies = { updatedAt = ${luaString(updatedAt ?? "")}, list = { ${rows.join(", ")} } }`];
 }
 
+// (23 Dec 2026) The guild's open groups for the addon's Groups page (Modules/GroupFinder.lua): the same list Discord and the phone show.
+// At most 15 groups of 40 players; nothing when the bot sent none (an older bot), so the page says the companion brings them.
+export function groupsToLua(groups, updatedAt) {
+  if (!Array.isArray(groups)) return ["GuildedGroups = nil"];
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const level = (value) => Number.isInteger(value) && value > 0 && value < 200 ? String(value) : "nil";
+  const rows = groups.filter((group) => group && /^[A-Za-z0-9_-]{1,80}$/.test(String(group.id ?? "")) && text(group.title, 80)).slice(0, 15).map((group) => {
+    const members = (Array.isArray(group.members) ? group.members : []).filter((m) => m && text(m.name, 40)).slice(0, 40)
+      .map((m) => `{ ${luaString(text(m.name, 40))}, ${luaString(["T", "H", "D"].includes(m.role) ? m.role : "D")}, ${luaString(String(m.class ?? "").replace(/[^A-Z]/g, "").slice(0, 20))}, ${level(m.level)}, ${m.waiting === true ? "true" : "false"} }`);
+    const needs = (Array.isArray(group.needs) ? group.needs : []).filter((role) => ["TANK", "HEALER", "DPS"].includes(role)).map(luaString);
+    return `  { id = ${luaString(group.id)}, kind = ${luaString(text(group.kind, 12) || "DUNGEON")}, activity = ${luaString(text(group.activity, 20))}, title = ${luaString(text(group.title, 80))}, dungeon = ${luaString(text(group.dungeon, 60))}, `
+      + `min = ${level(group.minLevel)}, max = ${level(group.maxLevel)}, size = ${Number.isInteger(group.size) && group.size > 0 && group.size <= 40 ? group.size : 5}, status = ${luaString(group.status === "STARTED" ? "STARTED" : "OPEN")}, `
+      + `leader = ${luaString(text(group.leader, 40))}, at = ${luaString(text(group.at, 30))}, needs = { ${needs.join(", ")} }, members = { ${members.join(", ")} } },`;
+  });
+  return [`GuildedGroups = { updatedAt = ${luaString(updatedAt ?? "")}, list = {`, ...rows, "} }"];
+}
+
 /** @param {any} data @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */
 export function standingsToLua(data, shape = null) {
   const rows = data.standings.map((row) =>
@@ -353,6 +370,9 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- (10.1) The guild's enemy list, kept by officers in Discord (Modules/EnemyList.lua).",
     ...enemiesToLua(data.enemies, data.updatedAt),
+    "",
+    "-- (23 Dec 2026) The guild's open groups (dungeons, PvP, world): the addon's Groups page, the same list as Discord and the phone.",
+    ...groupsToLua(data.groups, data.updatedAt),
     "",
     "-- Item tooltips: who wishlisted an item and what it usually costs (key = lowercase item name).",
     ...((data.items ?? []).length ? [

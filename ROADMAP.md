@@ -13,6 +13,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 **23 December 2026:** 10.3.0 is prepared ([release notes](docs/V10_3_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_3_0_RELEASE_ACCEPTANCE.md)): the linked group finder (#1872, #1876; owner, 23 December 2026: "Add it"), Discord sync for every WoW version and the bot changes merged since 10.2.0.
 
+**23 December 2026:** the group finder is linked across Discord, the phone app and the addon (#1872 group cards with level, item level, score and runs and a character picker; #1876 the addon's Guild groups page, the companion's GuildedGroups export and click upload, the phone's level and item level). Bot side merged; owed: one bot redeploy from main; the 10.3.0 addon and companion upload (GitHub release, CurseForge, Store) on Kevin's yes; a phone build for the member details. Not built yet: posting a new group from the addon.
+
 **22 December 2026 (later):** 10.2.0 is prepared ([release notes](docs/V10_2_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_2_0_RELEASE_ACCEPTANCE.md)): the addons on the other WoW versions, in game only, with a release file each ([plan](docs/plans/OTHER_WOW_VERSIONS.md)).
 
 **22 December 2026:** 10.1.2 is prepared ([release notes](docs/V10_1_2_RELEASE_NOTES.md), [checks and ship steps](docs/V10_1_2_RELEASE_ACCEPTANCE.md)): the two addon fixes from the fresh-install test on Kevin's PC (#1798) and the bot changes merged since 10.1.1.

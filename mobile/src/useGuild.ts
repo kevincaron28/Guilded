@@ -218,7 +218,7 @@ export function useGuild(defaultOrigin: string) {
   // The Android home-screen widget redraws from a saved copy of the next raids and my answers (not in the sample guild).
   useEffect(() => {
     if (!snapshot || preview || !session || session.personal) return;
-    void refreshRaidWidget(widgetData(raids ?? [], answers, lang));
+    void refreshRaidWidget(widgetData(raids ?? [], answers, lang, Date.now(), session.guildDiscordId));
   }, [snapshot, preview, session, raids, answers, lang]);
 
   /**

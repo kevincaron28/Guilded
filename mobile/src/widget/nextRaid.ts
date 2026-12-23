@@ -3,18 +3,19 @@
 // countdown keeps moving without a sign-in or a network call from the widget itself.
 
 export type WidgetAnswer = "SIGNED_UP" | "WAITLISTED" | "MAYBE" | null;
-export interface WidgetRaid { title: string; at: string; core: string | null; answer: WidgetAnswer; late: boolean }
-export interface WidgetData { savedAt: string; lang: "en" | "fr"; raids: WidgetRaid[] }
+/** Page review 34/35 (23 Dec 2026): id (tap opens the raid) and the sign-up counts are optional, so older saved copies still read. */
+export interface WidgetRaid { title: string; at: string; core: string | null; answer: WidgetAnswer; late: boolean; id?: string; signed?: number; tanks?: number; healers?: number }
+export interface WidgetData { savedAt: string; lang: "en" | "fr"; raids: WidgetRaid[]; guild?: string }
 
 /** A raid still shows for 3 hours after its start (raid night is on). */
 export const SHOW_AFTER_START_MS = 3 * 3_600_000;
 const KEEP = 4;
 
-interface RaidIn { id: string; title: string; at: string; core: string | null }
+interface RaidIn { id: string; title: string; at: string; core: string | null; signups?: readonly { role: string; status: string }[] }
 interface AnswerIn { status: string | null; late?: boolean }
 
 /** The copy to save: the next raids I did not decline, soonest first. */
-export function widgetData(raids: RaidIn[], answers: Record<string, AnswerIn | undefined>, lang: "en" | "fr", now = Date.now()): WidgetData {
+export function widgetData(raids: RaidIn[], answers: Record<string, AnswerIn | undefined>, lang: "en" | "fr", now = Date.now(), guild?: string): WidgetData {
   const list = raids
     .filter((raid) => {
       const start = Date.parse(raid.at);
@@ -25,9 +26,11 @@ export function widgetData(raids: RaidIn[], answers: Record<string, AnswerIn | u
     .map((raid): WidgetRaid => {
       const status = answers[raid.id]?.status;
       const answer: WidgetAnswer = status === "SIGNED_UP" || status === "WAITLISTED" || status === "MAYBE" ? status : null;
-      return { title: raid.title, at: raid.at, core: raid.core, answer, late: answer !== null && answers[raid.id]?.late === true };
+      const signed = raid.signups?.filter((row) => row.status === "S");
+      return { title: raid.title, at: raid.at, core: raid.core, answer, late: answer !== null && answers[raid.id]?.late === true, id: raid.id,
+        ...(signed ? { signed: signed.length, tanks: signed.filter((row) => row.role === "T").length, healers: signed.filter((row) => row.role === "H").length } : {}) };
     });
-  return { savedAt: new Date(now).toISOString(), lang, raids: list };
+  return { savedAt: new Date(now).toISOString(), lang, raids: list, ...(guild ? { guild } : {}) };
 }
 
 export function parseWidgetData(text: string | null): WidgetData | null {
@@ -37,8 +40,11 @@ export function parseWidgetData(text: string | null): WidgetData | null {
     if (!value || !Array.isArray(value.raids)) return null;
     const raids = value.raids.filter((raid): raid is WidgetRaid => !!raid && typeof raid.title === "string" && typeof raid.at === "string")
       .map((raid) => ({ title: raid.title, at: raid.at, core: typeof raid.core === "string" ? raid.core : null,
-        answer: raid.answer === "SIGNED_UP" || raid.answer === "WAITLISTED" || raid.answer === "MAYBE" ? raid.answer : null, late: raid.late === true }));
-    return { savedAt: typeof value.savedAt === "string" ? value.savedAt : "", lang: value.lang === "fr" ? "fr" : "en", raids };
+        answer: raid.answer === "SIGNED_UP" || raid.answer === "WAITLISTED" || raid.answer === "MAYBE" ? raid.answer : null, late: raid.late === true,
+        ...(typeof raid.id === "string" && raid.id.length <= 200 ? { id: raid.id } : {}),
+        ...(typeof raid.signed === "number" ? { signed: raid.signed, tanks: Number(raid.tanks) || 0, healers: Number(raid.healers) || 0 } : {}) }));
+    const guild = typeof value.guild === "string" && /^\d{5,30}$/.test(value.guild) ? value.guild : undefined;
+    return { savedAt: typeof value.savedAt === "string" ? value.savedAt : "", lang: value.lang === "fr" ? "fr" : "en", raids, ...(guild ? { guild } : {}) };
   } catch {
     return null;
   }
@@ -88,18 +94,68 @@ function dayText(start: number, now: number, lang: "en" | "fr"): string {
   return `${names[date.getDay()]} ${time}`;
 }
 
-export interface WidgetView { heading: string; title: string; when: string; status: string; answered: boolean; next: string | null }
+export interface WidgetRow { title: string; when: string; status: string; answered: boolean }
+export interface WidgetView {
+  heading: string; title: string; when: string; status: string; answered: boolean; next: string | null;
+  /** Page review 35: where a tap goes (the raid's sign-up in the app), who's coming, a note when the copy is old, and the rows of the big widget. */
+  link: string; who: string | null; old: string | null; rows: WidgetRow[];
+}
+
+/** The copy is old after 6 hours without a refresh (the app saves a new one each time it opens the guild). */
+export const OLD_AFTER_MS = 6 * 3_600_000;
+
+/** "8:30 PM" in English, "20 h 30" in French; the phone's local time. */
+export function clockText(start: number, lang: "en" | "fr"): string {
+  const date = new Date(start);
+  const m = String(date.getMinutes()).padStart(2, "0");
+  if (lang === "fr") return `${date.getHours()} h ${m}`;
+  const h = date.getHours() % 12 || 12;
+  return `${h}:${m} ${date.getHours() < 12 ? "AM" : "PM"}`;
+}
+
+/** The countdown, with the clock time when the countdown is relative ("in 3 h 10 · 8:00 PM"). */
+function whenText(at: string, now: number, lang: "en" | "fr"): string {
+  const text = countdownText(at, now, lang);
+  const start = Date.parse(at);
+  return start > now && start - now < 12 * 3_600_000 ? `${text} · ${clockText(start, lang)}` : text;
+}
+
+function raidLink(raid: WidgetRaid | undefined, guild: string | undefined): string {
+  const params = [raid?.id ? `raidId=${encodeURIComponent(raid.id)}` : "", guild ? `guild=${guild}` : ""].filter(Boolean).join("&");
+  return `guilded://raids${params ? `?${params}` : ""}`;
+}
+
+function whoText(raid: WidgetRaid, lang: "en" | "fr"): string | null {
+  if (typeof raid.signed !== "number" || raid.signed === 0) return null;
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const tanks = raid.tanks ?? 0;
+  const healers = raid.healers ?? 0;
+  return lang === "fr" ? `${n(raid.signed, "inscrit", "inscrits")} · ${n(tanks, "tank", "tanks")} · ${n(healers, "soigneur", "soigneurs")}`
+    : `${raid.signed} signed up · ${n(tanks, "tank", "tanks")} · ${n(healers, "healer", "healers")}`;
+}
+
+function oldText(savedAt: string, now: number, lang: "en" | "fr"): string | null {
+  const saved = Date.parse(savedAt);
+  if (!Number.isFinite(saved) || now - saved < OLD_AFTER_MS) return null;
+  const hours = Math.floor((now - saved) / 3_600_000);
+  const ago = hours < 48 ? `${hours} h` : lang === "fr" ? `${Math.floor(hours / 24)} jours` : `${Math.floor(hours / 24)} days`;
+  return lang === "fr" ? `Mis à jour il y a ${ago} · ouvre Guilded` : `Updated ${ago} ago · open Guilded`;
+}
 
 /** What the widget shows now (also recomputed at each 30-minute redraw, from the saved copy). */
 export function widgetView(data: WidgetData | null, now = Date.now()): WidgetView {
   const lang = data?.lang ?? "en";
   const heading = widgetWord("title", lang);
-  if (!data) return { heading, title: "Guilded", when: "", status: widgetWord("signIn", lang), answered: false, next: null };
+  const empty = { link: "guilded://raids", who: null, old: null, rows: [] };
+  if (!data) return { heading, title: "Guilded", when: "", status: widgetWord("signIn", lang), answered: false, next: null, ...empty };
   const live = data.raids.filter((raid) => Date.parse(raid.at) + SHOW_AFTER_START_MS > now);
   const [first, second] = live;
-  if (!first) return { heading, title: widgetWord("none", lang), when: "", status: "", answered: false, next: null };
-  const status = first.answer ? `${widgetWord(first.answer, lang)}${first.late ? ` · ${widgetWord("late", lang)}` : ""}` : widgetWord("open", lang);
-  const title = first.core ? `${first.title} · ${first.core}` : first.title;
+  const old = oldText(data.savedAt, now, lang);
+  if (!first) return { heading, title: widgetWord("none", lang), when: "", status: "", answered: false, next: null, ...empty, old };
+  const statusOf = (raid: WidgetRaid) => raid.answer ? `${widgetWord(raid.answer, lang)}${raid.late ? ` · ${widgetWord("late", lang)}` : ""}` : widgetWord("open", lang);
+  const titleOf = (raid: WidgetRaid) => raid.core ? `${raid.title} · ${raid.core}` : raid.title;
   const next = second ? `${widgetWord("then", lang)}: ${second.title}, ${countdownText(second.at, now, lang)}` : null;
-  return { heading, title, when: countdownText(first.at, now, lang), status, answered: first.answer !== null, next };
+  const rows = live.slice(0, 3).map((raid) => ({ title: titleOf(raid), when: whenText(raid.at, now, lang), status: statusOf(raid), answered: raid.answer !== null }));
+  return { heading, title: titleOf(first), when: whenText(first.at, now, lang), status: statusOf(first), answered: first.answer !== null, next,
+    link: raidLink(first, data.guild), who: whoText(first, lang), old, rows };
 }

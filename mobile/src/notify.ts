@@ -138,3 +138,17 @@ export async function pushToken(quiet = false): Promise<string> {
   try { return (await Notifications.getExpoPushTokenAsync({ projectId })).data; }
   catch { throw new PushSetupError("pushNotInBuild"); }
 }
+
+/** Page review 29: one local notification now, so a member can check that the phone shows Guilded's. False when not allowed. */
+export async function sendTestNotification(title: string, body: string): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    const Notifications = await import("expo-notifications");
+    let granted = (await Notifications.getPermissionsAsync()).granted;
+    if (!granted) granted = (await Notifications.requestPermissionsAsync()).granted;
+    if (!granted) return false;
+    await ensureChannels(Notifications);
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { type: "test" } }, trigger: Platform.OS === "android" ? { channelId: "raids" } : null });
+    return true;
+  } catch { return false; }
+}

@@ -95,7 +95,30 @@ const C = {
   storyTitle: { en: "The story so far", fr: "L'histoire jusqu'ici" },
   continue: { en: "Continue: {stage}", fr: "Continuer : {stage}" },
   allClear: { en: "Every stage cleared. Go for three stars, or Heroic.", fr: "Toutes les étapes terminées. Vise les trois étoiles, ou l'héroïque." },
-  maxLevel: { en: "Max level", fr: "Niveau max" }
+  maxLevel: { en: "Max level", fr: "Niveau max" },
+  // Trash Pull 1.4: keyed dungeons (keys.ts)
+  keysTitle: { en: "Keyed dungeons", fr: "Donjons à clé" },
+  keysSub: { en: "Heroic dungeons with a key: win to raise it, lose and it drops. The week's twist changes every Monday.", fr: "Des donjons héroïques avec une clé : gagne pour la monter, perds et elle baisse. La variante de la semaine change chaque lundi." },
+  keysLocked: { en: "Keyed dungeons open at level 60, together with Heroic.", fr: "Les donjons à clé s'ouvrent au niveau 60, en même temps que l'héroïque." },
+  keyHeld: { en: "Your key: +{n}", fr: "Ta clé : +{n}" },
+  keyLevel: { en: "Key +{n}", fr: "Clé +{n}" },
+  keyWeek: { en: "This week: {twist}", fr: "Cette semaine : {twist}" },
+  keySecond: { en: "From +{n}, also: {twist}", fr: "Dès +{n}, aussi : {twist}" },
+  keyWeekBest: { en: "Week best +{n}", fr: "Record de la semaine +{n}" },
+  keyRecord: { en: "{wins} won of {runs}", fr: "{wins} gagnées sur {runs}" },
+  keyBest: { en: "Best +{n}", fr: "Record +{n}" },
+  keyNoBest: { en: "No key won yet", fr: "Aucune clé gagnée" },
+  keyLocked: { en: "Clear it on Heroic first.", fr: "Termine-le d'abord en héroïque." },
+  keyHarder: { en: "Monsters: +{hp}% Health, +{dmg}% damage. Boss: +{boss}% Health.", fr: "Monstres : +{hp} % de Santé, +{dmg} % de dégâts. Boss : +{boss} % de Santé." },
+  keyRules: { en: "Beat the boss within {time}: key +1, or +2 with a quarter of the time left. Lose or run out of time: key -1 (never below +2).", fr: "Vaincs le boss en {time} : clé +1, ou +2 s'il reste le quart du temps. Défaite ou temps écoulé : clé -1 (jamais sous +2)." },
+  keyLoot: { en: "Better loot odds and +{gold}% gold. A new best here pays {embers} embers.", fr: "Meilleures chances de butin et +{gold} % d'or. Un nouveau record ici rapporte {embers} braises." },
+  keyStart: { en: "Start key +{n}", fr: "Lancer la clé +{n}" },
+  keyUp: { en: "Key +{a} → +{b}", fr: "Clé +{a} → +{b}" },
+  keyFast: { en: "Fast clear: two levels up", fr: "Victoire rapide : deux niveaux de plus" },
+  keyDown: { en: "Key +{a} → +{b}", fr: "Clé +{a} → +{b}" },
+  keyKept: { en: "Your key stays at +{n}", fr: "Ta clé reste à +{n}" },
+  keyNewBest: { en: "New best in this dungeon: +{n} · +{embers} embers", fr: "Nouveau record dans ce donjon : +{n} · +{embers} braises" },
+  keyNewWeek: { en: "New best this week", fr: "Nouveau record de la semaine" }
 } as const;
 
 export type CampaignWord = keyof typeof C;

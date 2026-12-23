@@ -9,7 +9,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { reviewMoment } from "../review";
-import { BOSSES, HEROES, type HeroId, type RunState } from "../play/engine";
+import { BOSSES, HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
@@ -38,10 +38,14 @@ import { c } from "./words";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
 import { stageTwist, twistDef, type TwistId } from "./twists";
+import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, keyTwists, newKeys, settleKey, weekBestOf, weeklyTwists, type KeyOutcome } from "./keys";
+import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
-export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
+export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
+  /** Trash Pull 1.4: a keyed run's key change and bests (keys.ts). */
+  key?: KeyOutcome }
 
 export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () => void;
   /** From the hub's Play button: "first" = a new player's warrior on the first stage's briefing; "continue" = the last hero's next stage briefing. */
@@ -53,9 +57,10 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const [zoneId, setZoneId] = useState<string>(ZONES[0]!.id);
   const [heroic, setHeroic] = useState(false);
   const [stageCard, setStageCard] = useState<string | null>(null);
+  const [keyCard, setKeyCard] = useState<string | null>(null);
   // the run's seed is drawn when the briefing opens, so the briefing can name the stage's twist (twists.ts) before the fight
   const cardSeed = useMemo(() => (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, [stageCard]);
-  const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string } | null>(null);
+  const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string; keyLevel?: number } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [tutorial, setTutorial] = useState(false);
@@ -83,8 +88,9 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
 
   const accountChanged = () => { if (account) { void writeAccount(account); bump((n) => n + 1); } };
 
-  useBack(page !== "heroes" && page !== "map" || stageCard !== null, () => {
-    if (stageCard) setStageCard(null);
+  useBack(page !== "heroes" && page !== "map" || stageCard !== null || keyCard !== null, () => {
+    if (keyCard) setKeyCard(null);
+    else if (stageCard) setStageCard(null);
     else if (page === "zone" || page === "character" || page === "hall") setPage("map");
   });
 
@@ -92,20 +98,24 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const hero = save.hero;
   const h = save.heroes[hero];
 
-  const startStage = (stageId: string, hard: boolean, chosenSeed?: number) => {
+  const startStage = (stageId: string, hard: boolean, chosenSeed?: number, keyed = false) => {
     const found = stageById(stageId);
     if (!found) return;
     const hs = heroSave(save, hero);
     const seed = chosenSeed ?? ((Math.floor(Math.random() * 0xffffffff) >>> 0) || 1);
-    const run = stageRun(hero, hs, stageId, seed, hard, account);
+    // a keyed run (1.4): always Heroic, at the key held now, under this week's twists
+    const keyLevel = keyed ? (save.keys ?? newKeys()).level : undefined;
+    const run = stageRun(hero, hs, stageId, seed, hard || keyed, account, keyLevel ? { level: keyLevel, twists: keyTwists(weekKey(new Date()), keyLevel) } : undefined);
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
     setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);
+    setKeyCard(null);
     setFinished(null);
     void countPlay("camp_start");
-    setGame({ key: Date.now(), stageId, heroic: hard, title: found.stage.name[lang], init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
+    setGame({ key: Date.now(), stageId, heroic: hard || keyed, ...(keyLevel ? { keyLevel } : {}), title: keyLevel ? `${found.stage.name[lang]} · ${c(lang, "keyLevel", { n: keyLevel })}` : found.stage.name[lang],
+      init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
   };
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
@@ -115,7 +125,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     const result = gaveUp ? { won: false, stars: 0, timeLeft: 0 } : judge(run, found.stage);
     // 1.1 anonymous play counts; the first stage of the first zone tells us how many new players win their first fight
     void countPlay(result.won ? "camp_win" : "camp_loss", ...(result.won && found.zone === ZONES[0] && found.index === 0 ? ["camp_first_win" as const] : []));
-    const r = reward(save, hero, game.stageId, run, result, game.heroic);
+    const r = reward(save, hero, game.stageId, run, result, game.heroic, game.keyLevel ?? 0);
     // the account: renown and embers for every run; the Hall's and Heat's share of experience and gold
     const heat = heatOf(account.heat);
     const gain = grantRun(account, run, found.stage, result.won, heat);
@@ -123,8 +133,15 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
     if (extraXp) { r.levels += gainXp(heroSave(save, hero), extraXp); r.xp += extraXp; }
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    // a keyed run moves the key and the bests; a new best in the dungeon pays embers to the account
+    let keyOut: KeyOutcome | undefined;
+    if (game.keyLevel) {
+      const settled = settleKey(save.keys ?? newKeys(), game.stageId, game.keyLevel, result.won, result.timeLeft, found.stage.length * STEPS_PER_SECOND, weekKey(new Date()));
+      save.keys = settled.keys; keyOut = settled.outcome;
+      if (keyOut.embers) account.embers += keyOut.embers;
+    }
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain });
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
@@ -144,17 +161,20 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     body = <ZonePage lang={lang} save={save} hero={hero} zone={zone} heroic={heroic} onBack={() => setPage("map")} onStage={setStageCard} />;
   } else {
     body = <RoadPage lang={lang} save={save} account={account} onHall={() => setPage("hall")} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
-      onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} />;
+      onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} onKey={setKeyCard} />;
   }
 
   return <View style={{ flex: 1 }}>
     {body}
+    {keyCard ? <KeyCard lang={lang} save={save} stageId={keyCard} onClose={() => setKeyCard(null)} onStart={() => startStage(keyCard, true, undefined, true)} /> : null}
     {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} twist={stageById(stageCard) ? stageTwist(stageById(stageCard)!.stage, cardSeed) : undefined} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic, cardSeed)} /> : null}
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
       {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} onBonusGold={(copper) => { save.gold += copper; changed(); }}
-        onRetry={() => { const id = finished.stageId, hard = finished.heroic; closeGame(); setTimeout(() => startStage(id, hard), 60); }}
+        extra={finished.key ? <KeyResult lang={lang} outcome={finished.key} /> : undefined}
+        retryLabel={finished.key ? c(lang, "keyStart", { n: finished.key.after }) : undefined}
+        onRetry={() => { const id = finished.stageId, hard = finished.heroic, keyed = !!finished.key; closeGame(); setTimeout(() => startStage(id, hard, undefined, keyed), 60); }}
         onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
         onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
@@ -231,8 +251,9 @@ function HeroBar({ lang, save, hero, onCharacter, onHeroes }: { lang: Lang; save
   </View>;
 }
 
-function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage }: {
+function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage, onKey }: {
   lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
+  onKey: (stageId: string) => void;
 }) {
   const h = heroSave(save, hero);
   const next = nextStage(h, heroic);
@@ -251,6 +272,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
     {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
+    {heroic && canHeroic ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : null}
     {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
       <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
         <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>
@@ -373,6 +395,90 @@ function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart 
   </Modal>;
 }
 
+// ---- keyed dungeons (Trash Pull 1.4, keys.ts) ----
+
+/** The ladder on the Heroic road: the key held, the week's twists, and each dungeon's best key (tap one to run the key there). */
+function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave; hero: HeroId; onKey: (stageId: string) => void }) {
+  const h = heroSave(save, hero);
+  const keys = save.keys ?? newKeys();
+  const week = weekKey(new Date());
+  const tw = weeklyTwists(week);
+  const first = twistDef(tw.first)!, second = twistDef(tw.second)!;
+  const weekBest = weekBestOf(keys, week);
+  return <View style={styles.keyBox}>
+    <View style={styles.rewardRow}>
+      <Text style={styles.keyTitle}>{c(lang, "keysTitle").toUpperCase()}</Text>
+      <Text style={styles.keyHeld}>{c(lang, "keyHeld", { n: keys.level })}</Text>
+    </View>
+    <Text style={styles.small}>{c(lang, "keysSub")}</Text>
+    <Text style={[styles.keyTwist, { color: first.color }]}>{c(lang, "keyWeek", { twist: first.name[lang] })}</Text>
+    <Text style={[styles.small, { color: second.color }]}>{c(lang, "keySecond", { n: SECOND_TWIST_AT, twist: second.name[lang] })}</Text>
+    <Text style={styles.small}>{weekBest ? c(lang, "keyWeekBest", { n: weekBest }) : ""}{weekBest && keys.runs ? " · " : ""}{keys.runs ? c(lang, "keyRecord", { wins: keys.wins, runs: keys.runs }) : ""}</Text>
+    {keyDungeons().map((stage) => {
+      const zone = stageById(stage.id)!.zone;
+      const ready = (h.heroic[stage.id] ?? 0) > 0;
+      const best = keys.best[stage.id];
+      return <Pressable key={stage.id} onPress={() => ready && onKey(stage.id)} disabled={!ready} accessibilityRole="button" accessibilityState={{ disabled: !ready }}
+        style={({ pressed }) => [styles.keyRow, { borderColor: ready ? zone.color : "#3a3446" }, !ready && { opacity: 0.45 }, pressed && styles.pressed]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.stageName} numberOfLines={1}>{stage.name[lang]}</Text>
+          <Text style={styles.small} numberOfLines={1}>{zone.name[lang]} · {ready ? (best ? c(lang, "keyBest", { n: best }) : c(lang, "keyNoBest")) : c(lang, "keyLocked")}</Text>
+        </View>
+        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Text style={styles.lock}>🔒</Text>}
+      </Pressable>;
+    })}
+  </View>;
+}
+
+/** The briefing of a keyed run: the key, how much tougher, the twists, the rules and the rewards. */
+function KeyCard({ lang, save, stageId, onClose, onStart }: { lang: Lang; save: CampaignSave; stageId: string; onClose: () => void; onStart: () => void }) {
+  const { zone, stage } = stageById(stageId)!;
+  const keys = save.keys ?? newKeys();
+  const level = keys.level;
+  const twists = keyTwists(weekKey(new Date()), level).map((id) => twistDef(id)!);
+  const k = keyScale(level);
+  const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
+  const best = keys.best[stageId] ?? 0;
+  return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <View style={styles.scrim}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <Animated.View entering={FadeIn.duration(200)} style={[styles.card, { borderColor: zone.color }]}>
+        <ScrollView onStartShouldSetResponder={() => true} style={{ maxHeight: 620 }}>
+          <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, "heroic")} · {c(lang, "keysTitle")}</Text>
+          <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
+          <Text style={styles.keyBig}>{c(lang, "keyLevel", { n: level })}</Text>
+          {portrait ? <Image source={portrait} style={[styles.cardBoss, { width: 96, height: 96 }]} /> : null}
+          <View style={styles.goal}><Text style={styles.goalText}>{c(lang, "keyHarder", { hp: k.foeHp, dmg: k.foeDmg, boss: k.bossHp })}</Text></View>
+          {twists.map((tw) => <View key={tw.id} style={[styles.twist, { borderColor: tw.color }]}>
+            <Text style={[styles.twistLabel, { color: tw.color }]}>{c(lang, "twist")} · {tw.name[lang]}</Text>
+            <Text style={styles.twistText}>{tw.text[lang]}</Text>
+          </View>)}
+          <Text style={[styles.rules, { marginTop: 10 }]}>{c(lang, "keyRules", { time: clock(stage.length) })}</Text>
+          <Text style={[styles.small, { marginTop: 6 }]}>{c(lang, "keyLoot", { gold: Math.round((keyGoldMult(level) - 1) * 100), embers: keyBestEmbers(level) })}</Text>
+          {best ? <Text style={[styles.small, { marginTop: 4 }]}>{c(lang, "keyBest", { n: best })}</Text> : null}
+          <Pressable onPress={onStart} style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]} accessibilityRole="button">
+            <Text style={styles.startText}>{c(lang, "keyStart", { n: level })}</Text>
+          </Pressable>
+        </ScrollView>
+      </Animated.View>
+    </View>
+  </Modal>;
+}
+
+/** A keyed run's result: the key up or down, a fast clear, new bests and their embers. */
+function KeyResult({ lang, outcome: o }: { lang: Lang; outcome: KeyOutcome }) {
+  const up = o.after > o.played, down = o.after < o.played;
+  return <Animated.View entering={FadeInUp.delay(1300)} style={[styles.rewardBox, { borderColor: up ? colors.gold : "#3a2c4c" }]}>
+    <Text style={styles.rewardLabel}>{c(lang, "keysTitle").toUpperCase()}</Text>
+    <Animated.Text entering={ZoomIn.delay(1450).springify().damping(9)} style={[styles.keyBig, { color: up ? "#ffd36a" : down ? "#e0624f" : "#e0d4ee" }]}>
+      {up ? c(lang, "keyUp", { a: o.played, b: o.after }) : down ? c(lang, "keyDown", { a: o.played, b: o.after }) : c(lang, "keyKept", { n: o.after })}
+    </Animated.Text>
+    {o.fast ? <Text style={styles.firstClear}>{c(lang, "keyFast")}</Text> : null}
+    {o.newBest ? <Text style={styles.renownGain}>{c(lang, "keyNewBest", { n: o.played, embers: o.embers })}</Text> : null}
+    {o.newWeekBest ? <Text style={styles.small}>{c(lang, "keyNewWeek")}</Text> : null}
+  </Animated.View>;
+}
+
 // ---- the result ----
 
 /** A number that counts up from 0 once its row appears (eased, about 0.8 s). */
@@ -393,20 +499,22 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
   return <Text style={style}>{prefix}{shown.toLocaleString()}</Text>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, retryLabel }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
   /** Solo campaign only: the optional "Double the gold" bonus (ads/RewardOffers.tsx) adds this much gold. Never in co-op. */
   onBonusGold?: (copper: number) => void;
-  /** Co-op: shown above the buttons (the party members to add as friends). */
+  /** Co-op: shown above the buttons (the party members to add as friends); a keyed run: the key's change. */
   extra?: ReactNode;
+  /** A keyed run: the retry button runs the key held now (no Next: the ladder picks the dungeon). */
+  retryLabel?: string;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
   const h = heroSave(save, hero);
   const nextId = useMemo(() => {
-    if (doneOnly) return null;
+    if (doneOnly || finished.key) return null;
     const stages = ZONES.flatMap((z) => z.stages);
     const i = stages.findIndex((s) => s.id === finished.stageId);
     const n = stages[i + 1];
@@ -466,7 +574,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
       </View> : <View style={{ gap: 10, marginTop: 18 }}>
         {result.won && nextId ? <Pressable onPress={() => onNext(nextId)} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{c(lang, "next")}</Text></Pressable> : null}
-        <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{c(lang, "retry")}</Text></Pressable>
+        <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{retryLabel ?? c(lang, "retry")}</Text></Pressable>
         <Pressable onPress={onDone} style={styles.ghostBtn} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "toMap")}</Text></Pressable>
       </View>}
     </ScrollView>
@@ -567,5 +675,12 @@ export const styles = StyleSheet.create({
   levelBadge: { alignItems: "center", backgroundColor: "#2a1f08", borderRadius: 10, borderWidth: 1, borderColor: colors.gold, padding: 10 },
   renownGain: { color: "#ffb46a", fontWeight: "900", fontSize: 14 },
   renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center" },
+  keyBox: { marginTop: 12, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: colors.gold, padding: 12, gap: 4 },
+  keyTitle: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "900" },
+  keyHeld: { color: "#ffd36a", fontSize: 18, fontWeight: "900", fontFamily: TITLE_FONT },
+  keyTwist: { fontWeight: "800", fontSize: 13, marginTop: 4 },
+  keyRow: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, backgroundColor: "#120c1a", paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 },
+  keyGo: { color: colors.gold, fontWeight: "900" },
+  keyBig: { color: "#ffd36a", fontSize: 30, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", marginTop: 4 },
   levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", fontFamily: TITLE_FONT }
 });

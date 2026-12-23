@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidEmbedFields, perRaidJson, rolesText } from "../src/services/raid-boards.js";
 import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, difficultyName, knownBossCounts, parseRaidKills, publicBoardKills, RAID_CATALOG, RAID_NAME_HINTS,
-  raidBoardBody, raidBoardJson, singleRaidBody, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
+  bossProgress, firstsByRaid, newestKills, raidBoardBody, raidBoardJson, singleRaidBody, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
 import { exportRaidKills, raidComposition } from "../companion/lua-export-content.mjs";
 
 vi.mock("../src/database.js", () => ({ prisma: {} }));
@@ -170,6 +170,39 @@ describe("one board per raid", () => {
     expect(fr).toContain("Prêtre 3");
     expect(fr).toMatch(/href="[^"]*leaderboards\/raids\/\?lang=fr"/u);
     expect(perRaidJson([])).toEqual([]);
+  });
+  it("shows newest kills, progress bars and world firsts by raid (phone page review 20)", () => {
+    const board = buildRaidBoard(kills, guilds, known);
+    expect(newestKills(board).map((kill) => [kill.guild.name, kill.encounterId])).toEqual([["Alpha", 3], ["Beta", 3], ["Gamma", 1084], ["Alpha", 2], ["Beta", 2]]);
+    expect(newestKills(board, 2)).toHaveLength(2);
+    const groups = firstsByRaid(board.firsts);
+    expect(groups.map((group) => [group.instanceId, group.firsts.length])).toEqual([[3052, 3], [249, 1]]);
+    expect(groups[0]!.firsts.map((first) => first.encounterId)).toEqual([1, 2, 3]);
+    const t = (e: string) => e;
+    expect(bossProgress(2, 3, t)).toContain('aria-valuenow="2"');
+    expect(bossProgress(2, 3, t)).toContain("width:67%");
+    expect(bossProgress(5, 3, t)).toContain("width:100%");
+    expect(bossProgress(2, 0, t)).toBe("2");
+    const main = raidBoardBody(board, { t, lang: "en" as const, now: NOW });
+    expect(main).toContain("Newest kills");
+    expect(main.indexOf("Newest kills")).toBeLessThan(main.indexOf("By raid"));
+    expect(main).toContain('role="progressbar"');
+    expect(main).toContain("3 firsts");
+    const fr = raidBoardBody(board, { t: (_e: string, f: string) => f, lang: "fr" as const, now: NOW });
+    expect(fr).toContain("Dernières victoires");
+    expect(fr).toContain("3 premières");
+  });
+  it("finds a guild on the raids board, keeping its place (website pick WP3)", () => {
+    const board = buildRaidBoard(kills, guilds, known);
+    const t = (e: string) => e;
+    const all = raidBoardBody(board, { t, lang: "en" as const, now: NOW });
+    expect(all).toContain('name="q"');
+    expect(all).not.toContain("Clear search");
+    const found = raidBoardBody(board, { t, lang: "en" as const, now: NOW }, "alp");
+    expect(found).toContain("1 match for “alp”");
+    expect(found.slice(0, found.indexOf("World firsts"))).not.toContain(">Beta</a>");
+    expect(found).not.toContain("Newest kills");
+    expect(found).toMatch(/<tr><td>2<\/td><td><a href="[^"]*">Alpha<\/a>/u);
   });
   it("fits Discord's field limits and shows the caller's guild with its bosses", () => {
     const boards = buildPerRaidBoards(kills, guilds, known);

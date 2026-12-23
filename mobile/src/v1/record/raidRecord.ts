@@ -41,3 +41,14 @@ export function parseRaidRecord(data: unknown): RaidRecord | null {
 
 /** 0.75 -> "75%"; null -> "-". */
 export function percentText(rate: number | null): string { return rate === null ? "-" : `${Math.round(rate * 100)}%`; }
+
+/** My place in each raid team's loot order (page review 3, 22 Dec 2026): "#4 of 22 in Core A", from the guild's EP/GP boards. */
+export function myLootRanks(cores: readonly { name: string; rows: readonly { rank: number; me: boolean }[] }[]): { core: string; rank: number; of: number }[] {
+  return cores.flatMap((core) => {
+    const mine = core.rows.find((row) => row.me);
+    return mine ? [{ core: core.name, rank: mine.rank, of: Math.max(core.rows.length, ...core.rows.map((row) => row.rank)) }] : [];
+  });
+}
+
+/** Recent raids shown before "Show all". */
+export const RECENT_SHOWN = 8;

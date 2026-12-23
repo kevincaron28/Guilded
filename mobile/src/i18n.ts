@@ -40,6 +40,17 @@ const copy = {
   addServer: { en: "Add a server", fr: "Ajouter un serveur" },
   switchServer: { en: "Switch to {name}", fr: "Passer à {name}" },
   backToServer: { en: "Back to {name}", fr: "Retour à {name}" },
+  serversOnPhone: { en: "Servers on this phone", fr: "Serveurs sur ce téléphone" },
+  serverHere: { en: "{name} (open now)", fr: "{name} (ouvert)" },
+  signOutServer: { en: "Sign out of this server", fr: "Me déconnecter de ce serveur" },
+  signOutServerOf: { en: "Sign out of {name}", fr: "Me déconnecter de {name}" },
+  signOutServerTitle: { en: "Sign out of {name}?", fr: "Te déconnecter de {name} ?" },
+  signOutServerBody: { en: "This phone forgets that server. You can sign in to it again later.", fr: "Ce téléphone oublie ce serveur. Tu pourras t'y reconnecter plus tard." },
+  signOutServerYes: { en: "Sign out", fr: "Me déconnecter" },
+  keepServer: { en: "Keep it", fr: "Le garder" },
+  refreshGuild: { en: "Refresh the guild", fr: "Actualiser la guilde" },
+  pullToRefresh: { en: "Pull down to refresh", fr: "Tire vers le bas pour actualiser" },
+  signInYourGuild: { en: "Sign in to your guild", fr: "Me connecter à ma guilde" },
   personalTitle: { en: "Public leaderboards only", fr: "Classements publics seulement" },
   personalBody: { en: "This sign-in is for the public dungeon leaderboards, not a guild. Sign in again and choose your Discord server to see characters, reserves and raids.", fr: "Cette connexion sert aux classements publics de donjons, pas à une guilde. Reconnecte-toi et choisis ton serveur Discord pour voir les personnages, les réserves et les raids." },
   noCharacters: { en: "No linked character yet. Send the Guilded bot your character's full name in a Discord message, or sign the Windows companion in so an upload can attach your characters.", fr: "Aucun personnage lié. Envoie au bot Guilded le nom complet du personnage en message privé Discord, ou connecte le compagnon Windows pour qu'un envoi attache tes personnages." },
@@ -67,6 +78,12 @@ const copy = {
   yourReserves: { en: "Your reserves", fr: "Tes réserves" },
   nobodyReserved: { en: "Nobody has reserved yet.", fr: "Personne n'a réservé." },
   perPlayer: { en: "{count} per player", fr: "{count} par joueur" },
+  // Page review 9 (22 Dec 2026): Loot.
+  reservedBy: { en: "{count} reserved", fr: "{count} réservé(s)" },
+  myReserves: { en: "MY RESERVES · {used} OF {limit} USED", fr: "MES RÉSERVES · {used} SUR {limit}" },
+  myReservesNoLimit: { en: "MY RESERVES · {used}", fr: "MES RÉSERVES · {used}" },
+  noMyReserves: { en: "You have no reserve on this list yet.", fr: "Tu n'as pas encore de réserve sur cette liste." },
+  fromWishlist: { en: "wishlist", fr: "souhaits" },
   whereToReserve: { en: "Where to reserve", fr: "Où réserver" },
   coresUsing: { en: "Cores using soft reserves", fr: "Cores en soft reserves" },
   noSoftReserveCores: { en: "No raid core uses soft reserves right now.", fr: "Aucun core de raid n'utilise les soft reserves pour le moment." },
@@ -208,12 +225,16 @@ const copy = {
   pushGroupAccepted: { en: "A group spot opens up for me (waiting list)", fr: "Une place de groupe se libère pour moi (liste d'attente)" },
   pushGroupFull: { en: "A group I posted is full", fr: "Un groupe que j'ai publié est complet" },
   pushGroupMatches: { en: "A new group fits my saved filter (Groups > Filters)", fr: "Un nouveau groupe correspond à mon filtre (Groupes > Filtres)" },
+  pushWishlistDrop: { en: "An item on my wishlist drops for a guildmate", fr: "Un objet de ma liste de souhaits tombe pour un coéquipier" },
+  pushBank: { en: "An officer handles my bank request", fr: "Un officier traite ma demande à la banque" },
+  pushPoll: { en: "A new guild poll is posted", fr: "Un nouveau sondage de guilde est publié" },
+  pushApplication: { en: "Someone applies to the guild (officers)", fr: "Quelqu'un postule à la guilde (officiers)" },
+  pushCraft: { en: "Someone takes or finishes my crafting request", fr: "Quelqu'un prend ou termine ma demande d'artisanat" },
   pushKindsNote: { en: "Push must be on for these.", fr: "Le push doit être activé pour ceux-ci." },
   nudgeLocal: { en: "Starts in 24 hours. You haven't answered yet.", fr: "Commence dans 24 heures. Tu n'as pas encore répondu." },
   raidFromAlert: { en: "FROM YOUR NOTIFICATION", fr: "DEPUIS TA NOTIFICATION" },
   raidGone: { en: "This raid is no longer listed. It may have been cancelled or already started.", fr: "Ce raid n'est plus affiché. Il a peut-être été annulé ou il a déjà commencé." },
   tools: { en: "Tools", fr: "Outils" },
-  toolsIntro: { en: "Everything your guild uses between raids, one tap away.", fr: "Tout ce que ta guilde utilise entre les raids, à un toucher." },
   backToTools: { en: "All tools", fr: "Tous les outils" },
   toolsRaidNight: { en: "RAID NIGHT", fr: "SOIR DE RAID" },
   toolsGuild: { en: "GUILD LIFE", fr: "VIE DE GUILDE" },
@@ -230,6 +251,18 @@ const copy = {
   toolDescAway: { en: "Tell officers when you can't raid", fr: "Dis aux officiers quand tu ne peux pas raider" },
   toolDescRaidRecord: { en: "Attendance, loot and points", fr: "Présence, butin et points" },
   toolDescApplications: { en: "Review players who applied", fr: "Examine les candidatures" },
+  // Page review 7 (22 Dec 2026): Tools grid.
+  toolDescRaidPages: { en: "Raid prep, I'm away and My record", fr: "Préparer le raid, Je serai absent et Mon bilan" },
+  toolDescWriteNews: { en: "Post an announcement to the guild", fr: "Publie une annonce pour la guilde" },
+  toolDescNewPoll: { en: "Ask the guild to vote", fr: "Demande à la guilde de voter" },
+  raidPages: { en: "Raid pages", fr: "Pages de raid" },
+  writeNews: { en: "Write news", fr: "Écrire une annonce" },
+  newPollTool: { en: "New poll", fr: "Nouveau sondage" },
+  toolsRecent: { en: "RECENT", fr: "RÉCENTS" },
+  toolsBarTab: { en: "Top bar tab: {name} (change)", fr: "Onglet de la barre : {name} (changer)" },
+  toolCountPolls: { en: "{n} to vote", fr: "{n} à voter" },
+  toolCountNews: { en: "{n} new", fr: "{n} nouveau(x)" },
+  toolCountApplications: { en: "{n} waiting", fr: "{n} en attente" },
   postStart: { en: "Start", fr: "Début" },
   postSigned: { en: "Signed up", fr: "Inscrits" },
   postStatus: { en: "Sign-ups", fr: "Statut" },
@@ -282,6 +315,18 @@ const copy = {
   officerFromCores: { en: "From the members of your raid cores.", fr: "Selon les membres de vos groupes de raid." },
   officerFromRecent: { en: "From members who answered a raid in the last 60 days.", fr: "Selon les membres qui ont répondu à un raid dans les 60 derniers jours." },
   officerRemind: { en: "Send a reminder ({count})", fr: "Envoyer un rappel ({count})" },
+  officerUnansweredCount: { en: "{count} haven't answered", fr: "{count} n'ont pas répondu" },
+  officerRemindShort: { en: "Remind", fr: "Rappeler" },
+  answerPillIn: { en: "You're in · {role}", fr: "Tu y vas · {role}" },
+  answerPillWait: { en: "Waitlist · {role}", fr: "Liste d'attente · {role}" },
+  answerPillMaybe: { en: "Maybe", fr: "Peut-être" },
+  answerPillOut: { en: "Can't come", fr: "Absent" },
+  answerPillNone: { en: "Not answered", fr: "Pas répondu" },
+  roleFromMain: { en: "{role}: from your main, {name}", fr: "{role} : selon ton personnage principal, {name}" },
+  roleFromAnswers: { en: "{role}: the role you usually answer with", fr: "{role} : le rôle que tu choisis d'habitude" },
+  roleRoomLeft: { en: "{count} {role} spots left", fr: "{count} places {role} libres" },
+  roleRoomOne: { en: "1 {role} spot left", fr: "1 place {role} libre" },
+  roleRoomFull: { en: "{role} is full: you'd be on the waitlist", fr: "{role} complet : tu serais sur la liste d'attente" },
   officerRemindNote: { en: "One push to each member above who has push on. Each member gets at most one per raid.", fr: "Un push à chaque membre ci-dessus qui a le push. Chaque membre en reçoit au plus un par raid." },
   officerRemindSent: { en: "Reminder sent to {sent}. Already reminded: {already}. Without push: {without}.", fr: "Rappel envoyé à {sent}. Déjà rappelés : {already}. Sans push : {without}." },
   officerFailed: { en: "The sign-ups could not be loaded.", fr: "Les inscriptions n'ont pas pu être chargées." },
@@ -341,7 +386,6 @@ const copy = {
   signupLateFailed: { en: "That was not saved. Try again.", fr: "Ça n'a pas été enregistré. Réessaie." },
   signupClosed: { en: "Signups are closed for this raid.", fr: "Les inscriptions sont fermées pour ce raid." },
   signupFailed: { en: "Your answer was not saved. Try again.", fr: "Ta réponse n'a pas été enregistrée. Réessaie." },
-  signupRoleChanged: { en: "Tap {choice} again to save this role.", fr: "Touche encore {choice} pour enregistrer ce rôle." },
   // Open guild raids (December 2026): no core, a loot method and a volunteer leader.
   openRaidLoot: { en: "Loot: {loot}", fr: "Butin : {loot}" },
   openRaidLeader: { en: "👑 Leader: {name}", fr: "👑 Meneur : {name}" },
@@ -367,11 +411,18 @@ export function t(lang: Lang, key: CopyKey, vars?: Record<string, string | numbe
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(vars[name] ?? ""));
 }
 
+// Page review 30: 12- or 24-hour times everywhere, or the language's own ("auto"). Set from prefs.ts at launch.
+export type ClockStyle = "auto" | "12" | "24";
+let clockStyle: ClockStyle = "auto";
+export function setClockStyle(style: ClockStyle): void { clockStyle = style; }
+/** The hour12 option for Intl date formats: nothing in "auto", so the language decides. */
+export const clockOption = (): { hour12?: boolean } => (clockStyle === "auto" ? {} : { hour12: clockStyle === "12" });
+
 export function formatWhen(iso: string, lang: Lang): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", {
-    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...clockOption()
   }).format(date);
 }
 

@@ -4,11 +4,14 @@ import { ApiError, GuildedClient } from "../../api";
 import { guildCacheKey } from "../../cache";
 import { errorText } from "../../errors";
 import { formatWhen, type Lang } from "../../i18n";
-import { clearSession, type Session } from "../../storage";
+import { clearSession, readGroupDrafts, readGroupFilters, saveGroupDrafts, saveGroupFilters, type Session } from "../../storage";
+import { addDraft, draftOf, dungeonChoices, myGroups, neededRoles, parseDrafts, parseSavedFilters, ROLE_COLOR, ROLE_MARK, type PostDraft, type SavedFilter } from "./groupsExtras";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
+import { groupShareMessage, groupShareUrl } from "../quick/share";
+import { ShareButton } from "../quick/ShareButton";
 import { useCachedResource } from "../../useCachedResource";
-import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, openRoles, parseGroups, scoreText, ROLES,
+import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, memberDetail, openRoles, parseGroups, ROLES,
   type Activity, type FinderFilter, type Filter, type GroupRow, type GroupsData, type PugRow, type Role, type Ruleset } from "./groups";
 
 // Guild tab > More > Groups (phone 1.0): the open dungeon and PvP groups of the guild (the same posts as the Discord group finder),
@@ -62,7 +65,14 @@ const words = {
   voiceOptional: { en: "voice optional", fr: "vocal facultatif" }, hardcore: { en: "Hardcore", fr: "Hardcore" }, leader: { en: "leader", fr: "chef" },
   scores: { en: "⏱ timing rating · ★ role grade", fr: "⏱ score de temps · ★ note de rôle" },
   askRating: { en: "Minimum rating (optional)", fr: "Score minimum (facultatif)" }, askGrade: { en: "Minimum role grade, 1-100 (optional)", fr: "Note de rôle minimum, 1-100 (facultatif)" },
-  askVoice: { en: "Voice is optional", fr: "Le vocal est facultatif" }
+  askVoice: { en: "Voice is optional", fr: "Le vocal est facultatif" },
+  // Page review 8 (22 Dec 2026).
+  myGroups: { en: "MY GROUPS", fr: "MES GROUPES" }, needs: { en: "Needs", fr: "Cherche" }, full: { en: "Full", fr: "Complet" },
+  again: { en: "POST AGAIN", fr: "REPUBLIER" }, pickDungeon: { en: "Pick a dungeon", fr: "Choisis un donjon" },
+  watching: { en: "Notifying you: {what}", fr: "Notifications pour : {what}" }, anyGroup: { en: "any new group", fr: "tout nouveau groupe" },
+  changeFilter: { en: "Change", fr: "Changer" }, stopFilter: { en: "Stop", fr: "Arrêter" },
+  // Page review 36: a link or push for a group that has closed since.
+  groupGone: { en: "That group has closed or filled up.", fr: "Ce groupe est fermé ou complet." }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -70,7 +80,7 @@ const fill = (text: string, vars: Record<string, string>) => text.replace(/\{(\w
 
 const PVP_ACTIVITIES: Activity[] = ["BATTLEGROUND", "ARENA", "WORLDPVP"];
 
-export function GroupsScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+export function GroupsScreen({ lang, session, focusGroup = null }: { lang: Lang; session: Session | null; focusGroup?: { id: string; n: number } | null }) {
   const [unavailable, setUnavailable] = useState(false);
   // The long poll hands a changed list to the cached resource through this ref, so reload() shows it without asking again.
   const pushed = useRef<GroupsData | null>(null);
@@ -128,8 +138,33 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  // Page review 8: Post again (my last three posts) and what Notify me watches on this server, both kept on the phone.
+  const [drafts, setDrafts] = useState<PostDraft[]>([]);
+  const [draft, setDraft] = useState<PostDraft | null>(null);
+  const [watching, setWatching] = useState<SavedFilter | null>(null);
+  useEffect(() => {
+    void readGroupDrafts().then((raw) => setDrafts(parseDrafts(raw)));
+    if (session) void readGroupFilters().then((raw) => setWatching(parseSavedFilters(raw)[session.guildDiscordId] ?? null));
+  }, [session]);
+  const rememberFilter = (filter: SavedFilter | null) => {
+    setWatching(filter);
+    if (!session) return;
+    void readGroupFilters().then((raw) => {
+      const all = parseSavedFilters(raw);
+      if (filter) all[session.guildDiscordId] = filter; else delete all[session.guildDiscordId];
+      return saveGroupFilters(JSON.stringify(all));
+    });
+  };
   const busy = useRef(false);
   const data = feed.data;
+  // Page review 36: a group finder push or a shared link opens that group (once per link, after the list loads).
+  const focusDone = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusGroup || focusDone.current === focusGroup.n || !data) return;
+    focusDone.current = focusGroup.n;
+    if (data.groups.some((group) => group.id === focusGroup.id)) { setOpen(focusGroup.id); setFilter("all"); }
+    else setNotice(w("groupGone", lang));
+  }, [focusGroup, data]);
 
   const call = async (path: string, body: Record<string, unknown>, done: (answer: Record<string, unknown>) => string) => {
     if (busy.current) return;
@@ -175,24 +210,36 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
     </>}
   </>;
   const list = finderList(data.groups, me, { ...finder, kind: filter });
-  const ownGuild = list.filter(group => group.guild?.mine !== false);
-  const otherGuilds = list.filter(group => group.guild?.mine === false);
-  const saveFilter = (on: boolean) => void call("/api/v1/me/groups/filter", on
-    ? { filter: { ...(filter !== "all" ? { kinds: [filter] } : {}), ...(finder.role ? { roles: [finder.role] } : {}), ...(finder.dungeon.trim() ? { dungeon: finder.dungeon.trim() } : {}) } }
-    : { filter: null }, () => w(on ? "notifyOn" : "notifyStopped", lang));
+  const mineList = myGroups(list);
+  const mineIds = new Set(mineList.map((g) => g.id));
+  const ownGuild = list.filter(group => group.guild?.mine !== false && !mineIds.has(group.id));
+  const otherGuilds = list.filter(group => group.guild?.mine === false && !mineIds.has(group.id));
+  const watched: SavedFilter = { ...(filter !== "all" ? { kinds: [filter] } : {}), ...(finder.role ? { roles: [finder.role] } : {}), ...(finder.dungeon.trim() ? { dungeon: finder.dungeon.trim() } : {}) };
+  const saveFilter = (on: boolean) => void call("/api/v1/me/groups/filter", on ? { filter: watched } : { filter: null },
+    () => { rememberFilter(on ? watched : null); return w(on ? "notifyOn" : "notifyStopped", lang); });
+  const watchText = (f: SavedFilter) => [...(f.kinds ?? []).map((k) => w(k, lang)), f.dungeon ?? null, ...(f.roles ?? []).map((r) => `${ROLE_MARK[r]} ${w(r, lang)}`)].filter(Boolean).join(" · ") || w("anyGroup", lang);
+
   const groupCard = (group: GroupRow) => {
     const level = levelText(group);
     const roles = openRoles(group);
+    const needs = neededRoles(group);
     const wants = [group.minRating ? fill(w("wantsRating", lang), { n: String(group.minRating) }) : null, group.minGrade ? fill(w("wantsGrade", lang), { n: String(group.minGrade) }) : null, group.voiceOptional ? w("voiceOptional", lang) : null].filter(Boolean);
     return <Card key={group.id}>
         <Pressable onPress={() => openGroup(group)} accessibilityRole="button" accessibilityLabel={group.title}>
           <Text style={common.heroTitle}>{group.title}</Text>
           <Text style={common.muted}>{[group.guild?.mine ? `▌${w("guildBadge", lang)}` : group.guild?.name ?? null, w(group.activity, lang), `${group.filled}/${group.size}`, level ? `Lv ${level}` : null, group.hardcore ? w("hardcore", lang) : null, group.waiting ? `${group.waiting} ${w("waiting", lang)}` : null, group.started ? w("started", lang) : null, group.mine ? w("mine", lang) : null].filter(Boolean).join(" · ")}</Text>
-          {group.slots ? <Text style={common.muted}>{ROLES.map(r => `${w(r, lang)} ${group.slots![r].filled}/${group.slots![r].wanted}`).join("  ")}</Text> : null}
+          {needs ? <Text style={common.body}>{needs.length === 0 ? <Text style={{ color: colors.muted }}>{w("full", lang)}</Text> : <>
+            <Text style={{ color: colors.muted }}>{w("needs", lang)}: </Text>
+            {needs.map((r, i) => <Text key={r} style={{ color: ROLE_COLOR[r], fontWeight: "700" }}>{i ? ", " : ""}{ROLE_MARK[r]} {w(r, lang)}</Text>)}
+          </>}</Text> : null}
           {wants.length ? <Text style={common.muted}>{w("wants", lang)}: {wants.join(", ")}</Text> : null}
-          {group.members.length ? <Text style={common.body}>{group.members.map(m => { const score = scoreText(m); return `${m.name}${group.slots ? ` (${w(m.role, lang)})` : ""}${score ? ` ${score}` : ""}${m.leader ? ` · ${w("leader", lang)}` : ""}${m.waitlisted ? ` · ${w("waiting", lang)}` : ""}`; }).join(", ")}</Text> : null}
+          {group.members.length ? <Text style={common.body}>{group.members.map(m => { const score = memberDetail(m, lang); return `${m.name}${group.slots ? ` (${w(m.role, lang)})` : ""}${score ? ` · ${score}` : ""}${m.leader ? ` · ${w("leader", lang)}` : ""}${m.waitlisted ? ` · ${w("waiting", lang)}` : ""}`; }).join(", ")}</Text> : null}
           {group.joined ? <Text style={[common.body, { color: colors.gold }]}>{fill(w(group.joined.waitlisted ? "youWait" : "you", lang), { role: w(group.joined.role, lang) })}</Text> : null}
         </Pressable>
+        {(() => { const link = session ? groupShareUrl(session.guildDiscordId, group.id) : null;
+          return link ? <View style={{ alignSelf: "flex-start", marginTop: 6 }}><ShareButton lang={lang} message={groupShareMessage(group.title, link, lang)} url={link} /></View> : null; })()}
+        {group.joined && open !== group.id ? <Pressable onPress={() => void call("/api/v1/me/groups/leave", { kind: group.kind, groupId: group.id }, () => w("left", lang))} accessibilityRole="button"
+          accessibilityLabel={`${w("leave", lang)}, ${group.title}`} style={[common.secondary, { marginTop: 8 }]}><Text style={common.secondaryText}>{w("leave", lang)}</Text></Pressable> : null}
         {open === group.id ? <View style={{ gap: 4 }}>
           {picker(group.joined ? ROLES : roles.length ? roles : ROLES)}
           <View style={common.langRow}>
@@ -209,6 +256,24 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
     {session ? <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} /> : null}
+    {/* Page review 8: Post a group sits at the top, with my last posts one tap from a filled form. */}
+    {posting ? <PostForm key={draft ? JSON.stringify(draft) : "new"} lang={lang} data={data} busy={busy} problem={problem} draft={draft} level={meRow?.level ?? null}
+      onCancel={() => { setPosting(false); setDraft(null); setProblem(null); }}
+      onSend={(body) => void call("/api/v1/me/groups/create", body, () => {
+        const made = draftOf(body);
+        if (made) setDrafts((now) => { const next = addDraft(now, made); void saveGroupDrafts(JSON.stringify(next)); return next; });
+        setDraft(null);
+        return w("posted", lang);
+      })} />
+      : <>
+        <Pressable onPress={() => { setDraft(null); setPosting(true); setOpen(null); setProblem(null); setNotice(null); }} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w("post", lang)}</Text></Pressable>
+        {drafts.length ? <>
+          <Text style={common.label}>{w("again", lang)}</Text>
+          <View style={common.chips}>{drafts.map((d, i) => <Pressable key={i} onPress={() => { setDraft(d); setPosting(true); setOpen(null); setProblem(null); setNotice(null); }} accessibilityRole="button" style={common.chip}>
+            <Text style={common.chipText}>↻ {[d.dungeon || (d.activity ? w(d.activity as Activity, lang) : w(d.kind, lang)), d.role ? `${ROLE_MARK[d.role]} ${w(d.role, lang)}` : null].filter(Boolean).join(" · ")}</Text>
+          </Pressable>)}</View>
+        </> : null}
+      </>}
     <View style={common.chips}>
       {(["all", "dungeon", "pvp"] as Filter[]).map(f => <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: filter === f }} style={[common.chip, filter === f && common.chipOn]}>
         <Text style={[common.chipText, filter === f && common.chipTextOn]}>{w(f, lang)}</Text></Pressable>)}
@@ -218,8 +283,15 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
       {chips(data.characters.map(c => c.name), me, setPlayingAs, name => { const c = data.characters.find(x => x.name === name); return c ? `${c.name}${c.level ? ` ${c.level}` : ""}${c.rating !== null ? ` ⏱${c.rating}` : ""}` : name; })}
     </> : null}
     <Pressable onPress={() => setShowFilters(!showFilters)} accessibilityRole="button" accessibilityState={{ expanded: showFilters }}><Text style={[common.body, { color: colors.gold }]}>{w("filters", lang)} {showFilters ? "▴" : "▾"}</Text></Pressable>
+    {watching && session ? <View style={[common.langRow, { alignItems: "center" }]}>
+      <Text style={[common.muted, { flex: 1 }]}>🔔 {fill(w("watching", lang), { what: watchText(watching) })}</Text>
+      <Pressable onPress={() => setShowFilters(true)} accessibilityRole="button" hitSlop={6}><Text style={common.textButtonLabel}>{w("changeFilter", lang)}</Text></Pressable>
+      <Pressable onPress={() => saveFilter(false)} accessibilityRole="button" hitSlop={6}><Text style={common.textButtonLabel}>{w("stopFilter", lang)}</Text></Pressable>
+    </View> : null}
     {showFilters ? <View style={{ gap: 4 }}>
       <TextInput value={finder.dungeon} onChangeText={(dungeon) => setFinder({ ...finder, dungeon })} placeholder={w("dungeonWord", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={40} accessibilityLabel={w("dungeonWord", lang)} />
+      <View style={common.chips}>{dungeonChoices(finder.dungeon, meRow?.level ?? null, 6).filter((d) => d.name !== finder.dungeon).map((d) => <Pressable key={d.name} onPress={() => setFinder({ ...finder, dungeon: d.name })}
+        accessibilityRole="button" style={common.chip}><Text style={[common.chipText, d.fits && { color: colors.green }]}>{d.name} {d.min}-{d.max}</Text></Pressable>)}</View>
       <Text style={common.label}>{w("needRole", lang)}</Text>
       {chips(["ANY", ...ROLES] as const, finder.role ?? "ANY", (value) => setFinder({ ...finder, role: value === "ANY" ? null : value }), r => r === "ANY" ? w("anyRole", lang) : w(r, lang))}
       <View style={common.langRow}>
@@ -241,6 +313,10 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
       {chips(RULESETS, null as Ruleset | null, (value) => void call("/api/v1/me/groups/ruleset", { character: meRow.name, ruleset: value }, () => w("rulesetSaved", lang)), r => r === "pvp" ? "PvP" : w(r, lang))}
     </Card> : null}
 
+    {mineList.length ? <>
+      <Text style={common.label}>{w("myGroups", lang)}</Text>
+      {mineList.map(groupCard)}
+    </> : null}
     {list.length === 0 ? <EmptyState art="guild" boxed message={me && data.groups.length ? fill(w("noneFit", lang), { name: me }) : w("none", lang)} /> : <>
       {ownGuild.length ? <Text style={common.label}>{w("yourGuild", lang)}</Text> : null}
       {ownGuild.map(groupCard)}
@@ -256,9 +332,6 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
         onWithdraw={() => void call("/api/v1/me/groups/leave", { kind: "pug", groupId: pug.id }, () => w("left", lang))} canSign={Boolean(chosen)} />)}
     </> : null}
 
-    {posting ? <PostForm lang={lang} data={data} busy={busy} problem={problem} onCancel={() => { setPosting(false); setProblem(null); }}
-      onSend={(body) => void call("/api/v1/me/groups/create", body, () => w("posted", lang))} />
-      : <Pressable onPress={() => { setPosting(true); setOpen(null); setProblem(null); setNotice(null); }} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w("post", lang)}</Text></Pressable>}
   </>;
 }
 
@@ -283,18 +356,20 @@ function PugCard({ pug, lang, open, onToggle, picker, problem, onSign, onWithdra
   </Card>;
 }
 
-function PostForm({ lang, data, busy, problem, onCancel, onSend }: { lang: Lang; data: GroupsData; busy: { current: boolean }; problem: string | null; onCancel: () => void; onSend: (body: Record<string, unknown>) => void }) {
-  const [kind, setKind] = useState<"dungeon" | "pvp">("dungeon");
-  const [activity, setActivity] = useState<Activity>("BATTLEGROUND");
-  const [what, setWhat] = useState("");
+function PostForm({ lang, data, busy, problem, onCancel, onSend, draft = null, level = null }: { lang: Lang; data: GroupsData; busy: { current: boolean }; problem: string | null; onCancel: () => void;
+  onSend: (body: Record<string, unknown>) => void; draft?: PostDraft | null; level?: number | null }) {
+  // Page review 8: Post again opens this form filled with one of my last posts (the time starts empty, so it means now).
+  const [kind, setKind] = useState<"dungeon" | "pvp">(draft?.kind ?? "dungeon");
+  const [activity, setActivity] = useState<Activity>(PVP_ACTIVITIES.find((a) => a === draft?.activity) ?? "BATTLEGROUND");
+  const [what, setWhat] = useState(draft?.dungeon ?? "");
   const [when, setWhen] = useState("");
-  const [note, setNote] = useState("");
-  const [size, setSize] = useState("");
-  const [role, setRole] = useState<Role | null>(null);
-  const [character, setCharacter] = useState<string | null>(null);
-  const [minRating, setMinRating] = useState("");
-  const [minGrade, setMinGrade] = useState("");
-  const [voiceOptional, setVoiceOptional] = useState(false);
+  const [note, setNote] = useState(draft?.note ?? "");
+  const [size, setSize] = useState(draft?.size ? String(draft.size) : "");
+  const [role, setRole] = useState<Role | null>(draft?.role ?? null);
+  const [character, setCharacter] = useState<string | null>(draft?.character && data.characters.some((c) => c.name === draft.character) ? draft.character : null);
+  const [minRating, setMinRating] = useState(draft?.minRating ? String(draft.minRating) : "");
+  const [minGrade, setMinGrade] = useState(draft?.minGrade ? String(draft.minGrade) : "");
+  const [voiceOptional, setVoiceOptional] = useState(draft?.voiceOptional === true);
   const picked = character ?? defaultCharacter(data.characters, role);
   const ready = (kind === "pvp" || what.trim().length >= 2) && (!role || Boolean(picked));
   const chips = <T extends string>(items: readonly T[], value: T | null, set: (v: T | null) => void, label: (v: T) => string, clearable = false) => (
@@ -307,6 +382,10 @@ function PostForm({ lang, data, busy, problem, onCancel, onSend }: { lang: Lang;
     {chips(["dungeon", "pvp"] as const, kind, v => setKind(v ?? "dungeon"), v => w(v === "dungeon" ? "DUNGEON" : "pvp", lang))}
     {kind === "pvp" ? chips(PVP_ACTIVITIES, activity, v => setActivity(v ?? "BATTLEGROUND"), v => w(v, lang)) : null}
     <TextInput value={what} onChangeText={setWhat} placeholder={w(kind === "dungeon" ? "what" : "whatPvp", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={40} accessibilityLabel={w(kind === "dungeon" ? "what" : "whatPvp", lang)} />
+    {kind === "dungeon" ? <View style={common.chips} accessibilityLabel={w("pickDungeon", lang)}>
+      {dungeonChoices(what, level, 6).filter((d) => d.name !== what).map((d) => <Pressable key={d.name} onPress={() => setWhat(d.name)} accessibilityRole="button" style={common.chip}>
+        <Text style={[common.chipText, d.fits && { color: colors.green }]}>{d.name} {d.min}-{d.max}</Text></Pressable>)}
+    </View> : null}
     <TextInput value={when} onChangeText={setWhen} placeholder={w("when", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={30} accessibilityLabel={w("when", lang)} />
     <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={60} accessibilityLabel={w("note", lang)} />
     {kind === "pvp" ? <TextInput value={size} onChangeText={setSize} placeholder={w("size", lang)} placeholderTextColor={colors.muted} keyboardType="number-pad" style={common.input} maxLength={2} accessibilityLabel={w("size", lang)} /> : null}

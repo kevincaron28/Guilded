@@ -256,6 +256,17 @@ export const addonSignupAnswerSchema = z.object({
 
 export type AddonSignupAnswer = z.infer<typeof addonSignupAnswerSchema>;
 
+// (23 Dec 2026) The group finder in game (addon Modules/GroupFinder.lua): Join as a role, or Leave, per group. Optional: older addons send none.
+export const addonGroupAnswerSchema = z.object({
+  groupId: z.string().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/),
+  character: z.string().min(1),
+  realm: z.string().default(""),
+  action: z.enum(["JOIN", "LEAVE"]),
+  role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
+  at: z.coerce.date()
+});
+export type AddonGroupAnswer = z.infer<typeof addonGroupAnswerSchema>;
+
 export type AddonCharacter = z.infer<typeof addonCharacterSchema>;
 
 // An item price an officer set in game (Modules/Loot.lua, when /guilded drop had none).
@@ -290,6 +301,7 @@ export const addonSnapshotSchema = z.object({
   // game from a calendar that was not read. Optional: older companions send none (and then no raid is cancelled from a scan).
   calendarScannedAt: z.coerce.date().optional(),
   signupAnswers: z.array(addonSignupAnswerSchema).max(100).default([]),
+  groupAnswers: z.array(addonGroupAnswerSchema).max(30).default([]),
   recipes: z.array(addonRecipeSetSchema).max(800).default([]),
   recipeNames: z.record(z.string(), z.string().max(100)).default({}),
   cooldowns: z.array(addonCooldownSetSchema).max(300).default([]),
@@ -367,7 +379,7 @@ export type AddonSnapshot = z.infer<typeof addonSnapshotSchema>;
 const ROW_SCHEMAS = {
   transactions: addonTransactionSchema, epgpTransactions: addonEpgpTransactionSchema, readiness: addonReadinessSchema,
   attunements: addonAttunementSchema, raids: addonRaidSchema, loot: addonLootSchema, characters: addonCharacterSchema,
-  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema,
+  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema,
   recipes: addonRecipeSetSchema, cooldowns: addonCooldownSetSchema, battlegroundReports: battlegroundReportSchema
 } as const;
 

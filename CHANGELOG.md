@@ -1,6 +1,32 @@
 # Changelog
 
-## 10.1.2 — prepared 22 December 2026
+## 10.3.0 — prepared 23 December 2026
+
+The group finder is linked across Discord, the phone app and the addon; Discord sync takes every WoW version; Retail records Mythic+ keystone runs; and the bot changes merged since 10.2.0. Migrations 20270514120000_craft_push, 20270514130000_wishlist_drop_push, 20270514140000_bank_request_push, 20270514150000_announcement_pin_edit, 20270514160000_new_poll_push, 20270514170000_application_note_push and 20270515090000_trash_pull_play_counts (each adds columns or a table with defaults; check the live commit first, a PC session may have applied some). Release notes: docs/V10_3_0_RELEASE_NOTES.md. Checks: docs/V10_3_0_RELEASE_ACCEPTANCE.md.
+
+Addon (Guilded): a Guild groups page (Dungeons > Groups, `/guilded groups`) lists the guild's open groups from the Discord group finder and the phone, with players, roles and what the leader needs; join, leave and invite from the game, sent through the companion (#1876). Addons (Guilded, Guilded Dungeons): on Retail a keystone run starts when the key goes in and ends on the game's own completion, with key level, affixes and the official timer (#1843). Guilded Duels is unchanged (its version follows the shared number).
+
+Companion: signs in to an in-game guild of any WoW version and syncs that version's saved file (#1851); writes the guild's open groups for the addon and uploads its join and leave clicks (#1876).
+
+Bot: group finder cards (dungeon, PvP and other groups) list each player with level, item level, score and runs, the group's averages, and a character picker on join (#1872); answers from the addon join and leave groups (#1876); Discord sync for every WoW version, with rosters, stats and raid kills by version (#1851, #1854); Recruit for a core on `/officer panel` (#1783); a stream's go-live post is removed when it ends (#1852); phone pushes and actions for crafting, members, wishlist drops, calls for help, bank requests, polls and applications (#1820, #1822, #1827, #1829, #1832, #1837, #1842); the leaderboards landing page stays up through restarts (#1871); heap limit 3072 MB (#1870).
+
+Store: a new companion build is needed (10.3.0.0).
+
+## 10.2.0 — 22 December 2026 (prepared 22 December)
+
+The addons work again on the other WoW versions, in game only (owner, 22 December 2026: "In game only for now"), with a release file for each; Forever patch 1.60.2 counts as WoW Forever; and the bot changes merged since 10.1.2. Migrations 20270514100000_raid_signup_cleanup and 20270514110000_raid_push_settings (columns with defaults only). Release notes: docs/V10_2_0_RELEASE_NOTES.md. Checks: docs/V10_2_0_RELEASE_ACCEPTANCE.md.
+
+Addons (Guilded, Guilded Dungeons, Guilded Duels): they load on Classic Era and Hardcore 1.15.9 (#1804), TBC Anniversary 2.5.6 (#1808), Mists Classic 5.5.4 (#1810) and Retail 12.1.7 and 12.2.0 (#1811), with each version's gear checks, level cap, raid buffs and battleground capture. Discord sync stays WoW Forever only: the companion and the bot still take Forever data only. Each version has its own zip (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`) and its own CurseForge file (#1814). WoW Forever 1.60.2 (interface 16002) counts as WoW Forever in the addon, companion and bot (#1803).
+
+Bot: Druid bear tank pick and role emojis in the spec menus (#1806); raid reminders, time changes and cancellations reach a phone only for raids its member signed up for, with two new switches (#1807); raid signup channel cleanup, off by default (`/automation raid-cleanup`, #1809); the Discord dungeon group form in separate boxes and raid bosses suggested in `/raid create` (#1819).
+
+Phone app (next Guilded app build, not this release): Raids page redesign (#1812), raid card answers (#1813), Raid prep, I'm away and My raid record (#1815), Crafting (#1818), Members (#1821).
+
+Companion: recognizes WoW Forever 1.60.2 (16002), so it keeps syncing after that patch (#1803). A new installer and Store build are needed.
+
+GoldCandle 0.6.2 beta (its own CurseForge project, #1801, #1802) is prepared separately.
+
+## 10.1.2 — 22 December 2026
 
 Two addon fixes from the 22 December fresh-install test on Kevin's PC, and the bot changes merged since 10.1.1. Guilded Dungeons and Guilded Duels are unchanged (their version follows the shared number); the companion is unchanged. Migrations 20270512120000_core_apply_minimums, 20270512130000_core_member_spec and 20270513100000_dungeon_finder_live (each adds columns or a table with defaults; check the live commit first, a PC session may have applied some). Release notes: docs/V10_1_2_RELEASE_NOTES.md. Checks: docs/V10_1_2_RELEASE_ACCEPTANCE.md.
 
@@ -121,6 +147,8 @@ Bot: the dungeon scoring review (#1658, migration 20270424090000_run_review_hold
 Website: a Guilded Dungeons run-complete screenshot (Alcaz Prison) on the features pages; the same picture goes in the CurseForge Guilded Dungeons gallery.
 
 ## Unreleased
+
+Bot: "Recruit for a core" button on `/officer panel`: an officer picks a raid core, fills a short form, checks a private preview, picks the channel and posts the recruiting message with the core's apply button. Nobody is pinged. Panels already posted need posting again to show it.
 
 Phone app 1.2.0: raids look like the Discord sign-up post (start, signed-up and sign-up tiles, loot and leader, a team bar, Tanks/Healers/DPS columns with class crests and the 🎮 ❔ ⏰ 👑 marks, Maybe, Waiting list, Can't come), with in-game answers of unlinked characters listed; Crafting in the Guild bar and every other part on a labelled Tools grid instead of More; a guild hall banner, tab icons and one-tap crafting searches.
 

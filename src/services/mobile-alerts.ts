@@ -23,7 +23,17 @@ const enrollment = z.object({ enabled: z.boolean(), expoPushToken: z.string().re
   // groupFilter null clears the saved filter (no match pushes); left out, the stored one stays.
   groupJoins: z.boolean().optional(), groupAccepted: z.boolean().optional(), groupFull: z.boolean().optional(), groupMatches: z.boolean().optional(),
   groupFilter: z.object({ kinds: z.array(z.enum(["dungeon", "pvp"])).max(2).optional(), roles: z.array(z.enum(["TANK", "HEALER", "DPS"])).max(3).optional(),
-    dungeon: z.string().trim().max(40).optional() }).nullable().optional() })
+    dungeon: z.string().trim().max(40).optional() }).nullable().optional(),
+  // Phone page review 5 (22 Dec 2026, optional, additive): a push when my craft request is claimed or done.
+  craftUpdates: z.boolean().optional(),
+  // Phone page review 9 (22 Dec 2026, optional, additive): a push when an item on my wishlist drops in a raid.
+  wishlistDrops: z.boolean().optional(),
+  // Phone page review 11 (22 Dec 2026, optional, additive): a push when an officer handles my bank request.
+  bankUpdates: z.boolean().optional(),
+  // Phone page review 13 (22 Dec 2026, optional, additive): a push when a new guild poll is posted.
+  newPolls: z.boolean().optional(),
+  // Phone page review 15 (22 Dec 2026, optional, additive): officers' push when a new application arrives.
+  newApplications: z.boolean().optional() })
   .refine(input => !input.enabled || !!input.expoPushToken, { message: "A push token is required to enable mobile alerts." });
 /** The phone's "Running late" button (mobile/src/notify.ts LATE_CATEGORY): on a raid reminder sent two hours or less before the start. */
 export const RUNNING_LATE_CATEGORY = "guilded-raid-soon";
@@ -66,7 +76,19 @@ export type NoticeAlert =
   | { kind: "news"; announcementId: string; title: string; at: string }
   // Finder stage 1 (finder-events.ts): someone joined my group, I moved off a waitlist, my group is full, a new group fits my filter.
   // `at` is when the group expires; dropped at send time when the group closed or the phone switched that push off.
-  | { kind: "group"; event: "joined" | "accepted" | "full" | "match"; groupId: string; title: string; role?: string; name?: string; at: string };
+  | { kind: "group"; event: "joined" | "accepted" | "full" | "match"; groupId: string; title: string; role?: string; name?: string; at: string }
+  // Phone page review 5 (mobile-notices.ts queueCraftUpdates): my craft request was claimed by a crafter, or is done.
+  | { kind: "craft"; event: "claimed" | "done"; requestId: string; item: string; quantity: number; crafter: string | null }
+  // Phone page review 9 (mobile-notices.ts queueWishlistDrops): an item on my wishlist was given to a guildmate in a raid.
+  | { kind: "drop"; awardId: string; item: string; winner: string | null; boss: string | null }
+  // Phone page review 10 (mobile-v1/help-coming.ts): a guildmate answered my call for help with "I'm coming".
+  | { kind: "coming"; helpCallId: string; helper: string; zone: string }
+  // Phone page review 11 (mobile-notices.ts queueBankUpdates): an officer approved, gave or refused my bank request.
+  | { kind: "bank"; requestId: string; status: "APPROVED" | "FULFILLED" | "DENIED"; item: string; quantity: number; reply: string | null }
+  // Phone page review 13 (mobile-notices.ts queueNewPolls): a new guild poll was posted.
+  | { kind: "poll"; pollId: string; question: string }
+  // Phone page review 15 (mobile-notices.ts queueNewApplications): a new application to the guild, for officers who turned the push on.
+  | { kind: "application"; applicationId: string; character: string; className: string | null; role: string | null };
 const EARLY_REMINDERS_MS = [86_400_000, 7_200_000];
 /** The early reminder that becomes the "you have not answered" push for a member with no answer on a bot raid. */
 export const NUDGE_LEAD_MS = 86_400_000;
@@ -107,14 +129,15 @@ export class MobileCredentialUnknown extends Error {
 }
 /** Push state of the device that holds this secret: on or off, and the two optional kinds (on by default). */
 export async function mobileDeviceStatus(database: PrismaClient, secret: string, now = new Date()): Promise<{ enabled: boolean; helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean; raidReminders: boolean; raidChanges: boolean; helpChannel: boolean;
-  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean; groupFilter: unknown }> {
+  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean; groupFilter: unknown; craftUpdates: boolean; wishlistDrops: boolean; bankUpdates: boolean; newPolls: boolean; newApplications: boolean }> {
   const credential = await database.companionCredential.findFirst({ where: { ...credentialBySecret(secret, now), revokedAt: null }, select: { id: true } });
   if (!credential) throw new MobileCredentialUnknown();
   const device = await database.mobileDevice.findUnique({ where: { credentialId: credential.id }, select: { enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, helpChannel: true,
-    groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, groupFilter: true } });
+    groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, groupFilter: true, craftUpdates: true, wishlistDrops: true, bankUpdates: true, newPolls: true, newApplications: true } });
   return { enabled: device?.enabled ?? false, helpCalls: device?.helpCalls ?? true, raidSpots: device?.raidSpots ?? true, newRaids: device?.newRaids ?? true, raidNudges: device?.raidNudges ?? true,
     raidReminders: device?.raidReminders ?? true, raidChanges: device?.raidChanges ?? true, helpChannel: device?.helpChannel ?? false,
-    groupJoins: device?.groupJoins ?? true, groupAccepted: device?.groupAccepted ?? true, groupFull: device?.groupFull ?? true, groupMatches: device?.groupMatches ?? true, groupFilter: device?.groupFilter ?? null };
+    groupJoins: device?.groupJoins ?? true, groupAccepted: device?.groupAccepted ?? true, groupFull: device?.groupFull ?? true, groupMatches: device?.groupMatches ?? true, groupFilter: device?.groupFilter ?? null,
+    craftUpdates: device?.craftUpdates ?? true, wishlistDrops: device?.wishlistDrops ?? true, bankUpdates: device?.bankUpdates ?? true, newPolls: device?.newPolls ?? true, newApplications: device?.newApplications ?? false };
 }
 /** Whether push alerts are on for the device that holds this secret. */
 export async function mobileDeviceEnabled(database: PrismaClient, secret: string, now = new Date()): Promise<boolean> {
@@ -150,6 +173,11 @@ export async function configureMobileDevice(database: PrismaClient, secret: stri
       ...(input.groupJoins !== undefined ? { groupJoins: input.groupJoins } : {}), ...(input.groupAccepted !== undefined ? { groupAccepted: input.groupAccepted } : {}),
       ...(input.groupFull !== undefined ? { groupFull: input.groupFull } : {}), ...(input.groupMatches !== undefined ? { groupMatches: input.groupMatches } : {}),
       ...(input.groupFilter !== undefined ? { groupFilter: input.groupFilter === null ? Prisma.DbNull : input.groupFilter } : {}),
+      ...(input.craftUpdates !== undefined ? { craftUpdates: input.craftUpdates } : {}),
+      ...(input.wishlistDrops !== undefined ? { wishlistDrops: input.wishlistDrops } : {}),
+      ...(input.bankUpdates !== undefined ? { bankUpdates: input.bankUpdates } : {}),
+      ...(input.newPolls !== undefined ? { newPolls: input.newPolls } : {}),
+      ...(input.newApplications !== undefined ? { newApplications: input.newApplications } : {}),
       // A fresh enrollment starts its "new raid" clock now: raids made before push was turned on are not announced as new.
       ...(!input.enabled ? { snapshot: {} } : snapshot ? { snapshot, checkedAt: new Date() } : {}) };
     const device = await tx.mobileDevice.upsert({ where: { credentialId: credential.id }, create: { credentialId: credential.id, ...data }, update: data });
@@ -187,6 +215,12 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     { deliveries: { some: { OR: [{ status: { in: ["PENDING", "ACCEPTED"] } }, { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } }] } } }
   ] }, select: { id: true } });
   if (!work) return;
+  // Craft requests claimed or done in the last minutes go into the outbox (page review 5); the event key keeps it to one push each.
+  await import("./mobile-notices.js").then(({ queueCraftUpdates }) => queueCraftUpdates(database, now)).catch((error: unknown) => console.warn("Craft pushes failed:", error instanceof Error ? error.message : String(error)));
+  await import("./mobile-notices.js").then(({ queueWishlistDrops }) => queueWishlistDrops(database, now)).catch((error: unknown) => console.warn("Wishlist drop pushes failed:", error instanceof Error ? error.message : String(error)));
+  await import("./mobile-notices.js").then(({ queueBankUpdates }) => queueBankUpdates(database, now)).catch((error: unknown) => console.warn("Bank request pushes failed:", error instanceof Error ? error.message : String(error)));
+  await import("./mobile-notices.js").then(({ queueNewPolls }) => queueNewPolls(database, now)).catch((error: unknown) => console.warn("New poll pushes failed:", error instanceof Error ? error.message : String(error)));
+  await import("./mobile-notices.js").then(({ queueNewApplications }) => queueNewApplications(database, now)).catch((error: unknown) => console.warn("New application pushes failed:", error instanceof Error ? error.message : String(error)));
   await database.mobileDelivery.updateMany({ where: { status: { in: ["PENDING", "ACCEPTED"] }, expiresAt: { lte: now } }, data: { status: "EXPIRED", payload: {}, tokenHash: null, receiptId: null, receiptCheckAt: null } });
   await database.mobileDelivery.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } } });
   await pollMobileReceipts(database, now, send);
@@ -252,7 +286,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     try {
       const device = await database.mobileDevice.findUnique({ where: { id: delivery.deviceId }, include: { credential: { include: { member: { include: { guild: true } } } } } });
       const notice = delivery.payload as unknown as NoticeAlert | Alert;
-      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news" || notice.kind === "group") {
+      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news" || notice.kind === "group" || notice.kind === "craft" || notice.kind === "drop" || notice.kind === "coming" || notice.kind === "bank" || notice.kind === "poll" || notice.kind === "application") {
         if (!device) { await drop(database, delivery.id); continue; }
         const outcome = await deliverNotice(database, client, device, delivery, notice, now, send);
         if (outcome === "drop") await drop(database, delivery.id);
@@ -307,7 +341,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
   }
 }
 type DeliveryRow = { id: string; generation: number };
-type DeviceRow = { id: string; enabled: boolean; expoPushToken: string | null; generation: number; locale: string; helpCalls: boolean; raidSpots: boolean; raidNudges?: boolean; helpChannel?: boolean;
+type DeviceRow = { id: string; enabled: boolean; expoPushToken: string | null; generation: number; locale: string; helpCalls: boolean; raidSpots: boolean; raidNudges?: boolean; helpChannel?: boolean; craftUpdates?: boolean; wishlistDrops?: boolean; bankUpdates?: boolean; newPolls?: boolean; newApplications?: boolean;
   groupJoins?: boolean; groupAccepted?: boolean; groupFull?: boolean; groupMatches?: boolean;
   credential: { revokedAt: Date | null; member: { id: string; guildId: string; discordUserId: string; status: string; guild: { discordId: string } } } };
 /** A call for help older than this is not pushed any more (companion uploads can arrive a few minutes late). */
@@ -321,10 +355,45 @@ export function noticeText(notice: NoticeAlert, fr: boolean): { title: string; b
   if (notice.kind === "nudge") return { title: notice.state.title, body: nudgeText(fr) };
   if (notice.kind === "group") return { title: notice.title, body: groupPushText(notice, fr) };
   if (notice.kind === "news") return { title: notice.title, body: fr ? "Nouvelle annonce de la guilde. Touche pour la lire." : "New guild announcement. Tap to read it." };
+  if (notice.kind === "craft") return craftPushText(notice, fr);
+  if (notice.kind === "drop") return dropPushText(notice, fr);
+  if (notice.kind === "bank") return bankPushText(notice, fr);
+  if (notice.kind === "application") return { title: fr ? "Nouvelle candidature" : "New application",
+    body: `${cleanCharacterName(notice.character)}${[notice.className, notice.role].filter(Boolean).length ? ` (${[notice.className, notice.role].filter(Boolean).join(", ")})` : ""}. ${fr ? "Touche pour l'examiner." : "Tap to review it."}`.slice(0, 180) };
+  if (notice.kind === "poll") return { title: fr ? "Nouveau sondage de guilde" : "New guild poll", body: `${notice.question} ${fr ? "Touche pour voter." : "Tap to vote."}`.slice(0, 180) };
+  if (notice.kind === "coming") return { title: fr ? "Du renfort arrive" : "Help is on the way",
+    body: fr ? `${cleanCharacterName(notice.helper)} arrive pour t'aider à ${notice.zone}.` : `${cleanCharacterName(notice.helper)} is coming to help you in ${notice.zone}.` };
   return {
     title: notice.state.title,
     body: fr ? "Une place s'est libérée : tu es dans le raid." : "A spot opened up: you are in the raid."
   };
+}
+/** Phone page review 5: my craft request was claimed, or is done. */
+export function craftPushText(notice: Extract<NoticeAlert, { kind: "craft" }>, fr: boolean): { title: string; body: string } {
+  const item = `${notice.quantity > 1 ? `${notice.quantity} × ` : ""}${notice.item}`;
+  const crafter = notice.crafter ? cleanCharacterName(notice.crafter) : null;
+  if (notice.event === "claimed") return { title: fr ? "Demande d'artisanat prise" : "Craft request claimed",
+    body: crafter ? (fr ? `${crafter} fabrique ton ${item}.` : `${crafter} is crafting your ${item}.`) : (fr ? `Un artisan fabrique ton ${item}.` : `A crafter is crafting your ${item}.`) };
+  return { title: fr ? "Artisanat terminé" : "Craft done",
+    body: fr ? `Ton ${item} est prêt. Regarde ton courrier ou organise un échange${crafter ? ` avec ${crafter}` : ""}.` : `Your ${item} is ready. Check your mail or arrange a trade${crafter ? ` with ${crafter}` : ""}.` };
+}
+/** Phone page review 11: an officer handled my bank request. */
+export function bankPushText(notice: Extract<NoticeAlert, { kind: "bank" }>, fr: boolean): { title: string; body: string } {
+  const what = `${notice.quantity} × ${notice.item}`;
+  const title = notice.status === "APPROVED" ? (fr ? "Demande à la banque approuvée" : "Bank request approved")
+    : notice.status === "FULFILLED" ? (fr ? "Demande à la banque remise" : "Bank request given") : (fr ? "Demande à la banque refusée" : "Bank request refused");
+  const base = notice.status === "APPROVED" ? (fr ? `${what} : un officier va te le remettre.` : `${what}: an officer will hand it to you.`)
+    : notice.status === "FULFILLED" ? (fr ? `${what} : un officier l'a marquée comme remise.` : `${what}: an officer marked it as given.`)
+    : (fr ? `${what} : un officier a refusé.` : `${what}: an officer said no.`);
+  return { title, body: notice.reply ? (fr ? `${base} « ${notice.reply} »` : `${base} "${notice.reply}"`).slice(0, 180) : base };
+}
+
+/** Phone page review 9: an item on my wishlist dropped and went to a guildmate. */
+export function dropPushText(notice: Extract<NoticeAlert, { kind: "drop" }>, fr: boolean): { title: string; body: string } {
+  const winner = notice.winner ? cleanCharacterName(notice.winner) : null;
+  const where = notice.boss ? (fr ? ` sur ${notice.boss}` : ` from ${notice.boss}`) : "";
+  return { title: fr ? "Un objet de ta liste est tombé" : "A wishlist item dropped",
+    body: winner ? (fr ? `${notice.item}${where} est allé à ${winner}.` : `${notice.item}${where} went to ${winner}.`) : (fr ? `${notice.item}${where} a été donné.` : `${notice.item}${where} was given out.`) };
 }
 /** Finder stage 1: the body of a group finder push. */
 export function groupPushText(notice: Extract<NoticeAlert, { kind: "group" }>, fr: boolean): string {
@@ -393,7 +462,7 @@ export function snowflakeTime(id: string): number | null {
 async function deliverNotice(database: PrismaClient, client: Client, device: DeviceRow, delivery: DeliveryRow, notice: NoticeAlert, now: Date, send: typeof fetch): Promise<"sent" | "drop"> {
   if (!device.enabled || !device.expoPushToken || device.generation !== delivery.generation || device.credential.revokedAt || device.credential.member.status !== "ACTIVE") return "drop";
   if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : notice.kind === "nudge" ? device.raidNudges === false
-    : notice.kind === "group" ? device[GROUP_SWITCH[notice.event]] === false : false) return "drop";
+    : notice.kind === "group" ? device[GROUP_SWITCH[notice.event]] === false : notice.kind === "craft" ? device.craftUpdates === false : notice.kind === "drop" ? device.wishlistDrops === false : notice.kind === "bank" ? device.bankUpdates === false : notice.kind === "poll" ? device.newPolls === false : notice.kind === "application" ? device.newApplications !== true : notice.kind === "coming" ? !device.helpCalls : false) return "drop";
   const owner = device.credential.member;
   const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
   if (!member) return "drop";
@@ -405,6 +474,33 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
     if (!group || group.status === "CLOSED" || now.getTime() > Date.parse(notice.at)) return "drop";
     if (notice.event === "accepted" && group.signups?.[0]?.status !== "SIGNED_UP") return "drop";
     if (notice.event === "match" && (group.status !== "OPEN" || group.signups?.[0])) return "drop";
+  } else if (notice.kind === "craft") {
+    // Still mine and still in that state (a claim given back or a cancel drops it).
+    const row = await database.craftRequest.findFirst({ where: { id: notice.requestId, guildId: owner.guildId, requesterId: owner.id }, select: { status: true } });
+    if (!row || (notice.event === "claimed" ? row.status !== "CLAIMED" && row.status !== "DONE" : row.status !== "DONE")) return "drop";
+  } else if (notice.kind === "coming") {
+    // Still my call and not cleared (an "all clear" before the push goes drops it).
+    const call = await database.guildHelpCall.findFirst({ where: { id: notice.helpCallId, guildId: owner.guildId, memberId: owner.id }, select: { clearedAt: true, calledAt: true } });
+    if (!call || call.clearedAt || now.getTime() - call.calledAt.getTime() > HELP_PUSH_FRESH_MS) return "drop";
+  } else if (notice.kind === "drop") {
+    // The award still stands (an undone award drops it).
+    const row = await database.lootAward.findFirst({ where: { id: notice.awardId, guildId: owner.guildId }, select: { id: true } });
+    if (!row) return "drop";
+  } else if (notice.kind === "bank") {
+    // Still in the state that was pushed (it can only move forward, so APPROVED then FULFILLED pushes twice, which is right).
+    const row = await database.bankRequest.findFirst({ where: { id: notice.requestId, guildId: owner.guildId, memberId: owner.id }, select: { status: true } });
+    if (!row || (notice.status === "APPROVED" ? row.status !== "APPROVED" : row.status !== notice.status)) return "drop";
+  } else if (notice.kind === "application") {
+    // Still waiting, and this phone's owner may review it now (officer, or officer of its core), checked live in Discord.
+    const row = await database.application.findFirst({ where: { id: notice.applicationId, guildId: owner.guildId }, select: { status: true, coreId: true } });
+    if (!row || row.status !== "PENDING") return "drop";
+    const { reviewScopeFor } = await import("../mobile-v1/applications.js");
+    const scope = await reviewScopeFor(client, database, owner.guildId, owner.guild.discordId, owner.discordUserId);
+    if (!scope || !(scope.all || (row.coreId !== null && scope.coreIds.includes(row.coreId)))) return "drop";
+  } else if (notice.kind === "poll") {
+    // Still open (closed early, or past its end, drops it).
+    const row = await database.poll.findFirst({ where: { id: notice.pollId, guildId: owner.guildId }, select: { closed: true, closesAt: true } });
+    if (!row || row.closed || (row.closesAt && row.closesAt <= now)) return "drop";
   } else if (notice.kind === "news") {
     const row = await database.guildAnnouncement.findFirst({ where: { id: notice.announcementId, guildId: owner.guildId, deletedAt: null }, select: { id: true } });
     if (!row) return "drop";
@@ -420,9 +516,15 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
     ? { type: "help", guildDiscordId: owner.guild.discordId }
     : notice.kind === "news" ? { type: "news", guildDiscordId: owner.guild.discordId, id: notice.announcementId }
     : notice.kind === "group" ? { type: "group", guildDiscordId: owner.guild.discordId, groupId: notice.groupId, event: notice.event }
+    : notice.kind === "craft" ? { type: "craft", guildDiscordId: owner.guild.discordId, requestId: notice.requestId, event: notice.event }
+    : notice.kind === "drop" ? { type: "drop", guildDiscordId: owner.guild.discordId }
+    : notice.kind === "coming" ? { type: "help", guildDiscordId: owner.guild.discordId }
+    : notice.kind === "bank" ? { type: "bank", guildDiscordId: owner.guild.discordId, requestId: notice.requestId }
+    : notice.kind === "poll" ? { type: "poll", guildDiscordId: owner.guild.discordId, pollId: notice.pollId }
+    : notice.kind === "application" ? { type: "application", guildDiscordId: owner.guild.discordId, applicationId: notice.applicationId }
     : { type: "raid", guildDiscordId: owner.guild.discordId, raidId: notice.raidId, kind: notice.kind };
-  const ttl = notice.kind === "help" ? 900 : notice.kind === "news" ? 86_400 : notice.kind === "group" ? Math.max(1, Math.min(3_600, Math.floor((Date.parse(notice.at) - now.getTime()) / 1000))) : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
-  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
+  const ttl = notice.kind === "help" || notice.kind === "coming" ? 900 : notice.kind === "news" || notice.kind === "craft" || notice.kind === "bank" || notice.kind === "poll" || notice.kind === "application" ? 86_400 : notice.kind === "drop" ? 21_600 : notice.kind === "group" ? Math.max(1, Math.min(3_600, Math.floor((Date.parse(notice.at) - now.getTime()) / 1000))) : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
+  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: (notice.kind === "help" || notice.kind === "coming") && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
   if (!response.ok) throw new Error("push unavailable");
   const result = await response.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
   if (result.data?.details?.error === "DeviceNotRegistered") { await retireToken(database, device.id, device.generation, hashCompanionSecret(device.expoPushToken)); return "drop"; }

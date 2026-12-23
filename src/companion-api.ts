@@ -8,10 +8,11 @@ import { meSection, type MeSectionInput } from "./services/me-layout.js";
 import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
+import { addCounts, allowCount, parseCounts } from "./services/trash-pull-counter.js";
 import { createErrorReportService } from "./services/error-report.js";
 import { createDatabaseCheck } from "./services/database-health.js";
 import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
-import { guildFeedFor } from "./services/mobile-guild-feed.js";
+import { feedDays, guildFeedFor } from "./services/mobile-guild-feed.js";
 import { guildRosterFor } from "./services/mobile-guild-roster.js";
 import { bankRequestFor, guildBankFor } from "./services/mobile-guild-bank.js";
 import { raidLootFor } from "./services/mobile-raid-loot.js";
@@ -22,7 +23,7 @@ import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-o
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
-import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
+import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
 import { withEdition } from "./services/edition-context.js";
 import { addonName } from "./services/addon-name.js";
 import { characterKey, realmKey } from "../companion/character-identity.mjs";
@@ -77,6 +78,7 @@ import { nextRaidRoster } from "./services/raid-roster.js";
 import { itemInsights } from "./services/item-insights.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
+import { groupsForAddon } from "./services/finder-addon.js";
 import { publicRaids } from "./services/public-raids.js";
 import { createPlayerProfiles, prismaProfileStore } from "./services/player-profiles.js";
 import { createAchievementsWeb } from "./services/achievements-web.js";
@@ -149,6 +151,7 @@ import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
+import { createLandingSnapshots, defaultLandingSnapshotDir } from "./services/landing-snapshot.js";
 import { exchangePersonalCode, isPersonalCode, issuePersonalCredential, personalAccess, prismaPersonalStore } from "./services/personal-pairing.js";
 import { claimDevice, DEVICE_FEATURES, DEVICE_LIMITS, networkKey, DeviceError, deviceFor, handleDeviceUpload, memberForCredential, pickServer, prismaInstallStore, registerDevice, windowLimiter } from "./services/companion-device.js";
 import { loadOfficialWindows } from "./services/official-seasons.js";
@@ -304,7 +307,7 @@ async function signInServers(client: Client | undefined, discordUserId: string) 
     // Cache when the gateway already has this member. The chosen server is
     // checked again with a fresh fetch before a credential is issued.
     const member = discordGuild ? await discordGuild.members.fetch({ user: discordUserId }).catch(() => null) : null;
-    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${guild.gameEdition}` });
+    if (member && (!guild.wowSpace?.memberRoleId || member.permissions.has("Administrator") || member.roles.cache.has(guild.wowSpace.memberRoleId))) found.push({ discordId: guild.discordId, wowGuildId: guild.id, gameEdition: guild.gameEdition, name: `${discordGuild!.name} / ${guild.name} · ${EDITION_LABELS[guild.gameEdition as keyof typeof EDITION_LABELS] ?? guild.gameEdition}` });
   }
   return found;
 }
@@ -331,7 +334,7 @@ export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
   const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) } });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: createLandingSnapshots({ dir: defaultLandingSnapshotDir() }) });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
   // takes longer than the website waits, so the first visitor after a quiet night got an error).
@@ -555,6 +558,34 @@ async function officerPromotionFeed(client: Client, guild: { id: string; discord
 
 // Read-only EP/GP/PR per linked character and what goes with it. The companion writes it
 // into the addon folder so /guilded standings shows the bot's numbers.
+/**
+ * After a raid is ended from the phone (page review 4, 22 Dec 2026): refresh its post, give the community points, post the EP proposal
+ * with Approve / Cancel in the officer log channel and post next week's raid if it repeats, as /lead end does. "proposal" says where the
+ * EP went: "posted", "no-channel" (no log channel set: approve with /lead award-ep) or "nothing" (nobody marked). Never throws.
+ */
+async function endedFromPhone(client: Client | undefined, guild: { id: string; discordId: string }, raidId: string, actorId: string, refreshPost: (raidId: string) => Promise<void>): Promise<{ proposal: "posted" | "no-channel" | "nothing" }> {
+  await refreshPost(raidId);
+  const { raidCommunityPoints } = await import("./services/open-raid.js");
+  await raidCommunityPoints(prisma, raidId, actorId).catch((error: unknown) => console.warn("Phone app: raid community points failed", error));
+  let proposal: "posted" | "no-channel" | "nothing" = "no-channel";
+  try {
+    const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { title: true } });
+    const { epProposalMessage } = await import("./commands/ep-award.js");
+    const message = await epProposalMessage(guild.id, raidId, `Ended raid **${raid?.title ?? "raid"}** from the phone app (<@${actorId}>).`);
+    if (!message) proposal = "nothing";
+    else {
+      const settings = await prisma.guildSettings.findUnique({ where: { guildId: guild.id }, select: { logChannelId: true } });
+      const channel = client && settings?.logChannelId ? await (await client.guilds.fetch(guild.discordId)).channels.fetch(settings.logChannelId).catch(() => null) : null;
+      if (channel?.isTextBased() && "send" in channel) { await channel.send({ ...message, allowedMentions: { parse: [] } }); proposal = "posted"; }
+    }
+  } catch (error) { console.warn("Phone app: EP proposal post failed:", error instanceof Error ? error.message : String(error)); }
+  try {
+    const next = await createRaidService(prisma).createNextRepeat(raidId, guild.id);
+    if (next) await refreshPost(next.id);
+  } catch (error) { console.warn("Phone app: next weekly raid failed:", error instanceof Error ? error.message : String(error)); }
+  return { proposal };
+}
+
 export async function standingsParts(guild: { id: string; discordId: string }, access: { memberId: string; actorId: string; officer?: boolean }, client?: Client): Promise<FeedParts> {
   // At most 4 s (hotfix 2): otherwise the member's last known events (discord-calendar.ts). 9.4: it is a Discord call, not a database
   // read, so it runs while the reads below do (it used to finish before they started, adding up to 4 s to every rebuild).
@@ -578,7 +609,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const lootRead = lootRulesForAddon(prisma, guild.id, async (coreId, coreBaseGp) =>
       (await createEpgpService(prisma).getGuildStandings(guild.id, coreBaseGp, coreId)).map((row) => ({ character: addonName(row.character, row.realm), ...(row.displayName ? { displayName: row.displayName } : {}), main: row.main, ep: row.ep, gp: row.gp })));
     lootRead.catch(() => undefined);
-    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies] = await Promise.all([
+    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups] = await Promise.all([
       lootRead,
       // Kept per guild (dungeon-board-cache.ts): scoring every run took 5-15 s and was repeated after every change of the guild.
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
@@ -596,11 +627,13 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       roleBoardsForAddon(prisma, guild.id).catch(() => null),
       // (10.1, E3) The guild's enemy list (names and officers' notes) for the addon's tooltips and alerts; null when the officers turned it off.
       // The same for every member of the guild, and only ever in the guild's own members' feed.
-      enemiesForAddon(prisma, guild.id)
+      enemiesForAddon(prisma, guild.id),
+      // (23 Dec 2026) The guild's open groups for the addon's Groups page (finder-addon.ts): the same list Discord and the phone show.
+      groupsForAddon(prisma, guild.id)
     ]);
-    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies };
+    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -624,7 +657,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // Shared: the same for every member, so it sets the stamp. Discord events are filtered
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
-    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, ...(roleBoards ? { roleBoards } : {}), ...(enemies ? { enemies } : {}), nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
+    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, ...(roleBoards ? { roleBoards } : {}), ...(enemies ? { enemies } : {}), groups, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
     personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(cancelledRaids.length ? { cancelledRaids } : {}), ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
@@ -892,6 +925,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isSignInPoll = request.method === "POST" && url.pathname === "/api/v1/companion/sign-in/poll";
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
+      const isPlayCount = request.method === "POST" && url.pathname === "/api/v1/trashpull/count";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
       // Phone raid alerts (4 Dec 2026): one raid's sign-ups by role for every member; who has not answered and "Send a reminder"
       // for officers and raid leaders only (services/mobile-raid-officer.ts).
@@ -916,13 +950,22 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isDeviceRegister = request.method === "POST" && url.pathname === "/api/v1/device/register";
       const isDeviceUpload = request.method === "POST" && url.pathname === "/api/v1/device/uploads";
       const isDeviceClaim = request.method === "POST" && url.pathname === "/api/v1/device/claim";
-      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
+      if (!isRenew && !isMobileReport && !isPlayCount && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder && !isMobileRaidManage) {
         json(response, 404, { error: "Not found" });
         return;
       }
       const address = clientAddress(request);
       if (isLockedOut(address)) {
         json(response, 429, { error: "Too many failed attempts. Try again in a few minutes." });
+        return;
+      }
+      if (isPlayCount) {
+        // Trash Pull's anonymous play counts (services/trash-pull-counter.ts): event names and sizes only, no sign-in.
+        if (!allowCount(networkKey(address))) { json(response, 429, { error: "Too many counts from this network. Try again later." }); return; }
+        const counts = parseCounts(await readBody(request));
+        if (!counts) { json(response, 400, { error: "Not a count." }); return; }
+        await addCounts(prisma, counts);
+        json(response, 200, { ok: true });
         return;
       }
       if (isMobileReport) {
@@ -1347,7 +1390,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           }
           privateJson(response, { ok: true, id: outcome.id, item: outcome.item }); return;
         }
-        if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id), new Date(), feedDays(url.searchParams.get("days")))); return; }
         if (isMeSignup) {
           if (!allowCompanionRevocation(`raid-signup:${discordUserId}`)) { json(response, 429, { error: "Too many changes. Wait a minute and try again." }); return; }
           const answer = await readBody(request).catch(() => null) as Record<string, unknown> | null;
@@ -1538,7 +1581,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           privateJson(response, { raid: view.raid, players: view.players }); return;
         }
         if (!allowManageWrite(access.memberId)) { json(response, 429, { error: "Too many changes in a short time. Try again in a few minutes." }); return; }
-        const body = (payload ?? {}) as { raidId?: unknown; start?: unknown; memberId?: unknown; status?: unknown; template?: unknown; time?: unknown };
+        const body = (payload ?? {}) as { raidId?: unknown; start?: unknown; end?: unknown; memberId?: unknown; status?: unknown; template?: unknown; time?: unknown };
         const actor = access.actorId;
         const raids = createRaidService(prisma);
         const refreshPost = async (raidId: string) => {
@@ -1561,8 +1604,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (outcome.status === "gone") { json(response, 404, { error: "That raid or player is not on this raid." }); return; }
         if (outcome.status === "refused") { json(response, 409, { error: outcome.message }); return; }
         if (body.start === true) await refreshPost(body.raidId as string);
+        // Ended from the phone (page review 4): what /lead end does after ending, with the EP proposal posted for officers to approve.
+        const ended = body.end === true ? await endedFromPhone(client, guild, body.raidId as string, actor, refreshPost) : null;
         const view = await attendanceView(prisma, guild.id, body.raidId);
-        privateJson(response, { ok: true, ...(view.status === "ok" ? { raid: view.raid, players: view.players } : {}) }); return;
+        privateJson(response, { ok: true, ...(ended ? { ended } : {}), ...(view.status === "ok" ? { raid: view.raid, players: view.players } : {}) }); return;
       }
       if (isMapView || isMapEdit) {
         // Signed-in members of this guild only (the credential is bound to it); never public, never cached.
@@ -1617,7 +1662,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         const view = await hub.view(guild.id, access, checks);
         // The Discord server's own name, from the bot's cache, so the companion can show it beside each character.
         const withServers = { ...view, characters: view.characters.map((c) => ({ ...c, guild: { ...c.guild, serverName: client?.guilds.cache.get(c.guild.discordId)?.name ?? null } })) };
-        json(response, 200, { ...withServers, ...(link ? { link: { battleNet: link.battleNet, characters: link.characters, battleTag } } : {}), botVersion: BOT_VERSION });
+        // Page review 16: the server's icon for the phone's banner (optional; older phones ignore it).
+        const { guildIconUrl } = await import("./services/guild-icon.js");
+        const withIcon = { ...withServers, guild: { ...withServers.guild, iconUrl: guildIconUrl(client, guild.discordId) } };
+        json(response, 200, { ...withIcon, ...(link ? { link: { battleNet: link.battleNet, characters: link.characters, battleTag } } : {}), botVersion: BOT_VERSION });
         return;
       }
       if (isHubEdit) {

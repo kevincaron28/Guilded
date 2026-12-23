@@ -70,7 +70,7 @@ describe("multiple in-game guilds over the companion HTTP API", () => {
       guildDiscordId:"server",export:{source:"Guilded",exportedAt:new Date().toISOString(),gameEdition:"forever",character:{name:"Amy",realm:"Forever",class:"PRIEST"}}
     })});
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({error:expect.stringContaining("This guild uses retail")});
+    expect(await response.json()).toMatchObject({error:expect.stringContaining("This guild uses Retail")});
     expect(db.addonImport.findFirst).not.toHaveBeenCalled();
     expect(db.addonImport.create).not.toHaveBeenCalled();
     expect(db.character.create).not.toHaveBeenCalled();

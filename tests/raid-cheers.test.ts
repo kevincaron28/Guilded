@@ -28,6 +28,14 @@ describe("raid chat channel", () => {
     // A channel the bot may not post in (a game-linked chat) is passed over.
     expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", "core1", channels, async (id) => id !== "named")).toBe("core-chat");
   });
+  it("uses the hall of fame before a core's chat when the server has no raid chat (Québec Gold's layout)", async () => {
+    const db = { guildSettings: { findUnique: async () => ({ raidCheersEnabled: true }) }, raidCore: { findFirst: async () => ({ chatChannelId: "core-chat" }) },
+      communityHonors: { findUnique: async () => ({ channelId: "fame" }) } } as never;
+    expect(await raidChatChannel(db, "g1", "core1", [text("core-chat", "pbr-chat"), text("fame", "🏅・palmarès")])).toBe("fame");
+    expect(await raidChatChannel(db, "g1", null, [text("fame", "🏅・palmarès")])).toBe("fame");
+    // The server's own raid chat still comes first.
+    expect(await raidChatChannel(db, "g1", "core1", [text("named", "chat-raid"), text("fame", "🏅・palmarès")])).toBe("named");
+  });
 });
 
 describe("boss kill card", () => {

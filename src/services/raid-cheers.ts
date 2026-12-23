@@ -17,7 +17,8 @@ import { plainChannelName, type ChannelLike, type Postable } from "./wow-chat.js
 //    and wording the achievement announcements use, claimed through MemberAchievement.announcedAt so it is never posted twice.
 // On by default with an officer off switch (ROADMAP rule 5: GuildSettings.raidCheersEnabled, /core cards). Where it goes, checked again at
 // delivery (route "raidChat" in discord-jobs.ts): the channel an officer chose, else the server's raid chat (a text channel named
-// like chat-raid, so every member sees it), else the matching core's own chat channel. With none of them nothing is posted.
+// like chat-raid, so every member sees it), else the community hall of fame, else the matching core's own chat channel. With none of
+// them nothing is posted.
 
 /** A kill reported later than this (a companion that was off for days) is stored but not celebrated: the moment has passed. */
 export const KILL_CHEER_MAX_AGE_MS = 24 * 3_600_000;
@@ -40,7 +41,7 @@ export function findRaidChatChannelIds(channels: Iterable<ChannelLike>): string[
   return found.sort((a, b) => a.score - b.score).map((channel) => channel.id);
 }
 
-type ChannelDb = Pick<PrismaClient, "guildSettings" | "raidCore">;
+type ChannelDb = Pick<PrismaClient, "guildSettings" | "raidCore"> & Partial<Pick<PrismaClient, "communityHonors">>;
 
 /**
  * Where a raid chat card goes now, or null (switched off, or no raid chat). `channels` is the server's channel list: a chosen channel no
@@ -56,6 +57,10 @@ export async function raidChatChannel(db: ChannelDb, guildId: string, coreId: st
   // The server's own raid chat (chat-raid) comes before a core's chat, so every member sees the cards (Kevin, 15 Dec 2026);
   // a core's chat is only the fallback for a server without one.
   candidates.push(...findRaidChatChannelIds(all));
+  // Québec Gold archived its raid chat and sends the cards to the hall of fame (20 December 2026), which setup now makes instead of a
+  // raid chat: it comes next, before a core's own chat.
+  const honors = await db.communityHonors?.findUnique({ where: { guildId }, select: { channelId: true } });
+  if (exists(honors?.channelId)) candidates.push(honors!.channelId!);
   if (coreId) {
     const core = await db.raidCore.findFirst({ where: { id: coreId, guildId }, select: { chatChannelId: true } });
     if (exists(core?.chatChannelId)) candidates.push(core!.chatChannelId!);

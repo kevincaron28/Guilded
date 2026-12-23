@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FEED_DAYS, guildFeedFor } from "../src/services/mobile-guild-feed.js";
+import { FEED_DAYS, FEED_DAYS_LONG, feedDays, guildFeedFor } from "../src/services/mobile-guild-feed.js";
 
 const now = new Date("2026-11-24T20:00:00Z");
 function db(member: unknown = { guildId: "g1" }) {
@@ -44,5 +44,18 @@ describe("guild activity feed for the phone", () => {
     expect((await guildFeedFor(database as never, "user", "abc", () => true, now)).items).toEqual([]);
     expect((await guildFeedFor(database as never, "user", "123456", () => false, now)).items).toEqual([]);
     expect(database.member.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("Show older (page review 14)", () => {
+  it("reads 30 days with room for twice the events when asked, 14 otherwise", async () => {
+    const database = db();
+    const feed = await guildFeedFor(database as never, "user", "123456", () => true, now, feedDays("30"));
+    expect(feed.days).toBe(FEED_DAYS_LONG);
+    const where = database.guildEventEntry.findMany.mock.calls[0]![0] as { where: { at: { gte: Date } }; take: number };
+    expect(where.where.at.gte).toEqual(new Date(now.getTime() - 30 * 86_400_000));
+    expect(where.take).toBe(160);
+    expect(feedDays(null)).toBe(FEED_DAYS);
+    expect(feedDays("90")).toBe(FEED_DAYS);
   });
 });

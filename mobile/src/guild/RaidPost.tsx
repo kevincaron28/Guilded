@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { GuildedClient, SignupClosedError } from "../api";
 import { errorText } from "../errors";
-import { t, type Lang } from "../i18n";
+import { clockOption, t, type Lang } from "../i18n";
 import { parseOfficerRoster, type OfficerRoster } from "../officerRaid";
 import type { RaidSignupRow } from "../raidCounts";
-import { openSpots, postFromNext, postFromRoster, postFromRows, startsIn, type PostColumn, type PostPlayer, type RaidPostModel } from "../raidPost";
+import { openSpots, postFromNext, postFromRoster, postFromRows, roleRoom, startsIn, type PostColumn, type PostPlayer, type RaidPostModel } from "../raidPost";
+import { RaidRoomContext, type RaidRoom } from "./raidRoom";
 import { signable, type RaidRoleName } from "../signups";
 import type { Session } from "../storage";
 import { classColor } from "../publicApi";
@@ -48,10 +49,12 @@ export interface RaidPostProps {
   answerFirst?: boolean;
   /** Small links under the answer (Raid prep, I'm away, My record on the next raid). */
   footer?: ReactNode;
+  /** The role my answer starts on before I pick one (page review 2: from my main, else my usual answer). */
+  suggestedRole?: RaidRoom["suggested"];
 }
 
 export function RaidPost(props: RaidPostProps) {
-  const { lang, raidId, title, at, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children, answerFirst = false, footer } = props;
+  const { lang, raidId, title, at, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children, answerFirst = false, footer, suggestedRole = null } = props;
   const [open, setOpen] = useState(startOpen);
   const [roster, setRoster] = useState<OfficerRoster | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,7 +75,8 @@ export function RaidPost(props: RaidPostProps) {
     } catch (error) { setProblem(errorText(error, lang, t(lang, "officerFailed"))); }
     finally { setLoading(false); }
   };
-  useEffect(() => { if (open) void load(); }, [open, raidId, reloadKey, session?.companionCredential]);
+  // A card with its answer first loads the full list folded too: the seats left per role come with it (page review 2).
+  useEffect(() => { if (open || answerFirst) void load(); }, [open, answerFirst, raidId, reloadKey, session?.companionCredential]);
   const remind = async () => {
     if (sending.current || !session) return;
     sending.current = true; setLoading(true); setProblem(null); setNotice(null);
@@ -91,6 +95,7 @@ export function RaidPost(props: RaidPostProps) {
   const shut = Boolean(closes && Date.parse(closes) <= Date.now());
   const spots = openSpots(model);
   const hasNames = model.total + model.maybe.length + model.waitlist.length + model.cantCome.length > 0;
+  const roomValue: RaidRoom = { room: (role) => roleRoom(model, role), suggested: suggestedRole };
 
   return <View style={[styles.post, highlight && { borderColor: colors.gold }]}>
     <View style={styles.bar} />
@@ -113,7 +118,17 @@ export function RaidPost(props: RaidPostProps) {
         <Text style={styles.info}>👑 <Text style={styles.infoLabel}>{t(lang, "postLeader")}</Text>  {leader ?? t(lang, "postLeaderWanted")}</Text>
       </View> : null}
       <TeamBar model={model} lang={lang} />
-      {answerFirst && children ? <View style={styles.answer}>{children}</View> : null}
+      {answerFirst && children ? <View style={styles.answer}><RaidRoomContext.Provider value={roomValue}>{children}</RaidRoomContext.Provider></View> : null}
+      {/* Officers see who hasn't answered and can remind them without opening the sign-ups (page review 2). */}
+      {!open && roster?.officer && roster.unanswered.length > 0 ? <View style={styles.officerLine}>
+        <Text style={[common.muted, { flex: 1 }]}>📣 {t(lang, "officerUnansweredCount", { count: roster.unanswered.length })}</Text>
+        {roster.reachable > 0 ? <Pressable onPress={() => void remind()} disabled={loading} accessibilityRole="button" accessibilityState={{ disabled: loading }}
+          accessibilityLabel={t(lang, "officerRemind", { count: roster.reachable })} hitSlop={6} style={common.textButton}>
+          <Text style={common.textButtonLabel}>🔔 {t(lang, "officerRemindShort")}</Text>
+        </Pressable> : null}
+      </View> : null}
+      {!open && notice ? <Text style={common.muted} accessibilityLiveRegion="polite">{notice}</Text> : null}
+      {!open && problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
       {open ? <>
         {loading && !roster && canLoad ? <Text style={common.muted}>{t(lang, "postLoading")}</Text> : null}
         <View style={narrow ? styles.rows : styles.columns}>
@@ -145,14 +160,14 @@ export function RaidPost(props: RaidPostProps) {
         {loading && open ? <ActivityIndicator color={colors.gold} size="small" /> : null}
         <Text style={common.textButtonLabel}>{t(lang, open ? "postHide" : "postShow")} {open ? "▴" : "▾"}</Text>
       </Pressable>
-      {!answerFirst && children ? <View style={styles.answer}>{children}</View> : null}
+      {!answerFirst && children ? <View style={styles.answer}><RaidRoomContext.Provider value={roomValue}>{children}</RaidRoomContext.Provider></View> : null}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   </View>;
 }
 
 const postDay = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
-const postTime = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const postTime = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(new Date(iso));
 
 function Tile({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string | undefined }) {
   return <View style={styles.tile} accessible accessibilityLabel={[label, value, sub].filter(Boolean).join(", ")}>
@@ -267,5 +282,6 @@ const styles = StyleSheet.create({
   legend: { color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 12 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, marginTop: 6 },
   answer: { borderTopWidth: 1, borderColor: colors.line, marginTop: 4, paddingTop: 4 },
+  officerLine: { flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderColor: colors.line, marginTop: 6 },
   footer: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, borderTopWidth: 1, borderColor: colors.line, marginTop: 6, paddingTop: 4 }
 });

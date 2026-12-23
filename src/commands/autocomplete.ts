@@ -1,4 +1,5 @@
 import { activityGameChoices } from "../services/community-rules.js";
+import { editionChoices } from "./wow.js";
 import { guildWhere } from "../services/guild-scope.js";
 import { WITH_DETACHED } from "../services/character-move.js";
 import type { AutocompleteInteraction, GuildMember } from "discord.js";
@@ -31,6 +32,7 @@ import { communityChoices } from "../services/community-choices.js";
 import { worldBuffDropChoices } from "./world-buffs.js";
 import { dniChoices } from "./do-not-invite.js";
 import { raidPresetChoices } from "../services/raid-presets.js";
+import { bossListChoices, raidBosses } from "../services/group-form.js";
 import { listTemplates } from "../services/raid-templates.js";
 import { allianceLootChoices, alliancePlayerChoices } from "../services/raid-alliance.js";
 import { reserveItemSuggestions } from "../services/reserve-requests.js";
@@ -59,7 +61,9 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     const timeZone = settings?.timezone ?? "America/Toronto";
     const language = settings?.language ?? "en";
 
-    if (command === "goldcandle") {
+    if (command === "wow" && focused.name === "edition") {
+      choices = editionChoices(query);
+    } else if (command === "goldcandle") {
       choices = await goldCandleChoices(interaction.user.id, focused.name, query, language === "fr" ? "fr" : "en");
     } else if (["community", "lottery", "gaming", "challenge", "participation"].includes(command) && (focused.name === "season" || focused.name === "id" && command !== "participation")) {
       choices = await communityChoices(prisma, interaction.guild, guild.id, interaction.user.id, command, subcommand, focused.name, query, language === "fr" ? "fr" : "en");
@@ -136,6 +140,9 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
         : [];
       choices = [...bosses].sort((a, b) => Number(a.status === "KILLED") - Number(b.status === "KILLED")).slice(0, 25)
         .map((boss) => ({ name: `${boss.status === "KILLED" ? "✔ " : ""}${boss.name}`.slice(0, 100), value: boss.name.slice(0, 100) }));
+    } else if (command === "raid" && subcommand === "create" && focused.name === "bosses") {
+      // The raid's bosses from the picked preset or the title, added one at a time after the ones already typed.
+      choices = bossListChoices(raidBosses(interaction.options.getString("preset"), interaction.options.getString("title")), query, language === "fr" ? "fr" : "en");
     } else if (command === "raid" && focused.name === "title") {
       choices = await raidTitleSuggestions(prisma, guild.id, query);
     } else if (command === "raid" && focused.name === "preset") {

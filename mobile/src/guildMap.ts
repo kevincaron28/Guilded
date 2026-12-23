@@ -14,6 +14,8 @@ export interface HelpPin {
   character: string; name: string; mine: boolean; zone: string; subzone: string | null; mapId: number | null; x: number | null; y: number | null;
   continentId: number | null; cx: number | null; cy: number | null;
   attackers: { name: string; class: string | null; level: number | null }[]; calledAt: string; active: boolean; cleared: boolean;
+  /** Page review 10: the call's id from a newer bot, so "I'm coming" can answer it. */
+  id?: string;
 }
 /** Gank log line (ROADMAP E1): a call for help of the last 7 days, names only. `listed`: attackers on the guild's enemy list. */
 /** kind (bot 10.1, E5): "death" is a guildmate's death and attackers holds the killer. */
@@ -115,7 +117,7 @@ export function parseGuildMap(body: unknown): GuildMap {
     return [{ character, name: text(c.name) ?? character, mine: c.mine === true, zone: text(c.zone) ?? "?", subzone: text(c.subzone),
       mapId: x !== null && y !== null ? mapId : null, x: mapId !== null && y !== null ? x : null, y: mapId !== null && x !== null ? y : null,
       ...place(mapId, x, y, c), attackers, calledAt,
-      active: c.active === true, cleared: c.cleared === true }];
+      active: c.active === true, cleared: c.cleared === true, ...(text(c.id) ? { id: text(c.id)! } : {}) }];
   });
   const names = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((n) => { const name = text(n); return name ? [name] : []; }).slice(0, 3);
   // Additive (bot 10.1): an older bot sends neither, and the gank log and enemy list cards stay hidden.

@@ -1,8 +1,8 @@
 // The Play tab (owner, 6 December 2026): the door of the Daily Dungeon Run (docs/plans/DAILY_DUNGEON_RUN.md, section 7).
 // Today's crypt and boss, my streak, the hero, Start or Resume, Practice, and the guild's board of the day and the week.
 // Signed out, in the sample guild or offline, the game plays as practice and the board is hidden.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ImageBackground, Modal, Pressable, StyleSheet, Text, View, Image } from "react-native";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { ActivityIndicator, ImageBackground, Modal, Pressable, Share, StyleSheet, Text, View, Image } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { GuildState } from "../useGuild";
@@ -21,6 +21,18 @@ import { loadGame } from "./skiaReady";
 import { clock, w } from "./words";
 import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes";
 import { parseMeCharacters } from "../me/meData";
+import Constants from "expo-constants";
+import { WEEKLY_CHEST, createWeeklyRun, readWeekly, saveWeekly, weekKey, weeklySeed } from "../game/weeklyCrypt";
+import { readAccount, writeAccount } from "../campaign/account";
+import { CharacterPage } from "../me/CharacterPage";
+import { DEFAULT_WEB_ORIGIN } from "../links";
+import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView";
+
+/** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
+const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
+/** Review 23 (22 December 2026): the folded class picker, board portraits, pinned own row, share and player pages are the Guilded app's door only. */
+const GUILDED = !IS_GAME;
+const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN;
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
@@ -38,12 +50,16 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   // play as one of my own characters: their class is the hero, their name is on the unit frame
   const [chars, setChars] = useState<PlayAs[]>([]);
   const [playAs, setPlayAs] = useState<PlayAs | null>(null);
-  const [game, setGame] = useState<{ init: SessionInit; key: number } | null>(null);
+  const [game, setGame] = useState<{ init: SessionInit; key: number; weekly?: string } | null>(null);
+  const [weekly, setWeekly] = useState<{ best: number; chest: boolean; gift: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
   // the phone's own crypt streak (signed out too), shown when the guild's streak is not
   const [localStreak, setLocalStreak] = useState(0);
   const [boardTab, setBoardTab] = useState<"today" | "week">("today");
+  // the class picker folds to one line once a class is chosen (Guilded app)
+  const [classOpen, setClassOpen] = useState(false);
+  const [openName, setOpenName] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
@@ -52,6 +68,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
+    if (IS_GAME) { const rec = await readWeekly(weekKey(new Date())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0 })); }
     setLocalStreak((await readCryptStreak(dayKey(new Date()), previousDay)).current);
     // the class last taken into the crypt: the next crypt is one tap away
     const last = await readLastHero();
@@ -115,11 +132,47 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     } catch { setError(w(lang, "couldNotResume")); }
   };
   const startPractice = () => { void writeLastHero(hero); setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
+  const startWeekly = () => {
+    void writeLastHero(hero);
+    const week = weekKey(new Date());
+    setGame({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
+  };
+  const finishWeekly = (week: string, score: number) => {
+    void saveWeekly(week, score, readAccount, writeAccount).then(({ best: b, embers }) => setWeekly({ best: b, chest: true, gift: embers }));
+  };
   const exitGame = (score?: number) => { setGame(null); void (async () => { if (score && score > best) { await writePracticeBest(score); } await load(); })(); };
 
   const resumeSeconds = door?.kind === "resume" ? (() => { const log = decodeLog(door.log); return log ? Math.floor(stepsOf(log) / STEPS_PER_SECOND) : 0; })() : 0;
   const daily = door && (door.kind === "start" || door.kind === "resume" || door.kind === "done");
   const why = door?.kind === "practice" ? ({ signedOut: "whySignedOut", sample: "whySample", personal: "whyPersonal", notMember: "whyNotMember", off: "whyOff", offline: "whyOffline", version: "whyVersion", botBehind: "whyBotBehind" } as const)[door.why] : null;
+
+  if (GUILDED && openName) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={WEB_ORIGIN} name={openName} className={null} level={null} onBack={() => setOpenName(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
+  const folded = GUILDED && !classOpen;
+  const shareToday = () => {
+    if (door?.kind !== "done") return;
+    void Share.share({ message: doorShareText(lang, view?.day ?? today, arena.name[lang], door.mine) }).catch(() => {});
+  };
+  const nameCell = (name: string) => GUILDED
+    ? <Pressable onPress={() => setOpenName(name)} accessibilityRole="link" style={{ flex: 1 }}><Text style={styles.name} numberOfLines={1}>{name}</Text></Pressable>
+    : <Text style={styles.name} numberOfLines={1}>{name}</Text>;
+  const todayPin = pinMine(view?.board ?? [], BOARD_ROWS);
+  const weekPin = pinMine(view?.week ?? [], BOARD_ROWS);
+  const played = playedToday(lang, view?.board.length ?? 0);
+  const todayRow = (r: DailyView["board"][number], i: number) => <View key={`${r.name}-${i}`} style={[styles.row, r.me && styles.rowMe]}>
+    <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
+    {GUILDED && r.hero && PORTRAITS[r.hero] ? <Image source={PORTRAITS[r.hero]} style={styles.rowImg} accessibilityLabel={HEROES.find((h) => h.id === r.hero)?.name[lang] ?? r.hero} /> : null}
+    {nameCell(r.name)}
+    {r.won ? <Text style={styles.crown}>♛</Text> : null}
+    <Text style={styles.small}>{clock(r.seconds)}</Text>
+    <Text style={styles.score}>{r.score.toLocaleString()}</Text>
+  </View>;
+  const weekRow = (r: DailyView["week"][number], i: number) => <View key={`${r.name}-${i}`} style={[styles.row, r.me && styles.rowMe]}>
+    <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
+    {nameCell(r.name)}
+    <Text style={styles.small}>{w(lang, "runs", { n: r.runs })}</Text>
+    <Text style={styles.score}>{r.total.toLocaleString()}</Text>
+  </View>;
+  const pinned = (rows: ReactElement | null) => rows ? <><Text style={[common.muted, styles.pinLabel]}>{dw(lang, "yourPlace").toUpperCase()}</Text>{rows}</> : null;
 
   return <Screen onRefresh={load}>
     <Animated.View entering={FadeIn.duration(300)}>
@@ -152,14 +205,20 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     </Animated.View>
 
     {loading ? <ActivityIndicator color={colors.gold} style={{ marginTop: 24 }} /> : <>
-      {chars.length ? <>
+      {folded ? (() => { const h = HEROES.find((x) => x.id === hero)!; return <Pressable onPress={() => setClassOpen(true)} accessibilityRole="button" accessibilityLabel={`${playAs ? `${playAs.name}, ` : ""}${h.name[lang]}. ${dw(lang, "changeClass")}`}
+        style={({ pressed }) => [styles.fold, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <Image source={PORTRAITS[h.id]} style={styles.charImg} />
+        <Text style={[styles.charName, { color: h.color, flex: 1 }]} numberOfLines={1}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
+        <Text style={styles.foldLink}>{dw(lang, "changeClass")}</Text>
+      </Pressable>; })() : null}
+      {!folded && chars.length ? <>
         <Text style={common.label}>{w(lang, "playAs").toUpperCase()}</Text>
         <View style={styles.chars}>
           {chars.slice(0, 6).map((c) => {
             const def = HEROES.find((h) => h.id === c.hero)!;
             const on = playAs?.id === c.id;
             const locked = door?.kind === "resume" && c.hero !== hero;
-            return <Pressable key={c.id} disabled={locked} onPress={() => { setPlayAs(c); setHero(c.hero); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
+            return <Pressable key={c.id} disabled={locked} onPress={() => { setPlayAs(c); setHero(c.hero); if (GUILDED) setClassOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
               style={({ pressed }) => [styles.char, on && styles.charOn, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[c.hero]} style={styles.charImg} />
               <View style={{ flexShrink: 1 }}>
@@ -170,13 +229,13 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
           })}
         </View>
       </> : null}
-      <Text style={common.label}>{(chars.length ? w(lang, "orClass") : w(lang, "chooseHero")).toUpperCase()}</Text>
+      {!folded ? <><Text style={common.label}>{(chars.length ? w(lang, "orClass") : w(lang, "chooseHero")).toUpperCase()}</Text>
       <View style={styles.heroes}>
         {HEROES.map((h, i) => {
           const on = hero === h.id && !playAs;
           const locked = door?.kind === "resume" && h.id !== hero;
           return <Animated.View key={h.id} entering={FadeInDown.delay(40 * i).springify().damping(16)} style={styles.heroCell}>
-            <Pressable onPress={() => { if (locked) return; setHero(h.id); setPlayAs(null); }} disabled={locked} accessibilityRole="radio" accessibilityState={{ selected: on }}
+            <Pressable onPress={() => { if (locked) return; setHero(h.id); setPlayAs(null); if (GUILDED) setClassOpen(false); }} disabled={locked} accessibilityRole="radio" accessibilityState={{ selected: on }}
               style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[h.id]} style={styles.heroImg} />
               <Text style={[styles.heroName, { color: h.color }]} numberOfLines={1}>{h.name[lang]}</Text>
@@ -184,7 +243,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
             </Pressable>
           </Animated.View>;
         })}
-      </View>
+      </View></> : null}
       {(() => { const h = HEROES.find((x) => x.id === hero)!; return <View style={styles.gift}>
         <Text style={[styles.giftName, { color: h.color }]}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
         <Text style={styles.giftText}>{h.gift[lang]}</Text>
@@ -195,6 +254,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
         <Text style={common.heroTitle}>{w(lang, "doneToday")}</Text>
         <Text style={styles.big}>{w(lang, "yourScore", { score: door.mine.score.toLocaleString() })}</Text>
         <Text style={common.muted}>{clock(door.mine.seconds)} · {door.mine.kills} {w(lang, "kills").toLowerCase()}{door.mine.won ? ` · ${w(lang, "bossDown")}` : ""}</Text>
+        {GUILDED ? <Pressable onPress={shareToday} accessibilityRole="button" style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.7 }]}><Text style={styles.shareText}>{dw(lang, "shareToday")}</Text></Pressable> : null}
       </Card> : null}
       {door?.kind === "start" || door?.kind === "resume" ? <>
         <Pressable onPress={startDaily} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -211,29 +271,31 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
         <Text style={daily ? styles.practiceSub : styles.ctaSub}>{best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceNote")}</Text>
       </Pressable>
 
+      {IS_GAME && weekly ? <Pressable onPress={startWeekly} accessibilityRole="button" style={({ pressed }) => [styles.practice, styles.weekly, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <Text style={styles.practiceText}>{w(lang, "weekly")}</Text>
+        <Text style={styles.practiceSub}>{weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
+      </Pressable> : null}
+
       {view?.member ? <View style={{ marginTop: 18 }}>
         <SegmentedTabs value={boardTab} onChange={setBoardTab} options={[{ value: "today", label: w(lang, "boardToday") }, { value: "week", label: w(lang, "boardWeek") }]} />
         <Card style={{ marginTop: 10 }}>
-          {boardTab === "today" ? (view.board.length ? view.board.slice(0, 20).map((r, i) => <View key={`${r.name}-${i}`} style={[styles.row, r.me && styles.rowMe]}>
-            <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
-            <Text style={styles.name} numberOfLines={1}>{r.name}</Text>
-            {r.won ? <Text style={styles.crown}>♛</Text> : null}
-            <Text style={styles.small}>{clock(r.seconds)}</Text>
-            <Text style={styles.score}>{r.score.toLocaleString()}</Text>
-          </View>) : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>)
-            : view.week.length ? view.week.slice(0, 20).map((r, i) => <View key={`${r.name}-${i}`} style={[styles.row, r.me && styles.rowMe]}>
-              <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
-              <Text style={styles.name} numberOfLines={1}>{r.name}</Text>
-              <Text style={styles.small}>{w(lang, "runs", { n: r.runs })}</Text>
-              <Text style={styles.score}>{r.total.toLocaleString()}</Text>
-            </View>) : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>}
+          {boardTab === "today" && GUILDED && played ? <Text style={[common.muted, styles.played]}>{played}</Text> : null}
+          {boardTab === "today"
+            ? (view.board.length ? <>{(GUILDED ? todayPin.top : view.board.slice(0, BOARD_ROWS)).map(todayRow)}{GUILDED && todayPin.mine ? pinned(todayRow(todayPin.mine.row, todayPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>)
+            : view.week.length ? <>{(GUILDED ? weekPin.top : view.week.slice(0, BOARD_ROWS)).map(weekRow)}{GUILDED && weekPin.mine ? pinned(weekRow(weekPin.mine.row, weekPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>}
         </Card>
       </View> : null}
     </>}
 
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
-        practiceBest={best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } void playGamesCrypt(score, game.init.mode === "daily"); }} /> : null}
+        practiceBest={game.weekly ? (weekly?.best ?? 0) : best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()}
+        onPracticeAgain={() => { const again = game.weekly ? startWeekly : startPractice; setGame(null); setTimeout(again, 50); }}
+        onScore={(score) => {
+          if (game.weekly) { finishWeekly(game.weekly, score); return; }
+          if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); }
+          void playGamesCrypt(score, game.init.mode === "daily");
+        }} /> : null}
     </Modal>
   </Screen>;
 }
@@ -278,6 +340,7 @@ const styles = StyleSheet.create({
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, fontFamily: TITLE_FONT },
   ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2 },
   practice: { borderWidth: 1, borderColor: "#5a4a28", borderRadius: 14, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 12, paddingVertical: 8 },
+  weekly: { borderColor: "#7a3b2a", backgroundColor: "rgba(60,14,8,0.35)" },
   practiceText: { color: colors.gold, fontWeight: "800", fontSize: 16 },
   practiceSub: { color: colors.muted, fontSize: 12, marginTop: 2, textAlign: "center", paddingHorizontal: 12 },
   big: { color: colors.gold, fontSize: 22, fontWeight: "800" },
@@ -287,5 +350,12 @@ const styles = StyleSheet.create({
   name: { color: colors.text, flex: 1, fontWeight: "600" },
   crown: { color: colors.gold },
   small: { color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] },
+  rowImg: { width: 22, height: 22 },
+  played: { marginBottom: 4 },
+  pinLabel: { fontSize: 11, letterSpacing: 1.5, marginTop: 10, marginBottom: 2 },
+  fold: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 8, paddingHorizontal: 10 },
+  foldLink: { color: colors.gold, fontWeight: "700", fontSize: 13 },
+  shareBtn: { marginTop: 10, alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: "#5a4a28" },
+  shareText: { color: colors.gold, fontWeight: "800", fontSize: 14 },
   score: { color: colors.text, fontWeight: "800", minWidth: 56, textAlign: "right", fontVariant: ["tabular-nums"] }
 });

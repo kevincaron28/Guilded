@@ -15,6 +15,19 @@ earns a dungeon score and can put you, your group and your guild on the public
 2. **Enter a dungeon with your group.** Recording starts by itself and the run ends on the final boss.
 3. **See your result in game** in the Dungeons window (`/gdg`), with your time, score and the season best.
 
+## Find a group
+
+The guild's group finder is the same list in Discord, the phone app and the game:
+
+- **In Discord**, an officer or member posts a group with `/dungeon group`. Each player shows like on a raid sign-up:
+  class, character, level, item level, and for a dungeon their timing rating, role grade and runs of that dungeon this season.
+  A line under the roles gives the group's average level and item level.
+- **Join with a button** (Tank, Healer or DPS). If you have several characters, you pick which one joins, and you can change it
+  later with **Change character**. A character outside the group's levels, ruleset, faction or Hardcore realm is refused with the reason.
+- **On the phone**, the Groups page lists the same groups, your own first, with each player's level and item level.
+- **In game**, the Guild groups page (or `/guilded groups`) shows the open groups, with Tank, Healer and DPS to join, Leave, and
+  Invite group for the leader. A click in game reaches Discord and the phone with the next companion upload.
+
 ## Get it on the leaderboards
 
 An addon cannot reach the internet, so a run travels through a **companion**, the free Windows app:

@@ -21,7 +21,7 @@ describe("officer panel", () => {
     for (const lang of ["en", "fr"] as const) {
       const message = officerPanelMessage("cmabcdefghijklmnopqrstuvwx", lang);
       const buttons = message.components.flatMap((row) => row.toJSON().components as any[]);
-      expect(buttons.map((entry) => entry.custom_id)).toEqual(PANEL_TOOLS.map((tool) => `opanel:cmabcdefghijklmnopqrstuvwx:${tool.key}`));
+      expect(buttons.map((entry) => entry.custom_id)).toEqual([...PANEL_TOOLS.map((tool) => `opanel:cmabcdefghijklmnopqrstuvwx:${tool.key}`), "opanel:cmabcdefghijklmnopqrstuvwx:recruit"]);
       for (const entry of buttons) expect(entry.custom_id.length).toBeLessThanOrEqual(100);
       expect(message.content.length).toBeLessThanOrEqual(2000);
     }

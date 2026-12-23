@@ -164,6 +164,7 @@ const apiMethods = new Map([
   ["/api/v1/me/polls", ["GET"]],
   ["/api/v1/me/polls/vote", ["POST"]],
   ["/api/v1/me/polls/create", ["POST"]],
+  ["/api/v1/me/polls/close", ["POST"]],
   ["/api/v1/me/apply-form", ["GET"]],
   ["/api/v1/me/applications", ["GET"]],
   ["/api/v1/me/apply", ["POST"]],
@@ -173,6 +174,8 @@ const apiMethods = new Map([
   ["/api/v1/me/world-buff", ["POST"]],
   ["/api/v1/me/announcements", ["GET", "POST"]],
   ["/api/v1/me/announcements/delete", ["POST"]],
+  ["/api/v1/me/announcements/pin", ["POST"]],
+  ["/api/v1/me/announcements/edit", ["POST"]],
   // Guilded 10.1: the member's next raid for their Discord status; officers' server switch.
   ["/api/v1/me/raid-status", ["GET", "POST"]],
   // Phone app: am I a supporter (supporters see no ad banner in the app either).
@@ -183,6 +186,11 @@ const apiMethods = new Map([
   ["/api/v1/me/crafting", ["GET"]],
   ["/api/v1/me/craft-request", ["POST"]],
   ["/api/v1/me/craft-request/cancel", ["POST"]],
+  // Phone page review 5: open guild orders one of my characters can make, and claiming one.
+  ["/api/v1/me/craft-orders", ["GET"]],
+  ["/api/v1/me/craft-orders/claim", ["POST"]],
+  ["/api/v1/me/map/coming", ["POST"]],
+  ["/api/v1/me/bank-request/cancel", ["POST"]],
   // Guilded Collection (phone card game): read, open the daily pack, craft.
   ["/api/v1/companion/cards", ["GET"]],
   ["/api/v1/companion/cards/open", ["POST"]],

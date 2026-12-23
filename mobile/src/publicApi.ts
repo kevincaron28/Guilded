@@ -6,10 +6,13 @@ export interface BoardCharacter { rank: number; name: string; realm: string | nu
 export interface BoardGuild { rank: number; id: string; name: string; slug: string | null; points: number; rated: number }
 export interface BoardBracket { key: string; name: string; characters: BoardCharacter[]; guilds: BoardGuild[] }
 export interface SeasonChoice { id: string; label: string }
-export interface Boards { season: string; seasonId: string; seasons: SeasonChoice[]; brackets: BoardBracket[] }
+export interface Boards { season: string; seasonId: string; seasons: SeasonChoice[]; brackets: BoardBracket[]; /** Each dungeon's fastest runs (page review 18, a newer server). */ dungeons?: DungeonBoard[] }
+export interface DungeonRun { runId: string; durationSec: number; endedAt: string; players: { name: string; className: string | null }[] }
+export interface DungeonBoard { instanceId: number; name: string; runs: number; bestSec: number | null; fastest: DungeonRun[] }
 
 export interface DuelPlayer { rank: number | null; name: string; realm: string | null; className: string | null; level: number | null; guild: string | null; rating: number; ranked: boolean; wins: number; losses: number; winRate: number; streak: number }
-export interface Duels { season: string; seasons: SeasonChoice[]; duels: number; players: DuelPlayer[] }
+export interface Duels { season: string; seasons: SeasonChoice[]; duels: number; players: DuelPlayer[]; /** The latest duels, newest first (page review 19). */ recent: RecentDuel[] }
+export interface RecentDuel { at: string; winner: string; loser: string; winnerChange: number; loserChange: number; rated: boolean; fled: boolean }
 
 export interface PublicRosterRow { name: string; className: string; role: "TANK" | "HEALER" | "DPS"; bench: boolean; trial: boolean }
 export interface PublicRankingRow { name: string; ep: number; gp: number; pr: number; belowMin: boolean }
@@ -41,8 +44,25 @@ export function parseBoards(body: unknown): Boards {
         characters: arr(b.characters).flatMap((r) => { const c = obj(r); return c && str(c.name) ? [{ rank: num(c.rank), name: str(c.name)!, realm: str(c.realm), className: str(c.className), role: str(c.role), points: num(c.points), guild: str(c.guild) }] : []; }),
         guilds: arr(b.guilds).flatMap((r) => { const g = obj(r); return g && str(g.id) && str(g.name) ? [{ rank: num(g.rank), id: str(g.id)!, name: str(g.name)!, slug: str(g.slug), points: num(g.points), rated: num(g.rated) }] : []; })
       }];
-    })
+    }),
+    ...(Array.isArray(data.dungeons) ? { dungeons: parseDungeonBoards(data.dungeons) } : {})
   };
+}
+
+/** Page review 18: each dungeon's fastest runs, as the boards answer gives them with ?dungeons=1. */
+export function parseDungeonBoards(raw: unknown[]): DungeonBoard[] {
+  return raw.slice(0, 60).flatMap((entry) => {
+    const d = obj(entry);
+    const name = str(d?.name);
+    if (!d || !name || !Number.isFinite(d.instanceId)) return [];
+    const fastest = arr(d.fastest).slice(0, 10).flatMap((r) => {
+      const run = obj(r);
+      if (!run || !str(run.runId) || !Number.isFinite(run.durationSec)) return [];
+      const players = arr(run.players).slice(0, 10).flatMap((p) => { const player = obj(p); return player && str(player.name) ? [{ name: str(player.name)!.slice(0, 40), className: str(player.className) }] : []; });
+      return [{ runId: str(run.runId)!, durationSec: num(run.durationSec), endedAt: str(run.endedAt) ?? "", players }];
+    });
+    return [{ instanceId: num(d.instanceId), name: name.slice(0, 60), runs: num(d.runs), bestSec: Number.isFinite(d.bestSec) ? num(d.bestSec) : null, fastest }];
+  });
 }
 
 /** The duel ladder (GET /leaderboards/duels.json). The server answers 404 until the ladder opens (1 December 2026). */
@@ -56,6 +76,11 @@ export function parseDuels(body: unknown): Duels {
       if (!p || !str(p.name)) return [];
       return [{ rank: typeof p.rank === "number" ? p.rank : null, name: str(p.name)!, realm: str(p.realm), className: str(p.className), level: typeof p.level === "number" ? p.level : null, guild: str(p.guild),
         rating: num(p.rating), ranked: p.ranked === true, wins: num(p.wins), losses: num(p.losses), winRate: num(p.winRate), streak: num(p.streak) }];
+    }),
+    recent: arr(data.recent).slice(0, 10).flatMap((raw) => {
+      const d = obj(raw);
+      if (!d || !str(d.winner) || !str(d.loser)) return [];
+      return [{ at: str(d.at) ?? "", winner: str(d.winner)!.slice(0, 40), loser: str(d.loser)!.slice(0, 40), winnerChange: num(d.winnerChange), loserChange: num(d.loserChange), rated: d.rated === true, fled: d.fled === true }];
     })
   };
 }
@@ -111,7 +136,8 @@ export function parsePublicGuild(body: unknown): PublicGuild {
 const getJson = getJsonBounded;
 
 export const fetchBoards = async (origin: string, lang: "en" | "fr", season?: string): Promise<Boards> =>
-  parseBoards(await getJson(`${origin}/leaderboards/boards.json?lang=${lang}${season ? `&season=${encodeURIComponent(season)}` : ""}`));
+  // Page review 18: up to 50 rows of each board and each dungeon's fastest runs (an older server ignores both and sends 10 rows).
+  parseBoards(await getJson(`${origin}/leaderboards/boards.json?lang=${lang}&limit=50&dungeons=1${season ? `&season=${encodeURIComponent(season)}` : ""}`));
 /** Null while the duel ladder is not open yet (the server answers 404). */
 export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: string): Promise<Duels | null> => {
   try { return parseDuels(await getJson(`${origin}/leaderboards/duels.json?lang=${lang}${season ? `&when=${encodeURIComponent(season)}` : ""}`)); }

@@ -10,6 +10,7 @@ import { colors } from "../ui";
 import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useKeyboardScroll } from "../useKeyboardScroll";
+import { siw, timeLeft } from "./signInView";
 
 // Discord sign-in (the companion flow), a pairing code, and the sample guild. Moved from GuildScreen.
 
@@ -41,6 +42,11 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
   const [unreachable, setUnreachable] = useState(false);
   // 0.7.0: the keyboard no longer covers the pairing code, server ID or server address fields (Testers Community report).
   const keyboard = useKeyboardScroll();
+  // Page review 32: the code's time left, "Get a new code" after it runs out, and the common fixes.
+  const [now, setNow] = useState(Date.now());
+  const [expired, setExpired] = useState(false);
+  const [trouble, setTrouble] = useState(false);
+  useEffect(() => { if (!pending) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [pending]);
 
   useEffect(() => {
     if (!pending) return;
@@ -65,7 +71,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
           timer = setTimeout(() => void tick(), step.delayMs);
           return;
         }
-        if (step.kind === "expired") return end(t(lang, "expired"));
+        if (step.kind === "expired") { setExpired(true); return end(t(lang, "expired")); }
         if (step.kind === "refused") return end(errorText(step.error, lang, t(lang, "signInTitle")));
         const session = { ...step.grant, apiOrigin: pending.origin };
         try { await saveSession(session); }
@@ -93,6 +99,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     const origin = originOrError();
     if (!origin) return;
     setBusy(true);
+    setExpired(false);
     setError(null);
     try {
       await saveOrigin(origin);
@@ -141,13 +148,18 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
       </> : <>
         <Text style={common.code} accessibilityLabel={pending.confirm.split("").join(" ")} maxFontSizeMultiplier={1.3}>{pending.confirm}</Text>
         <Text style={common.muted}>{t(lang, "codeHelp")}</Text>
+        {(() => { const left = timeLeft(pending.expiresAt, now); return left ? <Text style={[common.muted, { fontVariant: ["tabular-nums"] }]}>{siw(lang, "expiresIn", { time: left })}</Text> : null; })()}
       </>}
       <View style={styles.waiting} accessibilityLiveRegion="polite"><ActivityIndicator color={colors.gold} size="small" /><Text style={[common.muted, styles.waitingText]}>{t(lang, unreachable ? "signInRetrying" : "waiting")}</Text></View>
       <Pressable onPress={() => void Linking.openURL(pending.url).catch(() => setError(t(lang, "openPageFailed")))} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{t(lang, "openPage")}</Text></Pressable>
       <Pressable onPress={() => setPending(null)} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{t(lang, "cancel")}</Text></Pressable>
     </View> : <Pressable onPress={() => void start()} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[common.primary, busy && common.disabled]}>
-      {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={common.primaryText}>{t(lang, "signInButton")}</Text>}
+      {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={common.primaryText}>{expired ? siw(lang, "newCode") : t(lang, "signInButton")}</Text>}
     </Pressable>}
+    <Pressable onPress={() => setTrouble(!trouble)} accessibilityRole="button" accessibilityState={{ expanded: trouble }} style={common.textButton}>
+      <Text style={common.textButtonLabel}>{siw(lang, "trouble")} {trouble ? "−" : "+"}</Text>
+    </Pressable>
+    {trouble ? <View style={{ gap: 6 }}>{(["fix1", "fix2", "fix3"] as const).map((key, i) => <Text key={key} style={common.body}>{`${i + 1}. ${siw(lang, key)}`}</Text>)}</View> : null}
     <View style={common.hero}>
       <Text style={common.heroTitle}>{t(lang, "preview")}</Text>
       <Text style={common.muted}>{t(lang, "previewNote")}</Text>

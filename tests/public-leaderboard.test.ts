@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearLeaderboardCaches, createLeaderboardPages, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { guildPageStats, guildSlugs, unrankedReason } from "../src/services/guild-public-stats.js";
 import { characterKey } from "../companion/character-identity.mjs";
 import { publicRules } from "../src/services/public-score.js";
@@ -607,6 +607,35 @@ describe("leaderboard and personal pages", () => {
     expect(nobody.player).toEqual({ brackets: [], runs: [] });
   });
 
+  it("reads the phone board length between 10 and 50", () => {
+    expect(boardLimit(null)).toBe(10);
+    expect(boardLimit("abc")).toBe(10);
+    expect(boardLimit("5")).toBe(10);
+    expect(boardLimit("30")).toBe(30);
+    expect(boardLimit("500")).toBe(50);
+  });
+
+  // Page review 18 (phone): longer boards with ?limit=, each dungeon's fastest runs with ?dungeons=1; nothing changes without them.
+  it("adds longer lists and each dungeon's fastest runs to the phone boards only when asked", async () => {
+    const { request } = setup();
+    const plain = JSON.parse((await request("GET", "/leaderboards/boards.json?lang=en")).body) as { dungeons?: unknown; brackets: { characters: unknown[] }[] };
+    expect(plain.dungeons).toBeUndefined();
+    const longer = JSON.parse((await request("GET", "/leaderboards/boards.json?lang=en&limit=50&dungeons=1")).body) as {
+      brackets: { characters: { rank: number }[] }[]; dungeons: { instanceId: number; name: string; runs: number; bestSec: number | null; fastest: { runId: string; durationSec: number; players: { name: string }[] }[] }[] };
+    for (const [i, bracket] of longer.brackets.entries()) {
+      expect(bracket.characters.length).toBeGreaterThanOrEqual(plain.brackets[i]!.characters.length);
+      expect(bracket.characters.length).toBeLessThanOrEqual(50);
+    }
+    expect(longer.dungeons.length).toBeGreaterThan(0);
+    for (const dungeon of longer.dungeons) {
+      expect(dungeon.fastest.length).toBeLessThanOrEqual(5);
+      const times = dungeon.fastest.map((run) => run.durationSec);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      if (dungeon.fastest.length) expect(dungeon.bestSec).toBe(times[0]);
+      for (const run of dungeon.fastest) expect(run.players.length).toBeGreaterThan(0);
+    }
+  });
+
   // 0.4.0 season selector: the JSON lists the seasons it can serve and ?season= picks one (an unknown id means the current one).
   it("lists the seasons the phone boards can show and accepts ?season=", async () => {
     const { request } = setup();
@@ -665,6 +694,25 @@ describe("leaderboard and personal pages", () => {
     expect(frRecords).toContain("Scarlet Monastery");
     const run = await request("GET", "/leaderboards/run/d1");
     if (run.status === 200) expect(run.body).toContain("The Deadmines");
+  });
+
+  it("lists each dungeon's fastest record runs, folded per dungeon (website pick WP2)", async () => {
+    const deadmines = (id: string, sec: number) => leaderRun(id, sec, [player("Kev", "Warrior", "TANK", 20), player("Amy", "Priest", "HEALER", 20)], { instanceId: 36, dungeonName: "The Deadmines" });
+    const runs = [deadmines("d1", 2000), deadmines("d2", 1900), deadmines("d3", 2300), deadmines("d4", 2100), deadmines("d5", 2200), deadmines("d6", 2400)];
+    const { request } = setup(runs);
+    const en = await request("GET", "/leaderboards/dungeons/?lang=en");
+    const all = en.body.slice(en.body.indexOf("Fastest runs by dungeon"));
+    expect(all).toContain('<details class="fastest">');
+    const from = all.indexOf("<b>The Deadmines</b>");
+    expect(from).toBeGreaterThan(-1);
+    const part = all.slice(from, all.indexOf("</details>", from));
+    expect(part).toContain("record 31:40");
+    expect(part.indexOf("/leaderboards/run/d2")).toBeGreaterThan(-1);
+    expect(part.indexOf("/leaderboards/run/d2")).toBeLessThan(part.indexOf("/leaderboards/run/d1"));
+    expect(part).not.toContain("/leaderboards/run/d6");
+    expect(part).toContain("dungeon=36");
+    const fr = await request("GET", "/leaderboards/dungeons/?lang=fr");
+    expect(fr.body).toContain("Essais les plus rapides par donjon");
   });
 
   it("shows scores, top runs this week, class colours, confirmation badges and history", async () => {
@@ -747,6 +795,22 @@ describe("leaderboard and personal pages", () => {
     const rows = await request("GET", "/leaderboards/characters/?bracket=15-29");
     expect(rows.body).toContain('class="tag guild-tag">&lt;<a href="/forever/leaderboards/guild/quebec-gold');
     expect(rows.body).not.toContain("guild/g1");
+  });
+
+  it("searches the character ranking by name, keeping each place (website pick WP3)", async () => {
+    const { request } = setup();
+    const found = await request("GET", "/leaderboards/characters/?lang=en&q=AMY");
+    expect(found.status).toBe(200);
+    expect(found.body).toContain('name="q"');
+    expect(found.body).toContain("for “AMY”");
+    expect(found.body).toContain('class="char c-priest"');
+    expect(found.body).not.toContain('class="char c-warrior"');
+    expect(found.body).toContain("Clear search");
+    const none = await request("GET", "/leaderboards/characters/?lang=en&q=zzzz");
+    expect(none.body).toContain("Nothing matches");
+    const fr = await request("GET", "/leaderboards/characters/?lang=fr&q=amy");
+    expect(fr.body).toContain("Effacer la recherche");
+    expect((await request("GET", "/leaderboards/dungeons/?lang=en")).body).toContain('action="/leaderboards/characters/" role="search"');
   });
 
   it("serves guild JSON with the rank, dungeons and no ids", async () => {

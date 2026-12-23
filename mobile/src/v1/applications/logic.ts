@@ -8,6 +8,8 @@ export interface ApplyForm {
 export interface ApplicationRow {
   id: string; character: string; className: string; spec: string; role: Role | null; core: { id: string; name: string } | null;
   experience: string; availability: string; notes: string | null; status: string; createdAt: string; reviewedAt: string | null; mine: boolean;
+  /** Page review 15: the officer's note with the decision (newer servers). */
+  reviewNote: string | null;
 }
 export interface ApplicationsAnswer { officer: boolean; mine: ApplicationRow[]; pending: ApplicationRow[]; recent: ApplicationRow[] }
 
@@ -35,7 +37,7 @@ function parseRow(raw: unknown): ApplicationRow[] {
     id: str(row.id)!, character: str(row.character)!, className: str(row.className) ?? "", spec: str(row.spec) ?? "", role: asRole(row.role),
     core: core && str(core.id) && str(core.name) ? { id: str(core.id)!, name: str(core.name)! } : null,
     experience: str(row.experience) ?? "", availability: str(row.availability) ?? "", notes: str(row.notes), status: str(row.status) ?? "PENDING",
-    createdAt: str(row.createdAt) ?? "", reviewedAt: str(row.reviewedAt), mine: row.mine === true
+    createdAt: str(row.createdAt) ?? "", reviewedAt: str(row.reviewedAt), mine: row.mine === true, reviewNote: str(row.reviewNote)
   }];
 }
 
@@ -71,3 +73,31 @@ export function applyBody(target: { guildDiscordId?: string; slug?: string }, dr
     }
   };
 }
+
+// Page review 15 (22 Dec 2026, Kevin: "All 6"): waiting time, role and core filters, folded long answers.
+
+/** Whole days an application has waited, or null without a date. */
+export function waitingDays(createdAt: string, now = Date.now()): number | null {
+  const at = Date.parse(createdAt);
+  return Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / 86_400_000)) : null;
+}
+
+/** The roles that appear among these applications, in Tank, Healer, DPS order. */
+export const rolesIn = (rows: readonly ApplicationRow[]): Role[] => ROLES.filter((role) => rows.some((row) => row.role === role));
+
+/** The cores these applications are for ("general" for none), in first-seen order. */
+export function coresIn(rows: readonly ApplicationRow[]): { id: string; name: string | null }[] {
+  const out: { id: string; name: string | null }[] = [];
+  for (const row of rows) {
+    const id = row.core?.id ?? "general";
+    if (!out.some((core) => core.id === id)) out.push({ id, name: row.core?.name ?? null });
+  }
+  return out;
+}
+
+/** Applications matching the chosen role and core (null: any). */
+export const filterApplications = (rows: readonly ApplicationRow[], role: Role | null, core: string | null): ApplicationRow[] =>
+  rows.filter((row) => (!role || row.role === role) && (!core || (row.core?.id ?? "general") === core));
+
+/** Whether an answer is long enough to fold to three lines. */
+export const isLongAnswer = (text: string): boolean => text.length > 180 || text.split("\n").length > 3;

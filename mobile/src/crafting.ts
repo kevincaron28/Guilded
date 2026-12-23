@@ -168,3 +168,19 @@ export function requestAge(createdAt: string, now: number, lang: "en" | "fr"): s
   if (minutes < 1) return lang === "fr" ? "à l'instant" : "just now";
   return lang === "fr" ? `il y a ${n} ${unit}` : `${n} ${unit} ago`;
 }
+
+// Page review 5 (22 Dec 2026, Kevin: "All 6").
+/** Crafters seen in game today first (🟢), the server's order kept inside each half. */
+export function craftersByToday(item: CraftableItem, now: number): { name: string; today: boolean }[] {
+  const rows = item.crafters.map((name) => ({ name, today: seenToday(item.crafterSeen?.find((c) => c.name === name)?.seen, now) }));
+  return [...rows.filter((row) => row.today), ...rows.filter((row) => !row.today)];
+}
+
+export const RECENT_MAX = 5;
+/** My recent searches, newest first, no repeats (case ignored), at most RECENT_MAX. Stored as one line per search. */
+export function addRecent(list: readonly string[], query: string): string[] {
+  const q = query.trim();
+  if (q.length < MIN_SEARCH) return [...list];
+  return [q, ...list.filter((item) => item.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX);
+}
+export const parseRecent = (raw: string): string[] => raw.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, RECENT_MAX);

@@ -21,6 +21,13 @@ describe("mobile companion client", () => {
     expect(parseGrant({ companionCredential: "short" })).toBeNull();
   });
 
+  it("takes the server icon only from Discord's image address (page review 16)", () => {
+    const body = sampleHubBody as unknown as { guild: Record<string, unknown> };
+    expect(parseHub(sampleHubBody).iconUrl).toBeNull();
+    expect(parseHub({ ...body, guild: { ...body.guild, iconUrl: "https://cdn.discordapp.com/icons/1/a.png?size=64" } }).iconUrl).toBe("https://cdn.discordapp.com/icons/1/a.png?size=64");
+    expect(parseHub({ ...body, guild: { ...body.guild, iconUrl: "https://example.com/a.png" } }).iconUrl).toBeNull();
+  });
+
   it("keeps guild rank and spec from the hub, and wishlist priority from manage", () => {
     const hub = parseHub(sampleHubBody);
     expect(hub.characters.map((character) => [character.name, character.rank, character.spec])).toEqual([
@@ -147,7 +154,7 @@ describe("mobile companion client", () => {
     expect(JSON.parse(calls[1]![1].body)).toEqual({ guildDiscordId: "123456", enabled: true, locale: "fr", expoPushToken: "ExponentPushToken[abc]", helpChannel: true });
     expect(await client.deviceStatus("123456")).toBe(true);
     // An older bot answers only `enabled`: both optional pushes read as on.
-    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, needsHelpChannel: false });
+    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, craftUpdates: true, wishlistDrops: true, bankUpdates: true, newPolls: true, newApplications: false, needsHelpChannel: false });
   });
 
   it("sends one push kind change and reads the stored kinds (0.6.0)", async () => {
@@ -157,7 +164,7 @@ describe("mobile companion client", () => {
     await client.device("123456", true, "en", "ExponentPushToken[abc]", { helpCalls: false });
     const calls = fetchMock.mock.calls as unknown as [URL, { body: string }][];
     expect(JSON.parse(calls[0]![1].body)).toEqual({ guildDiscordId: "123456", enabled: true, locale: "en", expoPushToken: "ExponentPushToken[abc]", helpCalls: false, helpChannel: true });
-    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: false, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, needsHelpChannel: false });
+    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: false, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, craftUpdates: true, wishlistDrops: true, bankUpdates: true, newPolls: true, newApplications: false, needsHelpChannel: false });
   });
 
   it("asks to register again only when push is on and the bot says this phone has no help channel", async () => {

@@ -1,3 +1,9 @@
+# GoldCandle 0.6.3 beta (23 December 2026)
+
+Ready for WoW Forever 1.60.2:
+
+- The addon's file lists WoW Forever 1.60.2's interface (16002) beside 1.60.1's (16001), so the game sees GoldCandle as made for the new patch. No other change.
+
 # GoldCandle 0.6.2 beta (22 December 2026)
 
 Mailbox fixes from the 22 December in-game check:

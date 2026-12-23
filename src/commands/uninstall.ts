@@ -80,6 +80,8 @@ export async function gatherImpact(guild: DiscordGuild, guildId: string, setting
     if (!id) continue;
     const channel = await guild.channels.fetch(id).catch(() => null);
     if (!channel) continue;
+    // One channel can hold several settings (the announcements share the guide channel): list it once.
+    if (removableChannels.some(row => row.id === channel.id) || keptChannels.includes(`<#${channel.id}>`)) continue;
     // General signups, guide and FAQ are explicitly included in the reset,
     // using their configured IDs even after a rename. Other channels retain
     // the conservative name check.

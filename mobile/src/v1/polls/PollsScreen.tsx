@@ -8,7 +8,7 @@ import { clearSession, type Session } from "../../storage";
 import { Card, EmptyState, LastUpdated, ProgressBar, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { isOpen, newPollBody, nextPicks, parsePoll, parsePolls, share, type Poll } from "./pollData";
+import { CLOSE_CHOICES, closesIn, isOpen, newPollBody, nextPicks, nightOptions, notVotedFirst, parsePoll, parsePolls, share, winners, type Poll } from "./pollData";
 
 // Guild > More > Polls (phone app 1.0): the guild's open polls with bars, a vote that counts like a Discord vote, recently closed polls
 // with their results, and, for officers, a "New poll" form. Counts only: the server never sends who voted.
@@ -41,7 +41,16 @@ const words = {
   posted: { en: "Poll posted.", fr: "Sondage publié." },
   savedOnly: { en: "Poll saved. It could not be posted in Discord, so only the app shows it.", fr: "Sondage enregistré. Il n'a pas pu être publié sur Discord, donc seule l'appli l'affiche." },
   failedPost: { en: "The poll was not posted.", fr: "Le sondage n'a pas été publié." },
-  checkForm: { en: "Add a question and at least two different options.", fr: "Ajoute une question et au moins deux options différentes." }
+  checkForm: { en: "Add a question and at least two different options.", fr: "Ajoute une question et au moins deux options différentes." },
+  closeNow: { en: "Close the poll now", fr: "Fermer le sondage maintenant" }, closeSure: { en: "Yes, close it", fr: "Oui, le fermer" },
+  closedNow: { en: "Poll closed.", fr: "Sondage fermé." }, failedClose: { en: "The poll was not closed.", fr: "Le sondage n'a pas été fermé." },
+  notVoted: { en: "NOT VOTED", fr: "PAS VOTÉ" },
+  tie: { en: "Tie", fr: "Égalité" },
+  closesInMin: { en: "Closes in {n} min", fr: "Se ferme dans {n} min" }, closesInH: { en: "Closes in {n} h", fr: "Se ferme dans {n} h" }, closesInD: { en: "Closes in {n} days", fr: "Se ferme dans {n} jours" },
+  closeAfter: { en: "Closes after", fr: "Se ferme après" },
+  day1: { en: "1 day", fr: "1 jour" }, day3: { en: "3 days", fr: "3 jours" }, week1: { en: "1 week", fr: "1 semaine" }, noEnd: { en: "No end", fr: "Sans fin" },
+  nightStarter: { en: "Which night?", fr: "Quel soir ?" },
+  nightQuestion: { en: "Which nights can you raid?", fr: "Quels soirs peux-tu raider ?" }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang, n?: string | number) => words[key][lang].replace(/\{(n|when)\}/g, String(n ?? ""));
@@ -55,7 +64,7 @@ const SAMPLE = (lang: Lang): Poll[] => lang === "fr" ? [
   { id: "sample-2", question: "Guild event idea", options: ["Duel night", "Dungeon marathon"], maxChoices: 1, closed: true, closesAt: null, createdAt: new Date().toISOString(), counts: [4, 11], total: 15, mine: [1] }
 ];
 
-export function PollsScreen({ lang, session, officer = false }: { lang: Lang; session: Session | null; officer?: boolean }) {
+export function PollsScreen({ lang, session, officer = false, startCreating = false }: { lang: Lang; session: Session | null; officer?: boolean; startCreating?: boolean }) {
   const feed = useCachedResource<Poll[]>(session ? guildCacheKey(session.guildDiscordId, "polls") : `sample.polls.${lang}`, async () => {
     if (!session) return SAMPLE(lang);
     try {
@@ -70,8 +79,26 @@ export function PollsScreen({ lang, session, officer = false }: { lang: Lang; se
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  // Page review 7: the officer shortcut "New poll" on the Tools grid opens the form straight away.
+  const [creating, setCreating] = useState(startCreating);
   const sending = useRef(false);
+  // Page review 13: officers close a poll early (asked twice: it cannot be opened again).
+  const [closing, setClosing] = useState<string | null>(null);
+  const closePoll = async (poll: Poll) => {
+    if (sending.current) return;
+    setNotice(null); setProblem(null);
+    if (!session) { setLocal({ ...local, [poll.id]: { ...poll, closed: true } }); setClosing(null); setNotice(w("sample", lang)); return; }
+    sending.current = true; setBusy(poll.id);
+    try {
+      const body = await new GuildedClient(session.apiOrigin, session.companionCredential).v1("/api/v1/me/polls/close", { method: "POST", body: { guildDiscordId: session.guildDiscordId, pollId: poll.id }, fallback: w("failedClose", lang) });
+      const saved = parsePoll((body as { poll?: unknown } | null)?.poll);
+      setLocal((current) => ({ ...current, [poll.id]: saved ?? { ...poll, closed: true } }));
+      setClosing(null); setNotice(w("closedNow", lang));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) await clearSession();
+      setProblem({ id: poll.id, text: errorText(error, lang, w("failedClose", lang)) });
+    } finally { sending.current = false; setBusy(null); }
+  };
   const data = feed.data;
 
   const vote = async (poll: Poll, option: number) => {
@@ -98,18 +125,26 @@ export function PollsScreen({ lang, session, officer = false }: { lang: Lang; se
   if (!data && feed.failed) return <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />;
   if (!data) return <ActivityIndicator color={colors.gold} style={{ marginVertical: 16 }} />;
   const polls = data.map((poll) => local[poll.id] ?? poll);
-  const open = polls.filter((poll) => isOpen(poll)), done = polls.filter((poll) => !isOpen(poll));
+  // Page review 13: polls I have not voted in come first.
+  const open = notVotedFirst(polls.filter((poll) => isOpen(poll))), done = polls.filter((poll) => !isOpen(poll));
   const card = (poll: Poll) => {
     const live = isOpen(poll);
+    const left = live ? closesIn(poll.closesAt) : null;
+    const top = live ? [] : winners(poll);
     return <Card key={poll.id}>
-      <Text style={[common.body, { fontWeight: "700" }]}>{poll.question}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {live && poll.mine.length === 0 ? <Text style={{ color: colors.bg, backgroundColor: colors.gold, fontSize: 11, fontWeight: "800", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" }}>{w("notVoted", lang)}</Text> : null}
+        <Text style={[common.body, { fontWeight: "700", flex: 1 }]}>{poll.question}</Text>
+      </View>
       <Text style={common.muted}>{[w("votes", lang, poll.total), live ? (poll.maxChoices > 1 ? w("pickMany", lang, poll.maxChoices) : w("pickOne", lang)) : w("ended", lang),
-        live && poll.closesAt ? w("until", lang, formatWhen(poll.closesAt, lang)) : ""].filter(Boolean).join(" · ")}</Text>
+        !left && live && poll.closesAt ? w("until", lang, formatWhen(poll.closesAt, lang)) : "", top.length > 1 ? w("tie", lang) : ""].filter(Boolean).join(" · ")}</Text>
+      {left ? <Text style={[common.muted, left.soon ? { color: colors.gold, fontWeight: "700" } : null]}>{w(left.unit === "min" ? "closesInMin" : left.unit === "h" ? "closesInH" : "closesInD", lang, left.n)}</Text> : null}
       {poll.options.map((option, index) => {
         const mine = poll.mine.includes(index);
+        const best = top.length === 1 && top[0] === index;
         const row = <View style={{ gap: 4, paddingVertical: 6 }}>
           <View style={common.row}>
-            <Text style={[common.body, { flex: 1 }, mine ? { color: colors.gold, fontWeight: "700" } : null]}>{option}{mine ? ` · ${w("yours", lang)}` : ""}</Text>
+            <Text style={[common.body, { flex: 1 }, mine ? { color: colors.gold, fontWeight: "700" } : null, best ? { fontWeight: "800" } : null]}>{best ? "👑 " : ""}{option}{mine ? ` · ${w("yours", lang)}` : ""}</Text>
             <Text style={common.muted}>{share(poll.counts[index] ?? 0, poll.total)}% ({poll.counts[index] ?? 0})</Text>
           </View>
           <ProgressBar done={poll.counts[index] ?? 0} total={poll.total} color={mine ? colors.gold : colors.muted} />
@@ -119,6 +154,10 @@ export function PollsScreen({ lang, session, officer = false }: { lang: Lang; se
           : <View key={index}>{row}</View>;
       })}
       {problem?.id === poll.id ? <Text style={common.error} accessibilityRole="alert">{problem.text}</Text> : null}
+      {officer && live ? (closing === poll.id ? <View style={common.langRow}>
+        <Pressable onPress={() => void closePoll(poll)} disabled={busy === poll.id} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("closeSure", lang)}</Text></Pressable>
+        <Pressable onPress={() => setClosing(null)} accessibilityRole="button" style={[common.secondary, { flex: 1 }]}><Text style={common.secondaryText}>{w("cancel", lang)}</Text></Pressable>
+      </View> : <Pressable onPress={() => setClosing(poll.id)} accessibilityRole="button" accessibilityLabel={`${w("closeNow", lang)}: ${poll.question}`} style={common.secondary}><Text style={common.secondaryText}>{w("closeNow", lang)}</Text></Pressable>) : null}
     </Card>;
   };
   return <>
@@ -159,11 +198,18 @@ function NewPollForm({ lang, session, onClose, onDone }: { lang: Lang; session: 
   };
   return <View style={[common.hero, { gap: 8 }]}>
     <Text style={common.label}>{w("newPoll", lang).toUpperCase()}</Text>
+    <Pressable onPress={() => { setQuestion(w("nightQuestion", lang)); setOptions(nightOptions(lang)); setMulti(true); setProblem(null); }} accessibilityRole="button" style={common.secondary}>
+      <Text style={common.secondaryText}>🗓️ {w("nightStarter", lang)}</Text></Pressable>
     <TextInput value={question} onChangeText={setQuestion} placeholder={w("question", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={250} accessibilityLabel={w("question", lang)} />
     {options.map((value, index) => <TextInput key={index} value={value} onChangeText={(text) => setOptions(options.map((o, i) => i === index ? text : o))}
       placeholder={w("option", lang, index + 1)} placeholderTextColor={colors.muted} style={common.input} maxLength={80} accessibilityLabel={w("option", lang, index + 1)} />)}
     {options.length < 10 ? <Pressable onPress={() => setOptions([...options, ""])} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{w("addOption", lang)}</Text></Pressable> : null}
-    <TextInput value={hours} onChangeText={(text) => setHours(text.replace(/[^0-9.]/g, ""))} keyboardType="number-pad" placeholder={w("hours", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={4} accessibilityLabel={w("hours", lang)} />
+    {/* Page review 13: close-time chips instead of typing hours. */}
+    <Text style={common.body}>{w("closeAfter", lang)}</Text>
+    <View style={common.chips}>
+      {CLOSE_CHOICES.map((choice) => { const on = hours === (choice ? String(choice) : ""); return <Pressable key={choice} onPress={() => setHours(choice ? String(choice) : "")} accessibilityRole="button" accessibilityState={{ selected: on }}
+        style={[common.chip, on && common.chipOn]}><Text style={[common.chipText, on && common.chipTextOn]}>{w(choice === 24 ? "day1" : choice === 72 ? "day3" : choice === 168 ? "week1" : "noEnd", lang)}</Text></Pressable>; })}
+    </View>
     <View style={common.row}>
       <Text style={[common.body, { flex: 1 }]}>{w("multi", lang)}</Text>
       <Switch accessibilityLabel={w("multi", lang)} value={multi} onValueChange={setMulti} trackColor={{ true: colors.green, false: colors.line }} thumbColor={colors.text} />

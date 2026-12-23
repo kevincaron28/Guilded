@@ -123,9 +123,13 @@ describe("direct-download page and release process", () => {
 
   it("lists the SHA-256 of every addon zip the website serves, for this release", () => {
     const zips = readdirSync("site/downloads").filter((name) => name.endsWith(".zip")).sort();
-    expect(Object.keys(guilded.addonZips).sort()).toEqual(zips);
+    // Since 10.3.0 the companion installs every WoW version's own zip. The list also keeps older versions' checksums (their zips
+    // come from GitHub), so a companion that has not updated yet, like the Store's, can still install its addon.
+    const listed = Object.keys(guilded.addonZips).filter((name) => name.includes(`-v${published.version}-`)).sort();
+    expect(listed).toEqual(zips);
+    expect(zips).toEqual(["Guilded", "GuildedDungeons", "GuildedDuels"].flatMap((addon) =>
+      ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"].map((edition) => `${addon}-v${published.version}-${edition}.zip`)).sort());
     for (const name of zips) {
-      expect(name).toContain(`-v${published.version}-forever.zip`);
       expect(guilded.addonZips[name]).toBe(createHash("sha256").update(readFileSync(`site/downloads/${name}`)).digest("hex"));
     }
   });

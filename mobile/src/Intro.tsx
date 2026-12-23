@@ -24,7 +24,8 @@ const words = {
   tabsBody: { en: "Everything is one tap away at the bottom of the screen.", fr: "Tout est à un toucher, en bas de l'écran." },
   guild: { en: "Guild: raid sign-up, loot reserves, map, crafting and activity", fr: "Guilde : inscription aux raids, réserves de butin, carte, artisanat et activité" },
   stats: { en: "Stats: dungeon, duel and raid leaderboards", fr: "Stats : classements des donjons, des duels et des raids" },
-  play: { en: "Play: the Daily Dungeon Run, a new 5-minute crypt every day", fr: "Jouer : le Donjon du jour, une nouvelle crypte de 5 minutes chaque jour" },
+  // Page review 32: the daily crypt is the one-minute rush (engine 4), not five minutes.
+  play: { en: "Play: the Daily Dungeon Run, a new one-minute crypt every day", fr: "Jouer : le Donjon du jour, une nouvelle crypte d'une minute chaque jour" },
   me: { en: "Me: your characters, badges, notifications, help and settings", fr: "Moi : tes personnages, tes badges, les notifications, l'aide et les réglages" },
   news: { en: "News: World of Warcraft headlines", fr: "Nouvelles : les manchettes de World of Warcraft" },
   pairTitle: { en: "Sign in with Discord", fr: "Connecte-toi avec Discord" },
@@ -34,12 +35,13 @@ const words = {
   pairCode: { en: "The code looks like this", fr: "Le code ressemble à ça" },
   lastTitle: { en: "Reminders, then look around", fr: "Les rappels, puis fais le tour" },
   lastBody: { en: "Once signed in, turn on raid reminders in Me > Notifications: the phone reminds you a day, two hours and an hour before each raid. Not ready to sign in? The sample guild fills every screen with made-up names and changes nothing.", fr: "Une fois connecté, active les rappels de raid dans Moi > Notifications : le téléphone te les rappelle un jour, deux heures et une heure avant chaque raid. Pas prêt à te connecter? La guilde d'exemple remplit chaque écran avec des noms inventés et ne change rien." },
-  help: { en: "Questions later? Me > Settings > Help & FAQ.", fr: "Des questions plus tard? Moi > Réglages > Aide et FAQ." }
+  help: { en: "Questions later? Me > Settings > Help & FAQ.", fr: "Des questions plus tard? Moi > Réglages > Aide et FAQ." },
+  signInNow: { en: "Sign in now", fr: "Me connecter maintenant" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 const STEPS = 4;
 
-export function Intro({ lang, setLang, onDone, onSample }: { lang: Lang; setLang: (lang: Lang) => void; onDone: () => void; onSample: () => void }) {
+export function Intro({ lang, setLang, onDone, onSample, onSignIn }: { lang: Lang; setLang: (lang: Lang) => void; onDone: () => void; onSample: () => void; /** Page review 32: the last step's "Sign in now". */ onSignIn?: () => void }) {
   const [page, setPage] = useState(0);
   const pager = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
@@ -97,7 +99,7 @@ export function Intro({ lang, setLang, onDone, onSample }: { lang: Lang; setLang
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
       {last ? <>
         <Pressable onPress={onSample} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{t(lang, "introSample")}</Text></Pressable>
-        <Pressable onPress={onDone} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{t(lang, "introStart")}</Text></Pressable>
+        <Pressable onPress={onSignIn ?? onDone} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{onSignIn ? w("signInNow", lang) : t(lang, "introStart")}</Text></Pressable>
       </> : <View style={styles.row}>
         {page > 0 ? <Pressable onPress={() => go(page - 1)} accessibilityRole="button" style={[common.secondary, styles.half]}><Text style={common.secondaryText}>{t(lang, "introBack")}</Text></Pressable> : <View style={styles.half} />}
         <Pressable onPress={() => go(page + 1)} accessibilityRole="button" style={[common.primary, styles.half]}><Text style={common.primaryText}>{t(lang, "introNext")}</Text></Pressable>

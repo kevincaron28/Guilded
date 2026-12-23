@@ -15,6 +15,7 @@ import { MyCharacters } from "./MyCharacters";
 import type { MeCharacter } from "./meData";
 import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
+import { requestIntro } from "../introSeen";
 import { mw, wishlistLabel } from "./meView";
 import Constants from "expo-constants";
 import { clearAllCaches } from "../cache";
@@ -227,6 +228,7 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
       {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
       {row(t(lang, "rateApp"), () => void openRating(), true)}
       {row(t(lang, "shareApp"), () => void shareApp(lang))}
+      {row(lang === "fr" ? "Revoir l'introduction" : "Show the intro again", requestIntro)}
       <Pressable onPress={() => setNewOpen(!newOpen)} accessibilityRole="button" accessibilityState={{ expanded: newOpen }} style={[common.textButton, linkRow, settingRow]}>
         <Text style={common.textButtonLabel}>{sw(lang, "whatsNew")}</Text><Text style={common.textButtonLabel}>{newOpen ? "−" : "+"}</Text>
       </Pressable>

@@ -9,7 +9,8 @@ export { characterFromLink };
 const words = {
   share: { en: "Share", fr: "Partager" },
   raidMessage: { en: "{title} on Guilded", fr: "{title} sur Guilded" },
-  characterMessage: { en: "{name} on Guilded", fr: "{name} sur Guilded" }
+  characterMessage: { en: "{name} on Guilded", fr: "{name} sur Guilded" },
+  groupMessage: { en: "Join my group: {title}", fr: "Rejoins mon groupe : {title}" }
 } as const;
 export const shareLabel = (lang: Lang): string => words.share[lang];
 
@@ -17,6 +18,12 @@ export const shareLabel = (lang: Lang): string => words.share[lang];
 export function raidShareUrl(guildDiscordId: string, raidId: string): string | null {
   if (!/^\d{5,30}$/.test(guildDiscordId) || !raidId || raidId.length > 200) return null;
   return `${DEFAULT_WEB_ORIGIN}/app/raids?guild=${encodeURIComponent(guildDiscordId)}&raidId=${encodeURIComponent(raidId)}`;
+}
+
+/** Page review 36: the link for one group finder group of one server (the app opens that group). */
+export function groupShareUrl(guildDiscordId: string, groupId: string): string | null {
+  if (!/^\d{5,30}$/.test(guildDiscordId) || !/^[\w:-]{1,120}$/.test(groupId)) return null;
+  return `${DEFAULT_WEB_ORIGIN}/app/groups?guild=${encodeURIComponent(guildDiscordId)}&groupId=${encodeURIComponent(groupId)}`;
 }
 
 /** The link for one public character (a name is letters, up to 40 of them: anything else gives no link). */
@@ -27,6 +34,7 @@ export function characterShareUrl(name: string): string | null {
 }
 
 export const raidShareMessage = (title: string, url: string, lang: Lang): string => `${words.raidMessage[lang].replace("{title}", title)}\n${url}`;
+export const groupShareMessage = (title: string, url: string, lang: Lang): string => `${words.groupMessage[lang].replace("{title}", title)}\n${url}`;
 export const characterShareMessage = (name: string, url: string, lang: Lang): string => `${words.characterMessage[lang].replace("{name}", name)}\n${url}`;
 
 /** Opens the system share sheet. Never throws: a dismissed sheet is not an error. */

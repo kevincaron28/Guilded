@@ -73,7 +73,7 @@ const BAR_ICON: Record<"raids" | "members" | "tools", string> = { raids: "⚔️
  * UX audit (6 December 2026, docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md): it opens on Raids, the part a raider needs on raid night;
  * my characters alone duplicated the Me tab, so they moved under the reserves. The five parts sit on one line.
  */
-export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string; late?: true } | null }) {
+export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string; late?: true; groupId?: string } | null }) {
   const [section, setSection] = useState<Section>(focus?.part ?? "raids");
   // A raid page opened from the Tools grid goes back there, not to Raids.
   const [fromTools, setFromTools] = useState(false);
@@ -231,7 +231,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} officer={preview || Boolean(hub?.officer)} /> : null}
     {section === "bank" ? <BankScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}
-    {section === "groups" ? <GroupsScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "groups" ? <GroupsScreen lang={lang} session={preview ? null : session} focusGroup={focus?.groupId ? { id: focus.groupId, n: focus.n } : null} /> : null}
     {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={preview || Boolean(hub?.officer)} startCreating={startForm === "polls"} /> : null}
     {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} startComposing={startForm === "news"} /> : null}
     {section === "applications" ? <ApplicationsScreen lang={lang} session={preview ? null : session} /> : null}

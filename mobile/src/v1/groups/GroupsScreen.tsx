@@ -8,6 +8,8 @@ import { clearSession, readGroupDrafts, readGroupFilters, saveGroupDrafts, saveG
 import { addDraft, draftOf, dungeonChoices, myGroups, neededRoles, parseDrafts, parseSavedFilters, ROLE_COLOR, ROLE_MARK, type PostDraft, type SavedFilter } from "./groupsExtras";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
+import { groupShareMessage, groupShareUrl } from "../quick/share";
+import { ShareButton } from "../quick/ShareButton";
 import { useCachedResource } from "../../useCachedResource";
 import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, openRoles, parseGroups, scoreText, ROLES,
   type Activity, type FinderFilter, type Filter, type GroupRow, type GroupsData, type PugRow, type Role, type Ruleset } from "./groups";
@@ -68,7 +70,9 @@ const words = {
   myGroups: { en: "MY GROUPS", fr: "MES GROUPES" }, needs: { en: "Needs", fr: "Cherche" }, full: { en: "Full", fr: "Complet" },
   again: { en: "POST AGAIN", fr: "REPUBLIER" }, pickDungeon: { en: "Pick a dungeon", fr: "Choisis un donjon" },
   watching: { en: "Notifying you: {what}", fr: "Notifications pour : {what}" }, anyGroup: { en: "any new group", fr: "tout nouveau groupe" },
-  changeFilter: { en: "Change", fr: "Changer" }, stopFilter: { en: "Stop", fr: "Arrêter" }
+  changeFilter: { en: "Change", fr: "Changer" }, stopFilter: { en: "Stop", fr: "Arrêter" },
+  // Page review 36: a link or push for a group that has closed since.
+  groupGone: { en: "That group has closed or filled up.", fr: "Ce groupe est fermé ou complet." }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -76,7 +80,7 @@ const fill = (text: string, vars: Record<string, string>) => text.replace(/\{(\w
 
 const PVP_ACTIVITIES: Activity[] = ["BATTLEGROUND", "ARENA", "WORLDPVP"];
 
-export function GroupsScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+export function GroupsScreen({ lang, session, focusGroup = null }: { lang: Lang; session: Session | null; focusGroup?: { id: string; n: number } | null }) {
   const [unavailable, setUnavailable] = useState(false);
   // The long poll hands a changed list to the cached resource through this ref, so reload() shows it without asking again.
   const pushed = useRef<GroupsData | null>(null);
@@ -153,6 +157,14 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
   };
   const busy = useRef(false);
   const data = feed.data;
+  // Page review 36: a group finder push or a shared link opens that group (once per link, after the list loads).
+  const focusDone = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusGroup || focusDone.current === focusGroup.n || !data) return;
+    focusDone.current = focusGroup.n;
+    if (data.groups.some((group) => group.id === focusGroup.id)) { setOpen(focusGroup.id); setFilter("all"); }
+    else setNotice(w("groupGone", lang));
+  }, [focusGroup, data]);
 
   const call = async (path: string, body: Record<string, unknown>, done: (answer: Record<string, unknown>) => string) => {
     if (busy.current) return;
@@ -224,6 +236,8 @@ export function GroupsScreen({ lang, session }: { lang: Lang; session: Session |
           {group.members.length ? <Text style={common.body}>{group.members.map(m => { const score = scoreText(m); return `${m.name}${group.slots ? ` (${w(m.role, lang)})` : ""}${score ? ` ${score}` : ""}${m.leader ? ` · ${w("leader", lang)}` : ""}${m.waitlisted ? ` · ${w("waiting", lang)}` : ""}`; }).join(", ")}</Text> : null}
           {group.joined ? <Text style={[common.body, { color: colors.gold }]}>{fill(w(group.joined.waitlisted ? "youWait" : "you", lang), { role: w(group.joined.role, lang) })}</Text> : null}
         </Pressable>
+        {(() => { const link = session ? groupShareUrl(session.guildDiscordId, group.id) : null;
+          return link ? <View style={{ alignSelf: "flex-start", marginTop: 6 }}><ShareButton lang={lang} message={groupShareMessage(group.title, link, lang)} url={link} /></View> : null; })()}
         {group.joined && open !== group.id ? <Pressable onPress={() => void call("/api/v1/me/groups/leave", { kind: group.kind, groupId: group.id }, () => w("left", lang))} accessibilityRole="button"
           accessibilityLabel={`${w("leave", lang)}, ${group.title}`} style={[common.secondary, { marginTop: 8 }]}><Text style={common.secondaryText}>{w("leave", lang)}</Text></Pressable> : null}
         {open === group.id ? <View style={{ gap: 4 }}>

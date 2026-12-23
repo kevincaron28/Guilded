@@ -20,7 +20,7 @@ export async function executeCoreCards(interaction: ChatInputCommandInteraction,
   const fr = saved?.language === "fr";
   const on = saved?.raidCheersEnabled !== false;
   const where = saved?.raidCheerChannelId ? `<#${saved.raidCheerChannelId}>`
-    : fr ? "le salon chat-raid du serveur (sinon le salon de discussion du core)" : "the server's chat-raid channel (else the core's chat channel)";
+    : fr ? "le salon chat-raid du serveur (sinon le palmarès, sinon le salon de discussion du core)" : "the server's chat-raid channel (else the hall of fame, else the core's chat channel)";
   await interaction.reply({ flags: MessageFlags.Ephemeral, content: fr
     ? `Cartes de félicitations du raid (boss vaincus et succès de raid) : **${on ? "activées" : "désactivées"}**. Salon : ${where}.`
     : `Raid chat congratulation cards (boss kills and raid achievements): **${on ? "on" : "off"}**. Channel: ${where}.` });

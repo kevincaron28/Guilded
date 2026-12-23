@@ -72,6 +72,11 @@ export async function executePug(interaction: ChatInputCommandInteraction): Prom
         });
       }
     }
+    // Québec Gold's layout (20 December 2026): other guilds' raid spots post in the group finder; a separate board channel is made
+    // only for a server without one.
+    if (enabled && !channelId && settings.dungeonSignupChannelId && await interaction.guild!.channels.fetch(settings.dungeonSignupChannelId).catch(() => null)) {
+      channelId = settings.dungeonSignupChannelId;
+    }
     if (enabled && !channelId) {
       const spec = channelSpec("pugChannelId", lang);
       const channel = await interaction.guild!.channels.create({

@@ -9,6 +9,9 @@ import type { WebResponse } from "./web-app.js";
 // build takes longer than the budget, that copy is served at once and the build carries on in the background to replace it.
 // A copy is never served past maxAgeMs, never to a signed-in visitor, and drop() (the leaderboard cache's clear, called when a guild
 // hides its pages or a member hides a profile) deletes every copy, so a hidden name never comes back from a snapshot.
+// Website pick WP7 (23 December 2026): the same last good copy for the Dungeons, Characters, Duels, PvP and Raids boards
+// (boardSnapshotKey), each bare board per edition and language. At most maxEntries copies are kept (the oldest goes first), and a page
+// larger than maxBodyBytes is never kept, so the copies stay a few megabytes of the bot's heap (memory-limits.ts).
 
 export interface LandingSnapshots {
   /** Builds the page with `render`; past the budget, answers with the last good copy for `key` when there is one. */
@@ -24,6 +27,10 @@ export interface LandingSnapshotOptions {
   budgetMs?: number;
   /** The oldest copy still worth showing. */
   maxAgeMs?: number;
+  /** Copies kept in memory at once (default 24: six boards, two languages, a spare edition); the oldest is forgotten first. */
+  maxEntries?: number;
+  /** A page longer than this (characters) is never kept (default 3,000,000). */
+  maxBodyBytes?: number;
   now?: () => number;
   wait?: (ms: number) => Promise<void>;
 }
@@ -31,11 +38,29 @@ export interface LandingSnapshotOptions {
 interface Copy { at: number; status: number; headers: Record<string, string | string[]>; body: string }
 
 const KEY = /^[a-z0-9-]{1,40}$/;
+
+// The boards whose bare page (no filter, no search, no page number) gets a last good copy, by their address.
+const SNAPSHOT_BOARDS: Readonly<Record<string, string>> = {
+  "/leaderboards/": "", "/leaderboards/dungeons/": "dungeons", "/leaderboards/characters/": "characters",
+  "/leaderboards/duels/": "duels", "/leaderboards/pvp/": "pvp", "/leaderboards/raids/": "raids"
+};
+
+/** The copy's key for a signed-out visitor's bare board page (only `lang` and `edition` in the query), else null. The landing page keeps
+ * #1871's key (`forever-en`), so the copies already on disk still serve; `edition` must be a checked edition name. */
+export function boardSnapshotKey(request: { path: string; method: string; query: URLSearchParams }, signedIn: boolean, edition: string, lang: string): string | null {
+  if (signedIn || request.method !== "GET" || !Object.hasOwn(SNAPSHOT_BOARDS, request.path)) return null;
+  if (![...request.query.keys()].every((key) => key === "lang" || key === "edition")) return null;
+  const board = SNAPSHOT_BOARDS[request.path]!;
+  const key = `${board ? `${board}-` : ""}${edition}-${lang}`;
+  return KEY.test(key) ? key : null;
+}
 export const defaultLandingSnapshotDir = (): string => resolve(process.cwd(), "backups", "leaderboard-landing");
 
 export function createLandingSnapshots(options: LandingSnapshotOptions = {}): LandingSnapshots {
   const budgetMs = options.budgetMs ?? 8_000;
   const maxAgeMs = options.maxAgeMs ?? 12 * 3_600_000;
+  const maxEntries = Math.max(1, options.maxEntries ?? 24);
+  const maxBodyBytes = options.maxBodyBytes ?? 3_000_000;
   const now = options.now ?? Date.now;
   const wait = options.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms).unref?.()));
   const memory = new Map<string, Copy>();
@@ -51,10 +76,16 @@ export function createLandingSnapshots(options: LandingSnapshotOptions = {}): La
       return typeof copy.at === "number" && copy.at > droppedAt && typeof copy.body === "string" && copy.status === 200 ? copy : null;
     } catch { return null; }
   }
+  // Map order is insertion order: a key set again moves to the end, so the first key is the oldest copy.
+  function keep(key: string, copy: Copy): void {
+    memory.delete(key);
+    memory.set(key, copy);
+    while (memory.size > maxEntries) memory.delete(memory.keys().next().value!);
+  }
   function remember(key: string, response: WebResponse, from: number): void {
     if (from !== generation) return;
     const copy: Copy = { at: now(), status: response.status, headers: response.headers, body: response.body };
-    memory.set(key, copy);
+    keep(key, copy);
     if (!options.dir) return;
     const dir = options.dir;
     void mkdir(dir, { recursive: true })
@@ -62,7 +93,8 @@ export function createLandingSnapshots(options: LandingSnapshotOptions = {}): La
       .catch(() => { /* memory still has it; the next build tries again */ });
   }
   const storable = (response: WebResponse | null): response is WebResponse =>
-    !!response && response.status === 200 && !response.binaryBody && !("set-cookie" in response.headers);
+    !!response && response.status === 200 && !response.binaryBody && !("set-cookie" in response.headers)
+      && typeof response.body === "string" && response.body.length <= maxBodyBytes;
 
   return {
     async serve(key, render) {
@@ -74,7 +106,7 @@ export function createLandingSnapshots(options: LandingSnapshotOptions = {}): La
       if (first !== late) return first as WebResponse | null;
       const copy = memory.get(key) ?? await fromDisk(key);
       if (!copy || from !== generation || now() - copy.at > maxAgeMs) return building;
-      memory.set(key, copy);
+      keep(key, copy);
       building.catch(() => { /* the visitor already has the copy; the next visit builds again */ });
       return { status: 200, headers: { ...copy.headers, "cache-control": "no-store" }, body: copy.body };
     },

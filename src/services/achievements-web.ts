@@ -1,8 +1,9 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { loadGeneratedAchievements } from "./game-achievements.js";
-import { ACHIEVEMENTS, ACTIVE_ACHIEVEMENTS, achievementById, generatedAchievements, achievementGameVisible, EDITION_LABEL, GAME_LABEL, TIER_COLOR, TIER_LABEL, WOW_EDITIONS, ladderKey, isHiddenSecret, maskedText, secretCountLabel, SECRET_TAG } from "./achievements-catalogue.js";
+import { ACHIEVEMENTS, achievementById, generatedAchievements, achievementGameVisible, EDITION_LABEL, GAME_LABEL, TIER_COLOR, TIER_LABEL, WOW_EDITIONS, ladderKey, isHiddenSecret, maskedText, secretCountLabel, SECRET_TAG } from "./achievements-catalogue.js";
 import { BADGE_IMG_STYLE, badgeImg, badgeLabel } from "./achievement-badges.js";
 import { storedAchievements, syncMemberAchievements } from "./achievements.js";
+import { CATEGORY_LABEL, nextUpByCategory, recentlyUnlocked, tierCounts } from "./achievement-categories.js";
 import { achievementsCard } from "./end-cards.js";
 import { scoreCardResponse } from "./score-card.js";
 import { escapeHtml, link } from "./web-layout.js";
@@ -91,8 +92,18 @@ export function createAchievementsWeb(db: Db, allows: (discordGuildId: string) =
     };
     // The badge is decorative with its accessible name in a title; the name, tier and status are all text too.
     const badge = (def: (typeof ACHIEVEMENTS)[number], size: number) => `<span title="${escapeHtml(badgeLabel(def, Boolean(row(def.id).earnedAt), lang))}" style="flex:none;display:block;width:${size}px;height:${size}px">${badgeImg(def, Boolean(row(def.id).earnedAt), lang, size)}</span>`;
-    const next = showProgress ? ACTIVE_ACHIEVEMENTS.filter(def => !row(def.id).earnedAt && row(def.id).value > 0 && !(def.rank && ACTIVE_ACHIEVEMENTS.some(other => ladderKey(other) === ladderKey(def) && other.threshold < def.threshold && !row(other.id).earnedAt))).sort((a, b) => row(b.id).value / b.threshold - row(a.id).value / a.threshold).slice(0, 3) : [];
-    const nextUp = next.length ? `<h3>${t("Next up", "Prochains succès")}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${next.map(def => `<article class="card" style="display:flex;gap:12px;align-items:center;border-left:4px solid ${TIER_COLOR[def.tier]}">${badge(def, 48)}<div style="min-width:0;flex:1"><h4 style="margin:0">${escapeHtml(def[lang].name)}</h4><p style="margin:2px 0 6px;font-size:.85em">${escapeHtml(def[lang].description)}</p>${bar(def, row(def.id).value)}<p class="tag" style="margin:4px 0 0">${escapeHtml(statusOf(def))}</p></div></article>`).join("")}</div>` : "";
+    // Website pick WP9 (phone #1864): "Next up" is the next badge of each category already started (dungeons, raids, PvP, levels, ...),
+    // the closest to done first for the owner; a visitor sees the next rung without the progress.
+    const shown = listed.filter(def => achievementGameVisible(def));
+    const ready = (def: (typeof ACHIEVEMENTS)[number]) => !(def.rank && shown.some(other => ladderKey(other) === ladderKey(def) && other.threshold < def.threshold && !row(other.id).earnedAt));
+    const states = shown.map(def => ({ id: def.id, def, tier: def.tier, earnedAt: row(def.id).earnedAt, value: showProgress ? row(def.id).value : 0, threshold: def.threshold, masked: hid(def), ready: ready(def) }));
+    const next = nextUpByCategory(states, 6);
+    const nextUp = next.length ? `<h3>${t("Next up", "Prochains succès")}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${next.map(({ category, badge: { def } }) => `<article class="card" style="display:flex;gap:12px;align-items:center;border-left:4px solid ${TIER_COLOR[def.tier]}">${badge(def, 48)}<div style="min-width:0;flex:1"><p class="tag" style="margin:0 0 2px">${escapeHtml(CATEGORY_LABEL[category][lang])}</p><h4 style="margin:0">${escapeHtml(def[lang].name)}</h4><p style="margin:2px 0 6px;font-size:.85em">${escapeHtml(def[lang].description)}</p>${showProgress ? bar(def, row(def.id).value) : ""}<p class="tag" style="margin:4px 0 0">${escapeHtml(statusOf(def))}</p></div></article>`).join("")}</div>` : "";
+    // WP9: unlocked badges by tier ("Gold 3 · Silver 8 · Bronze 20", each in its tier's colour) and the ten latest with their dates.
+    const tiers = tierCounts(states);
+    const tierLine = tiers.length ? `<p class="ach-tiers" aria-label="${escapeHtml(t("Unlocked by tier", "Débloqués par rang"))}">${tiers.map(({ tier, n }) => `<span style="color:${TIER_COLOR[tier as keyof typeof TIER_COLOR]};font-weight:700">${escapeHtml(TIER_LABEL[tier as keyof typeof TIER_LABEL][lang])} ${n}</span>`).join(" · ")}</p>` : "";
+    const latest = recentlyUnlocked(states, 10);
+    const recent = latest.length ? `<h3>${t("Recently unlocked", "Débloqués récemment")}</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${latest.map(({ def, earnedAt }) => `<div class="card" style="display:flex;gap:8px;align-items:center;padding:6px 10px;margin:0;border-left:3px solid ${TIER_COLOR[def.tier]}">${badge(def, 32)}<div><div style="font-size:.85em;font-weight:600">${escapeHtml(view(def)[lang].name)}</div><div class="tag" style="font-size:.75em">${earnedAt!.toISOString().slice(0, 10)}</div></div></div>`).join("")}</div>` : "";
     // The details panel: full text, tier, edition, how it is worked out, the date or the progress, and how to share it.
     const details = (def: (typeof ACHIEVEMENTS)[number]) => {
       const r = row(def.id);
@@ -115,7 +126,7 @@ export function createAchievementsWeb(db: Db, allows: (discordGuildId: string) =
       return `<h3>${escapeHtml(title)} <small>(${done}/${visible.length - secretsHere}${secretsHere ? ` ${secretCountLabel(secretsHere)}` : ""})</small></h3><div class="ach-grid">${tiles}</div>`;
     };
     const wow = (GAME_LABEL.wow)[lang];
-    return TILE_STYLE + `<p>${t(`${earned} of ${listed.length - hiddenTotal}${hiddenTotal ? ` ${secretCountLabel(hiddenTotal)}` : ""} unlocked. Achievements are worked out from data Guilded already recorded (synced characters, dungeon runs, raid attendance, Discord activity totals), never self-reported, and they give no points. Tap or hover a badge for details.`, `${earned} sur ${listed.length - hiddenTotal}${hiddenTotal ? ` ${secretCountLabel(hiddenTotal)}` : ""} débloqués. Les succès sont calculés à partir de données déjà enregistrées par Guilded (personnages synchronisés, donjons, présences aux raids, totaux d'activité Discord), jamais déclarés, et ne donnent aucun point. Touche ou survole un badge pour les détails.`)}</p>${nextUp}`
+    return TILE_STYLE + `<p>${t(`${earned} of ${listed.length - hiddenTotal}${hiddenTotal ? ` ${secretCountLabel(hiddenTotal)}` : ""} unlocked. Achievements are worked out from data Guilded already recorded (synced characters, dungeon runs, raid attendance, Discord activity totals), never self-reported, and they give no points. Tap or hover a badge for details.`, `${earned} sur ${listed.length - hiddenTotal}${hiddenTotal ? ` ${secretCountLabel(hiddenTotal)}` : ""} débloqués. Les succès sont calculés à partir de données déjà enregistrées par Guilded (personnages synchronisés, donjons, présences aux raids, totaux d'activité Discord), jamais déclarés, et ne donnent aucun point. Touche ou survole un badge pour les détails.`)}</p>${tierLine}${recent}${nextUp}`
       + WOW_EDITIONS.map(edition => section(`${wow} · ${EDITION_LABEL[edition][lang]}`, ACHIEVEMENTS.filter(def => def.edition === edition))).join("")
       + section(`${wow} · ${EDITION_LABEL.forever[lang]} · ${t("in-game achievements", "succès du jeu")}`, inGame)
       + section(GAME_LABEL.guild[lang], ACHIEVEMENTS.filter(def => def.game === "guild"))

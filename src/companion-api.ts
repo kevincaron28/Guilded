@@ -346,7 +346,8 @@ async function signInGuildCredential(client: Client | undefined, account: { disc
 
 export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
-  const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
+  // The profile summary (website pick WP5) reads the leaderboards' season ranking; `leaderboards` is set below, before any request.
+  const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb, (characters) => leaderboards.standings(characters));
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
   // One set of last good board copies (WP7): the leaderboard pages' and the Raids board's, all dropped by the leaderboard cache's clear.
   const boardSnapshots = createLandingSnapshots({ dir: defaultLandingSnapshotDir() });

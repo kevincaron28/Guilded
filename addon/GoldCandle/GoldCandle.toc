@@ -29,6 +29,7 @@ Vendor.lua
 Crafting.lua
 Learning.lua
 Disenchant.lua
+Favor.lua
 Routine.lua
 Helpers.lua
 Sniper.lua

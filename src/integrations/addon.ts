@@ -267,6 +267,22 @@ export const addonGroupAnswerSchema = z.object({
 });
 export type AddonGroupAnswer = z.infer<typeof addonGroupAnswerSchema>;
 
+// (23 Dec 2026) A new group posted from the addon's Guild groups page (Modules/GroupFinder.lua "Post a group"). Optional: older addons send none.
+// `dungeon` is a group-form.ts FINDER_DUNGEONS key ("other": the note names it); `role` is the poster's own seat, `roles` the roles wanted.
+export const addonGroupPostSchema = z.object({
+  id: z.string().min(4).max(40).regex(/^[a-zA-Z0-9_-]+$/),
+  character: z.string().min(1),
+  realm: z.string().default(""),
+  dungeon: z.string().min(1).max(20),
+  levels: z.string().max(9).optional(),
+  when: z.string().max(20).optional(),
+  roles: z.array(z.enum(["TANK", "HEALER", "DPS"])).max(3).default([]),
+  role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
+  note: z.string().max(60).optional(),
+  at: z.coerce.date()
+});
+export type AddonGroupPost = z.infer<typeof addonGroupPostSchema>;
+
 export type AddonCharacter = z.infer<typeof addonCharacterSchema>;
 
 // An item price an officer set in game (Modules/Loot.lua, when /guilded drop had none).
@@ -302,6 +318,7 @@ export const addonSnapshotSchema = z.object({
   calendarScannedAt: z.coerce.date().optional(),
   signupAnswers: z.array(addonSignupAnswerSchema).max(100).default([]),
   groupAnswers: z.array(addonGroupAnswerSchema).max(30).default([]),
+  groupPosts: z.array(addonGroupPostSchema).max(10).default([]),
   recipes: z.array(addonRecipeSetSchema).max(800).default([]),
   recipeNames: z.record(z.string(), z.string().max(100)).default({}),
   cooldowns: z.array(addonCooldownSetSchema).max(300).default([]),
@@ -379,7 +396,7 @@ export type AddonSnapshot = z.infer<typeof addonSnapshotSchema>;
 const ROW_SCHEMAS = {
   transactions: addonTransactionSchema, epgpTransactions: addonEpgpTransactionSchema, readiness: addonReadinessSchema,
   attunements: addonAttunementSchema, raids: addonRaidSchema, loot: addonLootSchema, characters: addonCharacterSchema,
-  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema,
+  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema,
   recipes: addonRecipeSetSchema, cooldowns: addonCooldownSetSchema, battlegroundReports: battlegroundReportSchema
 } as const;
 

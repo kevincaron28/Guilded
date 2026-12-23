@@ -11,7 +11,7 @@ import { cardFileName, isCardFileOf, messageForDelivery, showsNothing } from "./
 import { participationDay } from "./participation-rules.js";
 
 type Db = Pick<PrismaClient, "discordJob">;
-export type JobKind = "GAME_EVENT_BOARD" | "GAME_EVENT_REMINDER" | "RAID_REMINDER" | "POLL_REFRESH" | "DUNGEON_BOARD" | "DUEL_BOARD" | "ACTIVITY_BOARD" | "WHOS_WHO_BOARD" | "RACE_BOARD" | "BG_LADDER" | "PROFESSIONS" | "RAID_POST" | "CORE_ROSTER" | "CALENDAR" | "SIGNUP_ANSWERS" | "GROUP_ANSWERS" | "MESSAGE" | "COMMUNITY_POST" | "SCHEDULED_EVENT" | "TEAM_ROSTER" | "TEAM_SESSION" | "TEAM_REMINDER" | "PUG_POST" | "PUG_NOTICE" | "PVP_CALL" | "PVP_RECAP" | "GAME_REMINDER" | "LINK_REMINDER" | "INVITE_CLEANUP" | "RAID_NUDGE";
+export type JobKind = "GAME_EVENT_BOARD" | "GAME_EVENT_REMINDER" | "RAID_REMINDER" | "POLL_REFRESH" | "DUNGEON_BOARD" | "DUEL_BOARD" | "ACTIVITY_BOARD" | "WHOS_WHO_BOARD" | "RACE_BOARD" | "BG_LADDER" | "PROFESSIONS" | "RAID_POST" | "CORE_ROSTER" | "CALENDAR" | "SIGNUP_ANSWERS" | "GROUP_ANSWERS" | "GROUP_POST" | "MESSAGE" | "COMMUNITY_POST" | "SCHEDULED_EVENT" | "TEAM_ROSTER" | "TEAM_SESSION" | "TEAM_REMINDER" | "PUG_POST" | "PUG_NOTICE" | "PVP_CALL" | "PVP_RECAP" | "GAME_REMINDER" | "LINK_REMINDER" | "INVITE_CLEANUP" | "RAID_NUDGE";
 export async function enqueueDiscordJob(database: Db, guildId: string, key: string, kind: JobKind, payload: Prisma.InputJsonValue = {}, notBefore?: Date) {
   return database.discordJob.upsert({ where: { guildId_key: { guildId, key } },
     create: { guildId, key, kind, payload, ...(notBefore ? { nextAttemptAt: notBefore } : {}) },
@@ -180,6 +180,21 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     for (const person of outcomes.flatMap(o => o.promoted)) {
       await guild.client.users.send(person.discordUserId, `A ${person.role} slot opened in **${person.title}**: you're in.`).catch(() => undefined);
     }
+  } else if (job.kind === "GROUP_POST") {
+    // (23 Dec 2026) A group posted from the addon: created once with the phone's rules (createGroupFor), then posted like Discord's form.
+    const { runGroupPost } = await import("./finder-addon.js");
+    const { createGroupFor } = await import("./mobile-groups.js");
+    const { createDungeonGroupService } = await import("./dungeon-group.js");
+    const commands = await import("../commands/dungeon-group.js");
+    await runGroupPost(prisma, job.guildId, guild.id, job.id, payload as unknown as import("./finder-addon.js").GroupPostJob, {
+      create: (discordUserId, body) => createGroupFor(prisma, createDungeonGroupService(prisma), discordUserId, body),
+      post: async (groupId, channelId, leaderDiscordId, lang) => {
+        const channel = await guild.channels.fetch(channelId).catch(() => null);
+        if (!channel?.isTextBased() || !("send" in channel)) throw noChannel("The group finder channel is gone.");
+        const group = await prisma.dungeonGroup.findUnique({ where: { id: groupId } });
+        if (group) await commands.postGroup(guild, channel, group, leaderDiscordId, lang === "fr" ? "fr" : "en");
+      }
+    });
   } else if (job.kind === "COMMUNITY_POST") {
     const { publishCommunityActivity } = await import("../commands/community.js");
     await publishCommunityActivity(guild, job.guildId, String(payload["activityId"] ?? ""));

@@ -96,3 +96,44 @@ export async function queueCraftUpdates(database: Pick<PrismaClient, "craftReque
   }
   return queued;
 }
+
+/**
+ * Phone page review 9 (22 Dec 2026, Kevin: "All 6"): a push to each guildmate who has the item on a wishlist when it is given to
+ * someone else in a raid (Discord auction or in-game loot import alike). Looks back over the same window as the craft pushes, and
+ * the event key keeps it to one push per award and phone. Never to the winner, never for an award older than the window.
+ */
+export async function queueWishlistDrops(database: Pick<PrismaClient, "lootAward" | "wishlistEntry" | "mobileDevice" | "mobileDelivery">, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - CRAFT_PUSH_WINDOW_MS);
+  const awards = await database.lootAward.findMany({
+    where: { awardedAt: { gte: since } },
+    select: { id: true, guildId: true, memberId: true, itemName: true, bossName: true,
+      member: { select: { displayName: true, characters: { where: { isMain: true }, select: { name: true, displayName: true }, take: 1 } } } },
+    take: 200
+  });
+  let queued = 0;
+  for (const award of awards) {
+    const wishes = await database.wishlistEntry.findMany({
+      where: { itemName: { equals: award.itemName, mode: "insensitive" }, character: { guildId: award.guildId, detachedAt: null, memberId: { not: award.memberId }, member: { status: "ACTIVE", isTest: false } } },
+      select: { character: { select: { memberId: true } } }, take: 200
+    });
+    const memberIds = [...new Set(wishes.map((wish) => wish.character.memberId))];
+    if (!memberIds.length) continue;
+    const main = award.member.characters[0];
+    const notice: NoticeAlert = { kind: "drop", awardId: award.id, item: award.itemName.slice(0, 80),
+      winner: (main?.displayName || main?.name || award.member.displayName || null)?.slice(0, 60) ?? null, boss: award.bossName?.slice(0, 60) ?? null };
+    const devices = await database.mobileDevice.findMany({
+      where: { enabled: true, wishlistDrops: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { id: { in: memberIds }, guildId: award.guildId, status: "ACTIVE" } } },
+      select: { id: true, generation: true }, take: 100
+    });
+    for (const device of devices) {
+      const key = noticeKey(device.generation, { kind: "drop", id: award.id });
+      await database.mobileDelivery.upsert({
+        where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } },
+        create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: new Date(now.getTime() + 6 * 3_600_000), payload: notice as unknown as Prisma.InputJsonValue },
+        update: {}
+      });
+      queued++;
+    }
+  }
+  return queued;
+}

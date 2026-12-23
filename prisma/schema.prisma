@@ -3761,6 +3761,8 @@ model MobileDevice {
   groupFilter Json?
   // Phone page review 5 (22 Dec 2026): a push when my craft request is claimed or done. On by default; older apps keep it.
   craftUpdates Boolean @default(true)
+  // Phone page review 9 (22 Dec 2026): a push when an item on my wishlist drops in a raid.
+  wishlistDrops Boolean @default(true)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)

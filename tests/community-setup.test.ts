@@ -70,18 +70,14 @@ describe("community section of /setup", () => {
     const refresh = refreshFor(cache);
     const text = await ensureCommunitySetup(guild, database, "guild", "fr", "officer", refresh as never);
 
-    expect(create.mock.calls.map(([options]) => options.name)).toEqual(["Communauté", "activités", "chat-communauté", "🏅・palmarès", "admin-discord"]);
+    // Québec Gold's layout (22 December 2026): no activities channel; the season posts in the podium channel.
+    expect(create.mock.calls.map(([options]) => options.name)).toEqual(["Communauté", "chat-communauté", "🏅・palmarès", "admin-discord"]);
     const category = cache.find(channel => channel.type === ChannelType.GuildCategory)!;
-    const hub = cache.find(channel => channel.name === "activités")!, chat = cache.find(channel => channel.name === "chat-communauté")!;
-    expect([hub.parentId, chat.parentId]).toEqual([category.id, category.id]);
-    // Members read the hub but cannot post; officers and the bot can.
-    const overwrites = hub.options!["permissionOverwrites"] as { id: string; allow: bigint; deny: bigint }[];
-    expect(overwrites.find(o => o.id === "discord")!.deny & PermissionFlagsBits.SendMessages).toBe(PermissionFlagsBits.SendMessages);
-    expect(overwrites.find(o => o.id === "officer-role")!.allow & PermissionFlagsBits.SendMessages).toBe(PermissionFlagsBits.SendMessages);
-    expect(overwrites.find(o => o.id === "bot")!.allow & PermissionFlagsBits.PinMessages).toBe(PermissionFlagsBits.PinMessages);
+    const chat = cache.find(channel => channel.name === "chat-communauté")!;
+    expect(chat.parentId).toBe(category.id);
 
     expect(seasons).toHaveLength(1);
-    expect(seasons[0]).toMatchObject({ game: "DISCORD", channelId: "board", audienceRoleId: null, announcementChannelId: hub.id, createdBy: "officer" });
+    expect(seasons[0]).toMatchObject({ game: "DISCORD", channelId: "board", audienceRoleId: null, announcementChannelId: "board", createdBy: "officer" });
     expect(configs).toHaveLength(1);
     expect(configs[0]).toMatchObject({ seasonId: "season-1", enabled: true });
     expect(configs[0]!["rules"]).toMatchObject({ textChannels: [], voiceChannels: [], allText: true, allVoice: true, messageDailyCap: 10, reactionDailyCap: 6, voiceDailyMinutes: 240, minimumMemberDays: 3, weeklyGoal: 10 });

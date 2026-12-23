@@ -39,6 +39,8 @@ const NAME_CACHE_MS = 6 * 60 * 60_000;
 export function communityLeaderboardCard(input: {
   lang: Lang; discordId: string; season: { id: string; name: string; number?: number; status: string } | null;
   board: BoardRow[]; names?: ReadonlyMap<string, string>; activitiesId?: string | undefined; chatId?: string | undefined; image?: string | undefined;
+  /** The activities hub's other buttons, on the podium itself when the server has no hub channel (Québec Gold archived #activités, 22 Dec 2026). */
+  hubButtons?: boolean;
 }) {
   const { lang, season, board } = input;
   const active = season?.status === "ACTIVE";
@@ -86,7 +88,13 @@ export function communityLeaderboardCard(input: {
     communityHubButton("wallet", season.id, say(lang, "📊 My points", "📊 Mes points")),
     communityHubButton("board", season.id, say(lang, "🏆 Full rankings", "🏆 Classement complet")),
     communityHubButton("archives", season.id, say(lang, "📚 Seasons", "📚 Saisons"))).toJSON()] : [];
-  return { content: "", embeds: [podium.toJSON(), guide.toJSON()], components: [...actions, ...(links.components.length ? [links.toJSON()] : [])], allowed_mentions: { parse: [] as string[] } };
+  // The podium only ever shows a Discord season, so thanking a member needs only an active one.
+  const hub = season && input.hubButtons ? [new ActionRowBuilder<ButtonBuilder>().addComponents(
+    communityHubButton("activities", season.id, say(lang, "🎮 Current activities", "🎮 Activités en cours")),
+    communityHubButton("polls", season.id, say(lang, "🗳️ Vote in a poll", "🗳️ Voter à un sondage")).setDisabled(!active),
+    communityHubButton("thanks", season.id, say(lang, "🤝 Thank a member", "🤝 Remercier un membre")).setDisabled(!active),
+    communityHubButton("weekly", season.id, say(lang, "📅 This week", "📅 Cette semaine"))).toJSON()] : [];
+  return { content: "", embeds: [podium.toJSON(), guide.toJSON()], components: [...actions, ...hub, ...(links.components.length ? [links.toJSON()] : [])], allowed_mentions: { parse: [] as string[] } };
 }
 
 /**
@@ -217,7 +225,7 @@ export async function updateCommunityLeaderboard(rest: REST, database: PrismaCli
   // The file name carries a hash of what the card shows, so a changed card is a new file and an unchanged one is never re-sent.
   const shown = JSON.stringify(ranked.slice(0, CARD_TOP).map(row => [row.userId, names.get(row.userId) ?? "", row.points, breakdownOf(row), moves?.get(row.userId) ?? null]));
   const file = png ? `${COMMUNITY_CARD_PREFIX}${createHash("sha256").update(`${lang}|${season?.id ?? ""}|${shown}`).digest("hex").slice(0, 12)}.png` : undefined;
-  const body = communityLeaderboardCard({ lang, discordId, season, board, names, activitiesId: sibling("activities"), chatId: sibling("chat"), image: file });
+  const body = communityLeaderboardCard({ lang, discordId, season, board, names, activitiesId: sibling("activities"), chatId: sibling("chat"), image: file, hubButtons: !hub });
   const plain = (embeds: { image?: unknown }[]) => embeds.map(embed => { const copy = { ...embed }; delete copy.image; return copy; });
   const pins = await rest.get(Routes.channelMessagesPins(channel.id)) as { items: { message: APIMessage }[] };
   let message = pins.items.map(item => item.message).find(m => m.author.id === botId && m.embeds.some(e => isBoardFooter(e.footer?.text)));

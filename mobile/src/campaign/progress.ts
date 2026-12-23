@@ -168,10 +168,13 @@ const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.85, zon
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
-/** `zoneIndex`: the zone whose scaling a stage outside the zones uses (1.3's Frost Crypt); found from the stage otherwise. */
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage))): RunMods {
+/** `place`: where a stage outside its own rules is played. `zoneIndex`, the zone whose scaling a stage outside the zones
+ * uses (1.3's Frost Crypt; found from the stage otherwise); `levelAt`, a level to play the stage at instead of its own (the
+ * winter event meets each hero at their level). */
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, place: { zoneIndex?: number; levelAt?: number } = {}): RunMods {
   const p = heroPower(hero, h);
-  const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
+  const zoneIndex = place.zoneIndex ?? ZONES.findIndex((z) => z.stages.includes(stage));
+  const stageLevel = place.levelAt ?? (heroic ? HEROIC_LEVEL : stage.level);
   // the first zone teaches the game: much easier, getting harder stage by stage, and the second zone a little easier
   const step = Number(stage.id.split("-")[1]);
   // balance 10 Dec 2026: zone two 0.88 -> 0.74: Harrowfields was the sim's worst zone (38% first-try, stages 2, 5, 9 under 25%)
@@ -277,8 +280,9 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
 export interface KeyRun { level: number; twists: TwistId[] }
 
 /** How a run differs from the stage's own: a new player's very first fight (firstFight.ts: the named foe sooner and with
- * less Health), or a keyed run (always Heroic, with the week's twists in place of the seed's). */
-export interface StageRunOpts { quick?: boolean; key?: KeyRun }
+ * less Health), a keyed run (always Heroic, with the week's twists in place of the seed's), or an event's set twist and
+ * level (1.3's winter event). */
+export interface StageRunOpts { quick?: boolean; key?: KeyRun; twist?: TwistId; level?: number }
 
 /** A run of a stage for a hero. */
 export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
@@ -288,11 +292,11 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   const { zone, stage } = found;
   const key = opts.key;
   if (key) heroic = true;
-  const twist = key ? key.twists[0] : stageTwist(stage, seed), shrines = stageShrines(stage, seed);
+  const twist = key ? key.twists[0] : opts.twist ?? stageTwist(stage, seed), shrines = stageShrines(stage, seed);
   const second = key?.twists[1];
   // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
   const paced = opts.quick && !heroic ? quickStage(stage) : stage;
-  const mods0 = stageMods(hero, h, stage, heroic, twist);
+  const mods0 = stageMods(hero, h, stage, heroic, twist, opts.level !== undefined ? { levelAt: opts.level } : {});
   let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
   if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
   let waves = stageWaves(zone, paced, seed, heroic, twist);

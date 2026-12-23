@@ -21,6 +21,9 @@ import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import { createEndlessRun, readEndlessBest, saveEndlessBest, survived, type EndlessBest } from "./endless";
 import { g } from "./words";
+import { shownLook } from "./cosmetics";
+import { afterRun } from "./seasonRun";
+import { sw } from "./seasonWords";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600;
@@ -31,7 +34,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const [best, setBest] = useState<EndlessBest | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; run: RunState } | null>(null);
-  const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number } | null>(null);
+  const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; points: number } | null>(null);
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
@@ -49,6 +52,8 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const start = () => {
     if (!hero || !h) return;
     HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
+    const look = shownLook(account);
+    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
     setRun({ key: Date.now(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
   };
@@ -57,10 +62,12 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
       const newBest = await saveEndlessBest(r);
       const a = await readAccount();
       const gain = grantRun(a, { ...r, kills: Math.min(KILLS_PAID, r.kills) }, { id: "endless", level: h?.level ?? 1, kind: "hold" }, false, 0);
+      // 1.3: season points (more for a longer run) and codex finds
+      const season = afterRun(a, r, "endless", false, undefined, { minutes: survived(r) / 60 });
       await writeAccount(a);
       setAccount(a);
       setBest(await readEndlessBest());
-      setDone({ seconds: survived(r), kills: r.kills, newBest, embers: gain.embers });
+      setDone({ seconds: survived(r), kills: r.kills, newBest, embers: gain.embers + season.codex.embers, points: season.points });
     })();
   };
 
@@ -93,6 +100,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <Text style={st.title}>{done.newBest ? g(lang, "endlessNewBest") : g(lang, "endlessOver")}</Text>
         <Text style={st.bigTime}>{clock(done.seconds)}</Text>
         <Text style={st.muted}>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Text>
+        {done.points ? <Text style={[st.muted, { color: "#9fd8ff" }]}>❄ {sw(lang, "gainSeason", { n: done.points })}</Text> : null}
         <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{g(lang, "endlessAgain")}</Text></Pressable>
         <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{g(lang, "back")}</Text></Pressable>
       </View> : null}

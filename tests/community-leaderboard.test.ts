@@ -27,6 +27,14 @@ describe("community podium", () => {
     const archived = communityLeaderboardCard({ lang: "fr", discordId: "guild", season: { ...season, status: "ENDED" }, board: [] });
     expect(JSON.stringify(archived)).not.toContain("/community dice season:");
   });
+  it("carries the activities hub's buttons when the server has no activities channel (Québec Gold's layout)", () => {
+    const ids = (card: ReturnType<typeof communityLeaderboardCard>) => card.components.flatMap(row => (row.components as { custom_id?: string }[]).map(button => button.custom_id ?? ""));
+    const plain = communityLeaderboardCard({ lang: "fr", discordId: "guild", season, board: [] });
+    expect(ids(plain).some(id => id.includes("thanks"))).toBe(false);
+    const hubless = communityLeaderboardCard({ lang: "fr", discordId: "guild", season, board: [], hubButtons: true });
+    for (const action of ["activities", "polls", "thanks", "weekly"]) expect(ids(hubless).some(id => id.includes(`hub-${action}:`))).toBe(true);
+    expect(communityLeaderboardCard({ lang: "fr", discordId: "guild", season: null, board: [], hubButtons: true }).components).toHaveLength(0);
+  });
   it("fits Discord embed limits with ten ranked members and a full season name", () => {
     const card = communityLeaderboardCard({ lang: "fr", discordId: "guild", season: { ...season, name: "*".repeat(80) }, board: Array.from({ length: 100 }, (_, i) => ({ userId: `${100000000000000000n + BigInt(i)}`, points: 10000 - i, balance: 0 })) });
     let total = 0;

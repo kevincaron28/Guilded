@@ -400,14 +400,25 @@ export function boardLimit(raw: string | null | undefined): number {
 
 /** The phone's per-dungeon boards (page review 18): each dungeon's five fastest record runs and who ran them. */
 export function dungeonBoards(runs: LeaderRun[], rules: BracketedRules, lang: "en" | "fr", perDungeon = 5) {
-  const record = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || rateRun(run, rules).score) && recordRun(run, rules));
-  return dungeonSummaries(record).map((d) => ({
+  return fastestByDungeon(runs, rules, lang, perDungeon).map(({ summary: d, fastest }) => ({
     instanceId: d.instanceId, name: localDungeonName(d, lang), runs: d.runs, bestSec: d.bestSec,
-    fastest: record.filter((run) => run.instanceId === d.instanceId).sort((a, b) => a.durationSec - b.durationSec || a.endedAt.getTime() - b.endedAt.getTime()).slice(0, perDungeon)
+    fastest: fastest
       .map((run) => ({ runId: run.runId, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
         // A hidden profile is already its anonymous placeholder name here, as on the site's run lists.
         players: (run.players as LeaderPlayer[]).map((p) => ({ name: p.displayName || p.character, className: p.className ?? null })) }))
-  })).sort((a, b) => a.name.localeCompare(b.name));
+  }));
+}
+
+/**
+ * Each dungeon's fastest record runs, the same runs the dungeon records count (no challenge run, a rated run when the season has
+ * an evidence policy, a run `recordRun` accepts), sorted by the dungeon's English name. Used by the phone's boards.json
+ * (`?dungeons=1`, page review 18) and the website's "Fastest runs by dungeon" (website pick WP2).
+ */
+export function fastestByDungeon(runs: LeaderRun[], rules: BracketedRules, lang: "en" | "fr", perDungeon = 5): { summary: DungeonSummary; fastest: LeaderRun[] }[] {
+  const record = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || rateRun(run, rules).score) && recordRun(run, rules));
+  return dungeonSummaries(record).map((summary) => ({ summary,
+    fastest: record.filter((run) => run.instanceId === summary.instanceId).sort((a, b) => a.durationSec - b.durationSec || a.endedAt.getTime() - b.endedAt.getTime()).slice(0, perDungeon) }))
+    .sort((a, b) => localDungeonName(a.summary, lang).localeCompare(localDungeonName(b.summary, lang)));
 }
 
 export function dungeonSummaries(runs: LeaderRun[], record: (run: LeaderRun) => boolean = () => true): DungeonSummary[] {
@@ -941,6 +952,19 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const identity = (ctx: WebContext, player: LeaderPlayer) => {
     const label = player.className ? classLabel(player.className, ctx.lang) : "";
     return `${who(ctx, player)}${label ? ` <span class="class-name c-${classSlug(player.className)}">${escapeHtml(label)}</span>` : ""}${guildTag(ctx, player)}`;
+  };
+  // Website pick WP2 (phone page review 18, #1853): each dungeon's five fastest record runs and who ran them, folded per dungeon.
+  const fastestRunsPart = (ctx: WebContext, runs: LeaderRun[], rules: BracketedRules, keep: Record<string, string | null>) => {
+    const { t, lang } = ctx;
+    const boards = fastestByDungeon(runs, rules, lang).filter((board) => board.fastest.length);
+    if (!boards.length) return "";
+    return `<h2>${t("Fastest runs by dungeon", "Essais les plus rapides par donjon")}</h2><p class="muted">${t("The five fastest record runs of each dungeon in this period, and who ran them.", "Les cinq essais records les plus rapides de chaque donjon pour cette période, et qui les a faits.")}</p>`
+      + boards.map(({ summary, fastest }) => {
+        const name = localDungeonName(summary, lang);
+        return `<details class="fastest"><summary><span class="dcell">${dungeonThumb(summary.dungeonName, name)}<b>${escapeHtml(name)}</b></span> <span class="muted">· ${t("record", "record")} ${time(fastest[0]!.durationSec)} · ${summary.runs} ${t("runs", "essais")}</span></summary>`
+          + table(["#", t("Time", "Temps"), t("Party", "Groupe"), t("Date", "Date")], fastest.map((run, index) => `<tr><td>${index + 1}</td><td class="num"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</td><td>${party(ctx, run)}</td><td>${date(run.endedAt)}</td></tr>`), [1])
+          + `<p><a href="${link("/leaderboards/", lang, { ...keep, dungeon: String(summary.instanceId) })}">${t(`All ${name} rankings →`, `Tout le classement de ${name} →`)}</a></p></details>`;
+      }).join("");
   };
   const chosenBracket = <T extends { key: string }>(list: T[], asked: string | null) => list.find((item) => item.key === asked) ?? list[0] ?? null;
   const bracketSwitch = (ctx: WebContext, list: { key: string }[], selected: string | null, href: (key: string) => string) => list.length < 2 ? ""
@@ -1573,6 +1597,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + `<h2>${t("Dungeon records", "Records des donjons")}</h2>` + (dungeons.length
           ? table([t("Dungeon", "Donjon"), t("Record", "Record"), t("Runs", "Essais")], dungeons.map((d) => `<tr><td><span class="dcell">${dungeonThumb(d.dungeonName, localDungeonName(d, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(d.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })}">${escapeHtml(localDungeonName(d, lang))}</a></span></td><td class="num">${d.bestSec === null ? "–" : time(d.bestSec)}</td><td class="num">${d.runs}</td></tr>`), [1, 2], "rank-cards")
           : `<p class="muted">${t("No standard dungeon record in this period yet. Install Guilded Dungeons and finish a dungeon with a group: your companion, or a groupmate's, sends it.", "Aucun record de donjon standard pour cette période. Installez Guilded Dungeons et terminez un donjon en groupe : votre compagnon, ou celui d'un coéquipier, l'envoie.")} <a href="${link("/me/", lang)}">${t("My page", "Ma page")}</a></p>`)
+        + fastestRunsPart(ctx, all, activeRules, { season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })
         + guildsBlock;
     }
     const scoreExample = `<p class="muted">${t("Standard dungeon score example: two counted routes worth 150 and 200 points give 350. Unranked reports add no points; provisional targets may still change before rules are frozen.", "Exemple de score des donjons standards : deux parcours comptabilisés à 150 et 200 points donnent 350. Les rapports non classés n'ajoutent aucun point ; les cibles provisoires peuvent évoluer avant le gel des règles.")}</p>`;

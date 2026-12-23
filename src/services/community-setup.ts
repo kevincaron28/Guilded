@@ -11,15 +11,13 @@ import { COMMUNITY_BOARD_NAMES, updateCommunityLeaderboard } from "./community-l
 import { createParticipationService } from "./participation.js";
 import { participationRules } from "./participation-rules.js";
 
-// The community section of /setup: one category with the activities hub, the podium and a chat,
+// The community section of /setup: one category with the podium, the hall of fame and a chat,
 // a first Discord season and participation rewards with the default rules. Everything already
 // there is reused and left as it is: an existing season keeps its name and channels, and
 // participation settings an officer chose are never overwritten.
 
 const say = (lang: Lang, en: string, fr: string) => lang === "fr" ? fr : en;
 const COMMUNITY_CATEGORY = /community|communaut/i;
-const NO_POSTING = PermissionFlagsBits.SendMessages | PermissionFlagsBits.SendMessagesInThreads | PermissionFlagsBits.CreatePublicThreads | PermissionFlagsBits.CreatePrivateThreads;
-const BOT_HUB = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks | PermissionFlagsBits.PinMessages;
 
 export interface CommunitySetupState { season: boolean; participation: boolean; honors: boolean }
 
@@ -75,22 +73,9 @@ export async function ensureCommunitySetup(guild: DiscordGuild, database: Prisma
   const inCategory = (names: string[]) => guild.channels.cache.find(channel => channel.type === ChannelType.GuildText && channel.parentId === category.id && names.includes(channel.name));
   const names = (key: "activities" | "chat") => communityChannelNames(key);
 
-  // The hub must be seen by exactly the people who see the podium (which copies the category),
-  // so it starts from the category's permissions and only takes posting away from members.
-  let activities = inCategory(names("activities"));
-  if (!activities) {
-    const overwrites = new Map<string, { id: string; type: number; allow: bigint; deny: bigint }>();
-    for (const overwrite of category.permissionOverwrites.cache.values()) overwrites.set(overwrite.id, { id: overwrite.id, type: overwrite.type, allow: overwrite.allow.bitfield, deny: overwrite.deny.bitfield });
-    const entry = (id: string, type: number) => { const found = overwrites.get(id) ?? { id, type, allow: 0n, deny: 0n }; overwrites.set(id, found); return found; };
-    const everyone = entry(guild.roles.everyone.id, 0);
-    everyone.allow &= ~NO_POSTING; everyone.deny |= NO_POSTING;
-    for (const role of guild.roles.cache.filter(role => isPermissionRoleName("guildMaster", role.name) || isPermissionRoleName("officer", role.name)).values()) entry(role.id, 0).allow |= PermissionFlagsBits.SendMessages;
-    const bot = entry(me.id, 1);
-    bot.allow |= BOT_HUB; bot.deny &= ~BOT_HUB;
-    const spec = COMMUNITY_CHANNEL_SPECS[lang].activities;
-    activities = await guild.channels.create({ name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: category.id, permissionOverwrites: [...overwrites.values()] as OverwriteResolvable[], reason });
-    done.push(`<#${activities.id}>`);
-  }
+  // No activities hub any more (Québec Gold archived #activités, 22 December 2026): its buttons are on the podium post and the
+  // season's announcements go to the podium channel. A hub the server already has stays and keeps working.
+  const activities = inCategory(names("activities"));
   let chat = inCategory(names("chat"));
   if (!chat) {
     const spec = COMMUNITY_CHANNEL_SPECS[lang].chat;
@@ -124,8 +109,9 @@ export async function ensureCommunitySetup(guild: DiscordGuild, database: Prisma
     const settings = await database.guildSettings.findUnique({ where: { guildId } });
     const community = createCommunityService(database);
     const started = await community.startSeason(guildId, { name: communityMonthName(new Date(), settings?.timezone ?? "America/Toronto", lang), game: "DISCORD", channelId: board.channelId, audienceRoleId: null, actorId });
-    await community.configureSeason(guildId, started.id, actorId, { announcementChannelId: activities.id });
-    season = { ...started, announcementChannelId: activities.id, participation: null };
+    const announcementChannelId = activities?.id ?? board.channelId;
+    await community.configureSeason(guildId, started.id, actorId, { announcementChannelId });
+    season = { ...started, announcementChannelId, participation: null };
     lines.push(say(lang, `Started the first season: ${started.name}.`, `Première saison lancée : ${started.name}.`));
   }
   if (season.participation) {

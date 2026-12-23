@@ -1,5 +1,5 @@
 // Scripted Trash Pull players for the balance sims: a kiter that dodges and gathers, and a greedy card picker.
-import { ARENA, SUB, WEAPONS, dirOf, type Offer, type RunState } from "../mobile/src/play/engine.js";
+import { ARENA, SUB, dirOf, weaponDef, type Offer, type RunState } from "../mobile/src/play/engine.js";
 
 const toStick = (dir: number) => 1 + ((((dir + 2) >> 2) & 15));
 
@@ -58,8 +58,8 @@ export function greedyPick(run: RunState): number {
       if (owned) return 50 + owned.level * 4 + (offer.level === 5 ? 20 : 0);
       return run.weapons.length < 3 ? 45 : 8;
     }
-    const pairs = run.weapons.some((w) => WEAPONS.find((d) => d.id === w.id)!.pair === offer.id);
-    const base: Record<string, number> = { heart_charm: 30, iron_skin: 28, whetstone: 30, hourglass: 26, swift_boots: 22, grave_dust: 20, lodestone: 14, lucky_coin: 12 };
+    const pairs = run.weapons.some((w) => weaponDef(w.id)!.pair === offer.id);
+    const base: Record<string, number> = { heart_charm: 30, iron_skin: 28, whetstone: 30, hourglass: 26, swift_boots: 22, grave_dust: 20, lodestone: 14, lucky_coin: 12, frost_sigil: 16, spirit_bell: 14 };
     return (base[offer.id] ?? 10) + (pairs ? 25 : 0);
   };
   let best = 0;

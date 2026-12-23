@@ -9,7 +9,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnim
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, PASSIVES, RUSH_END_AT, RUSH_FRENZY_AT, WEAPONS, comboMult, featDef, frenzyAt, omenDef, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
+import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, RUSH_END_AT, RUSH_FRENZY_AT, comboMult, featDef, frenzyAt, omenDef, passiveDef, scoreOf, secondsOf, weaponDef, type HeroId, type Offer, type RunState } from "./engine";
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
@@ -39,6 +39,8 @@ const FLOORS: Record<string, number> = {
   fen: require("../../assets/play/floor-fen.jpg"),
   dunes: require("../../assets/play/floor-dunes.jpg"),
   frost: require("../../assets/play/floor-frost.jpg"),
+  // Trash Pull 1.3's Frost Crypt (campaign/frostCrypt.ts) reuses Frosthollow's floor and walls until it has its own
+  frost_crypt: require("../../assets/play/floor-frost.jpg"),
   cinder: require("../../assets/play/floor-cinder.jpg"),
   blight: require("../../assets/play/floor-blight.jpg")
 };
@@ -50,6 +52,7 @@ const WALLS: Record<string, number> = {
   fen: require("../../assets/play/wall-fen.jpg"),
   dunes: require("../../assets/play/wall-dunes.jpg"),
   frost: require("../../assets/play/wall-frost.jpg"),
+  frost_crypt: require("../../assets/play/wall-frost.jpg"),
   cinder: require("../../assets/play/wall-cinder.jpg"),
   blight: require("../../assets/play/wall-blight.jpg")
 };
@@ -512,7 +515,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {awoke && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
-      <Text style={styles.awokeName}>{WEAPONS.find((x) => x.id === awoke)?.awakened[lang] ?? ""}</Text>
+      <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
     {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 170 }]} pointerEvents="none">
@@ -651,7 +654,7 @@ function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud[
 }
 
 function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
-  const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : offer.kind === "feat" ? featDef(offer.id) : PASSIVES.find((x) => x.id === offer.id);
+  const def = offer.kind === "weapon" ? weaponDef(offer.id) : offer.kind === "feat" ? featDef(offer.id) : passiveDef(offer.id);
   return <Pressable onPress={onPick} disabled={disabled} accessibilityRole="button" accessibilityLabel={def?.name[lang] ?? offer.id}
     style={({ pressed }) => [styles.coopCard, offer.rare && styles.coopCardRare, disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }] }]}>
     <Image source={cardIcon(offer)} style={styles.coopCardIcon} />
@@ -785,18 +788,21 @@ function FeatCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Of
 
 function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: RunState }) {
   if (offer.kind === "feat") return <FeatCard lang={lang} offer={offer} index={index} onPick={onPick} owned={owned} />;
-  const weapon = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id)! : null;
-  const passive = offer.kind === "passive" ? PASSIVES.find((x) => x.id === offer.id)! : null;
-  // a weapon at level 5 awakens once its relic is held (the engine's awaken rule)
+  const weapon = offer.kind === "weapon" ? weaponDef(offer.id)! : null;
+  const passive = offer.kind === "passive" ? passiveDef(offer.id)! : null;
+  // a weapon at level 5 awakens once its relic is held (the engine's awaken rule); two weapons can share a relic (1.3's arsenal),
+  // so a relic card names the held weapon it wakes, else the first that pairs with it
+  const woken = weapon ? null : owned.weapons.find((x) => x.level === 5 && !x.awake && weaponDef(x.id)?.pair === offer.id);
   const awakens = weapon ? offer.level === 5 && owned.passives.some((p) => p.id === weapon.pair)
-    : owned.weapons.some((x) => x.level === 5 && WEAPONS.find((d) => d.id === x.id)?.pair === offer.id) && !owned.passives.some((p) => p.id === offer.id);
-  const awakened = weapon ?? (awakens ? WEAPONS.find((d) => d.pair === offer.id) ?? null : null);
+    : !!woken && !owned.passives.some((p) => p.id === offer.id);
+  const awakened = weapon ?? (awakens && woken ? weaponDef(woken.id) ?? null : null);
   const name = weapon ? (awakens ? weapon.awakened[lang] : weapon.name[lang]) : passive!.name[lang];
   const text = weapon ? weapon.text[lang] : passive!.text[lang];
   const isNew = !(weapon ? owned.weapons.some((x) => x.id === offer.id) : owned.passives.some((p) => p.id === offer.id));
   const changes = cardChanges(offer, owned, lang);
   const rare = offer.rare === true;
-  const pair = weapon ? PASSIVES.find((p) => p.id === weapon.pair) : WEAPONS.find((x) => x.pair === offer.id);
+  const pairs = weapon ? [] : ALL_WEAPONS.filter((x) => x.pair === offer.id);
+  const pair = weapon ? passiveDef(weapon.pair) : pairs.find((x) => owned.weapons.some((o) => o.id === x.id)) ?? pairs[0];
   const pairOwned = pair ? owned.weapons.some((x) => x.id === pair.id) : false;
   return <Animated.View entering={FadeInDown.duration(200).delay(40 + index * 60)}>
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, rare && styles.cardRare, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>

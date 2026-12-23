@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { asGold } from "./hud";
-import { BOSSES, MONSTERS, RUSH_END_AT, STEPS_PER_SECOND, WEAPONS, bestWeapon, comboMult, dayKey, previousDay, secondsOf, type RunState } from "./engine";
+import { BOSSES, MONSTERS, RUSH_END_AT, STEPS_PER_SECOND, bestWeapon, weaponDef, comboMult, dayKey, previousDay, secondsOf, type RunState } from "./engine";
 import { CELL_EMOJI, rushCells, rushShareText } from "./rushShare";
 import { markCryptDay } from "./save";
 import type { DailyView } from "./daily";
@@ -48,7 +48,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
     for (let i = 0; i < 4; i++) cue("deal", 400 + i * 90);
   }, [cue, mode, score, result.practiceBest]);
   const best = bestWeapon(run);
-  const bestDef = best ? WEAPONS.find((x) => x.id === best) : null;
+  const bestDef = best ? weaponDef(best) : null;
   const killer = run.alive ? null : run.killedBy === run.boss ? BOSSES.find((b) => b.id === run.boss)?.name[lang] : MONSTERS.find((m) => m.id === run.killedBy)?.name[lang];
   const newBest = mode === "practice" && score > result.practiceBest;
   const myRank = board ? board.board.findIndex((r) => r.me) + 1 : 0;

@@ -15,6 +15,7 @@ import { MyCharacters } from "./MyCharacters";
 import type { MeCharacter } from "./meData";
 import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
+import { requestIntro } from "../introSeen";
 import { mw, wishlistLabel } from "./meView";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
@@ -195,6 +196,7 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
       {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
       {row(t(lang, "rateApp"), () => void openRating(), true)}
       {row(t(lang, "shareApp"), () => void shareApp(lang))}
+      {row(lang === "fr" ? "Revoir l'introduction" : "Show the intro again", requestIntro)}
     </> : <>
       {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
       {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}

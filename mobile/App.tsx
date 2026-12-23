@@ -16,7 +16,7 @@ import { playStore } from "./src/ads/billing";
 import { startRemoveAds, useRemoveAds } from "./src/ads/removeAds";
 import { setReportScreen } from "./src/crashReport";
 import { Intro } from "./src/Intro";
-import { markIntroSeen, readIntroSeen } from "./src/introSeen";
+import { markIntroSeen, onIntroRequest, readIntroSeen } from "./src/introSeen";
 import { noAdsMemory, readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
@@ -102,6 +102,7 @@ function GuildedApp() {
     return () => { active = false; };
   }, [guild.ready, guild.signedIn]);
   const finishIntro = () => { setIntro("done"); void markIntroSeen(); };
+  useEffect(() => onIntroRequest(() => setIntro("show")), []);
 
   // App links and tapped push notifications open Me > Notifications (raid reminders) or the Guild tab.
   useEffect(() => {
@@ -151,7 +152,7 @@ function GuildedApp() {
 
   if (guild.ready && intro === "show") {
     return <View style={styles.frame}><View style={styles.root}><StatusBar style="light" />
-      <Intro lang={lang} setLang={guild.setLang} onDone={finishIntro} onSample={() => { guild.startPreview(); finishIntro(); }} />
+      <Intro lang={lang} setLang={guild.setLang} onDone={finishIntro} onSample={() => { guild.startPreview(); finishIntro(); }} onSignIn={guild.signedIn ? undefined : () => { finishIntro(); setChosen("guild"); }} />
     </View></View>;
   }
   return <View style={styles.frame}>
@@ -170,6 +171,10 @@ function GuildedApp() {
       {newApk ? <Pressable accessibilityRole="link" accessibilityLabel={lang === "fr" ? `Nouvelle version ${newApk.version} disponible. Télécharger` : `New version ${newApk.version} available. Download`}
         onPress={() => { void Linking.openURL(newApk.url).catch(() => {}); }} style={styles.update}>
         <Text style={styles.updateText}>{lang === "fr" ? `Nouvelle version ${newApk.version} disponible · Télécharger` : `New version ${newApk.version} available · Download`}</Text>
+      </Pressable> : null}
+      {/* Page review 32: the sample guild's banner on every tab (Guild has its own), with a way to sign in. */}
+      {guild.preview && tab !== "guild" ? <Pressable accessibilityRole="button" onPress={() => { void Promise.resolve(guild.leave()).then(() => setChosen("guild")); }} style={styles.update}>
+        <Text style={styles.updateText}>{`${t(lang, "sampleBanner").split(".")[0]} · ${lang === "fr" ? "Me connecter" : "Sign in"}`}</Text>
       </Pressable> : null}
       <View style={styles.body}>
         {!guild.ready ? <ActivityIndicator color={colors.gold} style={{ marginTop: 32 }} />

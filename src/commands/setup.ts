@@ -795,8 +795,7 @@ async function ensureCategory(guild: DiscordGuild, key: CategoryKey, lang: Lang)
     return guild.channels.create({ name: home, type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup`,
       permissionOverwrites: [{ id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] }] });
   }
-  return guild.channels.create({ name: CATEGORY_NAMES[lang][key], type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup`,
-    ...(key === "guild" ? { permissionOverwrites: [{ id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] }] } : {}) });
+  return guild.channels.create({ name: CATEGORY_NAMES[lang][key], type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup` });
 }
 
 // The permission overwrites for a kind of channel. Leadership can always

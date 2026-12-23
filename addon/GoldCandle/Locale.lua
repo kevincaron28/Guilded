@@ -794,6 +794,20 @@ local FR = {
   ["a pet"] = "une mascotte",
   ["a mount"] = "une monture",
   ["/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue, /gc favor Merchant's Favor: the cheapest crates and the fastest way up the merchant reputation."] = "/gc craft montre ce que rapportent tes artisanats (profit, file, courses, niveau, d\195\169senchantement), /gc queue la file d'artisanat, /gc favor la Faveur du marchand : les caisses les moins ch\195\168res et le plus rapide pour la r\195\169putation marchande.",
+  -- GP8: prices shared between guildmates, the lone-listing rule, sells fast / slowly.
+  ["Guildmates"] = "Membres de la guilde",
+  ["Sells"] = "Se vend",
+  ["fast"] = "vite",
+  ["slowly"] = "lentement",
+  ["%d sold in 24 h, %d listed"] = "%d vendus en 24 h, %d en vente",
+  ["One listing far under the rest left out: matches the next price"] = "Une vente isol\195\169e bien sous les autres ignor\195\169e : align\195\169 sur le prix suivant",
+  ["A lone listing far under the rest is left out when matching the lowest price. /gc lone off matches it."] = "Une vente isol\195\169e bien sous les autres est ignor\195\169e pour s'aligner sur le prix le plus bas. /gc lone off s'aligne dessus.",
+  ["The lowest listing is always matched, even a lone one far under the rest. /gc lone on leaves it out."] = "Le prix le plus bas est toujours suivi, m\195\170me une vente isol\195\169e bien sous les autres. /gc lone on l'ignore.",
+  ["Guild prices are on: the Guilded companion shares your fresh scans with your guildmates and fills in theirs. /gc market guild off stops both."] = "Prix de la guilde activ\195\169s : le compagnon Guilded partage tes analyses r\195\169centes avec ta guilde et ajoute les leurs. /gc market guild off arr\195\170te les deux.",
+  ["Guild prices are off: your scans are not shared and your guildmates' are not used. /gc market guild on turns them back on."] = "Prix de la guilde d\195\169sactiv\195\169s : tes analyses ne sont pas partag\195\169es et celles de ta guilde ne sont pas utilis\195\169es. /gc market guild on les r\195\169active.",
+  ["Guild prices: %d items from your guildmates' scans, the newest from %s."] = "Prix de la guilde : %d objets des analyses de ta guilde, le plus r\195\169cent : %s.",
+  ["Guild prices are off. /gc market guild on turns them back on."] = "Prix de la guilde d\195\169sactiv\195\169s. /gc market guild on les r\195\169active.",
+  ["/gc market guild off||on shares your scans with your guildmates through Guilded, /gc lone off||on leaves a lone listing far under the rest out of the lowest price."] = "/gc market guild off||on partage tes analyses avec ta guilde par Guilded, /gc lone off||on ignore une vente isol\195\169e bien sous les autres pour le prix le plus bas.",
 }
 local function language()
   local db = GoldCandleDB

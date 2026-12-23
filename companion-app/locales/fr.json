@@ -1333,5 +1333,7 @@
   "Discord status": "Statut Discord",
   "When you signed up for a raid in the next day, your Discord profile shows it, like \"Raiding Hyjal tonight with Pull Before Ready\". Discord must be open on this PC.": "Quand vous êtes inscrit à un raid dans les prochaines 24 heures, votre profil Discord l’affiche, par exemple « Raid Hyjal ce soir avec Pull Before Ready ». Discord doit être ouvert sur ce PC.",
   "Show my raids on my Discord status": "Afficher mes raids dans mon statut Discord",
-  "Allow it for everyone in this server (officers)": "L’autoriser pour tout le monde sur ce serveur (officiers)"
+  "Allow it for everyone in this server (officers)": "L’autoriser pour tout le monde sur ce serveur (officiers)",
+  "Streamer mode is on in the Guilded addon: your Discord name and account details are hidden here.": "Le mode streamer est activé dans l’addon Guilded : votre nom Discord et les détails de votre compte sont masqués ici.",
+  "Hidden for streaming": "Masqué pour le stream"
 }

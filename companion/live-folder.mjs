@@ -1,6 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { differentEditionFolders, isOtherEditionFolder } from "./wow-folder.mjs";
+import { readStreamerMode } from "./streamer-mode.mjs";
 
 // Launch-day check (WoW Forever goes live on 4 November 2026). The companion watches the exact
 // saved file the player picked, and every tested install points into the beta client
@@ -72,7 +73,9 @@ export async function checkSavedFile(watchFile, { now = Date.now(), ignore = /**
   const watchedMs = watchFile ? await modifiedMs(watchFile) : null;
   const stale = watchedMs !== null && now - watchedMs >= STALE_AFTER_MS;
   const othersMs = watchFile ? await othersSavedMs(watchFile) : null;
-  const result = { changedAt: watchedMs === null ? null : new Date(watchedMs).toISOString(), stale, candidate: null, othersChangedAt: othersMs === null ? null : new Date(othersMs).toISOString() };
+  // streamerMode (SM7): the addon's streamer mode switch, so the window can leave personal lines out (companion/streamer-mode.mjs).
+  const result = { changedAt: watchedMs === null ? null : new Date(watchedMs).toISOString(), stale, candidate: null, othersChangedAt: othersMs === null ? null : new Date(othersMs).toISOString(),
+    streamerMode: watchedMs === null ? { on: false, discord: false, ids: false } : await readStreamerMode(watchFile) };
   const parts = savedFileParts(watchFile);
   if (!parts) return result;
   const fromBeta = isBeta(parts.flavor);

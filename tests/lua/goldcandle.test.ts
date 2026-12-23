@@ -522,6 +522,57 @@ describe("GoldCandle", () => {
     expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,belowfloor");
   });
 
+  it("leaves a lone listing far under the rest out when posting and cancelling, unless /gc lone off", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); BAGS[1][1] = {2592, 5}`);
+    // One unit at 900 (above the floor, 850) under half of the next price, 2000, with 40 more above it: match 2000.
+    run(`LISTINGS[2592] = { {900, 1, 21}, {2000, 40, 22} }; fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,2000,lone");
+    // Ten units there are no lone listing: match them.
+    run(`LISTINGS[2592] = { {900, 10, 21}, {2000, 40, 22} }; NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,900,match");
+    // Nothing else listed above it: nothing to compare with.
+    run(`LISTINGS[2592] = { {900, 1, 21} }; NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.price .. "," .. r.reason`)).toBe("900,match");
+    // Cancel: a lone cheap listing does not make your auction undercut.
+    run(`OWNED = { { auctionID = 100, itemKey = { itemID = 2592 }, status = 0, quantity = 5, buyoutAmount = 2000 } }`);
+    run(`LISTINGS[2592] = { {900, 1, 101}, {2000, 5, 100, 5}, {2100, 40, 102} }; NS.startCancel(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,ok");
+    run(`SlashCmdList.GOLDCANDLE("lone off")`);
+    expect(s.chat().join("\n")).toContain("The lowest listing is always matched");
+    run(`NS.startCancel(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason .. "," .. r.newPrice`)).toBe("todo,undercut,900");
+    run(`LISTINGS[2592] = { {900, 1, 21}, {2000, 40, 22} }; OWNED = {}; NS.startPost(); fire_event("OWNED_AUCTIONS_UPDATED"); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.price .. "," .. r.reason`)).toBe("900,match");
+    run(`SlashCmdList.GOLDCANDLE("lone on")`);
+    expect(run(`return tostring(GoldCandleDB.settings.ignoreLoneListing)`)).toBe("true");
+  });
+
+  it("masks your own gold and profit while the Guilded addon's streamer mode hides gold, and leaves prices", () => {
+    setup();
+    expect(run(`return NS.ownMoney(123456, true)`)).toBe("12g 34s 56c");
+    expect(run(`return tostring(NS.streamerHidesGold())`)).toBe("false");
+    run(`STREAM_ON = true; GuildedAPI = { IsStreamerMode = function(part) return STREAM_ON and part == "gold" end }`);
+    expect(run(`return NS.ownMoney(123456, true)`)).toBe("***");
+    expect(run(`return tostring(NS.signedMoney(500):find("***", 1, true) ~= nil)`)).toBe("true");
+    expect(run(`return tostring(NS.headerText():find("***", 1, true) ~= nil)`)).toBe("true");
+    run(`TT = { lines = {} }; function TT:AddLine(t) self.lines[#self.lines + 1] = t end; function TT:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end; NS.minimapTooltip(TT)`);
+    expect(run(`return table.concat(TT.lines, "\\n")`)).toContain("Gold on your characters=***");
+    expect(run(`return table.concat(TT.lines, "\\n")`)).toContain("Profit, last 24 hours=");
+    expect(run(`for _, l in ipairs(TT.lines) do if l:find("Profit, last 24 hours", 1, true) then return tostring(l:find("***", 1, true) ~= nil) end end`)).toBe("true");
+    // Auction prices are the house's: they stay.
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    expect(run(`for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Market" then return tostring(l[2]:find("***", 1, true) ~= nil) end end`)).toBe("false");
+    run(`STREAM_ON = false`);
+    expect(run(`return NS.ownMoney(123456, true)`)).toBe("12g 34s 56c");
+    expect(run(`return tostring(NS.headerText():find("***", 1, true) ~= nil)`)).toBe("false");
+    // An older Guilded without IsStreamerMode: its saved switch is read instead, with its own gold part.
+    run(`GuildedAPI = nil; GuildedDB = { settings = { streamerMode = true } }`);
+    expect(run(`return tostring(NS.streamerHidesGold())`)).toBe("true");
+    run(`GuildedDB.settings.streamerHide = { gold = false }`);
+    expect(run(`return tostring(NS.streamerHidesGold())`)).toBe("false");
+  });
+
   it("a clicked row goes next, the key binding acts like the button, and a finished run is summed up", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.items["i:4306"] = "Cloth"`);
@@ -1852,6 +1903,65 @@ describe("GoldCandle and the Forever API reference", () => {
       run(data());
       expect(run(`return GoldCandle_API.GetPrice("|cffffffff|Hitem:4306::::::::60:::::|h[Silk Cloth]|h|r") .. "," .. GoldCandle_API.GetPriceSource(4306) .. "," .. GoldCandle_API.GetPriceAge(4306)`)).toBe("1000,GoldCandle app,600");
       expect(run(`return tostring(GoldCandle_API.GetPrice(15012)) .. "," .. tostring(GoldCandle_API.GetPriceAge("nope"))`)).toBe("nil,nil");
+    });
+
+    // GP8: prices guildmates shared through Guilded (AddOns\GoldCandleData\GuildPrices.lua): { market, lowest, listed, scanned at }.
+    const guild = `GoldCandleGuildPrices = { v = 1, written = NOW, region = "us", ruleset = "pvp", houses = {
+      Horde = { house = 113, items = { [4306] = { 1200, 1150, 12, NOW - 600 }, [2592] = { 500, 0, 0, NOW - 9000 }, [2589] = { 90, 80, 5, NOW - 15 * 86400 } } } } }`;
+    const source = (id: number) => run(`local c = NS.priceConfidence(${id}); return tostring(c.source) .. "," .. tostring(c.market)`);
+
+    it("uses a guildmate's scan after your own fresh scan, when newer than the app's price", () => {
+      setup();
+      run(data(7200));
+      run(guild);
+      expect(run(`local c = NS.priceConfidence(4306); return c.source .. "," .. c.market .. "," .. c.min .. "," .. c.qty .. "," .. tostring(c.stale)`)).toBe("Guildmates,1200,1150,12,false");
+      expect(run(`return NS.historical(4306)`)).toBe("1200");
+      // The app's price is newer for this one (2 h against 2.5 h).
+      expect(source(2592)).toBe("GoldCandle app,380");
+      // A guildmate's scan older than two weeks is never used.
+      expect(source(2589)).toBe("nil,nil");
+      run(`NS.recordScan(4306, {{price=2000,qty=100}})`);
+      expect(source(4306)).toBe("GoldCandle,2000");
+      run(`for _, e in pairs(NS.house().prices) do e.lastSample = NOW - 20 * 86400; e.seen = NOW - 20 * 86400; e.day = nil end`);
+      expect(source(4306)).toBe("Guildmates,1200");
+      expect(run(`return GoldCandle_API.GetPriceSource(4306) .. "," .. GoldCandle_API.GetPriceAge(4306)`)).toBe("Guildmates,600");
+      // Alliance has no shared prices.
+      run(`FACTION = "Alliance"`);
+      expect(source(4306)).toBe("GoldCandle app,9000");
+    });
+
+    it("turns guild prices off with /gc market guild off and says what it loaded", () => {
+      setup();
+      run(data(7200));
+      run(guild);
+      run(`SlashCmdList.GOLDCANDLE("market guild off")`);
+      expect(s.chat().join("\n")).toContain("Guild prices are off: your scans are not shared");
+      expect(source(4306)).toBe("GoldCandle app,1000");
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(s.chat().join("\n")).toContain("Guild prices are off. /gc market guild on turns them back on.");
+      run(`SlashCmdList.GOLDCANDLE("market guild on")`);
+      expect(source(4306)).toBe("Guildmates,1200");
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(s.chat().join("\n")).toMatch(/Guild prices: 3 items from your guildmates' scans, the newest from 10 min ago/);
+      // /gc market off leaves them out too.
+      run(`SlashCmdList.GOLDCANDLE("market off")`);
+      expect(source(4306)).toBe("nil,nil");
+    });
+
+    it("marks items that sell fast or slowly from the app's sales of the last 24 hours", () => {
+      setup();
+      run(`NOW = NS.now(); GoldCandleMarketData = { v = 1, written = NOW, region = "us", ruleset = "pvp", guessed = false, houses = { Horde = { house = 113, t = NOW - 600, items = {
+        [4306] = { 1100, 1000, 40, 950, 60 }, [2592] = { 400, 380, 30, 360, 2 }, [2589] = { 10, 10, 20, 10, 8 }, [15012] = { 500, 500, 2, 500 } } } } }`);
+      expect(run(`local mark, sold, listed = NS.saleSpeed(4306); return mark .. "," .. sold .. "," .. listed`)).toBe("fast,60,40");
+      expect(run(`return (NS.saleSpeed(2592))`)).toBe("slow");
+      expect(run(`return tostring((NS.saleSpeed(2589)))`)).toBe("nil");
+      // The app counted no sales for this one: no mark.
+      expect(run(`return tostring((NS.saleSpeed(15012)))`)).toBe("nil");
+      const line = run(`for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Sells" then return l[2] end end return "none"`);
+      expect(line).toContain("fast");
+      expect(line).toContain("60 sold in 24 h, 40 listed");
+      expect(run(`for _, l in ipairs(NS.tooltipLines(2589)) do if l[1] == "Sells" then return l[2] end end return "none"`)).toBe("none");
+      expect(run(`return GoldCandle_API.GetSaleSpeed(2592)`)).toBe("slow");
     });
   });
 });

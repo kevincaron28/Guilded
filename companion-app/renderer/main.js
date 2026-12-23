@@ -10,6 +10,11 @@ const api = window.companion;
 let snapshot = { config: {}, state: {}, problems: [], savedFile: null, addonAction: null, update: null, otherAccount: null };
 let me = null, storePackage = false, version = '', logs = [];
 let signIn = null;
+// Streamer mode (SM7): the Guilded addon's switch (/guilded streamer), read from its saved file (companion/streamer-mode.mjs).
+// While on, the window leaves out the Discord name and, unless "ids" is turned off in game, WoW account names and the folder.
+const streaming = () => snapshot.savedFile?.streamerMode || { on: false, discord: false, ids: false };
+const shownMe = () => (streaming().discord ? null : me);
+const HIDDEN = '***';
 
 function ago(iso) {
   if (!iso || !Number.isFinite(Date.parse(iso))) return T('Not yet');
@@ -34,8 +39,12 @@ const say = (message, ok = true) => { syncNote = null; const notice = $('notice'
 function render() {
   const status = window.guildedMainStatus({
     config: snapshot.config, state: snapshot.state || {}, problems: snapshot.problems || [], savedFile: snapshot.savedFile,
-    addonAction: snapshot.addonAction, wowRunning: snapshot.addonAction?.blocked === 'wow-running', update: snapshot.update, updateNotice: snapshot.updateNotice, otherAccount: snapshot.otherAccount, me
+    addonAction: snapshot.addonAction, wowRunning: snapshot.addonAction?.blocked === 'wow-running', update: snapshot.update, updateNotice: snapshot.updateNotice,
+    otherAccount: snapshot.otherAccount && streaming().ids ? { ...snapshot.otherAccount, account: HIDDEN } : snapshot.otherAccount, me: shownMe()
   });
+  const stream = streaming();
+  $('streamerNote').hidden = !stream.on;
+  $('streamerNote').textContent = stream.on ? T('Streamer mode is on in the Guilded addon: your Discord name and account details are hidden here.') : '';
   for (const entry of status.lines) {
     const row = $('line-' + entry.id);
     row.dataset.tone = entry.tone;
@@ -61,8 +70,8 @@ function render() {
 
 function renderAdvanced() {
   const config = snapshot.config || {};
-  $('advFolder').textContent = config.watchFile || T('Not found yet');
-  const name = me?.account?.displayName || me?.account?.username;
+  $('advFolder').textContent = config.watchFile ? (streaming().ids ? T('Hidden for streaming') : config.watchFile) : T('Not found yet');
+  const name = shownMe()?.account?.displayName || shownMe()?.account?.username;
   $('advDiscord').textContent = config.companionCredential ? (name ? T('{0} (Discord)', name) : T('Signed in with Discord')) : T('This PC, not signed in');
   $('btnSwitch').hidden = !config.companionCredential;
   $('btnSignIn').hidden = Boolean(config.companionCredential);
@@ -101,7 +110,7 @@ function renderAccounts() {
   const items = rows.map((row) => {
     const [key, ...values] = row.text;
     // "{0}: {1}" is an account and its error: the error is the part to translate.
-    const shown = values.map((value, index) => (value && typeof value === 'object' && value.ago ? ago(value.ago) : key === '{0}: {1}' && index === 1 ? M(value) : value));
+    const shown = values.map((value, index) => (value && typeof value === 'object' && value.ago ? ago(value.ago) : key === '{0}: {1}' && index === 1 ? M(value) : index === 0 && streaming().ids ? HIDDEN : value));
     return { file: row.file, on: row.on, first: row.first, text: T(key, ...shown) };
   });
   const wanted = items.length ? JSON.stringify(items) : '';
@@ -129,7 +138,7 @@ function showFolderAnswer(answer) {
     const item = element('li'), button = element('button', entry.chosen ? T('Watching') : T('Use this account'), 'small');
     button.type = 'button'; button.disabled = entry.chosen === true;
     button.onclick = () => run('use-wow-account', entry.path);
-    item.append(button, ' ', `${entry.account} · ${entry.game} · ${entry.exists ? T('Saved {0}', ago(entry.savedAt)) : T('Nothing saved yet')}`);
+    item.append(button, ' ', `${streaming().ids ? HIDDEN : entry.account} · ${entry.game} · ${entry.exists ? T('Saved {0}', ago(entry.savedAt)) : T('Nothing saved yet')}`);
     return item;
   }));
 }
@@ -319,7 +328,7 @@ function renderClaim() {
   const offer = claimOffers[0];
   $('claim').hidden = !offer;
   if (!offer) return;
-  const name = me?.account?.displayName || me?.account?.username || '';
+  const name = shownMe()?.account?.displayName || shownMe()?.account?.username || '';
   $('claimText').textContent = T('Link these {0} characters to {1}?', offer.characters.length, name || T('your Discord account'));
   $('claimList').replaceChildren(...offer.characters.map((c) => { const item = document.createElement('li'); item.textContent = c.className ? `${c.name} · ${c.className}${c.level ? ' ' + c.level : ''}` : c.name; return item; }));
   $('claimTaken').textContent = offer.taken?.length ? T('Already linked to someone else: {0}. Ask an officer, or use "This isn\'t my character" in Discord.', offer.taken.join(', ')) : '';

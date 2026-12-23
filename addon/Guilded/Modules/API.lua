@@ -11,6 +11,9 @@
 --   api.GetAttunements(name)     -> { { name, completed } } (possibly empty)
 --   api.GetRosterNames()         -> sorted list of guild member names (not raid pugs or past members)
 --   api.GetActiveRaid()          -> { title, startedAt } or nil
+--   api.IsStreamerMode(part)     -> true while streamer mode is on (/guilded streamer); with a part ("gold",
+--                                   "discord", "enemies", "ids", "diag", "standing"), only when it hides that part.
+--                                   GoldCandle reads it to mask your gold and profit lines.
 --
 -- Deliberately read-only: there is no function that awards EP/GP, changes
 -- settings or sends messages, because writes would skip the permission
@@ -102,6 +105,13 @@ api.GetActiveRaid = safe(function()
   local raid = ns.getActiveRaid and ns.getActiveRaid()
   if not raid then return nil end
   return { title = raid.title, startedAt = raid.startedAt }
+end)
+
+api.IsStreamerMode = safe(function(part)
+  local streamer = ns.streamer
+  if not streamer or not streamer.on() then return false end
+  if part == nil then return true end
+  return streamer.knownPart(part) and streamer.partOn(part) or false
 end)
 
 -- Freeze the table so another addon cannot replace a function by accident.

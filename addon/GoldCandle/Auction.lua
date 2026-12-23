@@ -337,10 +337,30 @@ local function newScan(kind)
   return ns.scan
 end
 
+-- The cheapest price someone else asks. A lone listing far under the rest is left out (GP8, as Blackthornes
+-- Tradeskills does): one listing, at most a tenth of the units others list, under half the next price, with at least two
+-- more units listed above it. It goes first anyway, and matching it would sell the rest of yours far too cheap.
+-- Returns the price, and the left-out price when one was left out. /gc lone off turns this off.
+ns.LONE_UNDER = 0.5
 local function lowestOther(rows, variant)
-  local low
+  local low, second, lowRows, lowQty, units = nil, nil, 0, 0, 0
   for _, r in ipairs(rows or {}) do
-    if not r.mine and (not variant or r.variant == variant) and (not low or r.price < low) then low = r.price end
+    if not r.mine and (not variant or r.variant == variant) and type(r.price) == "number" then
+      local qty = r.qty or 1
+      units = units + qty
+      if not low or r.price < low then
+        second, low, lowRows, lowQty = low, r.price, 1, qty
+      elseif r.price == low then
+        lowRows, lowQty = lowRows + 1, lowQty + qty
+      elseif not second or r.price < second then
+        second = r.price
+      end
+    end
+  end
+  local settings = ns.db().settings
+  if low and second and settings.ignoreLoneListing ~= false and lowRows == 1 and units - lowQty >= 2
+    and lowQty <= math.max(1, math.floor(units * 0.1)) and low < second * ns.LONE_UNDER then
+    return second, low
   end
   return low
 end
@@ -350,8 +370,8 @@ ns.lowestOther = lowestOther
 -- then yours. When others list at most half your post limit under the floor, GoldCandle looks past them and matches
 -- the lowest price at or above the floor instead of skipping the item ("thinwall"). A bigger wall still skips.
 function ns.commodityLowest(rows, p, rule)
-  local low = lowestOther(rows)
-  if not (low and p and p.floor and low < p.floor) then return low end
+  local low, lone = lowestOther(rows)
+  if not (low and p and p.floor and low < p.floor) then return low, nil, lone end
   local under, above = 0, nil
   for _, r in ipairs(rows or {}) do
     if not r.mine then
@@ -361,7 +381,7 @@ function ns.commodityLowest(rows, p, rule)
   end
   local allowed = math.floor(((rule and rule.cap) or 0) / 2)
   if above and under > 0 and under <= allowed then return above, true end
-  return low
+  return low, nil, lone
 end
 
 local function ownedCounts()
@@ -416,9 +436,10 @@ function ns.planPost(id, rows, bag, commodity)
     return out
   end
   if commodity then
-    local lowest, thin = ns.commodityLowest(rows, p, rule)
+    local lowest, thin, lone = ns.commodityLowest(rows, p, rule)
     local price, reason = ns.postPrice(p, lowest, rule)
     if thin and reason == "match" then reason = "thinwall" end
+    if lone and reason == "match" then reason = "lone" end
     local room = (rule and rule.cap or 0) - (units[id] or 0)
     local qty = math.min(bag.qty, room)
     if price and qty > 0 then
@@ -431,7 +452,10 @@ function ns.planPost(id, rows, bag, commodity)
     for _, slot in ipairs(bag.slots) do
       local variant = ns.variant(slot.link)
       local price, reason
-      if variant then price, reason = ns.postPrice(p, lowestOther(rows, variant), rule)
+      if variant then
+        local lowest, lone = lowestOther(rows, variant)
+        price, reason = ns.postPrice(p, lowest, rule)
+        if lone and reason == "match" then reason = "lone" end
       else reason = "changeditem" end
       if price and room > 0 then
         room = room - 1

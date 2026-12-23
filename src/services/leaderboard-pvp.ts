@@ -5,7 +5,7 @@ import { className as classFromText } from "./recruitment.js";
 import { killDeathRatio, weekKeyOf, weekRange } from "./world-pvp.js";
 import { reportedFaces } from "./device-member.js";
 import { escapeHtml, link, options, type Lang } from "./web-layout.js";
-import { emptyBox, strip, type PodiumEntry } from "./leaderboard-hub.js";
+import { boardMatch, boardQueryField, boardQueryNote, emptyBox, readBoardQuery, strip, type PodiumEntry } from "./leaderboard-hub.js";
 import { foldZoneName, PVP_ZONES, zoneById, zoneNamesById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
 import { CONTINENT_IMAGES, MAP_HEIGHT, MAP_WIDTH, ZONE_RECTS } from "./pvp-zone-rects.js";
 import { CONTINENT_LAND, ZONE_SHAPES } from "./pvp-zone-shapes.js";
@@ -119,7 +119,7 @@ const loggedMaps = new Set<number>();
 
 // ----- filters and aggregation (pure) -----
 
-export interface PvpFilters { className: string | null; band: { key: string; from: number; to: number } | null; period: "week" | "all"; mode: string | null }
+export interface PvpFilters { className: string | null; band: { key: string; from: number; to: number } | null; period: "week" | "all"; mode: string | null; /** A name or guild search (website pick WP3); the boards keep every row, the page filters what it shows. */ q?: string }
 /** Read from the address: anything unknown is ignored, so a hostile value never reaches a query or the page. */
 export function readPvpFilters(query: URLSearchParams): PvpFilters {
   const classText = (query.get("class") ?? "").trim().slice(0, 30);
@@ -127,7 +127,8 @@ export function readPvpFilters(query: URLSearchParams): PvpFilters {
     className: classText ? classFromText(classText) : null,
     band: PVP_LEVEL_BANDS.find((band) => band.key === query.get("levels")) ?? null,
     period: query.get("period") === "all" ? "all" : "week",
-    mode: (PVP_MODES as readonly string[]).includes(query.get("mode") ?? "") ? query.get("mode") : null
+    mode: (PVP_MODES as readonly string[]).includes(query.get("mode") ?? "") ? query.get("mode") : null,
+    ...(readBoardQuery(query) ? { q: readBoardQuery(query) } : {})
   };
 }
 const sameClass = (name: string | null, wanted: string | null) => !wanted || (name !== null && name.toLowerCase() === wanted.toLowerCase());
@@ -251,6 +252,8 @@ export interface PvpEnv {
   table: (head: string[], rows: string[], numeric?: number[], className?: string) => string;
   person: (player: PvpPlayer) => string;
   guild: (guildId: string) => string;
+  /** The guild's plain name, for the search (WP3). */
+  guildName?: (guildId: string) => string | null;
   classLabel: (name: string) => string;
   classSlug: (name: string | null) => string;
 }
@@ -263,25 +266,30 @@ export function pvpPageBody(env: PvpEnv, data: PvpData, f: PvpFilters, classes: 
   const { t, lang } = env;
   const world = worldBoard(data, f), bg = bgBoard(data, f), zones = zoneStats(data, f);
   const here = "/leaderboards/pvp/";
+  // A search (WP3) shows the matching rows of both ladders, each keeping its place number.
+  const q = f.q ?? "";
+  const found = <R extends PvpPlayer>(rows: R[]) => rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => boardMatch(q, row.name, env.guildName?.(row.guildId)));
+  const worldRows = found(world.rows), bgRows = found(bg.rows);
   const form = `<form class="filters" method="get" action="${here}"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${escapeHtml(env.edition)}">`
     + `<div><label for="pvp-period">${t("World PvP", "PvP mondial")}</label><select id="pvp-period" name="period">${options([{ value: "week", label: t("This week", "Cette semaine") }, { value: "all", label: t("All weeks", "Toutes les semaines") }], f.period)}</select></div>`
     + `<div><label for="pvp-class">${t("Class", "Classe")}</label><select id="pvp-class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...classes.map((name) => ({ value: name, label: env.classLabel(name) }))], f.className ?? "")}</select></div>`
     + `<div><label for="pvp-levels">${t("Levels", "Niveaux")}</label><select id="pvp-levels" name="levels">${options([{ value: "", label: t("All levels", "Tous") }, ...PVP_LEVEL_BANDS.map((b) => ({ value: b.key, label: b.key === "60" ? t("Level 60", "Niveau 60") : `${t("Levels", "Niveaux")} ${b.key.replace("-", "–")}` }))], f.band?.key ?? "")}</select></div>`
     + `<div><label for="pvp-mode">${t("Battlegrounds", "Champs de bataille")}</label><select id="pvp-mode" name="mode">${options([{ value: "", label: t("All modes", "Tous les modes") }, ...PVP_MODES.map((m) => ({ value: m, label: modeText(t, m) }))], f.mode ?? "")}</select></div>`
+    + boardQueryField(t, q)
     + `<div><button class="button" type="submit">${t("Show", "Afficher")}</button></div></form>`;
   const tile = (k: string, v: string) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
   const tiles = `<div class="tiles">${tile(f.period === "all" ? t("Kills", "Éliminations") : t("Kills this week", "Éliminations cette semaine"), String(world.kills))}${tile(t("Deaths", "Morts"), String(world.deaths))}${tile(t("K/D", "É/M"), killDeathRatio(world.kills, world.deaths))}${tile(t("Battlegrounds, last 30 days", "Champs de bataille, 30 derniers jours"), String(bg.games))}</div>`;
-  const worldTable = world.rows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Level", "Niveau"), t("Kills", "Éliminations"), t("Deaths", "Morts"), t("K/D", "É/M"), t("Defends", "Défenses"), t("Helped", "Aides")],
-    world.rows.slice(0, 100).map((row, index) => `<tr><td class="num">${index + 1}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num">${row.level ?? "–"}</td><td class="num score">${row.kills}</td><td class="num">${row.deaths}</td><td class="num">${killDeathRatio(row.kills, row.deaths)}</td><td class="num">${row.defends}</td><td class="num">${row.helped}</td></tr>`), [0, 3, 4, 5, 6, 7, 8], "dense")
-    : emptyBox(t("No open-world PvP yet", "Aucun PvP mondial"), [t("Kills and deaths in the open world appear here as players update the Guilded addon and the companion sends them.", "Les éliminations et les morts en monde ouvert apparaissent ici quand les joueurs mettent à jour l'addon Guilded et que le compagnon les envoie.")], "pvp");
-  const bgTable = bg.rows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Wins", "Victoires"), t("Losses", "Défaites"), t("Draws", "Nuls"), t("Win rate", "Taux")],
-    bg.rows.slice(0, 100).map((row, index) => `<tr><td class="num">${index + 1}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num score">${row.wins}</td><td class="num">${row.losses}</td><td class="num">${row.draws}</td><td class="num">${Math.round(row.winRate * 100)}%</td></tr>`), [0, 3, 4, 5, 6], "dense")
-    : emptyBox(t("No battleground yet", "Aucun champ de bataille"), [t("Play a battleground with the Guilded addon and your result shows up here.", "Joue un champ de bataille avec l'addon Guilded et ton résultat apparaît ici.")], "pvp");
+  const worldTable = worldRows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Level", "Niveau"), t("Kills", "Éliminations"), t("Deaths", "Morts"), t("K/D", "É/M"), t("Defends", "Défenses"), t("Helped", "Aides")],
+    worldRows.slice(0, 100).map(({ row, rank }) => `<tr><td class="num">${rank}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num">${row.level ?? "–"}</td><td class="num score">${row.kills}</td><td class="num">${row.deaths}</td><td class="num">${killDeathRatio(row.kills, row.deaths)}</td><td class="num">${row.defends}</td><td class="num">${row.helped}</td></tr>`), [0, 3, 4, 5, 6, 7, 8], "dense")
+    : q && world.rows.length ? "" : emptyBox(t("No open-world PvP yet", "Aucun PvP mondial"), [t("Kills and deaths in the open world appear here as players update the Guilded addon and the companion sends them.", "Les éliminations et les morts en monde ouvert apparaissent ici quand les joueurs mettent à jour l'addon Guilded et que le compagnon les envoie.")], "pvp");
+  const bgTable = bgRows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Wins", "Victoires"), t("Losses", "Défaites"), t("Draws", "Nuls"), t("Win rate", "Taux")],
+    bgRows.slice(0, 100).map(({ row, rank }) => `<tr><td class="num">${rank}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num score">${row.wins}</td><td class="num">${row.losses}</td><td class="num">${row.draws}</td><td class="num">${Math.round(row.winRate * 100)}%</td></tr>`), [0, 3, 4, 5, 6], "dense")
+    : q && bg.rows.length ? "" : emptyBox(t("No battleground yet", "Aucun champ de bataille"), [t("Play a battleground with the Guilded addon and your result shows up here.", "Joue un champ de bataille avec l'addon Guilded et ton résultat apparaît ici.")], "pvp");
   const mapTable = bg.byMap.length ? env.table([t("Battleground", "Champ de bataille"), t("Games", "Parties"), t("Wins", "Victoires")], bg.byMap.map((m) => `<tr><td>${escapeHtml(mapTitle(m.mapId, lang))}</td><td class="num">${m.games}</td><td class="num">${m.wins}</td></tr>`), [1, 2], "dense") : "";
   const recent = bg.recent.length ? env.table([t("Date", "Date"), t("Player", "Joueur"), t("Battleground", "Champ de bataille"), t("Mode", "Mode"), t("Result", "Résultat")],
     bg.recent.map((g) => `<tr><td>${date(g.endedAt)}</td><td>${env.person(g)}</td><td>${escapeHtml(mapTitle(g.mapId, lang))}</td><td>${escapeHtml(modeText(t, g.mode))}</td><td>${outcomeText(t, g.outcome)}</td></tr>`), [], "dense") : "";
   return `<p class="eyebrow">PvP</p><h1>${t("PvP", "PvP")}</h1><p class="muted">${t("Open-world kills and deaths, battleground results and the zones where kills and deaths happened, across guilds that publish.", "Éliminations et morts en monde ouvert, résultats de champs de bataille et zones où ont eu lieu éliminations et morts, dans les guildes qui publient.")}</p>`
-    + tiles + form
+    + tiles + form + boardQueryNote(t, q, worldRows.length + bgRows.length, link(here, lang, { period: f.period === "all" ? "all" : null, class: f.className, levels: f.band?.key, mode: f.mode }))
     + `<h2>${t("World PvP", "PvP mondial")} · ${f.period === "all" ? t("all weeks", "toutes les semaines") : t("this week", "cette semaine")}</h2><p class="muted">${t("Shown on each player's main character.", "Affiché sur le personnage principal de chaque joueur.")}</p>${worldTable}`
     + zoneMapHtml(env, zones, f)
     + `<h2>${t("Battleground ladder", "Classement des champs de bataille")}</h2><p class="muted">${t("Last 30 days.", "30 derniers jours.")}</p>${bgTable}`

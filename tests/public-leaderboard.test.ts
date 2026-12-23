@@ -788,6 +788,22 @@ describe("leaderboard and personal pages", () => {
     expect(rows.body).not.toContain("guild/g1");
   });
 
+  it("searches the character ranking by name, keeping each place (website pick WP3)", async () => {
+    const { request } = setup();
+    const found = await request("GET", "/leaderboards/characters/?lang=en&q=AMY");
+    expect(found.status).toBe(200);
+    expect(found.body).toContain('name="q"');
+    expect(found.body).toContain("for “AMY”");
+    expect(found.body).toContain('class="char c-priest"');
+    expect(found.body).not.toContain('class="char c-warrior"');
+    expect(found.body).toContain("Clear search");
+    const none = await request("GET", "/leaderboards/characters/?lang=en&q=zzzz");
+    expect(none.body).toContain("Nothing matches");
+    const fr = await request("GET", "/leaderboards/characters/?lang=fr&q=amy");
+    expect(fr.body).toContain("Effacer la recherche");
+    expect((await request("GET", "/leaderboards/dungeons/?lang=en")).body).toContain('action="/leaderboards/characters/" role="search"');
+  });
+
   it("serves guild JSON with the rank, dungeons and no ids", async () => {
     const { request } = setup();
     const one = JSON.parse((await request("GET", "/leaderboards/guild/quebec-gold.json")).body) as { name: string; rankedPlayers: number; ranks: { rank: number; of: number }[]; dungeons: { instanceId: number; clears: number }[]; unranked: string | null };

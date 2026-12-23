@@ -207,7 +207,7 @@ const reachedDay = (at: Date, lang: "en" | "fr") => at.toLocaleDateString(lang =
 
 export interface LevelFilters {
   className: string | null; guild: string | null;
-  /** Part of a character name. */
+  /** Part of a character or guild name (the guild since website pick WP3). */
   q?: string | null;
   /** Show Blizzard's Armory rows too (always on for a guild that is not on Guilded: it has no other rows). */
   armory?: boolean;
@@ -221,7 +221,7 @@ export function levelView(board: LevelBoard, filters: LevelFilters) {
   const armory = !!filters.armory || !!filters.guild?.startsWith("armory:");
   const q = fold(filters.q ?? "");
   const inGuild = board.rows.filter((row) => !filters.guild || row.guild.slug === filters.guild || row.guild.id === filters.guild);
-  const matching = inGuild.filter((row) => (!filters.className || row.className?.toLowerCase() === filters.className.toLowerCase()) && (!q || fold(row.name).includes(q)));
+  const matching = inGuild.filter((row) => (!filters.className || row.className?.toLowerCase() === filters.className.toLowerCase()) && (!q || fold(row.name).includes(q) || fold(row.guild.name).includes(q)));
   const own = matching.filter((row) => row.source !== "armory");
   const blizzard = matching.filter((row) => row.source === "armory");
   const rows = armory ? [...own, ...blizzard] : own;
@@ -262,7 +262,7 @@ export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "l
   }
   // A plain GET form (no script): the other filters travel as hidden fields.
   const kept = { ...levelParams({ ...filters, q: null }), lang: lang === "fr" ? "fr" : null };
-  const label = t("Find a character", "Trouver un personnage");
+  const label = t("Find a character or guild", "Trouver un personnage ou une guilde");
   body += `<form class="levels-search" method="get" action="${escapeHtml(link("/leaderboards/levels/", lang).split("?")[0]!)}" role="search">`
     + Object.entries(kept).flatMap(([name, value]) => (value ? [`<input type="hidden" name="${name}" value="${escapeHtml(value)}">`] : [])).join("")
     + `<input name="q" type="search" maxlength="40" value="${escapeHtml(filters.q ?? "")}" aria-label="${label}" placeholder="${label}" autocomplete="off"><button class="button" type="submit">${t("Search", "Chercher")}</button></form>`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearLeaderboardCaches, createLeaderboardPages, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { guildPageStats, guildSlugs, unrankedReason } from "../src/services/guild-public-stats.js";
 import { characterKey } from "../companion/character-identity.mjs";
 import { publicRules } from "../src/services/public-score.js";
@@ -596,6 +596,35 @@ describe("leaderboard and personal pages", () => {
     expect(dates).toEqual([...dates].sort().reverse());
     const nobody = JSON.parse((await request("GET", "/leaderboards/boards.json?player=Nobody%20Here")).body) as { player: { brackets: unknown[]; runs: unknown[] } };
     expect(nobody.player).toEqual({ brackets: [], runs: [] });
+  });
+
+  it("reads the phone board length between 10 and 50", () => {
+    expect(boardLimit(null)).toBe(10);
+    expect(boardLimit("abc")).toBe(10);
+    expect(boardLimit("5")).toBe(10);
+    expect(boardLimit("30")).toBe(30);
+    expect(boardLimit("500")).toBe(50);
+  });
+
+  // Page review 18 (phone): longer boards with ?limit=, each dungeon's fastest runs with ?dungeons=1; nothing changes without them.
+  it("adds longer lists and each dungeon's fastest runs to the phone boards only when asked", async () => {
+    const { request } = setup();
+    const plain = JSON.parse((await request("GET", "/leaderboards/boards.json?lang=en")).body) as { dungeons?: unknown; brackets: { characters: unknown[] }[] };
+    expect(plain.dungeons).toBeUndefined();
+    const longer = JSON.parse((await request("GET", "/leaderboards/boards.json?lang=en&limit=50&dungeons=1")).body) as {
+      brackets: { characters: { rank: number }[] }[]; dungeons: { instanceId: number; name: string; runs: number; bestSec: number | null; fastest: { runId: string; durationSec: number; players: { name: string }[] }[] }[] };
+    for (const [i, bracket] of longer.brackets.entries()) {
+      expect(bracket.characters.length).toBeGreaterThanOrEqual(plain.brackets[i]!.characters.length);
+      expect(bracket.characters.length).toBeLessThanOrEqual(50);
+    }
+    expect(longer.dungeons.length).toBeGreaterThan(0);
+    for (const dungeon of longer.dungeons) {
+      expect(dungeon.fastest.length).toBeLessThanOrEqual(5);
+      const times = dungeon.fastest.map((run) => run.durationSec);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      if (dungeon.fastest.length) expect(dungeon.bestSec).toBe(times[0]);
+      for (const run of dungeon.fastest) expect(run.players.length).toBeGreaterThan(0);
+    }
   });
 
   // 0.4.0 season selector: the JSON lists the seasons it can serve and ?season= picks one (an unknown id means the current one).

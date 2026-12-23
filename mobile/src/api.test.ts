@@ -21,6 +21,13 @@ describe("mobile companion client", () => {
     expect(parseGrant({ companionCredential: "short" })).toBeNull();
   });
 
+  it("takes the server icon only from Discord's image address (page review 16)", () => {
+    const body = sampleHubBody as unknown as { guild: Record<string, unknown> };
+    expect(parseHub(sampleHubBody).iconUrl).toBeNull();
+    expect(parseHub({ ...body, guild: { ...body.guild, iconUrl: "https://cdn.discordapp.com/icons/1/a.png?size=64" } }).iconUrl).toBe("https://cdn.discordapp.com/icons/1/a.png?size=64");
+    expect(parseHub({ ...body, guild: { ...body.guild, iconUrl: "https://example.com/a.png" } }).iconUrl).toBeNull();
+  });
+
   it("keeps guild rank and spec from the hub, and wishlist priority from manage", () => {
     const hub = parseHub(sampleHubBody);
     expect(hub.characters.map((character) => [character.name, character.rank, character.spec])).toEqual([

@@ -133,6 +133,8 @@ export interface HubView {
   reserves: ReserveView;
   battleNet: boolean | null;
   battleTag: string | null;
+  /** The Discord server's icon (page review 16), null on an older server or one without an icon. */
+  iconUrl?: string | null;
 }
 
 export interface WishCharacter {
@@ -341,7 +343,9 @@ export function parseHub(body: unknown): HubView {
     }) : [],
     reserves: parseReserves(row.reserves),
     battleNet: link ? bool(link.battleNet) : null,
-    battleTag: link ? str(link.battleTag) : null
+    battleTag: link ? str(link.battleTag) : null,
+    // Page review 16: the Discord server's icon, only from Discord's own image address (a newer server).
+    iconUrl: typeof guild.iconUrl === "string" && guild.iconUrl.startsWith("https://cdn.discordapp.com/") && guild.iconUrl.length < 300 ? guild.iconUrl : null
   };
 }
 
@@ -778,7 +782,7 @@ export class GuildedClient {
   }
 
   /** Officers and raid leaders: start a planned raid, or mark one player's attendance. Answers the refreshed sheet. */
-  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { memberId: string; status: string }): Promise<unknown> {
+  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { end: true } | { memberId: string; status: string }): Promise<unknown> {
     const { status, body } = await this.call("/api/v1/mobile/raid-attendance", { method: "POST", body: { guildDiscordId, raidId, ...change } });
     if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
     return body;
@@ -830,8 +834,9 @@ export class GuildedClient {
   }
 
   /** The guild activity feed of one server (0.6.0). 404/405: this server does not offer it yet. */
-  async guildFeed(guildDiscordId: string): Promise<unknown> {
-    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}`);
+  /** days 30: "Show older" (page review 14); an older server answers with its usual 14 days. */
+  async guildFeed(guildDiscordId: string, days?: 30): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}${days ? `&days=${days}` : ""}`);
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not publish the guild activity yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "The guild activity could not be loaded."), status);
     return body;

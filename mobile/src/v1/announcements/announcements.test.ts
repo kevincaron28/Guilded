@@ -5,7 +5,7 @@ describe("announcements", () => {
   it("reads a list and skips broken rows", () => {
     const list = parseAnnouncements({ officer: true, announcements: [{ id: "a", title: "T", body: "B", author: "Aelira", pushed: true, createdAt: "2026-12-08T12:00:00Z", mine: true }, { id: 5 }, null] });
     expect(list.officer).toBe(true);
-    expect(list.announcements).toEqual([{ id: "a", title: "T", body: "B", author: "Aelira", pushed: true, createdAt: "2026-12-08T12:00:00Z", mine: true }]);
+    expect(list.announcements).toEqual([{ id: "a", title: "T", body: "B", author: "Aelira", pushed: true, createdAt: "2026-12-08T12:00:00Z", mine: true, pinned: false, edited: false }]);
     expect(parseAnnouncements(null)).toEqual({ announcements: [], officer: false });
     expect(isAnnouncementList(list)).toBe(true);
     expect(isAnnouncementList({})).toBe(false);
@@ -45,5 +45,12 @@ describe("page review 12 helpers", () => {
     expect(withNewsDraft(drafts, "123456", { title: " ", body: "", push: false })).toEqual({});
     expect(parseNewsDrafts("not json")).toEqual({});
     expect(parseNewsDrafts(JSON.stringify({ bad: { title: "x" } }))).toEqual({});
+  });
+});
+
+describe("pinned and edited (page review 12)", () => {
+  it("reads both from newer servers and defaults them off", () => {
+    const list = parseAnnouncements({ officer: false, announcements: [{ id: "a", title: "T", body: "B", pinned: true, editedAt: "2026-12-22T12:00:00Z" }, { id: "b", title: "T", body: "B" }] });
+    expect(list.announcements.map((a) => [a.pinned, a.edited])).toEqual([[true, true], [false, false]]);
   });
 });

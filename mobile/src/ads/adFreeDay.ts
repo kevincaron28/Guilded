@@ -1,6 +1,6 @@
 // Guilded app: "No ads for 24 h" for one opt-in rewarded video (monetization review, 10 December 2026: rewarded ads earn far
 // more than a banner and the player chooses them). Rules kept pure for tests; useAdFreeDay.ts does the storage and the ad.
-// - Offered only beside a banner that is showing (never on screens without ads), never to a Remove ads owner or supporter.
+// - Offered beside a banner that is showing, and (page review 34) in Me > Remove ads once a video is loaded; never to a Remove ads owner or supporter.
 // - One video = 24 hours with no banner on this phone. Watching again only extends to 24 h from now (no stacking).
 // - Store builds use GUILDED_REWARDED_UNIT (an empty value hides the offer in store builds).
 

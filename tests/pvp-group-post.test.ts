@@ -94,6 +94,13 @@ describe("PvP group post", () => {
   });
 });
 
+describe("battleground names", () => {
+  it("keeps the English battleground name on a French card", () => {
+    expect(pvpGroupCard(data({ title: "Warsong Gulch" }), "fr").title).toBe("Warsong Gulch");
+    expect(pvpGroupEmbed(data({ title: "Arathi Basin" }), "fr").toJSON().title).toBe("⚔️ Arathi Basin");
+  });
+});
+
 describe("activity label on the post (one group finder)", () => {
   it("names battleground, arena or world PvP on the card and the embed, in both languages", () => {
     const arena = data({ activityEn: "Arena", activityFr: "Arène" });

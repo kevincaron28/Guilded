@@ -14,7 +14,7 @@ import { asLang, t, type Lang } from "../i18n.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { runDiscordJobs } from "../services/discord-jobs.js";
 import { queueWeeklyWowReport } from "../services/weekly-report-delivery.js";
-import { coreLine, weeklyDungeonCard, weeklyReportCard } from "../services/weekly-card.js";
+import { coreLine, weekIsEmpty, weeklyReportCard } from "../services/weekly-card.js";
 import { textlessEmbed } from "../services/card-only.js";
 import { personalWeeklyRecap, personalWeeklyRecapMessage } from "../services/personal-weekly-recap.js";
 import { queueWeeklyRecords } from "../services/weekly-records.js";
@@ -206,21 +206,15 @@ export function weeklyReportEmbeds(report: WeeklyReport, lang: Lang = "en", lead
   return embeds;
 }
 
-// 9.3: the card carries the week's headline, the players and each raid core; 9.4 adds a second card for the dungeon week (fastest clears, runners-up).
-// What the cards cannot carry (EP, loot and GP, most raids, most loot, the leaderboard link) stays as text. Records and first clears live in the weekly
-// records post only. A week with nothing in it has no card: the text says so.
-export function weeklyCardExtra(report: WeeklyReport, lang: Lang, embeds: EmbedBuilder[], timeZone?: string, guildName = "Guilded"): Record<string, unknown> {
-  if (report.guild.raids === 0 && report.dungeons.runs === 0 && report.guild.lootCount === 0) return {};
-  const details = EmbedBuilder.from(embeds[0]!.toJSON()).setTitle(null).setDescription(null).setFields(
-    (embeds[0]!.data.fields ?? []).filter((field, index) => index > 1 && field.name !== t(lang, "weekly.players")));
-  const dungeonCard = weeklyDungeonCard(report, lang, guildName, timeZone);
-  const dungeonsEmbed = embeds.find(embed => embed.data.title === t(lang, "weekly.dungeons"));
-  const coresEmbed = embeds.find(embed => embed.data.title === t(lang, "weekly.cores"));
-  // The cores are rows of the first card, and the dungeon week is the second card; both texts stay in the full message (the fallback).
-  const kept = embeds.slice(1).filter(embed => embed !== coresEmbed && (!dungeonCard || embed !== dungeonsEmbed));
-  const link = dungeonCard && dungeonsEmbed?.data.url ? [new EmbedBuilder().setColor(0x5865f2).setDescription(t(lang, "weekly.leaderboard", { url: dungeonsEmbed.data.url })).toJSON()] : [];
-  return { card: weeklyReportCard(report, lang, timeZone), ...(dungeonCard ? { extraCard: { card: dungeonCard } } : {}),
-    cardOnly: { embeds: [textlessEmbed(0xd4af37), ...(dungeonCard ? [textlessEmbed(0x5865f2)] : []), ...(details.data.fields?.length ? [details.toJSON()] : []), ...kept.map(embed => embed.toJSON()), ...link] } };
+// 23 Dec 2026 (owner pick "One card"): the whole week is one picture (weekly-card.ts). Under it only the leaderboard link stays as text: the old
+// box of EP, loot and PvP figures repeated the card and showed zeros. The full text report stays the fallback when the picture cannot be drawn.
+// A week with nothing in it has no card: the text says so.
+export function weeklyCardExtra(report: WeeklyReport, lang: Lang, embeds: EmbedBuilder[], timeZone?: string, _guildName = "Guilded"): Record<string, unknown> {
+  void _guildName; // kept so callers need no change: the card title is the week, not the server
+  if (weekIsEmpty(report)) return {};
+  const url = embeds.find(embed => embed.data.title === t(lang, "weekly.dungeons"))?.data.url;
+  const link = url ? [new EmbedBuilder().setColor(0x5865f2).setDescription(t(lang, "weekly.leaderboard", { url })).toJSON()] : [];
+  return { card: weeklyReportCard(report, lang, timeZone), cardOnly: { embeds: [textlessEmbed(0xd4af37), ...link] } };
 }
 
 // Called hourly: the daily recap of every server whose day rolled over (one post per day, quiet days post nothing).

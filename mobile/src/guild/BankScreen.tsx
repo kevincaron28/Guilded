@@ -9,6 +9,7 @@ import { clearSession, type Session } from "../storage";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useCachedResource } from "../useCachedResource";
+import { bankTabs, inTab, quickAmounts, sortBank, staleDays, type BankSort } from "../bankView";
 
 // Guild tab, Bank part (December 2026): what the guild bank held when someone last opened it with Guilded, with a search, and
 // "Ask for it", the same request as /bank request in Discord (officers get the card, you get a DM when it is handled). Contents
@@ -33,6 +34,14 @@ const words = {
   mine: { en: "MY REQUESTS", fr: "MES DEMANDES" },
   failed: { en: "The guild bank is unavailable right now.", fr: "La banque de guilde est indisponible pour le moment." },
   more: { en: "Show more", fr: "Afficher plus" },
+  cancelRequest: { en: "Cancel request", fr: "Annuler la demande" },
+  cancelled: { en: "Request cancelled.", fr: "Demande annulée." },
+  failedCancel: { en: "That request was not cancelled.", fr: "Cette demande n'a pas été annulée." },
+  allTabs: { en: "All tabs", fr: "Tous les onglets" },
+  sortName: { en: "A to Z", fr: "A à Z" }, sortStock: { en: "Most in stock", fr: "Plus en stock" }, sortQuality: { en: "Best quality", fr: "Meilleure qualité" },
+  stale: { en: "Last read {n} days ago, so the stock may have changed.", fr: "Lue il y a {n} jours, le stock a peut-être changé." },
+  all: { en: "All ({n})", fr: "Tout ({n})" },
+  tooMany: { en: "The bank only had {n} the last time it was read.", fr: "La banque n'en avait que {n} à la dernière lecture." },
   PENDING: { en: "waiting", fr: "en attente" }, APPROVED: { en: "approved", fr: "approuvée" }, FULFILLED: { en: "given", fr: "remise" },
   DENIED: { en: "refused", fr: "refusée" }, CANCELLED: { en: "cancelled", fr: "annulée" }
 } as const;
@@ -57,6 +66,8 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
   useOnPull(feed.reload);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(60);
+  const [tab, setTab] = useState<string | null>(null);
+  const [sort, setSort] = useState<BankSort>("name");
   const [asking, setAsking] = useState<BankItemRow | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
@@ -64,6 +75,14 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
   const [problem, setProblem] = useState<string | null>(null);
   const sending = useRef(false);
   const data = feed.data;
+  const cancelling = useRef(false);
+  const cancelRequest = async (id: string) => {
+    if (!session || cancelling.current) return;
+    cancelling.current = true; setProblem(null); setNotice(null);
+    try { await new GuildedClient(session.apiOrigin, session.companionCredential).cancelBankRequest(session.guildDiscordId, id); setNotice(w("cancelled", lang)); feed.reload(); }
+    catch (error) { setNotice(errorText(error, lang, w("failedCancel", lang))); }
+    finally { cancelling.current = false; }
+  };
   const send = async () => {
     if (!asking || sending.current) return;
     const count = Math.max(1, Math.min(1000, Math.floor(Number(quantity) || 1)));
@@ -79,10 +98,16 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
   if (!data && feed.failed) return <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />;
   if (!data) return <ActivityIndicator color={colors.gold} style={{ marginVertical: 16 }} />;
   if (data.off) return <EmptyState art="guild" boxed message={w("off", lang)} />;
-  const items = searchBank(data.items, query);
+  const tabs = bankTabs(data.items);
+  const items = sortBank(searchBank(inTab(data.items, tab && tabs.includes(tab) ? tab : null), query), sort);
+  const oldDays = session ? staleDays(data.observedAt) : null;
+  const wanted = Math.floor(Number(quantity) || 0);
+  const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+    style={[common.chip, on && common.chipOn]}><Text style={[common.chipText, on && common.chipTextOn]}>{label}</Text></Pressable>;
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
     {session ? <LastUpdated lang={lang} savedAt={data.observedAt ? Date.parse(data.observedAt) : feed.savedAt} stale={feed.stale && feed.failed} /> : null}
+    {oldDays !== null ? <Text style={[common.body, { color: colors.gold }]} accessibilityRole="alert">⚠️ {w("stale", lang).replace("{n}", String(oldDays))}</Text> : null}
     {notice ? <Text style={common.muted} accessibilityLiveRegion="polite">{notice}</Text> : null}
     {data.money !== null ? <Card><Text style={common.label}>{w("gold", lang).toUpperCase()}</Text><Text style={[common.heroTitle, { color: colors.gold }]}>{goldText(data.money)}</Text></Card> : null}
     {data.requests.length ? <View style={common.hero}>
@@ -90,11 +115,20 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
       {data.requests.map((r) => <View key={r.id} style={common.row}>
         <Text style={[common.body, { flex: 1 }]}>{r.quantity} × {r.item}</Text>
         <Text style={common.muted}>{statusWord(r.status, lang)} · {formatWhen(r.createdAt, lang)}</Text>
+        {session && r.status === "PENDING" ? <Pressable onPress={() => void cancelRequest(r.id)} accessibilityRole="button" accessibilityLabel={`${w("cancelRequest", lang)}: ${r.item}`}
+          style={[common.secondary, { minHeight: 36, paddingHorizontal: 10, marginLeft: 8 }]}><Text style={common.secondaryText}>✕</Text></Pressable> : null}
       </View>)}
     </View> : null}
     {data.items.length === 0 ? <EmptyState art="guild" boxed message={w("empty", lang)} /> : <>
       <TextInput value={query} onChangeText={(text) => { setQuery(text); setShown(60); }} placeholder={w("search", lang)} placeholderTextColor={colors.muted} style={common.input}
         autoCorrect={false} accessibilityLabel={w("search", lang)} />
+      {tabs.length > 1 ? <View style={common.chips}>
+        {chip(tab === null, w("allTabs", lang), () => { setTab(null); setShown(60); }, "all")}
+        {tabs.map((t) => chip(tab === t, t, () => { setTab(tab === t ? null : t); setShown(60); }, t))}
+      </View> : null}
+      <View style={common.chips}>
+        {(["name", "stock", "quality"] as const).map((by) => chip(sort === by, w(by === "name" ? "sortName" : by === "stock" ? "sortStock" : "sortQuality", lang), () => setSort(by), by))}
+      </View>
       <Text style={common.label}>{w("items", lang).replace("{n}", String(items.length))}</Text>
       {items.length === 0 ? <Text style={common.muted}>{w("none", lang)}</Text> : items.slice(0, shown).map((item) => <View key={`${item.id}-${item.name}`}>
         <Pressable onPress={() => { setAsking(asking?.name === item.name ? null : item); setProblem(null); }} accessibilityRole="button" accessibilityLabel={`${item.name}, ${item.count}. ${w("ask", lang)}`} style={common.row}>
@@ -106,7 +140,11 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
         </Pressable>
         {asking?.name === item.name ? <View style={[common.hero, { gap: 8 }]}>
           <Text style={common.body}>{w("how", lang)}</Text>
+          <View style={common.chips}>
+            {quickAmounts(item.count).map((n, i, all) => chip(wanted === n, i === all.length - 1 && n === item.count && n > 1 ? w("all", lang).replace("{n}", String(n)) : String(n), () => setQuantity(String(n)), `q${n}`))}
+          </View>
           <TextInput value={quantity} onChangeText={setQuantity} keyboardType="number-pad" style={common.input} accessibilityLabel={w("how", lang)} maxLength={4} />
+          {wanted > item.count ? <Text style={[common.muted, { color: colors.gold }]}>{w("tooMany", lang).replace("{n}", String(item.count))}</Text> : null}
           <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={200} accessibilityLabel={w("note", lang)} />
           <View style={common.langRow}>
             <Pressable onPress={() => void send()} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("send", lang)}</Text></Pressable>

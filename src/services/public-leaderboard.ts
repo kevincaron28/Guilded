@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
+import type { LandingSnapshots } from "./landing-snapshot.js";
 import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { HIDDEN_MARK, NOBODY_HIDDEN, hiddenKey, hiddenLookup, isHiddenKey, isHiddenPlayer, showHiddenMarks, type HiddenIdentity } from "./profile-privacy.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
@@ -391,6 +392,35 @@ export function rankCharacters(runs: LeaderRun[], filters: PlayerFilters, limit 
 }
 
 /** One row per dungeon: its runs, and its record from the runs `record` accepts (every run when not given; a boss-skip run is counted, never the record). */
+/** How many rows of each phone board to send (page review 18): 10 to 50, 10 when absent or unreadable. */
+export function boardLimit(raw: string | null | undefined): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) ? Math.min(50, Math.max(10, n)) : 10;
+}
+
+/** The phone's per-dungeon boards (page review 18): each dungeon's five fastest record runs and who ran them. */
+export function dungeonBoards(runs: LeaderRun[], rules: BracketedRules, lang: "en" | "fr", perDungeon = 5) {
+  return fastestByDungeon(runs, rules, lang, perDungeon).map(({ summary: d, fastest }) => ({
+    instanceId: d.instanceId, name: localDungeonName(d, lang), runs: d.runs, bestSec: d.bestSec,
+    fastest: fastest
+      .map((run) => ({ runId: run.runId, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
+        // A hidden profile is already its anonymous placeholder name here, as on the site's run lists.
+        players: (run.players as LeaderPlayer[]).map((p) => ({ name: p.displayName || p.character, className: p.className ?? null })) }))
+  }));
+}
+
+/**
+ * Each dungeon's fastest record runs, the same runs the dungeon records count (no challenge run, a rated run when the season has
+ * an evidence policy, a run `recordRun` accepts), sorted by the dungeon's English name. Used by the phone's boards.json
+ * (`?dungeons=1`, page review 18) and the website's "Fastest runs by dungeon" (website pick WP2).
+ */
+export function fastestByDungeon(runs: LeaderRun[], rules: BracketedRules, lang: "en" | "fr", perDungeon = 5): { summary: DungeonSummary; fastest: LeaderRun[] }[] {
+  const record = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || rateRun(run, rules).score) && recordRun(run, rules));
+  return dungeonSummaries(record).map((summary) => ({ summary,
+    fastest: record.filter((run) => run.instanceId === summary.instanceId).sort((a, b) => a.durationSec - b.durationSec || a.endedAt.getTime() - b.endedAt.getTime()).slice(0, perDungeon) }))
+    .sort((a, b) => localDungeonName(a.summary, lang).localeCompare(localDungeonName(b.summary, lang)));
+}
+
 export function dungeonSummaries(runs: LeaderRun[], record: (run: LeaderRun) => boolean = () => true): DungeonSummary[] {
   const map = new Map<number, DungeonSummary>();
   for (const run of runs) {
@@ -814,7 +844,9 @@ export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalSt
   /** The same picture from the address Blizzard's character-media gave (the Armory sheet's figureUrl). */
   figureFromUrl?: (url: string) => Promise<Buffer | null>;
   /** Blizzard Armory character sheets and item icons (armory-profile.ts); no sheet without it. */
-  sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> } }
+  sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> };
+  /** The landing page's last good copy for signed-out visitors (landing-snapshot.ts), served while a restart's cold build runs. */
+  snapshots?: LandingSnapshots }
 
 export { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
 
@@ -886,7 +918,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   // Empties the cache at once: called when a guild turns its public pages on or off, changes its address, or a member hides or shows a profile.
   // Rendered pictures of the homepage carousel (recent activity): a few dozen at most, served only while their item is still in the feed.
   const recentPictures = new Map<string, { at: number; bytes: Buffer }>();
-  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); guildEntriesCache.clear(); coldLoads.clear(); recentPictures.clear(); };
+  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); guildEntriesCache.clear(); coldLoads.clear(); recentPictures.clear(); deps.snapshots?.drop(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
   const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
@@ -920,6 +952,19 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const identity = (ctx: WebContext, player: LeaderPlayer) => {
     const label = player.className ? classLabel(player.className, ctx.lang) : "";
     return `${who(ctx, player)}${label ? ` <span class="class-name c-${classSlug(player.className)}">${escapeHtml(label)}</span>` : ""}${guildTag(ctx, player)}`;
+  };
+  // Website pick WP2 (phone page review 18, #1853): each dungeon's five fastest record runs and who ran them, folded per dungeon.
+  const fastestRunsPart = (ctx: WebContext, runs: LeaderRun[], rules: BracketedRules, keep: Record<string, string | null>) => {
+    const { t, lang } = ctx;
+    const boards = fastestByDungeon(runs, rules, lang).filter((board) => board.fastest.length);
+    if (!boards.length) return "";
+    return `<h2>${t("Fastest runs by dungeon", "Essais les plus rapides par donjon")}</h2><p class="muted">${t("The five fastest record runs of each dungeon in this period, and who ran them.", "Les cinq essais records les plus rapides de chaque donjon pour cette période, et qui les a faits.")}</p>`
+      + boards.map(({ summary, fastest }) => {
+        const name = localDungeonName(summary, lang);
+        return `<details class="fastest"><summary><span class="dcell">${dungeonThumb(summary.dungeonName, name)}<b>${escapeHtml(name)}</b></span> <span class="muted">· ${t("record", "record")} ${time(fastest[0]!.durationSec)} · ${summary.runs} ${t("runs", "essais")}</span></summary>`
+          + table(["#", t("Time", "Temps"), t("Party", "Groupe"), t("Date", "Date")], fastest.map((run, index) => `<tr><td>${index + 1}</td><td class="num"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</td><td>${party(ctx, run)}</td><td>${date(run.endedAt)}</td></tr>`), [1])
+          + `<p><a href="${link("/leaderboards/", lang, { ...keep, dungeon: String(summary.instanceId) })}">${t(`All ${name} rankings →`, `Tout le classement de ${name} →`)}</a></p></details>`;
+      }).join("");
   };
   const chosenBracket = <T extends { key: string }>(list: T[], asked: string | null) => list.find((item) => item.key === asked) ?? list[0] ?? null;
   const bracketSwitch = (ctx: WebContext, list: { key: string }[], selected: string | null, href: (key: string) => string) => list.length < 2 ? ""
@@ -1543,6 +1588,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + `<h2>${t("Dungeon records", "Records des donjons")}</h2>` + (dungeons.length
           ? table([t("Dungeon", "Donjon"), t("Record", "Record"), t("Runs", "Essais")], dungeons.map((d) => `<tr><td><span class="dcell">${dungeonThumb(d.dungeonName, localDungeonName(d, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(d.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })}">${escapeHtml(localDungeonName(d, lang))}</a></span></td><td class="num">${d.bestSec === null ? "–" : time(d.bestSec)}</td><td class="num">${d.runs}</td></tr>`), [1, 2], "rank-cards")
           : `<p class="muted">${t("No standard dungeon record in this period yet. Install Guilded Dungeons and finish a dungeon with a group: your companion, or a groupmate's, sends it.", "Aucun record de donjon standard pour cette période. Installez Guilded Dungeons et terminez un donjon en groupe : votre compagnon, ou celui d'un coéquipier, l'envoie.")} <a href="${link("/me/", lang)}">${t("My page", "Ma page")}</a></p>`)
+        + fastestRunsPart(ctx, all, activeRules, { season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })
         + guildsBlock;
     }
     const scoreExample = `<p class="muted">${t("Standard dungeon score example: two counted routes worth 150 and 200 points give 350. Unranked reports add no points; provisional targets may still change before rules are frozen.", "Exemple de score des donjons standards : deux parcours comptabilisés à 150 et 200 points donnent 350. Les rapports non classés n'ajoutent aucun point ; les cibles provisoires peuvent évoluer avant le gel des règles.")}</p>`;
@@ -2334,13 +2380,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
       return { brackets, runs };
     })() : undefined;
+    // Page review 18 (phone): ?limit=10-50 lists more of each board (10 when absent), and ?dungeons=1 adds each dungeon's
+    // fastest record runs (five each, visible players only). Older phones send neither and get the same answer as before.
+    const limit = boardLimit(ctx.request.query.get("limit"));
+    const dungeonPart = ctx.request.query.get("dungeons") === "1" ? dungeonBoards(all, rules, ctx.lang) : undefined;
     const body = JSON.stringify({
       ...(playerPart ? { player: playerPart } : {}),
+      ...(dungeonPart ? { dungeons: dungeonPart } : {}),
       season: periodName(ctx, period), seasonId: period.id, seasons: periods.map((p) => ({ id: p.id, label: periodName(ctx, p) })),
       brackets: rules.brackets.map((b) => ({
         key: b.key, name: bracketName(ctx, b.key),
-        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
-        guilds: ranks.filter((r) => r.bracket === b.key).slice(0, 10).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
+        characters: scores.filter((row) => row.bracket === b.key).slice(0, limit).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
+        guilds: ranks.filter((r) => r.bracket === b.key).slice(0, limit).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
       }))
     });
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
@@ -2556,6 +2607,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     let edition;
     try { edition = gameEditionOf({ gameEdition: ctx.request.query.get("edition") ?? "forever" }); }
     catch { return Promise.resolve(kit.page(400, "Unknown WoW edition", "")); }
-    return withEdition(edition, async () => { await refreshSeasons(); return route(ctx, kit); }).then((response) => response && typeof response.body === "string" ? { ...response, body: showHiddenMarks(response.body, ctx.lang) } : response);
+    const render = () => withEdition(edition, async () => { await refreshSeasons(); return route(ctx, kit); }).then((response) => response && typeof response.body === "string" ? { ...response, body: showHiddenMarks(response.body, ctx.lang) } : response);
+    // The bare landing page for a signed-out visitor: after a restart, the last good copy while the cold build runs (no 502).
+    const bare = ctx.request.path === "/leaderboards/" && ctx.request.method === "GET" && !ctx.account
+      && [...ctx.request.query.keys()].every((key) => key === "lang" || key === "edition");
+    return bare && deps.snapshots ? deps.snapshots.serve(`${edition}-${ctx.lang}`, render) : render();
   }, meSection: async (context) => { await refreshSeasons(); return meSection(context); }, warm, clear, recentlyUsed: () => lastRequestAt > 0 && now().getTime() - lastRequestAt < 600_000 };
 }

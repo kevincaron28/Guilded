@@ -62,13 +62,13 @@ describe("addon install: what to offer", () => {
     expect(decide({ status: "wrong-edition", installed: ["classic-tbc"] })).toEqual({ action: "update", reason: "wrong-edition" });
     expect(decide({ status: "ok", version: "8.4.7" })).toEqual({ action: "update", reason: "older" });
   });
-  it("offers nothing when current, newer, unchecked, on hold or not Forever", () => {
+  it("offers nothing when current, newer, unchecked, on hold or in a folder that names no WoW version", () => {
     expect(decide({ status: "ok", version: "8.5.0" }).action).toBe("none");
     expect(decide({ status: "ok", version: "8.6.0" }).action).toBe("none");
     // (9.0) No version line: it cannot be shown to match, so the update is offered.
     expect(decide({ status: "ok", version: null })).toMatchObject({ action: "update", reason: "unknown-version" });
     expect(decide({ status: "other-edition" }).action).toBe("none");
-    expect(decide({ status: "not-installed", expected: "retail" }).reason).toBe("not-forever");
+    expect(decide({ status: "not-installed", expected: undefined }).reason).toBe("unknown-edition");
     expect(installer.decideAddonInstall({ addon: { status: "unchecked" }, companionVersion: "8.5.0" }).action).toBe("none");
     expect(decide({ status: "not-installed" }, { companionVersion: "dev" }).reason).toBe("no-release");
     expect(decide({ status: "not-installed" }, { wowEnabled: false }).reason).toBe("wow-off");
@@ -84,6 +84,15 @@ describe("addon install: what to offer", () => {
       sums: "https://github.com/kevincaron28/Guilded/releases/download/v8.5.0/SHA256SUMS-v8.5.0.txt"
     });
     expect(installer.releaseAssets("")).toBeNull();
+  });
+  // docs/plans/OTHER_WOW_VERSIONS.md, S1b: each WoW version's game folder gets that version's zip.
+  it.each(["classic-era", "classic-tbc", "classic-mists", "retail"])("installs the %s zip in that version's folder", (edition) => {
+    expect(decide({ status: "not-installed", expected: edition })).toEqual({ action: "install", reason: "missing" });
+    expect(installer.releaseAssets("10.3.0", "GuildedDungeons", edition)).toMatchObject({ zipName: `GuildedDungeons-v10.3.0-${edition}.zip`, zip: `https://github.com/kevincaron28/Guilded/releases/download/v10.3.0/GuildedDungeons-v10.3.0-${edition}.zip` });
+  });
+  it("names no zip for a WoW version it does not know", () => {
+    expect(installer.releaseAssets("10.3.0", "Guilded", "classic-wrath")).toBeNull();
+    expect(decide({ status: "not-installed", expected: "classic-wrath" }).reason).toBe("unknown-edition");
   });
 });
 

@@ -1,6 +1,6 @@
 import { EmbedBuilder, type Client } from "discord.js";
 import type { MobileRoute, MobileRouteContext } from "./types.js";
-import { announcementsFor, deleteAnnouncement, postAnnouncement, type Result } from "../services/mobile-announcements.js";
+import { announcementsFor, deleteAnnouncement, editAnnouncement, pinAnnouncement, postAnnouncement, type Result } from "../services/mobile-announcements.js";
 import { hasPermission } from "../permissions.js";
 import { withGuildScope } from "../services/guild-scope.js";
 
@@ -76,6 +76,32 @@ export const routes: MobileRoute[] = [
           await channel?.messages.delete(messageId);
         }
       });
+      answer(context, result);
+    }
+  },
+  {
+    // Page review 12 (22 Dec 2026): officers keep one announcement at the top.
+    method: "POST", path: "/api/v1/me/announcements/pin",
+    handle: async (context) => {
+      if (!context.allowWrite("announcement")) return context.fail(429, "Slow down a little.");
+      answer(context, await pinAnnouncement(context.prisma, context.discordUserId, await context.body(), { allows: context.allows, isOfficer: officerCheck(context) }));
+    }
+  },
+  {
+    // Page review 12: officers correct an announcement; its Discord post is edited too.
+    method: "POST", path: "/api/v1/me/announcements/edit",
+    handle: async (context) => {
+      if (!context.allowWrite("announcement")) return context.fail(429, "Slow down a little.");
+      const body = await context.body();
+      const result = await editAnnouncement(context.prisma, context.discordUserId, body, {
+        allows: context.allows, isOfficer: officerCheck(context),
+        editPost: async ({ channelId, messageId }, announcement) => {
+          const channel = context.client ? await textChannel(context.client, channelId) : null;
+          const message = await channel?.messages.fetch(messageId);
+          await message?.edit({ embeds: [new EmbedBuilder().setTitle(announcement.title).setDescription(announcement.body).setColor(0xd4a017)], allowedMentions: { parse: [] } });
+        }
+      });
+      if (result.ok) context.markGuildChanged(String((body as Record<string, unknown>)["guildDiscordId"]));
       answer(context, result);
     }
   }

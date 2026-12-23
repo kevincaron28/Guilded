@@ -3,6 +3,8 @@ import { guildStats, type GuildStats } from "./guild-stats.js";
 import { weekStart } from "./dungeon-rules.js";
 import { worldPvpWeekLine, type WorldPvpWeekLine } from "./world-pvp.js";
 import { dailyRunInReports, dailyRunWeekWinner } from "./daily-run.js";
+import { dungeonDisplayName } from "./dungeon-card.js";
+import { EMPTY_EXTRAS, weeklyRecapExtras, type RecapExtrasDb, type WeeklyRecapExtras } from "./weekly-recap-data.js";
 
 // The weekly report (posted right after the weekly reset, Tuesday 15:00 UTC, the same week the
 // dungeon challenge uses): the guild's week against the one before, each raid core, the dungeon
@@ -27,7 +29,10 @@ export interface DungeonWeek {
   fastest: { dungeon: string; durationSec: number; players: string[] }[];
   firsts: string[];
   records: string[];
-  topPoints: { name: string; points: number }[];
+  // Top dungeon points; `runs` is the member's completed runs this week (23 Dec 2026: one row per person on the card).
+  topPoints: { name: string; points: number; runs?: number }[];
+  // Completed runs the week before (same filters), for the up or down arrow.
+  previousCompleted?: number;
   // 9.1 "Dungeon marathon": the member with the most completed runs this week (2 or more), simulations left out.
   marathon?: { name: string; runs: number } | null;
 }
@@ -47,9 +52,19 @@ export interface WeeklyReport {
   worldPvp?: WorldPvpWeekLine | null;
   // The phone's Daily Dungeon Run: the member with the highest total over the week's Dungeon days; absent when nobody played.
   dailyRun?: { name: string; total: number; runs: number } | null;
+  // 23 Dec 2026 (redesigned recap card): raid progress from the addons, the next raid, level 60s, guild log, duels and battlegrounds, records.
+  extras?: WeeklyRecapExtras;
 }
 
-type Db = Pick<PrismaClient, "raid" | "lootAward" | "epgpTransaction" | "member" | "application" | "dungeonRun" | "dungeonPointTransaction"> & Partial<Pick<PrismaClient, "worldPvpWeek" | "dailyDungeonRun" | "guildSettings" | "character" | "unclaimedCharacter" | "guildRosterEntry" | "officialSeason">>;
+type Db = Pick<PrismaClient, "raid" | "lootAward" | "epgpTransaction" | "member" | "application" | "dungeonRun" | "dungeonPointTransaction"> & Partial<Pick<PrismaClient, "worldPvpWeek" | "dailyDungeonRun" | "guildSettings" | "character" | "unclaimedCharacter" | "guildRosterEntry" | "officialSeason">> & RecapExtrasDb;
+
+/**
+ * 23 Dec 2026: the week counts the guild's own runs only, like the daily recap: simulation runs (SIM-) and runs with no guild
+ * player in them are left out (the Dec 15-22 post counted 334 runs, every valid upload of the server).
+ */
+export function isGuildRun(run: { runRef?: string | null; players: { memberId?: string | null; inGuild?: boolean | null }[] }): boolean {
+  return !run.runRef?.startsWith("SIM-") && run.players.some((player) => Boolean(player.memberId) || player.inGuild === true);
+}
 
 const PRESENT = new Set(["PRESENT", "LATE"]);
 
@@ -69,7 +84,7 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
   const { start, end } = reportWeek(now);
   const before = new Date(start.getTime() - 7 * 86_400_000);
   const window = { gte: start, lt: end };
-  const [guild, previous, coreRaids, epRows, runs, pointRows] = await Promise.all([
+  const [guild, previous, coreRaids, epRows, allRuns, pointRows, previousRuns] = await Promise.all([
     guildStats(database, guildId, start, end),
     guildStats(database, guildId, before, start),
     database.raid.findMany({
@@ -81,8 +96,10 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
     }),
     database.epgpTransaction.findMany({ where: { guildId, type: "EP_AWARD", createdAt: window }, select: { memberId: true, epAmount: true, member: { select: { displayName: true } } } }),
     database.dungeonRun.findMany({ where: { guildId, valid: true, endedAt: window }, include: { players: true } }),
-    database.dungeonPointTransaction.findMany({ where: { guildId, createdAt: window }, select: { memberId: true, amount: true, source: true, reason: true, member: { select: { displayName: true } } } })
+    database.dungeonPointTransaction.findMany({ where: { guildId, createdAt: window }, select: { memberId: true, amount: true, source: true, reason: true, member: { select: { displayName: true } } } }),
+    database.dungeonRun.findMany({ where: { guildId, valid: true, state: "COMPLETED", endedAt: { gte: before, lt: start } }, select: { runRef: true, players: { select: { memberId: true, inGuild: true } } } }).catch(() => null)
   ]);
+  const runs = allRuns.filter(isGuildRun);
 
   // Each raid core.
   const cores = new Map<string, CoreWeek & { raidIds: string[]; places: number; filled: number; seen: Map<string, number>; mains: Map<string, string> }>();
@@ -134,10 +151,14 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
   // The dungeon week.
   const completed = runs.filter((run) => run.state === "COMPLETED" && run.durationSec);
   const fastest = new Map<string, { dungeon: string; durationSec: number; players: string[] }>();
+  // One row per dungeon under its English name (owner rule), grouped by the game's map id: clients in French and English used to
+  // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first.
   for (const run of completed) {
-    const best = fastest.get(run.dungeonName);
+    const name = dungeonDisplayName({ dungeonName: run.dungeonName, instanceId: (run as { instanceId?: number }).instanceId }, "en");
+    const best = fastest.get(name);
     if (!best || (run.durationSec ?? 0) < best.durationSec) {
-      fastest.set(run.dungeonName, { dungeon: run.dungeonName, durationSec: run.durationSec ?? 0, players: run.players.map((p) => p.character).sort() });
+      const ordered = [...run.players].sort((a, b) => Number(Boolean(b.memberId) || b.inGuild === true) - Number(Boolean(a.memberId) || a.inGuild === true) || a.character.localeCompare(b.character));
+      fastest.set(name, { dungeon: name, durationSec: run.durationSec ?? 0, players: ordered.map((p) => p.character) });
     }
   }
   const points = new Map<string, { name: string; points: number }>();
@@ -152,9 +173,12 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
     if (row.source === "rule:personalRecord") records.push(`${row.member.displayName} (${dungeonOf(row.reason)})`);
     if (row.source === "rule:guildRecord") records.push(`🏅 ${row.member.displayName} (${dungeonOf(row.reason)}, guild record)`);
   }
-  const topPoints = [...points.values()].filter((row) => row.points > 0).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)).slice(0, 3);
   const runCounts = new Map<string, number>();
   for (const run of completed.filter((row) => !row.runRef?.startsWith("SIM-"))) for (const id of new Set(run.players.flatMap((p) => p.memberId ? [p.memberId] : []))) runCounts.set(id, (runCounts.get(id) ?? 0) + 1);
+  // Ties on points: more runs first, then the name.
+  const topPoints = [...points.entries()].filter(([, row]) => row.points > 0)
+    .map(([id, row]) => ({ ...row, ...(runCounts.get(id) ? { runs: runCounts.get(id)! } : {}) }))
+    .sort((a, b) => b.points - a.points || (b.runs ?? 0) - (a.runs ?? 0) || a.name.localeCompare(b.name)).slice(0, 3);
   const [marathonId, marathonRuns] = [...runCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [null, 0];
   let marathonName: string | undefined;
   try { marathonName = marathonId ? (await database.member.findFirst({ where: { id: marathonId, guildId }, select: { displayName: true } }))?.displayName : undefined; } catch { marathonName = undefined; }
@@ -165,11 +189,13 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
     dungeons: {
       runs: runs.length, completed: completed.length,
       fastest: [...fastest.values()].sort((a, b) => a.dungeon.localeCompare(b.dungeon)),
-      firsts: [...new Set(firsts)], records: [...new Set(records)], topPoints, marathon
+      firsts: [...new Set(firsts)], records: [...new Set(records)], topPoints, marathon,
+      ...(previousRuns ? { previousCompleted: previousRuns.filter(isGuildRun).length } : {})
     },
     raiderOfWeek: bestEp,
     dungeonHero: topPoints[0] ?? null,
     worldPvp: database.worldPvpWeek ? await worldPvpWeekLine(database as never, guildId, "forever", new Date(end.getTime() - 1)) : null,
-    dailyRun: database.dailyDungeonRun && dailyRunInReports() ? await dailyRunWeekWinner(database as never, guildId, start, end).catch(() => null) : null
+    dailyRun: database.dailyDungeonRun && dailyRunInReports() ? await dailyRunWeekWinner(database as never, guildId, start, end).catch(() => null) : null,
+    extras: await weeklyRecapExtras(database, guildId, start, end, now).catch(() => EMPTY_EXTRAS)
   };
 }

@@ -358,6 +358,16 @@ export function parseAddonExportDatabase(database, realm) {
       ...(answer.guessed === true ? { roleGuessed: true } : {})
     }));
 
+  // (23 Dec 2026) Group finder answers given in game (addon Modules/GroupFinder.lua): Join as a role, or Leave, per group.
+  const groupAnswers = Object.entries(database.groupAnswers ?? {})
+    .filter(([groupId, answer]) => /^[a-zA-Z0-9_-]{1,80}$/.test(String(groupId)) && answer?.name && Number(answer.at) > 0 && ["JOIN", "LEAVE"].includes(answer.action))
+    .slice(0, 30)
+    .map(([groupId, answer]) => ({
+      groupId: String(groupId), character: String(answer.name), realm, action: String(answer.action),
+      ...(answer.action === "JOIN" && ["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
+      at: new Date(Number(answer.at) * 1000).toISOString()
+    }));
+
   // Who can craft what, and profession cooldowns (addon Modules/Recipes.lua).
   const recipeData = buildRecipes(database.recipeBook, realm);
 
@@ -420,6 +430,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(calendarEvents.length ? { calendarEvents } : {}),
     ...(calendarScannedAt ? { calendarScannedAt } : {}),
     ...(signupAnswers.length ? { signupAnswers } : {}),
+    ...(groupAnswers.length ? { groupAnswers } : {}),
     raids,
     loot,
     dungeonRuns,

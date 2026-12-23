@@ -66,11 +66,13 @@ const reply = (interaction: OfficerInteraction, content: string) =>
 
 // The clicker's current roles, read from this interaction (never from the post's author or an
 // earlier check). Officers, Guild Masters and Administrators only; Raid Leaders are not enough.
-export function officerAccess(interaction: OfficerInteraction): boolean {
+type AccessInteraction = Pick<OfficerInteraction, "member" | "guild" | "memberPermissions">;
+
+export function officerAccess(interaction: AccessInteraction): boolean {
   return roleAccess(interaction, "officer");
 }
 
-function roleAccess(interaction: OfficerInteraction, level: "officer" | "raidLeader"): boolean {
+function roleAccess(interaction: AccessInteraction, level: "officer" | "raidLeader"): boolean {
   const member = interaction.member;
   if (!member || !interaction.guild) return false;
   if (Array.isArray(member.roles)) {

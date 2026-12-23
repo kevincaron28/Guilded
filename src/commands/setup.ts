@@ -48,7 +48,7 @@ import { botMessageFacts, ensureBotGuide, gettingStartedPost, updateBotMessages 
 import { dungeonGuideState, LFG_ROLE_NAMES } from "../services/dungeon-guide.js";
 import { guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
 import { asLang, tx, type Lang } from "../i18n.js";
-import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, COMMUNITY_CHANNEL_SPECS, communityChannelNames, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
+import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, COMMUNITY_CHANNEL_SPECS, communityChannelNames, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, RETIRED_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
 import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
@@ -545,8 +545,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     const followed = await prisma.streamAccount.count({ where: { discordId: guild.id } }).catch(() => 0);
     const platforms = enabledPlatforms().map((p) => PLATFORM_NAMES[p]).join(", ");
     embed.setTitle(fr ? "Streams — salon facultatif" : "Streams — optional channel").setDescription(fr
-      ? "Les membres ajoutent leur chaîne Twitch, Kick ou YouTube avec le bouton épinglé **Ajouter mon stream** (ou `/community stream add`). Le bot vérifie toutes les 2 minutes et publie ici une fois quand quelqu'un passe en direct, puis marque le direct comme terminé. Un membre qui quitte le serveur est retiré tout seul. Rien n'est publié tant qu'aucun salon n'est choisi."
-      : "Members add their Twitch, Kick or YouTube channel with the pinned **Add my stream** button (or `/community stream add`). The bot checks every 2 minutes and posts here once when someone goes live, then marks the stream as ended. A member who leaves the server is removed automatically. Nothing is posted until a channel is picked.");
+      ? "Les membres ajoutent leur chaîne Twitch, Kick ou YouTube avec le bouton épinglé **Ajouter mon stream** (ou `/community stream add`). Le bot vérifie toutes les 2 minutes et publie ici une fois quand quelqu'un passe en direct, puis retire ce message quand le direct se termine. Un membre qui quitte le serveur est retiré tout seul. Rien n'est publié tant qu'aucun salon n'est choisi."
+      : "Members add their Twitch, Kick or YouTube channel with the pinned **Add my stream** button (or `/community stream add`). The bot checks every 2 minutes and posts here once when someone goes live, then removes that post when the stream ends. A member who leaves the server is removed automatically. Nothing is posted until a channel is picked.");
     embed.addFields(
       { name: fr ? "Salon" : "Channel", value: channelLabel(lang, row?.channelId ?? null), inline: true },
       { name: fr ? "Seulement WoW" : "Only WoW streams", value: row?.wowOnly ? (fr ? "Oui" : "Yes") : (fr ? "Non, tous les jeux" : "No, every game"), inline: true },
@@ -751,7 +751,8 @@ async function createMissingRoles(guild: DiscordGuild, lang: Lang): Promise<stri
   return created.length ? tx(lang, "Created roles: {roles}. Now give them to your officers.", { roles: created.join(", ") }) : tx(lang, "All roles already existed.");
 }
 
-export const CORE_CHANNELS: ChannelField[] = ["notifyChannelId", "raidSignupChannelId", "logChannelId", "guideChannelId"];
+// The guide comes before the announcements, which share its channel on a new server (see SHARED_CHANNELS).
+export const CORE_CHANNELS: ChannelField[] = ["guideChannelId", "notifyChannelId", "raidSignupChannelId", "logChannelId"];
 const RAIDTEAM_CHANNELS: ChannelField[] = ["readinessChannelId", "craftChannelId", "craftOrdersChannelId", "craftArchiveChannelId", "craftLadderChannelId", "applicationChannelId", "attendanceChannelId", "weeklyReportChannelId", "inviteChannelId"];
 const DUNGEON_CHANNELS: ChannelField[] = ["dungeonLeaderboardChannelId", "dungeonSignupChannelId", "dungeonChannelId"];
 // Every channel field /setup can create. Also used by /setup uninstall to find what to remove.
@@ -785,8 +786,16 @@ async function ensureCategory(guild: DiscordGuild, key: CategoryKey, lang: Lang)
     }
     return existing;
   }
-  return guild.channels.create({ name: CATEGORY_NAMES[lang][key], type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup`,
-    ...(key === "guild" ? { permissionOverwrites: [{ id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] }] } : {}) });
+  // Québec Gold folded the Guilded category into its own server category (20 December 2026): a new server gets the guide in the
+  // "🏠 <server>" category that also holds the welcome and rules channels. A server that already has a Guilded category keeps it.
+  if (key === "guild") {
+    const home = `🏠 ${guild.name}`.slice(0, 100);
+    const found = guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && channel.name === home);
+    if (found?.type === ChannelType.GuildCategory) return found;
+    return guild.channels.create({ name: home, type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup`,
+      permissionOverwrites: [{ id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] }] });
+  }
+  return guild.channels.create({ name: CATEGORY_NAMES[lang][key], type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup` });
 }
 
 // The permission overwrites for a kind of channel. Leadership can always
@@ -965,6 +974,16 @@ async function streamsSetupAction(i: MessageComponentInteraction, guild: Discord
   return "";
 }
 
+/**
+ * Channels that setup no longer makes on their own (Québec Gold's merges, 20 December 2026): the bot's announcements go in the guide
+ * channel (guilded-annonces merged into guilded-guide), and finished craft requests and the top crafters go in the open craft requests
+ * channel (archive-artisanat and meilleurs-artisans merged into commandes-artisanat). A server that already has its own channel for one
+ * keeps it; an officer can still pick a separate channel in the menus.
+ */
+export const SHARED_CHANNELS: Partial<Record<ChannelField, ChannelField>> = {
+  notifyChannelId: "guideChannelId", craftArchiveChannelId: "craftOrdersChannelId", craftLadderChannelId: "craftOrdersChannelId"
+};
+
 export async function createSectionChannels(guild: DiscordGuild, guildId: string, fields: ChannelField[], lang: Lang): Promise<string> {
   const settings = await guildService.getSettings(guildId);
   const missing = fields.filter((field) => !settings?.[field]);
@@ -985,6 +1004,13 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
   };
   const update: Partial<Record<ChannelField, string>> = {};
   for (const field of missing) {
+    const host = SHARED_CHANNELS[field];
+    const hostId = host ? update[host] ?? settings?.[host] : undefined;
+    if (hostId && guild.channels.cache.has(hostId)) {
+      await guildService.updateSettings(guildId, { [field]: hostId });
+      update[field] = hostId;
+      continue;
+    }
     const spec = channelSpec(field, lang);
     // The guide channel is visible to the whole server (read-only); the invite channel is in the WoW category but stays open to everyone who wants in (no game-role gate).
     let overwrites = overwritesFor(guild, spec.access, spec.category === "guild" || field === "inviteChannelId");
@@ -1329,7 +1355,11 @@ export async function gateWowChannels(guild: DiscordGuild, guildId: string, role
 
 /** Channel names in Québec Gold's order inside each setup category; channels not listed keep their order after these. */
 export function qgChannelOrder(): string[][] {
-  const hub = (key: "info" | "raid" | "voice") => WOW_HUB_CHANNELS.filter((spec) => spec.key === key).map((spec) => [spec.en, spec.fr]);
+  // Retired hub channels still sort where they used to, so a server that kept them sees no reshuffle.
+  const was = ["wow-info", "wow-announcements", "wow-rules", "wow-patch-notes", "wow-chat", "guild-chat", "raid-chat", "wow-leveling", "wow-help", "wow-media", "wow-pvp",
+    "Guild WoW", "Raid 1", "Raid 2", "Dungeon 1", "Dungeon 2", "Dungeon 3", "PvP", "Officers WoW"];
+  const hub = (key: "info" | "raid" | "voice") => [...WOW_HUB_CHANNELS, ...RETIRED_HUB_CHANNELS].filter((spec) => spec.key === key)
+    .sort((a, b) => was.indexOf(a.en) - was.indexOf(b.en)).map((spec) => [spec.en, spec.fr]);
   const raidHub = hub("raid");
   const pvpHub = raidHub.filter(([en]) => en === "wow-pvp");
   const fields = (...list: ChannelField[]) => list.map((field) => channelNames(field));

@@ -1,5 +1,6 @@
 // The end of a run: victory, survived or fallen, the score counting up, the run's numbers, the best weapon, the guild board of
 // the day (daily runs) or the practice best, and the way out.
+import { countPlay } from "../game/playCounter";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -62,6 +63,8 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
   ];
   // the phone's own crypt streak: a finished crypt (daily or practice) marks today
   const [streak, setStreak] = useState(0);
+  // Trash Pull 1.1 anonymous play counts (a no-op in the Guilded app)
+  useEffect(() => { if (rush) void countPlay("crypt_end"); }, [rush]);
   useEffect(() => { if (!rush) return; void markCryptDay(result.day ?? dayKey(new Date()), previousDay).then((s) => setStreak(s.current)); }, [rush, result.day]);
   const share = () => { void Share.share({ message: rushShareText(lang, run, score, result.day ?? null) }).catch(() => {}); };
 

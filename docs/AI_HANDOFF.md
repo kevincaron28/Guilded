@@ -45,6 +45,8 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 
 ## In progress
 
+- Weekly recap card redesign (Kevin's pick "One card", 23 December 2026): the bilan-hebdo post is one picture (raid progress from the addons, figures with the change against last week, players, fastest clears in English, records, PvP, level 60s, guild log; zeros and empty parts hidden) and counts the guild's own runs only. Faint panel paintings come next: prompts in the owner's shared files (`panel-art-prompts.md`, six files for `site/card-art/weekly-recap/<key>.jpg`; the card skips a missing file). Merge and bot redeploy wait for Kevin's OK after the preview with the art. Preview: `npx tsx scripts/weekly-recap-preview.ts <dir>`.
+
 - Live dungeon finder stage 1 (Kevin's go, 22 December 2026): phone and Discord go live. Design and scope: [plans/DUNGEON_FINDER_STAGE1.md](plans/DUNGEON_FINDER_STAGE1.md). Merge, bot deploy and phone 1.3.0 wait for Kevin's OK.
 
 ## Done 17 December 2026

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultCharacter, filterGroups, finderList, isGroupsData, isUnchanged, levelText, NO_FILTER, openRoles, parseGroups, SAMPLE_GROUPS, scoreText, visibleFor } from "./groups";
+import { defaultCharacter, filterGroups, finderList, isGroupsData, isUnchanged, levelText, memberDetail, NO_FILTER, openRoles, parseGroups, SAMPLE_GROUPS, scoreText, visibleFor } from "./groups";
 
 describe("group finder answers", () => {
   it("keeps good groups, pugs and characters and drops broken ones", () => {
@@ -13,7 +13,7 @@ describe("group finder answers", () => {
       pugBoard: true, characters: [{ name: "Mira", className: "Mage", level: 60, role: "DPS" }, { level: 2 }]
     });
     expect(parsed.groups.map(g => g.id)).toEqual(["a"]);
-    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false, rating: null, grade: null, leader: false }]);
+    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false, rating: null, grade: null, leader: false, level: null, itemLevel: null }]);
     expect(parsed.groups[0]).toMatchObject({ fits: null, openRoles: null, guild: null, dungeon: null, voiceOptional: false });
     expect(parsed.groups[0]!.joined).toEqual({ role: "TANK", waitlisted: true });
     expect(parsed.pugs[0]!.open).toEqual({ TANK: 1, HEALER: 0, DPS: 0 });
@@ -43,6 +43,10 @@ describe("group finder answers", () => {
     expect(parsed.groups[0]).toMatchObject({ fits: ["Mira"], openRoles: ["DPS"], dungeon: "Deadmines", minRating: 300, guild: { name: "QG", mine: true } });
     expect(scoreText(parsed.groups[0]!.members[0]!)).toBe("⏱530 ★64");
     expect(scoreText({ rating: null, grade: null })).toBe("");
+    // (23 Dec 2026) Level and item level as on the Discord post; an older server sends neither.
+    expect(memberDetail({ rating: 412, grade: null, level: 60, itemLevel: 57.4 }, "fr")).toBe("niv. 60 · ilvl 57.4 · ⏱412");
+    expect(memberDetail({ rating: null, grade: null, level: null, itemLevel: null }, "en")).toBe("");
+    expect(parseGroups({ groups: [{ id: "g", kind: "dungeon", activity: "DUNGEON", title: "BRD", createdAt: "2026-12-23T00:00:00Z", members: [{ name: "Kev", role: "HEALER", level: 60, itemLevel: 57 }] }] }).groups[0]!.members[0]).toMatchObject({ level: 60, itemLevel: 57 });
     const group = parsed.groups[0]!;
     expect(visibleFor(group, "Mira")).toBe(true);
     expect(visibleFor(group, "Grom")).toBe(false);

@@ -25,7 +25,7 @@ async function ensureChannels(Notifications: typeof import("expo-notifications")
 
 /**
  * Action buttons on raid notifications (v1/quick/actions.ts): reminders within two hours get Coming, Late, Can't come ("Late"
- * opens that raid and marks me late); the other reminders and "new raid" pushes get Coming and Can't come, answered without opening the app.
+ * marks me late, page review 36: without opening the app); the other reminders and "new raid" pushes get Coming, Maybe and Can't come.
  */
 /** Which reminders carry the "Running late" button: only the ones close to the start. */
 export const carriesLateAction = (leadMs: number | undefined): boolean => typeof leadMs === "number" && leadMs <= 2 * 60 * 60 * 1000;
@@ -87,6 +87,35 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
   return result;
 }
 
+/**
+ * Page review 17: the My week reminder the evening before reset, on this phone only. `at` null (or off) cancels it.
+ * Asks for notification permission only when it is turned on; returns whether one is scheduled.
+ */
+export function syncWeekReminder(at: number | null, title: string, body: string | null, ask = false): Promise<boolean> {
+  const work = async (): Promise<boolean> => {
+    if (Platform.OS === "web") return false;
+    try {
+      const Notifications = await import("expo-notifications");
+      await Notifications.cancelScheduledNotificationAsync(WEEK_REMINDER_ID).catch(() => undefined);
+      if (at === null || !body || at <= Date.now()) return false;
+      let granted = (await Notifications.getPermissionsAsync()).granted;
+      if (!granted && ask) granted = (await Notifications.requestPermissionsAsync()).granted;
+      if (!granted) return false;
+      await ensureChannels(Notifications);
+      await Notifications.scheduleNotificationAsync({
+        identifier: WEEK_REMINDER_ID,
+        content: { title, body, data: { type: "week" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId: "raids" }
+      });
+      return true;
+    } catch { return false; }
+  };
+  const result = queue.then(work, work);
+  queue = result;
+  return result;
+}
+const WEEK_REMINDER_ID = "guilded-week-reminder";
+
 /** Why push could not be set up. `needsSettings` means Android will not ask again: the member must allow notifications in phone settings. */
 export class PushSetupError extends Error {
   constructor(readonly key: CopyKey, readonly needsSettings = false) { super(t("en", key)); this.name = "PushSetupError"; }
@@ -108,4 +137,34 @@ export async function pushToken(quiet = false): Promise<string> {
   if (!permission.granted) throw new PushSetupError("pushPermissionOff", permission.canAskAgain === false);
   try { return (await Notifications.getExpoPushTokenAsync({ projectId })).data; }
   catch { throw new PushSetupError("pushNotInBuild"); }
+}
+
+/** Page review 29: one local notification now, so a member can check that the phone shows Guilded's. False when not allowed. */
+export async function sendTestNotification(title: string, body: string): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    const Notifications = await import("expo-notifications");
+    let granted = (await Notifications.getPermissionsAsync()).granted;
+    if (!granted) granted = (await Notifications.requestPermissionsAsync()).granted;
+    if (!granted) return false;
+    await ensureChannels(Notifications);
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { type: "test" } }, trigger: Platform.OS === "android" ? { channelId: "raids" } : null });
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * Page review 36: the short note after a raid answered from a notification's button ("Saved: you're in for …"), or that it
+ * could not be saved. `data` makes the note open that raid when tapped. Never asks for permission (the answered push proves it).
+ */
+export async function showQuickNote(note: { title: string; body: string }, data?: Record<string, unknown>): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    const Notifications = await import("expo-notifications");
+    await ensureChannels(Notifications);
+    await Notifications.scheduleNotificationAsync({
+      content: { title: note.title, ...(note.body ? { body: note.body } : {}), data: { ...(data ?? {}), quickNote: true } },
+      trigger: Platform.OS === "android" ? { channelId: "raids" } : null
+    });
+  } catch { /* the answer itself was handled; a missing note is not an error */ }
 }

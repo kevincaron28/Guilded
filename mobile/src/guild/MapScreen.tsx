@@ -7,9 +7,11 @@ import {
   type GuildMap, type HelpPin, type MapContinent, type MapMate
 } from "../guildMap";
 import { MAP_CONTINENTS } from "../mapGeo";
+import { freshOnly, myPlace, nearCount, nearFirst, topAttackers } from "../mapView";
 import { classLabel, type Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
 import { Card, EmptyState, RetryCard, Row, SegmentedTabs, colors as theme, useOnPull } from "../ui";
+import { common } from "../ui/common";
 
 // Track M items 3 and 4: guildmate dots, the last-seen heat map and help pins on the continent map.
 // Owner decision (7 December 2026, "Real game map (like the website)"): Kalimdor and the Eastern Kingdoms are drawn on the
@@ -57,6 +59,16 @@ const words = {
   noName: { en: "no name seen", fr: "aucun nom vu" },
   diedTo: { en: "Died to", fr: "Tué par" },
   enemies: { en: "Enemy list", fr: "Liste d'ennemis" },
+  // Page review 10: "I'm coming" on a call for help.
+  coming: { en: "I'm coming", fr: "J'arrive" }, comingSent: { en: "They know you're coming", fr: "Prévenu que tu arrives" },
+  comingFailed: { en: "That did not reach them.", fr: "Ça ne les a pas joints." },
+  // Page review 10 (22 Dec 2026).
+  short: { en: "Last seen positions, members of this guild only.", fr: "Dernières positions, membres de cette guilde seulement." },
+  sharingOn: { en: "You share your position", fr: "Tu partages ta position" }, sharingOff: { en: "You don't share your position", fr: "Tu ne partages pas ta position" },
+  lastHour: { en: "Last hour only", fr: "Dernière heure" }, hideHeat: { en: "Hide heat", fr: "Masquer la chaleur" },
+  near: { en: "{n} guildmates in {zone}", fr: "{n} membres à {zone}" }, near1: { en: "1 guildmate in {zone}", fr: "1 membre à {zone}" },
+  topGankers: { en: "Most active attackers", fr: "Attaquants les plus actifs" },
+  ganked: { en: "ganked {n} guildmates ({t} times)", fr: "a attaqué {n} membres ({t} fois)" }, ganked1: { en: "ganked 1 guildmate ({t} times)", fr: "a attaqué 1 membre ({t} fois)" },
   enemiesHelp: { en: "Kept by officers. Suggest a name in Discord with /bg enemy.", fr: "Tenue par les officiers. Suggère un nom sur Discord avec /bg enemy." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -70,6 +82,24 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [width, setWidth] = useState(0);
+  // Calls answered with "I'm coming" on this visit (the server keeps it to one push per call anyway).
+  const [coming, setComing] = useState<Set<string>>(new Set());
+  const comingBusy = useRef(false);
+  const sayComing = async (pin: HelpPin) => {
+    if (!pin.id || comingBusy.current || coming.has(pin.id)) return;
+    comingBusy.current = true; setError(null);
+    try {
+      if (session) await new GuildedClient(session.apiOrigin, session.companionCredential).helpComing(session.guildDiscordId, pin.id);
+      setComing((now) => new Set(now).add(pin.id!));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) await clearSession();
+      setError(errorText(e, lang, w("comingFailed", lang)));
+    } finally { comingBusy.current = false; }
+  };
+  // Page review 10: the long privacy text behind ⓘ, and two map filters.
+  const [about, setAbout] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const [noHeat, setNoHeat] = useState(false);
   const now = Date.now();
 
   // The newest request wins: a slow older answer never replaces a newer map.
@@ -91,8 +121,9 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
 
   const tabs = useMemo(() => map ? continentTabs(map, lang) : [], [map, lang]);
   const shown = continent !== null && tabs.some((tab) => tab.id === continent) ? continent : tabs[0]?.id ?? null;
-  const heat = map?.continents.find((c) => c.id === shown) ?? null;
-  const dots = map?.mates.filter((m) => m.continentId === shown && m.cx !== null && m.cy !== null) ?? [];
+  const heat = noHeat ? null : map?.continents.find((c) => c.id === shown) ?? null;
+  const shownMates = map ? (fresh ? freshOnly(map.mates, now) : map.mates) : [];
+  const dots = shownMates.filter((m) => m.continentId === shown && m.cx !== null && m.cy !== null);
   const pins = map?.calls.filter((c) => c.continentId === shown && c.cx !== null && c.cy !== null) ?? [];
 
   const changeSharing = (share: boolean) => {
@@ -125,18 +156,41 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
       {...(pin.continentId !== null && pin.cx !== null ? { onPress: () => { setContinent(pin.continentId); setPicked(pinKey(pin)); } } : {})}
       name={`${pin.name}${pin.mine ? ` (${w("you", lang)})` : ""} · ${[pin.zone, pin.subzone].filter(Boolean).join(", ")}`}
       sub={pin.attackers.length ? `${w("attackers", lang)}: ${attackersLine(pin)}` : null}
-      trailing={<Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
+      trailing={pin.active && !pin.mine && pin.id ? <Pressable onPress={() => void sayComing(pin)} disabled={coming.has(pin.id)} accessibilityRole="button" accessibilityLabel={`${w("coming", lang)}, ${pin.name}`}
+        style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: coming.has(pin.id) ? colors.line : colors.gold }}>
+        <Text style={coming.has(pin.id) ? styles.muted : styles.badge}>{coming.has(pin.id) ? `✓ ${w("comingSent", lang)}` : `🏃 ${w("coming", lang)}`}</Text>
+      </Pressable> : <Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
       : <EmptyState message={w("noCalls", lang)} />}
   </Card>;
   const callNow = map.calls.some((pin) => pin.active);
+  // Page review 10: guildmates near me first, the gank log's worst attackers on top.
+  const place = myPlace(map.mates);
+  const listed = nearFirst(shownMates, place);
+  const nearby = nearCount(shownMates, place);
+  const gankers = topAttackers(map.gankLog).filter((row) => row.victims > 1 || row.times > 1);
   return <View style={{ gap: 12 }}>
     {map.enabled && callNow ? callsCard : null}
+    {/* Page review 10: one line under the title, the long text behind ⓘ, and the sharing switch up here with its state in words. */}
     <Card>
       <Text style={styles.heading}>{w("title", lang)}</Text>
-      <Text style={styles.muted}>{session ? w("intro", lang) : w("sample", lang)}</Text>
+      <Pressable onPress={() => setAbout(!about)} accessibilityRole="button" accessibilityState={{ expanded: about }}>
+        <Text style={styles.muted}>{session ? w("short", lang) : w("sample", lang)} <Text style={{ color: colors.gold }}>{about ? "▴" : "ⓘ"}</Text></Text>
+      </Pressable>
+      {about ? <Text style={styles.muted}>{w("intro", lang)} {map.sharing ? w("shareOn", lang) : w("shareOff", lang)}</Text> : null}
+      <View style={[styles.row, { marginTop: 8 }]}>
+        <Text style={[styles.text, { flex: 1 }]}>{map.sharing ? w("sharingOn", lang) : w("sharingOff", lang)}</Text>
+        <Switch accessibilityLabel={w("share", lang)} value={map.sharing} disabled={saving} onValueChange={changeSharing} trackColor={{ true: colors.green, false: colors.line }} thumbColor={colors.text} />
+      </View>
+      {error ? <Text style={[styles.muted, { color: colors.red }]}>{error}</Text> : null}
     </Card>
     {!map.enabled ? <EmptyState boxed message={w("off", lang)} /> : <>
       {tabs.length > 1 && shown !== null ? <SegmentedTabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={shown} onChange={(id) => { setContinent(id); setPicked(null); }} /> : null}
+      {shown !== null ? <View style={common.chips}>
+        {([[fresh, "lastHour", () => setFresh(!fresh)], [noHeat, "hideHeat", () => setNoHeat(!noHeat)]] as const).map(([on, label, toggle]) => <Pressable key={label} onPress={toggle}
+          accessibilityRole="button" accessibilityState={{ selected: on }} style={[common.chip, on && common.chipOn]}>
+          <Text style={[common.chipText, on && common.chipTextOn]}>{w(label, lang)}</Text>
+        </Pressable>)}
+      </View> : null}
       {shown === null ? <EmptyState art="runs" boxed message={w("empty", lang)} /> : <Card>
         {tabs.length === 1 ? <Text style={styles.subheading}>{tabs[0]!.name}</Text> : null}
         <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
@@ -146,13 +200,19 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
         </View>
         {pickedMate ? <Text style={styles.picked}>{mateLine(pickedMate, lang, now)}</Text> : null}
         {pickedPin ? <Text style={styles.picked}>{pinLine(pickedPin, lang, now)}</Text> : null}
-        <Text style={styles.small}>{w("heat", lang)} {map.days} {w("days", lang)}.</Text>
+        {noHeat ? null : <Text style={styles.small}>{w("heat", lang)} {map.days} {w("days", lang)}.</Text>}
       </Card>}
 
       {callNow ? null : callsCard}
 
       {map.gankLog.length ? <Card>
         <Text style={styles.subheading}>{w("gankLog", lang)}</Text>
+        {gankers.length ? <>
+          <Text style={styles.small}>{w("topGankers", lang)}</Text>
+          {gankers.map((row) => <Row key={`top-${row.name}`} name={`${row.listed ? "🎯 " : ""}${row.name}`}
+            sub={(row.victims === 1 ? w("ganked1", lang) : w("ganked", lang).replace("{n}", String(row.victims))).replace("{t}", String(row.times))} />)}
+          <Text style={styles.small}>{w("gankLog", lang)}</Text>
+        </> : null}
         {map.gankLog.map((line) => <Row key={`${line.kind}-${line.character}-${line.calledAt}`} name={`${line.character} · ${line.zone}`}
           sub={`${w(line.kind === "death" ? "diedTo" : "attackers", lang)}: ${gankAttackers(line, w("noName", lang))}`}
           trailing={<Text style={styles.muted}>{`${timeAgo(line.calledAt, now, lang)}${line.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)}
@@ -166,7 +226,8 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
 
       <Card>
         <Text style={styles.subheading}>{w("mates", lang)}</Text>
-        {map.mates.length ? map.mates.slice(0, 60).map((mate) => <Row key={key(mate)} onPress={() => { if (mate.continentId !== null) { setContinent(mate.continentId); setPicked(key(mate)); } }}
+        {place && nearby > 0 ? <Text style={[styles.text, { color: colors.green }]}>{(nearby === 1 ? w("near1", lang) : w("near", lang).replace("{n}", String(nearby))).replace("{zone}", place.zone)}</Text> : null}
+        {listed.length ? listed.slice(0, 60).map((mate) => <Row key={key(mate)} onPress={() => { if (mate.continentId !== null) { setContinent(mate.continentId); setPicked(key(mate)); } }}
           leading={<View style={[styles.swatch, { backgroundColor: classColor(mate.className) }]} />}
           name={`${mate.name}${mate.mine ? ` (${w("you", lang)})` : ""}${mate.level ? ` · ${mate.level}` : ""}${mate.className ? ` ${classLabel(mate.className, lang)}` : ""}`}
           sub={`${mate.zone}${mate.continentId === null ? ` · ${w("noPlace", lang)}` : ""}`}
@@ -175,14 +236,6 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
       </Card>
     </>}
 
-    <Card>
-      <View style={styles.row}>
-        <Text style={[styles.text, { flex: 1 }]}>{w("share", lang)}</Text>
-        <Switch accessibilityLabel={w("share", lang)} value={map.sharing} disabled={saving} onValueChange={changeSharing} trackColor={{ true: colors.green, false: colors.line }} thumbColor={colors.text} />
-      </View>
-      <Text style={styles.muted}>{map.sharing ? w("shareOn", lang) : w("shareOff", lang)}</Text>
-      {error ? <Text style={[styles.muted, { color: colors.red }]}>{error}</Text> : null}
-    </Card>
   </View>;
 }
 

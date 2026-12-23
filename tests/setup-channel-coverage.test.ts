@@ -27,7 +27,7 @@ describe("setup and reset channel coverage", () => {
   it("includes renamed configured signup, guide and FAQ channels in the deletion preview", async () => {
     const guild = fakeGuild([channel("raid", "custom-signups"), channel("guide", "member-help"), channel("faq", "ask-anything"), channel("manual", "general"), channel("welcome", "welcome")]);
     const impact = await gatherImpact(guild as never, "guild", { raidSignupChannelId: "raid", guideChannelId: "guide", answerChannelId: "faq", notifyChannelId: "manual", welcomeChannelId: "welcome", welcomeRoleIds: [] } as never);
-    expect(impact.removableChannels.map(c => c.id)).toEqual(["raid", "guide", "faq"]);
+    expect(impact.removableChannels.map(c => c.id)).toEqual(["guide", "raid", "faq"]);
     expect(impact.keptChannels).toEqual(["<#manual>", "<#welcome>"]);
   });
   it("recovers old reset leftovers only in recognized bot categories", async () => {
@@ -46,6 +46,28 @@ describe("setup and reset channel coverage", () => {
     expect(new PermissionsBitField(everyone?.allow).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])).toBe(true);
     expect(new PermissionsBitField(everyone?.deny).has(PermissionFlagsBits.SendMessages)).toBe(true);
     expect(channelSpec("notifyChannelId", "fr").category).toBe("guild");
+  });
+  it("puts the bot's announcements in the guide channel and finished crafts with the open ones (Québec Gold's merges)", async () => {
+    const guild = fakeGuild([channel("category", "⚜️ Guilded", null, ChannelType.GuildCategory), channel("craftcat", "🔨 Artisanat", null, ChannelType.GuildCategory)]);
+    let made = 0;
+    guild.channels.create.mockImplementation(async (options: { name: string; parent: string }) => {
+      const created = channel(`new${++made}`, options.name, options.parent);
+      guild.channels.cache.set(created.id, created);
+      return created;
+    });
+    vi.spyOn(guildService, "getSettings").mockResolvedValue({} as never);
+    const saved = vi.spyOn(guildService, "updateSettings").mockResolvedValue({} as never);
+    await createSectionChannels(guild as never, "guild", ["guideChannelId", "notifyChannelId", "craftOrdersChannelId", "craftArchiveChannelId", "craftLadderChannelId"], "fr");
+    expect(guild.channels.create.mock.calls.map(([options]) => (options as { name: string }).name)).toEqual(["guilded-guide", "commandes-artisanat"]);
+    expect(saved).toHaveBeenCalledWith("guild", { notifyChannelId: "new1" });
+    expect(saved).toHaveBeenCalledWith("guild", { craftArchiveChannelId: "new2" });
+    expect(saved).toHaveBeenCalledWith("guild", { craftLadderChannelId: "new2" });
+  });
+  it("keeps a separate announcements channel a server already has", async () => {
+    const guild = fakeGuild([channel("guide", "guilded-guide"), channel("annonces", "guilded-annonces")]);
+    vi.spyOn(guildService, "getSettings").mockResolvedValue({ guideChannelId: "guide", notifyChannelId: "annonces" } as never);
+    await createSectionChannels(guild as never, "guild", ["guideChannelId", "notifyChannelId"], "fr");
+    expect(guild.channels.create).not.toHaveBeenCalled();
   });
   it("organizing game channels preserves their role restrictions", async () => {
     const signup = channel("raid", "inscriptions-raid", "category");

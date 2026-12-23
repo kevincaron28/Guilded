@@ -106,3 +106,50 @@ export function parseAttendance(body: unknown): AttendanceSheet | null {
     })
   };
 }
+
+// Page review 4 (22 Dec 2026, Kevin: "All 6"): everyone here in one tap, the attendance count, day chips for posting, ending from the phone.
+export type AttendanceCounts = Record<AttendanceMark, number> & { unmarked: number };
+
+export function attendanceCounts(players: readonly AttendancePlayer[]): AttendanceCounts {
+  const counts: AttendanceCounts = { PRESENT: 0, LATE: 0, BENCHED: 0, ABSENT: 0, unmarked: 0 };
+  for (const player of players) { if (player.attendance) counts[player.attendance] += 1; else counts.unmarked += 1; }
+  return counts;
+}
+
+/** Players nobody has marked yet first, the list's own order kept inside each half. */
+export const unmarkedFirst = (players: readonly AttendancePlayer[]): AttendancePlayer[] =>
+  [...players.filter((player) => !player.attendance), ...players.filter((player) => player.attendance)];
+
+/** "Everyone here": every signed-up player not marked yet, as Late when they said they would be, else Here. Waitlist and maybe stay. */
+export const everyoneHere = (players: readonly AttendancePlayer[]): { memberId: string; status: AttendanceMark }[] =>
+  players.filter((player) => !player.attendance && player.signup === "SIGNED_UP").map((player) => ({ memberId: player.memberId, status: player.late ? "LATE" as const : "PRESENT" as const }));
+
+/** The template's usual clock ("friday 20:00" -> "20:00", "8pm" -> "8pm"); 20:00 when it has none. */
+export function clockOf(templateTime: string | null): string {
+  const last = (templateTime ?? "").trim().split(/\s+/).pop() ?? "";
+  return /^\d{1,2}(:\d{2}|h\d{0,2}|:\d{2}\s*(am|pm)|(am|pm))$/i.test(last) ? last : "20:00";
+}
+
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const WEEKDAYS_FR = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+
+/** Day chips for posting a raid: Tonight, Tomorrow, then the three days after, each as the bot reads it ("saturday 20:00"). */
+export function dayChoices(now: Date, clock: string): { key: string; label: { en: string; fr: string }; time: string }[] {
+  const day = (offset: number) => (now.getDay() + offset) % 7;
+  const later = [2, 3, 4].map((offset) => {
+    const name = WEEKDAYS[day(offset)]!;
+    return { key: name, label: { en: name.charAt(0).toUpperCase() + name.slice(1, 3), fr: WEEKDAYS_FR[day(offset)]! }, time: `${name} ${clock}` };
+  });
+  return [
+    { key: "tonight", label: { en: "Tonight", fr: "Ce soir" }, time: `tonight ${clock}` },
+    { key: "tomorrow", label: { en: "Tomorrow", fr: "Demain" }, time: `tomorrow ${clock}` },
+    ...later
+  ];
+}
+
+/** What the bot did with the EP after a raid was ended from the phone; null from a bot that does not end raids from the phone. */
+export function parseEnded(body: unknown): "posted" | "no-channel" | "nothing" | null {
+  const ended = rec(rec(body)?.ended);
+  const proposal = ended?.proposal;
+  return proposal === "posted" || proposal === "no-channel" || proposal === "nothing" ? proposal : null;
+}

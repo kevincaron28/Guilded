@@ -1,11 +1,12 @@
 import { errorText } from "../errors";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { ApiError, GuildedClient } from "../api";
 import { groupCategories, isNew, latestEarned, nextSteps, parseAlbum, type Album, type AlbumCard, type BadgeCategory } from "../album";
 import type { Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
 import { EmptyState, Glyph, Medal as MedalRing, ProgressBar, RetryCard, SegmentedTabs, colors, useOnPull } from "../ui";
+import { aw, badgeShareText, nextUp, recentUnlocked, searchCards, sortCards, tierCounts, type AlbumSort } from "./albumView";
 
 const words = {
   title: { en: "Badge album", fr: "Album de badges" },
@@ -121,6 +122,7 @@ export function BadgeSummary({ lang, session, onOpen }: { lang: Lang; session: S
       <Glyph name="next" size={12} />
     </Pressable>
     <ProgressBar done={album.earned} total={album.total} />
+    <TierLine album={album} />
     {!session ? <Text style={styles.muted}>{w("sample", lang)}</Text> : null}
     {latest.length ? <View style={styles.latestRow} accessibilityLabel={`${w("latest", lang)}: ${latest.map((card) => card.name).join(", ")}`}>
       {latest.map((card) => <View key={card.id} style={styles.latestItem}>
@@ -129,6 +131,13 @@ export function BadgeSummary({ lang, session, onOpen }: { lang: Lang; session: S
         {isNew(card, now) ? <Text style={styles.fresh}>{w("fresh", lang)}</Text> : null}
       </View>)}
     </View> : null}
+    {(() => { const next = nextUp(album.cards); return next.length ? <View style={{ gap: 4 }}>
+      <Text style={styles.label}>{aw(lang, "nextUp").toUpperCase()}</Text>
+      {next.map(({ category, card: item }) => <Pressable key={item.id} onPress={() => onOpen(category)} accessibilityRole="button" accessibilityLabel={`${aw(lang, "nextUp")}: ${item.name}, ${item.description}`} style={styles.nextRow}>
+        <Text style={styles.nextName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.nextHow} numberOfLines={1}>{item.description}</Text>
+      </Pressable>)}
+    </View> : null; })()}
     <View style={styles.chipGrid}>
       {groups.map((group) => <Pressable key={group.category} onPress={() => onOpen(group.category)} accessibilityRole="button"
         accessibilityLabel={`${categoryName(group.category, lang)}, ${group.earned} / ${group.total}`} style={styles.categoryChip}>
@@ -150,6 +159,9 @@ export function AlbumScreen({ lang, session, initial = null, onBack }: { lang: L
   const [open, setOpen] = useState<ReadonlySet<BadgeCategory>>(() => new Set(initial ? [initial] : []));
   // Categories whose later locked steps are shown too (by default only the next step of each ladder shows).
   const [full, setFull] = useState<ReadonlySet<BadgeCategory>>(() => new Set());
+  // page review 28: search, sort and the recently unlocked row
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<AlbumSort>("usual");
   const groups = useMemo(() => album ? groupCategories(album.cards, onlyMine) : [], [album, onlyMine]);
   const now = Date.now();
   const toggle = (category: BadgeCategory) => setOpen((current) => {
@@ -157,6 +169,23 @@ export function AlbumScreen({ lang, session, initial = null, onBack }: { lang: L
     if (next.has(category)) next.delete(category); else next.add(category);
     return next;
   });
+  const tile = (item: AlbumCard) => {
+    const earned = Boolean(item.earnedAt);
+    const big = card === item.id;
+    return <Pressable key={item.id} onPress={() => setCard(big ? null : item.id)} accessibilityRole="button" accessibilityLabel={`${item.name}, ${item.tierLabel}, ${earned ? w("mine", lang) : w("locked", lang)}`}
+      style={[styles.tile, { borderTopColor: earned ? item.tierColor : colors.line }, !earned && styles.tileLocked, big && styles.tileOpen]}>
+      <Medal card={item} earned={earned} origin={session?.apiOrigin ?? null} />
+      <Text style={styles.cardName} numberOfLines={big ? undefined : 2}>{item.name}</Text>
+      <Text style={styles.sub} numberOfLines={1}>{item.tierLabel}{isNew(item, now) ? `  ·  ${w("fresh", lang)}` : ""}</Text>
+      {big ? <View style={styles.more}>
+        <Text style={styles.sub}>{w("how", lang)}: {item.description}</Text>
+        <Text style={[styles.sub, { color: earned ? colors.green : colors.muted }]}>{earned ? `${w("unlockedOn", lang)} ${item.earnedAt!.slice(0, 10)}` : w("locked", lang)}</Text>
+        {earned ? <Pressable onPress={() => void Share.share({ message: badgeShareText(item, lang) }).catch(() => {})} accessibilityRole="button" accessibilityLabel={`${aw(lang, "share")}: ${item.name}`} style={styles.shareBtn}>
+          <Text style={styles.backText}>{aw(lang, "share")}</Text>
+        </Pressable> : null}
+      </View> : null}
+    </Pressable>;
+  };
   const allOpen = groups.length > 0 && groups.every((group) => open.has(group.category));
 
   const back = onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={w("back", lang)} style={styles.backRow}>
@@ -170,8 +199,22 @@ export function AlbumScreen({ lang, session, initial = null, onBack }: { lang: L
     <Text style={styles.muted}>{session ? w("intro", lang) : w("sample", lang)}</Text>
     <Text style={styles.total}>{totalLine(album, lang)}</Text>
     <ProgressBar done={album.earned} total={album.total} />
+    <TierLine album={album} />
+    <TextInput value={query} onChangeText={setQuery} placeholder={aw(lang, "search")} placeholderTextColor={colors.muted} accessibilityLabel={aw(lang, "search")} returnKeyType="search" style={styles.search} />
+    {query.trim() ? (() => { const found = searchCards(album.cards, query); return found.length ? <View style={[styles.grid, { marginTop: 10 }]}>{found.map(tile)}</View> : <Text style={[styles.muted, { marginTop: 10 }]}>{aw(lang, "noMatch")}</Text>; })() : <>
+    {(() => { const recent = recentUnlocked(album.cards); return recent.length ? <View style={{ marginTop: 12 }}>
+      <Text style={styles.label}>{aw(lang, "recent")}</Text>
+      {recent.map((item) => <View key={item.id} accessible accessibilityLabel={`${item.name}, ${item.earnedAt!.slice(0, 10)}`} style={styles.recentRow}>
+        <Medal card={item} earned origin={session?.apiOrigin ?? null} size={32} />
+        <Text style={styles.nextName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.nextHow}>{item.earnedAt!.slice(0, 10)}</Text>
+      </View>)}
+    </View> : null; })()}
     <View style={styles.chips}>
       <SegmentedTabs options={[{ value: "all", label: w("all", lang) }, { value: "mine", label: w("mine", lang) }]} value={onlyMine ? "mine" : "all"} onChange={(next) => setOnlyMine(next === "mine")} />
+    </View>
+    <View style={styles.chips}>
+      <SegmentedTabs options={[{ value: "usual", label: aw(lang, "usual") }, { value: "newest", label: aw(lang, "newest") }, { value: "tier", label: aw(lang, "tier") }]} value={sort} onChange={setSort} />
     </View>
     {onlyMine && album.earned === 0 ? <EmptyState art="season" message={w("empty", lang)} /> : groups.length > 1 ? <Pressable
       onPress={() => setOpen(allOpen ? new Set() : new Set(groups.map((group) => group.category)))} accessibilityRole="button" style={styles.allToggle}>
@@ -196,27 +239,22 @@ export function AlbumScreen({ lang, session, initial = null, onBack }: { lang: L
           </View>
           <Text style={styles.plus}>{expanded ? "−" : "+"}</Text>
         </Pressable>
-        {expanded ? <View style={styles.grid}>{shown.map((item) => {
-          const earned = Boolean(item.earnedAt);
-          const big = card === item.id;
-          return <Pressable key={item.id} onPress={() => setCard(big ? null : item.id)} accessibilityRole="button" accessibilityLabel={`${item.name}, ${item.tierLabel}, ${earned ? w("mine", lang) : w("locked", lang)}`}
-            style={[styles.tile, { borderTopColor: earned ? item.tierColor : colors.line }, !earned && styles.tileLocked, big && styles.tileOpen]}>
-            <Medal card={item} earned={earned} origin={session?.apiOrigin ?? null} />
-            <Text style={styles.cardName} numberOfLines={big ? undefined : 2}>{item.name}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{item.tierLabel}{isNew(item, now) ? `  ·  ${w("fresh", lang)}` : ""}</Text>
-            {big ? <View style={styles.more}>
-              <Text style={styles.sub}>{w("how", lang)}: {item.description}</Text>
-              <Text style={[styles.sub, { color: earned ? colors.green : colors.muted }]}>{earned ? `${w("unlockedOn", lang)} ${item.earnedAt!.slice(0, 10)}` : w("locked", lang)}</Text>
-            </View> : null}
-          </Pressable>;
-        })}</View> : null}
+        {expanded ? <View style={styles.grid}>{sortCards(shown, sort).map(tile)}</View> : null}
         {expanded && steps.later.length ? <Pressable onPress={() => setFull((current) => { const next = new Set(current); if (showAll) next.delete(group.category); else next.add(group.category); return next; })}
           accessibilityRole="button" accessibilityState={{ expanded: showAll }} style={styles.moreSteps}>
           <Text style={styles.backText}>{showAll ? w("fewerSteps", lang) : w("moreSteps", lang).replace("{n}", String(steps.later.length))}</Text>
         </Pressable> : null}
       </View>;
     })}
+    </>}
   </View>;
+}
+
+/** "Gold 3 · Silver 8 · Bronze 20": the unlocked cards by tier, in each tier's own colour. */
+function TierLine({ album }: { album: Album }) {
+  const tiers = tierCounts(album.cards);
+  if (!tiers.length) return null;
+  return <Text style={styles.tiers}>{tiers.map((t, i) => <Text key={t.tier} style={{ color: t.color }}>{i ? "  ·  " : ""}{t.label} {t.n}</Text>)}</Text>;
 }
 
 const styles = StyleSheet.create({
@@ -250,5 +288,12 @@ const styles = StyleSheet.create({
   chipGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   categoryChip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, flexGrow: 1, justifyContent: "space-between" },
   chipName: { color: colors.text, fontSize: 12 },
-  chipCount: { color: colors.gold, fontSize: 12, fontWeight: "700" }
+  chipCount: { color: colors.gold, fontSize: 12, fontWeight: "700" },
+  tiers: { fontSize: 12, fontWeight: "700", marginTop: 6 },
+  nextRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36 },
+  nextName: { color: colors.text, fontSize: 13, fontWeight: "600", flexShrink: 1 },
+  nextHow: { color: colors.muted, fontSize: 12, flex: 1, textAlign: "right" },
+  recentRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, borderTopWidth: 1, borderColor: colors.line },
+  search: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44, marginTop: 12, backgroundColor: colors.panel },
+  shareBtn: { minHeight: 44, justifyContent: "center", alignSelf: "center", marginTop: 4 }
 });

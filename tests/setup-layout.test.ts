@@ -27,7 +27,12 @@ describe("setup layout like Québec Gold", () => {
       const names = WOW_HUB_CHANNELS.map((spec) => looseChannelName(spec[lang]));
       expect(new Set(names).size).toBe(names.length);
     }
-    expect(WOW_HUB_CHANNELS.filter((spec) => spec.voice).length).toBe(8);
+    expect(WOW_HUB_CHANNELS.filter((spec) => spec.voice).length).toBe(6);
     expect(WOW_HUB_CHANNELS.find((spec) => spec.fr === "Officier WoW")?.access).toBe("officers");
+  });
+  it("no longer makes the channels Québec Gold archived or deleted in December 2026", () => {
+    const made = WOW_HUB_CHANNELS.map((spec) => spec.fr);
+    for (const gone of ["infos-wow", "chat-raids", "wow-leveling", "wow-question-aide", "wow-pvp", "Raid 2", "Donjons 3"]) expect(made).not.toContain(gone);
+    for (const kept of ["wow-annonces", "wow-règles", "wow-patch-notes", "chat-wow", "chat-guilde", "Guilde WoW", "Raid 1", "Donjons 1", "Donjons 2", "PvP"]) expect(made).toContain(kept);
   });
 });

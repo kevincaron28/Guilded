@@ -5,13 +5,24 @@ import { RAID_PRESETS, raidPreset, raidPresetChoices, raidPresetsForEdition } fr
 
 const named = () => withEdition("forever", () => raidPresetsForEdition().filter(p => !p.id.startsWith("group")).map(p => p.id));
 
-// WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): its open raids plus the generic sizes.
+// Each WoW version's raids plus the generic sizes.
 describe("raid presets", () => {
   it("offers WoW Forever's open raids, plus the generic sizes", () => {
     expect(named()).toEqual(["barrow", "hyjal", "onyxia"]);
     expect(withEdition("forever", () => raidPresetsForEdition().filter(p => p.id.startsWith("group")).length)).toBe(5);
-    // Other editions' raids are gone: a guild of another edition sees the generic sizes only.
-    expect(withEdition("classic-era", () => raidPresetsForEdition().map(p => p.id).filter(id => !id.startsWith("group")))).toEqual([]);
+    // Each other WoW version sees its own raids (docs/plans/OTHER_WOW_VERSIONS.md, S2b); Retail the generic sizes only.
+    const namedIn = (edition: "classic-era" | "classic-tbc" | "classic-mists" | "retail") => withEdition(edition, () => raidPresetsForEdition().filter(p => !p.id.startsWith("group")).map(p => p.name));
+    expect(namedIn("classic-era")).toEqual(["Molten Core", "Onyxia's Lair", "Blackwing Lair", "Zul'Gurub", "Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj", "Naxxramas"]);
+    expect(namedIn("classic-tbc")).toContain("Black Temple");
+    expect(namedIn("classic-mists")).toEqual(["Mogu'shan Vaults", "Heart of Fear", "Terrace of Endless Spring", "Throne of Thunder", "Siege of Orgrimmar"]);
+    expect(namedIn("retail")).toEqual([]);
+  });
+
+  it("keeps each version's raids to itself", () => {
+    expect(withEdition("classic-era", () => raidPreset("Onyxia's Lair")?.id)).toBe("era-onyxia");
+    expect(() => withEdition("classic-era", () => raidPreset("Hyjal Summit"))).toThrow(/Unknown raid preset/);
+    expect(withEdition("classic-tbc", () => raidPreset("Hyjal Summit")?.raidSize)).toBe(25);
+    expect(() => withEdition("forever", () => raidPreset("Karazhan"))).toThrow(/Unknown raid preset/);
   });
 
   it("keeps ids unique and every role split equal to the raid size", () => {
@@ -21,7 +32,7 @@ describe("raid presets", () => {
 
   it("fits Discord's 25-option menus: the core planner adds the sizes", () => {
     const presets = withEdition("forever", () => raidPresetsForEdition().length);
-    expect(presets + CORE_RAID_SIZES.length).toBeLessThanOrEqual(25);
+    for (const edition of ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"] as const) expect(withEdition(edition, () => raidPresetsForEdition().length) + CORE_RAID_SIZES.length).toBeLessThanOrEqual(25);
     expect(withEdition("forever", () => raidPresetChoices("")).length).toBe(presets);
   });
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { GROUP_CAPS, GROUP_KINDS, OPEN_GROUP_HOURS, asGroupKind } from "./dungeon-group.js";
 import type { NoticeAlert } from "./mobile-alerts.js";
+import { markGuildChanged } from "./standings-feed.js";
 
 // Live dungeon finder stage 1 (docs/plans/DUNGEON_FINDER_STAGE1.md). Two things happen after every group change, wherever it came
 // from (the Discord buttons, the phone, the expiry sweep), called by the dungeon group service once its transaction is done:
@@ -141,6 +142,8 @@ let lastWarnAt = 0;
 /** Fire and forget: wake the finder screens and queue the pushes of one group change. Never throws. */
 export function groupEvent(database: unknown, event: GroupEvent, now = new Date()): void {
   try { groupsChanged(event.guildId); } catch { /* never */ }
+  // (23 Dec 2026) The addon's Groups page reads the open groups from the companion's standings feed: wake its long polls.
+  try { markGuildChanged(event.guildId); } catch { /* never */ }
   if (event.type === "changed") return;
   void (async () => {
     try { await handle(database as EventDb, event, now); }

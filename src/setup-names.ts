@@ -91,7 +91,7 @@ const TEXT: Record<Lang, Record<ChannelField, { name: string; topic: string }>> 
     coreChannelId: { name: "raid-roster", topic: "Raid core rosters: core members get signup priority" },
     raidLogChannelId: { name: "raid-logs", topic: "Raid summaries and Warcraft Logs, posted after each raid" },
     lootChannelId: { name: "loot-log", topic: "Loot awards and EP/GP changes" },
-    dungeonSignupChannelId: { name: "group-finder", topic: "Dungeon and PvP groups: post with the pinned button (dungeon, battleground, arena or world PvP); join as tank, healer or DPS. Leveling uses its own channel" },
+    dungeonSignupChannelId: { name: "group-finder", topic: "Dungeon, leveling and PvP groups: post with the pinned button (dungeon, battleground, arena or world PvP); join as tank, healer or DPS" },
     dungeonLeaderboardChannelId: { name: "dungeon-leaderboard", topic: "Dungeon challenge standings, updated automatically" },
     dungeonChannelId: { name: "dungeon-runs", topic: "Completed dungeon runs and new records" },
     craftChannelId: { name: "craft-board", topic: "Craft requests: press Request a craft in the pinned post. Crafters filter by profession tag and press I'll craft it." },
@@ -115,7 +115,7 @@ const TEXT: Record<Lang, Record<ChannelField, { name: string; topic: string }>> 
     coreChannelId: { name: "cores-de-raid", topic: "Compositions des cores de raid : les membres du core ont la priorité aux inscriptions" },
     raidLogChannelId: { name: "rapports-raid", topic: "Résumés de raid et Warcraft Logs, publiés après chaque raid" },
     lootChannelId: { name: "butin", topic: "Butin attribué et changements d'EP/GP" },
-    dungeonSignupChannelId: { name: "recherche-de-groupe", topic: "Groupes de donjon et de PvP : publie avec le bouton épinglé, rejoins comme tank, heal ou DPS. Le leveling a son salon" },
+    dungeonSignupChannelId: { name: "recherche-de-groupe", topic: "Groupes de donjon, de leveling et de PvP : publie avec le bouton épinglé, rejoins comme tank, heal ou DPS" },
     dungeonLeaderboardChannelId: { name: "classement-donjons", topic: "Classement du défi des donjons, mis à jour automatiquement" },
     dungeonChannelId: { name: "donjons-termines", topic: "Donjons terminés et nouveaux records" },
     craftChannelId: { name: "tableau-artisanat", topic: "Demandes d'artisanat : appuie sur Demander un craft dans le message épinglé. Les artisans filtrent par métier et appuient sur Je le fabrique." },
@@ -173,29 +173,35 @@ export const PVP_SETUP_NAMES = {
   fr: { category: "⚔️ JcJ", groups: "groupes-pvp", results: "resultats-jcj", stats: "statistiques-jcj", duels: "classement-duels", legacyStats: "classement-pvp" }
 } as const;
 
-// The plain WoW channels the one-click setup adds (Québec Gold's layout, owner 11 December 2026): no bot posts in them, they are
-// where the guild talks. Each is skipped when the server already has a channel of that name in either language (emoji ignored).
+// The plain WoW channels the one-click setup adds (Québec Gold's layout, owner 11 December 2026, trimmed to Québec Gold's
+// 20-22 December merges): no bot posts in them, they are where the guild talks. Each is skipped when the server already has a
+// channel of that name in either language (emoji ignored). No longer made, because Québec Gold archived or deleted them:
+// wow-info (merged into wow-rules), raid-chat (raid cards go to the hall of fame), wow-leveling, wow-help, wow-pvp (PvP groups
+// are in the group finder) and the Raid 2 / Dungeon 3 voice channels (the bot opens its own raid and group voice channels).
 export interface HubChannel { key: "info" | "raid" | "voice"; access: "open" | "readonly" | "officers"; voice?: boolean; en: string; fr: string; topic?: { en: string; fr: string } }
 export const WOW_HUB_CHANNELS: HubChannel[] = [
-  { key: "info", access: "readonly", en: "wow-info", fr: "infos-wow", topic: { en: "The guild in short: raid nights, loot rules and who to ask.", fr: "La guilde en bref : soirées de raid, règles de butin et à qui demander." } },
   { key: "info", access: "readonly", en: "wow-announcements", fr: "wow-annonces", topic: { en: "Guild announcements from the officers.", fr: "Annonces de la guilde par les officiers." } },
-  { key: "info", access: "readonly", en: "wow-rules", fr: "wow-règles", topic: { en: "Guild rules. Read them before your first raid.", fr: "Les règles de la guilde. Lis-les avant ton premier raid." } },
+  { key: "info", access: "readonly", en: "wow-rules", fr: "wow-règles", topic: { en: "Guild rules and the guild in short: raid nights, loot rules and who to ask. Read them before your first raid.", fr: "Les règles et la guilde en bref : soirées de raid, règles de butin et à qui demander. Lis-les avant ton premier raid." } },
   { key: "info", access: "readonly", en: "wow-patch-notes", fr: "wow-patch-notes", topic: { en: "WoW Forever patch notes and hotfixes.", fr: "Notes de mise à jour et correctifs de WoW Forever." } },
   { key: "raid", access: "open", en: "wow-chat", fr: "chat-wow" },
   { key: "raid", access: "open", en: "guild-chat", fr: "chat-guilde" },
+  { key: "raid", access: "open", en: "wow-media", fr: "wow-multimédia" },
+  { key: "voice", access: "open", voice: true, en: "Guild WoW", fr: "Guilde WoW" },
+  { key: "voice", access: "open", voice: true, en: "Raid 1", fr: "Raid 1" },
+  { key: "voice", access: "open", voice: true, en: "Dungeon 1", fr: "Donjons 1" },
+  { key: "voice", access: "open", voice: true, en: "Dungeon 2", fr: "Donjons 2" },
+  { key: "voice", access: "open", voice: true, en: "PvP", fr: "PvP" },
+  { key: "voice", access: "officers", voice: true, en: "Officers WoW", fr: "Officier WoW" }
+];
+/** Hub channels setup made before Québec Gold's December merges. Never made again; kept so the channel order still places them. */
+export const RETIRED_HUB_CHANNELS: HubChannel[] = [
+  { key: "info", access: "readonly", en: "wow-info", fr: "infos-wow" },
   { key: "raid", access: "open", en: "raid-chat", fr: "chat-raids" },
   { key: "raid", access: "open", en: "wow-leveling", fr: "wow-leveling" },
   { key: "raid", access: "open", en: "wow-help", fr: "wow-question-aide" },
-  { key: "raid", access: "open", en: "wow-media", fr: "wow-multimédia" },
   { key: "raid", access: "open", en: "wow-pvp", fr: "wow-pvp" },
-  { key: "voice", access: "open", voice: true, en: "Guild WoW", fr: "Guilde WoW" },
-  { key: "voice", access: "open", voice: true, en: "Raid 1", fr: "Raid 1" },
   { key: "voice", access: "open", voice: true, en: "Raid 2", fr: "Raid 2" },
-  { key: "voice", access: "open", voice: true, en: "Dungeon 1", fr: "Donjons 1" },
-  { key: "voice", access: "open", voice: true, en: "Dungeon 2", fr: "Donjons 2" },
-  { key: "voice", access: "open", voice: true, en: "Dungeon 3", fr: "Donjons 3" },
-  { key: "voice", access: "open", voice: true, en: "PvP", fr: "PvP" },
-  { key: "voice", access: "officers", voice: true, en: "Officers WoW", fr: "Officier WoW" }
+  { key: "voice", access: "open", voice: true, en: "Dungeon 3", fr: "Donjons 3" }
 ];
 /** A channel name without emoji, separators or case, so "📢・wow-annonces" matches "wow-annonces". */
 export const looseChannelName = (name: string): string => name.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "");

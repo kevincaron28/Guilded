@@ -824,6 +824,8 @@ model Application {
   cardMessageId String?
   // The core's minimums checked when it was sent (core-minimums.ts), shown on the officers' card.
   requirementCheck String?
+  // Phone page review 15 (22 Dec 2026): the reviewing officer's short note with the decision, DMed to the applicant and shown in My applications.
+  reviewNote   String?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   guild        Guild             @relation(fields: [guildId], references: [id], onDelete: Cascade)
@@ -3759,6 +3761,17 @@ model MobileDevice {
   groupFull Boolean @default(true)
   groupMatches Boolean @default(true)
   groupFilter Json?
+  // Phone page review 5 (22 Dec 2026): a push when my craft request is claimed or done. On by default; older apps keep it.
+  craftUpdates Boolean @default(true)
+  // Phone page review 9 (22 Dec 2026): a push when an item on my wishlist drops in a raid.
+  wishlistDrops Boolean @default(true)
+  // Phone page review 11 (22 Dec 2026): a push when an officer approves, gives or refuses my bank request.
+  bankUpdates Boolean @default(true)
+  // Phone page review 13 (22 Dec 2026): a push when a new guild poll is posted.
+  newPolls Boolean @default(true)
+  // Phone page review 15 (22 Dec 2026): officers' push when a new application arrives. Off until an officer turns it on;
+  // the send checks the officer role live, so a member who turns it on gets nothing.
+  newApplications Boolean @default(false)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)
@@ -5245,6 +5258,15 @@ model TrashPullPlayer {
 }
 
 // Friend edges, one row per direction: "asked" (from asked to), "friend" (both rows), "blocked" (from blocked to).
+// Trash Pull 1.1: anonymous play counts per UTC day and event (services/trash-pull-counter.ts). No player, device or address.
+model TrashPullPlayCount {
+  day   String
+  event String
+  count Int    @default(0)
+
+  @@id([day, event])
+}
+
 model TrashPullFriend {
   fromId    String
   toId      String
@@ -5283,6 +5305,9 @@ model GuildAnnouncement {
   discordChannelId String?
   createdAt DateTime @default(now())
   deletedAt DateTime?
+  // Phone page review 12 (22 Dec 2026): one announcement an officer keeps at the top, and when its text was last changed.
+  pinnedAt DateTime?
+  editedAt DateTime?
   @@index([guildId, createdAt])
 }
 

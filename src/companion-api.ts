@@ -109,6 +109,10 @@ import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardServi
 import { asLang } from "./i18n.js";
 import { serveCompanionWeb } from "./services/companion-redirect.js";
 import { createGuildPageServer, loadGuildPageView } from "./services/guild-page.js";
+import { createGuildRecapLookup } from "./services/guild-page-recap.js";
+import { weeklyReport } from "./services/weekly-report.js";
+import { weeklyRecapExtras } from "./services/weekly-recap-data.js";
+import { hiddenLookup } from "./services/profile-privacy.js";
 import type { Client } from "discord.js";
 import { CompanionUnavailable, companionAccess, personalSnapshot } from "./services/companion-access.js";
 import { createMemberData, memberDataStore } from "./services/member-data.js";
@@ -237,8 +241,16 @@ const hub = createCompanionHub(prisma, { baselineAchievements: (guildId) => base
 // Public guild pages (/g/<slug>/): read-only HTML, no pairing needed.
 // A guild that publishes its runs also shows its members' top scores, recent runs and records there.
 const guildPageRuns = prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true });
+// The last raid week on the guild page (roadmap WP6): the weekly recap's own data, kept an hour per guild; names only for guilds that publish runs.
+const recapHidden = hiddenLookup(prisma);
+const guildRecaps = createGuildRecapLookup({
+  report: (guildId, now) => weeklyReport(prisma, guildId, now),
+  records: (guildId, start, end) => weeklyRecapExtras({ dungeonHighlight: prisma.dungeonHighlight }, guildId, start, end, end).then((extras) => extras.records ?? []),
+  hidden: () => recapHidden.get()
+});
 const guildPages = createGuildPageServer(async (slug) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
+  if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))

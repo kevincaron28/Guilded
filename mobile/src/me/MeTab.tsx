@@ -16,6 +16,7 @@ import type { MeCharacter } from "./meData";
 import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
 import { mw, wishlistLabel } from "./meView";
+import { pushCount } from "../alerts/alertsView";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
@@ -86,7 +87,7 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
       <View style={meStyles.shortcuts}>
         {guild.hasGuild ? shortcut(t(lang, "raidRecord"), () => setInfo("raidRecord")) : null}
         {guild.hasGuild ? shortcut(t(lang, "awayDates"), () => setInfo("awayDates")) : null}
-        {shortcut(t(lang, "notifications"), () => openInfo("notifications"))}
+        {shortcut((() => { const n = pushCount(guild.pushKinds, guild.remoteOn && !preview, lang); return n ? `${t(lang, "notifications")}\n${n}` : t(lang, "notifications"); })(), () => openInfo("notifications"))}
         {shortcut(t(lang, "settings"), () => setInfo("settings"))}
       </View>
       {session && !preview ? <>

@@ -207,6 +207,15 @@ export async function saveReminders(on: boolean): Promise<void> {
   try { await writeKey(REMINDERS, on ? "1" : "0"); } catch { /* the switch still applies for this visit */ }
 }
 
+// Page review 29 (22 Dec 2026): which phone reminders to keep (minutes before the raid), on this phone only.
+const REMINDER_LEADS = "guilded.mobile.reminderleads";
+export async function readReminderLeads(): Promise<string | null> {
+  try { return await readKey(REMINDER_LEADS); } catch { return null; }
+}
+export async function saveReminderLeads(raw: string): Promise<void> {
+  try { await writeKey(REMINDER_LEADS, raw); } catch { /* kept for this visit */ }
+}
+
 /** True once the reminder offer after "I'm in" was answered: it is made once. */
 export async function readReminderOffered(): Promise<boolean> {
   try { return (await readKey(REMINDER_OFFER)) === "1"; } catch { return true; } // a broken store must not ask forever

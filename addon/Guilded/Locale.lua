@@ -10,6 +10,7 @@ ns = ns or {}
 local FR = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Groupes de la guilde",
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Les groupes ouverts de la guilde, du chercheur de groupe Discord et du t\195\169l\195\169phone : rejoindre, quitter, inviter.",
   ["Invite group"] = "Inviter le groupe",
   ["Invited %d player(s) to %s."] = "%d joueur(s) invit\195\169(s) pour %s.",
   ["Joining %s as %s."] = "Tu rejoins %s comme %s.",
@@ -1533,6 +1534,7 @@ local FR = {
 local DE = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Gildengruppen",
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Die offenen Gruppen der Gilde aus der Discord-Gruppensuche und vom Handy: beitreten, verlassen, einladen.",
   ["Invite group"] = "Gruppe einladen",
   ["Invited %d player(s) to %s."] = "%d Spieler zu %s eingeladen.",
   ["Joining %s as %s."] = "Du trittst %s als %s bei.",
@@ -4528,6 +4530,7 @@ local DE = {
 local ES = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Guild groups"] = "Grupos de la hermandad",
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Los grupos abiertos de la hermandad del buscador de grupos de Discord y del m\195\179vil: unirse, salir, invitar.",
   ["Invite group"] = "Invitar al grupo",
   ["Invited %d player(s) to %s."] = "%d jugador(es) invitado(s) a %s.",
   ["Joining %s as %s."] = "Te unes a %s como %s.",

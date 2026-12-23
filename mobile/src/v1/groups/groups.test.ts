@@ -13,7 +13,7 @@ describe("group finder answers", () => {
       pugBoard: true, characters: [{ name: "Mira", className: "Mage", level: 60, role: "DPS" }, { level: 2 }]
     });
     expect(parsed.groups.map(g => g.id)).toEqual(["a"]);
-    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false, rating: null, grade: null, leader: false }]);
+    expect(parsed.groups[0]!.members).toEqual([{ name: "Borin", role: "TANK", waitlisted: false, rating: null, grade: null, leader: false, level: null, itemLevel: null }]);
     expect(parsed.groups[0]).toMatchObject({ fits: null, openRoles: null, guild: null, dungeon: null, voiceOptional: false });
     expect(parsed.groups[0]!.joined).toEqual({ role: "TANK", waitlisted: true });
     expect(parsed.pugs[0]!.open).toEqual({ TANK: 1, HEALER: 0, DPS: 0 });

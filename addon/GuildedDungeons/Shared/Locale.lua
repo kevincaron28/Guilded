@@ -10,6 +10,7 @@ ns = ns or {}
 
 local FR = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Les groupes ouverts de la guilde, du chercheur de groupe Discord et du t\195\169l\195\169phone : rejoindre, quitter, inviter.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Clique pour le m\195\169tier suivant ; apr\195\168s le dernier, tous les m\195\169tiers.",
   ["Weapons"] = "Armes",
@@ -407,6 +408,7 @@ local FR = {
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Die offenen Gruppen der Gilde aus der Discord-Gruppensuche und vom Handy: beitreten, verlassen, einladen.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Klicke f\195\188r den n\195\164chsten Beruf; nach dem letzten wieder alle Berufe.",
   ["Weapons"] = "Waffen",
@@ -1186,6 +1188,7 @@ local DE = {
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
+  ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Los grupos abiertos de la hermandad del buscador de grupos de Discord y del m\195\179vil: unirse, salir, invitar.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Click for the next profession; after the last one, all professions again."] = "Haz clic para la siguiente profesi\195\179n; tras la \195\186ltima, todas otra vez.",
   ["Weapons"] = "Armas",

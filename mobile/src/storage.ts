@@ -207,6 +207,15 @@ export async function saveReminders(on: boolean): Promise<void> {
   try { await writeKey(REMINDERS, on ? "1" : "0"); } catch { /* the switch still applies for this visit */ }
 }
 
+// Page review 29 (22 Dec 2026): which phone reminders to keep (minutes before the raid), on this phone only.
+const REMINDER_LEADS = "guilded.mobile.reminderleads";
+export async function readReminderLeads(): Promise<string | null> {
+  try { return await readKey(REMINDER_LEADS); } catch { return null; }
+}
+export async function saveReminderLeads(raw: string): Promise<void> {
+  try { await writeKey(REMINDER_LEADS, raw); } catch { /* kept for this visit */ }
+}
+
 /** True once the reminder offer after "I'm in" was answered: it is made once. */
 export async function readReminderOffered(): Promise<boolean> {
   try { return (await readKey(REMINDER_OFFER)) === "1"; } catch { return true; } // a broken store must not ask forever
@@ -243,6 +252,14 @@ export const noAdsMemory = {
 
 // Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
 const FAVOURITES = "guilded.mobile.favourites";
+// Page review 22: the last five player searches, on this phone only.
+const PLAYER_SEARCHES = "guilded.mobile.playersearches";
+export async function readPlayerSearches(): Promise<string> {
+  try { return (await readKey(PLAYER_SEARCHES)) ?? ""; } catch { return ""; }
+}
+export async function savePlayerSearches(raw: string): Promise<void> {
+  try { await writeKey(PLAYER_SEARCHES, raw); } catch { /* kept for this visit */ }
+}
 const WEEK_TICKS = "guilded.mobile.weekticks";
 
 export async function readFavourites(): Promise<string> {
@@ -258,6 +275,38 @@ export async function saveWeekTicks(raw: string): Promise<void> {
   try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
 }
 
+// Guild > Tools (page review 7, 22 Dec 2026): the tools opened last, the tool in the top bar, and when News was last opened per server.
+// On this phone only, never sent anywhere.
+const RECENT_TOOLS = "guilded.mobile.recenttools";
+const BAR_TOOL = "guilded.mobile.bartool";
+const TOOLS_SEEN = "guilded.mobile.toolsseen";
+// Page review 16: the part last open on each signed-in server.
+const SERVER_PARTS = "guilded.mobile.serverparts";
+export async function readServerParts(): Promise<string> {
+  try { return (await readKey(SERVER_PARTS)) ?? ""; } catch { return ""; }
+}
+export async function saveServerParts(raw: string): Promise<void> {
+  try { await writeKey(SERVER_PARTS, raw); } catch { /* kept for this visit */ }
+}
+export async function readRecentTools(): Promise<string> {
+  try { return (await readKey(RECENT_TOOLS)) ?? ""; } catch { return ""; }
+}
+export async function saveRecentTools(raw: string): Promise<void> {
+  try { await writeKey(RECENT_TOOLS, raw); } catch { /* kept for this visit */ }
+}
+export async function readBarTool(): Promise<string> {
+  try { return (await readKey(BAR_TOOL)) ?? ""; } catch { return ""; }
+}
+export async function saveBarTool(raw: string): Promise<void> {
+  try { await writeKey(BAR_TOOL, raw); } catch { /* kept for this visit */ }
+}
+export async function readToolsSeen(): Promise<string> {
+  try { return (await readKey(TOOLS_SEEN)) ?? ""; } catch { return ""; }
+}
+export async function saveToolsSeen(raw: string): Promise<void> {
+  try { await writeKey(TOOLS_SEEN, raw); } catch { /* kept for this visit */ }
+}
+
 // Page review 5 (22 Dec 2026): my last crafting searches, newest first, on this phone only.
 const CRAFT_RECENT = "guilded.mobile.craftrecent";
 export async function readCraftRecent(): Promise<string> {
@@ -265,6 +314,40 @@ export async function readCraftRecent(): Promise<string> {
 }
 export async function saveCraftRecent(raw: string): Promise<void> {
   try { await writeKey(CRAFT_RECENT, raw); } catch { /* kept for this visit */ }
+}
+
+// Page review 25 (22 Dec 2026): the News tab's last visit, read and saved headlines, on this phone only.
+const NEWS_STATE = "guilded.mobile.newsstate";
+export async function readNewsState(): Promise<string> {
+  try { return (await readKey(NEWS_STATE)) ?? ""; } catch { return ""; }
+}
+export async function saveNewsState(raw: string): Promise<void> {
+  try { await writeKey(NEWS_STATE, raw); } catch { /* kept for this visit */ }
+}
+
+// Groups (page review 8, 22 Dec 2026): my last three group posts (Post again) and, per server, what Notify me watches. On this phone only.
+// Page review 12 (22 Dec 2026): an officer's unfinished announcement, per server, on this phone only.
+const NEWS_DRAFTS = "guilded.mobile.newsdrafts";
+export async function readNewsDrafts(): Promise<string> {
+  try { return (await readKey(NEWS_DRAFTS)) ?? ""; } catch { return ""; }
+}
+export async function saveNewsDrafts(raw: string): Promise<void> {
+  try { await writeKey(NEWS_DRAFTS, raw); } catch { /* kept for this visit */ }
+}
+
+const GROUP_DRAFTS = "guilded.mobile.groupdrafts";
+const GROUP_FILTERS = "guilded.mobile.groupfilters";
+export async function readGroupDrafts(): Promise<string> {
+  try { return (await readKey(GROUP_DRAFTS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupDrafts(raw: string): Promise<void> {
+  try { await writeKey(GROUP_DRAFTS, raw); } catch { /* kept for this visit */ }
+}
+export async function readGroupFilters(): Promise<string> {
+  try { return (await readKey(GROUP_FILTERS)) ?? ""; } catch { return ""; }
+}
+export async function saveGroupFilters(raw: string): Promise<void> {
+  try { await writeKey(GROUP_FILTERS, raw); } catch { /* kept for this visit */ }
 }
 
 // The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.

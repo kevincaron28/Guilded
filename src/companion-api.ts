@@ -332,7 +332,8 @@ async function signInGuildCredential(client: Client | undefined, account: { disc
 
 export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
-  const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
+  // The profile summary (website pick WP5) reads the leaderboards' season ranking; `leaderboards` is set below, before any request.
+  const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb, (characters) => leaderboards.standings(characters));
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
   const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: createLandingSnapshots({ dir: defaultLandingSnapshotDir() }) });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh

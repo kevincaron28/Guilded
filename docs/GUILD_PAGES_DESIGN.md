@@ -34,6 +34,13 @@ glance. Quebec Gold is the first one: its page replaces the hand-copied
 Never shown: Discord user IDs or names, applications, audit logs, notes, private
 channels, individual loot history.
 
+**The guild's week** (23 December 2026, roadmap WP6; `src/services/guild-page-recap.ts`): every published page also shows the
+last finished raid week, reset to reset, from the same data as the Discord weekly recap card (`weeklyReport`): up to four big
+figures (raid bosses, dungeon clears, new level 60s, duels, new members, against the week before), raid progress per raid,
+fastest clears and the week's dungeon records. Character names appear only when the guild publishes its runs (the dungeon and
+level boards' switch), never a hidden member's; Discord names (players of the week, raid cores) are left out. A quiet week shows
+nothing. The bot keeps each guild's week for an hour and drops it with every leaderboard cache (a "hide my profile" toggle).
+
 ## Technical shape
 
 - **Data:** one new table, `GuildPage` (guild, slug, status draft/published,

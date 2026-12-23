@@ -108,8 +108,9 @@ export function linkedText(text: string): string {
     let safe = false;
     try { safe = ["http:", "https:"].includes(new URL(url).protocol); } catch { safe = false; }
     if (!safe) continue;
-    out += h(text.slice(last, match.index)) + `<a href="${h(url)}" rel="nofollow noopener noreferrer ugc">${h(url)}</a>`;
-    last = match.index + url.length;
+    const at = match.index ?? 0;
+    out += h(text.slice(last, at)) + `<a href="${h(url)}" rel="nofollow noopener noreferrer ugc">${h(url)}</a>`;
+    last = at + url.length;
   }
   return (out + h(text.slice(last))).replace(/\r?\n/g, "<br>");
 }
@@ -245,7 +246,7 @@ export function voteRefusal(message: string, t: T): string {
 const STYLE = `<style>.mg-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.mg-tabs a{padding:6px 12px;border:1px solid var(--gold,#d4af37);border-radius:16px;text-decoration:none}`
   + `.mg-tabs a[aria-current]{background:var(--gold,#d4af37);color:#16130b;font-weight:700}.mg-post h2,.mg-poll h2{margin:0 0 6px}.mg-pin{color:var(--gold,#d4af37);font-weight:700}`
   + `.mg-bar{height:6px;background:rgba(127,127,127,.25);border-radius:3px;margin:2px 0 8px}.mg-bar span{display:block;height:6px;background:var(--gold,#d4af37);border-radius:3px}`
-  + `.mg-options{list-style:none;padding:0;margin:8px 0}.mg-options label{font-weight:400}.mg-soon{color:var(--gold,#d4af37);font-weight:700}.mg-feed{list-style:none;padding:0}.mg-feed li{padding:4px 0;border-bottom:1px solid rgba(127,127,127,.2)}`
+  + `.mg-options{list-style:none;padding:0;margin:8px 0}.mg-options .mg-choice{margin:6px 0 2px;color:inherit;font-size:inherit}.mg-soon{color:var(--gold,#d4af37);font-weight:700}.mg-feed{list-style:none;padding:0}.mg-feed li{padding:4px 0;border-bottom:1px solid rgba(127,127,127,.2)}`
   + `.mg-feed details ul{margin:4px 0 0;padding-left:20px}.mg-feed summary{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.3rem .5rem;border-bottom:1px solid rgba(127,127,127,.25);vertical-align:top}</style>`;
 
 function titleOf(path: PagePath, t: T): string {
@@ -290,8 +291,9 @@ function pollCard(poll: PhonePoll, ctx: WebContext, guildId: string, now: Date):
     const mine = poll.mine.includes(index);
     const crown = winners.length === 1 && winners[0] === index ? "👑 " : "";
     const label = `${crown}${h(option)} <span class="muted">${count} (${share}%)${mine ? ` · ${t("your pick", "votre choix")}` : ""}</span>`;
-    const input = poll.closed ? "" : `<input type="${multi ? "checkbox" : "radio"}" id="poll-${h(poll.id)}-${index}" name="choice" value="${index}"${mine ? " checked" : ""}> `;
-    return `<li>${poll.closed ? label : `${input}<label for="poll-${h(poll.id)}-${index}">${label}</label>`}<div class="mg-bar" aria-hidden="true"><span style="width:${share}%"></span></div></li>`;
+    const choice = poll.closed ? `<p class="mg-choice">${label}</p>`
+      : `<label class="check-label mg-choice"><input type="${multi ? "checkbox" : "radio"}" name="choice" value="${index}"${mine ? " checked" : ""}><span>${label}</span></label>`;
+    return `<li>${choice}<div class="mg-bar" aria-hidden="true"><span style="width:${share}%"></span></div></li>`;
   }).join("");
   const body = `<ul class="mg-options">${rows}</ul>`;
   const form = poll.closed ? body

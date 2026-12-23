@@ -1,6 +1,7 @@
 import { createLinkedSignIns, linkedSignInConfig, prismaLinkedSignInStore } from "./services/linked-signins.js";
 import { clearPendingRunPosts, notePendingRunPosts } from "./services/pending-run-posts.js";
 import { createPugWeb } from "./services/pug-web.js";
+import { createWebGroupFinder, prismaWebGroupFinder, withGroupFinderLink } from "./services/web-group-finder.js";
 import { issueDuelChallenge } from "./services/duel-integrity.js";
 import { charactersMeSection, meCharacterList } from "./services/me-characters.js";
 import { createMeCharacterActions } from "./services/me-character-actions.js";
@@ -370,12 +371,14 @@ export function createSiteApp(client?: Client) {
   const memberAccess = guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member");
   const memberData = createMemberData(memberDataStore(prisma, memberAccess));
   // Members-only gank log and enemy list (ROADMAP E1/E2 website part, 16 Dec 2026).
+  // The group finder on My Guilded (WP10, 23 Dec 2026): the phone's list and join logic, the Discord post refresh.
+  const groupFinderWeb = createWebGroupFinder(prismaWebGroupFinder(prisma, client, id => hostedPilot.allows(id)));
   const gankLogWeb = createGankLogWeb(memberAccess, (guildId, now) => loadGankLogView(prisma, guildId, now));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, gankLogWeb.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, gankLogWeb.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, groupFinderWeb.route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
     createSheetCreateWeb(prisma, googleOAuthConfig(process.env), () => { try { return sheetsClientFromEnv(); } catch { return null; } }).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
-    meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
+    meSection({ id: "characters", group: "overview", render: withGroupFinderLink(charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)), groupFinderWeb.meLink) }),
     gankLogWeb.meSection,
     meSection({ id: "connections", group: "account", render: async ctx => `${linkedSignIns?.enabled ? await linkedSignIns.meSection(ctx) : ""}${await devices.meSection(ctx)}` }),
     // The "hide my profile" switch lives with the member's data (one basic /me/ page keeps its three sections).

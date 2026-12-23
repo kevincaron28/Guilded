@@ -1,9 +1,9 @@
 import type { MobileRoute, MobileRouteContext } from "./types.js";
 import { createDungeonGroupService } from "../services/dungeon-group.js";
-import { serializeDungeonGroup } from "../services/dungeon-group-queue.js";
 import { withGuildScope } from "../services/guild-scope.js";
 import { createGroupFor, groupsFor, joinGroupFor, leaveGroupFor, memberGuildId, setRulesetFor, type CreateDone, type GroupOutcome, type GroupsAnswer, type JoinDone } from "../services/mobile-groups.js";
 import { waitForGroupsChange } from "../services/finder-events.js";
+import { refreshGroupAfterChange } from "../services/finder-refresh.js";
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client.js";
 import type { GroupFilter } from "../services/finder-events.js";
@@ -28,27 +28,8 @@ function answer<T>(context: MobileRouteContext, outcome: GroupOutcome<T>): outco
   return false;
 }
 
-/** Refresh the Discord post, the voice access, the waitlist DMs and the auto start, as the Discord buttons do. */
-function refreshAfterChange(context: MobileRouteContext, done: JoinDone): void {
-  const { client, prisma } = context;
-  if (!client || done.kind === "pug") return;
-  void (async () => {
-    try {
-      const guild = await client.guilds.fetch(done.guildDiscordId).catch(() => null);
-      if (!guild) return;
-      const commands = await import("../commands/dungeon-group.js");
-      await withGuildScope(prisma, done.guildId, () => serializeDungeonGroup(done.groupId, async () => {
-        await commands.syncDungeonVoiceAccess(guild, done.groupId).catch(() => undefined);
-        await commands.syncGroupPost(guild, done.groupId);
-        const service = groupsService(context);
-        if (done.groupStatus === "OPEN" && !done.waitlisted && await service.isFull(done.groupId)) await commands.startGroup(guild, done.groupId);
-        for (const person of done.promoted) {
-          await client.users.send(person.discordUserId, `A ${person.role} slot opened in **${person.title}**: you're in.`).catch(() => undefined);
-        }
-      }));
-    } catch (error) { console.warn("Phone app: group post refresh failed:", error instanceof Error ? error.message : String(error)); }
-  })();
-}
+/** Refresh the Discord post, the voice access, the waitlist DMs and the auto start, as the Discord buttons do (shared with the website). */
+const refreshAfterChange = (context: MobileRouteContext, done: JoinDone) => refreshGroupAfterChange(context, done, "Phone app");
 
 function postNewGroup(context: MobileRouteContext, done: CreateDone): void {
   const { client, prisma } = context;

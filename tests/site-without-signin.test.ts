@@ -12,7 +12,7 @@ const get = (path: string, query = "") => app().respond({ method: "GET", path, q
 
 describe("retired account tools", () => {
   it.each(["/me/calendar", "/me/reserves", "/me/wishlist", "/me/battlenet", "/me/badges", "/me/artisans", "/me/roster", "/me/roster/review",
-    "/me/history", "/me/teams", "/me/groups", "/me/crafters", "/me/handover", "/me/raid-plans", "/me/statistics", "/me/guild-bank", "/me/pair", "/me/achievements.png"])(
+    "/me/history", "/me/teams", "/me/crafters", "/me/handover", "/me/raid-plans", "/me/statistics", "/me/guild-bank", "/me/pair", "/me/achievements.png"])(
     "%s answers with one short page, not an error", async (path) => {
       const response = (await get(path))!;
       expect(response.status).toBe(200);

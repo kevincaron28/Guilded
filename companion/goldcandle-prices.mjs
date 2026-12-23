@@ -295,7 +295,7 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
   const choice = chooseHouses({ choice: fromDb.choice, realms: [...fromDb.realms, ...await realmsOnDisk(folders)], factions: fromDb.factions });
 
   // Prices shared between guildmates (goldcandle-guild-prices.mjs): never holds up or fails the app's prices.
-  let guild = { status: "skipped" };
+  let guild;
   try {
     guild = await syncGuildPrices(config, signal, memory.guild ??= {}, { choice, own: memory.dbOwn ?? [], readRealm: realmHouse, share: !memory.dbGuildOff, now, request: guildRequest });
     const guildPath = join(folder, GUILD_FILE);

@@ -13,6 +13,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 **23 December 2026:** 10.3.0 is prepared ([release notes](docs/V10_3_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_3_0_RELEASE_ACCEPTANCE.md)): the linked group finder (#1872, #1876; owner, 23 December 2026: "Add it"), Discord sync for every WoW version and the bot changes merged since 10.2.0.
 
+**23 December 2026 (evening):** five addon ideas are on the roadmap for 24 December, in Kevin's order (AN1 to AN5), with what a 10.4.0 release from main would hold today: see "Addon next steps" below.
+
 **23 December 2026 (later):** every open Guilded roadmap idea is built and merged: posting a group from the addon (#1896), website ideas WP5 to WP13 (#1891, #1892, #1893, #1897, #1904, #1906), GoldCandle guild prices and streamer mode (GP8, SM7, #1907). Owed: a bot redeploy for #1904, #1906 and #1907 (the one at 9:12 Toronto covered #1816 and #1891 to #1897), and the next addon and companion release for #1896 and #1907. To do: retake the CurseForge Role grades screenshot once dungeon runs record grades (the empty shot was removed from the gallery on 23 December at Kevin's choice).
 
 **23 December 2026:** the group finder is linked across Discord, the phone app and the addon (#1872 group cards with level, item level, score and runs and a character picker; #1876 the addon's Guild groups page, the companion's GuildedGroups export and click upload, the phone's level and item level). Bot side merged; owed: one bot redeploy from main; the 10.3.0 addon and companion upload (GitHub release, CurseForge, Store) on Kevin's yes; a phone build for the member details. Posting a new group from the addon: merged 23 Dec (#1896, dungeons only, through the companion upload); live with the next bot redeploy and the next addon and companion release.
@@ -60,6 +62,28 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md). Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md) (release plan, 23 December 2026).
+
+## Addon next steps — requested 23 December 2026 (Kevin: "add all 5 to roadmap mor tommorow")
+
+Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR text; merges, redeploys and releases wait for Kevin's yes. Free tools only; dungeons, bosses and raids keep their English names.
+
+| # | Item | Where | Effort | State |
+| --- | --- | --- | --- | --- |
+| AN1 | Raid night check in game: before a planned raid, the addon's Raid page lists signed-up raiders missing a flask or food (from the `/guilded consumes` scan), the flask and food that fit their role, today's lowest auction house price and up to three guild crafters. The bot already works this out for `/readiness` (`src/services/raid-shopping-list.ts`); it reaches the addon in the standings file the companion downloads. Read only: nothing is bought or sent. Helps get Pull Before Ready raid-ready | Addon, companion, bot | Medium | Not started |
+| AN2 | More group types from the addon: post PvP and other groups from the Guild groups page and `/guilded groups post`, not only dungeons (#1896 posts dungeons only; Discord and the phone already have PvP and other groups, #1872) | Addon, bot | Small | Not started |
+| AN3 | Boards and cards for the other WoW versions (stage S2c in [docs/plans/OTHER_WOW_VERSIONS.md](docs/plans/OTHER_WOW_VERSIONS.md)): the guild boards and cards that still read WoW Forever data only use the guild's own version, so Classic Era, TBC Anniversary, Mists Classic and Retail guilds see their own boards. Public sections stay WoW Forever only unless Kevin decides otherwise | Bot, website | Medium to large | Not started |
+| AN4 | Mists Classic in the companion: a Mists Classic install in `_classic_` gets addon installs and updates from the companion (today it is left unjudged because the live Forever client can also save there) | Companion | Small to medium | Not started |
+| AN5 | Retail Mythic+ score on the boards, from the keystone runs the addon already records (#1843: key level, affixes, official timer, in time or not). Today the bot scores WoW Forever runs only | Bot, website | Large | Not started |
+
+Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Discord sync for every version, merged 22 December); close it on Kevin's yes.
+
+**What a 10.4.0 release from main would hold (checked 23 December 2026 against main b3479ee; v10.3.0 is 73c1c03):**
+- Addon (Guilded): post a group from the Guild groups page, `/guilded groups post DUNGEON [role]` (#1896).
+- Companion: shares your fresh GoldCandle auction scans with your guild and fills in guildmates' prices (GP8, #1907); streamer mode hides the Discord name, WoW account names and folder path in the companion window (SM7, #1907). A new installer and Store build are needed.
+- Bot: a redeploy for #1904, #1906 and #1907 (the group post answers from #1896 need the bot too).
+- GoldCandle (its own CurseForge project): guild prices in its window, `***` for your own gold and profit under streamer mode, a lone listing far under the rest left out when posting, and "sells fast / slowly" in tooltips (#1907) go in its next version after 0.7.0.
+
+Still needs Kevin in game or Discord (unchanged): G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
 
 ## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")
 

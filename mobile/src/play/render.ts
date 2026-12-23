@@ -333,8 +333,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // ---- light: the floor goes dark outside the torches and the hero's own light (units are drawn after, so they stay readable) ----
   const flicker = lowEnd ? 1 : 0.94 + 0.06 * Math.sin(t * 13) * Math.sin(t * 7.3);
   // stage twists (campaign/twists.ts): a blood moon turns the night red; fog closes in around the hero in grey
-  const twist = run.mods?.twist, fog = twist === "fog", bloodMoon = twist === "blood_moon";
-  const theme = themeOf(run.arena), dark = fog ? Math.max(0.86, theme.dark) : bloodMoon ? Math.max(0.5, Math.min(0.75, theme.dark + 0.08)) : theme.dark;
+  // (1.3) the winter event's frost: a cold blue night
+  const twist = run.mods?.twist, fog = twist === "fog", bloodMoon = twist === "blood_moon", frost = twist === "frost";
+  const theme = themeOf(run.arena), dark = fog ? Math.max(0.86, theme.dark) : bloodMoon || frost ? Math.max(0.5, Math.min(0.75, theme.dark + 0.08)) : theme.dark;
   const lights: [number, number, number][] = [];
   lights.push([heroX, heroY, (fog ? 165 : 230) + (lantern ? 70 : 0)]);
   for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
@@ -344,7 +345,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const enraged = run.tick >= (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : 300 * STEPS_PER_SECOND);
   // one full-screen pass of a small shader (no offscreen layer): the night colour, opened up around each light
   const lit = pickLights(lights, onScreen);
-  const night = enraged ? [0.08, 0.01, 0.02] : fog ? [0.2, 0.22, 0.25] : bloodMoon ? [0.32, 0.02, 0.03] : theme.night;
+  const night = enraged ? [0.08, 0.01, 0.02] : fog ? [0.2, 0.22, 0.25] : bloodMoon ? [0.32, 0.02, 0.03] : frost ? [0.08, 0.16, 0.3] : theme.night;
   const darkness = (amount: number) => {
     k.fill.setColor(c4(1, 1, 1, 1)); // the paint's alpha would scale the shader's
     k.fill.setShader(darkShader(night, amount, lit));
@@ -554,7 +555,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // a painted attack pose while the swing is strongest, and the gear tier's painted variant, when the sheet has them
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
     const heroKey = lunge > 0.35 && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: fx.heroFlashUntil > now });
+    // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
+    const wash = HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
+    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: struck || !!wash,
+      ...(wash && !struck ? { tint: c4(wash[0], wash[1], wash[2], wash[3]) } : {}) });
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(k.rects), corpseFlash = batch(k.rects);

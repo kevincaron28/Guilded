@@ -9,12 +9,13 @@ import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { ICONS } from "../play/art";
 import { passiveDef, weaponDef } from "../play/engine";
 import {
-  HALL, HEAT_LEVEL, MAX_HEAT, MAX_RENOWN, PACTS, UNLOCKS, buyHall, hallPrice, hallRank, hallSpent, heatOf, pactRank, refundHall, renownLevel, setPact, titleOf,
+  HALL, HEAT_LEVEL, MAX_HEAT, MAX_RENOWN, PACTS, UNLOCKS, buyHall, hallPrice, hallRank, hallSpent, heatOf, pactRank, refundHall, renownLevel, setPact,
   type Account, type Unlock
 } from "./account";
 import { styles as cs } from "./CampaignPage";
 import { HEAT_ICON, UPGRADE_ICON } from "./uiArt";
 import { hw } from "./hallWords";
+import { shownTitle, titleName } from "../game/cosmetics";
 import { EmberCacheOffer } from "../ads/RewardOffers";
 import { BOUNTY_BONUS, bountyDay, bountyText, dayKey } from "./bounties";
 
@@ -22,11 +23,11 @@ type Tab = "hall" | "heat" | "unlocks";
 
 export function RenownBar({ lang, account, onOpen }: { lang: Lang; account: Account; onOpen: () => void }) {
   const r = renownLevel(account.renown);
-  const title = titleOf(r.level);
+  const title = shownTitle(account);
   return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.bar, pressed && cs.pressed]}>
     <View style={st.badge}><Text style={st.badgeText}>{r.level}</Text></View>
     <View style={{ flex: 1 }}>
-      <Text style={st.barTitle}>{hw(lang, "renown")}{title ? ` · ${hw(lang, `title_${title}`)}` : ""}</Text>
+      <Text style={st.barTitle}>{hw(lang, "renown")}{title ? ` · ${titleName(lang, title) ?? ""}` : ""}</Text>
       <View style={st.track}><View style={[st.fill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
     </View>
     <View style={st.embersBox}>

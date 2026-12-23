@@ -37,6 +37,9 @@ import { ALLY_PARTY, AllySession, allySeats } from "./allies";
 import { fallbackFight, fallbackPhase } from "./quickFallback";
 import type { QueueFight } from "./relay";
 import { cw, type CoopWord } from "./words";
+import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
+import { Nameplate } from "../game/Nameplate";
+import { afterRun } from "../game/seasonRun";
 
 /** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
  * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
@@ -97,7 +100,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const connect = (): CoopLink => link;
   const myName = () => { const n = name.trim() || link.me?.name || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown }, rules: COOP_RULES }) as HeroSave;
+  // 1.3: and the title and nameplate frame I show in the party list (looks only)
+  const shown = () => { const title = shownTitle(account), frame = shownFrame(account); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}) }; };
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, ...shown() }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
@@ -141,8 +146,10 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
     if (extraXp) { r.levels += gainXp(h, extraXp); r.xp += extraXp; }
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    // 1.3: season points (a raid boss pays more) and codex finds
+    const season = afterRun(account, run, found.stage.kind === "raid" ? "raid" : "coop", won);
     void writeCampaign(save); void writeAccount(account);
-    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain });
+    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain, season });
   };
   const backToParty = () => { setFinished(null); link.again(); runKey.current++; };
   // 1.2: a party of AI allies on this phone (coop/allies.ts), no relay and no friends needed
@@ -297,16 +304,20 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
     <Text style={cs.section}>{`${cw(lang, "party").toUpperCase()} ${room.members.length}/${MAX_PARTY}`}</Text>
     {members.map((m, i) => {
       const def = HEROES.find((h) => h.id === m.hero)!;
-      return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={[st.member, !m.online && { opacity: 0.5 }]}>
+      // 1.3: each member's nameplate frame and title, as their phone sent them (none from an older phone)
+      const looks = seatAccountOf((room.members[i]?.save as unknown as Record<string, unknown> | null)?.["account"]);
+      const title = titleName(lang, looks.title);
+      return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={!m.online && { opacity: 0.5 }}><Nameplate frame={frameDef(looks.frame)} radius={12} style={[st.member, frameDef(looks.frame) && { borderWidth: 0 }]}>
         <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}><Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} /></View>
         <View style={{ flex: 1 }}>
           <Text style={[st.memberName, { color: def.color }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
+          {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}
           <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
         </View>
         <Text style={[st.readyMark, { color: !m.online ? colors.muted : (i === room.host && !checking) || m.ready ? "#7fd67f" : "#d9a441" }]}>
           {!m.online ? cw(lang, "away") : i === room.host && !checking ? cw(lang, "leader") : m.ready ? cw(lang, "ready") : cw(lang, "notReady")}
         </Text>
-      </Animated.View>;
+      </Nameplate></Animated.View>;
     })}
     {room.members.length < MAX_PARTY && !checking ? <InviteFriends lang={lang} link={link} room={room} /> : null}
     {checking ? null : <>
@@ -489,6 +500,7 @@ const st = StyleSheet.create({
   share: { marginTop: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
   member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
   memberName: { fontWeight: "800", fontSize: 15 },
+  memberTitle: { color: "#f3e6c4", fontSize: 11, fontWeight: "700" },
   readyMark: { fontWeight: "800", fontSize: 12 },
   heat: { color: "#ff9a6a", fontWeight: "800", marginTop: 6 },
   check: { color: colors.gold, fontSize: 22, fontWeight: "900" }

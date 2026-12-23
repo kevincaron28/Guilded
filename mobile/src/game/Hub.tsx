@@ -14,11 +14,13 @@ import { Money } from "../campaign/bits";
 import { stageById } from "../campaign/content";
 import { nextStage, xpToLevel } from "../campaign/progress";
 import type { CampaignSave } from "../campaign/progress";
-import { renownLevel, titleOf, UNLOCKS, type Account } from "../campaign/account";
+import { renownLevel, UNLOCKS, type Account } from "../campaign/account";
 import { unlockName } from "../campaign/HallPage";
 import { hw } from "../campaign/hallWords";
 import { UPGRADE_ICON } from "../campaign/uiArt";
 import { g } from "./words";
+import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
+import { Nameplate } from "./Nameplate";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const HERO_ART: Record<HeroId, number> = {
@@ -46,7 +48,9 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
   const next = h ? nextStage(h) : null;
   const zone = next ? stageById(next.id)?.zone : undefined;
   const r = renownLevel(account?.renown ?? 0);
-  const title = titleOf(r.level);
+  // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)
+  const title = titleName(lang, shownTitle(account));
+  const frame = shownFrame(account), look = shownLook(account);
   const upcoming = UNLOCKS.find((u) => u.level > r.level);
 
   // the hero breathes on its stand; the Play button glows
@@ -62,13 +66,15 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
   return <View>
     {/* top bar: account level, purses, settings */}
     <Animated.View entering={FadeIn.duration(300)} style={st.top}>
-      <Pressable onPress={onHall} accessibilityRole="button" style={st.account}>
-        <View style={st.levelGem}><Text style={st.levelGemText}>{r.level}</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={st.accountName} numberOfLines={1}>{title ? hw(lang, `title_${title}`) : hw(lang, "renownLevel", { n: r.level })}</Text>
-          <View style={st.renownTrack}><View style={[st.renownFill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
-        </View>
-      </Pressable>
+      <Nameplate frame={frame} style={{ flex: 1, borderRadius: 14 }}>
+        <Pressable onPress={onHall} accessibilityRole="button" style={[st.account, { flex: 0 }, frame && { borderWidth: 0 }]}>
+          <View style={st.levelGem}><Text style={st.levelGemText}>{r.level}</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={st.accountName} numberOfLines={1}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
+            <View style={st.renownTrack}><View style={[st.renownFill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
+          </View>
+        </Pressable>
+      </Nameplate>
       <View style={st.purse}><Money copper={save?.gold ?? 0} small /></View>
       <Pressable onPress={onHall} accessibilityRole="button" style={st.purse}>
         <Image source={UPGRADE_ICON.heat} style={st.emberIcon} />
@@ -96,6 +102,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
           <View style={st.stand}>
             <Animated.View style={[st.shadow, shadowStyle]} />
             <Animated.Image source={HERO_ART[heroId]} style={[st.hero, bobStyle]} resizeMode="contain" />
+            {look ? <Animated.Image source={HERO_ART[heroId]} style={[st.hero, st.heroWash, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength }]} resizeMode="contain" /> : null}
           </View>
         </ImageBackground>
       </Pressable>
@@ -180,6 +187,7 @@ const st = StyleSheet.create({
   stand: { width: 170, alignItems: "center", justifyContent: "flex-end", paddingBottom: 14 },
   shadow: { position: "absolute", bottom: 18, width: 96, height: 14, borderRadius: 48, backgroundColor: "rgba(0,0,0,0.8)" },
   hero: { width: 170, height: 170 },
+  heroWash: { position: "absolute", bottom: 14, left: 0 },
   play: { marginTop: 12, backgroundColor: "#d9a63a", borderRadius: 18, paddingVertical: 12, alignItems: "center", borderWidth: 3, borderBottomWidth: 6, borderBottomColor: "#7a5414",
     shadowColor: "#ffd36a", shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
   playText: { fontFamily: TITLE_FONT, color: "#1a1206", fontSize: 30, fontWeight: "900", letterSpacing: 3 },

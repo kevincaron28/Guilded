@@ -1,0 +1,143 @@
+// Trash Pull 1.3: the Frostfall event page, from the hub's event tile (game/winterEvent.ts). The campaign hero, the event's
+// twist, one Start; the run is the game screen with the event's frost fight (game/winterRun.ts) and a small result card.
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { Lang } from "../i18n";
+import { colors } from "../ui";
+import { useBack } from "../useBack";
+import { HEROES, type RunState } from "../play/engine";
+import { PORTRAITS } from "../play/art";
+import { TITLE_FONT } from "../play/font";
+import { HERO_LOOK } from "../play/looks";
+import { loadGame } from "../play/skiaReady";
+import type { GameScreen } from "../play/GameScreen";
+import { PageBanner } from "../campaign/PageBanner";
+import { ZONE_BANNER } from "../campaign/art";
+import { readCampaign } from "../campaign/save";
+import { heroSave, judge, type CampaignSave } from "../campaign/progress";
+import { gearTier } from "../campaign/gear";
+import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
+import { ensureCampaignContent, stageById } from "../campaign/content";
+import { ensureCampaignVisuals } from "../campaign/visuals";
+import { dayKey } from "../campaign/bounties";
+import { twistDef } from "../campaign/twists";
+import { FROSTFALL, eventLevel, eventPhase, finishEvent } from "./winterEvent";
+import { eventStage, winterRun } from "./winterRun";
+import { shownLook, titleName } from "./cosmetics";
+import { afterRun, seasonPreview } from "./seasonRun";
+import { shortDate, sw } from "./seasonWords";
+
+export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+  const [save, setSave] = useState<CampaignSave | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
+  const [run, setRun] = useState<{ key: number; run: RunState } | null>(null);
+  const [done, setDone] = useState<{ won: boolean; points: number; embers: number; renown: number; firstWin: boolean } | null>(null);
+  useBack(true, onExit);
+  useEffect(() => {
+    ensureCampaignContent(); ensureCampaignVisuals();
+    let live = true;
+    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } });
+    void loadGame().then((screen) => { if (live) setGame({ screen }); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  if (!save || !account) return <View style={st.center}><ActivityIndicator color={colors.gold} /></View>;
+  const def = FROSTFALL, today = dayKey(new Date()), preview = seasonPreview();
+  const phase = eventPhase(def, today, preview);
+  const hero = save.heroes[save.hero] ? save.hero : null;
+  const h = hero ? heroSave(save, hero) : null;
+  const heroDef = hero ? HEROES.find((d) => d.id === hero)! : null;
+  const record = account.events?.[def.id] ?? { runs: 0, wins: 0 };
+  const titleOwned = account.cosmetics?.titles.includes(def.title) ?? false;
+  const twist = twistDef("frost");
+  const tooLow = !!h && h.level < def.minLevel;
+  const canStart = phase === "live" && !!hero && !!h && !tooLow && !!Game;
+
+  const start = () => {
+    if (!hero || !h || !canStart) return;
+    HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
+    const look = shownLook(account);
+    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    setDone(null);
+    setRun({ key: Date.now(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+  };
+  const finish = (r: RunState, gaveUp: boolean) => {
+    void (async () => {
+      const found = stageById(def.stage);
+      const won = !gaveUp && !!found && judge(r, found.stage).won;
+      const a = await readAccount();
+      const level = h?.level ?? def.minLevel;
+      const gain = grantRun(a, r, eventStage(def, level), won, 0);
+      const season = afterRun(a, r, "event", won);
+      const ev = finishEvent(a, def, won, dayKey(new Date()), seasonPreview());
+      await writeAccount(a);
+      setAccount(a);
+      setDone({ won, points: season.points, embers: gain.embers + season.codex.embers, renown: gain.renown, firstWin: ev.firstWin });
+    })();
+  };
+
+  const dates = phase === "soon" ? sw(lang, "eventSoon", { date: shortDate(lang, def.start) }) : phase === "live" ? sw(lang, "eventLive", { date: shortDate(lang, def.end) }) : sw(lang, "eventOver");
+  return <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={st.page}>
+      <PageBanner source={ZONE_BANNER.frosthollow!}>
+        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
+        <Text style={st.title}>{def.name[lang]}</Text>
+      </PageBanner>
+      <Text style={st.phase}>{preview ? sw(lang, "seasonPreview") : dates}</Text>
+      <Text style={st.muted}>{def.about[lang]}</Text>
+      {twist ? <View style={[st.twist, { borderColor: twist.color }]}>
+        <Text style={[st.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
+        <Text style={st.muted}>{twist.text[lang]}</Text>
+      </View> : null}
+      <Text style={st.muted}>{sw(lang, "eventLevel", { n: def.minLevel })}</Text>
+      {hero && heroDef && h ? <View style={st.heroRow}>
+        <Image source={PORTRAITS[hero]} style={st.portrait} />
+        <View style={{ flex: 1 }}>
+          <Text style={[st.heroName, { color: heroDef.color }]}>{heroDef.name[lang]}</Text>
+          <Text style={st.muted}>{tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : sw(lang, "eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) })}</Text>
+        </View>
+      </View> : <Text style={st.muted}>{sw(lang, "eventNoHero")}</Text>}
+      <View style={st.box}>
+        <Text style={st.boxLine}>{sw(lang, "eventRecord", { runs: record.runs, wins: record.wins })}</Text>
+        <Text style={[st.boxLine, titleOwned && { color: "#7fd67f" }]}>{titleOwned ? sw(lang, "eventTitleGot", { name: titleName(lang, def.title) ?? "" }) : sw(lang, "eventTitleToWin", { name: titleName(lang, def.title) ?? "" })}</Text>
+      </View>
+      <Pressable onPress={start} disabled={!canStart} style={[st.cta, !canStart && { opacity: 0.45 }]} accessibilityRole="button">
+        <Text style={st.ctaText}>{sw(lang, "eventStart")}</Text>
+      </Pressable>
+    </ScrollView>
+    <Modal visible={!!run} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
+      {run && Game && !done ? <Game.screen key={run.key} lang={lang} init={{ mode: "campaign", seed: run.run.seed, day: null, hero: run.run.hero, run: run.run }} guild={null} submit={null} practiceBest={0}
+        onExit={() => setRun(null)} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={finish} heroLevel={h?.level} title={def.name[lang]} /> : null}
+      {run && done ? <View style={st.result}>
+        <Text style={[st.title, { color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? sw(lang, "eventWon") : sw(lang, "eventLost")}</Text>
+        {done.firstWin ? <Text style={st.firstWin}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text> : null}
+        <Text style={st.muted}>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Text>
+        {phase === "live" ? <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{sw(lang, "again")}</Text></Pressable> : null}
+        <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{sw(lang, "back")}</Text></Pressable>
+      </View> : null}
+    </Modal>
+  </View>;
+}
+
+const st = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  page: { padding: 16, gap: 10, paddingBottom: 48 },
+  back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, textAlign: "center" },
+  phase: { color: "#9fd8ff", fontWeight: "800" },
+  muted: { color: colors.muted },
+  twist: { padding: 12, borderRadius: 12, borderWidth: 1, backgroundColor: "rgba(10,20,36,0.6)" },
+  twistName: { fontWeight: "900", fontSize: 16, fontFamily: TITLE_FONT },
+  heroRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
+  portrait: { width: 56, height: 56 },
+  heroName: { fontWeight: "800", fontSize: 18 },
+  box: { padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line, gap: 4 },
+  boxLine: { color: "#f3e6c4", fontWeight: "700" },
+  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8, alignSelf: "stretch" },
+  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
+  ghost: { paddingVertical: 12, alignItems: "center" },
+  ghostText: { color: colors.gold, fontWeight: "700" },
+  result: { flex: 1, backgroundColor: "#0d0814", alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
+  firstWin: { color: "#ffd36a", fontWeight: "900", fontSize: 18 }
+});

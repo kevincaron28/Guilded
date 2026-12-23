@@ -36,7 +36,7 @@ export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, ac
   const vault = zone.stages.find((s) => s.kind === "dungeon")!;
   const stage = frostCryptStage(heroSave.level);
   const heat = account?.heat ?? {};
-  const base = { ...stageMods(hero, heroSave, stage, false, undefined, ZONES.indexOf(zone)), arsenal: true };
+  const base = { ...stageMods(hero, heroSave, stage, false, undefined, { zoneIndex: ZONES.indexOf(zone) }), arsenal: true };
   const run = createStageRun(seed, hero, {
     arena: FROST_CRYPT_ARENA, boss: FROST_CRYPT_BOSS, waves: heatWaves(stageWaves(zone, stage, seed, false), heat), layout: layoutFor(zone, vault),
     mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base

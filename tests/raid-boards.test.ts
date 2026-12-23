@@ -192,6 +192,18 @@ describe("one board per raid", () => {
     expect(fr).toContain("Dernières victoires");
     expect(fr).toContain("3 premières");
   });
+  it("finds a guild on the raids board, keeping its place (website pick WP3)", () => {
+    const board = buildRaidBoard(kills, guilds, known);
+    const t = (e: string) => e;
+    const all = raidBoardBody(board, { t, lang: "en" as const, now: NOW });
+    expect(all).toContain('name="q"');
+    expect(all).not.toContain("Clear search");
+    const found = raidBoardBody(board, { t, lang: "en" as const, now: NOW }, "alp");
+    expect(found).toContain("1 match for “alp”");
+    expect(found.slice(0, found.indexOf("World firsts"))).not.toContain(">Beta</a>");
+    expect(found).not.toContain("Newest kills");
+    expect(found).toMatch(/<tr><td>2<\/td><td><a href="[^"]*">Alpha<\/a>/u);
+  });
   it("fits Discord's field limits and shows the caller's guild with its bosses", () => {
     const boards = buildPerRaidBoards(kills, guilds, known);
     const fields = perRaidEmbedFields(boards, "en", { ownGuildId: "c", top: 1 });

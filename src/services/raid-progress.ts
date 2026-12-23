@@ -7,7 +7,7 @@ import { joinStrip } from "./join-cta.js";
 import { localizedHref } from "../../site/nav.mjs";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
-import { SECTION_ART_CSS, sectionArt } from "./leaderboard-hub.js";
+import { SECTION_ART_CSS, boardMatch, boardQueryField, boardQueryNote, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
@@ -706,17 +706,22 @@ function raidLaunchBody({ t, lang, now }: Pick<WebContext, "t" | "lang" | "now">
     + `<p class="actions"><a class="button" href="${localizedHref("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a></p>`;
 }
 
-export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lang" | "now">): string {
+export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lang" | "now">, q = ""): string {
   const { t, lang } = ctx;
+  // A guild search (website pick WP3, phone #1856): the Guilds and By raid tables keep only matching guilds, each at its own place.
+  const wanted = (guild: BoardGuild) => boardMatch(q, guild.name);
+  const guildRows = board.rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => wanted(row.guild));
   const date = (d: Date) => utcDateTime(d, lang);
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
     + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`
     + joinStrip(ctx);
   if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
-  body += newestKillsPart(board, ctx);
-  body += perRaidSummaries(board, ctx);
+  body += `<form class="filters" method="get" action="${escapeHtml(link("/leaderboards/raids/", lang).split("?")[0]!)}">${lang === "en" ? "" : `<input type="hidden" name="lang" value="${lang}">`}${boardQueryField(t, q, "raid-q", t("Guild", "Guilde"))}<div><button class="button" type="submit">${t("Search", "Chercher")}</button></div></form>`
+    + boardQueryNote(t, q, guildRows.length, link("/leaderboards/raids/", lang));
+  if (!q) body += newestKillsPart(board, ctx);
+  body += perRaidSummaries(board, ctx, wanted);
   body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("World firsts", "Premières mondiales")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
-    + board.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
+    + guildRows.slice(0, 100).map(({ row, rank }) => `<tr><td>${rank}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
     + `</tbody></table></div>`;
   body += `<h2>${t("World firsts", "Premières mondiales")}</h2>` + firstsByRaid(board.firsts.slice(0, 200)).map((group) => {
     const raidName = names(group.instanceId, 0, lang, { instance: group.instanceName, boss: "" }).instance;
@@ -779,10 +784,10 @@ function newestKillsPart(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | "
 }
 
 /** The main raid page's "By raid" part: the top guilds of each raid, with a link to the raid's own board. */
-function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | "lang">): string {
+function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | "lang">, wanted: (guild: BoardGuild) => boolean = () => true): string {
   if (!board.raids.length) return "";
   return `<h2>${t("By raid", "Par raid")}</h2>` + board.raids.map((raid) => `<h3>${escapeHtml(raidTitle(raid, lang))}</h3><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th></tr></thead><tbody>`
-    + raid.rows.slice(0, 10).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${bossProgress(row.bosses, raid.knownBosses, t)}</td><td>${clearCell(row, lang)}</td></tr>`).join("")
+    + raid.rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => wanted(row.guild)).slice(0, 10).map(({ row, rank }) => `<tr><td>${rank}</td><td>${guildCell(row.guild, lang)}</td><td>${bossProgress(row.bosses, raid.knownBosses, t)}</td><td>${clearCell(row, lang)}</td></tr>`).join("")
     + `</tbody></table></div><p><a href="${escapeHtml(link(raidBoardPath(raid.instanceId), lang))}">${t("Every guild, kill times, fight lengths and groups →", "Toutes les guildes, les heures, les durées des combats et les groupes →")}</a></p>`).join("");
 }
 
@@ -831,7 +836,7 @@ export function createRaidProgressWeb(db: PrismaClient): { route: WebRoute } {
       const text = JSON.stringify(raidBoardJson(board, ctx.now));
       return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : text };
     }
-    return kit.page(200, ctx.t("Raid progress", "Progression en raid"), raidBoardBody(board, ctx), {
+    return kit.page(200, ctx.t("Raid progress", "Progression en raid"), raidBoardBody(board, ctx, readBoardQuery(ctx.request.query)), {
       shareImage: "/images/social/og-raids.jpg",
       documentTitle: ctx.t("WoW Forever raid progress: world firsts from 9 December | Guilded", "Progression en raid de WoW Forever : premières mondiales dès le 9 décembre | Guilded"),
       description: ctx.t("WoW Forever raid progress: guilds ranked by bosses killed, and the world first on every boss.", "Progression en raid de WoW Forever : les guildes classées par boss tués, et la première mondiale sur chaque boss.") });

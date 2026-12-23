@@ -126,3 +126,25 @@ export const notFoundBody = (t: T, lang: Lang, title?: string, line?: string): s
   + `<div class="nf"><img src="/images/web/404-800.webp" srcset="/images/web/404-800.webp 800w, /images/web/404-1200.webp 1200w" sizes="(max-width:600px) 100vw, 560px" alt="" width="1200" height="675" loading="lazy">`
   + `<span class="nf-code">404</span><h1>${escapeHtml(title ?? t("This page wandered off", "Cette page s'est égarée"))}</h1><p>${escapeHtml(line ?? t("The address may be old or mistyped. Head back to the start and pick up from there.", "L'adresse est peut-être ancienne ou mal écrite. Reviens à l'accueil et reprends à partir de là."))}</p>`
   + `<p><a class="button" href="${link("/", lang)}">${t("Go home", "Retour à l'accueil")}</a></p></div>`;
+
+// Website pick WP3 (phone page reviews 18 to 22, #1850 #1855 #1856 #1857 #1858): one search for a name or a guild on every board.
+// Accents and case are ignored, a match keeps its place number, and a hidden profile never matches (it is never searched).
+
+/** The board search from `?q=`: trimmed, 40 characters at most. */
+export const readBoardQuery = (query: URLSearchParams): string => (query.get("q") ?? "").trim().slice(0, 40);
+const foldSearch = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** True when any of the texts (a name, a guild) contains the search; always true with no search. */
+export function boardMatch(q: string, ...texts: (string | null | undefined)[]): boolean {
+  if (!q) return true;
+  const needle = foldSearch(q);
+  return texts.some((text) => !!text && foldSearch(text).includes(needle));
+}
+/** The search box, as one field of a board's filter form. */
+export const boardQueryField = (t: T, q: string, id = "board-q", label = t("Name or guild", "Nom ou guilde")): string =>
+  `<div><label for="${id}">${escapeHtml(label)}</label><input id="${id}" name="q" type="search" maxlength="40" value="${escapeHtml(q)}" autocomplete="off"></div>`;
+/** "3 matches for “kev” · Clear search", shown only while a search is on. */
+export function boardQueryNote(t: T, q: string, count: number, clearHref: string): string {
+  if (!q) return "";
+  const shown = `“${escapeHtml(q)}”`;
+  return `<p class="muted board-q-note">${count ? t(`${count} match${count === 1 ? "" : "es"} for ${shown}`, `${count} résultat${count === 1 ? "" : "s"} pour ${shown}`) : t(`Nothing matches ${shown} on this board.`, `Rien ne correspond à ${shown} sur ce classement.`)} · <a href="${escapeHtml(clearHref)}">${t("Clear search", "Effacer la recherche")}</a></p>`;
+}

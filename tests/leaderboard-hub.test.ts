@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { climbers, dungeonMilestones, newcomers, rankMovement, recordsBroken } from "../src/services/leaderboard-highlights.js";
-import { emptyBox, hubTabs, movement, podium, trendBars } from "../src/services/leaderboard-hub.js";
+import { boardMatch, boardQueryField, boardQueryNote, emptyBox, hubTabs, movement, podium, readBoardQuery, trendBars } from "../src/services/leaderboard-hub.js";
 import { publicRules, type ScoreRun } from "../src/services/public-score.js";
 
 const t = (en: string, fr: string) => en + "|" + fr;
@@ -85,5 +85,24 @@ describe("dungeon milestones", () => {
     expect(fastest?.runId).toBe("m3");
     expect(first?.runId).toBe("m1");
     expect(dungeonMilestones([], rules)).toEqual({ fastest: null, first: null });
+  });
+});
+
+describe("board search (website pick WP3)", () => {
+  it("matches a name or a guild with accents and case ignored", () => {
+    expect(boardMatch("", "Anyone")).toBe(true);
+    expect(boardMatch("quebec", "Kev", "Québec Gold")).toBe(true);
+    expect(boardMatch("ANDRÉ", "André Sangfou")).toBe(true);
+    expect(boardMatch("andre", "André Sangfou")).toBe(true);
+    expect(boardMatch("zug", "Kev", null)).toBe(false);
+    expect(readBoardQuery(new URLSearchParams(`q=${"x".repeat(60)}`))).toHaveLength(40);
+    expect(readBoardQuery(new URLSearchParams("q=%20kev%20"))).toBe("kev");
+  });
+  it("escapes the search in the box and the note, and shows no note without a search", () => {
+    expect(boardQueryField(tEn as never, "<b>")).toContain('value="&lt;b&gt;"');
+    expect(boardQueryNote(tEn as never, "", 3, "/x")).toBe("");
+    expect(boardQueryNote(tEn as never, "<b>", 1, "/x")).toContain("1 match for “&lt;b&gt;”");
+    expect(boardQueryNote(tEn as never, "kev", 2, "/x")).toContain("2 matches");
+    expect(boardQueryNote(tEn as never, "kev", 0, "/x")).toContain("Nothing matches");
   });
 });

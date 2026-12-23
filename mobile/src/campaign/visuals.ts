@@ -18,7 +18,9 @@ export function ensureCampaignVisuals(): void {
     dunes: { dark: 0.12, decals: ["ripples", "bones", "stones", "ripples", "cactus"], night: [0.1, 0.06, 0.02] },
     frost: { dark: 0.28, decals: ["snow", "ice", "stones", "snow", "snow"], night: [0.02, 0.05, 0.1] },
     cinder: { dark: 0.52, decals: ["embers", "crack", "ash", "embers", "rubble"], night: [0.1, 0.02, 0.01] },
-    blight: { dark: 0.5, decals: ["blight", "bones", "skull", "crack", "blight"], night: [0.05, 0.07, 0.02] }
+    blight: { dark: 0.5, decals: ["blight", "bones", "skull", "crack", "blight"], night: [0.05, 0.07, 0.02] },
+    // Trash Pull 1.3's Frost Crypt: Frosthollow's ice underground, darker and colder, with its pillars and graves
+    frost_crypt: { dark: 0.6, decals: ["ice", "snow", "bones", "ice", "skull"], night: [0.01, 0.04, 0.1], props: "frost" }
   });
   const y = (arrive: [string, string], half: [string, string], enrage: [string, string], fall: [string, string]) => ({
     arrive: { en: arrive[0], fr: arrive[1] }, half: { en: half[0], fr: half[1] }, enrage: { en: enrage[0], fr: enrage[1] }, fall: { en: fall[0], fr: fall[1] }
@@ -32,6 +34,7 @@ export function ensureCampaignVisuals(): void {
     the_sand_king: y(["Who wakes the king beneath the dunes?", "Qui réveille le roi sous les dunes ?"], ["The sun answers to me!", "Le soleil m'obéit !"], ["Then be buried with my kingdom!", "Alors sois enterré avec mon royaume !"], ["Back... to the sand...", "Retour... au sable..."]),
     hrimgar: y(["HRIMGAR SMASH THE WARM ONE!", "HRIMGAR ÉCRASER LE TIÈDE !"], ["Cold make Hrimgar strong!", "Le froid rendre Hrimgar fort !"], ["MOUNTAIN FALL ON YOU!", "LA MONTAGNE TOMBER SUR TOI !"], ["Hrimgar... melt...", "Hrimgar... fondre..."]),
     ilsabet: y(["You came all this way to freeze?", "Tout ce chemin pour geler ?"], ["Hold still. Ice is patient.", "Ne bouge pas. La glace est patiente."], ["Winter forever!", "L'hiver pour toujours !"], ["The thaw... comes...", "Le dégel... arrive..."]),
+    hoarfrost_warden: y(["Warm blood in my crypt? Not for long.", "Du sang chaud dans ma crypte ? Pas pour longtemps."], ["Wisps! Drink their warmth!", "Feux follets ! Buvez leur chaleur !"], ["Let the whole glacier fall!", "Que tout le glacier s'effondre !"], ["The ice... lets go...", "La glace... me lâche..."]),
     forgemaster_kragg: y(["Another lump of iron for my anvil!", "Encore un morceau de fer pour mon enclume !"], ["Golems! To the forge!", "Golems ! À la forge !"], ["I'll hammer you flat!", "Je vais t'aplatir au marteau !"], ["The forge... goes cold...", "La forge... refroidit..."]),
     stitched_colossus: y(["MOTHER SAYS... PLAY...", "MÈRE DIT... JOUER..."], ["MORE PIECES! NEED MORE PIECES!", "PLUS DE MORCEAUX ! BESOIN DE MORCEAUX !"], ["SMASH SMALL ONE!", "ÉCRASER LE PETIT !"], ["Mother... it hurts...", "Mère... ça fait mal..."]),
     // The Searing Depths
@@ -49,6 +52,11 @@ export function ensureCampaignVisuals(): void {
     matron_vexis: y(["Five little flies in my web.", "Cinq petites mouches dans ma toile."], ["Run apart, little flies. Run!", "Séparez-vous, petites mouches. Courez !"], ["My children are SO hungry.", "Mes enfants ont TELLEMENT faim."], ["My... silk...", "Ma... soie..."]),
     sireth: y(["Sing with us. Sing forever.", "Chantez avec nous. Chantez pour toujours."], ["The tide rises with the chorus!", "La marée monte avec le chœur !"], ["Drown in the final verse!", "Noyez-vous au dernier couplet !"], ["The song... ends...", "Le chant... s'achève..."]),
     king_malcor: y(["Who dares stand in my hall? KNEEL.", "Qui ose se tenir dans ma salle ? À GENOUX."], ["My crown is hollow. So is your hope.", "Ma couronne est creuse. Ton espoir aussi."], ["Burn, all of you! BURN!", "Brûlez, tous ! BRÛLEZ !"], ["The crown... falls... at last...", "La couronne... tombe... enfin..."]),
+    // The Sunken Court
+    sir_coralmere: y(["Halt! The court is not receiving visitors.", "Halte ! La cour ne reçoit pas de visiteurs."], ["Guard! The gate holds, as it always has!", "Garde ! La porte tient, comme toujours !"], ["I have stood here a THOUSAND years!", "Je suis ici depuis MILLE ans !"], ["Did the palace... really sink...?", "Le palais a... vraiment coulé... ?"]),
+    the_twice_drowned: y(["Clean water or foul? Let's find out.", "Eau claire ou croupie ? On va voir."], ["The tide comes in. Again.", "La marée monte. Encore."], ["Drown with me! Twice!", "Noie-toi avec moi ! Deux fois !"], ["Third time... is the charm...", "Jamais deux... sans trois..."]),
+    gorrlo_tidecaller: y(["GORRLO STAMP. FISHIES COME.", "GORRLO TAPER. POISSONS VENIR."], ["More snappers! More!", "Plus de claqueurs ! Plus !"], ["The whole court shakes!", "Toute la cour tremble !"], ["Gorrlo... sink...", "Gorrlo... couler..."]),
+    queen_velassa: y(["You stand before the Tide-Crowned. Bow, or drown.", "Tu es devant la Couronnée des marées. Incline-toi, ou noie-toi."], ["My pearls will shield me. Break them, if you dare.", "Mes perles me protègent. Brise-les, si tu l'oses."], ["The whole sea answers to its queen!", "Toute la mer obéit à sa reine !"], ["The tide... goes out...", "La marée... se retire..."]),
     archlich_morvane: y(["Kneel. Everything kneels to me in the end.", "À genoux. Tout finit à genoux devant moi."], ["You cannot kill what is already dead.", "On ne tue pas ce qui est déjà mort."], ["Rise, all of you! RISE!", "Levez-vous, tous ! LEVEZ-VOUS !"], ["The march... ends... with me...", "La marche... finit... avec moi..."])
   });
 }

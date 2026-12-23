@@ -12,9 +12,9 @@
   },
   "guilded": {
     "github": {
-      "version": "10.2.0",
+      "version": "10.3.0",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.2.0"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.3.0"
     },
     "curseforge": {
       "version": "10.1.0",
@@ -29,16 +29,34 @@
       }
     },
     "companionDirect": {
-      "version": "10.2.0",
+      "version": "10.3.0",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 123090803,
-      "sha256": "8bee96edeac640254c701ee517da5937cb20afc9391c53623a88dfc90b827c17"
+      "size": 123092386,
+      "sha256": "f810556c48e1156766fa567d99f25fbc6a56701db5d905c379fe98bed5185726"
     },
     "addonZips": {
+      "Guilded-v10.3.0-forever.zip": "859141958be5aabd8e90f26c30cfb541e19ee5fcad39e21d0a0bb46d125614dc",
+      "GuildedDungeons-v10.3.0-forever.zip": "e7b587c1dfff10972b9b3be7fcee3e6f5a44bdcf48733ea864cedf8bc5d6ac29",
+      "GuildedDuels-v10.3.0-forever.zip": "bceb81493e5e7884f8c8564ef1ac72f76333b3418a19fe719f672b98cbc4abf3",
+      "Guilded-v10.3.0-classic-era.zip": "329db2a5bf02d784d8bec19f0800eae039a1e21d8e864df857806c3eac033d1a",
+      "GuildedDungeons-v10.3.0-classic-era.zip": "1ad8958897864cc55cd0dbdef5b716bd888bfb0d7bc38d7171299f120d7cb7e6",
+      "GuildedDuels-v10.3.0-classic-era.zip": "b31c831e1545edf64b50a66234337d98546b51c7b0ff7670649837ae3be502b3",
+      "Guilded-v10.3.0-classic-tbc.zip": "e78a5a412dfc2535400fa7d9ba66681d027f56627b86e279d52a178466e966c2",
+      "GuildedDungeons-v10.3.0-classic-tbc.zip": "2f917658b93613ecc127c639bbc939bbeafb003afc09450f1e59cd015555a793",
+      "GuildedDuels-v10.3.0-classic-tbc.zip": "ab03db3a8042aa5cfc56dd0d2d4445d075928b71369709259e804a5bda15c585",
+      "Guilded-v10.3.0-classic-mists.zip": "b24a4da002a1f21276833358b742eada0c401c8eab98a08a3c1bd962af452a01",
+      "GuildedDungeons-v10.3.0-classic-mists.zip": "105a0f726c108e8a5d2dfa13897b7d12d04fd9593d24291d34dfd634d8559c6c",
+      "GuildedDuels-v10.3.0-classic-mists.zip": "4d7c6715ed4f0c67673e88588c04cc85e8becc269b3e6dad94ead9984646b5ef",
+      "Guilded-v10.3.0-retail.zip": "dbf4cc2a0e91ae0450e58e0fa3aa4bf5e3bbed37b631f62d88fc92b8ea4668fc",
+      "GuildedDungeons-v10.3.0-retail.zip": "6bbda4d43690c0a81061a90e0654b189ca84b8630b5725b51acf816b4d313ae4",
+      "GuildedDuels-v10.3.0-retail.zip": "ea3871f76d73b1ee587424fcc25bbcd4698a259b64e535227c254304dd06a899",
       "Guilded-v10.2.0-forever.zip": "ac491a9613931da2c279de8c06757dabbf0ab29d958323bf12c315a80c715534",
       "GuildedDungeons-v10.2.0-forever.zip": "c1591748b765a9e917a3797d8b66fdb4a1c1eea698b269275ed029b807e85bcc",
-      "GuildedDuels-v10.2.0-forever.zip": "597f055298a8d6abab2c88c72c829daa4d01ddbf2a41161279cf930a42c4c0c5"
+      "GuildedDuels-v10.2.0-forever.zip": "597f055298a8d6abab2c88c72c829daa4d01ddbf2a41161279cf930a42c4c0c5",
+      "Guilded-v10.1.1-forever.zip": "84b1f962b9e576c46e98296d9118da21b4d023fddda0dd3ba9504c8078f30153",
+      "GuildedDungeons-v10.1.1-forever.zip": "19ea13ad9aa79ee57e936a54d78697c8cf8bf92456e44357e1ae0bc381458902",
+      "GuildedDuels-v10.1.1-forever.zip": "a4bd4a16e9ac1bb59b797d551edd6fc8ccdfd5241a6fd02099715dc99c583d7d"
     },
     "microsoftStore": {
       "version": "9.5.9",
@@ -49,7 +67,7 @@
     "signature": {
       "alg": "ed25519",
       "keyId": "78a54941ce4398df",
-      "value": "PTrbyuPd3d/EeANED62AxFDE9HUN1ww/A6pJLoRj/q+zRmtK5iGWTwApUYIo35ZpWuomYCQf4iiUDaIzxqUECw=="
+      "value": "jXIXgX4cDumbmIALHtB6czMtG2jJdMYvwDXbzB0+alT9A5uoWripgWjapWjYnAPFGlLhH3ePeMgWmniaTkeZAQ=="
     }
   }
 }

@@ -21,7 +21,10 @@ const PASSIVE_LABEL: Record<PassiveId, { en: string; fr: string; unit: "%" | "";
   iron_skin: { en: "armour", fr: "d'armure", unit: "" },
   lodestone: { en: "pickup range", fr: "de portée de ramassage", unit: "%" },
   grave_dust: { en: "area", fr: "de zone", unit: "%" },
-  lucky_coin: { en: "chance to hit twice", fr: "de chances de frapper deux fois", unit: "%" }
+  lucky_coin: { en: "chance to hit twice", fr: "de chances de frapper deux fois", unit: "%" },
+  // Trash Pull 1.3's arsenal relics
+  frost_sigil: { en: "damage to slowed monsters", fr: "de dégâts aux monstres ralentis", unit: "%" },
+  spirit_bell: { en: "duration", fr: "de durée", unit: "%" }
 };
 
 const seconds = (steps: number, lang: Lang) => {

@@ -122,8 +122,12 @@ const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7, FEA
 
 export type HeroId = "warrior" | "paladin" | "hunter" | "rogue" | "priest" | "shaman" | "mage" | "warlock" | "druid";
 export type Role = "tank" | "healer" | "damage";
-export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops";
-export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin";
+export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops"
+  // Trash Pull 1.3's arsenal (RunMods.arsenal, never the daily crypt)
+  | "rime_glaive" | "frost_nova" | "storm_totem" | "hunting_spirits";
+export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin"
+  // Trash Pull 1.3's arsenal relics
+  | "frost_sigil" | "spirit_bell";
 export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael" | (string & { readonly campaign?: true });
 
 /**
@@ -158,7 +162,10 @@ export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | 
   | "meteor" | "spread"
   // campaign and raid bosses (engine 3.1): ward crystals that shield the boss, a breath everywhere but one safe circle, a
   // marked circle a hero must stand in when it lands (or everyone is hurt)
-  | "shield" | "safe" | "soak";
+  | "shield" | "safe" | "soak"
+  // raid bosses only (Trash Pull 1.4, The Sunken Court): a ring of water closing in on the boss with one marked gap to slip
+  // out through, and a marked line of blasts from the boss to a hero that lands a moment later
+  | "undertow" | "rift";
 export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
   /** Campaign only: never the daily crypt's boss. */
   zone?: boolean;
@@ -201,6 +208,25 @@ export const PASSIVES: PassiveDef[] = [
   { id: "lucky_coin", name: t("Lucky Coin", "Pièce porte-bonheur"), text: t("+4% chance to hit twice", "+4 % de chances de frapper deux fois") }
 ];
 
+/**
+ * Trash Pull 1.3's arsenal (Season of Frost): four weapons and two relics offered only in runs whose mods turn on `arsenal`
+ * (campaign stages, dungeons, raids, co-op, Endless Horde, the Frost Crypt), never in the daily crypt, whose pool, order and
+ * draws stay exactly the lists above. They sit after the crypt's eight weapons in ALL_WEAPONS, so no crypt weapon's index moves.
+ */
+export const ARSENAL_WEAPONS: WeaponDef[] = [
+  { id: "rime_glaive", name: t("Rime Glaive", "Glaive de givre"), awakened: t("Frozen Eclipse", "Éclipse gelée"), pair: "spirit_bell", text: t("Flies out and comes back, cutting both ways", "Part et revient, tranchant à l'aller comme au retour") },
+  { id: "frost_nova", name: t("Frost Nova", "Nova de givre"), awakened: t("Absolute Zero", "Zéro absolu"), pair: "frost_sigil", text: t("A burst of frost that slows all close by", "Une explosion de givre qui ralentit tout autour") },
+  { id: "storm_totem", name: t("Storm Totem", "Totem d'orage"), awakened: t("Thunderhead Spire", "Flèche du tonnerre"), pair: "hourglass", text: t("Plant a totem that zaps nearby monsters", "Plante un totem qui foudroie les monstres proches") },
+  { id: "hunting_spirits", name: t("Hunting Spirits", "Esprits chasseurs"), awakened: t("The Wild Hunt", "La Chasse sauvage"), pair: "whetstone", text: t("Spirits that chase the nearest monster", "Des esprits qui pourchassent le monstre le plus proche") }
+];
+export const ARSENAL_PASSIVES: PassiveDef[] = [
+  { id: "frost_sigil", name: t("Rime Sigil", "Sceau de givre"), text: t("+12% damage to slowed monsters", "+12 % de dégâts aux monstres ralentis") },
+  { id: "spirit_bell", name: t("Spirit Bell", "Cloche des esprits"), text: t("+15% duration: missiles fly farther, totems and traps last longer", "+15 % de durée : les projectiles vont plus loin, totems et pièges durent plus") }
+];
+/** Every weapon by index (shots, damage dealt): the crypt's eight first, then the arsenal's. */
+export const ALL_WEAPONS: WeaponDef[] = [...WEAPONS, ...ARSENAL_WEAPONS];
+export const ALL_PASSIVES: PassiveDef[] = [...PASSIVES, ...ARSENAL_PASSIVES];
+
 export const MONSTERS: MonsterDef[] = [
   { id: "crypt_rat", name: t("Crypt Rat", "Rat de crypte"), tier: 1, hp: 10, speed: 70, dmg: 4, radius: 10, xp: 1 },
   { id: "cinder_imp", name: t("Cinder Imp", "Diablotin de cendre"), tier: 1, hp: 14, speed: 85, dmg: 5, radius: 10, xp: 1 },
@@ -235,11 +261,11 @@ export const ARENAS: { id: string; name: Text; zone?: boolean }[] = [
 const DAILY_ARENAS = ARENAS.filter((a) => !a.zone);
 const DAILY_BOSSES = BOSSES.filter((b) => !b.zone);
 
-const WEAPON_INDEX = new Map(WEAPONS.map((w, i) => [w.id, i]));
+const WEAPON_INDEX = new Map(ALL_WEAPONS.map((w, i) => [w.id, i]));
 const MONSTER_INDEX = new Map(MONSTERS.map((m, i) => [m.id, i]));
 export const heroDef = (id: string): HeroDef | undefined => HEROES.find((hero) => hero.id === id);
-export const weaponDef = (id: string): WeaponDef | undefined => WEAPONS.find((weapon) => weapon.id === id);
-export const passiveDef = (id: string): PassiveDef | undefined => PASSIVES.find((passive) => passive.id === id);
+export const weaponDef = (id: string): WeaponDef | undefined => ALL_WEAPONS.find((weapon) => weapon.id === id);
+export const passiveDef = (id: string): PassiveDef | undefined => ALL_PASSIVES.find((passive) => passive.id === id);
 
 /** One weapon's numbers at a level (1-5), or awakened. Distances in units, times in steps. */
 export interface WeaponStats { dmg: number; cd: number; count: number; area: number; pierce: number; speed: number; life: number }
@@ -262,6 +288,17 @@ export function weaponStats(id: WeaponId, level: number, awake: boolean): Weapon
       : { dmg: L([24, 30, 36, 44, 52], level), cd: L([75, 70, 65, 60, 55], level), count: L([1, 1, 1, 2, 2], level), area: 12, pierce: 999, speed: 180, life: 75 };
     case "caltrops": return awake ? { dmg: 16, cd: 40, count: 4, area: 40, pierce: 0, speed: 0, life: 150 }
       : { dmg: L([6, 8, 10, 12, 14], level), cd: L([60, 55, 50, 45, 40], level), count: 1, area: L([24, 26, 28, 30, 32], level), pierce: 0, speed: 0, life: 120 };
+    // the arsenal (Trash Pull 1.3): a glaive's life is three times its way out (it turns at a third); a nova's life is how long
+    // it slows; a totem's area is its zap's reach and its count the monsters each zap strikes; a spirit's pierce, the extra
+    // monsters it passes through
+    case "rime_glaive": return awake ? { dmg: 40, cd: 36, count: 4, area: 16, pierce: 999, speed: 360, life: 72 }
+      : { dmg: L([14, 18, 22, 27, 33], level), cd: L([50, 47, 44, 41, 38], level), count: L([1, 1, 2, 2, 3], level), area: 13, pierce: 999, speed: 330, life: 66 };
+    case "frost_nova": return awake ? { dmg: 40, cd: 84, count: 1, area: 140, pierce: 0, speed: 0, life: 75 }
+      : { dmg: L([14, 18, 22, 27, 33], level), cd: L([120, 112, 104, 96, 88], level), count: 1, area: L([95, 100, 105, 115, 125], level), pierce: 0, speed: 0, life: L([45, 50, 55, 60, 70], level) };
+    case "storm_totem": return awake ? { dmg: 36, cd: 100, count: 4, area: 210, pierce: 0, speed: 0, life: 270 }
+      : { dmg: L([14, 18, 22, 27, 33], level), cd: L([150, 140, 130, 120, 110], level), count: L([1, 1, 2, 2, 3], level), area: L([150, 160, 170, 180, 190], level), pierce: 0, speed: 0, life: L([180, 190, 200, 215, 230], level) };
+    case "hunting_spirits": return awake ? { dmg: 32, cd: 34, count: 5, area: 12, pierce: 3, speed: 200, life: 150 }
+      : { dmg: L([14, 17, 20, 24, 29], level), cd: L([45, 43, 41, 38, 35], level), count: L([1, 2, 2, 3, 3], level), area: 10, pierce: L([0, 0, 1, 1, 2], level), speed: 170, life: 120 };
   }
 }
 
@@ -328,15 +365,27 @@ export interface Monster {
   act: number; actAt: number; tx: number; ty: number;
   /** A ward crystal (a boss's "shield"): while one stands, the boss takes a fifth of the damage. */
   ward?: boolean;
+  /** The arsenal's Absolute Zero (never the daily crypt): frozen solid, it neither moves, shoots nor bites until this step. */
+  frozen?: number;
   /** Swarm trash (SpawnEvent.h): weak, a softer bite, and only every third one drops a shard. */
   trash?: boolean;
 }
-export interface Shot { w: number; x: number; y: number; vx: number; vy: number; r: number; dmg: number; pierce: number; life: number; age: number; hit: number[]; ground: boolean; ret: boolean }
+export interface Shot { w: number; x: number; y: number; vx: number; vy: number; r: number; dmg: number; pierce: number; life: number; age: number; hit: number[]; ground: boolean; ret: boolean;
+  /** The arsenal's shots only (never the daily crypt): moved by moveArsenalShot instead of flying straight. */
+  a?: ArsenalShot }
+/**
+ * An arsenal shot: a glaive (turns back toward its hero at age `turn`, slowing what it cuts for `chill` steps), a spirit (flies on
+ * heading `dir`, turning toward the nearest monster) or a storm totem (zaps `n` monsters within `reach` every `every` steps,
+ * the next in `zap`). `spd` is its speed in sub-units a step.
+ */
+export interface ArsenalShot { k: "glaive" | "spirit" | "totem"; spd: number; turn: number; dir: number; zap: number; every: number; n: number; reach: number; chill: number }
 export type HazardKind = "arrow" | "hex" | "fire" | "web" | "tide" | "water" | "slam" | "puddle" | "breath" | "soak";
 export interface Hazard { k: HazardKind; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; slow: number; delay: number }
 export interface Shard { x: number; y: number; v: number; pull: boolean }
 /** Short-lived drawing hints for the renderer; the rules never read them. */
-export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup" | "safe" | "soak"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
+export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup" | "safe" | "soak"
+  // the arsenal: a frost nova's ring (d 1: it freezes), a storm totem's zaps (pts: the totem, then each monster struck)
+  | "frost" | "zap"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
 /**
  * One spawn of the schedule. `p` is the shape: a line along an edge (gate), a ring around the hero, a row across the arena, or
  * a pack (a tight crowd pouring in from one edge). `h` (campaign and co-op only, never the daily crypt) makes the monsters
@@ -370,6 +419,8 @@ export interface RunMods {
   shrines?: ShrineKind[];
   /** Trash Pull's class feats offered in this run (FEATS ids, the hero's class's). */
   feats?: string[];
+  /** Trash Pull 1.3: the arsenal's weapons and relics join the level-up cards (never set for the daily crypt). */
+  arsenal?: boolean;
 }
 
 /** A shrine's deal: fury (+60% damage, take 40% more, 25 s), storm (spells 35% faster, 3 less armour, 25 s), greed (double
@@ -559,6 +610,7 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
   run.mods = { ...stage.mods };
   run.maxHp += stage.mods.hp;
   run.hp = run.maxHp;
+  if (stage.mods.arsenal) run.dealt = ALL_WEAPONS.map(() => 0);
   if (stage.mods.goal) placeGoal(run, stage.mods.goal);
   const kinds = stage.mods.shrines ?? [];
   if (kinds.length) {
@@ -829,7 +881,8 @@ export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level 
 // ---- stats from the hero and passives ----
 
 /** What one level of each relic adds (engine 3), for the cards: percent, or Health / armour points. */
-export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
+export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4,
+  frost_sigil: 12, spirit_bell: 15 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
 const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0) + (boonOn(run, "fury") ? 60 : 0)
@@ -853,14 +906,17 @@ const enrageAtOf = (run: RunState) => (run.rush ? frenzyAt(run) : run.mods ? run
 
 export const RARE_PCT = 20;
 const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
+/** The crypt's pool, then the arsenal's cards (RunMods.arsenal): the first sixteen keep their places. */
+const ARSENAL_POOL: { kind: "weapon" | "passive"; id: string }[] = [...POOL, ...ARSENAL_WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...ARSENAL_PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
-export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { feats?: RunState["feats"]; mods?: Pick<RunMods, "locked" | "feats"> | undefined }, level: number, reroll: number): Offer[] {
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { feats?: RunState["feats"]; mods?: Pick<RunMods, "locked" | "feats" | "arsenal"> | undefined }, level: number, reroll: number): Offer[] {
   const locked = run.mods?.locked;
   const rng = stream(run.seed, OFFER, level, reroll);
-  // class feats join the shuffle only in runs whose mods list them (the daily crypt's pool and order are unchanged)
+  // class feats and the arsenal join the shuffle only in runs whose mods ask for them (the daily crypt's pool and order are unchanged)
   const feats = run.mods?.feats;
-  const pool: { kind: "weapon" | "passive" | "feat"; id: string }[] = feats?.length ? [...POOL, ...feats.map((id) => ({ kind: "feat" as const, id }))] : POOL;
+  const base = run.mods?.arsenal ? ARSENAL_POOL : POOL;
+  const pool: { kind: "weapon" | "passive" | "feat"; id: string }[] = feats?.length ? [...base, ...feats.map((id) => ({ kind: "feat" as const, id }))] : base;
   const order = pool.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = below(rng, i + 1); const tmp = order[i]!; order[i] = order[j]!; order[j] = tmp; }
   const offers: Offer[] = [];
@@ -987,8 +1043,10 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   const crit = critPct(run);
   if (crit > 0) { const rng = { s: run.fx }; if (below(rng, 100) < crit) dmg *= 2; run.fx = rng.s; }
   if (m.boss && run.wards) dmg = imax(1, idiv(dmg, 5));
+  // the arsenal's Rime Sigil: slowed or frozen monsters take more (no relic, no change: the daily crypt never holds it)
+  if (run.tick < m.slowUntil || (m.frozen !== undefined && run.tick < m.frozen)) { const sig = passiveLevel(run, "frost_sigil"); if (sig) dmg += idiv(dmg * PASSIVE_STEP.frost_sigil * sig, 100); }
   m.hp -= dmg;
-  run.dealt[w] = run.dealt[w]! + dmg;
+  run.dealt[w] = (run.dealt[w] ?? 0) + dmg;
   if (run.feats && run.featState) {
     const cut = featVal(run, "execute");
     if (cut && m.hp > 0 && !m.elite && !m.boss && !m.ward && m.hp * 100 < m.maxHp * cut) m.hp = 0;
@@ -1059,13 +1117,17 @@ function hurtHero(run: RunState, dmg: number, by: string): void {
   if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
 }
 
-function addShot(run: RunState, w: number, x: number, y: number, dir: number, s: WeaponStats, dmg: number, extra: Partial<Shot> = {}): void {
-  if (run.shots.length >= MAX_SHOTS) return;
+function addShot(run: RunState, w: number, x: number, y: number, dir: number, s: WeaponStats, dmg: number, extra: Partial<Shot> = {}): Shot | null {
+  if (run.shots.length >= MAX_SHOTS) return null;
   const speed = idiv(s.speed * SUB, STEPS_PER_SECOND);
-  run.shots.push({
+  // the arsenal's Spirit Bell: every missile and ground spell lasts longer (no relic, no change)
+  const bell = passiveLevel(run, "spirit_bell");
+  const shot: Shot = {
     w, x, y, vx: (COS(dir) * speed) >> 10, vy: (SINE(dir) * speed) >> 10, r: idiv(s.area * SUB * areaPct(run), 100), dmg, pierce: s.pierce,
-    life: s.life, age: 0, hit: [], ground: false, ret: false, ...extra
-  });
+    life: bell ? idiv(s.life * (100 + PASSIVE_STEP.spirit_bell * bell), 100) : s.life, age: 0, hit: [], ground: false, ret: false, ...extra
+  };
+  run.shots.push(shot);
+  return shot;
 }
 
 /** Up to n nearest live monsters, nearest first. */
@@ -1179,9 +1241,127 @@ function fireWeapons(run: RunState): void {
         }
         break;
       }
+      default:
+        if (!fireArsenal(run, owned, w, s, radius)) continue;
     }
     owned.cd = cd;
   }
+}
+
+// ---- the arsenal (Trash Pull 1.3, never the daily crypt) ----
+
+/** The steps between two zaps of a storm totem (awakened, faster). */
+const ZAP_EVERY = 20, ZAP_EVERY_AWAKE = 15;
+/** Storm totems one hero may have standing; planting one more crumbles the oldest. */
+export const MAX_TOTEMS = 3;
+/** How long Absolute Zero freezes a monster (bosses and ward crystals are only slowed). */
+const FREEZE_STEPS = 36;
+
+/** Fire an arsenal weapon. False when it holds its fire (nothing in reach): its cooldown is not spent. */
+function fireArsenal(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStats, radius: number): boolean {
+  const spd = idiv(s.speed * SUB, STEPS_PER_SECOND);
+  const arm = (k: ArsenalShot["k"], more: Partial<ArsenalShot> = {}): ArsenalShot => ({ k, spd, turn: 0, dir: 0, zap: 0, every: 0, n: 0, reach: 0, chill: 0, ...more });
+  switch (owned.id) {
+    case "rime_glaive": {
+      // thrown at the nearest monster; more glaives fan out (awakened: all around), each turns back at a third of its life
+      const first = nearest(run, run.x, run.y, 1, (320 * SUB) * (320 * SUB))[0];
+      if (!first) return false;
+      const aim = dirOf(first.x - run.x, first.y - run.y);
+      for (let i = 0; i < s.count; i++) {
+        const dir = owned.awake ? (aim + idiv(64 * i, s.count)) & 63 : (aim + (i === 0 ? 0 : (i & 1 ? -5 : 5) * ((i + 1) >> 1))) & 63;
+        const shot = addShot(run, w, run.x, run.y, dir, s, s.dmg, { a: arm("glaive", { chill: owned.awake ? 40 : 0 }) });
+        if (shot) shot.a!.turn = idiv(shot.life, 3);
+      }
+      return true;
+    }
+    case "frost_nova": {
+      const hits: Monster[] = [];
+      near(run.monsters, run.x, run.y, radius + BIGGEST, (m) => {
+        const dx = m.x - run.x, dy = m.y - run.y, reach = radius + m.r;
+        if (dx * dx + dy * dy <= reach * reach) hits.push(m);
+      });
+      if (!hits.length) return false;
+      for (const m of hits) {
+        m.slowUntil = imax(m.slowUntil, run.tick + s.life);
+        if (owned.awake && !m.boss && !m.ward) { m.frozen = run.tick + FREEZE_STEPS; m.vx = 0; m.vy = 0; }
+        hit(run, m, s.dmg, w);
+      }
+      run.effects.push({ k: "frost", x: run.x, y: run.y, r: radius, d: owned.awake ? 1 : 0, ttl: 14 });
+      return true;
+    }
+    case "storm_totem": {
+      if (!nearest(run, run.x, run.y, 1, (320 * SUB) * (320 * SUB)).length) return false;
+      let standing = 0, oldest: Shot | null = null;
+      for (const sh of run.shots) if (sh.a?.k === "totem" && sh.age < sh.life) { standing++; if (!oldest || sh.age > oldest.age) oldest = sh; }
+      if (standing >= MAX_TOTEMS && oldest) oldest.age = oldest.life;
+      addShot(run, w, run.x, run.y, 0, s, s.dmg, { ground: true, vx: 0, vy: 0, r: 14 * SUB,
+        a: arm("totem", { zap: 10, every: owned.awake ? ZAP_EVERY_AWAKE : ZAP_EVERY, n: s.count, reach: radius }) });
+      return true;
+    }
+    case "hunting_spirits": {
+      // they leave in a ring, the first straight at the nearest monster, then each hunts on its own
+      const first = nearest(run, run.x, run.y, 1, (400 * SUB) * (400 * SUB))[0];
+      if (!first) return false;
+      const aim = dirOf(first.x - run.x, first.y - run.y);
+      for (let i = 0; i < s.count; i++) {
+        const dir = (aim + idiv(64 * i, s.count)) & 63;
+        addShot(run, w, run.x, run.y, dir, s, s.dmg, { a: arm("spirit", { dir }) });
+      }
+      return true;
+    }
+    default: return false;
+  }
+}
+
+/** Move an arsenal shot one step: a totem's zaps, a glaive's flight out and back, a spirit's hunt; then what it touches. */
+function moveArsenalShot(run: RunState, shot: Shot, a: ArsenalShot): void {
+  if (a.k === "totem") {
+    if (--a.zap > 0) return;
+    const targets = nearest(run, shot.x, shot.y, a.n, a.reach * a.reach);
+    if (!targets.length) { a.zap = 1; return; } // nothing in reach: look again next step
+    a.zap = a.every;
+    const pts = [shot.x, shot.y];
+    for (const m of targets) { pts.push(m.x, m.y); hit(run, m, shot.dmg, shot.w); }
+    run.effects.push({ k: "zap", x: shot.x, y: shot.y, r: 0, d: 0, ttl: 6, pts });
+    return;
+  }
+  if (a.k === "glaive") {
+    if (shot.age === a.turn) shot.hit = []; // the way back cuts everything again
+    if (shot.age >= a.turn) {
+      const dx = run.x - shot.x, dy = run.y - shot.y, d = imax(1, isqrt(dx * dx + dy * dy));
+      if (d <= HERO_R + 8 * SUB) { shot.age = shot.life; return; } // caught
+      shot.vx = idiv(dx * a.spd, d); shot.vy = idiv(dy * a.spd, d);
+    }
+  } else if (shot.age % 3 === 1) {
+    // a spirit turns (at most a few degrees a look) toward the nearest monster it has not struck yet
+    let best: Monster | null = null, bestD = (360 * SUB) * (360 * SUB);
+    for (const m of run.monsters) {
+      if (m.dead || shot.hit.includes(m.id)) continue;
+      const dx = m.x - shot.x, dy = m.y - shot.y, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    if (best) {
+      const want = dirOf(best.x - shot.x, best.y - shot.y), turn = clamp(((want - a.dir + 96) & 63) - 32, -5, 5);
+      a.dir = (a.dir + turn) & 63;
+      shot.vx = (COS(a.dir) * a.spd) >> 10; shot.vy = (SINE(a.dir) * a.spd) >> 10;
+    }
+  }
+  shot.x += shot.vx; shot.y += shot.vy;
+  if (shot.x < 0 || shot.y < 0 || shot.x >= ARENA || shot.y >= ARENA) {
+    shot.x = clamp(shot.x, 0, ARENA - 1); shot.y = clamp(shot.y, 0, ARENA - 1);
+    if (a.k === "glaive" && shot.age < a.turn) a.turn = shot.age + 1; // a wall sends a glaive home early
+    else if (a.k !== "glaive") { shot.age = shot.life; return; }
+  }
+  near(run.monsters, shot.x, shot.y, shot.r + BIGGEST, (m) => {
+    if (shot.pierce < 0 || shot.hit.includes(m.id)) return;
+    const dx = m.x - shot.x, dy = m.y - shot.y, reach = shot.r + m.r;
+    if (dx * dx + dy * dy > reach * reach) return;
+    shot.hit.push(m.id);
+    if (a.chill) m.slowUntil = imax(m.slowUntil, run.tick + a.chill);
+    hit(run, m, shot.dmg, shot.w);
+    shot.pierce--;
+    return shot.pierce < 0;
+  });
 }
 
 function orbit(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStats, radius: number): void {
@@ -1203,6 +1383,7 @@ function orbit(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStats, rad
 function moveShots(run: RunState): void {
   for (const shot of run.shots) {
     shot.age++;
+    if (shot.a) { moveArsenalShot(run, shot, shot.a); continue; }
     if (shot.ground) {
       if (shot.age % 10 !== 0) continue;
       near(run.monsters, shot.x, shot.y, shot.r + BIGGEST, (m) => {
@@ -1311,6 +1492,7 @@ function aimAt(run: RunState, m: Monster): void {
 function moveMonsters(run: RunState): void {
   for (const m of run.monsters) {
     if (m.dead) continue;
+    if (m.frozen !== undefined && run.tick < m.frozen) { m.vx = 0; m.vy = 0; continue; } // the arsenal's Absolute Zero
     if (m.boss) { bossAct(run, m); if (m.act === 4 && run.tick < m.actAt) { stepMonster(run, m); continue; } }
     const def = MONSTERS[m.k];
     if (!m.boss && run.mods && def!.skill && monsterSkill(run, m, def!.skill)) { stepMonster(run, m); continue; }
@@ -1408,7 +1590,7 @@ function touchHero(run: RunState): void {
   const enrageAt = enrageAtOf(run);
   const enrage = run.tick >= enrageAt ? 100 + 10 * (1 + idiv(run.tick - enrageAt, 450)) : 100;
   near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => {
-    if (run.tick < m.touch) return;
+    if (run.tick < m.touch || (m.frozen !== undefined && run.tick < m.frozen)) return;
     const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r;
     if (dx * dx + dy * dy > reach * reach) return;
     m.touch = run.tick + 30;
@@ -1534,6 +1716,32 @@ function bossAct(run: RunState, m: Monster): void {
       const x = clamp(m.tx + ((COS(a) * far) >> 10), r, ARENA - r), y = clamp(m.ty + ((SINE(a) * far) >> 10), r, ARENA - r);
       if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: safe ? "breath" : "soak", x, y, vx: 0, vy: 0, r, dmg: safe ? idiv(m.dmg * 3, 2) : m.dmg * 2, life: 91, slow: 0, delay: 90 });
       run.effects.push({ k: safe ? "safe" : "soak", x, y, r, d: 0, ttl: 90 });
+      break;
+    }
+    case "undertow": {
+      // a ring of water closes in on the boss: 32 drops less three, and the gap (marked green) is the way out
+      // (d 2 on its marks and on the rift's: the game screen names the move)
+      const R = 300, gap = below(fx, 32) * 2, life = idiv(R * STEPS_PER_SECOND, 105) - 4;
+      for (let i = 0; i < 32; i++) {
+        const a = i * 2, off = (a - gap + 64) & 63;
+        if (off <= 2 || off >= 62) continue;
+        hazard(run, "water", m.x + ((COS(a) * R * SUB) >> 10), m.y + ((SINE(a) * R * SUB) >> 10), (a + 32) & 63, 105, 16, 18, life);
+      }
+      run.effects.push({ k: "warn", x: m.x, y: m.y, r: R * SUB, d: 0, ttl: 30 });
+      run.effects.push({ k: "safe", x: m.x + ((COS(gap) * R * SUB) >> 10), y: m.y + ((SINE(gap) * R * SUB) >> 10), r: 70 * SUB, d: 2, ttl: 75 });
+      break;
+    }
+    case "rift": {
+      // a line of blasts from the boss to one hero (in a party, each hero in turn), landing from the boss outward
+      const spots = partyTargets ?? [run.x, run.y], n = spots.length >> 1, j = (idiv(run.tick, 120) % n) * 2;
+      const dx = spots[j]! - m.x, dy = spots[j + 1]! - m.y, d = isqrt(dx * dx + dy * dy);
+      const ux = d ? idiv(dx * 1024, d) : 0, uy = d ? idiv(dy * 1024, d) : 1024;
+      const step = 70 * SUB, count = imin(10, imax(4, idiv(d + 60 * SUB, step) + 1));
+      for (let i = 0; i < count; i++) {
+        const far = m.r + 20 * SUB + i * step, x = clamp(m.x + ((ux * far) >> 10), 0, ARENA), y = clamp(m.y + ((uy * far) >> 10), 0, ARENA), wait = 50 + i * 4;
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r: 44 * SUB, dmg: idiv(m.dmg * 3, 4), life: wait + 1, slow: 0, delay: wait });
+        run.effects.push({ k: "warn", x, y, r: 44 * SUB, d: 2, ttl: wait });
+      }
       break;
     }
     case "spread": {
@@ -1709,7 +1917,7 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
     const m: PartyMember = {
       hero: p.hero, x: cx + (players.length > 1 ? (COS(a) * 40 * SUB) >> 10 : 0), y: cy + (players.length > 1 ? (SINE(a) * 40 * SUB) >> 10 : 0),
       face: 0, moving: false, slow: 0, hp: solo.maxHp + mods.hp, maxHp: solo.maxHp + mods.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
-      weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: solo.dealt, shots: [], mods,
+      weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: mods.arsenal ? ALL_WEAPONS.map(() => 0) : solo.dealt, shots: [], mods,
       name: p.name.slice(0, 24), pending: 0, picks: 0, downAt: 0, raise: 0, kills: 0
     };
     return m;
@@ -1868,7 +2076,7 @@ export function scoreOf(run: RunState): number {
 export function bestWeapon(run: RunState): WeaponId | null {
   let best = -1, top = 0;
   run.dealt.forEach((d, i) => { if (d > top) { top = d; best = i; } });
-  return best >= 0 ? WEAPONS[best]!.id : null;
+  return best >= 0 ? ALL_WEAPONS[best]!.id : null;
 }
 
 // ---- the log ----
@@ -1957,11 +2165,11 @@ export interface Sprite { k: string; x: number; y: number; r: number; d: number;
 export function sprites(run: RunState): Sprite[] {
   const out: Sprite[] = [];
   for (const h of run.hazards) if (h.slow) out.push({ k: `hz:${h.k}`, x: h.x, y: h.y, r: h.r, d: 0 });
-  for (const s of run.shots) if (s.ground) out.push({ k: `shot:${WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: 0 });
+  for (const s of run.shots) if (s.ground) out.push({ k: `shot:${ALL_WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: 0 });
   for (const s of run.shards) out.push({ k: s.v >= 20 ? "shard:large" : s.v >= 2 ? "shard:medium" : "shard:small", x: s.x, y: s.y, r: SHARD_R >> 1, d: 0 });
   for (const m of run.monsters) out.push({ k: m.boss ? `boss:${run.boss}` : `m:${MONSTERS[m.k]!.id}`, x: m.x, y: m.y, r: m.r, d: dirOf(m.vx, m.vy), hp: m.boss || m.elite ? idiv(100 * m.hp, m.maxHp) : undefined });
   out.push({ k: `hero:${run.hero}`, x: run.x, y: run.y, r: HERO_R, d: run.face });
-  for (const s of run.shots) if (!s.ground) out.push({ k: `shot:${WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: dirOf(s.vx, s.vy) });
+  for (const s of run.shots) if (!s.ground) out.push({ k: `shot:${ALL_WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: dirOf(s.vx, s.vy) });
   for (const h of run.hazards) if (!h.slow) out.push({ k: `hz:${h.k}`, x: h.x, y: h.y, r: h.r, d: dirOf(h.vx, h.vy) });
   return out;
 }

@@ -168,9 +168,9 @@ const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.85, zon
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId): RunMods {
+/** `zoneIndex`: the zone whose scaling a stage outside the zones uses (1.3's Frost Crypt); found from the stage otherwise. */
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage))): RunMods {
   const p = heroPower(hero, h);
-  const zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage));
   const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
   // the first zone teaches the game: much easier, getting harder stage by stage, and the second zone a little easier
   const step = Number(stage.id.split("-")[1]);
@@ -189,7 +189,9 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
     bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND,
     ...(goalOf(stage) ? { goal: goalOf(stage) } : {}),
     // the class's three feats join its level-up cards (Trash Pull 0.10: each class plays its own way)
-    feats: FEATS.filter((f) => f.hero === hero).map((f) => f.id)
+    feats: FEATS.filter((f) => f.hero === hero).map((f) => f.id),
+    // Trash Pull 1.3's arsenal (four weapons, two relics) joins every campaign, co-op and Endless run; never the daily crypt
+    arsenal: true
   };
   return twistMods(mods, twist, heroDef(hero)!.hp + mods.hp);
 }

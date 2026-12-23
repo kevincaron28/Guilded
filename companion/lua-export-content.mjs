@@ -368,6 +368,25 @@ export function parseAddonExportDatabase(database, realm) {
       at: new Date(Number(answer.at) * 1000).toISOString()
     }));
 
+  // (23 Dec 2026) New groups posted in game (addon Modules/GroupFinder.lua "Post a group"), until the bot answered them (`done`).
+  const cleanText = (value, max) => typeof value === "string" ? value.replace(/[\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+  const groupPosts = Object.entries(database.groupPosts ?? {})
+    .filter(([id, post]) => /^[a-zA-Z0-9_-]{4,40}$/.test(String(id)) && post?.name && Number(post.at) > 0 && post.done !== true
+      && typeof post.dungeon === "string" && /^[a-z0-9_-]{1,20}$/.test(post.dungeon))
+    .sort(([, a], [, b]) => Number(b.at) - Number(a.at))
+    .slice(0, 5)
+    .map(([id, post]) => {
+      const roles = Object.values(post.roles && typeof post.roles === "object" ? post.roles : {}).filter((role) => ["TANK", "HEALER", "DPS"].includes(role));
+      const levels = cleanText(post.levels, 9), when = cleanText(post.when, 20), note = cleanText(post.note, 60);
+      return {
+        id: String(id), character: String(post.name), realm, dungeon: post.dungeon,
+        ...(levels ? { levels } : {}), ...(when ? { when } : {}), roles: [...new Set(roles)],
+        ...(["TANK", "HEALER", "DPS"].includes(post.role) ? { role: String(post.role) } : {}),
+        ...(note ? { note } : {}),
+        at: new Date(Number(post.at) * 1000).toISOString()
+      };
+    });
+
   // Who can craft what, and profession cooldowns (addon Modules/Recipes.lua).
   const recipeData = buildRecipes(database.recipeBook, realm);
 
@@ -431,6 +450,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(calendarScannedAt ? { calendarScannedAt } : {}),
     ...(signupAnswers.length ? { signupAnswers } : {}),
     ...(groupAnswers.length ? { groupAnswers } : {}),
+    ...(groupPosts.length ? { groupPosts } : {}),
     raids,
     loot,
     dungeonRuns,

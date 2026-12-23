@@ -129,6 +129,8 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("icehowl", "Icehowl", "Hurlegivre", 2450, 70, 24, 34, ["dash", "whirlpool"]),
   named("hrimgar", "Hrimgar the Frostbound", "Hrimgar le Lié-au-givre", 2900, 55, 27, 44, ["leap", "nova"], { shot: "water" }),
   named("ilsabet", "Ilsabet the Cryomancer", "Ilsabet la Cryomancienne", 3300, 58, 28, 38, ["nova", "barrage"], { shot: "water", phases: [["nova", "barrage"], ["shield", "nova", "barrage"], ["safe", "soak", "nova"]] }),
+  // Trash Pull 1.3's Frost Crypt (campaign/frostCrypt.ts), the winter event's arena: its keeper, under the glacier
+  named("hoarfrost_warden", "The Hoarfrost Warden", "Le Gardien du frimas", 3200, 55, 27, 42, ["nova", "summon"], { adds: "frost_wisp", shot: "water", phases: [["nova", "summon"], ["safe", "nova", "summon"], ["shield", "soak", "nova"]] }),
   // Cinderdeep
   named("cinderpaw", "Cinderpaw", "Patte-de-cendre", 2450, 85, 24, 28, ["dash", "summon"], { adds: "magma_hound" }),
   named("brother_soot", "Brother Soot", "Frère Suie", 2500, 55, 24, 26, ["fire_ring", "imps"]),
@@ -171,7 +173,16 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("sireth", "Sireth of the Drowned Choir", "Sireth du chœur noyé", 10000, 52, 33, 40, ["whirlpool", "tide"],
     { shot: "water", phases: [["whirlpool", "tide"], ["safe", "tide", "bog"], ["whirlpool", "spread", "meteor"]] }),
   named("king_malcor", "King Malcor the Hollow", "Le roi Malcor le Creux", 15000, 55, 36, 46, ["barrage", "summon"],
-    { adds: "ember_wraith", shot: "fire", phases: [["barrage", "summon"], ["shield", "meteor", "summon"], ["soak", "spread", "safe"]] })
+    { adds: "ember_wraith", shot: "fire", phases: [["barrage", "summon"], ["shield", "meteor", "summon"], ["soak", "spread", "safe"]] }),
+  // The Sunken Court (1.4): a step above the Hollow Crown, and the raid's own two moves, "undertow" and "rift"
+  named("sir_coralmere", "Sir Coralmere, Knight of the Gate", "Sire Coralmer, chevalier de la porte", 12000, 50, 36, 46, ["summon", "leap"],
+    { adds: "barrow_knight", shot: "water", phases: [["summon", "leap"], ["rift", "summon", "leap"], ["undertow", "rift", "spread"]] }),
+  named("the_twice_drowned", "The Twice-Drowned", "Le Deux-fois-Noyé", 12500, 55, 37, 44, ["whirlpool", "tide"],
+    { shot: "water", phases: [["whirlpool", "tide"], ["undertow", "whirlpool", "soak"], ["undertow", "tide", "safe"]] }),
+  named("gorrlo_tidecaller", "Gorrlo the Tidecaller", "Gorrlo l'Appel-des-marées", 13000, 48, 38, 50, ["summon", "barrage"],
+    { adds: "mirejaw", shot: "water", phases: [["summon", "barrage"], ["rift", "summon", "barrage"], ["rift", "meteor", "summon"]] }),
+  named("queen_velassa", "Queen Velassa the Tide-Crowned", "La reine Velassa, couronnée des marées", 17500, 56, 40, 48, ["rift", "barrage"],
+    { adds: "fen_hexer", shot: "water", phases: [["rift", "barrage"], ["shield", "undertow", "rift"], ["undertow", "spread", "safe"]] })
 ];
 
 /**
@@ -190,7 +201,7 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   dunehide: { sprite: "sand_reaver", scale: 2.3 }, whirling_kesh: { sprite: "dust_devil", scale: 2.3 }, prophet_azim: { sprite: "sun_zealot", scale: 2.4 },
   rattletail: { sprite: "dune_stinger", scale: 2.8 }, sandmaw: { sprite: "sandstone_colossus", scale: 1.25 },
   whitefang: { sprite: "rime_wolf", scale: 2.5 }, shiver: { sprite: "frost_wisp", scale: 2.9 }, trapper_hrolf: { sprite: "rime_trapper", scale: 2.3 },
-  avalanche: { sprite: "rime_brute", scale: 1.9 }, icehowl: { sprite: "rime_brute", scale: 1.8 },
+  avalanche: { sprite: "rime_brute", scale: 1.9 }, icehowl: { sprite: "rime_brute", scale: 1.8 }, hoarfrost_warden: { sprite: "frost_giant", scale: 1.4 },
   cinderpaw: { sprite: "magma_hound", scale: 2.3 }, brother_soot: { sprite: "ash_cultist", scale: 2.2 }, slagheart: { sprite: "rust_golem", scale: 1.8 },
   the_kindled: { sprite: "ember_wraith", scale: 2.3 }, ashmaw: { sprite: "molten_giant", scale: 1.2 },
   gristle: { sprite: "gloam_ghoul", scale: 2.7 }, plaguewing: { sprite: "blight_gargoyle", scale: 2.2 }, deacon_vile: { sprite: "plaguebearer", scale: 2.4 },
@@ -199,7 +210,10 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   sireth: { sprite: "fen_hexer", scale: 3.6 }, king_malcor: { sprite: "hollow_wraith", scale: 2.1 },
   cindermaw: { sprite: "magma_hound", scale: 3.0 }, baron_smolder: { sprite: "ember_wraith", scale: 2.8 },
   steward_ashveil: { sprite: "ash_cultist", scale: 2.8 }, pyrrhos: { sprite: "molten_giant", scale: 1.7 },
-  whelpmaster_grubb: { sprite: "candle_digger", scale: 3.2 }, overseer_vrakk: { sprite: "barrow_knight", scale: 2.5 }
+  whelpmaster_grubb: { sprite: "candle_digger", scale: 3.2 }, overseer_vrakk: { sprite: "barrow_knight", scale: 2.5 },
+  // The Sunken Court: drawn with monster pictures until they get painted art of their own
+  sir_coralmere: { sprite: "barrow_knight", scale: 2.9 }, the_twice_drowned: { sprite: "bog_lurker", scale: 3.1 },
+  gorrlo_tidecaller: { sprite: "moss_hulk", scale: 1.6 }, queen_velassa: { sprite: "mire_hag", scale: 2.0 }
 };
 
 // ---- arenas (floors, walls, stones and light: mobile/scripts/gen-play-art.mjs and render.ts) ----
@@ -212,7 +226,9 @@ export const CAMPAIGN_ARENAS: { id: string; name: Text }[] = [
   { id: "dunes", name: t("Sunscar Wastes", "Désert du Soleil-Balafre") },
   { id: "frost", name: t("Frosthollow", "Creux-de-Givre") },
   { id: "cinder", name: t("Cinderdeep", "Gouffre-Braise") },
-  { id: "blight", name: t("Blightmarch", "Marche-Rouille") }
+  { id: "blight", name: t("Blightmarch", "Marche-Rouille") },
+  // Trash Pull 1.3's Frost Crypt (Frosthollow's floor, walls and stones until it has its own)
+  { id: "frost_crypt", name: t("The Frost Crypt", "La crypte de givre") }
 ];
 
 let added = false;
@@ -384,10 +400,10 @@ export const stageById = (id: string): { zone: ZoneDef; stage: StageDef; index: 
   return null;
 };
 
-// ---- the raids (co-op only, level 60): three raids of four bosses, short trash then a long fight with three phases ----
+// ---- the raids (co-op only, level 60): four raids of four bosses, short trash then a long fight with three phases ----
 // Each raid is an homage to a kind of raid that WoW Forever players know (docs/plans/TRASH_PULL_CAMPAIGN.md, "Raid nods"):
-// the fire lord under the mountain, the black dragon's lair, the undead court. Names, words and art are our own; the nods
-// are the archetypes, the fights' famous moves and the jokes players tell about them.
+// the fire lord under the mountain, the black dragon's lair, the undead court, the drowned palace of a sea queen. Names,
+// words and art are our own; the nods are the archetypes, the fights' famous moves and the jokes players tell about them.
 
 export const RAIDS: ZoneDef[] = [
   zone("searingdepths", t("The Searing Depths", "Les Profondeurs ardentes"),
@@ -416,5 +432,14 @@ export const RAIDS: ZoneDef[] = [
       ["raid", "matron_vexis", t("Matron Vexis", "Matrone Vexis"), t("The court's spider queen weaves in the dark. When she marks you, step away from your friends.", "La reine-araignée de la cour tisse dans le noir. Quand elle te marque, éloigne-toi de tes amis.")],
       ["raid", "sireth", t("The Drowned Choir", "Le chœur noyé"), t("Sireth sings the tide into the halls. Find the gap in the wave.", "Sireth chante la marée dans les salles. Trouve la brèche dans la vague.")],
       ["raid", "king_malcor", t("King Malcor the Hollow", "Le roi Malcor le Creux"), t("The hollow king takes back his crown. Three phases, then fire everywhere.", "Le roi creux reprend sa couronne. Trois phases, puis le feu partout.")]
+    ]),
+  zone("sunkencourt", t("The Sunken Court", "La Cour engloutie"),
+    t("A palace sank into the fen a thousand years ago, and its court never noticed. The queen still holds audience under the water. Bring four friends, and hold your breath.", "Un palais a sombré dans le marais il y a mille ans, et sa cour ne s'en est jamais rendu compte. La reine donne encore audience sous l'eau. Amène quatre amis, et retiens ton souffle."),
+    [60, 60], "fen", "fen", t("The Sunken Court", "La Cour engloutie"), "#2ab8c8",
+    { 1: ["bloodgnat", "bog_lurker"], 2: ["mirejaw", "fen_hexer"], 3: ["barrow_knight"], elite: ["moss_hulk", "mire_hag"] }, [
+      ["raid", "sir_coralmere", t("Sir Coralmere, Knight of the Gate", "Sire Coralmer, chevalier de la porte"), t("He has guarded the gate for a thousand years and nobody told him the palace sank. His drowned guard still answers. Don't stand in a line.", "Il garde la porte depuis mille ans et personne ne lui a dit que le palais a coulé. Sa garde noyée répond encore. Ne reste pas en ligne.")],
+      ["raid", "the_twice_drowned", t("The Twice-Drowned", "Le Deux-fois-Noyé"), t("He drowned once in clean water and once in foul. He never decided which he liked better. When the water closes in, find the gap.", "Il s'est noyé une fois dans l'eau claire et une fois dans l'eau croupie. Il n'a jamais décidé laquelle il préférait. Quand l'eau se referme, trouve la brèche.")],
+      ["raid", "gorrlo_tidecaller", t("Gorrlo the Tidecaller", "Gorrlo l'Appel-des-marées"), t("Every time he stamps, the floor cracks and the snappers come running. They are always hungry. Keep moving.", "Chaque fois qu'il tape du pied, le sol craque et les claqueurs accourent. Ils ont toujours faim. Continue de bouger.")],
+      ["raid", "queen_velassa", t("Queen Velassa the Tide-Crowned", "La reine Velassa, couronnée des marées"), t("The queen holds court under the waves. When her shield goes up, smash her pearls. When the tide pulls, swim out. When she points at you, MOVE.", "La reine tient sa cour sous les vagues. Quand son bouclier se lève, brise ses perles. Quand la marée t'aspire, nage dehors. Quand elle te pointe du doigt, BOUGE.")]
     ])
 ];

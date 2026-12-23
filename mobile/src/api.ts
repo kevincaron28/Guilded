@@ -807,8 +807,9 @@ export class GuildedClient {
   }
 
   /** The guild activity feed of one server (0.6.0). 404/405: this server does not offer it yet. */
-  async guildFeed(guildDiscordId: string): Promise<unknown> {
-    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}`);
+  /** days 30: "Show older" (page review 14); an older server answers with its usual 14 days. */
+  async guildFeed(guildDiscordId: string, days?: 30): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}${days ? `&days=${days}` : ""}`);
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not publish the guild activity yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "The guild activity could not be loaded."), status);
     return body;

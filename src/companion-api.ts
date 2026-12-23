@@ -12,7 +12,7 @@ import { addCounts, allowCount, parseCounts } from "./services/trash-pull-counte
 import { createErrorReportService } from "./services/error-report.js";
 import { createDatabaseCheck } from "./services/database-health.js";
 import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
-import { guildFeedFor } from "./services/mobile-guild-feed.js";
+import { feedDays, guildFeedFor } from "./services/mobile-guild-feed.js";
 import { guildRosterFor } from "./services/mobile-guild-roster.js";
 import { bankRequestFor, guildBankFor } from "./services/mobile-guild-bank.js";
 import { raidLootFor } from "./services/mobile-raid-loot.js";
@@ -1386,7 +1386,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           }
           privateJson(response, { ok: true, id: outcome.id, item: outcome.item }); return;
         }
-        if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id), new Date(), feedDays(url.searchParams.get("days")))); return; }
         if (isMeSignup) {
           if (!allowCompanionRevocation(`raid-signup:${discordUserId}`)) { json(response, 429, { error: "Too many changes. Wait a minute and try again." }); return; }
           const answer = await readBody(request).catch(() => null) as Record<string, unknown> | null;

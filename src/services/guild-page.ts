@@ -11,6 +11,7 @@ import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { loadArmoryRosterView, type ArmoryRosterView } from "./armory-sync.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
+import { RECAP_STYLE, recapSection, type GuildPageRecap } from "./guild-page-recap.js";
 
 // A guild's public page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Read-only, no scripts, and
 // only what officers turned on. Names are character names, never Discord users or IDs.
@@ -68,6 +69,8 @@ export interface GuildPageView {
   dungeons?: GuildDungeonSummary | null;
   /** The whole guild as the Blizzard Armory lists it (armory-sync.ts), under the "rosters" section; absent until a sync has run. */
   armory?: ArmoryRosterView | null;
+  /** The last finished raid week (guild-page-recap.ts): figures, raid progress, fastest clears and records; absent on a quiet week. */
+  recap?: GuildPageRecap | null;
 }
 
 // The published page for `slug`, or null (unknown, unpublished, or its server is not allowed).
@@ -183,6 +186,7 @@ export function renderGuildPage(view: GuildPageView): string {
       + `<div class="card"><h3>${t("Dungeon season", "Saison de donjons")}</h3><p class="muted">${t("Members' best runs, season and weekly scores.", "Meilleurs runs des membres, scores de saison et de la semaine.")}</p><p><a href="${board("")}">${t("Open the dungeon board →", "Ouvrir le tableau de donjons →")}</a></p></div>`
       + `<div class="card"><h3>${t("Duels", "Duels")}</h3><p class="muted">${t("Counted guild duels, wins and streaks.", "Duels de guilde comptés, victoires et séries.")}</p><p><a href="${board("/duels")}">${t("Open the duel board →", "Ouvrir le tableau de duels →")}</a></p></div></div>`);
   }
+  if (view.recap) parts.push(recapSection(view.recap, view.language, escapeHtml));
   if (view.dungeons && (view.dungeons.top.length || view.dungeons.recent.length)) parts.push(dungeonSection(view, view.dungeons));
   if (view.recruitment?.inviteUrl) {
     parts.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoignez le Discord de la guilde avec le bouton ci-dessus.")}</li>`
@@ -235,7 +239,7 @@ export function renderGuildPage(view: GuildPageView): string {
     + `<meta property="og:title" content="${name}"><meta property="og:description" content="${description}"><meta property="og:type" content="website">`
     + `<meta property="og:site_name" content="Guilded"><meta property="og:image" content="${siteUrl("/images/social/og-guild.jpg")}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d4af37"><link rel="icon" href="/favicon.png" type="image/png">`
     + `<style>${PAGE_STYLE}
-${SITE_HEADER_STYLE}</style></head><body>${siteHeader(view.language, `/g/${view.slug}/`, undefined, view.edition)}<main>`
+${view.recap ? `${RECAP_STYLE}\n` : ""}${SITE_HEADER_STYLE}</style></head><body>${siteHeader(view.language, `/g/${view.slug}/`, undefined, view.edition)}<main>`
     + breadcrumbs(view.language, [[t("Guilds", "Guildes"), `/recruitment/guilds/?lang=${view.language}`], [view.name, null]], escapeHtml) + parts.join("")
     + `<footer class="site-foot">${siteFooterNav(view.language, view.edition)}<p class="foot-note">${t("Guild page made with", "Page de guilde créée avec")} <a href="${siteUrl("/")}">Guilded</a>. ${t("Not affiliated with Blizzard Entertainment.", "Sans affiliation avec Blizzard Entertainment.")}</p></footer></main></body></html>`;
 }
@@ -276,7 +280,7 @@ const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 /** The public page as data for the phone app: only what renderGuildPage shows (no Discord ids, no invite unless published). */
 export function guildPageJson(view: GuildPageView) {
   return { slug: view.slug, name: view.name, language: view.language, intro: view.intro, edition: view.edition ?? null, sections: view.sections,
-    recruitment: view.recruitment, dungeonPage: view.dungeonPage ?? null, cores: view.cores, dungeons: view.dungeons ?? null,
+    recruitment: view.recruitment, dungeonPage: view.dungeonPage ?? null, cores: view.cores, dungeons: view.dungeons ?? null, recap: view.recap ?? null,
     armory: view.armory ? { updatedAt: view.armory.fetchedAt.toISOString(), memberCount: view.armory.memberCount, faction: view.armory.faction, rows: view.armory.rows.map((row) => ({ name: row.name, level: row.level, className: row.className, rank: row.rankLabel || null, fromArmory: row.source === "armory" })) } : null };
 }
 

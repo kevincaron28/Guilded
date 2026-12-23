@@ -4,7 +4,7 @@ import { ApiError, GuildedClient } from "../api";
 import { guildCacheKey } from "../cache";
 import { byDay, feedLine, money, parseFeed, type Feed, type FeedItem } from "../feed";
 import { FEED_FILTERS, filterFeed, foldGifts, rowCharacter, weekSummary, type FeedFilter, type FeedRow } from "../feedView";
-import type { Lang } from "../i18n";
+import { clockOption, type Lang } from "../i18n";
 import { CharacterPage } from "../me/CharacterPage";
 import { sampleFeed } from "../sample";
 import { clearSession, type Session } from "../storage";
@@ -57,7 +57,7 @@ export function FeedScreen({ lang, session }: { lang: Lang; session: Session | n
   useOnPull(() => { setOlder(null); setOlderState("idle"); feed.reload(); });
   const data = older ?? feed.data;
   if (character && session) return <CharacterPage lang={lang} origin={session.apiOrigin} name={character} className={null} level={null} onBack={() => setCharacter(null)} backLabel={w("back", lang)} />;
-  const time = (at: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  const time = (at: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(new Date(at));
   const line = (dot: string, text: string, at: string, who: string | null, key: string) => <Pressable key={key} disabled={!who || !session} onPress={() => who && setCharacter(who)}
     accessibilityRole={who && session ? "button" : undefined} accessibilityLabel={text} style={[common.row, { alignItems: "flex-start" }]}>
     <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, marginRight: 10, backgroundColor: dot }} />

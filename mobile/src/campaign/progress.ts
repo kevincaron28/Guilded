@@ -8,6 +8,7 @@ import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
+import { FIRST_FIGHT, quickStage } from "./firstFight";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
 export function layoutFor(zone: ZoneDef, stage: StageDef): readonly string[] | undefined {
@@ -267,16 +268,21 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
 }
 
 /** A run of a stage for a hero. */
-export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">,
+  /** A new player's very first fight (firstFight.ts): the named foe sooner and with less Health. */
+  quick = false): RunState {
   ensureCampaignContent();
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
   const twist = stageTwist(stage, seed), shrines = stageShrines(stage, seed);
-  const base = stageMods(hero, h, stage, heroic, twist);
+  // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
+  const paced = quick && !heroic ? quickStage(stage) : stage;
+  const mods0 = stageMods(hero, h, stage, heroic, twist);
+  const base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
-    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic, twist), heat), layout: layoutFor(zone, stage),
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, paced, seed, heroic, twist), heat), layout: layoutFor(zone, stage),
     mods: { ...(account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base), ...(shrines.length ? { shrines } : {}) }
   });
   const p = heroPower(hero, h);

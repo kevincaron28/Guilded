@@ -289,13 +289,13 @@ export function weaponStats(id: WeaponId, level: number, awake: boolean): Weapon
     // it slows; a totem's area is its zap's reach and its count the monsters each zap strikes; a spirit's pierce, the extra
     // monsters it passes through
     case "rime_glaive": return awake ? { dmg: 40, cd: 36, count: 4, area: 16, pierce: 999, speed: 360, life: 72 }
-      : { dmg: L([16, 20, 24, 29, 35], level), cd: L([50, 47, 44, 41, 38], level), count: L([1, 1, 2, 2, 3], level), area: 13, pierce: 999, speed: 330, life: 66 };
+      : { dmg: L([14, 18, 22, 27, 33], level), cd: L([50, 47, 44, 41, 38], level), count: L([1, 1, 2, 2, 3], level), area: 13, pierce: 999, speed: 330, life: 66 };
     case "frost_nova": return awake ? { dmg: 40, cd: 84, count: 1, area: 140, pierce: 0, speed: 0, life: 75 }
       : { dmg: L([14, 18, 22, 27, 33], level), cd: L([120, 112, 104, 96, 88], level), count: 1, area: L([95, 100, 105, 115, 125], level), pierce: 0, speed: 0, life: L([45, 50, 55, 60, 70], level) };
-    case "storm_totem": return awake ? { dmg: 30, cd: 100, count: 4, area: 210, pierce: 0, speed: 0, life: 270 }
-      : { dmg: L([12, 15, 18, 22, 27], level), cd: L([150, 140, 130, 120, 110], level), count: L([1, 1, 2, 2, 3], level), area: L([150, 160, 170, 180, 190], level), pierce: 0, speed: 0, life: L([180, 190, 200, 215, 230], level) };
-    case "hunting_spirits": return awake ? { dmg: 26, cd: 34, count: 5, area: 12, pierce: 3, speed: 200, life: 150 }
-      : { dmg: L([12, 14, 17, 20, 24], level), cd: L([45, 43, 41, 38, 35], level), count: L([1, 2, 2, 3, 3], level), area: 10, pierce: L([0, 0, 1, 1, 2], level), speed: 170, life: 120 };
+    case "storm_totem": return awake ? { dmg: 36, cd: 100, count: 4, area: 210, pierce: 0, speed: 0, life: 270 }
+      : { dmg: L([14, 18, 22, 27, 33], level), cd: L([150, 140, 130, 120, 110], level), count: L([1, 1, 2, 2, 3], level), area: L([150, 160, 170, 180, 190], level), pierce: 0, speed: 0, life: L([180, 190, 200, 215, 230], level) };
+    case "hunting_spirits": return awake ? { dmg: 32, cd: 34, count: 5, area: 12, pierce: 3, speed: 200, life: 150 }
+      : { dmg: L([14, 17, 20, 24, 29], level), cd: L([45, 43, 41, 38, 35], level), count: L([1, 2, 2, 3, 3], level), area: 10, pierce: L([0, 0, 1, 1, 2], level), speed: 170, life: 120 };
   }
 }
 

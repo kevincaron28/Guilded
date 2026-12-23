@@ -5,6 +5,7 @@ import { guildWhere } from "../services/guild-scope.js";
 import { className } from "../services/dungeon-card.js";
 import { displayCharacterName } from "../services/character-display.js";
 import { loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard } from "../services/role-grades.js";
+import { BRAND } from "../brand.js";
 
 // (10.0) /leaderboard board:tanks|healers|dps: this guild's role board. Each member's best role grade in each dungeon this season,
 // averaged (role-grades.ts). The dungeon rating is unchanged: grades sit beside it, like a Warcraft Logs parse beside a Raider.IO score.
@@ -16,7 +17,7 @@ const PARAM: Record<GradeRole, string> = { TANK: "tank", HEALER: "healer", DPS: 
 export function roleBoardEmbed(board: RoleBoard, lang: Lang, options: { siteUrl?: string | null } = {}): EmbedBuilder {
   const fr = lang === "fr";
   const [en, frTitle] = TITLES[board.role];
-  const embed = new EmbedBuilder().setColor(0xa335ee).setTitle(fr ? `Notes par rôle : ${frTitle}` : `Role grades: ${en}`);
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? `Notes par rôle : ${frTitle}` : `Role grades: ${en}`);
   if (options.siteUrl) embed.setURL(`${new URL(options.siteUrl).origin}${fr ? "/fr" : ""}/leaderboards/roles/?role=${PARAM[board.role]}`);
   if (!board.rows.length) {
     return embed.setDescription(fr

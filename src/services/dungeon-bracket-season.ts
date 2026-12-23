@@ -9,6 +9,7 @@ import {
 import { SCARLET_WINGS, competitionReason } from "./dungeon-rating.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { CALIBRATION_POLICY, calibrationSample } from "./dungeon-calibration.js";
+import { BRAND } from "../brand.js";
 
 // Officer flow for a PROVISIONAL all-level season (roadmap item 3; owner, 18 October 2026: "use
 // provisional recommendations until real timed runs exist"). It turns the plan in
@@ -62,7 +63,7 @@ export function provisionalSeasonEmbed(): EmbedBuilder {
   const { rules, plan, waiting, leftOut } = provisionalSeasonRules();
   const names = new Map(novemberDungeonCatalog().routes.map(r => [r.id, r.name]));
   const p = rules.overlevelPenalty;
-  const embed = new EmbedBuilder().setColor(0xf59e0b)
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold)
     .setTitle("All-level season · PROVISIONAL preview")
     .setDescription([
       "**Every target below is provisional**: a recommendation (plan of 18 October 2026) until real timed runs exist. Targets are shared by all guilds and frozen for the season. Real timed-run evidence informs a future shared season; officers cannot change scoring settings.",

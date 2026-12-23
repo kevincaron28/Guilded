@@ -3,6 +3,7 @@ import type { MobileRoute, MobileRouteContext } from "./types.js";
 import { announcementsFor, deleteAnnouncement, editAnnouncement, pinAnnouncement, postAnnouncement, type Result } from "../services/mobile-announcements.js";
 import { hasPermission } from "../permissions.js";
 import { withGuildScope } from "../services/guild-scope.js";
+import { BRAND } from "../brand.js";
 
 // Phone app 1.0: officer announcements (services/mobile-announcements.ts). Members read the last 30; officers post (title, text,
 // optional push) and delete. The announcement is also posted to the guild's announcements channel (GuildSettings.notifyChannelId).
@@ -56,7 +57,7 @@ export const routes: MobileRoute[] = [
             if (!settings?.notifyChannelId) return null;
             const channel = await textChannel(client, settings.notifyChannelId);
             if (!channel) return null;
-            const message = await channel.send({ embeds: [new EmbedBuilder().setTitle(announcement.title).setDescription(announcement.body).setColor(0xd4a017)], allowedMentions: { parse: [] } });
+            const message = await channel.send({ embeds: [new EmbedBuilder().setTitle(announcement.title).setDescription(announcement.body).setColor(BRAND.colors.gold)], allowedMentions: { parse: [] } });
             return { channelId: settings.notifyChannelId, messageId: message.id };
           }
         }
@@ -98,7 +99,7 @@ export const routes: MobileRoute[] = [
         editPost: async ({ channelId, messageId }, announcement) => {
           const channel = context.client ? await textChannel(context.client, channelId) : null;
           const message = await channel?.messages.fetch(messageId);
-          await message?.edit({ embeds: [new EmbedBuilder().setTitle(announcement.title).setDescription(announcement.body).setColor(0xd4a017)], allowedMentions: { parse: [] } });
+          await message?.edit({ embeds: [new EmbedBuilder().setTitle(announcement.title).setDescription(announcement.body).setColor(BRAND.colors.gold)], allowedMentions: { parse: [] } });
         }
       });
       if (result.ok) context.markGuildChanged(String((body as Record<string, unknown>)["guildDiscordId"]));

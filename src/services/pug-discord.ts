@@ -4,6 +4,7 @@ import type { DiscordJob, PrismaClient } from "../generated/prisma/client.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { mayShowPug, openCounts, PUG_ROLES, type PugCounts, type PugRole } from "./pug-requests.js";
 import { serializeRaidPosts } from "./raid-signup-posts.js";
+import { BRAND } from "../brand.js";
 
 export const PUG_PREFIX = "pugb:";
 type Lang = "en" | "fr";
@@ -34,7 +35,7 @@ export function pugPostPayload(request: RequestView, signups: { role: string; st
   const { lang } = viewer;
   const want: PugCounts = { TANK: request.wantTank, HEALER: request.wantHealer, DPS: request.wantDps };
   const open = openCounts(request, signups);
-  const embed = new EmbedBuilder().setColor(0xe67e22)
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold)
     .setAuthor({ name: pt(lang, "🌐 OTHER GUILD'S RAID — not yours", "🌐 RAID D'UNE AUTRE GUILDE — pas la tienne") })
     .setTitle(escapeMarkdown(request.raidTitle).slice(0, 200))
     .setDescription(pt(lang, `**${escapeMarkdown(request.guild.name)}** is looking for PUGs. Their officers approve every sign-up.`, `**${escapeMarkdown(request.guild.name)}** cherche des joueurs externes. Ses officiers approuvent chaque inscription.`))
@@ -52,7 +53,7 @@ export function pugPostPayload(request: RequestView, signups: { role: string; st
 }
 
 export function pugClosedPayload(request: RequestView, lang: Lang): Pick<MessageCreateOptions, "embeds" | "components" | "allowedMentions"> {
-  return { embeds: [new EmbedBuilder().setColor(0x7f8c8d).setTitle(`${pt(lang, "Closed", "Fermé")} — ${escapeMarkdown(request.raidTitle).slice(0, 200)}`)
+  return { embeds: [new EmbedBuilder().setColor(BRAND.colors.muted).setTitle(`${pt(lang, "Closed", "Fermé")} — ${escapeMarkdown(request.raidTitle).slice(0, 200)}`)
     .setDescription(pt(lang, "This request is closed.", "Cette demande est fermée."))], components: [], allowedMentions: { parse: [] } };
 }
 
@@ -110,7 +111,7 @@ export function pugNoticePayload(request: RequestView & { status: string }, sign
   const accepted = signups.filter(s => s.status === "ACCEPTED");
   const open = openCounts(request, signups);
   const want: PugCounts = { TANK: request.wantTank, HEALER: request.wantHealer, DPS: request.wantDps };
-  const embed = new EmbedBuilder().setColor(request.status === "OPEN" ? 0x3498db : 0x7f8c8d)
+  const embed = new EmbedBuilder().setColor(request.status === "OPEN" ? 0x3498db : BRAND.colors.muted)
     .setTitle(`${pt(lang, "Guest PUGs", "Joueurs externes")} — ${escapeMarkdown(request.raidTitle).slice(0, 180)}`)
     .setDescription(`${request.status === "OPEN" ? pt(lang, "Open", "Ouvert") : pt(lang, "Closed", "Fermé")} · ${spots(open, want, lang)}`)
     .addFields(

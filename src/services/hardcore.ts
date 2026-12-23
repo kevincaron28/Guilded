@@ -7,6 +7,7 @@ import { enqueueDiscordJob } from "./discord-jobs.js";
 import { classColor, type ScoreCard } from "./score-card.js";
 import { displayCharacterName } from "./character-display.js";
 import { plainChannelName, type ChannelLike, type Postable } from "./wow-chat.js";
+import { BRAND } from "../brand.js";
 
 // 10.1 Hardcore death cards (ROADMAP S13, Kevin's go 16 Dec 2026). WoW Forever opens Hardcore realms this winter: every death is final,
 // so the guild marks it. The member's addon (Modules/Hardcore.lua) records their own Hardcore characters, the time played the game
@@ -232,7 +233,7 @@ const NEEDS = { en: "Needs Guilded 10.1 in game on a WoW Forever Hardcore realm.
 
 export function graveyardEmbed(board: { rows: HardcoreBoardRow[]; total: number }, lang: Lang, timeZone?: string): EmbedBuilder {
   const fr = lang === "fr";
-  const embed = new EmbedBuilder().setColor(0x4a4a4a).setTitle(fr ? "🪦 Cimetière Hardcore" : "🪦 Hardcore graveyard");
+  const embed = new EmbedBuilder().setColor(BRAND.colors.muted).setTitle(fr ? "🪦 Cimetière Hardcore" : "🪦 Hardcore graveyard");
   if (!board.rows.length) return embed.setDescription(fr ? `Personne n'est encore tombé. ${NEEDS.fr}` : `No one has fallen yet. ${NEEDS.en}`);
   const lines = board.rows.map((row) => {
     const cls = classLabel(row.className ?? undefined, lang);

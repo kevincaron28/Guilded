@@ -10,6 +10,7 @@ import type { Lang } from "../i18n.js";
 import { bossAdjusted, bossTally, skipAdjustedSeconds, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
+import { BRAND } from "../brand.js";
 
 // Version 1 remains readable forever. New seasons use a frozen version 3 copy.
 export const DUNGEON_RATING_RULES = { version: 1, model: "distinct-dungeons", pointsPerDungeon: 100,
@@ -587,7 +588,7 @@ export function ratingEmbed(rows: RatingRow[], seasonName: string, lang: Lang, r
     lines.push(`${rank === 1 ? "🏅" : `${rank}.`} **${escapeMarkdown(row.name).slice(0, 100)}** · **${row.points}** · ${scoredDungeons} ${dungeonLabel}`);
   }
   if (!rows.length && !cardDrawn) lines.push(timed ? (fr ? "Termine un donjon calibré pour établir ton score." : "Complete a calibrated dungeon to establish your score.") : fr ? "Le premier nouveau donjon admissible rapporte 100." : "Your first eligible new dungeon earns 100.");
-  return new EmbedBuilder().setColor(0x8b5cf6).setTitle(`${fr ? "🏅 Exploration" : "🏅 Exploration rating"} · ${seasonName}`.slice(0, 256))
+  return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(`${fr ? "🏅 Exploration" : "🏅 Exploration rating"} · ${seasonName}`.slice(0, 256))
     .setDescription(lines.join("\n\n"))
     .setFooter({ text: fr ? "Boss final détecté + présence ≥ 80 %. Points de communauté séparés." : "Detected final boss + ≥80% presence. Community points are separate." });
 }
@@ -649,7 +650,7 @@ function bracketRatingEmbed(rows: RatingRow[], seasonName: string, lang: Lang, r
     fr ? "**Score de vitesse par tranche de niveaux · meilleure tentative par parcours**" : "**Dungeon-time rating by level bracket · best result per route**",
     levelRuleText(rules, fr)];
   if (rules.provisionalTargets) lines.unshift(provisionalNote(fr));
-  const embed = new EmbedBuilder().setColor(0x8b5cf6).setFooter({ text: footerText(fr, rules) });
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setFooter({ text: footerText(fr, rules) });
   if (chosen) {
     const own = rows.filter(row => row.bracket === chosen.key);
     lines.push(fr ? `**${bracketLabel(chosen, true)} : tes ${chosen.bestCount} meilleurs parcours distincts comptent.**` : `**${bracketLabel(chosen, false)}: your best ${chosen.bestCount} distinct routes count.**`);

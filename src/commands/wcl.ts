@@ -8,6 +8,7 @@ import { reportUrl, saveReport, summarizeReport, type WclSummary } from "../serv
 import { checkReport } from "../services/wcl-check.js";
 import { asLang, tx, type Lang } from "../i18n.js";
 import { guildService, requireGuildContext } from "./context.js";
+import { BRAND } from "../brand.js";
 
 export const wclCommand = new SlashCommandBuilder()
   .setName("wcl")
@@ -26,7 +27,7 @@ export function wclEmbed(title: string, url: string, zone: string | null, summar
   const bossLines = summary.bosses.map((boss) =>
     `${boss.kills > 0 ? "✅" : "❌"} **${boss.name}**${boss.wipes ? ` — ${T(boss.wipes === 1 ? "{n} wipe" : "{n} wipes", { n: boss.wipes })}` : ""}${boss.bestKillSec !== null ? ` · ${Math.floor(boss.bestKillSec / 60)}:${String(boss.bestKillSec % 60).padStart(2, "0")}` : ""}`);
   const embed = new EmbedBuilder()
-    .setColor(0xf5a623)
+    .setColor(BRAND.colors.gold)
     .setTitle(`📜 ${title}`.slice(0, 250))
     .setURL(url)
     .setDescription(bossLines.length ? bossLines.join("\n").slice(0, 3900) : T("No boss fights in this log."))

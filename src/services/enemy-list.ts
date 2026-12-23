@@ -4,6 +4,7 @@ import { asLang, type Lang } from "../i18n.js";
 import { reportedFooter } from "./card-format.js";
 import { mainCharacterName } from "./nickname-sync.js";
 import { clean, mostWanted, type WeekCall } from "./world-pvp-extras.js";
+import { BRAND } from "../brand.js";
 
 // Gank log and enemy list (ROADMAP.md E1, E2, E4, E6; requested 15 December 2026). Designed after the Spy addon's
 // kill-on-sight list (ideas only: Spy is "All Rights Reserved", nothing of it is copied).
@@ -197,7 +198,7 @@ export async function loadGankLogEmbed(db: PanelDb, guildId: string, now = new D
       switches.gankLog && db.worldPvpEvent ? loadRecentDeaths({ worldPvpEvent: db.worldPvpEvent }, guildId, now).catch(() => [] as DeathRow[]) : Promise.resolve([] as DeathRow[])
     ]);
     const listed = new Set(rows.filter((row) => row.listed).map((row) => enemyKey(row.name)));
-    const embed = new EmbedBuilder().setColor(0x7f1d1d).setTitle(t("🗡️ Gank log and enemy list", "🗡️ Journal des embuscades et liste d'ennemis"));
+    const embed = new EmbedBuilder().setColor(BRAND.colors.alert).setTitle(t("🗡️ Gank log and enemy list", "🗡️ Journal des embuscades et liste d'ennemis"));
     if (switches.gankLog) {
       const lines = gankLog(calls, GANK_LOG_LINES, deaths);
       embed.addFields({ name: t("Gank log (last 7 days)", "Journal des embuscades (7 derniers jours)"),

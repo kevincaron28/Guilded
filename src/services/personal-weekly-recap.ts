@@ -6,6 +6,7 @@ import { cardDate, cardDateTime } from "./card-format.js";
 import { cardAttachment } from "./card-alt.js";
 import { scoreCardPng, type ScoreCard } from "./score-card.js";
 import { dungeonShare } from "./community-ingame.js";
+import { BRAND } from "../brand.js";
 
 type Db = Pick<PrismaClient, "member" | "dungeonPointTransaction" | "dungeonAchievement" | "communityBadge" | "raidSignup">;
 
@@ -36,7 +37,7 @@ export function personalWeeklyRecapEmbed(recap: Awaited<ReturnType<typeof person
   const badgeCodes = [...recap.dungeonBadges.map(row => row.key), ...recap.communityBadges.map(row => row.code)];
   const badgeText = badgeCodes.map(code => escapeMarkdown(code).slice(0, 80)).join(", ").slice(0, 900);
   const signupStatus = { SIGNED_UP: fr ? "Inscrit" : "Signed up", MAYBE: fr ? "Peut-être" : "Maybe", WAITLISTED: fr ? "Liste d’attente" : "Waitlisted" };
-  return new EmbedBuilder().setColor(0x57a773).setTitle(fr ? "Mon bilan hebdomadaire" : "My weekly recap")
+  return new EmbedBuilder().setColor(BRAND.colors.good).setTitle(fr ? "Mon bilan hebdomadaire" : "My weekly recap")
     .setDescription(`<t:${Math.floor(recap.start.getTime() / 1000)}:d> – <t:${Math.floor(recap.end.getTime() / 1000)}:d>\n`
       + (fr ? "Dernière semaine complète, selon les données enregistrées." : "Last complete week, based on recorded data."))
     .addFields(

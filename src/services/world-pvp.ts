@@ -7,6 +7,7 @@ import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { classOf, type ClassBook } from "./ladder-classes.js";
 import { classColor, ladderMeta, type ScoreCard } from "./score-card.js";
 import { currentOfficialSeason, officialSeasonName } from "./season-calendar.js";
+import { BRAND } from "../brand.js";
 
 // World PvP board (9.1, docs/WORLD_PVP.md stages 2 and 3). The addon (Modules/WorldPvP.lua) counts the member's own open-world
 // kills, defends and calls answered per raid week; the companion carries them here. The numbers come from the member's own
@@ -171,7 +172,7 @@ export function worldPvpCard(data: WorldPvpData, lang: Lang, classes: ClassBook 
 export function worldPvpEmbed(data: WorldPvpData, lang: Lang, image?: string): EmbedBuilder {
   const t = (en: string, french: string) => lang === "fr" ? french : en;
   const name = (value: string) => escapeMarkdown(value).slice(0, 32);
-  const embed = new EmbedBuilder().setColor(0xb91c1c).setTitle(t("⚔️ World PvP this week", "⚔️ JcJ en monde ouvert cette semaine"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.alert).setTitle(t("⚔️ World PvP this week", "⚔️ JcJ en monde ouvert cette semaine"));
   if (!data.standings.length) {
     embed.setDescription(t("No open-world PvP yet this week. Kills, defends and calls answered come from members' Guilded addon.", "Aucune activité PvP en monde ouvert cette semaine. Les victoires, défenses et appels viennent de l'addon Guilded des membres."));
   } else {

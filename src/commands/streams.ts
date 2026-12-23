@@ -9,6 +9,7 @@ import {
   COMMUNITY_STREAMER, MAX_COMMUNITY_STREAMS, MAX_STREAMS_PER_MEMBER, PLATFORM_NAMES, addStream, providersFromEnv, resolveYouTubeHandle, streamUrl,
   type AddResult, type StreamPlatform
 } from "../services/stream-alerts.js";
+import { BRAND } from "../brand.js";
 
 // Go-live announcements (7 December 2026, owner): members add their stream with the pinned buttons in the streams
 // channel (/setup > Streams) or with /community stream; officers can add or remove anyone's. Per Discord server.
@@ -127,7 +128,7 @@ export function streamPanel(lang: Lang, pingRoleId: string | null) {
   const fr = lang === "fr";
   const embed = {
     title: fr ? "🔴 Streams de la communauté" : "🔴 Community streams",
-    color: 0x9146ff,
+    color: BRAND.colors.gold,
     description: (fr
       ? [`Tu streames? Appuie sur **Ajouter mon stream** et colle le lien de ta chaîne. Le bot publie ici quand tu passes en direct, une fois par direct.`,
         `Plateformes : ${platformList(lang)}.`, `Tu quittes le serveur : ta chaîne est retirée toute seule.`, `Aussi : /community stream add, remove, list.`,

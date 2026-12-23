@@ -237,7 +237,7 @@ function confirmEmbed(guild: DiscordGuild, impact: Impact, reset = false): Embed
     "",
     `Press **Continue**, then type this server's name (**${guild.name}**) exactly to confirm.`
   ].filter((line) => line !== "");
-  return new EmbedBuilder().setTitle(`⚠️ ${reset ? "Reset" : "Uninstall"} ${BRAND.name}`).setColor(0xcc3333).setDescription(lines.join("\n").slice(0, 4000));
+  return new EmbedBuilder().setTitle(`⚠️ ${reset ? "Reset" : "Uninstall"} ${BRAND.name}`).setColor(BRAND.colors.alert).setDescription(lines.join("\n").slice(0, 4000));
 }
 
 function confirmModal(guild: DiscordGuild, reset = false): ModalBuilder {

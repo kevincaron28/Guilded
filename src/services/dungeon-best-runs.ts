@@ -5,6 +5,7 @@ import { difficultyName, type RecordRow } from "./dungeon-stats.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { canonicalClass, displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { bossRecordLines, type BossRecordRow } from "./dungeon-records.js";
+import { BRAND } from "../brand.js";
 
 export async function seasonBestRuns(database: Pick<PrismaClient, "dungeonRun"> & Partial<Pick<PrismaClient, "character" | "unclaimedCharacter" | "guildRosterEntry" | "publicRunPlayer">>, guildId: string, seasonId: string): Promise<RecordRow[]> {
   const where = { guildId, seasonId, valid: true, state: "COMPLETED", durationSec: { not: null },
@@ -62,7 +63,7 @@ export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly Bo
   }
   if (!rows.length) lines.push(fr ? "Le premier donjon terminé ouvrira le tableau." : "The first completed dungeon will open the board.");
   if (shown < rows.length) lines.push(fr ? `… ${rows.length - shown} autres records : /dungeon records` : `… ${rows.length - shown} more records: /dungeon records`);
-  const embed = new EmbedBuilder().setColor(0x38bdf8).setTitle(fr ? "⏱️ Les meilleurs parcours" : "⏱️ Fastest dungeon clears")
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "⏱️ Les meilleurs parcours" : "⏱️ Fastest dungeon clears")
     .setDescription(lines.join("\n"));
   // 9.1: the guild's fastest kill of each boss, all time, newest records first (the run's pull → kill time).
   const bossLines = bossRecordLines(bosses, 900);

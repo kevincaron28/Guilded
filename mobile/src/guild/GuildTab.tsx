@@ -75,7 +75,7 @@ const BAR_ICON: Record<"raids" | "members" | "tools", string> = { raids: "⚔️
  * UX audit (6 December 2026, docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md): it opens on Raids, the part a raider needs on raid night;
  * my characters alone duplicated the Me tab, so they moved under the reserves. The five parts sit on one line.
  */
-export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string; late?: true } | null }) {
+export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string; late?: true; servers?: true } | null }) {
   const [section, setSection] = useState<Section>(focus?.part ?? "raids");
   // A raid page opened from the Tools grid goes back there, not to Raids.
   const [fromTools, setFromTools] = useState(false);
@@ -114,6 +114,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
   // The other servers and Add a server, behind the small button on the banner (page review 1: they had a row of their own).
   const [showServers, setShowServers] = useState(false);
+  // Page review 33: the server name in the app header opens this list.
+  useEffect(() => { if (focus?.servers) setShowServers(true); }, [focus]);
   // The raid an officer just posted from Officer tools, opened in Upcoming (page review 4).
   const [postedRaid, setPostedRaid] = useState<string | null>(null);
   const inTools = (TOOL_PARTS.includes(section) && section !== barTool) || (fromTools && RAID_PAGES.includes(section));

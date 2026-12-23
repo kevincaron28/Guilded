@@ -16,6 +16,7 @@ import { notFoundBody } from "./leaderboard-hub.js";
 import { normalizeSections, renderGroups, renderSpec, type MeSectionInput } from "./me-layout.js";
 import { appendSetCookie, noAdsCookie, noAdsUntil, type SupporterStore } from "./supporters.js";
 import type { LinkedSignIns } from "./linked-signins.js";
+import { generatedPageNoindex } from "./index-policy.js";
 
 // The bot-served half of guilded.kcaron.top (7.0): Discord sign-in, /recruitment/ and /me/.
 // Requests arrive through the Cloudflare Worker (worker/index.mjs), which forwards cookies and
@@ -90,7 +91,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function kitFor(context: WebContext): WebKit {
     const page: WebKit["page"] = (status, title, body, extra = {}) => ({
-      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
+      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex || generatedPageNoindex(context.request.path, context.request.query) ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
       headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...(extra.cookies ? { "set-cookie": extra.cookies } : {}) }
     });
     return {

@@ -125,6 +125,23 @@ describe("achievements on the website", () => {
     expect(html).toContain("(hover:hover)");
     expect(html).toContain(":focus-visible");
   });
+  it("shows tier counts, the latest unlocks and the next badge of each started category (website pick WP9)", async () => {
+    sync.mockResolvedValue({ results: ACHIEVEMENTS.map(def => ({ def, earned: def.id === "dungeon-runs-1", earnedAt: def.id === "dungeon-runs-1" ? new Date("2026-10-21T00:00:00Z") : null, value: def.id === "dungeon-runs-10" ? 4 : def.id === "dungeon-runs-1" ? 1 : 0 })) });
+    const owner = { id: "a".repeat(24) } as WebContext["account"];
+    const html = await createAchievementsWeb(fakeDb({ publicProfile: true }) as never, allows).publicSection(ctx("/players/x", "en", owner), "a".repeat(24));
+    expect(html).toContain('class="ach-tiers"');
+    expect(html).toMatch(/>Bronze 1<\/span>/);
+    expect(html).toContain("Recently unlocked");
+    expect(html).toContain("Next up");
+    const next = html.slice(html.indexOf("Next up"), html.indexOf("Next up") + 2000);
+    expect(next).toContain(">Dungeons</p>");
+    expect(next).toContain("Locked · 4/10");
+    // A visitor sees the same sections in French, without the progress.
+    const visitor = await createAchievementsWeb(fakeDb({ publicProfile: true }) as never, allows).publicSection(ctx("/players/x", "fr"), "a".repeat(24));
+    expect(visitor).toContain("Débloqués récemment");
+    expect(visitor).toContain("Prochains succès");
+    expect(visitor).not.toContain("4/10");
+  });
   it("shows no progress or share hint to visitors, and the details panel is bilingual", async () => {
     const html = await createAchievementsWeb(fakeDb({ publicProfile: true }) as never, allows).publicSection(ctx("/players/x", "fr"), "a".repeat(24));
     expect(html).not.toContain("run /character achievements");

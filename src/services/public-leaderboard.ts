@@ -53,7 +53,9 @@ import { ADDON_SHOWS_RATING, DUEL_RULES, duelRuleLines, ratingRuleLines } from "
 import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName, seasonOf, showChange } from "./duel-rating.js";
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
-import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel, type GlobalRecent } from "./duel-global.js";
+import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalBoard, type GlobalDuel, type GlobalRecent } from "./duel-global.js";
+import { bestRunIndex, bracketStandings, compareStandings, compareTable, duelDetails, mergeStandings, STANDING_CSS, standingsTable, type DuelStanding, type ProfileStanding, type StandingQuery } from "./player-standing.js";
+import { followButton, withFollowScript } from "./follow-players.js";
 import { bgBoard, emptyPvp, guildPvpPanel, loadPvpData, mapTitle, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, worldBoard, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
@@ -860,7 +862,7 @@ async function mapLimit<T, R>(items: T[], limit: number, task: (item: T) => Prom
   return out;
 }
 
-export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute; meSection: (context: WebContext) => Promise<string>; warm: () => Promise<void>; clear: () => void; recentlyUsed: () => boolean } {
+export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute; meSection: (context: WebContext) => Promise<string>; warm: () => Promise<void>; clear: () => void; recentlyUsed: () => boolean; standings: (characters: StandingQuery[]) => Promise<ProfileStanding> } {
   const now = deps.now ?? (() => new Date());
   const cacheMs = deps.cacheMs ?? 60_000;
   const cache = new Map<string, { at: number; value: unknown }>();
@@ -1698,7 +1700,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const seasonRoles = me && current.length ? await cached(`roles:${characterId(me)}:${season.id}:${season.from?.getTime() ?? ""}`, async () => roleScores(seasonRuns, periodRules(season), me)) : null;
     const previousRoles = me && previous && previousRows.length ? await cached(`roles:${characterId(me)}:${previous.id}:${previous.from?.getTime() ?? ""}`, async () => roleScores(inPeriod(previous), periodRules(previous), me)) : null;
     // Every ranked character of this season (badges and the Raider.IO-style colours compare with them).
-    const seasonScores = me && current.length ? characterScores((await periodRuns(season)).filter((run) => !run.challenge), periodRules(season)) : [];
+    const seasonScores = me && current.length ? (await seasonStandingRows()).scores : [];
     const tierOf = tierLookup(seasonScores);
     const roles = (me && current.length && seasonRoles ? roleTiles(ctx, current[0], roleSummary(seasonRoles, current[0]!.bracket), tierOf) : "")
       + (me && current.length && seasonRoles ? roleSection(ctx, season, seasonRoles, current.map((row) => row.bracket)) : "")
@@ -1729,9 +1731,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         const row = (await cached(`duels:board:${seasonId}::`, async () => buildGlobalBoard(all, seasonId, RATING_START, { className: null, levels: null }))).rows.find((r) => r.key === key);
         duelRank = row?.rank ?? 0;
         const wins = trend.filter((d) => d.won).length;
+        // WP5: win rate, the current and best streak and the last duel's day under the rating (phone #1863).
+        const details = duelDetails(row ?? { wins, losses: trend.length - wins, streak: 0, bestStreak: 0, lastAt: trend[trend.length - 1]!.at }, ctx);
         duelPanel = `<h2>${t("Duels", "Duels")} · ${escapeHtml(ratingSeasonName(seasonId, lang))}</h2>`
           + `<p><span class="score">${Math.round(trend[trend.length - 1]!.score)}</span> ${row?.rank ? `<span class="badge">#${row.rank}</span> ` : ""}<span class="muted">${wins}–${trend.length - wins}</span> `
           + trendBars(trend.map((d) => d.score), t("Rating after each duel", "Cote après chaque duel")) + `</p>`
+          + `<p class="muted duel-details">${escapeHtml(details)}</p>`
           + strip(trend.slice(-5).reverse().map((d) => ({ main: `${d.won ? `<span class="up">${t("Won", "Gagné")}</span>` : `<span class="down">${t("Lost", "Perdu")}</span>`} <a href="${link("/leaderboards/duels/", lang, { p: d.opponentKey })}">${escapeHtml(d.opponent)}</a>`, side: `${d.rated ? showChange(d.change) : "0"} · ${date(d.at)}` })))
           + `<p><a href="${link("/leaderboards/duels/", lang, { p: key })}">${t("All duels of this player →", "Tous les duels de ce joueur →")}</a></p>`;
       }
@@ -1760,15 +1765,24 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const profileLinks = myGuild ? `<p class="muted">${[
       myGuild ? `${t("Guild", "Guilde")} ${guildLink(ctx, myGuild)}${guildArmory ? ` (${external(guildArmory, t("guild armory ↗", "armurerie de la guilde ↗"))})` : ""}` : ""].filter(Boolean).join(" · ")}</p>` : "";
     const badgeShelf = badgeList.length ? `<div class="pbadges" aria-label="${t("Badges", "Badges")}">${badgeList.map((b) => `<span><img src="${b.img}" alt="" width="28" height="28" loading="lazy">${escapeHtml(b.text)}</span>`).join("")}</div>` : "";
-    const runRow = (run: LeaderRun) => `<tr><td>${date(run.endedAt)}</td><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td class="num">${run.deaths ?? "?"}</td><td>${escapeHtml(run.bracket ?? "?")}</td><td></td></tr>`;
+    // WP5: the listed run with the most points is marked "Best run" (phone #1863).
+    const listedRuns = runs.slice(0, 300);
+    const bestRunId = listedRuns[bestRunIndex(listedRuns.map((run) => rateRun(run, rulesAt(seasons, run.endedAt), run.players.find(isMe)).score?.points))]?.runId ?? null;
+    const runRow = (run: LeaderRun) => `<tr><td>${date(run.endedAt)}</td><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td class="num">${run.deaths ?? "?"}</td><td>${escapeHtml(run.bracket ?? "?")}</td><td>${run.runId === bestRunId ? `<span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td></tr>`;
+    // WP5: the place and "Top N%" in every level range this season (phone #1863).
+    const idIn = new Map(current.map((row) => [row.bracket, characterId(row.player)] as const));
+    const standings = me && current.length ? bracketStandings(seasonScores, current.map((row) => row.bracket), (row) => characterId(row.player) === idIn.get(row.bracket)) : [];
+    const rankHtml = standings.length ? `<h3>${t("Rank this season", "Rang cette saison")}</h3>` + standingsTable(standings, ctx, escapeHtml) : "";
+    // WP11: follow this character in this browser (follow-players.ts).
+    const follow = runs.length || duelSide ? followButton(ctx, { name: me?.displayName || me?.character || duelSide?.name || name, realm: shown, path: `/leaderboards/character/${encodeURIComponent(addressName)}` }) : "";
     const history = seasons.map((p) => ({ p, rows: mine(characterScores(inPeriod(p), periodRules(p))) })).filter((h) => h.rows.length);
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>`
+    const body = PAGE_CSS + HUB_CSS + STANDING_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>${follow}`
       + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>` + joinStrip(ctx)
       + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
           iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
         : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
-        + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${tierOf(row.bracket, row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
+        + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${tierOf(row.bracket, row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` + rankHtml : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
         + roles + roleGradesHtml + guidance
         + `<h2>${t("Routes", "Parcours")}</h2><p class="muted">${t(`${best.size} ${best.size === 1 ? "dungeon" : "dungeons"} with a public best time.`, `${best.size} ${best.size === 1 ? "donjon" : "donjons"} avec un meilleur temps public.`)}</p>`
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
@@ -1800,7 +1814,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const jsonLd = runs.length ? ldGraph({ "@type": "ProfilePage", url: characterUrl, name: documentTitle, ...(runs[0] ? { dateModified: runs[0].endedAt.toISOString() } : {}),
       mainEntity: { "@type": "Person", name: shownName, description, url: characterUrl, ...(classWords ? { jobTitle: classWords } : {}) } },
       breadcrumbLd([{ name: "Guilded", url: publicUrl("/", currentEdition()) }, { name: t("Leaderboards", "Classements"), url: publicUrl("/leaderboards", currentEdition()) }, { name: shownName, url: characterUrl }])) : undefined;
-    return kit.page(runs.length || pvpPanel || duelPanel ? 200 : 404, title, body + (runs.length ? `<p><a href="${imagePath}">${t("Download score card", "Télécharger la carte de score")}</a></p>` : ""), { description, noindex: true, ...(runs.length ? { shareImage: imagePath, documentTitle, jsonLd } : {}) });
+    return withFollowScript(kit.page(runs.length || pvpPanel || duelPanel ? 200 : 404, title, body + (runs.length ? `<p><a href="${imagePath}">${t("Download score card", "Télécharger la carte de score")}</a></p>` : ""), { description, noindex: true, ...(runs.length ? { shareImage: imagePath, documentTitle, jsonLd } : {}) }));
   }
 
   async function runPage(ctx: WebContext, kit: WebKit, id: string, image: boolean): Promise<WebResponse> {
@@ -2093,6 +2107,45 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const board = await cached(`duels:board:${seasonId}:${f.className ?? ""}:${f.band?.key ?? ""}`, async () => buildGlobalBoard(all, seasonId, RATING_START, { className: f.className, levels: f.filters.levels }));
     return { all, scoped, f, seasonId, board };
   }
+  // Website picks WP5 and WP11 (player-standing.ts): every rated character of the running season, ranked per level range, worked out
+  // once a minute; a character's place in each range, matched by any of its names (and its realm when one is known); hidden players never match.
+  async function seasonStandingRows() {
+    const season = (await seasonsNow())[0]!;
+    const rules = periodRules(season);
+    const scores = await cached(`season-scores:${season.id}:${season.from?.getTime() ?? ""}`, async () => characterScores((await periodRuns(season)).filter((run) => !run.challenge), rules));
+    return { season, rules, scores, brackets: rules.brackets.map((b) => b.key) };
+  }
+  const queryMatches = (query: StandingQuery) => {
+    const keys = new Set(query.names.map(playerKey).filter(Boolean));
+    const realm = shownRealm(query.realm) ? query.realm!.toLowerCase() : null;
+    return (name: string, otherNames: (string | null | undefined)[], playerRealm: string | null | undefined) => keys.size > 0
+      && [name, ...otherNames].some((n) => !!n && keys.has(playerKey(n))) && (!realm || !shownRealm(playerRealm) || playerRealm!.toLowerCase() === realm);
+  };
+  async function characterStandings(queries: StandingQuery[], withDuels = true): Promise<ProfileStanding> {
+    const wanted = queries.filter((q) => q.names.some((n) => playerKey(n))).slice(0, 25);
+    if (!wanted.length) return { brackets: [], duel: null };
+    const { scores, brackets } = await seasonStandingRows();
+    const per = wanted.map((query) => {
+      const matches = queryMatches(query);
+      return { character: query.names.find((n) => n.includes(" ")) ?? query.names[0]!, standings: bracketStandings(scores, brackets, (row) => { const p = row.player as LeaderPlayer; return !p.hidden && matches(p.character, [p.displayName, ...(p.aliases ?? [])], p.realm); }) };
+    });
+    let duel: DuelStanding | null = null;
+    if (withDuels && globalOpen()) {
+      const all = await cached("duels:global", () => deps.store.globalDuelRows!());
+      const seasonId = seasonOf(now(), RATING_START).id;
+      const board = await cached(`duels:board:${seasonId}::`, async () => buildGlobalBoard(all, seasonId, RATING_START, { className: null, levels: null }));
+      const best = duelRowFor(board, wanted);
+      if (best) duel = best;
+    }
+    return { brackets: mergeStandings(per, brackets), duel };
+  }
+  /** The best duel row (highest rating) of these characters on one season's board; hidden players are never rows. */
+  function duelRowFor(board: GlobalBoard, queries: StandingQuery[]): DuelStanding | null {
+    const tests = queries.map(queryMatches);
+    const rows = board.rows.filter((row) => !isHiddenKey(row.key) && tests.some((matches) => matches(row.name, [], row.realm)));
+    const best = rows.sort((x, y) => y.score - x.score)[0];
+    return best ? { rating: Math.round(best.score), rank: best.rank, ranked: best.ranked, wins: best.wins, losses: best.losses, streak: best.streak, bestStreak: best.bestStreak, lastAt: best.lastAt } : null;
+  }
   // Guild text from a client: plain, clipped and escaped; it links only when it is exactly the name of a listed guild.
   const guildLinkFor = async (ctx: WebContext, text: string | null): Promise<string> => {
     if (!text) return "";
@@ -2190,6 +2243,14 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       ? `<p><strong>${escapeHtml(meeting.a)}</strong> ${meeting.aWins} – ${meeting.bWins} <strong>${escapeHtml(meeting.b)}</strong></p>`
         + (meeting.last.length ? table([t("Date", "Date"), t("Winner", "Gagnant"), t("Loser", "Perdant")], meeting.last.map((d) => `<tr><td>${date(d.endedAt)}</td><td>${escapeHtml(d.winner)}</td><td>${escapeHtml(d.loser)}</td></tr>`), [], "dense") : "")
       : `<p class="muted">${t("Both names must appear in this season's duels.", "Les deux noms doivent apparaître dans les duels de cette saison.")}</p>`;
+    // WP11: the two players' dungeon ranks this season beside the head to head, and their duel numbers (also the "Compare" of followed players).
+    let compare = "";
+    if (f.a && f.b && playerKey(f.a) && playerKey(f.b) && playerKey(f.a) !== playerKey(f.b)) {
+      const [left, right] = await Promise.all([characterStandings([{ names: [f.a], realm: null }], false), characterStandings([{ names: [f.b], realm: null }], false)]);
+      const { brackets } = await seasonStandingRows();
+      compare = STANDING_CSS + compareTable({ a: f.a, b: f.b, rows: compareStandings(left.brackets, right.brackets, brackets),
+        duelA: duelRowFor(board, [{ names: [f.a], realm: null }]), duelB: duelRowFor(board, [{ names: [f.b], realm: null }]) }, ctx, escapeHtml);
+    }
     const rules = ratingRuleLines(lang, RATING_START).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
     // One player: the row, then their latest duels (a link from any duel history lands here).
     const pKey = (ctx.request.query.get("p") ?? "").trim().toLowerCase().slice(0, 100);
@@ -2207,7 +2268,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<details class="rules" open><summary>${t("How scoring works", "Comment fonctionne le score")}</summary><ul>${rules}</ul></details>`
       + `<p class="notice">${t("Results come from players' addons. The ladder fills up as players update the addon. The in-game ladder shows the old score until the next addon update.", "Les résultats viennent des addons des joueurs. Le classement se remplit à mesure que les joueurs mettent l'addon à jour. Le classement dans le jeu affiche l'ancien score jusqu'à la prochaine mise à jour de l'addon.")}</p>`
       + (recent ? `<h2>${t("Recent duels", "Duels récents")}</h2>${recent}` : "")
-      + `<h2>${t("Head to head", "Face à face")}</h2>` + h2hForm + h2h
+      + `<h2 id="compare">${t("Head to head", "Face à face")}</h2>` + h2hForm + h2h + compare
       + `<p class="muted"><a href="${link("/leaderboards/duels.json", lang, { when: seasonId })}">JSON</a></p>`;
     return kit.page(200, t("Duel ladder", "Classement des duels"), body, { shareImage: "/images/social/og-duels.jpg", description: t("The Guilded duel ladder: rating, record and recent duels of players across guilds.", "Le classement des duels de Guilded : cote, bilan et duels récents des joueurs de toutes les guildes.") });
   }
@@ -2439,17 +2500,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     });
   }
 
-  // Sitemap of the public guild pages (robots.txt names /leaderboards/sitemap.xml). Single player and run pages are no longer
-  // listed and carry noindex (AdSense "low value content", 5 Dec 2026): thousands of generated one-table pages drowned the
-  // guides and articles. They stay public and linked; old sitemap-players/-runs files answer 404. A guild needs indexable === true.
+  // Sitemap of the leaderboards (robots.txt names /leaderboards/sitemap.xml). Single player and run pages left it on
+  // 5 Dec 2026 and guild boards on 22 Dec 2026 (AdSense "low value content", twice): thousands of generated one-table pages
+  // drowned the guides and articles, so all three carry noindex (index-policy.ts). They stay public and linked; the index
+  // stays (empty) for crawlers that remember it, and every sitemap-players/-guilds/-runs file answers 404.
   async function sitemap(ctx: WebContext, file: string): Promise<WebResponse> {
     const absolute = (path: string) => siteUrl(editionHref(path, currentEdition()));
-    await ensureIndex(ctx);
-    const guilds: SitemapEntry[] = (await cached("guilds", () => deps.store.guilds())).filter((guild) => guild.indexable === true).flatMap((guild) => {
-      const path = guildPath(ctx, guild);
-      return path ? [{ path }] : [];
-    }).sort((a, b) => a.path.localeCompare(b.path));
-    const lists: Record<SitemapKind, SitemapEntry[]> = { players: [], guilds, runs: [] };
+    const lists: Record<SitemapKind, SitemapEntry[]> = { players: [], guilds: [], runs: [] };
     const send = (status: number, body: string): WebResponse => ({ status, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": status === 200 ? "public, max-age=3600" : "no-store", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body });
     if (file === "index") return send(200, sitemapIndex(sitemapFiles({ players: lists.players.length, guilds: lists.guilds.length, runs: lists.runs.length }), absolute));
     const part = parseSitemapPath(file);
@@ -2625,5 +2682,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // The bare landing page and main boards for a signed-out visitor: after a restart, the last good copy while the cold build runs (no 502).
     const key = deps.snapshots ? boardSnapshotKey(ctx.request, !!ctx.account, edition, ctx.lang) : null;
     return key && deps.snapshots ? deps.snapshots.serve(key, render) : render();
-  }, meSection: async (context) => { await refreshSeasons(); return meSection(context); }, warm, clear, recentlyUsed: () => lastRequestAt > 0 && now().getTime() - lastRequestAt < 600_000 };
+  }, meSection: async (context) => { await refreshSeasons(); return meSection(context); }, warm, clear, recentlyUsed: () => lastRequestAt > 0 && now().getTime() - lastRequestAt < 600_000,
+  // WP5: the player profile's summary (player-profiles.ts) reads the same season ranking and duel ladder as these pages.
+  standings: async (characters) => { await refreshSeasons(); return characterStandings(characters); } };
 }

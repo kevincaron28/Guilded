@@ -71,8 +71,9 @@ describe("standalone game variant", () => {
     expect(plugins).not.toContain("react-native-android-widget");
     expect(config.icon).toBe("./assets/game/icon.png");
     expect(config.android["versionCode"]).toBe(1);
-    expect(config.android["permissions"]).toEqual([]);
-    expect(config.android["blockedPermissions"]).toContain("android.permission.POST_NOTIFICATIONS");
+    // 1.1: the opt-in daily crypt reminder is a local notification; still no push.
+    expect(config.android["permissions"]).toEqual(["POST_NOTIFICATIONS"]);
+    expect(config.android["blockedPermissions"]).not.toContain("android.permission.POST_NOTIFICATIONS");
     expect(config.extra["ads"]).toEqual({ android: true });
     for (const file of ["icon.png", "adaptive-icon.png", "adaptive-background.png", "adaptive-monochrome.png", "splash.png", "logo-en.png", "logo-fr.png"]) {
       expect(existsSync(`mobile/assets/game/${file}`)).toBe(true);

@@ -5253,6 +5253,15 @@ model TrashPullPlayer {
 }
 
 // Friend edges, one row per direction: "asked" (from asked to), "friend" (both rows), "blocked" (from blocked to).
+// Trash Pull 1.1: anonymous play counts per UTC day and event (services/trash-pull-counter.ts). No player, device or address.
+model TrashPullPlayCount {
+  day   String
+  event String
+  count Int    @default(0)
+
+  @@id([day, event])
+}
+
 model TrashPullFriend {
   fromId    String
   toId      String

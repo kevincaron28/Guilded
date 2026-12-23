@@ -90,7 +90,7 @@ describe("Repair", () => {
       deps(), deps({ wowEnabled: false }), deps({ watchedFileExists: async () => false, searchWow: () => ({ entries: [{ path: "a\\b\\c\\d\\e", exists: true }], installs: [] }) }),
       deps({ watchFile: () => null, searchWow: () => ({ entries: [{ path: "a", exists: false }, { path: "b", exists: false }], installs: [] }), pick: () => null }),
       deps({ watchFile: () => null }), deps({ watchFile: () => account, watchedFileExists: async () => false, searchWow: () => ({ entries: [{ path: account, exists: false }], installs: [] }) }),
-      deps({ addonDecision: async () => ({ action: "none", reason: "not-forever" }) }), deps({ addonDecision: async () => ({ action: "update", reason: "older" }) }),
+      deps({ addonDecision: async () => ({ action: "none", reason: "unknown-edition" }) }), deps({ addonDecision: async () => ({ action: "update", reason: "older" }) }),
       deps({ addonDecision: async () => ({ action: "update", reason: "older", blocked: "wow-running" }) }), deps({ addonDecision: async () => ({ action: "install", reason: "missing" }), installAddon: async () => { throw new Error("x"); } }),
       deps({ signedIn: () => false }), deps({ me: async () => ({ ok: false, unsupported: true }) }), deps({ me: async () => ({ ok: false }) }), deps({ me: async () => ({ ok: false, unreachable: true }) }),
       deps({ me: async () => ({ ok: true, personal: true, account: { username: "k" } }) }), deps({ me: async () => ({ ok: true, personal: true, account: { username: "k" }, join: { serverName: "Q" } }) }),

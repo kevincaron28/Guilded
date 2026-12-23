@@ -3,6 +3,9 @@ name: Android emulator smoke test (release build)
 # on an Android emulator, walks through its screens and fails on a crash or an R8 symptom (scripts/android-smoke.py).
 # Screenshots and the logcat are a run artifact. Runs on pull requests that change the phone app, and by hand.
 # It signs with the debug key and never uploads anything.
+# 22 Dec 2026 (Kevin's yes to "shows first"): GitHub's free plan runs 20 jobs at once across all of Kevin's repos. While a
+# GoldCandle show is rendering (kevincaron28/Trading-Wow, public), the two apps are tested one after the other, so this
+# run holds one machine instead of two. Nothing is skipped; it just takes a little longer while a show renders.
 on:
   workflow_dispatch:
   pull_request:
@@ -17,11 +20,31 @@ concurrency:
   group: android-emulator-smoke-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  share:
+    # Is a GoldCandle posting show rendering right now? Read-only, public API, a few seconds.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      parallel: ${{ steps.show.outputs.parallel }}
+    steps:
+      - id: show
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          busy=$(gh api "repos/kevincaron28/Trading-Wow/actions/workflows/goldcandle-studio3d-show.yml/runs?status=in_progress&per_page=20" \
+            --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "repository_dispatch")] | length' 2>/dev/null || echo 0)
+          if [[ "$busy" =~ ^[0-9]+$ ]] && (( busy > 0 )); then
+            echo "parallel=1" >> "$GITHUB_OUTPUT"; echo "A GoldCandle show is rendering: one app at a time." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "parallel=2" >> "$GITHUB_OUTPUT"
+          fi
   smoke:
+    needs: share
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.share.outputs.parallel || '2') }}
       matrix:
         include:
           - app: guilded

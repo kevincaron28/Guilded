@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "../storage";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { getJsonBounded, parseSummary, type Summary } from "../api";
 import { cacheKey } from "../cache";
 import { classLabel, t, type Lang } from "../i18n";
@@ -13,6 +13,9 @@ import { RaidsBoard } from "./RaidsBoard";
 import { PvpBoard } from "./PvpBoard";
 import { PlayersSearch } from "./PlayersSearch";
 import { WeekCard } from "../WeekCard";
+import { useFavourites } from "../useFavourites";
+import { isFollowed, isMyGuild } from "../boardView";
+import { duelClasses, duelForm, duelLine, filterDuels } from "../duelView";
 import { useCachedResource } from "../useCachedResource";
 
 // Stats tab: the weekly summary card, then Dungeons (the public leaderboards, by season) or Duels (the public duel ladder).
@@ -31,6 +34,10 @@ const words = {
   duelFailed: { en: "The duel ladder is unavailable right now.", fr: "Le classement des duels est indisponible pour le moment." },
   record: { en: "W-L", fr: "V-D" },
   duelsCounted: { en: "duels counted", fr: "duels comptés" },
+  duelSearch: { en: "Search a name or a guild", fr: "Cherche un nom ou une guilde" }, allClasses: { en: "All classes", fr: "Toutes les classes" },
+  rankedOnly: { en: "Ranked only", fr: "Classés seulement" }, duelNoMatch: { en: "No one on the ladder matches.", fr: "Personne sur le classement ne correspond." },
+  followed: { en: "followed", fr: "suivi" }, myGuild: { en: "your guild", fr: "ta guilde" },
+  latestDuels: { en: "Latest duels", fr: "Derniers duels" },
   placement: { en: "In placement", fr: "En classement initial" },
   findPlayer: { en: "Find a player", fr: "Trouver un joueur" }
 } as const;
@@ -61,8 +68,13 @@ type DuelsState = { duels: Duels | null };
 const isDuelsState = (data: unknown): data is DuelsState => typeof data === "object" && data !== null && "duels" in data;
 
 /** The duel ladder, by season. Before it opens (the server answers 404) a note explains when. */
-function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
+function DuelsBoard({ origin, lang, myGuild }: { origin: string; lang: Lang; myGuild?: string | null }) {
   const [season, setSeason] = useState<string | undefined>(undefined);
+  // Page review 19: followed players and my guild stand out; class chips, "Ranked only" and a search narrow the ladder.
+  const followed = useFavourites().list;
+  const [classPick, setClassPick] = useState<string | null>(null);
+  const [rankedOnly, setRankedOnly] = useState(false);
+  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<PickedCharacter | null>(null);
   const feed = useCachedResource<DuelsState>(cacheKey("duels", origin, lang, season ?? "current"), async () => ({ duels: await fetchDuels(origin, lang, season) }), isDuelsState);
   const duels = feed.data?.duels ?? null;
@@ -77,14 +89,41 @@ function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
     {!feed.data && feed.failed ? <RetryCard lang={lang} message={w("duelFailed", lang)} onRetry={feed.retry} />
       : !feed.data ? <ActivityIndicator color={colors.gold} />
       : !duels ? <EmptyState art="duel" message={w("duelClosed", lang)} />
-      : <Card style={styles.boardCard}>
+      : <>
+      {/* Page review 19: the latest duels of the season, who beat whom and the rating change (the server already sends them). */}
+      {duels.recent.length ? <Card style={styles.boardCard}>
+        <Text style={styles.label}>{w("latestDuels", lang).toUpperCase()}</Text>
+        {duels.recent.map((d, i) => <View key={`${d.at}-${i}`} style={styles.duelRecent}>
+          <Text style={styles.duelRecentText}>{duelLine(d, lang)}</Text>
+          {d.at ? <Text style={styles.duelRecentWhen}>{new Date(d.at).toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Text> : null}
+        </View>)}
+      </Card> : null}
+      <Card style={styles.boardCard}>
         <Text style={styles.label}>{`${duels.duels} ${w("duelsCounted", lang)}`.toUpperCase()}</Text>
-        {duels.players.length === 0 ? <EmptyState art="duel" message={w("duelNone", lang)} /> : duels.players.slice(0, 50).map((p) => <Row key={`${p.name}-${p.realm ?? ""}`}
-          leading={<RankNumber rank={p.rank ?? 0} />}
-          name={p.name} nameColor={classColor(p.className)}
-          sub={[classLabel(p.className, lang), p.level ? `${t(lang, "level")} ${p.level}` : null, p.guild, `${w("record", lang)} ${p.wins}-${p.losses}`, p.ranked ? null : w("placement", lang)].filter(Boolean).join(" · ")} score={p.rating}
-          trailing={<Glyph name="next" />} onPress={() => setPicked({ name: p.name, className: p.className, level: p.level })} />)}
-      </Card>}
+        {duels.players.length === 0 ? <EmptyState art="duel" message={w("duelNone", lang)} /> : (() => {
+          const classes = duelClasses(duels.players);
+          const shown = filterDuels(duels.players, { className: classPick && classes.includes(classPick) ? classPick : null, rankedOnly, query });
+          const chip = (on: boolean, label: string, onPress: () => void, k: string) => <Pressable key={k} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+            style={[styles.duelChip, on && styles.duelChipOn]}><Text style={[styles.duelChipText, on && styles.duelChipTextOn]}>{label}</Text></Pressable>;
+          return <>
+            <TextInput value={query} onChangeText={setQuery} placeholder={w("duelSearch", lang)} placeholderTextColor={colors.muted} style={styles.duelSearch}
+              accessibilityLabel={w("duelSearch", lang)} autoCorrect={false} autoCapitalize="none" maxLength={40} clearButtonMode="while-editing" />
+            <View style={styles.duelChips}>
+              {duels.players.some((p) => !p.ranked) ? chip(rankedOnly, w("rankedOnly", lang), () => setRankedOnly(!rankedOnly), "ranked") : null}
+              {classes.length > 1 ? [chip(!classPick, w("allClasses", lang), () => setClassPick(null), "all"), ...classes.map((k) => chip(classPick === k, classLabel(k, lang), () => setClassPick(classPick === k ? null : k), k))] : null}
+            </View>
+            {shown.length === 0 ? <Text style={styles.intro}>{w("duelNoMatch", lang)}</Text> : shown.slice(0, 50).map((p) => {
+              const star = isFollowed(p.name, followed), mine = isMyGuild(p.guild, myGuild);
+              return <View key={`${p.name}-${p.realm ?? ""}`} style={star || mine ? styles.duelMine : null}><Row
+                leading={<RankNumber rank={p.rank ?? 0} />}
+                name={star ? `★ ${p.name}` : p.name} nameColor={classColor(p.className)}
+                sub={[classLabel(p.className, lang), p.level ? `${t(lang, "level")} ${p.level}` : null, p.guild, mine ? w("myGuild", lang) : null, `${w("record", lang)} ${p.wins}-${p.losses}`, duelForm(p, lang), p.ranked ? null : w("placement", lang), star ? w("followed", lang) : null].filter(Boolean).join(" · ")} score={p.rating}
+                trailing={<Glyph name="next" />} onPress={() => setPicked({ name: p.name, className: p.className, level: p.level })} /></View>;
+            })}
+          </>;
+        })()}
+      </Card>
+      </>}
   </ScrollView>;
 }
 
@@ -102,15 +141,21 @@ export function StatsTab({ origin, lang, focus, session }: { origin: string; lan
   if (linked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={linked.character} className={null} level={null} onBack={() => setLinked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   return <View style={styles.fill}>
     {picker}
-    {section === "duels" ? <DuelsBoard origin={origin} lang={lang} />
-      : section === "pvp" ? <PvpBoard origin={origin} lang={lang} />
-      : section === "players" ? <PlayersSearch origin={origin} lang={lang} />
+    {section === "duels" ? <DuelsBoard origin={origin} lang={lang} myGuild={session?.guildName ?? null} />
+      : section === "pvp" ? <PvpBoard origin={origin} lang={lang} session={session ?? null} />
+      : section === "players" ? <PlayersSearch origin={origin} lang={lang} session={session ?? null} />
       : section === "raids" ? <RaidsBoard origin={origin} lang={lang} session={session ?? null} />
-      : <PublicBoards origin={origin} lang={lang} header={<><WeekCard origin={origin} lang={lang} /><SummaryCard lang={lang} feed={summary} onPlayers={() => setSection("players")} /></>} onPull={summary.reload} />}
+      : <PublicBoards origin={origin} lang={lang} myGuild={session?.guildName ?? null} header={<><WeekCard origin={origin} lang={lang} /><SummaryCard lang={lang} feed={summary} onPlayers={() => setSection("players")} /></>} onPull={summary.reload} />}
   </View>;
 }
 
 const styles = StyleSheet.create({
+  duelSearch: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44, marginBottom: 8 },
+  duelChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  duelChip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }, duelChipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  duelChipText: { color: colors.muted, fontSize: 12 }, duelChipTextOn: { color: colors.ink, fontWeight: "700" },
+  duelRecent: { paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line }, duelRecentText: { color: colors.text, fontSize: 14 }, duelRecentWhen: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  duelMine: { backgroundColor: "rgba(212,175,55,0.12)", borderRadius: 8, borderLeftWidth: 3, borderLeftColor: colors.gold },
   fill: { flex: 1 },
   pickerBar: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 4 },
   card: { marginBottom: 8 },

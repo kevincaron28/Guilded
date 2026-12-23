@@ -81,6 +81,10 @@ export function streakOfDays(days: string[], today: string, previousDay: (d: str
   for (const d of set) { if (set.has(previousDay(d))) continue; let n = 0; let at = d; const next = (x: string) => new Date(Date.parse(`${x}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10); while (set.has(at)) { n++; at = next(at); } best = Math.max(best, n); }
   return { current, best };
 }
+/** The Dungeon days this phone finished a crypt on (daily or practice), newest first: Trash Pull's reminders skip them. */
+export async function readCryptDays(): Promise<string[]> {
+  try { const raw = JSON.parse((await AsyncStorage.getItem(DAYS)) ?? "[]") as unknown; return Array.isArray(raw) ? raw.filter((d): d is string => typeof d === "string") : []; } catch { return []; }
+}
 /** The phone's own crypt streak without marking a day (the door shows it). */
 export async function readCryptStreak(today: string, previousDay: (d: string) => string): Promise<{ current: number; best: number }> {
   try { const raw = JSON.parse((await AsyncStorage.getItem(DAYS)) ?? "[]") as unknown; return streakOfDays(Array.isArray(raw) ? raw.filter((d): d is string => typeof d === "string") : [], today, previousDay); } catch { return { current: 0, best: 0 }; }

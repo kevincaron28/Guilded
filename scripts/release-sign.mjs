@@ -77,6 +77,17 @@ export function unlistedAddonVersions(guilded) {
  * would look for and the feed does not list: Guilded, Guilded Dungeons and Guilded Duels, all three, since the companion updates
  * each one that is installed. Empty when nothing is missing.
  */
+/** The last companion that installs the WoW Forever zip only. */
+export const LAST_FOREVER_ONLY_INSTALLER = "10.2.0";
+const INSTALLED_EDITIONS = ["forever", "classic-era", "classic-tbc", "classic-mists", "retail"];
+function newerThan(value, than) {
+  const a = (/^(\d+)\.(\d+)\.(\d+)/.exec(String(value ?? "")) ?? []).slice(1, 4).map(Number);
+  const b = (/^(\d+)\.(\d+)\.(\d+)/.exec(String(than ?? "")) ?? []).slice(1, 4).map(Number);
+  if (a.length < 3 || b.length < 3) return false;
+  for (let index = 0; index < 3; index++) if (a[index] !== b[index]) return a[index] > b[index];
+  return false;
+}
+
 export function missingAddonZips(guilded, since = SIGNATURES_REQUIRED_SINCE) {
   const parts = (value) => (/^(\d+)\.(\d+)\.(\d+)/.exec(String(value ?? "")) ?? []).slice(1, 4).map(Number);
   const atLeast = (value) => {
@@ -87,7 +98,9 @@ export function missingAddonZips(guilded, since = SIGNATURES_REQUIRED_SINCE) {
   };
   const names = Object.keys(guilded?.addonZips ?? {});
   const versions = [guilded?.companionDirect?.version, guilded?.microsoftStore?.version].filter(atLeast).map((value) => parts(value).join("."));
-  return [...new Set(versions)].flatMap((version) => ["Guilded", "GuildedDungeons", "GuildedDuels"].map((addon) => `${addon}-v${version}-forever.zip`))
+  // Companions after 10.2.0 install each WoW version's own zip in its game folder (docs/plans/OTHER_WOW_VERSIONS.md, S1b).
+  const editions = (version) => (newerThan(version, LAST_FOREVER_ONLY_INSTALLER) ? INSTALLED_EDITIONS : ["forever"]);
+  return [...new Set(versions)].flatMap((version) => ["Guilded", "GuildedDungeons", "GuildedDuels"].flatMap((addon) => editions(version).map((edition) => `${addon}-v${version}-${edition}.zip`)))
     .filter((name) => !names.includes(name));
 }
 

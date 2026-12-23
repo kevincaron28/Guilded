@@ -228,6 +228,7 @@ const copy = {
   pushWishlistDrop: { en: "An item on my wishlist drops for a guildmate", fr: "Un objet de ma liste de souhaits tombe pour un coéquipier" },
   pushBank: { en: "An officer handles my bank request", fr: "Un officier traite ma demande à la banque" },
   pushPoll: { en: "A new guild poll is posted", fr: "Un nouveau sondage de guilde est publié" },
+  pushApplication: { en: "Someone applies to the guild (officers)", fr: "Quelqu'un postule à la guilde (officiers)" },
   pushCraft: { en: "Someone takes or finishes my crafting request", fr: "Quelqu'un prend ou termine ma demande d'artisanat" },
   pushKindsNote: { en: "Push must be on for these.", fr: "Le push doit être activé pour ceux-ci." },
   nudgeLocal: { en: "Starts in 24 hours. You haven't answered yet.", fr: "Commence dans 24 heures. Tu n'as pas encore répondu." },

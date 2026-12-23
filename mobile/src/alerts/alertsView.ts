@@ -29,7 +29,8 @@ export const PUSH_GROUPS: PushGroup[] = [
     { key: "craftUpdates", title: { en: "Crafting requests", fr: "Demandes d'artisanat" }, when: "pushCraft" },
     { key: "wishlistDrops", title: { en: "Wishlist drops", fr: "Objets de ma liste" }, when: "pushWishlistDrop" },
     { key: "bankUpdates", title: { en: "Bank requests", fr: "Demandes à la banque" }, when: "pushBank" },
-    { key: "newPolls", title: { en: "New polls", fr: "Nouveaux sondages" }, when: "pushPoll" }
+    { key: "newPolls", title: { en: "New polls", fr: "Nouveaux sondages" }, when: "pushPoll" },
+    { key: "newApplications", title: { en: "New applications (officers)", fr: "Nouvelles candidatures (officiers)" }, when: "pushApplication" }
   ] }
 ];
 

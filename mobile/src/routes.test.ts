@@ -48,6 +48,8 @@ describe("where a destination lands", () => {
     expect(routeTarget({ section: "bank" })).toEqual({ tab: "guild", part: "bank" });
     expect(notificationRoute({ type: "poll", guildDiscordId: "123456" })).toEqual({ section: "polls", guildDiscordId: "123456" });
     expect(routeTarget({ section: "polls" })).toEqual({ tab: "guild", part: "polls" });
+    expect(notificationRoute({ type: "application", guildDiscordId: "123456" })).toEqual({ section: "applications", guildDiscordId: "123456" });
+    expect(routeTarget({ section: "applications" })).toEqual({ tab: "guild", part: "applications" });
     expect(routeTarget({ section: "reserves" })).toEqual({ tab: "guild", part: "roster" });
   });
   it("sends Android Back to the home tab, and leaves the app from there", async () => {

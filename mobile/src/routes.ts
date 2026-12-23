@@ -1,9 +1,9 @@
 import { APP_LINK_ORIGINS } from "./links";
 import { characterFromLink } from "./v1/quick/names";
 
-export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting" | "bank" | "polls";
+export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting" | "bank" | "polls" | "applications";
 export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string; character?: string }
-const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting", "bank", "polls"];
+const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting", "bank", "polls", "applications"];
 
 /** App links carry destinations, never credentials or untrusted external URLs. */
 export function mobileRoute(url: string): MobileRoute | null {
@@ -54,12 +54,14 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (row.type === "bank") return { section: "bank", guildDiscordId: row.guildDiscordId };
   // Polls (review 13): a new guild poll opens Guild > Polls.
   if (row.type === "poll") return { section: "polls", guildDiscordId: row.guildDiscordId };
+  // Applications (review 15): a new application opens Guild > Applications.
+  if (row.type === "application") return { section: "applications", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
 export type TabName = "guild" | "stats" | "play" | "news" | "me";
-export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting" | "bank" | "polls";
+export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting" | "bank" | "polls" | "applications";
 /**
  * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
@@ -77,6 +79,7 @@ export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPar
     case "crafting": return { tab: "guild", part: "crafting" };
     case "bank": return { tab: "guild", part: "bank" };
     case "polls": return { tab: "guild", part: "polls" };
+    case "applications": return { tab: "guild", part: "applications" };
     default: return { tab: "guild", part: "roster" };
   }
 }

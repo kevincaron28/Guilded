@@ -11,6 +11,7 @@ import { SECTION_ART_CSS, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
+import { guildEdition } from "./game-edition.js";
 
 // Raid progress (9 December 2026, WoW Forever's first raids). Members' addons record boss kills inside raid instances
 // (addon Modules/RaidProgress.lua); companions upload them; this file stores them and ranks guilds on a public board:
@@ -208,11 +209,14 @@ type KnownNamesDb = { guildRosterEntry: { findMany: (args: never) => Promise<{ n
 
 /** The guild's own characters: its in-game roster (members still in the guild) and the characters its members linked. */
 export async function guildKnownNames(db: KnownNamesDb, guildId: string): Promise<Set<string>> {
+  const edition = await guildEdition(db, guildId);
   const [roster, linked] = await Promise.all([
-    db.guildRosterEntry.findMany({ where: { guildId, gameEdition: "forever", inGuild: true }, select: { nameKey: true }, take: 5000 } as never),
+    db.guildRosterEntry.findMany({ where: { guildId, gameEdition: edition, inGuild: true }, select: { nameKey: true }, take: 5000 } as never),
     db.character.findMany({ where: { member: { guildId } }, select: { name: true }, take: 5000 } as never)
   ]);
-  return new Set([...roster.map((row) => row.nameKey), ...linked.map((row) => key(row.name))].filter(Boolean));
+  // Another WoW version's roster keys carry the realm ("name-realm"); a kill names the character alone.
+  const rosterNames = roster.flatMap((row) => edition === "forever" ? [row.nameKey] : [row.nameKey, row.nameKey.split("-")[0] ?? ""]);
+  return new Set([...rosterNames, ...linked.map((row) => key(row.name))].filter(Boolean));
 }
 
 export interface ApplyRaidKills { stored: number; confirmed: number; refused: number; reasons: Partial<Record<RaidKillRefusal | "room", number>> }

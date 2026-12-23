@@ -8,7 +8,7 @@ import { clearSession, type Session } from "../../storage";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { isApplications, parseApplications, type ApplicationRow, type ApplicationsAnswer } from "./logic";
+import { coresIn, filterApplications, isApplications, isLongAnswer, parseApplications, rolesIn, waitingDays, type ApplicationRow, type ApplicationsAnswer, type Role } from "./logic";
 
 // Guild > More > Applications. Officers (and a core's officers, for their core) see the waiting applications and accept or refuse them,
 // with the same follow-ups as the Discord card. Everyone else sees only their own applications. The lead shows it to officers only.
@@ -30,7 +30,11 @@ const words = {
   avail: { en: "Availability", fr: "Disponibilités" },
   general: { en: "General", fr: "Général" },
   PENDING: { en: "waiting", fr: "en attente" }, TRIAL: { en: "on trial", fr: "à l'essai" }, APPROVED: { en: "accepted", fr: "acceptée" }, REJECTED: { en: "refused", fr: "refusée" },
-  TANK: { en: "Tank", fr: "Tank" }, HEALER: { en: "Healer", fr: "Soigneur" }, DPS: { en: "DPS", fr: "DPS" }
+  TANK: { en: "Tank", fr: "Tank" }, HEALER: { en: "Healer", fr: "Soigneur" }, DPS: { en: "DPS", fr: "DPS" },
+  sure: { en: "Refuse {name}? This can't be undone.", fr: "Refuser {name} ? C'est définitif." }, yesRefuse: { en: "Yes, refuse", fr: "Oui, refuser" }, keep: { en: "Keep it", fr: "La garder" },
+  waited: { en: "Waiting {n} days", fr: "En attente depuis {n} jours" }, waited1: { en: "Waiting 1 day", fr: "En attente depuis 1 jour" }, today: { en: "Applied today", fr: "Reçue aujourd'hui" },
+  anyRole: { en: "All roles", fr: "Tous les rôles" }, anyCore: { en: "All cores", fr: "Tous les groupes" },
+  readMore: { en: "Read more", fr: "Lire la suite" }, readLess: { en: "Show less", fr: "Réduire" }, noMatch: { en: "No waiting application matches.", fr: "Aucune candidature en attente ne correspond." }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -41,16 +45,30 @@ const SAMPLE: ApplicationsAnswer = { officer: true, mine: [], recent: [], pendin
 ] };
 
 function Row({ row, lang, onDecide, busy }: { row: ApplicationRow; lang: Lang; onDecide?: (decision: "accept" | "refuse") => void; busy: boolean }) {
+  // Page review 15: Refuse asks once more (it can't be undone), long answers fold, waiting applications say how long they waited.
+  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
+  const long = isLongAnswer(row.experience) || isLongAnswer(row.availability) || (row.notes ? isLongAnswer(row.notes) : false);
+  const fold = long && !open ? 3 : undefined;
+  const days = onDecide ? waitingDays(row.createdAt) : null;
   return <Card style={{ marginTop: 12 }}>
     <Text style={common.heroTitle}>{row.character}</Text>
     <Text style={common.muted}>{[row.className, row.spec, row.role ? w(row.role, lang) : null, row.core ? row.core.name : w("general", lang)].filter(Boolean).join(" · ")}</Text>
-    <Text style={common.body}>{w("exp", lang)}: {row.experience}</Text>
-    <Text style={common.body}>{w("avail", lang)}: {row.availability}</Text>
-    {row.notes ? <Text style={common.body}>{row.notes}</Text> : null}
+    {days !== null ? <Text style={[common.muted, days >= 2 ? { color: colors.gold, fontWeight: "700" } : null]}>{days === 0 ? w("today", lang) : days === 1 ? w("waited1", lang) : w("waited", lang).replace("{n}", String(days))}</Text> : null}
+    <Text style={common.body} numberOfLines={fold}>{w("exp", lang)}: {row.experience}</Text>
+    <Text style={common.body} numberOfLines={fold}>{w("avail", lang)}: {row.availability}</Text>
+    {row.notes ? <Text style={common.body} numberOfLines={fold}>{row.notes}</Text> : null}
+    {long ? <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={common.textButton}><Text style={{ color: colors.gold }}>{w(open ? "readLess" : "readMore", lang)}</Text></Pressable> : null}
     <Text style={common.muted}>{statusWord(row.status, lang)} · {formatWhen(row.reviewedAt ?? row.createdAt, lang)}</Text>
-    {onDecide ? <View style={common.langRow}>
+    {onDecide && confirming ? <View style={{ gap: 8 }}>
+      <Text style={common.body}>{w("sure", lang).replace("{name}", row.character)}</Text>
+      <View style={common.langRow}>
+        <Pressable disabled={busy} onPress={() => { setConfirming(false); onDecide("refuse"); }} accessibilityRole="button" style={[common.primary, { flex: 1 }, busy && common.disabled]}><Text style={common.primaryText}>{w("yesRefuse", lang)}</Text></Pressable>
+        <Pressable onPress={() => setConfirming(false)} accessibilityRole="button" style={[common.secondary, { flex: 1 }]}><Text style={common.secondaryText}>{w("keep", lang)}</Text></Pressable>
+      </View>
+    </View> : onDecide ? <View style={common.langRow}>
       <Pressable disabled={busy} onPress={() => onDecide("accept")} accessibilityRole="button" style={[common.primary, { flex: 1 }, busy && common.disabled]}><Text style={common.primaryText}>{w("accept", lang)}</Text></Pressable>
-      <Pressable disabled={busy} onPress={() => onDecide("refuse")} accessibilityRole="button" style={[common.secondary, { flex: 1 }, busy && common.disabled]}><Text style={common.secondaryText}>{w("refuse", lang)}</Text></Pressable>
+      <Pressable disabled={busy} onPress={() => setConfirming(true)} accessibilityRole="button" style={[common.secondary, { flex: 1 }, busy && common.disabled]}><Text style={common.secondaryText}>{w("refuse", lang)}</Text></Pressable>
     </View> : null}
   </Card>;
 }
@@ -67,6 +85,9 @@ export function ApplicationsScreen({ lang, session }: { lang: Lang; session: Ses
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const deciding = useRef(false);
+  // Page review 15: role and core filters on the waiting list.
+  const [role, setRole] = useState<Role | null>(null);
+  const [core, setCore] = useState<string | null>(null);
   const data = feed.data;
   const decide = async (row: ApplicationRow, decision: "accept" | "refuse") => {
     if (deciding.current) return;
@@ -89,7 +110,17 @@ export function ApplicationsScreen({ lang, session }: { lang: Lang; session: Ses
     {problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
     {data.officer ? <>
       <Text style={common.label}>{w("waiting", lang)}</Text>
-      {data.pending.length === 0 ? <EmptyState art="guild" boxed message={w("none", lang)} /> : data.pending.map((row) => <Row key={row.id} row={row} lang={lang} busy={busy} onDecide={(d) => void decide(row, d)} />)}
+      {data.pending.length === 0 ? <EmptyState art="guild" boxed message={w("none", lang)} /> : (() => {
+        const roles = rolesIn(data.pending), cores = coresIn(data.pending);
+        const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+          style={[common.chip, on && common.chipOn]}><Text style={[common.chipText, on && common.chipTextOn]}>{label}</Text></Pressable>;
+        const shown = filterApplications(data.pending, role && roles.includes(role) ? role : null, core && cores.some((c) => c.id === core) ? core : null);
+        return <>
+          {roles.length > 1 ? <View style={common.chips}>{[chip(!role, w("anyRole", lang), () => setRole(null), "any"), ...roles.map((r) => chip(role === r, w(r, lang), () => setRole(role === r ? null : r), r))]}</View> : null}
+          {cores.length > 1 ? <View style={common.chips}>{[chip(!core, w("anyCore", lang), () => setCore(null), "any"), ...cores.map((c) => chip(core === c.id, c.name ?? w("general", lang), () => setCore(core === c.id ? null : c.id), c.id))]}</View> : null}
+          {shown.length === 0 ? <Text style={common.muted}>{w("noMatch", lang)}</Text> : shown.map((row) => <Row key={row.id} row={row} lang={lang} busy={busy} onDecide={(d) => void decide(row, d)} />)}
+        </>;
+      })()}
       {data.recent.length ? <>
         <Text style={common.label}>{w("recent", lang)}</Text>
         {data.recent.map((row) => <Row key={row.id} row={row} lang={lang} busy={busy} />)}

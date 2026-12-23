@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { cacheKey } from "./cache";
 import { classColor, classMix, fetchBoards, fetchRoleBoard, gradeColor, shortBracket, fetchPublicGuild, type BoardBracket, type Boards, type GradeRoleKey, type PublicGuild, type RoleGradeBoard } from "./publicApi";
 import { useCachedResource } from "./useCachedResource";
@@ -7,6 +7,8 @@ import { useBack } from "./useBack";
 import { classLabel, roleLabel, shownEdition, type Lang } from "./i18n";
 import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, SegmentedTabs, colors, usePullToRefresh } from "./ui";
 import { CharacterPage } from "./me/CharacterPage";
+import { useFavourites } from "./useFavourites";
+import { classesOn, filterCharacters, filterGuilds, firstRows, FIRST_ROWS, isFollowed, isMyGuild, rolesOn } from "./boardView";
 
 /** A character tapped on a public board: its public page (UX audit 6 Dec, finding 12). */
 export interface PickedCharacter { name: string; className: string | null; level: number | null }
@@ -35,6 +37,11 @@ const words = {
   dps: { en: "DPS", fr: "DPS" },
   best: { en: "best", fr: "meilleure" },
   dungeonsCount: { en: "dungeons", fr: "donjons" },
+  search: { en: "Search a name or a guild", fr: "Cherche un nom ou une guilde" },
+  allClasses: { en: "All classes", fr: "Toutes les classes" }, allRoles: { en: "All roles", fr: "Tous les rôles" },
+  noMatch: { en: "No one on this board matches.", fr: "Personne sur ce classement ne correspond." },
+  showAll: { en: "Show all {n}", fr: "Tout afficher ({n})" },
+  followed: { en: "followed", fr: "suivi" }, myGuild: { en: "your guild", fr: "ta guilde" },
   roleNone: { en: "No one is graded yet. A run gets grades once enough players of the same role compare in a dungeon, and a player shows here with graded runs in a few dungeons.", fr: "Personne n'est encore noté. Un parcours reçoit ses notes quand assez de joueurs du même rôle se comparent dans un donjon, et un joueur apparaît ici avec des parcours notés dans quelques donjons." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -65,7 +72,14 @@ export function SeasonPicker({ lang, seasons, value, onChange }: { lang: Lang; s
   </View>;
 }
 
-export function PublicBoards({ origin, lang, header, onPull }: { origin: string; lang: Lang; header?: ReactNode; onPull?: () => Promise<unknown> }) {
+export function PublicBoards({ origin, lang, header, onPull, myGuild }: { origin: string; lang: Lang; header?: ReactNode; onPull?: () => Promise<unknown>; myGuild?: string | null }) {
+  // Page review 18: followed players and my guild stand out; class, role and search narrow the board; the first ten show first.
+  const followed = useFavourites().list;
+  const [classPick, setClassPick] = useState<string | null>(null);
+  const [rolePick, setRolePick] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [allCharacters, setAllCharacters] = useState(false);
+  const [allGuilds, setAllGuilds] = useState(false);
   const [bracket, setBracket] = useState(0);
   const [slug, setSlug] = useState<string | null>(null);
   const [picked, setPicked] = useState<PickedCharacter | null>(null);
@@ -83,6 +97,13 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   if (picked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={picked.name} className={picked.className} level={picked.level} onBack={() => setPicked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   if (slug) return <PublicGuildView origin={origin} lang={lang} slug={slug} onBack={() => setSlug(null)} />;
   const current: BoardBracket | undefined = boards?.brackets[Math.min(bracket, (boards?.brackets.length ?? 1) - 1)];
+  const classes = current ? classesOn(current.characters) : [], roleList = current ? rolesOn(current.characters) : [];
+  const characters = current ? filterCharacters(current.characters, { className: classPick && classes.includes(classPick) ? classPick : null, role: rolePick && roleList.includes(rolePick) ? rolePick : null, query }) : [];
+  const guilds = current ? filterGuilds(current.guilds, query) : [];
+  const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+    style={[styles.chip, on && styles.chipOn]}><Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text></Pressable>;
+  const more = (shown: number, total: number, all: boolean, open: () => void) => !all && total > FIRST_ROWS && shown < total
+    ? <Pressable onPress={open} accessibilityRole="button" style={styles.back}><Text style={styles.link}>{w("showAll", lang).replace("{n}", String(total))}</Text></Pressable> : null;
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
     {header}
     {/* UX audit 6 Dec: the Dungeons picker above already names the page and the summary card the season, so the big
@@ -99,15 +120,23 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
         ? <View style={styles.bracketBar}><SegmentedTabs fill options={boards.brackets.map((b, i) => ({ value: i, label: shortBracket(b.name) }))} value={bracket} onChange={setBracket} /></View>
         : <View style={styles.tabs}>{boards.brackets.map((b, i) => <Pressable key={b.key} onPress={() => setBracket(i)} style={[styles.chip, i === bracket && styles.chipOn]} accessibilityRole="button" accessibilityLabel={b.name} accessibilityState={{ selected: i === bracket }}><Text style={[styles.chipText, i === bracket && styles.chipTextOn]}>{b.name}</Text></Pressable>)}</View>)}
       {current && <>
+        {current.characters.length > 0 || current.guilds.length > 0 ? <TextInput value={query} onChangeText={setQuery} placeholder={w("search", lang)} placeholderTextColor={colors.muted}
+          style={styles.search} accessibilityLabel={w("search", lang)} autoCorrect={false} autoCapitalize="none" maxLength={40} clearButtonMode="while-editing" /> : null}
         <Text style={styles.label}>{w("characters", lang).toUpperCase()}</Text>
-        <Card style={styles.card}>{current.characters.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.characters.map((c) => <Row key={`${c.rank}-${c.name}`}
+        {classes.length > 1 ? <View style={styles.tabs}>{[chip(!classPick, w("allClasses", lang), () => setClassPick(null), "all"), ...classes.map((k) => chip(classPick === k, classLabel(k, lang), () => setClassPick(classPick === k ? null : k), k))]}</View> : null}
+        {roleList.length > 1 ? <View style={styles.tabs}>{[chip(!rolePick, w("allRoles", lang), () => setRolePick(null), "all"), ...roleList.map((k) => chip(rolePick === k, roleLabel(k, lang), () => setRolePick(rolePick === k ? null : k), k))]}</View> : null}
+        <Card style={styles.card}>{current.characters.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : characters.length === 0 ? <Text style={styles.sub}>{w("noMatch", lang)}</Text>
+          : firstRows(characters, allCharacters || characters.length < current.characters.length).map((c) => { const star = isFollowed(c.name, followed); return <View key={`${c.rank}-${c.name}`} style={star ? styles.mine : null}><Row
           leading={<><Place origin={origin} rank={c.rank} />{classIconFile(c.className) ? <Image source={{ uri: web(origin, classIconFile(c.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
-          name={c.name} nameColor={classColor(c.className)} sub={[c.guild ? `<${c.guild}>` : null, classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm)].filter(Boolean).join(" · ")} score={c.points}
-          trailing={<Glyph name="next" />} onPress={() => setPicked({ name: c.name, className: c.className, level: null })} />)}</Card>
+          name={star ? `★ ${c.name}` : c.name} nameColor={classColor(c.className)} sub={[c.guild ? `<${c.guild}>` : null, classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm), star ? w("followed", lang) : null].filter(Boolean).join(" · ")} score={c.points}
+          trailing={<Glyph name="next" />} onPress={() => setPicked({ name: c.name, className: c.className, level: null })} /></View>; })}</Card>
+        {more(firstRows(characters, allCharacters).length, characters.length, allCharacters || characters.length < current.characters.length, () => setAllCharacters(true))}
         <Text style={styles.label}>{w("guilds", lang).toUpperCase()}</Text>
-        <Card style={styles.card}>{current.guilds.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.guilds.map((g) => <Row key={g.id}
-          leading={<Place origin={origin} rank={g.rank} />} name={g.name} score={g.points} trailing={g.slug ? <Glyph name="next" /> : undefined}
-          onPress={() => { if (g.slug) setSlug(g.slug); }} disabled={!g.slug} />)}</Card>
+        <Card style={styles.card}>{current.guilds.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : guilds.length === 0 ? <Text style={styles.sub}>{w("noMatch", lang)}</Text>
+          : firstRows(guilds, allGuilds || guilds.length < current.guilds.length).map((g) => { const mine = isMyGuild(g.name, myGuild); return <View key={g.id} style={mine ? styles.mine : null}><Row
+          leading={<Place origin={origin} rank={g.rank} />} name={g.name} sub={mine ? w("myGuild", lang) : null} score={g.points} trailing={g.slug ? <Glyph name="next" /> : undefined}
+          onPress={() => { if (g.slug) setSlug(g.slug); }} disabled={!g.slug} /></View>; })}</Card>
+        {more(firstRows(guilds, allGuilds).length, guilds.length, allGuilds || guilds.length < current.guilds.length, () => setAllGuilds(true))}
       </>}
     </>}
   </ScrollView>;
@@ -176,6 +205,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 }, chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }, chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { color: colors.muted, fontSize: 12 }, chipTextOn: { color: colors.ink, fontWeight: "700" },
   bracketBar: { marginVertical: 8 },
+  search: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44, marginTop: 12 },
+  mine: { backgroundColor: "rgba(212,175,55,0.12)", borderRadius: 8, borderLeftWidth: 3, borderLeftColor: colors.gold },
   coreName: { color: colors.text, fontSize: 17, fontWeight: "700" }, grade: { fontWeight: "700", fontSize: 16, minWidth: 40, textAlign: "right" },
   mixRow: { flexDirection: "row", alignItems: "center", paddingVertical: 5, gap: 10 }, mixName: { width: 90, fontSize: 12 }, barTrack: { flex: 1, height: 8, backgroundColor: colors.line, borderRadius: 4 }, bar: { height: 8, borderRadius: 4 }, mixCount: { color: colors.muted, width: 24, textAlign: "right", fontSize: 12 }
 });

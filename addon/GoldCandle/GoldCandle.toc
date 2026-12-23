@@ -39,4 +39,5 @@ Tooltip.lua
 Chart.lua
 Minimap.lua
 Window.lua
+Detail.lua
 

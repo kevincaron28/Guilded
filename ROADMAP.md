@@ -13,6 +13,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 **23 December 2026:** 10.3.0 is prepared ([release notes](docs/V10_3_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_3_0_RELEASE_ACCEPTANCE.md)): the linked group finder (#1872, #1876; owner, 23 December 2026: "Add it"), Discord sync for every WoW version and the bot changes merged since 10.2.0.
 
+**23 December 2026 (night):** GoldCandle detail panel and Edit post, like TSM's Auctioning page (Kevin: "i want goldcandle addon to look more like tsm, with more usefull information, i also want to be able to quickly edit my post"): merged on Kevin's "Merge it now" (#1911, 23 December). To do: an in-game look on WoW Forever (panel side, Edit post, one post at an edited price), only while Kevin is not playing; it goes in GoldCandle's next version after 0.7.0 (no version bump or CurseForge upload yet). Previews come from `scripts/goldcandle-preview/`.
+
 **23 December 2026 (evening):** five addon ideas are on the roadmap for 24 December, in Kevin's order (AN1 to AN5), with what a 10.4.0 release from main would hold today: see "Addon next steps" below.
 
 **23 December 2026 (later):** every open Guilded roadmap idea is built and merged: posting a group from the addon (#1896), website ideas WP5 to WP13 (#1891, #1892, #1893, #1897, #1904, #1906), GoldCandle guild prices and streamer mode (GP8, SM7, #1907). Owed: a bot redeploy for #1904, #1906 and #1907 (the one at 9:12 Toronto covered #1816 and #1891 to #1897), and the next addon and companion release for #1896 and #1907. To do: retake the CurseForge Role grades screenshot once dungeon runs record grades (the empty shot was removed from the gallery on 23 December at Kevin's choice).

@@ -34,10 +34,12 @@ local REASONS = {
   avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", lessoncap = "Capped to what you sell",
   stale = "Refresh the market price", budget = "Spending limit reached", priceunavailable = "Price unavailable",
   postwarning = "Confirm the post", unknownoutcome = "Outcome unknown \194\183 check the auction house",
-  changeditem = "Item changed \194\183 scan again",
+  changeditem = "Item changed \194\183 scan again", edited = "Your edit",
 }
+ns.REASONS = REASONS
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
+ns.GOLD, ns.BG = GOLD, BG
 
 local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
 ns.shortChar = shortChar
@@ -57,6 +59,9 @@ local function setBackdrop(f, bg, edge)
   f:SetBackdropBorderColor(color(edge or GOLD, 0.55))
 end
 
+ns.qualityName = function(id, fallback) return qualityName(id, fallback) end
+ns.setBackdrop = function(f, bg, edge) return setBackdrop(f, bg, edge) end
+
 local function flatButton(parent, text, w, h, onClick)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(w, h)
@@ -72,6 +77,7 @@ local function flatButton(parent, text, w, h, onClick)
   function b:SetLabel(t) self.text:SetText(t) end
   return b
 end
+ns.flatButton = function(parent, text, w, h, onClick) return flatButton(parent, text, w, h, onClick) end
 
 -- The list ---------------------------------------------------------------------------
 
@@ -280,8 +286,11 @@ local function scanSummary(scan)
 end
 
 local function rowFor(r)
-  local d = { id = r.id, link = r.link, name = qualityName(r.id, r.name), dim = r.state == "skip" or r.state == "done", mark = r == ns.currentRow() }
-  d.onClick = function() ns.pickRow(r); ns.refresh() end
+  local d = { id = r.id, link = r.link, name = qualityName(r.id, r.name), dim = r.state == "skip" or r.state == "done", mark = r == ns.currentRow(),
+    selected = ns.detailRow ~= nil and r == ns.detailRow and r ~= ns.currentRow() }
+  -- A click shows the row in the detail panel (Detail.lua) and makes it the next one; a right-click on a post opens Edit post.
+  d.onClick = function() ns.detailRow = r; ns.pickRow(r); ns.refresh() end
+  if r.kind == "post" then d.onRightClick = function() ns.detailRow = r; if ns.openPostEdit then ns.openPostEdit(r) end; ns.refresh() end end
   local reason = r.reason and L(REASONS[r.reason] or r.reason) or ""
   if r.state == "busy" then reason = L("Waiting for the auction house...") end
   if r.kind == "post" then
@@ -331,6 +340,7 @@ local function actionLabel(row)
   if row.kind == "post" and row.state == "confirm" then
     return string.format(L("Confirm post \194\183 %s per unit"), ns.money(row.price, true))
   end
+  if row.kind == "post" and row.edited then return string.format(L("Post %d \194\183 %s per unit \194\183 your edit"), row.qty or 1, ns.money(row.price, true)) end
   if row.kind == "post" then return string.format(L("Post %d \194\183 %s per unit"), row.qty or 1, ns.money(row.price, true)) end
   if row.kind == "cancel" then return string.format(L("Cancel %d"), row.qty or 1) end
   if row.state == "confirm" then return string.format(L("Confirm: %d for %s"), row.qty or 1, ns.money(row.confirmTotal or row.total or 0, true)) end
@@ -1654,6 +1664,17 @@ function ns.redraw()
   for key, b in pairs(footer.stockFilters) do b:SetBackdropBorderColor(color(key == stockFilter and GOLD or { 0.35, 0.33, 0.28 }, key == stockFilter and 0.9 or 1)) end
   for key, b in pairs(footer.periods) do b:SetBackdropBorderColor(color(key == (ledgerPeriod or 0) and GOLD or { 0.35, 0.33, 0.28 }, key == (ledgerPeriod or 0) and 0.9 or 1)) end
   ns.drawList()
+  if ns.refreshDetail then ns.refreshDetail() end
+end
+-- The view the window shows, and the scan kind the detail panel follows (a scan tab, or the daily run's step).
+function ns.currentView() return view end
+function ns.detailKind()
+  if view == "today" then return ns.routineActive() and ns.routineKind() or nil end
+  return isScanView(view) and view or nil
+end
+function ns.reasonText(r)
+  if not r or not r.reason then return "" end
+  return L(REASONS[r.reason] or r.reason)
 end
 
 -- How many rows fit: the list grows with the window.
@@ -1734,6 +1755,7 @@ local function build()
   close:SetPoint("TOPRIGHT", 2, 2)
   local gear = flatButton(window, L("Settings"), 70, 20, function() selectView(view == "settings" and "today" or "settings") end)
   gear:SetPoint("TOPRIGHT", -30, -10)
+  window.gear = gear
   window.header = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   window.header:SetPoint("RIGHT", gear, "LEFT", -8, 0)
   window.header:SetJustifyH("RIGHT")
@@ -1791,6 +1813,7 @@ local function build()
   footer.progress:SetMinMaxValues(0, 1)
 
   footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function()
+    ns.detailRow = nil -- the detail panel follows the next row once this one goes
     if view == "today" then ns.routineKey() else ns.nextAction() end
     ns.refresh()
   end)
@@ -1798,7 +1821,7 @@ local function build()
   setBackdrop(footer.action, { 0.30, 0.23, 0.05, 1 }, GOLD)
   footer.action.text:SetFontObject("GameFontNormal")
   footer.action:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(color(GOLD, 0.55)) end)
-  footer.skip = flatButton(window, L("Skip"), 78, 34, function() ns.skipRow(); ns.refresh() end)
+  footer.skip = flatButton(window, L("Skip"), 78, 34, function() ns.detailRow = nil; ns.skipRow(); ns.refresh() end)
   footer.skip:SetPoint("BOTTOMRIGHT", -12, 36)
   footer.scan = flatButton(window, L("Scan"), 118, 22, startScan)
   footer.scan:SetPoint("BOTTOMLEFT", 12, 10)
@@ -2697,6 +2720,7 @@ function GoldCandle_Next()
   if not ns.ahOpen then return end
   local modal = window and rawget(window, "modal")
   if modal and modal:IsVisible() then return end
+  ns.detailRow = nil
   if view == "today" or ns.routineActive() or not ns.currentRow() then ns.routineKey() else ns.nextAction() end
   ns.refresh()
 end

@@ -6,6 +6,11 @@ Prices shared with your guild, and other ideas from Blackthornes Tradeskills:
 - **A lone listing far under the rest** is left out when posting and cancelling: GoldCandle matches the next price instead of selling everything far too cheap (`/gc lone off` matches it again).
 - **Sells fast / slowly** in item tooltips, from the GoldCandle app's sales of the last 24 hours against what is listed now.
 
+A detail panel beside the window, and Edit post (like TSM's Auctioning page):
+
+- **Detail panel**: in Post, Cancel, Buy, Vendor and Shopping scans, and on the Daily run's steps, a panel docks beside GoldCandle's window for the row you click (or the next one the big button does): its rule, buyout, total, deposit cost, duration and why GoldCandle picked that price, the rule's floor, usual and highest prices, the market price and where it comes from, the merchant price, your last 30 days of posts and sales, and every listing the house showed for it, cheapest first, with your floor, usual price and your post marked among them and your own listings in gold. It opens on whichever side of the window has room on screen; its X hides it and **Details** brings it back.
+- **Edit post**: change a post's price per unit, quantity and duration before it goes up (Edit post in the panel, or right-click the row). Quick buttons set the lowest listing, your floor, usual or highest price, or 1c under; a click on a listing posts at that price (shift-click: 1c under). The edit lasts for this scan; **Reset to GoldCandle's price** puts the suggestion back. A row GoldCandle kept back (under your floor, post limit) can be posted this way too. Limits: never under what a merchant pays after the house's cut, at most what your bags hold, gear stays one per post; the panel warns when you go under your floor, over your highest price or over your post limit.
+
 Streamer mode: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***` in GoldCandle's window, minimap tooltip and cards. Auction prices stay.
 
 # GoldCandle 0.7.0 beta (23 December 2026)

@@ -1,0 +1,17 @@
+# GoldCandle preview stills
+
+Draws GoldCandle's window from the real addon code, without the game, for a quick look at a layout change before an
+in-game test. Not a substitute for in-game captures (the CurseForge gallery uses real ones): fonts are stand-ins,
+item icons are lettered tiles and the auction house is the test mocks plus `scenes/world.lua`.
+
+```
+node scripts/goldcandle-preview/dump.mjs post_edit /tmp/post_edit.json
+python3 scripts/goldcandle-preview/render.py /tmp/post_edit.json /tmp/post_edit.png --crop 0,40,960,640
+```
+
+- `dump.mjs` loads `tests/lua/harness.ts`'s small WoW, `frames.lua` (frames that record anchors, sizes, colours and
+  text), the auction house mocks of `tests/lua/goldcandle.test.ts`, `scenes/world.lua`, every file in
+  `GoldCandle.toc`, then plays `scenes/<scene>.lua` and writes the frames as JSON.
+- `render.py` (Pillow) resolves the anchors and draws them, twice the game's size.
+- Scenes: `post_detail` (detail panel), `post_edit` (Edit post open), `post_left` (window at the right edge: the panel
+  opens on its left), `daily_post` (the Daily run's Post step). `setup_post.lua` is their shared start.

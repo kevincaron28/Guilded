@@ -34,6 +34,9 @@ const words = {
   mine: { en: "MY REQUESTS", fr: "MES DEMANDES" },
   failed: { en: "The guild bank is unavailable right now.", fr: "La banque de guilde est indisponible pour le moment." },
   more: { en: "Show more", fr: "Afficher plus" },
+  cancelRequest: { en: "Cancel request", fr: "Annuler la demande" },
+  cancelled: { en: "Request cancelled.", fr: "Demande annulée." },
+  failedCancel: { en: "That request was not cancelled.", fr: "Cette demande n'a pas été annulée." },
   allTabs: { en: "All tabs", fr: "Tous les onglets" },
   sortName: { en: "A to Z", fr: "A à Z" }, sortStock: { en: "Most in stock", fr: "Plus en stock" }, sortQuality: { en: "Best quality", fr: "Meilleure qualité" },
   stale: { en: "Last read {n} days ago, so the stock may have changed.", fr: "Lue il y a {n} jours, le stock a peut-être changé." },
@@ -72,6 +75,14 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
   const [problem, setProblem] = useState<string | null>(null);
   const sending = useRef(false);
   const data = feed.data;
+  const cancelling = useRef(false);
+  const cancelRequest = async (id: string) => {
+    if (!session || cancelling.current) return;
+    cancelling.current = true; setProblem(null); setNotice(null);
+    try { await new GuildedClient(session.apiOrigin, session.companionCredential).cancelBankRequest(session.guildDiscordId, id); setNotice(w("cancelled", lang)); feed.reload(); }
+    catch (error) { setNotice(errorText(error, lang, w("failedCancel", lang))); }
+    finally { cancelling.current = false; }
+  };
   const send = async () => {
     if (!asking || sending.current) return;
     const count = Math.max(1, Math.min(1000, Math.floor(Number(quantity) || 1)));
@@ -104,6 +115,8 @@ export function BankScreen({ lang, session }: { lang: Lang; session: Session | n
       {data.requests.map((r) => <View key={r.id} style={common.row}>
         <Text style={[common.body, { flex: 1 }]}>{r.quantity} × {r.item}</Text>
         <Text style={common.muted}>{statusWord(r.status, lang)} · {formatWhen(r.createdAt, lang)}</Text>
+        {session && r.status === "PENDING" ? <Pressable onPress={() => void cancelRequest(r.id)} accessibilityRole="button" accessibilityLabel={`${w("cancelRequest", lang)}: ${r.item}`}
+          style={[common.secondary, { minHeight: 36, paddingHorizontal: 10, marginLeft: 8 }]}><Text style={common.secondaryText}>✕</Text></Pressable> : null}
       </View>)}
     </View> : null}
     {data.items.length === 0 ? <EmptyState art="guild" boxed message={w("empty", lang)} /> : <>

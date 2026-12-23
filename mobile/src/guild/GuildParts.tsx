@@ -4,7 +4,7 @@ import { raidShareMessage, raidShareUrl } from "../v1/quick/share";
 import { ReserveForm } from "./ReserveForm";
 import type { Session } from "../storage";
 import { signable, type Choice, type MySignup, type RaidRoleName } from "../signups";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { discordEventLink, withMine, type CoreBoard, type HubView, type ManageView, type StandingsView } from "../api";
 import { classLabel, formatPr, formatWhen, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
@@ -94,7 +94,7 @@ export function Reserves({ lang, hub, error, session, onChanged, wishlist = [] }
   </>;
 }
 
-export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, rosterSession = null, belowNext, shortcuts, suggested = null }: {
+export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, rosterSession = null, belowNext, shortcuts, openRaidId = null, suggested = null }: {
   lang: Lang; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
@@ -111,6 +111,8 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
   shareGuild?: string;
   /** Drawn right under the next raid (the reset and help card, the last raid recap, officer tools). */
   belowNext?: ReactNode;
+  /** A raid to open in Upcoming (page review 4: the raid an officer just posted). */
+  openRaidId?: string | null;
   /** The role my answers start on before I pick one (page review 2: my main's, else my usual one). */
   suggested?: SuggestedRole | null;
   /** Raid prep, I'm away and My record links, at the foot of the next raid's card (page review 1: they replace a second row of tabs). */
@@ -119,7 +121,8 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
   // Only bot-made raids have a sign-up list; the sample guild answers on the phone itself.
   const answerable = (id: string) => Boolean(onAnswer) && (preview || signable(id));
   // The one Upcoming line opened into its full post (page review 1: the others stay one line each).
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openRaidId);
+  useEffect(() => { if (openRaidId) setOpenId(openRaidId); }, [openRaidId]);
   if (error && !standings) return <Text style={common.error}>{error}</Text>;
   if (!standings) return error ? <Text style={common.error}>{error}</Text> : null;
   const next = standings.nextRaid;

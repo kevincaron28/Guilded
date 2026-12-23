@@ -70,7 +70,7 @@ export function useGuild(defaultOrigin: string) {
   // The raid whose "I'm in" brought up the reminder offer (it stays there to say how it went).
   const [reminderOffer, setReminderOffer] = useState<string | null>(null);
   const reminderOffered = useRef(true);
-  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true });
+  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, craftUpdates: true, wishlistDrops: true, bankUpdates: true, newPolls: true, newApplications: false });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [pushNeedsSettings, setPushNeedsSettings] = useState(false);
@@ -150,7 +150,7 @@ export function useGuild(defaultOrigin: string) {
       setRemoteOn(state.enabled);
       setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges,
         raidReminders: state.raidReminders, raidChanges: state.raidChanges,
-        groupJoins: state.groupJoins, groupAccepted: state.groupAccepted, groupFull: state.groupFull, groupMatches: state.groupMatches });
+        groupJoins: state.groupJoins, groupAccepted: state.groupAccepted, groupFull: state.groupFull, groupMatches: state.groupMatches, craftUpdates: state.craftUpdates, wishlistDrops: state.wishlistDrops, bankUpdates: state.bankUpdates, newPolls: state.newPolls, newApplications: state.newApplications });
       // Push was turned on before calls for help had their own channel: register again, without any prompt.
       if (!state.needsHelpChannel) return;
       const token = await pushToken(true);
@@ -218,7 +218,7 @@ export function useGuild(defaultOrigin: string) {
   // The Android home-screen widget redraws from a saved copy of the next raids and my answers (not in the sample guild).
   useEffect(() => {
     if (!snapshot || preview || !session || session.personal) return;
-    void refreshRaidWidget(widgetData(raids ?? [], answers, lang));
+    void refreshRaidWidget(widgetData(raids ?? [], answers, lang, Date.now(), session.guildDiscordId));
   }, [snapshot, preview, session, raids, answers, lang]);
 
   /**
@@ -414,7 +414,7 @@ export function useGuild(defaultOrigin: string) {
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, reminderLeads, setReminderLeads, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind, setPushKindsMany,
-    hasGuild, signedIn, guildName
+    hasGuild, signedIn, guildName, answersRead
   };
 }
 

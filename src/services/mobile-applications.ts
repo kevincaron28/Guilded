@@ -35,6 +35,8 @@ export interface ApplyForm {
 export interface ApplicationRow {
   id: string; character: string; className: string; spec: string; role: RaidRole | null; core: { id: string; name: string } | null;
   experience: string; availability: string; notes: string | null; status: ApplicationStatus; createdAt: string; reviewedAt: string | null; mine: boolean;
+  /** Page review 15: the officer's note with the decision (optional on the wire). */
+  reviewNote?: string | null;
 }
 export interface ApplicationsAnswer { officer: boolean; mine: ApplicationRow[]; pending: ApplicationRow[]; recent: ApplicationRow[] }
 
@@ -123,15 +125,16 @@ export async function submitApplication(database: Db, discordUserId: string, bod
   }
 }
 
-const select = { id: true, character: true, className: true, spec: true, role: true, coreId: true, experience: true, availability: true, notes: true, status: true, createdAt: true, reviewedAt: true,
+const select = { id: true, character: true, className: true, spec: true, role: true, coreId: true, experience: true, availability: true, notes: true, status: true, createdAt: true, reviewedAt: true, reviewNote: true,
   core: { select: { id: true, name: true } }, member: { select: { discordUserId: true } } } as const;
 type Row = {
   id: string; character: string; className: string; spec: string; role: RaidRole | null; coreId: string | null; experience: string; availability: string; notes: string | null; status: ApplicationStatus;
-  createdAt: Date; reviewedAt: Date | null; core: { id: string; name: string } | null; member: { discordUserId: string };
+  createdAt: Date; reviewedAt: Date | null; reviewNote?: string | null; core: { id: string; name: string } | null; member: { discordUserId: string };
 };
 const present = (row: Row, discordUserId: string): ApplicationRow => ({
   id: row.id, character: row.character, className: row.className, spec: row.spec, role: row.role, core: row.core, experience: row.experience, availability: row.availability, notes: row.notes,
-  status: row.status, createdAt: row.createdAt.toISOString(), reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null, mine: row.member.discordUserId === discordUserId
+  status: row.status, createdAt: row.createdAt.toISOString(), reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null, mine: row.member.discordUserId === discordUserId,
+  reviewNote: row.reviewNote ?? null
 });
 const inScope = (scope: ReviewScope, row: { coreId: string | null }) => scope.all || (row.coreId !== null && scope.coreIds.includes(row.coreId));
 
@@ -149,12 +152,17 @@ export async function applicationsFor(database: Db, discordUserId: string, guild
 }
 
 export type DecideOutcome =
-  | { status: "ok"; decision: ApplicationStatus; application: unknown; guildId: string; guildDiscordId: string }
+  | { status: "ok"; decision: ApplicationStatus; application: unknown; guildId: string; guildDiscordId: string; note: string | null }
   | { status: "invalid" } | { status: "gone" } | { status: "forbidden" } | { status: "refused"; message: string };
 
 /** accept -> APPROVED, refuse -> REJECTED, through the application service's transition (a decided application cannot change again). */
-export async function decideApplication(database: Db, reviewerDiscordUserId: string, input: { guildDiscordId?: unknown; applicationId?: unknown; decision?: unknown }, scope: ReviewScope, allows: (id: string) => boolean = () => true): Promise<DecideOutcome> {
+export const REVIEW_NOTE_MAX = 300;
+export async function decideApplication(database: Db, reviewerDiscordUserId: string, input: { guildDiscordId?: unknown; applicationId?: unknown; decision?: unknown; note?: unknown }, scope: ReviewScope, allows: (id: string) => boolean = () => true): Promise<DecideOutcome> {
   if (typeof input.applicationId !== "string" || !ID.test(input.applicationId) || (input.decision !== "accept" && input.decision !== "refuse")) return { status: "invalid" };
+  // Page review 15: an optional short note from the officer (optional, additive).
+  if (input.note !== undefined && (typeof input.note !== "string" || input.note.length > REVIEW_NOTE_MAX)) return { status: "invalid" };
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point
+  const note = typeof input.note === "string" ? input.note.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim() || null : null;
   const guild = await guildFor(database, { guildDiscordId: input.guildDiscordId }, allows);
   if (!guild) return { status: "gone" };
   const service = createApplicationService(database as unknown as PrismaClient);
@@ -167,5 +175,6 @@ export async function decideApplication(database: Db, reviewerDiscordUserId: str
   } catch (error) {
     return { status: "refused", message: error instanceof Error ? error.message : "The application could not be changed." };
   }
-  return { status: "ok", decision, application, guildId: guild.id, guildDiscordId: guild.discordId };
+  if (note) await database.application.update({ where: { id: application.id }, data: { reviewNote: note } });
+  return { status: "ok", decision, application, guildId: guild.id, guildDiscordId: guild.discordId, note };
 }

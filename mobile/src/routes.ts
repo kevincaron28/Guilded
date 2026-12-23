@@ -1,12 +1,12 @@
 import { APP_LINK_ORIGINS } from "./links";
 import { characterFromLink } from "./v1/quick/names";
 
-export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups";
+export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news" | "groups" | "crafting" | "bank" | "polls" | "applications";
 export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string; character?: string; groupId?: string }
 
 /** Page review 36: a group finder group, by its opaque id (letters, digits, - _ : only). */
 export const safeGroupId = (value: unknown): string | null => typeof value === "string" && /^[\w:-]{1,120}$/.test(value) ? value : null;
-const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups"];
+const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news", "groups", "crafting", "bank", "polls", "applications"];
 
 /** App links carry destinations, never credentials or untrusted external URLs. */
 export function mobileRoute(url: string): MobileRoute | null {
@@ -50,12 +50,22 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (row.type === "news") return { section: "news", guildDiscordId: row.guildDiscordId };
   // Finder stage 1: a group finder push (someone joined my group, a spot opened, my group is full, a group fits my filter) opens Groups.
   if (row.type === "group") { const group = safeGroupId(row.groupId); return { section: "groups", guildDiscordId: row.guildDiscordId, ...(group ? { groupId: group } : {}) }; }
+  // Crafting (review 5): someone took or finished my crafting request opens Guild > Crafting.
+  if (row.type === "craft") return { section: "crafting", guildDiscordId: row.guildDiscordId };
+  // Loot (review 9): an item on my wishlist dropped opens Guild > Loot, where tonight's loot is listed.
+  if (row.type === "drop") return { section: "reserves", guildDiscordId: row.guildDiscordId };
+  // Bank (review 11): an officer handled my bank request opens Guild > Bank, where My requests shows it.
+  if (row.type === "bank") return { section: "bank", guildDiscordId: row.guildDiscordId };
+  // Polls (review 13): a new guild poll opens Guild > Polls.
+  if (row.type === "poll") return { section: "polls", guildDiscordId: row.guildDiscordId };
+  // Applications (review 15): a new application opens Guild > Applications.
+  if (row.type === "application") return { section: "applications", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
 export type TabName = "guild" | "stats" | "play" | "news" | "me";
-export type GuildPart = "roster" | "map" | "raids" | "news" | "groups";
+export type GuildPart = "roster" | "map" | "raids" | "news" | "groups" | "crafting" | "bank" | "polls" | "applications";
 /**
  * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
@@ -70,6 +80,10 @@ export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPar
     case "map": return { tab: "guild", part: "map" };
     case "news": return { tab: "guild", part: "news" };
     case "groups": return { tab: "guild", part: "groups", ...(route.groupId ? { groupId: route.groupId } : {}) };
+    case "crafting": return { tab: "guild", part: "crafting" };
+    case "bank": return { tab: "guild", part: "bank" };
+    case "polls": return { tab: "guild", part: "polls" };
+    case "applications": return { tab: "guild", part: "applications" };
     default: return { tab: "guild", part: "roster" };
   }
 }

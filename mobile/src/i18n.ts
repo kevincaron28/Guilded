@@ -225,6 +225,11 @@ const copy = {
   pushGroupAccepted: { en: "A group spot opens up for me (waiting list)", fr: "Une place de groupe se libère pour moi (liste d'attente)" },
   pushGroupFull: { en: "A group I posted is full", fr: "Un groupe que j'ai publié est complet" },
   pushGroupMatches: { en: "A new group fits my saved filter (Groups > Filters)", fr: "Un nouveau groupe correspond à mon filtre (Groupes > Filtres)" },
+  pushWishlistDrop: { en: "An item on my wishlist drops for a guildmate", fr: "Un objet de ma liste de souhaits tombe pour un coéquipier" },
+  pushBank: { en: "An officer handles my bank request", fr: "Un officier traite ma demande à la banque" },
+  pushPoll: { en: "A new guild poll is posted", fr: "Un nouveau sondage de guilde est publié" },
+  pushApplication: { en: "Someone applies to the guild (officers)", fr: "Quelqu'un postule à la guilde (officiers)" },
+  pushCraft: { en: "Someone takes or finishes my crafting request", fr: "Quelqu'un prend ou termine ma demande d'artisanat" },
   pushKindsNote: { en: "Push must be on for these.", fr: "Le push doit être activé pour ceux-ci." },
   nudgeLocal: { en: "Starts in 24 hours. You haven't answered yet.", fr: "Commence dans 24 heures. Tu n'as pas encore répondu." },
   raidFromAlert: { en: "FROM YOUR NOTIFICATION", fr: "DEPUIS TA NOTIFICATION" },
@@ -406,11 +411,18 @@ export function t(lang: Lang, key: CopyKey, vars?: Record<string, string | numbe
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(vars[name] ?? ""));
 }
 
+// Page review 30: 12- or 24-hour times everywhere, or the language's own ("auto"). Set from prefs.ts at launch.
+export type ClockStyle = "auto" | "12" | "24";
+let clockStyle: ClockStyle = "auto";
+export function setClockStyle(style: ClockStyle): void { clockStyle = style; }
+/** The hour12 option for Intl date formats: nothing in "auto", so the language decides. */
+export const clockOption = (): { hour12?: boolean } => (clockStyle === "auto" ? {} : { hour12: clockStyle === "12" });
+
 export function formatWhen(iso: string, lang: Lang): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", {
-    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...clockOption()
   }).format(date);
 }
 

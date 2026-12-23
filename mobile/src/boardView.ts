@@ -26,3 +26,7 @@ export const isMyGuild = (name: string | null | undefined, mine: string | null |
 /** The first ten rows, or all of them once "Show all" is pressed. */
 export const FIRST_ROWS = 10;
 export const firstRows = <T,>(rows: readonly T[], all: boolean): T[] => all ? [...rows] : rows.slice(0, FIRST_ROWS);
+
+/** A run's time as m:ss (or h:mm:ss), for each dungeon's board. */
+export const clock = (sec: number): string => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`; };

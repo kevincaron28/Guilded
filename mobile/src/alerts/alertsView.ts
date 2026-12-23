@@ -5,7 +5,7 @@ import type { CopyKey, Lang } from "../i18n";
 import { REMINDER_LEADS_MS, type PlannedReminder } from "../reminders";
 
 type Kind = keyof PushKinds;
-export interface PushGroup { key: "raids" | "help" | "groups"; title: { en: string; fr: string }; kinds: { key: Kind; title: { en: string; fr: string }; when: CopyKey }[] }
+export interface PushGroup { key: "raids" | "help" | "groups" | "guild"; title: { en: string; fr: string }; kinds: { key: Kind; title: { en: string; fr: string }; when: CopyKey }[] }
 
 /** The ten push switches in three groups; `when` is the sentence that already says when each one fires. */
 export const PUSH_GROUPS: PushGroup[] = [
@@ -24,6 +24,13 @@ export const PUSH_GROUPS: PushGroup[] = [
     { key: "groupAccepted", title: { en: "Group spot opens", fr: "Place de groupe libre" }, when: "pushGroupAccepted" },
     { key: "groupFull", title: { en: "Group full", fr: "Groupe complet" }, when: "pushGroupFull" },
     { key: "groupMatches", title: { en: "Matching groups", fr: "Groupes qui correspondent" }, when: "pushGroupMatches" }
+  ] },
+  { key: "guild", title: { en: "Guild", fr: "Guilde" }, kinds: [
+    { key: "craftUpdates", title: { en: "Crafting requests", fr: "Demandes d'artisanat" }, when: "pushCraft" },
+    { key: "wishlistDrops", title: { en: "Wishlist drops", fr: "Objets de ma liste" }, when: "pushWishlistDrop" },
+    { key: "bankUpdates", title: { en: "Bank requests", fr: "Demandes à la banque" }, when: "pushBank" },
+    { key: "newPolls", title: { en: "New polls", fr: "Nouveaux sondages" }, when: "pushPoll" },
+    { key: "newApplications", title: { en: "New applications (officers)", fr: "Nouvelles candidatures (officiers)" }, when: "pushApplication" }
   ] }
 ];
 

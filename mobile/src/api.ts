@@ -133,6 +133,8 @@ export interface HubView {
   reserves: ReserveView;
   battleNet: boolean | null;
   battleTag: string | null;
+  /** The Discord server's icon (page review 16), null on an older server or one without an icon. */
+  iconUrl?: string | null;
 }
 
 export interface WishCharacter {
@@ -341,7 +343,9 @@ export function parseHub(body: unknown): HubView {
     }) : [],
     reserves: parseReserves(row.reserves),
     battleNet: link ? bool(link.battleNet) : null,
-    battleTag: link ? str(link.battleTag) : null
+    battleTag: link ? str(link.battleTag) : null,
+    // Page review 16: the Discord server's icon, only from Discord's own image address (a newer server).
+    iconUrl: typeof guild.iconUrl === "string" && guild.iconUrl.startsWith("https://cdn.discordapp.com/") && guild.iconUrl.length < 300 ? guild.iconUrl : null
   };
 }
 
@@ -485,7 +489,17 @@ export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: b
   // is signed up; these switch each kind off). An older bot leaves them out: they read as on.
   raidReminders: boolean; raidChanges: boolean;
   // Live dungeon finder stage 1 (1.3.0): someone joined my group, a spot opened for me, my group is full, a new group fits my saved filter.
-  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean }
+  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean;
+  // Crafting (review 5): someone took or finished my crafting request.
+  craftUpdates: boolean;
+  // Loot (review 9): an item on my wishlist dropped for a guildmate.
+  wishlistDrops: boolean;
+  // Bank (review 11): an officer approved, gave or refused my bank request.
+  bankUpdates: boolean;
+  // Polls (review 13): a new guild poll was posted.
+  newPolls: boolean;
+  // Applications (review 15): officers' push when a new application arrives (off until turned on).
+  newApplications: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -593,6 +607,7 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       raidReminders: row?.raidReminders !== false, raidChanges: row?.raidChanges !== false,
       groupJoins: row?.groupJoins !== false, groupAccepted: row?.groupAccepted !== false, groupFull: row?.groupFull !== false, groupMatches: row?.groupMatches !== false,
+      craftUpdates: row?.craftUpdates !== false, wishlistDrops: row?.wishlistDrops !== false, bankUpdates: row?.bankUpdates !== false, newPolls: row?.newPolls !== false, newApplications: row?.newApplications === true,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }
@@ -771,7 +786,7 @@ export class GuildedClient {
   }
 
   /** Officers and raid leaders: start a planned raid, or mark one player's attendance. Answers the refreshed sheet. */
-  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { memberId: string; status: string }): Promise<unknown> {
+  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { end: true } | { memberId: string; status: string }): Promise<unknown> {
     const { status, body } = await this.call("/api/v1/mobile/raid-attendance", { method: "POST", body: { guildDiscordId, raidId, ...change } });
     if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
     return body;
@@ -806,9 +821,26 @@ export class GuildedClient {
     if (status !== 200) throw new ApiError(messageOf(body, "That request was not cancelled."), status);
   }
 
+  /** Open requests from guildmates that one of my characters can make (review 5). 404/405: an older server, so the section stays hidden. */
+  async craftOrders(guildDiscordId: string): Promise<unknown | null> {
+    const { status, body } = await this.call(`/api/v1/me/craft-orders?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 404 || status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "Orders could not be loaded."), status);
+    return body;
+  }
+
+  /** Takes one of those orders for the character that knows the recipe; the craft board post and the requester hear about it. */
+  async claimCraftOrder(guildDiscordId: string, id: string): Promise<{ character: string | null }> {
+    const { status, body } = await this.call("/api/v1/me/craft-orders/claim", { method: "POST", body: { guildDiscordId, id } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That order was not claimed."), status);
+    const row = record(body);
+    return { character: typeof row?.character === "string" ? row.character : null };
+  }
+
   /** The guild activity feed of one server (0.6.0). 404/405: this server does not offer it yet. */
-  async guildFeed(guildDiscordId: string): Promise<unknown> {
-    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}`);
+  /** days 30: "Show older" (page review 14); an older server answers with its usual 14 days. */
+  async guildFeed(guildDiscordId: string, days?: 30): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/guild-feed?guild=${encodeURIComponent(guildDiscordId)}${days ? `&days=${days}` : ""}`);
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not publish the guild activity yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "The guild activity could not be loaded."), status);
     return body;
@@ -840,6 +872,20 @@ export class GuildedClient {
   }
 
   /** The guildmate map: signed-in members of this guild only (Track M). */
+  /** Cancel one of my open bank requests (page review 11). 404/405 from an older server reads as not offered. */
+  async cancelBankRequest(guildDiscordId: string, id: string): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/bank-request/cancel", { method: "POST", body: { guildDiscordId, id } });
+    if (status === 405) throw new ApiError("This Guilded server does not offer this yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "That request was not cancelled."), status);
+  }
+
+  /** "I'm coming" on a guildmate's call for help (page review 10): one push to the caller. 404/405 from an older server reads as not offered. */
+  async helpComing(guildDiscordId: string, id: string): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/map/coming", { method: "POST", body: { guildDiscordId, id } });
+    if (status === 405) throw new ApiError("This Guilded server does not offer this yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "That did not reach them."), status);
+  }
+
   async guildMap(guildDiscordId: string): Promise<GuildMap> {
     const { status, body } = await this.call(`/api/v1/companion/guild-map?guild=${encodeURIComponent(guildDiscordId)}`);
     if (status === 404) throw new ApiError("This Guilded address does not publish the guild map yet.", 404);

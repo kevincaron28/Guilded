@@ -8,7 +8,11 @@ export const ICONS: Record<string, number> = {
   whetstone: require("../../assets/play/icons/whetstone.png"), hourglass: require("../../assets/play/icons/hourglass.png"),
   swift_boots: require("../../assets/play/icons/swift_boots.png"), heart_charm: require("../../assets/play/icons/heart_charm.png"),
   iron_skin: require("../../assets/play/icons/iron_skin.png"), lodestone: require("../../assets/play/icons/lodestone.png"),
-  grave_dust: require("../../assets/play/icons/grave_dust.png"), lucky_coin: require("../../assets/play/icons/lucky_coin.png")
+  grave_dust: require("../../assets/play/icons/grave_dust.png"), lucky_coin: require("../../assets/play/icons/lucky_coin.png"),
+  // Trash Pull 1.3's arsenal (mobile/scripts/gen-arsenal-icons.mjs)
+  rime_glaive: require("../../assets/play/icons/rime_glaive.png"), frost_nova: require("../../assets/play/icons/frost_nova.png"),
+  storm_totem: require("../../assets/play/icons/storm_totem.png"), hunting_spirits: require("../../assets/play/icons/hunting_spirits.png"),
+  frost_sigil: require("../../assets/play/icons/frost_sigil.png"), spirit_bell: require("../../assets/play/icons/spirit_bell.png")
 };
 /** Set by the campaign's art module when it loads, so the target frame shows campaign and raid foes too (the Guilded app never loads it). */
 export const morePortraits: { of?: (id: string) => number | undefined } = {};

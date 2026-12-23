@@ -129,6 +129,8 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("icehowl", "Icehowl", "Hurlegivre", 2450, 70, 24, 34, ["dash", "whirlpool"]),
   named("hrimgar", "Hrimgar the Frostbound", "Hrimgar le Lié-au-givre", 2900, 55, 27, 44, ["leap", "nova"], { shot: "water" }),
   named("ilsabet", "Ilsabet the Cryomancer", "Ilsabet la Cryomancienne", 3300, 58, 28, 38, ["nova", "barrage"], { shot: "water", phases: [["nova", "barrage"], ["shield", "nova", "barrage"], ["safe", "soak", "nova"]] }),
+  // Trash Pull 1.3's Frost Crypt (campaign/frostCrypt.ts), the winter event's arena: its keeper, under the glacier
+  named("hoarfrost_warden", "The Hoarfrost Warden", "Le Gardien du frimas", 3200, 55, 27, 42, ["nova", "summon"], { adds: "frost_wisp", shot: "water", phases: [["nova", "summon"], ["safe", "nova", "summon"], ["shield", "soak", "nova"]] }),
   // Cinderdeep
   named("cinderpaw", "Cinderpaw", "Patte-de-cendre", 2450, 85, 24, 28, ["dash", "summon"], { adds: "magma_hound" }),
   named("brother_soot", "Brother Soot", "Frère Suie", 2500, 55, 24, 26, ["fire_ring", "imps"]),
@@ -190,7 +192,7 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   dunehide: { sprite: "sand_reaver", scale: 2.3 }, whirling_kesh: { sprite: "dust_devil", scale: 2.3 }, prophet_azim: { sprite: "sun_zealot", scale: 2.4 },
   rattletail: { sprite: "dune_stinger", scale: 2.8 }, sandmaw: { sprite: "sandstone_colossus", scale: 1.25 },
   whitefang: { sprite: "rime_wolf", scale: 2.5 }, shiver: { sprite: "frost_wisp", scale: 2.9 }, trapper_hrolf: { sprite: "rime_trapper", scale: 2.3 },
-  avalanche: { sprite: "rime_brute", scale: 1.9 }, icehowl: { sprite: "rime_brute", scale: 1.8 },
+  avalanche: { sprite: "rime_brute", scale: 1.9 }, icehowl: { sprite: "rime_brute", scale: 1.8 }, hoarfrost_warden: { sprite: "frost_giant", scale: 1.4 },
   cinderpaw: { sprite: "magma_hound", scale: 2.3 }, brother_soot: { sprite: "ash_cultist", scale: 2.2 }, slagheart: { sprite: "rust_golem", scale: 1.8 },
   the_kindled: { sprite: "ember_wraith", scale: 2.3 }, ashmaw: { sprite: "molten_giant", scale: 1.2 },
   gristle: { sprite: "gloam_ghoul", scale: 2.7 }, plaguewing: { sprite: "blight_gargoyle", scale: 2.2 }, deacon_vile: { sprite: "plaguebearer", scale: 2.4 },
@@ -212,7 +214,9 @@ export const CAMPAIGN_ARENAS: { id: string; name: Text }[] = [
   { id: "dunes", name: t("Sunscar Wastes", "Désert du Soleil-Balafre") },
   { id: "frost", name: t("Frosthollow", "Creux-de-Givre") },
   { id: "cinder", name: t("Cinderdeep", "Gouffre-Braise") },
-  { id: "blight", name: t("Blightmarch", "Marche-Rouille") }
+  { id: "blight", name: t("Blightmarch", "Marche-Rouille") },
+  // Trash Pull 1.3's Frost Crypt (Frosthollow's floor, walls and stones until it has its own)
+  { id: "frost_crypt", name: t("The Frost Crypt", "La crypte de givre") }
 ];
 
 let added = false;

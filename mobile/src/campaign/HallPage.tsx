@@ -7,7 +7,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { ICONS } from "../play/art";
-import { PASSIVES, WEAPONS } from "../play/engine";
+import { passiveDef, weaponDef } from "../play/engine";
 import {
   HALL, HEAT_LEVEL, MAX_HEAT, MAX_RENOWN, PACTS, UNLOCKS, buyHall, hallPrice, hallRank, hallSpent, heatOf, pactRank, refundHall, renownLevel, setPact, titleOf,
   type Account, type Unlock
@@ -131,7 +131,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
 }
 
 export function unlockName(lang: Lang, u: Unlock): string {
-  if (u.kind === "card") return (WEAPONS.find((x) => x.id === u.id) ?? PASSIVES.find((x) => x.id === u.id))?.name[lang] ?? u.id;
+  if (u.kind === "card") return (weaponDef(u.id) ?? passiveDef(u.id))?.name[lang] ?? u.id;
   if (u.kind === "hall") return hw(lang, `hall_${u.id}`);
   if (u.kind === "heat") return hw(lang, "tab_heat");
   return hw(lang, `title_${u.id}`);

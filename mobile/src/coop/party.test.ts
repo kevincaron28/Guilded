@@ -90,9 +90,12 @@ describe("the raids", () => {
       for (const m of p.members) { m.hp = m.maxHp; m.alive = true; }
       const boss = p.run.monsters.find((m) => m.boss);
       if (boss) boss.hp = Math.min(boss.hp, Math.floor(boss.maxHp / 2)); // the middle third: spread, webs, spiderlings
-      const before = p.run.hazards.filter((h) => h.k === "slam").length;
+      // a spread's blasts are the only 64-unit ones (a monster's slam, a burst or a barrage mark another size): with 1.3's arsenal
+      // more monsters fall at once, and their bursts land in the same step
+      const spread = () => p.run.hazards.filter((h) => h.k === "slam" && h.r === 64 * 16).length;
+      const before = spread();
       stepParty(p, p.members.map((_, i) => ({ stick: (i * 5 + (t >> 6)) % 17, pick: 0 })));
-      most = Math.max(most, p.run.hazards.filter((h) => h.k === "slam").length - before);
+      most = Math.max(most, spread() - before);
     }
     expect(most).toBe(3);
   });

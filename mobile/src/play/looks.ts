@@ -4,7 +4,9 @@
  * How each arena looks beyond its tiles: how dark it is outside the lights, its floor decals and the night colour. The daily
  * crypt's three are underground and dark; Trash Pull's campaign zones are mostly outdoors.
  */
-export interface ArenaTheme { dark: number; decals: string[]; night: [number, number, number] }
+export interface ArenaTheme { dark: number; decals: string[]; night: [number, number, number];
+  /** Whose pillars and graves stand here when the arena has none of its own (1.3's Frost Crypt borrows Frosthollow's). */
+  props?: string }
 export const ARENA_THEMES: Record<string, ArenaTheme> = {
   crypt: { dark: 0.62, decals: ["crack", "rubble", "skull", "moss", "candles"], night: [0.02, 0.02, 0.06] },
   ossuary: { dark: 0.58, decals: ["bones", "skull", "crack", "bones", "candles"], night: [0.02, 0.02, 0.06] },

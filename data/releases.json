@@ -6,6 +6,25 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.3.0",
+      "date": "2026-12-23",
+      "en": [
+        "Group finder posts show each player's level, item level, score and runs, with the group's averages",
+        "Join a group with the character you pick, and change it later",
+        "A Guild groups page in the addon lists the Discord and phone groups: join, leave and invite from the game",
+        "Guilds on Classic Era, TBC Anniversary, Mists Classic and Retail can sync with Discord",
+        "Retail records Mythic+ keystone runs with key level, affixes and the game's timer"
+      ],
+      "fr": [
+        "Les publications de recherche de groupe montrent le niveau, le niveau d'objet, le score et les runs de chaque joueur, avec les moyennes du groupe",
+        "Rejoins un groupe avec le personnage choisi, et change-le plus tard",
+        "Une page Groupes de la guilde dans l'addon liste les groupes de Discord et du téléphone : rejoindre, quitter et inviter depuis le jeu",
+        "Les guildes sur Classic Era, TBC Anniversary, Mists Classic et Retail peuvent se synchroniser avec Discord",
+        "Retail enregistre les runs Mythique+ avec le niveau de clé, les affixes et le chrono du jeu"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.2.0",
       "date": "2026-12-22",
       "en": [

@@ -329,7 +329,7 @@ local function newScan(kind)
   ns.stopScan()
   ns.scan = {
     kind = kind, rows = {}, total = 0, searched = 0, started = ns.now(),
-    failedSearches = 0, spent = 0, boughtByID = {},
+    failedSearches = 0, spent = 0, boughtByID = {}, listings = {},
     budget = settingsLimit("buyBudget", DEFAULT_BUY_BUDGET),
     buyQuantity = settingsLimit("buyQuantity", DEFAULT_BUY_QUANTITY),
   }
@@ -412,6 +412,8 @@ local function searchAll(scan, ids, onResult)
       if ns.scan ~= scan or scan.stopped then return end
       scan.searched = scan.searched + 1
       if rows then ns.recordSearch(id, rows) else scan.failedSearches = scan.failedSearches + 1 end
+      -- Kept for the detail panel (Detail.lua): every listing the house showed for this item.
+      if scan.listings and rows then scan.listings[id] = rows end
       local previous = #scan.rows
       onResult(id, rows)
       local observedAt = clock()
@@ -857,9 +859,18 @@ local function post(scan, row, confirmation)
   local units, listings = ownedCounts()
   local already = row.commodity and units[row.id] or listings[row.id]
   local cap = rule and rule.cap
-  if not prices or rule.duration ~= row.duration or not integer(row.price, prices.floor, prices.max)
-    or not integer(cap, 1, MAX_PRICE) or row.qty > cap - (already or 0)
-    or (row.commodity and (not have or row.qty > have)) then
+  local stale
+  if row.edited then
+    -- Your own edit (Edit post): your price, quantity and duration stand, inside the edit limits.
+    local limits = ns.postEditLimits(row)
+    stale = not rule or not integer(row.duration, 1, 3) or not integer(row.price, limits.minPrice, limits.maxPrice)
+      or not integer(row.qty, 1, limits.maxQty) or (row.commodity and (not have or row.qty > have))
+  else
+    stale = not prices or rule.duration ~= row.duration or not integer(row.price, prices.floor, prices.max)
+      or not integer(cap, 1, MAX_PRICE) or row.qty > cap - (already or 0)
+      or (row.commodity and (not have or row.qty > have))
+  end
+  if stale then
     if confirmation then complete(confirmation, "skip", "stale") else done(row, "skip", "stale") end
     return
   end
@@ -898,6 +909,101 @@ local function savePurchase(t, total)
   scan.boughtByID[row.id] = (scan.boughtByID[row.id] or 0) + row.qty
   ns.recordBuy(row.id, row.qty, math.floor(total / row.qty + 0.5), nil, "Auction", nil, total)
   complete(t, "done")
+end
+
+-- Edit post (as TSM's): change one post's price per unit, quantity and duration before it goes up. The edit lasts
+-- for this scan only; GoldCandle's own price comes back with Reset or the next scan. Limits: never under what a
+-- merchant pays after the house's cut (that sale loses money against the vendor), never over 9,999,999g; at most the
+-- units in your bags (your post limit does not stop an edit: it is your choice); a single gear item stays one.
+ns.EDIT_MAX_PRICE = 99999999999
+local EDITABLE_SKIP = { skipped = true, belowfloor = true, cap = true, noprice = true, nosearch = true, avoid = true, enough = true, stale = true }
+function ns.postEditLimits(row)
+  local sell = ns.vendorSell(row.id) or 0
+  local minPrice = math.max(1, math.ceil(sell / ns.CUT))
+  local maxQty = 1
+  if row.commodity ~= false and ns.isCommodity(row.id) then
+    local items = ns.bagItems(function(id) return id == row.id end)
+    maxQty = math.max(1, items[row.id] and items[row.id].qty or row.qty or 1)
+  end
+  local rule = ns.ruleOf(row.id)
+  local p = rule and ns.rulePrices(row.id, rule)
+  local units, listings = ownedCounts()
+  local already = (row.commodity ~= false and ns.isCommodity(row.id)) and units[row.id] or listings[row.id]
+  return { minPrice = minPrice, maxPrice = ns.EDIT_MAX_PRICE, maxQty = maxQty, prices = p, rule = rule,
+    room = rule and rule.cap and math.max(0, rule.cap - (already or 0)) or nil }
+end
+
+-- A row can be edited until its post is sent: rows to do, and rows kept back for a price reason.
+function ns.canEditPost(row)
+  local scan = ns.scan
+  if not row or row.kind ~= "post" or not scan or scan.stopped or outcomeUnknown then return false end
+  local inScan = false
+  for _, r in ipairs(scan.rows) do if r == row then inScan = true; break end end
+  if not inScan or (request and request.row == row) then return false end
+  return row.state == "todo" or (row.state == "skip" and EDITABLE_SKIP[row.reason or ""] == true) or (row.state == "skip" and row.edited == true)
+end
+
+-- Returns true, or nil and why ("locked", "price", "qty", "duration"). Out-of-range numbers are clamped, not refused.
+function ns.editPost(row, price, qty, duration)
+  if not ns.canEditPost(row) then return nil, "locked" end
+  if type(price) ~= "number" or ns.secret(price) then return nil, "price" end
+  local commodity = row.commodity
+  if commodity == nil then commodity = ns.isCommodity(row.id) end
+  local rule, ruleName = ns.ruleOf(row.id)
+  if not rule then return nil, "locked" end
+  row.suggest = row.suggest or { state = row.state, reason = row.reason, price = row.price, qty = row.qty, duration = row.duration, commodity = row.commodity }
+  row.commodity = commodity
+  local limits = ns.postEditLimits(row)
+  price = math.floor(price + 0.5)
+  row.price = math.max(limits.minPrice, math.min(limits.maxPrice, price))
+  if commodity then
+    qty = (type(qty) == "number" and not ns.secret(qty)) and math.floor(qty + 0.5) or row.qty or 1
+    row.qty = math.max(1, math.min(limits.maxQty, qty))
+  else
+    row.qty = 1
+  end
+  duration = (type(duration) == "number" and not ns.secret(duration)) and math.floor(duration) or row.duration or rule.duration
+  row.duration = math.max(1, math.min(3, duration))
+  row.rule = row.rule or ruleName
+  row.edited, row.deposit, row.depositKey = true, nil, nil
+  row.state, row.reason = "todo", "edited"
+  -- The edited row is the one the big button posts next.
+  ns.scan.picked = row
+  changed()
+  return true
+end
+
+-- Back to GoldCandle's own price, quantity and duration for this row.
+function ns.resetPost(row)
+  if not row or not row.suggest or not ns.canEditPost(row) then return false end
+  local s = row.suggest
+  row.state, row.reason, row.price, row.qty, row.duration, row.commodity = s.state, s.reason, s.price, s.qty, s.duration, s.commodity
+  row.suggest, row.edited, row.deposit, row.depositKey = nil, nil, nil, nil
+  if ns.scan and ns.scan.picked == row and row.state ~= "todo" then ns.scan.picked = nil end
+  changed()
+  return true
+end
+
+-- What the house will keep as a deposit for this post as it stands (asked again when price, quantity or duration
+-- change). nil when the game cannot say.
+function ns.previewDeposit(row)
+  if not row or row.kind ~= "post" or not row.duration or not row.qty then return nil end
+  local key = row.duration .. ":" .. row.qty
+  if row.depositKey == key then return row.depositPreview end
+  local deposit
+  if row.commodity ~= false and ns.isCommodity(row.id) then
+    local ok, v = apiCall(AH and AH.CalculateCommodityDeposit, row.id, row.duration, row.qty)
+    if ok and integer(v, 0, MAX_PRICE) then deposit = v end
+  else
+    local bag, slot = findInBags(row)
+    local location = bag and ItemLocation and ItemLocation.CreateFromBagAndSlot and ItemLocation:CreateFromBagAndSlot(bag, slot)
+    if location then
+      local ok, v = apiCall(AH and AH.CalculateItemDeposit, location, row.duration, row.qty)
+      if ok and integer(v, 0, MAX_PRICE) then deposit = v end
+    end
+  end
+  row.depositKey, row.depositPreview = key, deposit
+  return deposit
 end
 
 -- Each protected action and confirmation is initiated from a separate click.

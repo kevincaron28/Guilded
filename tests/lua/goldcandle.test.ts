@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua", "Detail.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -469,6 +469,93 @@ describe("GoldCandle", () => {
     run(`NS.nextAction(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 2)`);
     expect(run(`return #CALLS`)).toBe("2");
     expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+  });
+
+  describe("detail panel and Edit post", () => {
+    const POST = `GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.items["i:2592"] = "Cloth"; GoldCandleDB.items["i:15012"] = "Cloth"
+      NS.recordScan(2589, {{price=100,qty=100}}); NS.recordScan(2592, {{price=1000,qty=100}}); NS.recordScan(15012, {{price=5000,qty=3}})
+      BAGS[0][1] = {2589, 20}; BAGS[0][2] = {2589, 15}; BAGS[1][1] = {2592, 5}
+      LISTINGS[2589] = { {95, 30, 11}, {120, 10, 12, 4} }; LISTINGS[2592] = { {700, 5, 21} }
+      fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()
+      function row(id) for _, r in ipairs(rows()) do if r.id == id then return r end end end`;
+
+    it("posts your edited price, quantity and duration, and Reset brings GoldCandle's back", () => {
+      setup();
+      run(POST);
+      expect(run(`local r = row(2589); return r.price .. "," .. r.qty .. "," .. r.duration`)).toBe("95,20,2");
+      expect(run(`return tostring(NS.editPost(row(2589), 110, 5, 3))`)).toBe("true");
+      expect(run(`local r = row(2589); return table.concat({ r.state, r.reason, r.price, r.qty, r.duration, tostring(r.edited) }, ",")`)).toBe("todo,edited,110,5,3,true");
+      expect(run(`return tostring(NS.currentRow() == row(2589))`)).toBe("true");
+      run(`NS.nextAction()`);
+      expect(run(`local c = CALLS[1]; return table.concat({c[1], c[4], c[5], c[6]}, ",")`)).toBe("PostCommodity,3,5,110");
+      // Reset (on a second row): GoldCandle's own numbers come back.
+      run(`fire_event("AUCTION_HOUSE_AUCTION_CREATED", 1); CALLS = {}; OWNED = {}; NS.startPost(); NS.runTimers(); serve()`);
+      run(`NS.editPost(row(2589), 150, 2, 1); NS.resetPost(row(2589))`);
+      expect(run(`local r = row(2589); return table.concat({ r.state, r.reason, r.price, r.qty, r.duration, tostring(r.edited) }, ",")`)).toBe("todo,match,95,20,2,nil");
+    });
+
+    it("keeps edits inside the limits: the merchant price after the cut, the units in your bags, 2 to 24 hours", () => {
+      setup();
+      run(POST);
+      // Linen sells to a merchant for 13c: 13 / 0.95 rounds up to 14c. Bags hold 35.
+      run(`NS.editPost(row(2589), 1, 999, 9)`);
+      expect(run(`local r = row(2589); return r.price .. "," .. r.qty .. "," .. r.duration`)).toBe("14,35,3");
+      run(`NS.editPost(row(2589), 1e15, 0, 0)`);
+      expect(run(`local r = row(2589); return tostring(r.price == 99999999999) .. "," .. r.qty .. "," .. r.duration`)).toBe("true,1,1");
+      expect(run(`local _, why = NS.editPost(row(2589), "abc"); return why`)).toBe("price");
+    });
+
+    it("lets you post a row GoldCandle kept back (under your floor) at your own price", () => {
+      setup();
+      run(POST);
+      expect(run(`local r = row(2592); return r.state .. "," .. r.reason`)).toBe("skip,belowfloor");
+      expect(run(`return tostring(NS.canEditPost(row(2592)))`)).toBe("true");
+      run(`NS.editPost(row(2592), 700, 5, 2)`);
+      expect(run(`local r = row(2592); return r.state .. "," .. r.price .. "," .. r.qty .. "," .. tostring(r.commodity)`)).toBe("todo,700,5,true");
+      run(`NS.nextAction()`);
+      expect(run(`local c = CALLS[1]; return table.concat({c[1], c[4], c[5], c[6]}, ",")`)).toBe("PostCommodity,2,5,700");
+      // A row being posted cannot be edited.
+      expect(run(`local _, why = NS.editPost(row(2592), 800); return why`)).toBe("locked");
+    });
+
+    it("lists the house's listings cheapest first with your floor, usual price and post marked", () => {
+      setup();
+      run(POST);
+      const list = run(`local out = {}
+        for _, l in ipairs(NS.detailListings(row(2589))) do out[#out + 1] = l.marker and ("[" .. l.marker .. "]") or (l.price .. "x" .. l.qty .. (l.mine and "m" or "") .. (l.post and "p" or "")) end
+        return table.concat(out, " ")`);
+      // Floor 85, usual 115 (115% of 100); the post matches the 95 listing. The 120 listing holds 4 of yours.
+      expect(list).toBe("[floor] 95x30p [normal] 120x4m 120x6");
+      run(`NS.editPost(row(2589), 100)`);
+      expect(run(`local out = {}; for _, l in ipairs(NS.detailListings(row(2589))) do out[#out + 1] = l.marker or l.price end; return table.concat(out, " ")`)).toBe("floor 95 post normal 120 120");
+    });
+
+    it("builds the panel beside the window, opens Edit post on a right-click and hides without a scan", () => {
+      setup();
+      run(POST);
+      run(`NS.toggleWindow(); NS.selectView("post"); NS.redraw()`);
+      expect(run(`return tostring(NS.detailPanel() ~= nil)`)).toBe("true");
+      expect(run(`return tostring(NS.openPostEdit(row(2589))) .. "," .. tostring(NS.detailEditing())`)).toBe("true,true");
+      expect(run(`return tostring(NS.detailRow == row(2589))`)).toBe("true");
+      // The list's right-click opens it too.
+      run(`NS.detailRow = nil; NS.redraw(); for _, d in ipairs(NS.listRows()) do if d.id == 2592 then d.onRightClick(d) end end`);
+      expect(run(`return tostring(NS.detailRow == row(2592)) .. "," .. tostring(NS.detailEditing())`)).toBe("true,true");
+      // Its X hides it, the Details button brings it back.
+      run(`GoldCandleDB.settings.detailPanel = false; NS.redraw()`);
+      expect(run(`return tostring(NS.detailEditing())`)).toBe("false");
+      run(`NS.selectView("ledger"); NS.redraw(); NS.selectView("cancel"); NS.redraw()`);
+    });
+
+    it("keeps a gear item's post at one", () => {
+      setup();
+      run(`GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=5000,qty=3}})
+        BAGS[0][1] = {15012, 1}; GEAR[15012] = { {6000, 31} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+      run(`for _, r in ipairs(rows()) do if r.id == 15012 then NS.editPost(r, 5500, 4, 3) end end`);
+      expect(run(`for _, r in ipairs(rows()) do if r.id == 15012 then return r.qty .. "," .. r.price .. "," .. r.duration end end`)).toBe("1,5500,3");
+      run(`NS.nextAction()`);
+      expect(run(`local c = CALLS[1]; return table.concat({c[1], c[4], c[5], c[6]}, ",")`)).toBe("PostItem,3,1,5500");
+    });
   });
 
   it("a post the house never answers fails that row only; an unanswered purchase locks buying until reopened", () => {

@@ -21,6 +21,11 @@ Bot, merged since 10.2.0 (check the live commit; several are already deployed):
 - Phone pushes and actions: crafting requests and Orders I can make (#1820), role and professions on the members list (#1822), wishlist item drops (#1827), "I'm coming" on a call for help (#1829), cancel a bank request and hear when an officer handles it (#1832), close a poll early and new poll pushes (#1837), an officer's note on an application decision and new application pushes (#1842).
 - The leaderboards landing page stays up while the bot restarts (#1871), and the heap limit is 3072 MB, as already set on the server (#1870).
 
+Website (live with the bot redeploy, merged 23 December after the release PR):
+- Raids board: the five newest boss kills, a progress bar for each guild's bosses, and world firsts grouped by raid (#1881).
+- Dungeons board: each dungeon's five fastest record runs (#1882).
+- A name or guild search on the Characters, Duels, PvP and Raids boards, and from the Dungeons board (#1883).
+
 Phone app: the page reviews merged since 10.2.0 (#1817, #1823, #1824, #1826, #1828, #1830, #1833, #1834, #1836, #1838 to #1841, #1847 to #1850, #1853, #1855 to #1861, #1863 to #1869, #1873) and the phone side of the bot changes above and the member level and item level of #1876 ship with the next Guilded app build, not with this release.
 
-Not in this release: posting a new group from the addon (not built yet). Trash Pull 1.1 and 1.2 ship as their own app builds (#1793, #1795, #1796, #1844 to #1846). GoldCandle stays 0.6.2 beta; Guilded Games stays at 0.1.0 alpha.
+Not in this release: posting a new group from the addon (not built yet). Trash Pull 1.1 and 1.2 ship as their own app builds (#1793, #1795, #1796, #1844 to #1846). GoldCandle ships as its own 0.6.3 beta, which only adds the Forever 1.60.2 interface (#1885); Guilded Games stays at 0.1.0 alpha.

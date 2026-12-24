@@ -526,13 +526,24 @@ end
 
 -- Shows the buttons this kind of session takes, side by side.
 local function layoutButtons(kind)
-  local x = 22
+  -- Each as wide as its translated word needs, the row centred in the popup (three answers sat to the left).
+  local gap, total, shown = 4, 0, 0
+  for _, entry in ipairs(popup.buttons) do
+    if takes(kind, entry.tier) then
+      entry.width = ns.util and ns.util.fitButton and ns.util.fitButton(entry.button, 76) or 76
+      total, shown = total + entry.width, shown + 1
+    end
+  end
+  total = total + math.max(0, shown - 1) * gap
+  local width = math.max(360, total + 44)
+  popup:SetWidth(width)
+  local x = math.floor((width - total) / 2)
   for _, entry in ipairs(popup.buttons) do
     if takes(kind, entry.tier) then
       entry.button:ClearAllPoints()
       entry.button:SetPoint("TOPLEFT", popup, "TOPLEFT", x, -78)
       entry.button:Show()
-      x = x + 80
+      x = x + entry.width + gap
     else
       entry.button:Hide()
     end
@@ -590,6 +601,7 @@ local function buildPopup()
   popup.title:SetText(L("Guilded - loot council"))
   popup.item = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   popup.item:SetPoint("TOP", popup, "TOP", 0, -34)
+  if popup.item.SetTextColor then popup.item:SetTextColor(1, 0.82, 0) end
   popup.info = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   popup.info:SetPoint("TOP", popup, "TOP", 0, -54)
 

@@ -81,21 +81,21 @@ local FR = {
   -- 9.3.2 records carried for players near you.
   ["Carrying records is turned off for the whole guild by an officer."] = "Le relais est d\195\169sactiv\195\169 pour toute la guilde par un officier.",
   ["Carrying records is allowed for the guild again."] = "Le relais est de nouveau permis pour la guilde.",
-  ["Guilded now hands your duel results to a nearby player's companion, and does the same for other players, so they reach Discord without a companion of your own. Type /guilded carry off to stop."] = "Guilded confie d\195\169sormais tes r\195\169sultats de duel au companion d'un joueur proche, et fait de m\195\170me pour les autres joueurs, afin qu'ils arrivent sur Discord sans companion de ton c\195\180t\195\169. Tape /guilded carry off pour arr\195\170ter.",
+  ["Guilded now hands your duel results to a nearby player's companion, and does the same for other players, so they reach Discord without a companion of your own. Type /guilded carry off to stop."] = "Guilded confie d\195\169sormais tes r\195\169sultats de duel au compagnon d'un joueur proche, et fait de m\195\170me pour les autres joueurs, afin qu'ils arrivent sur Discord sans compagnon de ton c\195\180t\195\169. Tape /guilded carry off pour arr\195\170ter.",
   ["Carrying records is off. Type /guilded carry on to turn it on."] = "Le relais de donn\195\169es est d\195\169sactiv\195\169. Tape /guilded carry on pour l'activer.",
-  ["Your companion carries records for players near you: %d waiting for its next upload."] = "Ton companion relaie les donn\195\169es des joueurs proches de toi : %d en attente de son prochain envoi.",
-  ["1 record waits for a companion: one is in range and will take it."] = "1 donn\195\169e attend un companion : il y en a un \195\160 port\195\169e, il la prendra.",
-  ["1 record waits for a companion. No companion heard yet."] = "1 donn\195\169e attend un companion. Aucun companion rep\195\169r\195\169 pour l'instant.",
-  ["1 record waits for a companion"] = "1 donn\195\169e attend un companion",
-  ["%d records wait for a companion"] = "%d donn\195\169es attendent un companion",
-  ["1 handed over to a companion"] = "1 confi\195\169e \195\160 un companion",
-  ["%d handed over to a companion"] = "%d confi\195\169es \195\160 un companion",
-  ["1 record handed over to a companion, waiting for its receipt."] = "1 donn\195\169e confi\195\169e \195\160 un companion, en attente de son accus\195\169 de r\195\169ception.",
-  ["%d records handed over to a companion, waiting for their receipts."] = "%d donn\195\169es confi\195\169es \195\160 un companion, en attente des accus\195\169s de r\195\169ception.",
-  ["%d records wait for a companion: one is in range and will take them."] = "%d donn\195\169es attendent un companion : il y en a un \195\160 port\195\169e, il les prendra.",
-  ["%d records wait for a companion. No companion heard yet."] = "%d donn\195\169es attendent un companion. Aucun companion rep\195\169r\195\169 pour l'instant.",
-  ["Your records were uploaded by a companion near you."] = "Tes donn\195\169es ont \195\169t\195\169 envoy\195\169es par un companion proche de toi.",
-  ["Nothing to carry. A player near you with the companion will take your records."] = "Rien \195\160 relayer. Un joueur proche de toi avec le companion prendra tes donn\195\169es.",
+  ["Your companion carries records for players near you: %d waiting for its next upload."] = "Ton compagnon relaie les donn\195\169es des joueurs proches de toi : %d en attente de son prochain envoi.",
+  ["1 record waits for a companion: one is in range and will take it."] = "1 donn\195\169e attend un compagnon : il y en a un \195\160 port\195\169e, il la prendra.",
+  ["1 record waits for a companion. No companion heard yet."] = "1 donn\195\169e attend un compagnon. Aucun compagnon rep\195\169r\195\169 pour l'instant.",
+  ["1 record waits for a companion"] = "1 donn\195\169e attend un compagnon",
+  ["%d records wait for a companion"] = "%d donn\195\169es attendent un compagnon",
+  ["1 handed over to a companion"] = "1 confi\195\169e \195\160 un compagnon",
+  ["%d handed over to a companion"] = "%d confi\195\169es \195\160 un compagnon",
+  ["1 record handed over to a companion, waiting for its receipt."] = "1 donn\195\169e confi\195\169e \195\160 un compagnon, en attente de son accus\195\169 de r\195\169ception.",
+  ["%d records handed over to a companion, waiting for their receipts."] = "%d donn\195\169es confi\195\169es \195\160 un compagnon, en attente des accus\195\169s de r\195\169ception.",
+  ["%d records wait for a companion: one is in range and will take them."] = "%d donn\195\169es attendent un compagnon : il y en a un \195\160 port\195\169e, il les prendra.",
+  ["%d records wait for a companion. No companion heard yet."] = "%d donn\195\169es attendent un compagnon. Aucun compagnon rep\195\169r\195\169 pour l'instant.",
+  ["Your records were uploaded by a companion near you."] = "Tes donn\195\169es ont \195\169t\195\169 envoy\195\169es par un compagnon proche de toi.",
+  ["Nothing to carry. A player near you with the companion will take your records."] = "Rien \195\160 relayer. Un joueur proche de toi avec le compagnon prendra tes donn\195\169es.",
   ["Carrying records is off: the shared channel is left and nothing is offered, kept or announced."] = "Le relais est d\195\169sactiv\195\169 : le canal commun est quitt\195\169, plus rien n'est propos\195\169, gard\195\169 ni annonc\195\169.",
   ["Carrying records is on."] = "Le relais de donn\195\169es est activ\195\169.",
   ["Carriers heard: %d. Shared channel: %s. Type /guilded carry off to stop."] = "Relais rep\195\169r\195\169s : %d. Canal commun : %s. Tape /guilded carry off pour arr\195\170ter.",
@@ -108,9 +108,9 @@ local FR = {
   ["%d records are waiting, since %s."] = "%d donn\195\169es attendent, depuis %s.",
   ["Carrying is off."] = "Le relais est d\195\169sactiv\195\169.",
   ["Sent, waiting for confirmation."] = "Envoy\195\169e, en attente de confirmation.",
-  ["A player near you with the companion will take them."] = "Un joueur proche de toi avec le companion les prendra.",
-  ["No player with the companion is near you yet."] = "Aucun joueur avec le companion n'est encore proche de toi.",
-  ["Installing the companion sends them at once."] = "Installer le companion les envoie tout de suite.",
+  ["A player near you with the companion will take them."] = "Un joueur proche de toi avec le compagnon les prendra.",
+  ["No player with the companion is near you yet."] = "Aucun joueur avec le compagnon n'est encore proche de toi.",
+  ["Installing the companion sends them at once."] = "Installer le compagnon les envoie tout de suite.",
   ["Asking for a carrier is off. Guild and group carriers still work."] = "La recherche d'un relais est d\195\169sactiv\195\169e. Les relais de la guilde et du groupe fonctionnent toujours.",
   ["Asking for a carrier is on."] = "La recherche d'un relais est activ\195\169e.",
   -- 9.3 an abandoned run says why it will not count.
@@ -582,7 +582,7 @@ local DE = {
   ["Any ranked clear"] = "Beliebiger gewerteter Abschluss",
   ["Apply next action"] = "N\195\164chste Aktion ausf\195\188hren",
   ["as"] = "als",
-  ["Automatic final-boss evidence required"] = "Automatischer Nachweis des letzten Bosses erforderlich",
+  ["The last boss kill was not recorded: this run cannot be rated."] = "Der letzte Boss-Kill wurde nicht aufgezeichnet: Dieser Lauf kann nicht gewertet werden.",
   ["Automatic guild message"] = "Automatische Gildennachricht",
   ["Away"] = "Abwesend",
   ["Below level range"] = "Unter dem Stufenbereich",
@@ -1378,7 +1378,7 @@ local ES = {
   ["Any ranked clear"] = "Cualquier finalizaci\195\179n v\195\161lida para clasificaci\195\179n",
   ["Apply next action"] = "Aplicar siguiente acci\195\179n",
   ["as"] = "como",
-  ["Automatic final-boss evidence required"] = "Se requieren pruebas autom\195\161ticas del \195\186ltimo jefe",
+  ["The last boss kill was not recorded: this run cannot be rated."] = "No se registr\195\179 la muerte del \195\186ltimo jefe: este recorrido no se puede puntuar.",
   ["Automatic guild message"] = "Mensaje de hermandad autom\195\161tico",
   ["Away"] = "Ausente",
   ["Below level range"] = "Por debajo del intervalo de niveles",
@@ -2191,7 +2191,7 @@ FR["Guilded recovered %d dungeon run(s) whose final boss was killed; they upload
 FR["Guilded recovered %d dungeon run(s) whose final boss was killed; they are offered to your group and guild."] = "Guilded a r\195\169cup\195\169r\195\169 %d donjon(s) dont le dernier boss a \195\169t\195\169 tu\195\169 ; ils sont propos\195\169s \195\160 ton groupe et \195\160 ta guilde."
 FR["Sent to a group member's companion, not confirmed yet."] = "Envoy\195\169 au compagnon d'un membre du groupe, pas encore confirm\195\169."
 FR["Run not completed"] = "Donjon non termin\195\169"
-FR["Automatic final-boss evidence required"] = "Preuve automatique du boss final requise"
+FR["The last boss kill was not recorded: this run cannot be rated."] = "La mort du dernier boss n'a pas \195\169t\195\169 enregistr\195\169e : cette course ne peut pas \195\170tre cot\195\169e."
 FR["No public target for this route"] = "Aucune cible publique pour ce parcours"
 FR["Different difficulty from the public rules"] = "Difficult\195\169 diff\195\169rente des r\195\168gles publiques"
 FR["Party levels missing"] = "Niveaux du groupe manquants"
@@ -2509,7 +2509,7 @@ do
   -- The end-of-duel card and the one chat line only the duellist sees ("tu": it speaks to the player).
   FR["VICTORY"] = Q("GAGN\195\137, CRISSE !", "GAGN\195\137 !")
   FR["DEFEAT"] = Q("PERDU, TABARNAK !", "OUCH, PERDU !")
-  FR["New best streak!"] = Q("Nouveau record de s\195\169rie, tabarnak !", "Nouveau record de s\195\169rie, ben bon !")
+  FR["New best streak!"] = Q("Record, tabarnak !", "Record, ben bon !")
   FR["Rematch? Target %s and choose Duel."] = "Revanche ? Cible %s et choisis Duel."
   FR["the opponent fled"] = Q("l'adversaire a criss\195\169 son camp", "l'adversaire a pris le bord")
   FR["you fled"] = "t'as pris le bord"
@@ -2531,15 +2531,15 @@ FR["Login summary: what changed since your last login. Main names: an alt's main
 -- Guilded Duels (standalone duel addon).
 FR["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded est install\195\169 et enregistre tes duels : utilise /guilded duels. Guilded Duels reste silencieux."
 FR["Saved duels: %d with guildmates, %d with other players."] = "Duels enregistr\195\169s : %d avec des membres de la guilde, %d avec d'autres joueurs."
-FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Ton companion fonctionne sur ce PC : il envoie tes duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
-FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun companion sur ce PC : un duel de guilde compte quand le companion de ton adversaire l'envoie, et tes autres duels passent par le companion d'un joueur proche. /gduels companion explique comment en obtenir un."
-FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un companion : %d (%d remis \195\160 un joueur proche, en attente du bot)."
+FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Ton compagnon fonctionne sur ce PC : il envoie tes duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
+FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun compagnon sur ce PC : un duel de guilde compte quand le compagnon de ton adversaire l'envoie, et tes autres duels passent par le compagnon d'un joueur proche. /gduels companion explique comment en obtenir un."
+FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un compagnon : %d (%d remis \195\160 un joueur proche, en attente du bot)."
 FR["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"
 -- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
 -- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
 FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."
 -- (5 Dec 2026) The companion guide of the standalone addons (GuildedDungeons/Shim.lua): window, first-run line, button.
-FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un companion Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
+FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un compagnon Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
 FR["Microsoft Store (recommended)"] = "Microsoft Store (recommand\195\169)"
 FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le site web"
 FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."

@@ -325,6 +325,7 @@ local function buildPopup()
   title:SetText(L("Guilded - GP bidding"))
   popup.item = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   popup.item:SetPoint("TOP", popup, "TOP", 0, -34)
+  if popup.item.SetTextColor then popup.item:SetTextColor(1, 0.82, 0) end
   popup.info = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   popup.info:SetPoint("TOP", popup, "TOP", 0, -54)
 
@@ -333,7 +334,7 @@ local function buildPopup()
   box:SetHeight(20)
   box:SetAutoFocus(false)
   box:SetNumeric(true)
-  box:SetPoint("TOPLEFT", popup, "TOPLEFT", 30, -76)
+  box:SetPoint("TOPLEFT", popup, "TOPLEFT", 38, -76)
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   popup.box = box
 
@@ -350,14 +351,14 @@ local function buildPopup()
   local bid = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
   bid:SetWidth(80)
   bid:SetHeight(22)
-  bid:SetPoint("TOPLEFT", popup, "TOPLEFT", 110, -75)
+  bid:SetPoint("TOPLEFT", popup, "TOPLEFT", 118, -75)
   bid:SetText(L("Bid"))
   bid:SetScript("OnClick", placeBid)
 
   local pass = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
   pass:SetWidth(80)
   pass:SetHeight(22)
-  pass:SetPoint("TOPLEFT", popup, "TOPLEFT", 196, -75)
+  pass:SetPoint("TOPLEFT", popup, "TOPLEFT", 204, -75)
   pass:SetText(L("Pass"))
   pass:SetScript("OnClick", hidePopup)
 

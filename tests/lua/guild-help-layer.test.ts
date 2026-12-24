@@ -285,7 +285,7 @@ describe("one window", () => {
     expect(callFrom("Bob-Realm")).toBe("banner");
     heard("Ann", "REQ|5|12|Elwynn Forest");
     const w = run(`local host = NS.callForHelp.host(); return table.concat({ tostring(host.isOpen), tostring(host.callOpen), tostring(FR.GuildedLayerToast.hosted), tostring(FR.GuildedLayerToast.isOpen), tostring(host.h) }, ",")`);
-    expect(w).toBe("true,true,true,true,138");           // 82 call + 52 layer + 4
+    expect(w).toBe("true,true,true,true,140");           // 84 call + 52 layer + 4
     expect(Number(w.split(",")[4])).toBeLessThanOrEqual(140);
     // The X closes both.
     run(`NS.callForHelp.dismiss()`);

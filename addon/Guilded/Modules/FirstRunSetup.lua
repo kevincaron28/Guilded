@@ -77,7 +77,7 @@ function module.companionStatus()
     return true, string.format(L("Linked to Discord as %s"), state.name)
   end
   if type(GuildedStandings) == "table" and type(GuildedStandings.updatedAt) == "string" then
-    return true, string.format(L("Last companion data: %s"), GuildedStandings.updatedAt)
+    return true, string.format(L("Last companion data: %s"), ns.util and ns.util.whenText and ns.util.whenText(GuildedStandings.updatedAt) or GuildedStandings.updatedAt)
   end
   if link and link.unsignedCompanion and link.unsignedCompanion() then
     return true, L("The companion is running without a Discord sign-in.")
@@ -227,6 +227,7 @@ local function build()
   bg:SetAllPoints()
   bg:SetTexture("Interface\\Buttons\\WHITE8X8")
   bg:SetVertexColor(0.04, 0.04, 0.05, 1)
+  if rawget(f, "guildedFrameSkin") then bg:Hide() end -- Guilded's own frame has a solid painted background
   if UISpecialFrames then table.insert(UISpecialFrames, "GuildedFirstRunSetup") end
   -- Closing it by hand (X, Escape, any button) counts as dismissed for the whole account: it is not opened
   -- by itself again, on this character or another. /guilded setup still opens it. Hiding it for combat does not count.
@@ -237,7 +238,7 @@ local function build()
   end)
 
   f.header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.header:SetPoint("TOP", 0, -6)
+  f.header:SetPoint("TOP", 0, -13) -- under the gold border
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   f.title:SetPoint("TOPLEFT", 24, -36)
   f.check = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -249,6 +250,7 @@ local function build()
   f.body:SetWidth(WIDTH - 48)
   f.body:SetJustifyH("LEFT")
   f.body:SetJustifyV("TOP")
+  if f.body.SetSpacing then f.body:SetSpacing(2) end
 
   -- Step 2: the two links in boxes to copy.
   f.companionWidgets = {}
@@ -268,6 +270,7 @@ local function build()
     module.render()
   end)
   f.chatButton:SetText(L("Use the Guilded chat tab"))
+  if ns.util and ns.util.fitButton then ns.util.fitButton(f.chatButton, 300) end
 
   -- Step 4: checkboxes (created on first use, one per option).
   f.checks = {}
@@ -283,6 +286,7 @@ local function build()
   end)
   f.never = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.never:SetSize(130, 24); f.never:SetPoint("BOTTOM", 0, 16); f.never:SetText(L("Don't show again"))
+  if ns.util and ns.util.fitButton then ns.util.fitButton(f.never, 130) end
   f.never:SetScript("OnClick", function() module.complete(); f:Hide() end)
   return f
 end

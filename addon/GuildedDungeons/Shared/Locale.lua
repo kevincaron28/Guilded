@@ -9,6 +9,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Ta soir\195\169e de raid sur une carte : boss, essais, butin, joueurs pr\195\169sents.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Les groupes ouverts de la guilde, du chercheur de groupe Discord et du t\195\169l\195\169phone : rejoindre, quitter, inviter.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
@@ -410,6 +412,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Dein Raidabend auf einer Karte: Bosse, Versuche, Beute, wer dabei war.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Die offenen Gruppen der Gilde aus der Discord-Gruppensuche und vom Handy: beitreten, verlassen, einladen.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
@@ -1206,6 +1210,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Tu noche de banda en una tarjeta: jefes, intentos, bot\195\173n, qui\195\169n vino.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Los grupos abiertos de la hermandad del buscador de grupos de Discord y del m\195\179vil: unirse, salir, invitar.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).

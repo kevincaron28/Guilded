@@ -314,7 +314,10 @@ def draw(objects, w=1280, h=800):
 
 def bounds(objects, cv):
     # Only what is drawn: an invisible anchor or click catcher does not widen the picture.
-    boxes = [cv.box(f["rect"]) for f in objects if f.get("rect") and (f.get("regions") or f.get("backdrop")) and f.get("name") not in ("UIParent", None) and f["rect"][2] > f["rect"][0]]
+    def seen(f):
+        r, c = f["rect"], f.get("clip")
+        return r if not c else [max(r[0], c[0]), max(r[1], c[1]), min(r[2], c[2]), min(r[3], c[3])]
+    boxes = [cv.box(seen(f)) for f in objects if f.get("rect") and (f.get("regions") or f.get("backdrop")) and f.get("name") != "UIParent" and seen(f)[2] > seen(f)[0] and seen(f)[3] > seen(f)[1]]
     if not boxes:
         return None
     pad = 12

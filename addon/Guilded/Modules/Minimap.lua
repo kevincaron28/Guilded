@@ -3241,19 +3241,19 @@ local function showQuickMenu()
     quickMenu.buttons = {}
     if UISpecialFrames then table.insert(UISpecialFrames, "GuildedQuickMenu") end
   end
-  local height = 10
+  local height = 20
   for i, item in ipairs(items) do
     local b = quickMenu.buttons[i]
     if not b then
       b = CreateFrame("Button", nil, quickMenu)
-      b:SetSize(170, 22)
+      b:SetSize(172, 22)
       b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       b.text:SetPoint("LEFT", 8, 0)
       b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
       quickMenu.buttons[i] = b
     end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", quickMenu, "TOPLEFT", 5, -5 - (i - 1) * 22)
+    b:SetPoint("TOPLEFT", quickMenu, "TOPLEFT", 9, -10 - (i - 1) * 22)
     b.text:SetText(L(item[1]))
     local action = item[2]
     b:SetScript("OnClick", function()
@@ -3265,7 +3265,7 @@ local function showQuickMenu()
     height = height + 22
   end
   for i = #items + 1, #quickMenu.buttons do quickMenu.buttons[i]:Hide() end
-  quickMenu:SetSize(180, height)
+  quickMenu:SetSize(190, height)
   quickMenu:ClearAllPoints()
   if button then quickMenu:SetPoint("TOPRIGHT", button, "BOTTOMLEFT", 8, 8) else quickMenu:SetPoint("CENTER") end
   quickMenu.catcher:Show()

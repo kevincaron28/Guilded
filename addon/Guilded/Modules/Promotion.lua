@@ -916,7 +916,7 @@ end
 -- ----- the panel ---------------------------------------------------------------
 
 local window, rows, altRows, newRows = nil, {}, {}, {}
-local PANEL_W, LABEL_W, BUTTON_X = 572, 340, 370
+local PANEL_W, LABEL_W, BUTTON_X, BUTTON_W = 572, 340, 366, 114 -- 114: "Copy command" and its translations fit
 -- (9.6.3) One scrolling list (owner, 7 Dec 2026: "make the in-game promotion scrollable", the same fix as the To invite window
 -- in 9.6.0): the ready rows, the waiting rows, new members in the Alt rank and the alts all sit in one scroll child, with no
 -- "+N more" cut. Rows are made the first time a list needs them and reused after. The window grows with its rows up to
@@ -955,7 +955,7 @@ end
 local function place(row, y, labelDrop)
   row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT", 18, y - labelDrop)
   row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", BUTTON_X, y)
-  if row.done then row.done:ClearAllPoints(); row.done:SetPoint("TOPLEFT", BUTTON_X + 94, y) end
+  if row.done then row.done:ClearAllPoints(); row.done:SetPoint("TOPLEFT", BUTTON_X + BUTTON_W + 4, y) end
 end
 
 -- The promotion rows: one Promote (or Copy command) button, and Done in copy mode.
@@ -965,7 +965,7 @@ local function readyRow(i)
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); oneLine(label, child)
   local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
-  button:SetSize(90, 22); button:SetText(L("Promote"))
+  button:SetSize(BUTTON_W, 22); button:SetText(L("Promote"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
     if not row.item then return end
@@ -996,7 +996,7 @@ local function newRow(i)
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
   local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
-  button:SetSize(90, 22); button:SetText(L("Copy command"))
+  button:SetSize(BUTTON_W, 22); button:SetText(L("Copy command"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
     local item = row.item; if not item then return end
@@ -1033,7 +1033,7 @@ local function altRow(i)
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
   local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
-  button:SetSize(90, 22); button:SetText(L("Move to Alt"))
+  button:SetSize(BUTTON_W, 22); button:SetText(L("Move to Alt"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
     local e = row.item; if not e then return end
@@ -1148,6 +1148,7 @@ function module.refresh()
     if window.press and outOfCombat() then window.press:Hide() end
     window.all:Show()
     window.all:SetText(actionable > 0 and string.format(L("Copy next command (%d left)"), actionable) or L("Nothing to promote"))
+    if ns.util and ns.util.fitButton then ns.util.fitButton(window.all, 230) end
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     local key = actionable == 0 and module.macroEnabled and module.macroEnabled() and module.promoteKey and module.promoteKey()
     window.tip:SetText(module.macroTip and module.macroTip()

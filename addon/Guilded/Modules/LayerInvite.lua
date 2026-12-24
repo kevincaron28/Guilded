@@ -349,8 +349,9 @@ local function ensureToast()
   end
   toast.isOpen = false
   toast.title = toast:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  toast.title:SetPoint("TOPLEFT", toast, "TOPLEFT", 10, toast.hosted and -4 or -10)
-  toast.title:SetWidth(toast.hosted and 280 or 240)
+  toast.title:SetPoint("TOPLEFT", toast, "TOPLEFT", 14, toast.hosted and -4 or -10)
+  toast.title:SetWidth(toast.hosted and 272 or 240)
+  if toast.title.SetJustifyH then toast.title:SetJustifyH("LEFT") end
   toast.detail = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   toast.detail:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -4)
   toast.detail:SetWidth(270)
@@ -362,9 +363,10 @@ local function ensureToast()
     return b
   end
   toast.invite = ns.util.inviteButton(toast, "party", L("Invite"), 80, 22, function() if current then module.claim(current) end end)
-  toast.invite:SetPoint("BOTTOMLEFT", toast, "BOTTOMLEFT", 10, toast.hosted and 4 or 8)
+  toast.invite:SetPoint("BOTTOMLEFT", toast, "BOTTOMLEFT", 12, toast.hosted and 6 or 10)
   toast.later = button(L("Not now"), 80, function() local r = current; closeToast(); if r then r.shown = true end; presentNext() end)
   toast.later:SetPoint("LEFT", toast.invite, "RIGHT", 4, 0)
+  if ns.util and ns.util.fitButton then ns.util.fitButton(toast.later, 80) end
   -- (9.5) The window's own X closes it when hosted; a standalone frame has its own.
   if not toast.hosted then
     local x = ns.skinned("closeButton", CreateFrame("Button", nil, toast, "UIPanelCloseButton"))
@@ -377,6 +379,11 @@ end
 
 -- Puts the window's section in place and shows it; hosted, CallForHelp's window decides where and whether it is visible.
 local function showToast()
+  if toast.hosted then
+    -- The title may take two lines: the section grows, the buttons stay under it.
+    local title = toast.title.GetStringHeight and toast.title:GetStringHeight()
+    toast:SetHeight(math.max(52, type(title) == "number" and math.ceil(title) + 40 or 0))
+  end
   toast:Show()
   if toast.hosted and callHelp() and callHelp().refreshWindow then callHelp().refreshWindow() end
 end

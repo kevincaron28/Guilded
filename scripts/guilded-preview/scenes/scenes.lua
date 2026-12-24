@@ -96,11 +96,12 @@ scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
 scene("window-paste", popup(function() NS.showPasteBox("Import soft reserves", "Paste the export from softres.it, then press Import.", function() end) end))
 scene("window-copy", popup(function() NS.showCopyText("/gpromote " .. ROSTER[16][1], "Copy, then paste in chat", function() end) end))
 scene("window-companion", popup(function() NS.companionLink.openCopyWindow() end))
-scene("popup-help-offer", popup(function() NS.callForHelp.open() end))
 local function whisper(prefix, text, channel, who) fire_event("CHAT_MSG_ADDON", prefix, text, channel, who or ROSTER[2][1]) end
 scene("popup-help-incoming", popup(function()
   local h = NS.callForHelp
-  h.receive(h.encode({ id = "abc123", level = 54, mapId = 1446, x = 0.514, y = 0.287, zone = "Tanaris", subzone = "Gadgetzan", attackers = { { name = "Skullbash", class = "WARRIOR", level = 60, faction = "Horde" }, { name = "Zapzul", class = "SHAMAN", level = 58, faction = "Horde" } }, time = NOW }), ROSTER[6][1], "GUILD")
+  local zone = "Tanaris"
+  GetRealZoneText, GetZoneText, GetSubZoneText = function() return zone end, function() return zone end, function() return "Gadgetzan" end
+  h.receive(h.encode({ id = "abc123", level = 54, mapId = 1446, x = 0.514, y = 0.287, zone = zone, subzone = "Gadgetzan", attackers = { { name = "Skullbash", class = "WARRIOR", level = 60, faction = "Horde" }, { name = "Zapzul", class = "SHAMAN", level = 58, faction = "Horde" } }, time = NOW }), ROSTER[6][1], "GUILD")
 end))
 scene("popup-layer", popup(function() NS.layerInvite.show({ key = "k", id = "1", name = ROSTER[7][1], zone = "Winterspring", at = NOW, state = "open", continent = 1 }) end))
 scene("menu-quick", popup(function()
@@ -113,7 +114,9 @@ scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.
 scene("popup-bid", popup(function() whisper("GuildedBid", "OPEN|b1|40|45|Lionheart Helm", "RAID") end))
 scene("popup-council", popup(function() whisper("GuildedLC", "OPEN|c1|60|Lionheart Helm", "RAID") end))
 scene("popup-council-priority", popup(function() whisper("GuildedLC", "OPENP|c2|60|120|Lionheart Helm", "RAID") end))
-scene("popup-milestone", popup(function() NS.milestones.reach("level:60", 60, { kind = "level", value = 60, cap = true }); NS.milestones.offer() end))
+scene("popup-milestone", popup(function()
+  for _, c in pairs(GuildedMilestones and GuildedMilestones.chars or NS.getDb().milestones and NS.getDb().milestones.chars or {}) do c.baselined = true end
+  NS.milestones.reach("dungeon:preview", "preview", { kind = "dungeon", value = 1, label = "Stratholme" }); NS.milestones.offer() end))
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))

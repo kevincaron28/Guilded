@@ -15,18 +15,22 @@ local function build()
   if UISpecialFrames then table.insert(UISpecialFrames, "GuildedPasteBox") end
   f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   helpText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  helpText:SetPoint("TOPLEFT", 16, -32); helpText:SetWidth(525); helpText:SetJustifyH("LEFT")
+  helpText:SetPoint("TOPLEFT", 20, -38); helpText:SetWidth(525); helpText:SetJustifyH("LEFT")
   local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"))
-  scroll:SetPoint("TOPLEFT", 16, -80); scroll:SetSize(505, 200)
+  scroll:SetPoint("TOPLEFT", 24, -84); scroll:SetSize(488, 196)
+  -- A field behind the text, so it is clear where to paste.
+  local field = f:CreateTexture(nil, "BORDER")
+  field:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 4); field:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 4, -4)
+  if field.SetColorTexture then field:SetColorTexture(0, 0, 0, 0.55) end
   input = CreateFrame("EditBox", nil, scroll)
   input:SetMultiLine(true); input:SetAutoFocus(true); input:SetFontObject(GameFontHighlightSmall)
-  input:SetWidth(500); input:SetHeight(200); input:SetMaxLetters(400000); scroll:SetScrollChild(input)
+  input:SetWidth(484); input:SetHeight(200); input:SetMaxLetters(400000); scroll:SetScrollChild(input)
   input:SetScript("OnEscapePressed", function() f:Hide() end)
   status = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  status:SetPoint("BOTTOMLEFT", 16, 46); status:SetWidth(525); status:SetJustifyH("LEFT")
+  status:SetPoint("BOTTOMLEFT", 20, 48); status:SetWidth(525); status:SetJustifyH("LEFT")
   local button = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   importButton = button
-  button:SetSize(140, 24); button:SetPoint("BOTTOMLEFT", 16, 14); button:SetText(L("Import"))
+  button:SetSize(140, 24); button:SetPoint("BOTTOMLEFT", 20, 16); button:SetText(L("Import"))
   button:SetScript("OnClick", function()
     if not handler then return end
     local ok, result, message = pcall(handler, input:GetText() or "")
@@ -34,7 +38,7 @@ local function build()
     status:SetText(message or (result and L("Imported.") or L("Nothing was imported.")))
   end)
   local close = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
-  close:SetSize(100, 24); close:SetPoint("BOTTOMRIGHT", -16, 14); close:SetText(L("Close"))
+  close:SetSize(100, 24); close:SetPoint("BOTTOMRIGHT", -20, 16); close:SetText(L("Close"))
   close:SetScript("OnClick", function() f:Hide() end)
   window = f
 end

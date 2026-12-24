@@ -161,6 +161,15 @@ rect = function(o)
   -- A left (right) edge with a centre anchor: WoW mirrors; good enough to use the width.
   if l and r then elseif l then r = l + w elseif r then l = r - w elseif cx then l, r = cx - w / 2, cx + w / 2 else return nil end
   if t and b then elseif t then b = t - h elseif b then t = b + h elseif cy then b, t = cy - h / 2, cy + h / 2 else return nil end
+  -- SetClampedToScreen: the game moves the frame back onto the screen.
+  if o._clamped and UIParent and o ~= UIParent then
+    local s = rect(UIParent)
+    if s then
+      local dx = r > s[3] and s[3] - r or l < s[1] and s[1] - l or 0
+      local dy = t > s[4] and s[4] - t or b < s[2] and s[2] - b or 0
+      l, r, b, t = l + dx, r + dx, b + dy, t + dy
+    end
+  end
   o._rect = { l, b, r, t }
   return o._rect
 end
@@ -176,6 +185,7 @@ function methods.SetPoint(self, point, a, b, c, d)
   self._points[#self._points + 1] = { point = point, rel = rel, relPoint = relPoint, x = x, y = y }
   dirty()
 end
+function methods.SetClampedToScreen(self, on) self._clamped = on and true or false; dirty() end
 function methods.SetAllPoints(self, rel)
   rel = type(rel) == "table" and rel or self._parent
   self._points = {}

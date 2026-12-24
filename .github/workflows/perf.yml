@@ -1,24 +1,11 @@
-name: Android emulator smoke test (release build)
-# Builds the phone apps as release APKs, the way the store builds them (R8 on, Hermes, no dev server), installs each
-# on an Android emulator, walks through its screens and fails on a crash or an R8 symptom (scripts/android-smoke.py).
-# Screenshots and the logcat are a run artifact. Runs on pull requests that change the phone app, and by hand.
-# It signs with the debug key and never uploads anything.
-# 22 Dec 2026 (Kevin's yes to "shows first"): GitHub's free plan runs 20 jobs at once across all of Kevin's repos. While a
-# GoldCandle show is rendering (kevincaron28/Trading-Wow, public), the two apps are tested one after the other, so this
-# run holds one machine instead of two. Nothing is skipped; it just takes a little longer while a show renders.
+name: Trash Pull speed
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - "mobile/**"
-      - "scripts/android-smoke.py"
-      - "scripts/android-emulator-smoke.sh"
-      - "scripts/trash-pull-calendar-walk.py"
-      - ".github/workflows/android-emulator-smoke.yml"
+  push:
+    branches: ["trash-pull-perf-old"]
 permissions:
   contents: read
 concurrency:
-  group: android-emulator-smoke-${{ github.ref }}
+  group: perf-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   share:
@@ -48,9 +35,6 @@ jobs:
       max-parallel: ${{ fromJSON(needs.share.outputs.parallel || '2') }}
       matrix:
         include:
-          - app: guilded
-            variant: ""
-            package: top.kcaron.guilded
           - app: trash-pull
             variant: game
             package: top.kcaron.trashpull
@@ -84,9 +68,3 @@ jobs:
           ls -la "$apk"
       - name: Install, open and walk the app on an emulator
         run: bash scripts/android-emulator-smoke.sh "$APK" ${{ matrix.package }} smoke-${{ matrix.app }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: smoke-${{ matrix.app }}
-          path: smoke-${{ matrix.app }}
-          if-no-files-found: warn

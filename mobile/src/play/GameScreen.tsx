@@ -14,6 +14,7 @@ import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
+import { botDir, botPull } from "./devbot";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
@@ -115,6 +116,7 @@ const MUSIC_CREDIT = "Music: \"Heated Lands\", \"Showdown of Misdeeds\" and \"Ca
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
+let fights = 0;
 export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, tutorial, makeSession }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
@@ -167,6 +169,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [shout, setShout] = useState<{ text: string; small?: string } | null>(null);
   const [pulled, setPulled] = useState<{ n: number; key: number } | null>(null);
   // the cards that came up while the fight goes on: `ms` until the middle one is taken (0: they wait)
+  const fightNo = useRef(0); if (!fightNo.current) fightNo.current = ++fights;
   const [left, setLeft] = useState(false); // left from the pause menu: the menu goes before the result comes
   const [live, setLive] = useState<{ key: number; offers: Offer[]; ms: number; hint: string | null } | null>(null);
   const liveRef = useRef(false), cardsLeft = useRef(0), cardPace = useRef(1), begun = useRef(false);
@@ -320,7 +323,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       const dtMs = last ? now - last : 16.7;
       last = now;
-      const lowEnd = watch.tick(dt);
+      const lowEnd = fightNo.current === 1 ? false : watch.tick(dt);
       fx.lowEnd = lowEnd;
       const run = session.run;
       const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";
@@ -340,7 +343,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }
         }
         fx.calm = playPrefs().calm;
-        const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
+        const dir = uiRef.current === "play" ? botDir(run) ?? directionOf(stick.current) : 0;
+        if (uiRef.current === "play" && botPull(run) && session.pull()) { fx.trauma = Math.min(1, fx.trauma + 0.25); }
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
@@ -462,7 +466,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       pictures.push(pic);
       if (pictures.length > 4) { try { pictures.shift()!.dispose(); } catch { /* already gone */ } }
       lastWork = performance.now() - began;
-      if (meterOnRef.current && meter.add(now, dtMs, lastWork, pace.cap60)) setMeterText(meter.text);
+      if (meter.add(now, dtMs, lastWork, pace.cap60)) { const v = run.monsters.filter((m) => Math.abs(m.x - run.x) < 175 * 16 && Math.abs(m.y - run.y) < 350 * 16).length; console.log(`PERF fight ${fightNo.current} t ${Math.round(run.tick / 30)} | ${meter.text} | alive ${run.monsters.length} seen ${v} kills ${run.kills} low ${lowEnd ? 1 : 0} thin ${run.mods?.blitz?.thin ?? 100} ${run.phase}`); }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);

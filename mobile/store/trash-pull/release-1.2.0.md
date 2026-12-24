@@ -15,7 +15,7 @@ Trash Pull is out, and it opens with a party!
 • Endless Horde: how long can you last?
 • Weekly crypt: harder, with a chest
 • AI allies fill the empty seats in co-op dungeons and raids
-• Streak gifts and optional daily reminders
+• 7 launch gifts, and prizes for a sign-in streak
 More raids, a free season and new events open on their own dates through spring.
 ```
 
@@ -28,7 +28,7 @@ Trash Pull est sorti, et ça commence par une fête !
 • Horde sans fin : tiendras-tu longtemps ?
 • Crypte de la semaine, plus dure, avec un coffre
 • Des alliés IA prennent les places libres en coop
-• Cadeaux de série et rappels au choix
+• 7 cadeaux de lancement et des prix pour ta série
 D'autres raids, une saison gratuite et des événements ouvrent à leur date d'ici le printemps.
 ```
 

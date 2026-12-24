@@ -9,15 +9,15 @@
 html,body{margin:0;height:100%;background:#0d0416;color:#f3e2b8;overflow:hidden;font:15px/1.2 Skranji,system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 header{flex:none;display:flex;gap:4px;align-items:center;justify-content:center;padding:4px 6px}
-header span{opacity:.75;font-size:13px;margin-right:2px}
-button{font:inherit;font-size:13px;color:#f3e2b8;background:#2a1838;border:2px solid #1c0b14;min-height:36px;padding:0 9px;cursor:pointer;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)}
+header span{opacity:.75;font-size:12px;margin-right:2px}
+button{font:inherit;font-size:12px;white-space:nowrap;color:#f3e2b8;background:#2a1838;border:2px solid #1c0b14;min-height:36px;padding:0 8px;cursor:pointer;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)}
 button[aria-pressed=true]{background:#e9942a;color:#2a0e04}
 button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 main{flex:1;min-height:0;display:grid;place-items:center}
 canvas{display:block;touch-action:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#0d0416}
 </style></head><body>
-<header><span id="lab">Cards</span><button id="slow" aria-pressed="true">Slow motion</button><button id="live" aria-pressed="false">Full speed</button><button id="pause" aria-pressed="false">Pause</button><button id="lang">FR</button><button id="snd" aria-pressed="true">Sound</button></header>
+<header><span id="lab">Cards</span><button id="slow" aria-pressed="true">Slow-mo</button><button id="live" aria-pressed="false">Full speed</button><button id="pause" aria-pressed="false">Pause</button><button id="lang">FR</button><button id="snd" aria-pressed="true">Sound</button></header>
 <main><canvas id="c" aria-label="Trash Pull prototype: drag to run, tap to pull"></canvas></main>
 <div id="load">Loading…</div>
 <script type="module">
@@ -55,7 +55,7 @@ try {
   // ---- the comparison buttons ----
   for (const m of ["slow", "live", "pause"]) $(m).onclick = (e) => { game.G.mode = m; for (const o of ["slow", "live", "pause"]) $(o).setAttribute("aria-pressed", o === m); e.currentTarget.blur(); };
   $("snd").onclick = (e) => { soundOn = !soundOn; $("snd").setAttribute("aria-pressed", soundOn); audio(); song(soundOn && game.G.state === "fight" ? (game.g.boss ? "m_boss" : "m_fight") : null); e.currentTarget.blur(); };
-  $("lang").onclick = (e) => { const fr = game.G.lang === "en"; game.G.lang = fr ? "fr" : "en"; document.documentElement.lang = game.G.lang; $("lang").textContent = fr ? "EN" : "FR"; $("lab").textContent = fr ? "Cartes" : "Cards"; $("slow").textContent = fr ? "Ralenti" : "Slow motion"; $("live").textContent = fr ? "Plein régime" : "Full speed"; $("snd").textContent = fr ? "Son" : "Sound"; size(); e.currentTarget.blur(); };
+  $("lang").onclick = (e) => { const fr = game.G.lang === "en"; game.G.lang = fr ? "fr" : "en"; document.documentElement.lang = game.G.lang; $("lang").textContent = fr ? "EN" : "FR"; $("lab").textContent = fr ? "Cartes" : "Cards"; $("slow").textContent = fr ? "Ralenti" : "Slow-mo"; $("live").textContent = fr ? "Plein régime" : "Full speed"; $("snd").textContent = fr ? "Son" : "Sound"; size(); e.currentTarget.blur(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) { if (game.G.state === "fight") game.G.paused = true; ac?.suspend(); } else ac?.resume(); });
   // ---- frames ----
   let prev = performance.now(), slow = 0, was = "home";

@@ -1,7 +1,8 @@
 import { boot, bot } from "./head.mjs"; import { spawn, execFileSync } from "node:child_process"; import { writeFileSync } from "node:fs";
-const sd=+(process.argv[2]||5), out=process.argv[3]||"/tmp/clip.mp4", D=1.6, FPS=30; const log=[]; let now=0;
-const {game,W,H,createCanvas}=await boot({seed:sd,lang:process.argv[4]||"en",sfx:(n,v=1,r=1)=>log.push([now,n,v,r])}); const w=624,h=1350,c=createCanvas(w,h),x=c.getContext("2d",{alpha:false}); x.scale(D,D);
-const ff=spawn("ffmpeg",["-v","error","-y","-f","rawvideo","-pix_fmt","rgba","-s",`${w}x${h}`,"-r",String(FPS),"-i","-","-c:v","libx264","-preset","veryfast","-crf","24","-pix_fmt","yuv420p","/tmp/v.mp4"],{stdio:["pipe","inherit","inherit"]});
+const sd=+(process.argv[2]||5), out=process.argv[3]||"/tmp/clip.mp4", D=1.4, FPS=30; const log=[]; let now=0;
+const {game,W,H,createCanvas}=await boot({seed:sd,lang:process.argv[4]||"en",sfx:(n,v=1,r=1)=>log.push([now,n,v,r])}); const w=546,h=1182,c=createCanvas(w,h),x=c.getContext("2d",{alpha:false}); x.scale(D,D);
+if(process.env.DRY){const m={react:.9};let t=0;while(game.G.state!=="result"&&t<95){if(game.G.state==="home"&&t>=2)game.start();if(game.G.state==="fight")bot(game,m);game.update(1/60);t+=1/60;}console.log(sd,game.G.win,game.G.stats?.t.toFixed(1),game.G.stats?.pulls,game.g.hero.hp|0);process.exit();}
+const ff=spawn("ffmpeg",["-v","error","-y","-f","rawvideo","-pix_fmt","rgba","-s",`${w}x${h}`,"-r",String(FPS),"-i","-","-c:v","libx264","-preset","medium","-crf","31","-pix_fmt","yuv420p","/tmp/v.mp4"],{stdio:["pipe","inherit","inherit"]});
 const mem={react:0.9}; let end=0; const finger=(px,py)=>{x.save();x.globalAlpha=.5;x.fillStyle="#fff";x.beginPath();x.arc(px,py,24,0,7);x.fill();x.restore();};
 let n=0; for(let f=0;f<FPS*95;f++){ for(let k=0;k<2;k++){ now=(f*2+k)/60; if(game.G.state==="home"&&now>=2) {game.start();} if(game.G.state==="fight") bot(game,mem); game.update(1/60); if(game.G.state==="result"&&!end) end=now; }
  x.save(); game.draw(x); if(game.G.state==="home"&&now>1.6) finger(W/2,H-130); x.restore(); const d=c.data(); if(!ff.stdin.write(Buffer.from(d))) await new Promise(r=>ff.stdin.once("drain",r)); n++; if(end&&now>end+3.4) break; }

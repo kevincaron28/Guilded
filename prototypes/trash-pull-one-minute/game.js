@@ -58,7 +58,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
   const ring = (x, y, r, c, life = 0.4, w = 10) => g.rings.push({ x, y, r, c, life, max: life, w });
   function hurtMon(m, dmg, fx, fy, force = 90, crit = false) {
     if (m.dead) return;
-    m.hp -= dmg; m.hit = 0.1; m.sq = 1;
+    m.hp -= dmg; if (m.hit <= 0) m.hit = 0.1; m.sq = 1;
     const dx = m.x - fx, dy = m.y - fy, d = Math.hypot(dx, dy) || 1, mass = m.k === "gnashfang" ? 0.04 : m.k === "digger_overseer" ? 0.12 : m.k === "thicket_bear" ? 0.4 : 1;
     m.vx += (dx / d) * force * mass; m.vy += (dy / d) * force * mass;
     burst(m.x, m.y - 6, crit ? 5 : 2, { c: ["#fff2b0", "#ffb648", "#fff"], v: [90, 260], life: [0.12, 0.26], s: [3, 6], x: { key: "fx:spark", align: true } });
@@ -119,7 +119,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
   const pullReady = () => g && !g.pull && !g.cards && !g.won && !g.dead && g.meter >= PULL_AT[Math.min(g.pullN, PULL_AT.length - 1)];
   function doPull() { if (!pullReady()) return false; g.pull = { at: G.rt, t: 0, n: 0 }; g.meter = 0; g.pullN++; g.pulls++; sfx("whoosh", 1, 0.55); buzz([15, 15, 15, 15, 15]); return true; }
   function pullBoom() {
-    const h = g.hero; let n = 0;
+    const h = g.hero; let n = 0; g.boomAt = G.rt;
     hitstop(0.13); g.shake = 1; flash("#fff6d8", 0.95);
     for (const m of g.mons) if (!m.dead) { const d = Math.hypot(m.x - h.x, m.y - h.y); if (d < 190) { const e = KIND[m.k]; if (e.boss || e.elite) hurtMon(m, 260, h.x, h.y, 500, true); else { m.hp = 0; m.hit = 0.1; killMon(m, (m.x - h.x) / (d || 1), (m.y - h.y) / (d || 1), 300); n++; } } }
     ring(h.x, h.y, 260, "#ffe9a8", 0.55, 34); ring(h.x, h.y, 190, "#ff7a1a", 0.5, 26); ring(h.x, h.y, 120, "#b35cff", 0.4, 20);
@@ -169,7 +169,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
       if (!g.frenzy && g.t > 50) { g.frenzy = true; g.w.haste += 1; banner(L().frenzy, "#ff7a1a", 1.1); sfx("horn", 0.7, 1.5); }
       if (!g.said.ot && g.t > RUN) { g.said.ot = true; banner(L().ot, "#ff3c3c", 1.1); sfx("beep", 0.8, 1.4); }
       if (g.t > RUN + OVER) { h.inv = 0; hurtHero(999); }
-      if (!g.cards && !g.pull && g.kills >= LEVEL_AT[Math.min(g.lvl, LEVEL_AT.length - 1)] && g.lvl < LEVEL_AT.length) offer();
+      if (!g.cards && !g.pull && G.rt - (g.boomAt || -9) > 0.7 && g.kills >= LEVEL_AT[Math.min(g.lvl, LEVEL_AT.length - 1)] && g.lvl < LEVEL_AT.length) offer();
       fire(dt);
     }
     // the pull: every monster in reach is dragged in
@@ -283,7 +283,8 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
     const vw = W / z / 2 + 40, vh = H / z / 2 + 70, S = 190;
     for (let i = Math.floor((g.cam.x - vw) / S); i <= (g.cam.x + vw) / S; i++) for (let j = Math.floor((g.cam.y - vh) / S); j <= (g.cam.y + vh) / S; j++) c.drawImage(img.floor, i * S, j * S, S + 0.6, S + 0.6);
     // the light: dusk over the field, turning red in the frenzy, so the hero and the magic are the brightest things on screen
-    const hot = g.frenzy ? 1 : clamp((g.t - BOSS_AT) / 8, 0, 1); c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = hot > 0 ? `rgb(${Math.round(lerp(92, 150, hot))},${Math.round(lerp(96, 62, hot))},${Math.round(lerp(140, 72, hot))})` : "rgb(92,96,140)"; c.fillRect(g.cam.x - vw - 40, g.cam.y - vh - 40, vw * 2 + 80, vh * 2 + 80); c.restore();
+    const hot = g.frenzy ? 1 : clamp((g.t - BOSS_AT) / 8, 0, 1); c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = hot > 0 ? `rgb(${Math.round(lerp(92, 128, hot))},${Math.round(lerp(96, 60, hot))},${Math.round(lerp(140, 128, hot))})` : "rgb(92,96,140)"; c.fillRect(g.cam.x - vw - 40, g.cam.y - vh - 40, vw * 2 + 80, vh * 2 + 80); c.restore();
+    if (hot > 0) { c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.34 * hot; c.fillStyle = "#5c0a2c"; c.fillRect(g.cam.x - vw - 40, g.cam.y - vh - 40, vw * 2 + 80, vh * 2 + 80); c.restore(); }
     glow(c, h.x, h.y, 175, "rgba(255,170,80,0.55)", 0.5 + 0.05 * Math.sin(G.rt * 9));
     for (const d of g.decals) { const al = clamp(d.life / 3, 0, 1); if (Math.abs(d.x - g.cam.x) > vw + 60 || Math.abs(d.y - g.cam.y) > vh + 60) continue; if (d.k === "splat") { c.save(); c.globalAlpha = 0.42 * al; c.fillStyle = "#2a0d12"; c.beginPath(); c.ellipse(d.x, d.y, 13 * d.s, 7 * d.s, 0.3, 0, TAU); c.ellipse(d.x + 11 * d.s, d.y + 4, 5 * d.s, 3 * d.s, 0, 0, TAU); c.fill(); c.restore(); } else if (d.k === "scorch") { c.save(); c.globalAlpha = 0.55 * al; c.fillStyle = "#120807"; c.beginPath(); c.ellipse(d.x, d.y, 70 * d.s, 44 * d.s, 0, 0, TAU); c.fill(); c.restore(); spr(c, "decal:crack", d.x, d.y, 2.1 * d.s, { a: al }); } else if (!d.tall) spr(c, d.k, d.x, d.y, d.s, { sheet: undefined, a: 0.8 }); }
     for (const t of g.tele) { const p = 1 - t.life / t.max; c.save(); c.globalAlpha = 0.35 + 0.35 * p; c.fillStyle = "#ff2a1a"; c.beginPath(); c.ellipse(t.x, t.y, t.r * Math.min(1, p * 1.5), t.r * 0.72 * Math.min(1, p * 1.5), 0, 0, TAU); c.fill(); c.globalAlpha = 1; c.lineWidth = 4; c.strokeStyle = "#ffb09a"; c.beginPath(); c.ellipse(t.x, t.y, t.r, t.r * 0.72, 0, 0, TAU); c.stroke(); c.restore(); }
@@ -294,7 +295,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
     for (const it of list) if (it[1] === 0 || it[1] === 3) { const m = it[2], r = it[1] === 3 ? 15 : m.r; spr(c, "fx:shadow", m.x, m.y + r * 0.95, r / 11, { a: 0.85, sy: 0.5 }); }
     for (const [, k, m] of list) {
       if (k === 0) monster(c, m); else if (k === 1) spr(c, m.k, m.x, m.y, m.s, { a: Math.abs(m.x - h.x) < 70 && Math.abs(m.y - 20 - h.y) < 90 ? 0.35 : 1 });
-      else if (k === 2) { const a2 = clamp(m.life / 0.25, 0, 1), key = m.k === "gnashfang" ? `boss:gnashfang:${m.face > 0 ? "r" : "l"}d` : `m:${m.k}:${m.face > 0 ? "r" : "l"}0`; spr(c, key, m.x, m.y - m.z * 0.55, m.s, { rot: m.k === "gnashfang" ? 0 : m.rot, a: a2, sheet: m.max - m.life < 0.07 ? white : dark && undefined }); }
+      else if (k === 2) { const a2 = clamp(m.life / 0.25, 0, 1), key = m.k === "gnashfang" ? `boss:gnashfang:${m.face > 0 ? "r" : "l"}d` : `m:${m.k}:${m.face > 0 ? "r" : "l"}0`; spr(c, key, m.x, m.y - m.z * 0.55, m.s, { rot: m.k === "gnashfang" ? 0 : m.rot, a: a2, sheet: m.max - m.life < 0.035 ? white : undefined }); }
       else if (G.state !== "result") heroDraw(c);
     }
     if (g.w.orbit && !g.dead && G.state !== "result") { const n = 2 + g.w.orbit, R = 58 + 6 * g.w.orbit; for (let i = 0; i < n; i++) { const a2 = g.orbA + (i / n) * TAU, x = h.x + Math.cos(a2) * R, y = h.y + Math.sin(a2) * R; glow(c, x, y, 26, "rgba(90,180,255,0.8)", 0.6); spr(c, "shot:frost_orbit", x, y, 0.82, { rot: a2 + Math.PI / 2 }); } }
@@ -315,7 +316,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
     const def = KIND[m.k], f = Math.floor(g.t * (def.boss ? 5 : 8) + m.ph) % 2, side = m.face > 0 ? "r" : "l", boss = def.boss; let z = m.z || 0; if (m.land > 0) z = Math.pow(m.land / 0.7, 1) * 420;
     const key = boss ? `boss:gnashfang:${side}${m.pose || (m.land > 0 ? "a" : f)}` : `m:${m.k}:${side}${f}`, hop = boss ? 0 : Math.abs(Math.sin(g.t * 11 + m.ph)) * 3.2 * (m.froz > 0 ? 0 : 1), born = easeOut((g.t - m.born) * 5), sq = m.sq;
     const o = { sx: (1 + 0.22 * sq) * lerp(0.6, 1, born), sy: (1 - 0.2 * sq) * lerp(0.6, 1, born), rot: m.pulled && g.pull ? Math.sin(m.id + G.rt * 20) * 0.5 : 0 };
-    spr(c, key, m.x, m.y - hop - z, def.s, o); if (m.hit > 0.03 && (!boss || Math.floor(G.rt * 16) % 3 === 0)) spr(c, key, m.x, m.y - hop - z, def.s, { ...o, sheet: white, a: boss ? 0.45 : 0.9 }); else if (m.froz > 0) spr(c, key, m.x, m.y - hop - z, def.s, { ...o, sheet: ice });
+    spr(c, key, m.x, m.y - hop - z, def.s, o); if (m.hit > 0.03 && (!boss || Math.floor(G.rt * 16) % 3 === 0)) spr(c, key, m.x, m.y - hop - z, def.s, { ...o, sheet: white, a: boss ? 0.4 : 0.6 }); else if (m.froz > 0) spr(c, key, m.x, m.y - hop - z, def.s, { ...o, sheet: ice });
     if (def.elite) { const w = 46, y = m.y - 52; c.fillStyle = "#1c0b14"; c.fillRect(m.x - w / 2 - 2, y - 2, w + 4, 9); c.fillStyle = "#b35cff"; c.fillRect(m.x - w / 2, y, w * clamp(m.hp / m.max, 0, 1), 5); }
   }
   function heroDraw(c) {
@@ -330,7 +331,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
     // the minute is a fuse burning toward the boss
     const x0 = 58, x1 = W - 66, y = 36, w = x1 - x0, p = clamp(g.t / RUN, 0, 1), bx = x0 + w * (BOSS_AT / RUN);
     c.save(); c.lineCap = "round"; c.strokeStyle = "#1c0b14"; c.lineWidth = 15; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.strokeStyle = "#7a5a3c"; c.lineWidth = 8; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.setLineDash([5, 7]); c.strokeStyle = "#c79a62"; c.lineWidth = 6; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.setLineDash([]); const gr = c.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, "#ffd34d"); gr.addColorStop(1, "#ff4a1a"); c.strokeStyle = gr; c.lineWidth = 8; if (p > 0) { c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + w * p, y); c.stroke(); } c.restore();
-    icon(c, img.p_gnashfang, bx, y, g.boss ? 40 : 34, { ring: g.boss ? "#ff4a32" : "#b9482e" }); const fx = x0 + w * p; glow(c, fx, y, 24 + 5 * Math.sin(G.rt * 40), "rgba(255,170,50,0.95)"); glow(c, fx, y, 10, "#fff"); for (let i = 0; i < 4; i++) { const a = rnd() * TAU, r = 6 + rnd() * 14; c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "#ffe6a0"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(fx + Math.cos(a) * 4, y + Math.sin(a) * 4); c.lineTo(fx + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); c.restore(); }
+    icon(c, img.p_gnashfang, bx, y, g.boss ? 40 : 34, { ring: g.boss ? "#ff4a32" : "#b9482e" }); const fx = x0 + w * p; glow(c, fx, y, 24 + 5 * Math.sin(G.rt * 40), "rgba(255,170,50,0.95)"); glow(c, fx, y, 10, "#fff"); for (let i = 0; i < 4; i++) { const a = Math.random() * TAU, r = 6 + Math.random() * 14; c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "#ffe6a0"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(fx + Math.cos(a) * 4, y + Math.sin(a) * 4); c.lineTo(fx + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); c.restore(); }
     const s = Math.max(0, Math.ceil(RUN - g.t)); txt(c, String(s), W - 34, y, s <= 10 ? 30 : 25, { fill: s <= 10 ? "#ff6a4a" : "#fff", s: s <= 10 ? 1 + 0.18 * (1 - ((RUN - g.t) % 1 < 0 ? 0 : 1 - ((RUN - g.t) % 1))) : 1 });
   }
   function hud(c) {
@@ -338,7 +339,7 @@ export function createGame({ W, H, img, meta, makeCanvas, rnd = Math.random, sfx
     c.save(); c.globalAlpha = 0.75; c.fillStyle = "#1c0b14"; c.beginPath(); c.arc(26, 36, 16, 0, TAU); c.fill(); c.fillStyle = "#f3e2b8"; c.fillRect(20, 29, 4.5, 14); c.fillRect(28, 29, 4.5, 14); c.restore();
     if (g.boss && !(g.boss.land > 0)) { const w = W - 90, x = 45, y = 68; c.fillStyle = "#1c0b14"; c.fillRect(x - 3, y - 3, w + 6, 18); c.fillStyle = "#4a0f0a"; c.fillRect(x, y, w, 12); const gr = c.createLinearGradient(0, y, 0, y + 12); gr.addColorStop(0, "#ff8a5a"); gr.addColorStop(1, "#d8261a"); c.fillStyle = gr; c.fillRect(x, y, w * clamp(g.boss.hp / g.boss.max, 0, 1), 12); txt(c, "GNASHFANG", W / 2, y + 6, 13, { lw: 3 }); }
     if (g.combo >= 8) { const k = g.combo, col = k >= 200 ? "#ff5ad0" : k >= 100 ? "#ff5a32" : k >= 50 ? "#ff9a2e" : "#ffd34d", s = clamp(30 + k * 0.12, 30, 58), y = 118 + (g.boss ? 12 : 0); txt(c, `${k}`, W - 18, y, s, { align: "right", fill: col, s: 1 + 0.22 * g.comboPop, rot: -0.05 }); txt(c, "COMBO", W - 18, y + s * 0.62, 13, { align: "right", lw: 3, rot: -0.05 }); const left = clamp(1 - (g.t - g.comboAt) / 1.6, 0, 1); c.fillStyle = "#1c0b14"; c.fillRect(W - 86, y + s * 0.62 + 11, 70, 7); c.fillStyle = col; c.fillRect(W - 84 + 66 * (1 - left), y + s * 0.62 + 13, 66 * left, 3); }
-    if (g.banner) { const b = g.banner, t = G.rt - b.at; if (t > b.life) g.banner = null; else { const inn = back(t * 6), out = clamp((b.life - t) * 6, 0, 1), y = H * 0.27, big = b.text.length <= 5; txt(c, b.text, W / 2, y, big ? 92 : 50, { fill: b.color, grad: b.color === "#ffd34d" ? GOLDT : null, s: lerp(2.2, 1, inn) * (0.85 + 0.15 * out), a: out, rot: -0.05, max: W - 40 }); if (b.sub) txt(c, b.sub, W / 2, y - (big ? 62 : 42), 22, { a: out, rot: -0.05 }); } }
+    if (g.banner) { const b = g.banner, t = G.rt - b.at; if (t > b.life) g.banner = null; else { const inn = back(t * 6), out = clamp((b.life - t) * 6, 0, 1), y = H * 0.27, big = b.text.length <= 5; txt(c, b.text, W / 2, y, big ? 92 : 50, { fill: b.color, grad: b.color === "#ffd34d" ? GOLDT : null, s: lerp(big ? 1.45 : 1.9, 1, inn) * (0.85 + 0.15 * out), a: out, rot: -0.05, max: W - 40 }); if (b.sub) txt(c, b.sub, W / 2, y - (big ? 62 : 42), 22, { a: out, rot: -0.05 }); } }
     if (!g.moved && g.t > 0.6) txt(c, L().drag, W / 2, H * 0.7, 22, { a: 0.75 + 0.25 * Math.sin(G.rt * 6) });
     if (g.cards) cards(c); else pullBtn(c);
     if (input.stick && !g.cards && input.at) { c.save(); c.globalAlpha = 0.3; c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.arc(input.at.bx, input.at.by, 44, 0, TAU); c.stroke(); c.fillStyle = "#fff"; c.beginPath(); c.arc(input.at.x, input.at.y, 20, 0, TAU); c.fill(); c.restore(); }

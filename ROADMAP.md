@@ -129,6 +129,7 @@ Every public page was pictured in English and French, on a phone (390 px) and a 
 | WS10 | The addon runs on five WoW versions since 10.2.0, and Discord sync since 10.3.0, but the public pages speak of WoW Forever only (the 7 November rule). Say so on the download page, or keep it quiet | Static site | Kevin decides |
 | WS11 | Quebec Gold's guild page intro names cores that are not the core shown under it (Pull Before Ready). Kevin rewrites it with `/mod page` | Discord | Kevin |
 | WS12 | Ideas from strong raid and addon sites, not started: a short stat strip and "on this page" links on the raid boards, a small FAQ on the download page, a boss list with kill counts per raid | Bot pages, static site | Ideas |
+| WS13 | The French sample pictures of the phone app say "Les Profondeurs": the raid name must stay "Barrow Deeps" in French too. Change the names in `mobile/store/capture-screenshots.mjs`, then retake `site/images/phone/app-*-fr.webp` and the French store pictures | Phone app pictures | To do |
 
 ## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
 

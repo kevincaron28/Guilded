@@ -6,6 +6,7 @@ import { GROUP_CAPS, GROUP_KINDS, asGroupKind, createDungeonGroupService, should
 import { finderFit } from "./finder-fit.js";
 import { FIT_REFUSAL, hardcoreNames } from "./mobile-groups.js";
 import { OTHER_DUNGEON, findFinderDungeon } from "./group-form.js";
+import type { FinderActivity } from "./group-finder.js";
 import { markGuildChanged } from "./standings-feed.js";
 
 // The group finder in game (owner, 23 December 2026: "I want this group finder in discord linked with the application groupfinder and
@@ -168,7 +169,7 @@ export interface GroupPostResult { status: "posted" | "refused"; groupId?: strin
 
 export interface GroupPostJob {
   requestId: string; memberId: string; character: string; at: string;
-  dungeon: string; levels?: string; when?: string; roles?: RaidRole[]; role?: RaidRole; note?: string;
+  dungeon: string; levels?: string; when?: string; roles?: RaidRole[]; role?: RaidRole; note?: string; /** PvP only: how many players. */ size?: number;
   /** Filled in by the job once it has run (the request is never applied twice). */
   result?: GroupPostResult;
 }
@@ -190,7 +191,7 @@ export function planGroupPosts(posts: readonly AddonGroupPost[], characters: rea
     out.push({
       requestId: post.id, memberId: character.memberId, character: character.name, at: post.at.toISOString(), dungeon: post.dungeon,
       ...(post.levels ? { levels: post.levels } : {}), ...(post.when ? { when: post.when } : {}),
-      ...(post.roles.length ? { roles: [...new Set(post.roles)] } : {}), ...(post.role ? { role: post.role } : {}), ...(post.note ? { note: post.note } : {})
+      ...(post.roles.length ? { roles: [...new Set(post.roles)] } : {}), ...(post.role ? { role: post.role } : {}), ...(post.note ? { note: post.note } : {}), ...(post.size ? { size: post.size } : {})
     });
   }
   return out;
@@ -210,19 +211,34 @@ export async function enqueueGroupPosts(tx: JobsDb, guildId: string, jobs: reado
 
 const ROLE_WORDS: Record<"en" | "fr", Record<RaidRole, string>> = { en: { TANK: "Tank", HEALER: "Healer", DPS: "DPS" }, fr: { TANK: "Tank", HEALER: "Heal", DPS: "DPS" } };
 
+/**
+ * What the addon's form names in `dungeon` for a PvP group (Modules/GroupFinder.lua PVP_PLACES): the finder's activity, the battleground's
+ * English name when one is picked, and the size when the addon sent none. No key is a dungeon's (group-form.ts FINDER_DUNGEONS).
+ */
+export const PVP_PLACES: Readonly<Record<string, { activity: Exclude<FinderActivity, "DUNGEON">; name: string; size: number }>> = {
+  bg: { activity: "BATTLEGROUND", name: "", size: 10 },
+  wsg: { activity: "BATTLEGROUND", name: "Warsong Gulch", size: 10 },
+  ab: { activity: "BATTLEGROUND", name: "Arathi Basin", size: 15 },
+  av: { activity: "BATTLEGROUND", name: "Alterac Valley", size: 40 },
+  arena: { activity: "ARENA", name: "", size: 5 },
+  worldpvp: { activity: "WORLDPVP", name: "", size: 20 }
+};
+
 /** The phone's create body for a request: the dungeon's English name, the time, "Need Tank, Healer" (as the Discord form writes it) and the note. */
 export function groupPostBody(job: GroupPostJob, guildDiscordId: string, lang: string): Record<string, unknown> | null {
   const dungeon = findFinderDungeon(job.dungeon);
+  const pvp = Object.hasOwn(PVP_PLACES, job.dungeon) ? PVP_PLACES[job.dungeon] : undefined;
   const note = (job.note ?? "").replace(/\s+/g, " ").trim();
   // "Other": the note names the dungeon (as on Discord's form).
-  const what = dungeon ? dungeon.en : job.dungeon === OTHER_DUNGEON ? note : "";
-  if (what.length < 2) return null;
+  const what = pvp ? pvp.name : dungeon ? dungeon.en : job.dungeon === OTHER_DUNGEON ? note : "";
+  if (!pvp && what.length < 2) return null;
   const roles = (["TANK", "HEALER", "DPS"] as const).filter(role => job.roles?.includes(role));
   const words = ROLE_WORDS[lang === "fr" ? "fr" : "en"];
   const wanted = roles.length && roles.length < 3 ? `${lang === "fr" ? "Cherche" : "Need"} ${roles.map(role => words[role]).join(", ")}` : "";
-  const rest = [wanted, dungeon ? note : ""].filter(Boolean).join(" · ").slice(0, 60);
+  const rest = [wanted, dungeon || pvp ? note : ""].filter(Boolean).join(" · ").slice(0, 60);
   return {
-    guildDiscordId, kind: "dungeon", dungeon: what.slice(0, 40), character: job.character, role: job.role ?? "DPS",
+    // A PvP group with no battleground picked is titled by its activity ("World PvP"), as on the phone.
+    guildDiscordId, ...(pvp ? { kind: "pvp", activity: pvp.activity, size: job.size ?? pvp.size } : { kind: "dungeon" }), dungeon: what.slice(0, 40), character: job.character, role: job.role ?? "DPS",
     ...(job.when ? { when: job.when } : {}), ...(rest ? { note: rest } : {}),
     // Left out: the levels are guessed from the dungeon in the title, as on Discord.
     ...(job.levels ? { levels: job.levels } : {})

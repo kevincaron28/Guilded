@@ -33,6 +33,7 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   barrow_knight: require("../../assets/play/portraits/barrow_knight.png"),
   spiderling: require("../../assets/play/portraits/spiderling.png"),
   bat: require("../../assets/play/portraits/bat.png"),
+  ward_crystal: require("../../assets/play/portraits/ward_crystal.png"),
   meadow_wolf: require("../../assets/play/portraits/meadow_wolf.png"),
   candle_digger: require("../../assets/play/portraits/candle_digger.png"),
   candle_tosser: require("../../assets/play/portraits/candle_tosser.png"),

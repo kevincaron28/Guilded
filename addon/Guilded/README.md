@@ -115,6 +115,7 @@ After login, an officer (guild rank 0 or 1 by default) can use:
 /guilded share
 /guilded consumes
 /guilded consumes me
+/guilded raidcheck
 /guilded enchants
 /guilded slots level 60
 /guilded snapshot pre-pull

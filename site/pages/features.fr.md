@@ -130,7 +130,7 @@ Vos permissions Discord déterminent ce que vous pouvez consulter ou modifier.
 
 [Obtenir le compagnon](/companion/?lang=fr)
 
-## Discord
+## Le bot Discord
 
 Le bot ajoute inscriptions de raid, activités et sondages. Un nouveau serveur commence avec **Guilded Lite** : configuration, aide, signalements de bugs, groupes de donjon et inscriptions de base. L’approbation débloque la synchronisation de l’addon, l’EP/GP, les saisons et la page de guilde. Vous pouvez aussi héberger votre propre bot.
 

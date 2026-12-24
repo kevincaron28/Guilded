@@ -9,6 +9,7 @@ import {
   cardMatches, characterName, classLabel, className, dayLabel, factionLabel, FACTIONS, languageLabel, LIMITS, listingMatches, parseDays,
   readFilters, RecruitmentError, roleLabel, ROLES, shortText, type Filters, type PublicCard, type PublicListing
 } from "./recruitment.js";
+import { localizedHref } from "../../site/nav.mjs";
 import { escapeHtml, langFrom, layout, link, options, SECURITY_HEADERS, tr, type Lang } from "./web-layout.js";
 import type { CardFields, DecisionView, WebAccountView, WebStore } from "./web-store.js";
 import { publicRaidMatches, type PublicRaid } from "./public-raids.js";
@@ -68,6 +69,13 @@ const MAX_FORM = 16_000;
 // Review CSV is capped at 8,000 decoded characters; allow URL-encoded UTF-8 names.
 export const webFormLimit = (path: string) => path === "/me/raid-plans" ? 250_000 : path === "/me/roster/review" ? 80_000 : MAX_FORM;
 
+/** What a visitor gets behind the sign-in, shown on the signed-out /me/ page instead of a bare "Sign in first". */
+const myGuildedPitch = (t: (en: string, fr: string) => string): string => `<p>${t("Your own corner of Guilded. Once you sign in, you find here:", "Votre coin à vous sur Guilded. Une fois connecté, vous y trouvez :")}</p><ul>`
+  + `<li>${t("your characters, their dungeon runs and their badges;", "vos personnages, leurs donjons et leurs badges;")}</li>`
+  + `<li>${t("your guild's raids, loot lists and open groups;", "les raids, les listes de butin et les groupes ouverts de votre guilde;")}</li>`
+  + `<li>${t("your applications, and a player card for guilds that recruit;", "vos candidatures, et une fiche de joueur pour les guildes qui recrutent;")}</li>`
+  + `<li>${t("what Guilded keeps about you, with a summary to download and how to delete it.", "ce que Guilded garde sur vous, avec un résumé à télécharger et comment le supprimer.")}</li></ul>`;
+
 export function createWebApp(deps: WebAppDeps) {
   const now = deps.now ?? (() => new Date());
   const cardSaves = new Map<string, number[]>();
@@ -101,7 +109,7 @@ export function createWebApp(deps: WebAppDeps) {
         const t = context.t;
         const linked = deps.linkedSignIns?.enabled;
         const body = deps.auth
-          ? `<h1>${t("Sign in first", "Connectez-vous d'abord")}</h1><p>${linked ? t("This page needs your Guilded account. Sign in with Discord, Battle.net or an email link.", "Cette page demande votre compte Guilded. Connectez-vous avec Discord, Battle.net ou un lien par courriel.") : t("This page needs your Discord account. Guilded only reads your Discord name and ID.", "Cette page demande votre compte Discord. Guilded ne lit que votre nom et votre identifiant Discord.")}</p><p><a class="button" href="${link("/auth/login", context.lang, { return: link(context.request.path, context.lang) })}">${linked ? t("Sign in", "Connexion") : t("Sign in with Discord", "Connexion avec Discord")}</a></p>`
+          ? `<p class="eyebrow">Guilded</p><h1>${context.request.path === "/me/" ? t("My Guilded", "Mon Guilded") : t("Sign in first", "Connectez-vous d'abord")}</h1>${context.request.path === "/me/" ? myGuildedPitch(t) : ""}<p>${linked ? t("This page needs your Guilded account. Sign in with Discord, Battle.net or an email link.", "Cette page demande votre compte Guilded. Connectez-vous avec Discord, Battle.net ou un lien par courriel.") : t("This page needs your Discord account. Guilded only reads your Discord name and ID.", "Cette page demande votre compte Discord. Guilded ne lit que votre nom et votre identifiant Discord.")}</p><p><a class="button" href="${link("/auth/login", context.lang, { return: link(context.request.path, context.lang) })}">${linked ? t("Sign in", "Connexion") : t("Sign in with Discord", "Connexion avec Discord")}</a></p>`
           : `<h1>${t("Sign-in is off", "Connexion désactivée")}</h1><p>${t("Signing in with Discord is not set up on this server yet.", "La connexion avec Discord n'est pas encore configurée sur ce serveur.")}</p>`;
         return page(deps.auth ? 401 : 503, t("Sign in", "Connexion"), body, { noindex: true });
       }
@@ -213,6 +221,9 @@ export function createWebApp(deps: WebAppDeps) {
   async function recruitmentPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
     const filters = readFilters(ctx.request.query);
+    const count = (n: number) => n ? ` <span class="tag">(${n})</span>` : "";
+    // With no filter set an empty list is simply empty: do not blame filters the visitor never chose.
+    const filtered = JSON.stringify(filters) !== JSON.stringify(readFilters(new URLSearchParams()));
     const raids = (await deps.publicRaids?.(ctx.now) ?? []).filter(raid => deps.allows(raid.guildDiscordId) && publicRaidMatches(raid, filters));
     const listings = (await deps.store.openListings()).filter((listing) => deps.allows(listing.guildDiscordId) && listingMatches(listing, filters));
     const cards = deps.auth ? (await deps.store.visibleCards(ctx.now)).filter((card) => cardMatches(card, filters)) : [];
@@ -224,13 +235,13 @@ export function createWebApp(deps: WebAppDeps) {
       flash ? `<p class="notice">${escapeHtml(flash)}</p>` : "",
       deps.auth ? "" : `<p class="notice">${t("Sign-in with Discord is not set up on this server yet, so applying and player cards are off.", "La connexion avec Discord n'est pas encore configurée : les candidatures et les fiches de joueurs sont désactivées.")}</p>`,
       filterForm(ctx, filters),
-      filters.kind === "all" || filters.kind === "raids" ? `<h2>${t("Open raid spots", "Places de raid disponibles")} (${raids.length})</h2><p>${t("One raid night, no guild commitment. Counts come from confirmed Discord signups. Join the host server, then use its signup post; a spot is not reserved until confirmed there.", "Une soirée de raid, sans engagement de guilde. Les places viennent des inscriptions Discord confirmées. Rejoignez le serveur hôte puis son annonce; la place doit y être confirmée.")}</p>`
+      filters.kind === "all" || filters.kind === "raids" ? `<h2>${t("Open raid spots", "Places de raid disponibles")}${count(raids.length)}</h2><p>${t("One raid night, no guild commitment. Counts come from confirmed Discord signups. Join the host server, then use its signup post; a spot is not reserved until confirmed there.", "Une soirée de raid, sans engagement de guilde. Les places viennent des inscriptions Discord confirmées. Rejoignez le serveur hôte puis son annonce; la place doit y être confirmée.")}</p>`
         + (raids.length ? `<div class="cards">${raids.map(raid => publicRaidCard(ctx, raid)).join("")}</div>` : `<p class="muted">${t("No open raid spot right now. Officers: share a raid night with /raid pug share in Discord and it shows up here.", "Aucune place de raid pour l'instant. Officiers : partagez une soirée de raid avec /raid pug share dans Discord et elle s'affiche ici.")}</p>`) : "",
-      filters.kind === "players" || filters.kind === "raids" ? "" : `<h2>${t("Recruiting now", "Recrutent en ce moment")} <span class="tag">(${listings.length})</span></h2>`
-        + (listings.length ? `<div class="cards">${listings.map((listing) => listingCard(ctx, listing)).join("")}</div>` : `<p class="muted">${t("No guild matches these filters yet. Officers: list your guild or a raid core with /mod recruit set in Discord.", "Aucune guilde ne correspond encore à ces filtres. Officiers : publiez votre guilde ou un core de raid avec /mod recruit set dans Discord.")} <a href="/officers/?lang=${lang}">${t("Guide for officers", "Guide des officiers")}</a></p>`),
-      filters.kind === "guild" || filters.kind === "core" || filters.kind === "raids" || !deps.auth ? "" : `<h2>${t("Players looking for a guild", "Joueurs qui cherchent une guilde")} <span class="tag">(${cards.length})</span></h2>`
+      filters.kind === "players" || filters.kind === "raids" ? "" : `<h2>${t("Recruiting now", "Recrutent en ce moment")}${count(listings.length)}</h2>`
+        + (listings.length ? `<div class="cards">${listings.map((listing) => listingCard(ctx, listing)).join("")}</div>` : `<p class="muted">${filtered ? t("No guild matches these filters.", "Aucune guilde ne correspond à ces filtres.") : t("No guild is recruiting here yet.", "Aucune guilde ne recrute ici pour l'instant.")} ${t("Officers: list your guild or a raid core with /mod recruit set in Discord.", "Officiers : publiez votre guilde ou un core de raid avec /mod recruit set dans Discord.")} <a href="${localizedHref("/guide/officers/", lang)}">${t("Guide for officers", "Guide des officiers")}</a></p>`),
+      filters.kind === "guild" || filters.kind === "core" || filters.kind === "raids" || !deps.auth ? "" : `<h2>${t("Players looking for a guild", "Joueurs qui cherchent une guilde")}${count(cards.length)}</h2>`
         + `<p><a href="${link("/me/", lang)}">${t("Post or edit your own card", "Publier ou modifier votre fiche")}</a></p>`
-        + (cards.length ? `<div class="cards">${cards.map((card) => playerCard(ctx, card)).join("")}</div>` : `<p class="muted">${t("No player card matches these filters yet. Looking for a guild? Post your card: officers can find you here.", "Aucune fiche ne correspond encore à ces filtres. Vous cherchez une guilde ? Publiez votre fiche : les officiers vous trouveront ici.")}</p>`)
+        + (cards.length ? `<div class="cards">${cards.map((card) => playerCard(ctx, card)).join("")}</div>` : `<p class="muted">${filtered ? t("No player card matches these filters.", "Aucune fiche ne correspond à ces filtres.") : t("No player card yet.", "Aucune fiche de joueur pour l'instant.")} ${t("Looking for a guild? Post your card: officers can find you here.", "Vous cherchez une guilde ? Publiez votre fiche : les officiers vous trouveront ici.")}</p>`)
     ].join("");
     return kit.page(200, t("Guild recruitment", "Recrutement de guildes"), body, { description: t("WoW guilds and raid cores recruiting, and players looking for a guild.", "Guildes et cores de raid WoW qui recrutent, et joueurs qui cherchent une guilde.") });
   }

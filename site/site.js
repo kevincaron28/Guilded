@@ -105,7 +105,7 @@ for (const menu of document.querySelectorAll('.edition-menu')) {
   menu.querySelector('[data-edition-none]').hidden = true;
 }
 
-// One version on the home page. The date and the CurseForge lag note come from /releases.json
+// One version on the home page. Its date is printed by the build; the CurseForge lag note comes from /releases.json
 // (site/release-line.mjs). The file ids themselves are updated separately.
 const releaseNote = document.querySelector('[data-release-note]');
 if (releaseNote) {
@@ -114,12 +114,9 @@ if (releaseNote) {
     .then(data => {
       const version = data?.guilded?.github?.version;
       const curseforge = data?.guilded?.curseforge?.version;
-      const verifiedAt = data?.verifiedAt;
       if (typeof version !== 'string' || !version) return;
       const versionNode = releaseNote.querySelector('[data-release-version]');
       if (versionNode) versionNode.textContent = version;
-      const dateNode = releaseNote.querySelector('[data-release-date]');
-      if (dateNode && typeof verifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(verifiedAt)) dateNode.textContent = verifiedAt;
       const lag = releaseNote.querySelector('[data-release-lag]');
       if (lag) lag.hidden = !(typeof curseforge === 'string' && curseforge !== '' && curseforge !== version);
     })
@@ -290,7 +287,7 @@ if (live) {
         show('boards', true, t => `${t.up} · ${ms} ms`);
       }).catch(() => show('boards', false, t => t.down))
     ]).then(() => {
-      for (const board of boards) board.parentElement.querySelector('[data-status-meta]').textContent = `${copy(board).checked} ${new Date().toLocaleTimeString()}.`;
+      for (const board of boards) board.parentElement.querySelector('[data-status-meta]').textContent = `${copy(board).checked} ${new Date().toLocaleTimeString(copy(board) === texts.fr ? 'fr-CA' : 'en-CA', { hour: 'numeric', minute: '2-digit' })}`;
     });
   }
 }
@@ -355,6 +352,8 @@ for (const box of document.querySelectorAll('[data-trashpull-friend]')) {
   const code = (new URLSearchParams(document.location.search).get('c') || '').toUpperCase();
   if (!/^[A-Z]{6}$/.test(code)) continue;
   for (const node of box.querySelectorAll('[data-friend-code]')) node.textContent = code;
+  for (const node of box.querySelectorAll('[data-friend-line]')) node.hidden = false;
+  for (const node of box.querySelectorAll('[data-friend-none]')) node.hidden = true;
   const play = 'https://play.google.com/store/apps/details?id=top.kcaron.trashpull';
   const open = box.querySelector('[data-friend-open]');
   if (open && /android/i.test(navigator.userAgent)) open.href = `intent://f/${code}#Intent;scheme=trashpull;package=top.kcaron.trashpull;S.browser_fallback_url=${encodeURIComponent(play)};end`;

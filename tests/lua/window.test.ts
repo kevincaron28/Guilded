@@ -577,6 +577,26 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(shown()).toBe("false");
   });
 
+  it("puts the raid night check under the raid's own controls, for officers, and grows the page with what is missing", () => {
+    const now = 1_800_000_000; // the harness's server time
+    const s = openWindow(1, String.raw`
+      GuildedRaidCheck = { id = "r1", title = "Molten Core", at = "${new Date((now + 1800) * 1000).toISOString()}", pricesAt = ${now - 600}, house = "US - PvP - Horde", players = {
+        { "Amy Holy", "H", "PRIEST", 13511, 13931, ${now - 300}, "FD" }, { "Bob Steel", "D", "WARRIOR", 13510, 20452, ${now - 300}, "F" } }, items = {
+        [13510] = { kind = "flask", name = "Flask of the Titans", price = 1850000, last = 0, crafters = { "Moss" } } } }
+    `, ["Modules/RaidCheck.lua"]);
+    s.run(`NS.windowState().selectTabByName("Raid"); BOTTOM = NS.raidCheck.bottom()`);
+    const texts = s.run(`local out = {}; for _, f in ipairs(FRAMES) do if type(f.text) == "string" and f.text ~= "" then out[#out + 1] = f.text end end; return table.concat(out, "\\n")`);
+    expect(texts).toContain("Molten Core");
+    expect(texts).toContain("2 signed up, 2 scanned");
+    expect(texts).toContain("Flask of the Titans  |cffffffffx1|r");
+    expect(texts).toContain("|cffffd700185g|r");
+    expect(texts).toContain("Crafters: Moss");
+    // Below the last raid button (y -234, 22 high), and shorter again once nobody is missing anything.
+    expect(Number(s.run("return BOTTOM"))).toBeGreaterThan(400);
+    s.run(`for _, row in ipairs(GuildedRaidCheck.players) do row[7] = "" end; NS.raidCheck.refresh()`);
+    expect(Number(s.run("return BOTTOM - NS.raidCheck.bottom()"))).toBeGreaterThan(100);
+  });
+
   it("shows Reserves or Council only when the raid's own loot system uses them", () => {
     const withLoot = (rank: number, lootMode?: string) => {
       const s = newLuaSession();

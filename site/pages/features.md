@@ -135,7 +135,7 @@ Your Discord permissions decide what you can see or change.
 
 [Get the companion](/companion/)
 
-## Discord
+## The Discord bot
 
 The bot adds raid signups, activities and polls. A new server starts on **Guilded Lite** (setup, help, bug reports, dungeon groups, basic signups); approval unlocks addon sync, EP/GP, seasons and the guild page. You can also host your own bot.
 

@@ -15,7 +15,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     version: "1.2",
     title: { en: "The launch update", fr: "La mise à jour de lancement" },
     lines: [
-      { en: "The Great Pull: a new headliner boss and a giant horde every day, at your level.", fr: "Le Grand Ménage : une nouvelle tête d'affiche et une horde géante chaque jour, à ton niveau." },
+      { en: "The Great Pull: 16 headliner bosses, one a day, each with a giant horde at your level.", fr: "Le Grand Ménage : 16 têtes d'affiche, une par jour, chacune avec une horde géante à ton niveau." },
       { en: "Endless Horde, and a harder weekly crypt with a chest.", fr: "La Horde sans fin, et une crypte de la semaine plus dure avec un coffre." },
       { en: "AI allies fill the empty seats in co-op dungeons and raids.", fr: "Des alliés IA prennent les places libres en donjon coop et en raid." },
       { en: "Streak gifts, a 7-day return calendar and daily crypt reminders if you want them.", fr: "Des cadeaux de série, un calendrier de retour sur 7 jours et des rappels de la crypte si tu le veux." },

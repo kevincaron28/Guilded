@@ -3,7 +3,7 @@
 // no Blizzard names, art or logos. Fonts: Pirata One and Carlito (both SIL Open Font License, in site/fonts); install them
 // for fontconfig before running (copy to ~/.fonts and run fc-cache), or the text falls back to a system serif.
 //   node scripts/gen-game-brand.mjs
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

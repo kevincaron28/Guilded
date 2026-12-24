@@ -50,10 +50,11 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 
 ## Pictures
 
-Real captures of the 1.2.0 release build on the test emulator (23 December 2026, 1080 wide, the phone's status bar cut off):
-`screens/launch/1-home.jpg`, `2-great-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`. In the listing, put them first and keep
-`screens/2-classes.jpg` and `screens/4-cards.jpg` after them. The first two show the launch event, and the second shows its dates:
-retake them if launch day moves, and take both down when The Great Pull ends.
+Real captures of the 1.2.0 release build on the test emulator (23 December 2026, 1080 wide, the phone's status bar cut off), in the
+order to upload them, from `screens/launch/`: `1-home.jpg`, `2-great-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-classes.jpg`,
+`6-cards.jpg`. They replace the four from the first test version (old drawings, old logo). The first two show the launch event, and
+the second shows its dates: retake them if launch day moves, and take both down when The Great Pull ends. The banner at the top of
+the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 

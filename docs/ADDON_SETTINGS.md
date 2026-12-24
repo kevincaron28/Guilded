@@ -45,7 +45,7 @@ Optional parts (`ns.MODULES`) each have one switch for you, in the tab where the
 
 - Chat: chattab, chattags, guildlog, guildevents (9.4.9: joins, leaves and rank changes from the roster in chat lines, `/guilded events` lists the recent ones; on by default, off per member with `/guilded modules off guildevents`). Announcements: milestones.
 - Dungeons and PvP: dungeon, scores, battleground, duels, worldpvp, guildmap.
-- Raids and loot: bidding, council, reserve, imports, consumables, calendar, raidsignup, pugcheck, recipes,
+- Raids and loot: bidding, council, reserve, imports, consumables, calendar, raidsignup, raidrecap, pugcheck, recipes,
   autoinvite, recruit.
 - Advanced: every other part (`MODULE_TAB` in `SettingsPage.lua`; a part added later lands here by itself).
 

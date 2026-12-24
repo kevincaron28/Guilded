@@ -63,6 +63,7 @@ Modules\CatchUp.lua
 Modules\Battleground.lua
 Modules\DungeonArt.lua
 Modules\RunResults.lua
+Modules\RaidRecap.lua
 Modules\SeasonSync.lua
 Modules\Tooltip.lua
 Modules\ChatTab.lua

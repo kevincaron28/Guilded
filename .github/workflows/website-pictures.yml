@@ -18,6 +18,8 @@ jobs:
     strategy: { fail-fast: false, matrix: { name: '${{ fromJSON(needs.list.outputs.names) }}' } }
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Placeholders, the same as in quality.yml: the tests refuse to load the bot without them.
+    env: { DISCORD_TOKEN: placeholder, DISCORD_CLIENT_ID: '123', DISCORD_GUILD_ID: '456', DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/guilded_release_test' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: tool }
@@ -32,13 +34,14 @@ jobs:
         working-directory: site
       - run: |
           cp ../tool/tool/*.mjs ../tool/tool/*.ts . 2>/dev/null || true
-          if [[ '${{ matrix.name }}' == *boards ]]; then node samples.mjs; npx vitest run tests/zz-public-leaderboard.test.ts tests/zz-web-recruitment.test.ts tests/zz-raids.test.ts > ../samples.log 2>&1 || true; rm -f tests/zz-*; ls dist/site/samples | wc -l; fi
+          if [[ '${{ matrix.name }}' == *boards ]]; then node samples.mjs; mkdir -p ../samples; npx vitest run tests/zz-public-leaderboard.test.ts tests/zz-web-recruitment.test.ts tests/zz-raids.test.ts > ../samples.log 2>&1 || true; rm -f tests/zz-*; mkdir -p dist/site/samples; cp ../samples/*.html dist/site/samples/; ls dist/site/samples | wc -l; fi
           (node scripts/preview-site.mjs &) ; sleep 2
           node shoot.mjs ../out
         working-directory: site
       - name: New baselines and bot page samples
         run: |
           rm -rf dist/site/samples; cp ../samples.log ../out/ 2>/dev/null || true
+          pkill -f preview-site.mjs || true; sleep 1
           npm run visual:update > ../out/visual.log 2>&1 || true
           mkdir -p ../out/baselines && cp -r visual/baselines/. ../out/baselines/
           rm -f shoot.mjs samples.mjs only.json

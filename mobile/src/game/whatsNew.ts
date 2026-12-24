@@ -27,8 +27,8 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     version: "1.3",
     title: { en: "One-minute fights", fr: "Des combats d'une minute" },
     lines: [
-      { en: "A crowd from the first second, and the boss lands in the middle of it at 0:42.", fr: "Une foule dès la première seconde, et le boss débarque en plein milieu à 0:42." },
-      { en: "PULL! Tap to drag them all in and blow them up.", fr: "PULL ! Touche l'écran pour tous les attirer et les faire exploser." },
+      { en: "A giant horde from the first second, and a boss that lands in the middle of it.", fr: "Une horde géante dès la première seconde, et un boss qui débarque en plein milieu." },
+      { en: "PULL! Tap to drag them all in and blow them up. You'll need it when you're surrounded.", fr: "PULL ! Touche l'écran pour tous les attirer et les faire exploser. Très utile quand tu es encerclé." },
       { en: "Level-up cards come in slow motion, without stopping the fight. Want more time? It's in Settings.", fr: "Les cartes de niveau arrivent au ralenti, sans arrêter le combat. Tu veux plus de temps ? C'est dans les Réglages." },
       { en: "A new home: one big button, and the next fight is one tap away.", fr: "Un nouvel accueil : un gros bouton, et le prochain combat à une touche." },
       { en: "Anonymous play counts help improve the game; turn them off in Settings.", fr: "Des statistiques anonymes aident à améliorer le jeu ; désactive-les dans les Réglages." }

@@ -346,12 +346,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
-          if (h.step === 0 && dir) { if (tutorial) { h.step = 1; h.until = run.tick + 4 * 30; setShowHint("tutAttack"); } else { h.step = 9; setShowHint(null); } }
+          if (h.step === 0 && dir) { if (tutorial && blitz) { h.step = 2; setShowHint(null); } else if (tutorial) { h.step = 1; h.until = run.tick + 4 * 30; setShowHint("tutAttack"); } else { h.step = 9; setShowHint(null); } }
           else if (blitz && h.step >= 1) {
-            // a first one-minute fight: attacking, then the first PULL as soon as it is charged
-            if (h.step === 1 && run.tick >= h.until) { h.step = 2; setShowHint(null); }
-            else if (h.step === 2 && hudStore.get().blitz?.ready) { h.step = 3; setShowHint("tutPull"); }
-            else if (h.step === 3 && run.blitz!.pulls) { h.step = 9; setShowHint(null); }
+            // a first one-minute fight: the PULL first (it is ready at once), then that the hero attacks alone
+            if (h.step === 2 && hudStore.get().blitz?.ready) { h.step = 3; setShowHint("tutPull"); }
+            else if (h.step === 3 && run.blitz!.pulls) { h.step = 4; h.until = run.tick + 5 * 30; setShowHint("tutAttack"); }
+            else if (h.step === 4 && run.tick >= h.until) { h.step = 9; setShowHint(null); }
           }
           else if (h.step === 1 && run.tick >= h.until && run.shards.length) { h.step = 2; h.until = run.tick + 8 * 30; setShowHint("tutShards"); }
           else if (h.step === 2 && (run.xp > 0 || run.level > 1 || run.tick >= h.until)) { h.step = 9; setShowHint(null); }
@@ -639,7 +639,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
-    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
+    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
       <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>

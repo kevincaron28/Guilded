@@ -1845,9 +1845,19 @@ function moveMonsters(run: RunState): void {
   }
 }
 
+/** One-minute fights: the horde's own blasts come a few at a time (none from a PULL's dead), so a red circle still means something. */
+const BLITZ_MARKS = 4;
+function crowdedMarks(run: RunState): boolean {
+  if (!run.blitz) return false;
+  if (bursting) return true;
+  let n = 0;
+  for (const e of run.effects) if (e.k === "warn" && e.d === 1) n++;
+  return n >= BLITZ_MARKS;
+}
+
 /** A marked blast that lands `delay` steps later (damage already scaled). d: 1 marks a monster's (the boss does not glow). */
 function mark(run: RunState, x: number, y: number, r: number, dmg: number, delay: number): void {
-  if (run.hazards.length >= MAX_HAZARDS) return;
+  if (run.hazards.length >= MAX_HAZARDS || crowdedMarks(run)) return;
   run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r, dmg, life: delay + 1, slow: 0, delay });
   run.effects.push({ k: "warn", x, y, r, d: 1, ttl: delay });
 }
@@ -1869,13 +1879,13 @@ function monsterSkill(run: RunState, m: Monster, skill: NonNullable<MonsterDef["
   const dx = aimX - m.x, dy = aimY - m.y, d2 = dx * dx + dy * dy;
   if (skill === "slam") {
     const reach = 64 * SUB + m.r, near2 = reach + 24 * SUB;
-    if (d2 > near2 * near2) return false;
+    if (d2 > near2 * near2 || crowdedMarks(run)) return false;
     mark(run, m.x, m.y, reach, idiv(m.dmg * 3, 2), 30);
     m.act = 5; m.actAt = run.tick + 30; m.shotAt = run.tick + 165; m.vx = 0; m.vy = 0;
     return true;
   }
   const lo = 110 * SUB, hi = 330 * SUB;
-  if (d2 < lo * lo || d2 > hi * hi) return false;
+  if (d2 < lo * lo || d2 > hi * hi || crowdedMarks(run)) return false;
   m.tx = aimX; m.ty = aimY; m.act = 5; m.actAt = run.tick + 24; m.shotAt = run.tick + 180; m.vx = 0; m.vy = 0;
   run.effects.push({ k: "warn", x: m.x, y: m.y, r: m.r * 2, d: 1, ttl: 24 });
   return true;

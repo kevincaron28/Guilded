@@ -32,10 +32,15 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 
 ## The redesign: what is left for after the launch
 
-Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 stays for after the launch:
+Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 stays for after the launch.
+After playing it, "Build all six" (24 December 2026): twice the horde, a PULL from the first second, shorter cards, the boss's moment,
+more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
 - **The Road** as a painted path to scroll instead of a list of zone cards; **Heroes**, **Hall** and **Friends** pages in the home's style (outlined letters, big pictures, fewer boxes).
 - **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
+- **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
+- **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.
+- **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
 - **Co-op with the live cards**: co-op keeps its own card screen today, because the phones in a party must stop on the same step.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 

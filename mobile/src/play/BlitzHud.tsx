@@ -144,7 +144,7 @@ function Card({ lang, offer, owned, index, middle, onPick }: { lang: Lang; offer
 /** A word thrown on the screen for a moment ("GO!"). */
 export function Shout({ text, small }: { text: string; small?: string }) {
   return <Animated.View entering={ZoomIn.springify().damping(10).stiffness(240)} exiting={FadeOut.duration(220)} style={st.shout} pointerEvents="none">
-    <Text style={st.shoutText}>{text}</Text>
+    <Text style={[st.shoutText, text.length > 6 && st.shoutLong]} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
     {small ? <Animated.Text entering={FadeIn} style={st.shoutSmall}>{small}</Animated.Text> : null}
   </Animated.View>;
 }
@@ -185,5 +185,6 @@ const st = StyleSheet.create({
   rerollText: { color: colors.gold, fontWeight: "800", fontSize: 13 },
   shout: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center", paddingHorizontal: 16 },
   shoutText: { ...TITLE, color: "#ffd23c", fontSize: 82, textAlign: "center", textShadowColor: "#8a2a00", textShadowRadius: 12, textShadowOffset: { width: 0, height: 6 } },
+  shoutLong: { fontSize: 46, color: "#ff5a3a", textShadowColor: "#2a0400" },
   shoutSmall: { ...TITLE, color: "#fff3d0", fontSize: 24, textAlign: "center", textShadowColor: "#000", textShadowRadius: 8 }
 });

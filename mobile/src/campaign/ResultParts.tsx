@@ -108,7 +108,7 @@ export function FallCard({ lang, fall, gear }: { lang: Lang; fall: Fall; gear: b
 
 const st = StyleSheet.create({
   loot: { alignItems: "center", marginTop: 2 },
-  stage: { height: 168, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  stage: { height: 150, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   bit: { position: "absolute", borderWidth: 1, borderColor: "rgba(90,40,0,0.5)" },
   rays: { position: "absolute", width: 260, height: 260, alignItems: "center", justifyContent: "center" },
@@ -118,12 +118,12 @@ const st = StyleSheet.create({
   tileSmall: { width: 94, height: 94, borderRadius: 20 },
   icon: { width: 96, height: 96, borderRadius: 16 },
   iconSmall: { width: 74, height: 74, borderRadius: 12 },
-  text: { alignItems: "center", marginTop: 4, marginBottom: 6, paddingHorizontal: 8 },
+  text: { alignItems: "center", marginTop: 0, marginBottom: 2, paddingHorizontal: 8 },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.6 },
   name: { ...TITLE, fontSize: 23, textAlign: "center", textShadowColor: "#000", textShadowRadius: 8 },
   stats: { color: "#e8dcc8", fontSize: 13, textAlign: "center", marginTop: 1 },
   perk: { color: "#ff9f2e", fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: 1 },
-  wear: { marginTop: 8, minHeight: 46, minWidth: 190, paddingHorizontal: 22, borderRadius: 16, borderWidth: 2.5, borderColor: "#b9ffb0", borderBottomWidth: 6, borderBottomColor: "#1d6a1c", backgroundColor: "#37b02f", alignItems: "center", justifyContent: "center" },
+  wear: { marginTop: 6, minHeight: 46, minWidth: 190, paddingHorizontal: 22, borderRadius: 16, borderWidth: 2.5, borderColor: "#b9ffb0", borderBottomWidth: 6, borderBottomColor: "#1d6a1c", backgroundColor: "#37b02f", alignItems: "center", justifyContent: "center" },
   wearOn: { backgroundColor: "rgba(40,90,36,0.5)", borderColor: "#3f8a3a", borderBottomWidth: 2.5, borderBottomColor: "#3f8a3a" },
   wearText: { ...TITLE, color: "#f6fff2", fontSize: 21, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
   fall: { alignItems: "center", marginTop: 14 },

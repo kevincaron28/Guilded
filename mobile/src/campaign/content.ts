@@ -211,7 +211,7 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   cindermaw: { sprite: "magma_hound", scale: 3.0 }, baron_smolder: { sprite: "ember_wraith", scale: 2.8 },
   steward_ashveil: { sprite: "ash_cultist", scale: 2.8 }, pyrrhos: { sprite: "molten_giant", scale: 1.7 },
   whelpmaster_grubb: { sprite: "candle_digger", scale: 3.2 }, overseer_vrakk: { sprite: "barrow_knight", scale: 2.5 },
-  // The Sunken Court: drawn with monster pictures until they get painted art of their own
+  // The Sunken Court (painted on the raid sheet; these are only the stand-ins if it is missing)
   sir_coralmere: { sprite: "barrow_knight", scale: 2.9 }, the_twice_drowned: { sprite: "bog_lurker", scale: 3.1 },
   gorrlo_tidecaller: { sprite: "moss_hulk", scale: 1.6 }, queen_velassa: { sprite: "mire_hag", scale: 2.0 }
 };

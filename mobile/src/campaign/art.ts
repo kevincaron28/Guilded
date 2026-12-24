@@ -69,7 +69,11 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   whelpmaster_grubb: require("../../assets/play/portraits/whelpmaster_grubb.png"),
   overseer_vrakk: require("../../assets/play/portraits/overseer_vrakk.png"),
   chromara: require("../../assets/play/portraits/chromara.png"),
-  obsidra: require("../../assets/play/portraits/obsidra.png")
+  obsidra: require("../../assets/play/portraits/obsidra.png"),
+  sir_coralmere: require("../../assets/play/portraits/sir_coralmere.png"),
+  the_twice_drowned: require("../../assets/play/portraits/the_twice_drowned.png"),
+  gorrlo_tidecaller: require("../../assets/play/portraits/gorrlo_tidecaller.png"),
+  queen_velassa: require("../../assets/play/portraits/queen_velassa.png")
 };
 /** Painted zone banners (generated art, all original), shown cover-fit on the road and the zone's header. */
 export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
@@ -79,8 +83,7 @@ export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
   cinderdeep: require("../../assets/play/banners/cinderdeep.jpg"), blightmarch: require("../../assets/play/banners/blightmarch.jpg"),
   hollowcrown: require("../../assets/play/banners/hollowcrown.jpg"), searingdepths: require("../../assets/play/banners/searingdepths.jpg"),
   obsidraroost: require("../../assets/play/banners/obsidraroost.jpg"),
-  // The Sunken Court reuses the Mirefen painting until it gets a painted banner of its own
-  sunkencourt: require("../../assets/play/banners/mirefen.jpg")
+  sunkencourt: require("../../assets/play/banners/sunkencourt.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
   brightvale: require("../../assets/play/floor-vale.jpg"), harrowfields: require("../../assets/play/floor-fields.jpg"),

@@ -25,7 +25,7 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
 import { CLAIM_DAYS, EVENTS, claimGoal, claimableGoals, daysLeft, festivalPhase, festivalState, goalState, lastDay, metricValue, openHeadliners, todaysHeadliner, type FestivalDef, type Goal } from "./events";
 import { headlinerGold, headlinerRun, headlinerStage, headlinerXp } from "./eventRun";
-import { EVENT_ART } from "./eventArt";
+import { eventArt } from "./eventArt";
 import { Confetti } from "./EventBanner";
 import { ew, goalText } from "./eventWords";
 import { frameDef, lookDef, rgb, shownLook, titleName } from "./cosmetics";
@@ -113,7 +113,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
 
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={st.page}>
-      <PageBanner source={EVENT_ART[def.art]}>
+      <PageBanner source={eventArt(def.id)}>
         <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {ew(lang, "back")}</Text></Pressable>
         <View><Text style={[st.tag, { color: def.color }]}>{def.tag[lang].toUpperCase()}</Text><Text style={st.title}>{def.name[lang]}</Text></View>
       </PageBanner>

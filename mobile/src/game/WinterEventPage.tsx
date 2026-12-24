@@ -13,7 +13,7 @@ import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import { PageBanner } from "../campaign/PageBanner";
-import { ZONE_BANNER } from "../campaign/art";
+import { eventArt } from "./eventArt";
 import { readCampaign } from "../campaign/save";
 import { heroSave, judge, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
@@ -88,7 +88,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const dates = phase === "soon" ? sw(lang, "eventSoon", { date: shortDate(lang, def.start) }) : phase === "live" ? sw(lang, "eventLive", { date: shortDate(lang, def.end) }) : ew("eventOver");
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={st.page}>
-      <PageBanner source={ZONE_BANNER.frosthollow!}>
+      <PageBanner source={eventArt(def.id)}>
         <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
         <Text style={st.title}>{def.name[lang]}</Text>
       </PageBanner>

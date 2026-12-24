@@ -39,8 +39,7 @@ const FLOORS: Record<string, number> = {
   fen: require("../../assets/play/floor-fen.jpg"),
   dunes: require("../../assets/play/floor-dunes.jpg"),
   frost: require("../../assets/play/floor-frost.jpg"),
-  // Trash Pull 1.3's Frost Crypt (campaign/frostCrypt.ts) reuses Frosthollow's floor and walls until it has its own
-  frost_crypt: require("../../assets/play/floor-frost.jpg"),
+  frost_crypt: require("../../assets/play/floor-frost_crypt.jpg"),
   cinder: require("../../assets/play/floor-cinder.jpg"),
   blight: require("../../assets/play/floor-blight.jpg")
 };
@@ -52,7 +51,7 @@ const WALLS: Record<string, number> = {
   fen: require("../../assets/play/wall-fen.jpg"),
   dunes: require("../../assets/play/wall-dunes.jpg"),
   frost: require("../../assets/play/wall-frost.jpg"),
-  frost_crypt: require("../../assets/play/wall-frost.jpg"),
+  frost_crypt: require("../../assets/play/wall-frost_crypt.jpg"),
   cinder: require("../../assets/play/wall-cinder.jpg"),
   blight: require("../../assets/play/wall-blight.jpg")
 };

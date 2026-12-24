@@ -797,6 +797,13 @@ for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) 
 }
 for (const k of ["small", "medium", "large"]) add(`shard:${k}`, paintedStill(`shard-${k}`) ?? shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
 for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, paintedStill(`fx-shot-${id}`) ?? fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
+// the 1.3 arsenal, painted only (render.ts still has its code-drawn stand-ins): the glaive from above, the totem standing, and the
+// spirit wolf in two steps, mirrored for the way left
+for (const [id, units] of [["rime_glaive", 48], ["storm_totem", 56]]) { const p = paintedStill(`fx-shot-${id}`); if (p) add(`shot:${id}`, p, units); }
+for (const [f, file] of ["fx-shot-hunting_spirits", "fx-shot-hunting_spirits2"].entries()) {
+  const p = paintedStill(file);
+  if (p) for (const side of ["r", "l"]) add(`shot:hunting_spirits:${side}${f}`, [p[0], flipX(p[1], side === "l")], 48);
+}
 for (const [id, fn] of Object.entries(HAZARDS)) add(`hz:${id}`, paintedStill(`fx-hz-${id}`) ?? fn(), ["web", "puddle", "slam"].includes(id) ? 128 : 40);
 add("fx:shadow", shadow(), 32);
 add("fx:dot", softDot(), 32);
@@ -807,6 +814,9 @@ add("fx:ring", ringFx(), 64);
 add("fx:arc", arc(), 96);
 add("fx:bolt", bolt(), 64);
 for (const a of ARENA_IDS) { add(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? pillar(a), 128, 1.4); add(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? grave(a), 64, 1.4); }
+// the Frost Crypt's pieces (campaign/frostCrypt.ts), painted only: they sit on this sheet because the campaign's is at the 4096 pixels
+// many phones stop at
+for (const [k, units] of [["pillar", 128], ["grave", 64]]) { const p = paintedStill(`env-${k}-frost_crypt`, 1.4, true); if (p) add(`env:${k}:frost_crypt`, p, units, 1.4); }
 add("env:sconce", sconce(), 32);
 for (let f = 0; f < 4; f++) add(`env:flame${f}`, flame(f), 32);
 for (const k of ["bones", "skull", "crack", "moss", "candles", "puddle", "rubble"]) add(`decal:${k}`, paintedStill(`decal-${k}`) ?? decal(k), k === "crack" || k === "moss" || k === "puddle" ? 72 : 36);
@@ -830,6 +840,8 @@ for (const a of ARENA_IDS) {
   if (!(await paintedTile(`floor-${a}`, 512, join(OUT, `floor-${a}.jpg`)))) await sharp(Buffer.from(floorTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `floor-${a}.jpg`));
   if (!(await paintedTile(`wall-${a}`, 256, join(OUT, `wall-${a}.jpg`)))) await sharp(Buffer.from(wallTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `wall-${a}.jpg`));
 }
+await paintedTile("floor-frost_crypt", 512, join(OUT, "floor-frost_crypt.jpg"));
+await paintedTile("wall-frost_crypt", 256, join(OUT, "wall-frost_crypt.jpg"));
 for (const [id, fn] of Object.entries(ICONS)) {
   const pic = join(PAINTED_DIR, `icon-${id}.png`);
   if (existsSync(pic)) {
@@ -933,7 +945,8 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
 // ---- the raid bosses' own sheet (assets/play/atlas-raid.png), loaded only for a raid: idle in two steps, a wind-up, the blow
 // and the fall, from painted/raid-<id>.png and raid-<id>-<pose>.png (one character sheet per boss, all original) ----
 {
-  const RAID_R = { cindermaw: 40, baron_smolder: 36, steward_ashveil: 34, pyrrhos: 50, whelpmaster_grubb: 32, overseer_vrakk: 38, chromara: 44, obsidra: 52, gatewarden_vorn: 48, matron_vexis: 44, sireth: 40, king_malcor: 46 };
+  const RAID_R = { cindermaw: 40, baron_smolder: 36, steward_ashveil: 34, pyrrhos: 50, whelpmaster_grubb: 32, overseer_vrakk: 38, chromara: 44, obsidra: 52, gatewarden_vorn: 48, matron_vexis: 44, sireth: 40, king_malcor: 46,
+    sir_coralmere: 46, the_twice_drowned: 44, gorrlo_tidecaller: 50, queen_velassa: 48 };
   const RPX = 1.5;
   const SRC3 = join(here, "..", "src", "play", "atlas-raid.ts");
   const list = [];
@@ -990,7 +1003,7 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     gloam: ["rotgut", "silkmother", "greymane", "sexton_mord", "the_hollow_one"],
     fen: ["gulpjaw", "hexmother_ula", "the_droning", "mossback", "old_snapper"],
     dunes: ["dunehide", "whirling_kesh", "prophet_azim", "rattletail", "sandmaw"],
-    frost: ["whitefang", "shiver", "trapper_hrolf", "avalanche", "icehowl"],
+    frost: ["whitefang", "shiver", "trapper_hrolf", "avalanche", "icehowl", "hoarfrost_warden"],
     cinder: ["cinderpaw", "brother_soot", "slagheart", "the_kindled", "ashmaw"],
     blight: ["gristle", "plaguewing", "deacon_vile", "the_ossified", "rotmother"]
   };

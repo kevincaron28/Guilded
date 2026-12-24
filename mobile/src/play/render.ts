@@ -233,22 +233,24 @@ const TRAIL: Record<string, [number, number, number]> = {
   rime_glaive: [0.6, 0.88, 1], hunting_spirits: [0.45, 1, 0.75]
 };
 
-/**
- * Trash Pull 1.3's arsenal, drawn in code or with the crypt's own sprites until it gets painted art: a storm totem (a carved post
- * with a crackling orb that dims as it crumbles). The glaive borrows the Cleave's crescent, spinning; the spirits are glows.
- */
-function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, s: Shot, t: number): void {
+/** A storm totem: its shadow, the painted post (fading as it crumbles) and the glow of its orb, which flares when it strikes. */
+function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, s: Shot, t: number): void {
   const x = s.x / SUB, y = s.y / SUB, left = 1 - s.age / s.life, fade = Math.min(1, left * 4);
   const zapped = s.a && s.a.zap >= s.a.every - 4 ? 1 : 0; // just struck: the orb flares
   k.fill.setColor(c4(0, 0, 0, 0.35 * fade)); canvas.drawOval(Skia.XYWHRect(x - 13, y - 4, 26, 9), k.fill);
-  k.fill.setColor(c4(0.36, 0.23, 0.13, fade)); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.fill);
-  k.stroke.setColor(c4(0.09, 0.06, 0.05, fade)); k.stroke.setStrokeWidth(2); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.stroke);
-  k.stroke.setColor(c4(0.5, 0.78, 1, 0.8 * fade)); k.stroke.setStrokeWidth(1.6);
-  canvas.drawLine(x - 6, y - 20, x + 6, y - 20, k.stroke); canvas.drawLine(x - 6, y - 10, x + 6, y - 10, k.stroke);
+  const post = batch(k.rects), painted = post.fit("shot:storm_totem", x, y, 52, 0, c4(1, 1, 1, fade), 0.96);
+  if (painted) post.draw(canvas, images, k.plain, k.sampling);
+  else {
+    k.fill.setColor(c4(0.36, 0.23, 0.13, fade)); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.fill);
+    k.stroke.setColor(c4(0.09, 0.06, 0.05, fade)); k.stroke.setStrokeWidth(2); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.stroke);
+    k.stroke.setColor(c4(0.5, 0.78, 1, 0.8 * fade)); k.stroke.setStrokeWidth(1.6);
+    canvas.drawLine(x - 6, y - 20, x + 6, y - 20, k.stroke); canvas.drawLine(x - 6, y - 10, x + 6, y - 10, k.stroke);
+  }
   const pulse = 0.75 + 0.25 * Math.sin(t * 11 + s.x), glow = (0.35 + 0.45 * zapped) * fade * pulse;
-  radial(canvas, k.glow, x, y - 36, 16 + 10 * zapped, [c4(0.85, 0.95, 1, glow), c4(0.3, 0.55, 1, glow * 0.6), c4(0.2, 0.4, 1, 0)], [0, 0.45, 1]);
+  const orb = y - (painted ? 44 : 36);
+  radial(canvas, k.glow, x, orb, 16 + 10 * zapped, [c4(0.85, 0.95, 1, glow), c4(0.3, 0.55, 1, glow * 0.6), c4(0.2, 0.4, 1, 0)], [0, 0.45, 1]);
   k.glow.setShader(null);
-  k.fill.setColor(c4(0.85, 0.95, 1, fade)); canvas.drawCircle(x, y - 36, 4.5, k.fill);
+  if (!painted) { k.fill.setColor(c4(0.85, 0.95, 1, fade)); canvas.drawCircle(x, orb, 4.5, k.fill); }
 }
 
 const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
@@ -371,7 +373,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const everyShot = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
   for (const s of everyShot) if (s.ground && !s.a) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${ALL_WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
   groundFx.draw(canvas, images, k.plain, k.sampling);
-  for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, s, t);
+  for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, images, s, t);
 
   // lantern aura and the engine's pulses, swings and warnings
   if (lantern) {
@@ -646,9 +648,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       const tc = TRAIL[id] ?? TRAIL.ember_bolt!;
       for (let i = 1; i <= 3; i++) trail.fit("fx:dot", x - (s.vx / SUB) * i * 0.55, y - (s.vy / SUB) * i * 0.55, size * (1 - i * 0.2), 0, c4(tc[0], tc[1], tc[2], 0.5 - i * 0.13));
     }
-    // the arsenal: the glaive spins the Cleave's crescent; a spirit is a bright core in its own glow
-    if (s.a?.k === "glaive") air.fit("shot:cleave", x, y, size * 1.1, t * 22 + s.w);
-    else if (s.a?.k === "spirit") { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.7)); trail.fit("fx:dot", x, y, size * 0.6, 0, c4(1, 1, 1, 0.9)); }
+    // the arsenal: the glaive spins; a spirit is a wolf running in its own glow (mirrored for the way left, so it is never upside down)
+    if (s.a?.k === "glaive") air.fit(hasSprite("shot:rime_glaive") ? "shot:rime_glaive" : "shot:cleave", x, y, size * 1.1, t * 22 + s.w);
+    else if (s.a?.k === "spirit") {
+      const left = s.vx < 0, wolf = `shot:hunting_spirits:${left ? "l" : "r"}${Math.floor(t * 9 + s.x) & 1}`;
+      if (hasSprite(wolf)) { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.45)); air.fit(wolf, x, y, Math.max(40, size * 1.25), left ? a + Math.PI : a); }
+      else { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.7)); trail.fit("fx:dot", x, y, size * 0.6, 0, c4(1, 1, 1, 0.9)); }
+    }
     else air.fit(`shot:${id}`, x, y, size, a);
   }
   for (const h of run.hazards) {

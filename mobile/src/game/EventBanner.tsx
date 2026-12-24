@@ -11,7 +11,7 @@ import { ensureCampaignContent, stageById } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import type { Account } from "../campaign/account";
 import { CLAIM_DAYS, claimableGoals, daysLeft, lastDay, openHeadliners, todaysHeadliner, type FestivalDef, type FestivalPhase } from "./events";
-import { EVENT_ART } from "./eventArt";
+import { eventArt } from "./eventArt";
 import { ew } from "./eventWords";
 import { shortDate } from "./seasonWords";
 import { addDays } from "./season";
@@ -42,7 +42,7 @@ export function festivalView(lang: Lang, def: FestivalDef, phase: FestivalPhase,
   const boss = head ? BOSSES.find((b) => b.id === bossId(head)) : undefined;
   const open = account ? claimableGoals(account, def, today).length : 0;
   const when = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : phase === "claim" ? ew(lang, "claimPhase", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) }) : liveLine(lang, daysLeft(def, today));
-  return { key: def.id, name: def.name[lang], tag: def.tag[lang], art: EVENT_ART[def.art], color: def.color, faces: ids.map(bossId), ...(boss ? { line: ew(lang, "today", { name: boss.name[lang] }) } : {}), when,
+  return { key: def.id, name: def.name[lang], tag: def.tag[lang], art: eventArt(def.id), color: def.color, faces: ids.map(bossId), ...(boss ? { line: ew(lang, "today", { name: boss.name[lang] }) } : {}), when,
     ...(open ? { badge: ew(lang, "toClaim", { n: open }) } : {}), live: phase === "live", onPress };
 }
 export const liveLine = (lang: Lang, left: number): string => `${ew(lang, "live")} · ${left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })}`;

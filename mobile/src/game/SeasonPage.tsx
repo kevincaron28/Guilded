@@ -10,7 +10,7 @@ import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { PageBanner } from "../campaign/PageBanner";
-import { ZONE_BANNER } from "../campaign/art";
+import { SEASON_ART } from "./eventArt";
 import { UPGRADE_ICON } from "../campaign/uiArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
@@ -63,7 +63,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
     void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); });
   };
 
-  const head = <PageBanner source={ZONE_BANNER[cur?.def.zone ?? "frosthollow"] ?? ZONE_BANNER.frosthollow!}>
+  const head = <PageBanner source={SEASON_ART[cur?.def.zone ?? "frosthollow"] ?? SEASON_ART.frosthollow!}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
     <Text style={st.title}>{cur?.def.name[lang] ?? sw(lang, "seasonTile")}</Text>
   </PageBanner>;

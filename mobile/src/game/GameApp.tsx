@@ -61,7 +61,7 @@ import { shortDate, sw } from "./seasonWords";
 import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
-import { EVENT_ART } from "./eventArt";
+import { eventArt, SEASON_ART } from "./eventArt";
 import { titleName } from "./cosmetics";
 import { hubFestivals } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
@@ -86,9 +86,8 @@ const MENU_ART = {
   coop: require("../../assets/play/banners/gloamwood.jpg"),
   friends: require("../../assets/play/banners/harrowfields.jpg"),
   settings: require("../../assets/play/banners/cinderdeep.jpg"),
-  // 1.3: reused banners (proper tile art could come later)
-  season: require("../../assets/play/banners/frosthollow.jpg"),
-  codex: require("../../assets/play/banners/page-armory.jpg")
+  season: require("../../assets/play/banners/season-frost.jpg"),
+  codex: require("../../assets/play/banners/codex.jpg")
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -308,11 +307,11 @@ function hubBanners(lang: "en" | "fr", account: Account | null, go: (page: Page)
   const today = gameDay(), preview = seasonPreview(), out: BannerView[] = [];
   const left = (end: string) => daysBetween(today, end) + 1;
   for (const { def, phase } of hubFestivals(today, account)) out.push(festivalView(lang, def, phase, account, today, () => openFestival(def.id)));
-  for (const ev of liveEvents(today, preview)) out.push({ key: ev.id, name: ev.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.frost, color: "#8fd0ee", faces: [ev.kind === "crypt" ? "hoarfrost_warden" : "trapper_hrolf"],
+  for (const ev of liveEvents(today, preview)) out.push({ key: ev.id, name: ev.name[lang], tag: ew(lang, "tag"), art: eventArt(ev.id), color: "#8fd0ee", faces: [ev.kind === "crypt" ? "hoarfrost_warden" : "trapper_hrolf"],
     line: ew(lang, "titleToWin", { name: titleName(lang, ev.title) ?? "" }), when: liveLine(lang, left(ev.end)), live: true, onPress: () => go(`event:${ev.id}`) });
-  if (tidePhase(today, preview) === "live") out.push({ key: TIDEBREAK.id, name: TIDEBREAK.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.fen, color: "#2ab8c8", faces: ["queen_velassa", "gorrlo_tidecaller", "the_twice_drowned"],
+  if (tidePhase(today, preview) === "live") out.push({ key: TIDEBREAK.id, name: TIDEBREAK.name[lang], tag: ew(lang, "tag"), art: eventArt(TIDEBREAK.id), color: "#2ab8c8", faces: ["queen_velassa", "gorrlo_tidecaller", "the_twice_drowned"],
     line: ew(lang, "tideLine", { n: account ? tideCleared(account) : 0 }), when: liveLine(lang, left(TIDEBREAK.end)), live: true, onPress: () => go("coop") });
-  if (cupPhase(today, preview) === "live") out.push({ key: KEY_CUP.id, name: KEY_CUP.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.armory, color: "#d8b45a", faces: ["archlich_morvane", "forgemaster_kragg"],
+  if (cupPhase(today, preview) === "live") out.push({ key: KEY_CUP.id, name: KEY_CUP.name[lang], tag: ew(lang, "tag"), art: eventArt(KEY_CUP.id), color: "#d8b45a", faces: ["archlich_morvane", "forgemaster_kragg"],
     line: ew(lang, "cupLine", { n: account ? cupBest(account) : 0, goal: KEY_CUP.goal }), when: liveLine(lang, left(KEY_CUP.end)), live: true, onPress: () => go("campaign") });
   return out;
 }
@@ -331,7 +330,7 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
     const sub = cur.phase === "soon" ? sw(lang, "seasonTileSoon", { date: shortDate(lang, cur.def.start) })
       : cur.phase === "grace" ? sw(lang, "seasonTileGrace", { date: shortDate(lang, addDays(cur.def.end, GRACE_DAYS)) })
         : open ? sw(lang, "seasonTileLive", { n: tier, open }) : sw(lang, "seasonTileLiveNone", { n: tier, days: Math.max(0, daysBetween(today, cur.def.end) + 1) });
-    tiles.push({ key: "season", title: cur.def.name[lang], sub, art: MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
+    tiles.push({ key: "season", title: cur.def.name[lang], sub, art: SEASON_ART[cur.def.zone] ?? MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
   }
   const count = codexCount(account);
   if (unlocked("codex", today)) tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });

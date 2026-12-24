@@ -403,7 +403,8 @@ end
 
 -- "Fri 25 Dec 20:00" in the player's language: the game's date() only knows the English names.
 local function dayText(at)
-  return string.format("%s %s %s %s", L(date("%a", at)), date("%d", at), L(date("%b", at)), date("%H:%M", at))
+  if ns.util and ns.util.dayText then return ns.util.dayText(at) end
+  return date("%a %d %b %H:%M", at)
 end
 
 local function lineFor(entry, index)

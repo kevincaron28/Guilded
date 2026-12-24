@@ -669,6 +669,12 @@ function util.whenText(stamp)
   return date("%d/%m", seconds) .. " " .. clock
 end
 
+-- "Fri 25 Dec 20:00" in the player's language: the game's date() only knows the English names.
+function util.dayText(seconds)
+  local L = ns.L or function(text) return text end
+  return string.format("%s %s %s %s", L(date("%a", seconds)), date("%d", seconds), L(date("%b", seconds)), date("%H:%M", seconds))
+end
+
 -- Opens one of the game's own windows (dungeon finder, calendar, guild) the way the game does, so
 -- Escape and the other windows treat it normally. A plain frame:Show() bypasses the game's window
 -- manager: Escape then opened the Game Menu and left the window open (seen on WoW Forever).

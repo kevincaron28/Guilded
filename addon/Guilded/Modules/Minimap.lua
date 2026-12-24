@@ -814,7 +814,7 @@ end
 local function buildCalendarPage(page)
   -- Inside the game's calendar the page is narrower than PAGE_WIDTH; updateGuildScroll narrows
   -- these two labels to what is visible so they wrap instead of being cut off.
-  ui.calendarIntro = at(newLabel(page, "Read the in-game guild calendar so the answers reach Discord, and make in-game events for your Discord raids.", "GameFontNormalSmall"), page, 0, 0)
+  ui.calendarIntro = at(newLabel(page, "Read the in-game guild calendar so the answers reach Discord, and make in-game events for your Discord raids.", "GameFontHighlightSmall"), page, 0, 0)
   ui.calendarIntro:SetWidth(PAGE_WIDTH)
   ui.calendarStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -70)
   ui.calendarStatus:SetWidth(PAGE_WIDTH)
@@ -938,7 +938,9 @@ local function buildLocalGuildPage(page)
   local function hint(text)
     local label = at(newLabel(page, text, "GameFontDisableSmall"), page, 0, y)
     label:SetWidth(PAGE_WIDTH - 8)
-    y = y - 28
+    -- A translated hint can take a third line: the row under it moves down.
+    local height = label.GetStringHeight and label:GetStringHeight()
+    y = y - math.max(28, type(height) == "number" and math.ceil(height) + 6 or 0)
   end
   local function selectedCore()
     local core = ns.loot and ns.loot.core()
@@ -955,7 +957,7 @@ local function buildLocalGuildPage(page)
 
   heading("1. Create a raid core")
   hint("A core is one raid team, for example \"Tuesday MC\". Type its name and press Create. Next core switches between teams.")
-  local coreBox = at(newEdit(page, 220), page, 6, y)
+  local coreBox = placeholder(at(newEdit(page, 220), page, 6, y), "Core name")
   tip(at(newButton(page, "Create core", 130, function()
     if not ns.localGuild then return end
     local name = (coreBox:GetText() or ""):match("^%s*(.-)%s*$")
@@ -1018,7 +1020,7 @@ local function buildLocalGuildPage(page)
 
   heading("3. Add your raiders")
   hint("Type a character's name, pick their role and Main (plays every week) or Bench, then Add. Use Add again to change someone.")
-  local player = at(newEdit(page, 200), page, 6, y)
+  local player = placeholder(at(newEdit(page, 200), page, 6, y), "Character name")
   local roles, role, spot = { "DPS", "TANK", "HEALER" }, 1, "main"
   local roleNames = { DPS = "DPS", TANK = "Tank", HEALER = "Healer" }
   local roleButton, spotButton
@@ -1264,7 +1266,7 @@ local function buildGeneralSettings(page)
   for i, module in ipairs(ns.MODULES or {}) do
     local y = -(i - 1) * 22
     local row = { key = module.key, parent = scrollChild, y = y }
-    row.label = at(newLabel(scrollChild, "", "GameFontHighlightSmall"), scrollChild, 0, y - 4)
+    row.label = at(newLabel(scrollChild, "", "GameFontHighlightSmall"), scrollChild, 0, y - 6)
     row.label:SetWidth(330)
     row.mine = at(newButton(scrollChild, "", 86, function()
       local s = ns.getSettings and ns.getSettings()
@@ -1355,7 +1357,7 @@ local function gearClip(line, limit)
   return color and (color .. body .. "|r") or body
 end
 ui.gearClip = gearClip
-local GEAR_LIMIT = { name = 24, level = 4, itemLevel = 6, problems = 36, seen = 12 }
+local GEAR_LIMIT = { name = 24, level = 4, itemLevel = 6, problems = 40, seen = 12 }
 local function buildGearPage(page)
   local intro = at(newLabel(page, "Each member's last gear check, shared by their own Guilded. Members without Guilded are not listed.", "GameFontHighlightSmall"), page, 0, 0)
   intro:SetWidth(PAGE_WIDTH)
@@ -1789,7 +1791,7 @@ local INFO_OFFICER_TOOLS = {
 -- what concerns other guildmates, then (officers only) the officer buttons, speed report, GRM import and tests.
 local PERSONAL_COMMANDS = { digest = true, chattags = true }
 -- The call-for-help alert block of the Advanced view is this tall (label, button row, two checks, status line).
-local CALL_ALERT_HEIGHT = 112
+local CALL_ALERT_HEIGHT = 104
 ui.callAlertHeight = CALL_ALERT_HEIGHT
 
 local function buildInfoPage(page)
@@ -1883,14 +1885,16 @@ ui.callAlertBlock = function(page, top)
   end)
   tip(at(newButton(page, "Mute 10 min", 110, function() run("sos mute") end), page, 290, top - 16), "No call windows for 10 minutes (this session only).")
   tip(at(newButton(page, "Reset", 60, function() run("sos reset") end), page, 404, top - 16), "Put the call window back at its default place. Drag its title to move it.")
-  ui.callAlertStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, top - 94)
   ui.refreshCallAlerts = function()
     local cfh = ns.callForHelp
     if not (cfh and cfh.alertMode) then return end
     local mode = cfh.alertMode()
     ui.callAlertSound:SetChecked(cfh.sound())
     ui.callAlertQuiet:SetChecked(cfh.quiet())
-    ui.callAlertStatus:SetText(L(mode == "toast" and "small window" or mode == "chat" and "chat line only" or "off"))
+    -- The chosen way stays lit (a loose line under the block named it).
+    for i, m in ipairs(modes) do
+      if m[1] == mode then ui.callAlertButtons[i]:LockHighlight() else ui.callAlertButtons[i]:UnlockHighlight() end
+    end
   end
   page:HookScript("OnShow", function() ui.refreshCallAlerts() end)
 end
@@ -2784,6 +2788,8 @@ local function buildPanel()
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
   ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16 - TOP_PAD)
+  ui.pageTitle:SetWidth(PAGE_WIDTH - 90); ui.pageTitle:SetJustifyH("LEFT") -- clear of the window's - + x buttons
+  if ui.pageTitle.SetWordWrap then ui.pageTitle:SetWordWrap(false) end
   ui.pageHint = newLabel(panel, "", "GameFontNormalSmall")
   ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42 - TOP_PAD)
   ui.pageHint:SetWidth(PAGE_WIDTH)

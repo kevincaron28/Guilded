@@ -216,7 +216,8 @@ export class Fx {
     });
     this.corpses = [...fallen, ...this.corpses]; // the boss lies on top
     this.ring(run.x / SUB, run.y / SUB, 520, [1, 0.85, 0.45, 0.9], 0.7);
-    run.monsters = [];
+    // time has stopped for the engine: its circles and shots would hang in the air
+    run.monsters = []; run.effects = []; run.hazards = []; run.shots = [];
   }
 
   /** The hero goes down: a red burst and a hard shake before the result. */

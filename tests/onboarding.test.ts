@@ -8,7 +8,8 @@ const db = vi.hoisted(() => ({
   professionSkill: { count: vi.fn() },
   raidSignup: { count: vi.fn() },
   characterVerifyCode: { upsert: vi.fn() },
-  guild: { findUnique: vi.fn() }
+  guild: { findUnique: vi.fn() },
+  guildRankRole: { findMany: vi.fn() }
 }));
 vi.mock("../src/database.js", () => ({ prisma: db }));
 vi.mock("../src/services/character-pairing.js", () => ({
@@ -81,6 +82,7 @@ beforeEach(() => {
   db.raidSignup.count.mockReset().mockResolvedValue(0);
   db.character.findMany.mockReset().mockResolvedValue([]);
   db.characterVerifyCode.upsert.mockReset().mockResolvedValue({ code: "ABCDEFGH" });
+  db.guildRankRole.findMany.mockReset().mockResolvedValue([]);
   db.guild.findUnique.mockReset().mockResolvedValue({ officerSyncAt: new Date() });
 });
 
@@ -167,6 +169,70 @@ describe("rules gate", () => {
     const member = fakeMember(["member"]);
     useSettings(baseSettings);
     await handleOnboardingInteraction(click("onboard:accept:g1", fakeGuild(member)) as never);
+    expect(member.roles.add).not.toHaveBeenCalled();
+  });
+
+  // Owner, 24 December 2026: someone who accepted the rules, left and came back stayed locked out of the community channels.
+  describe("when the rules were accepted before", () => {
+    beforeEach(() => { db.memberOnboarding.findUnique.mockResolvedValue({ rulesAcceptedAt: new Date() }); });
+
+    it("gives the applicant role back on join", async () => {
+      const member = fakeMember();
+      useSettings(baseSettings);
+      await handleMemberJoin(fakeGuild(member) as never, member as never);
+      expect(member.roles.add.mock.calls).toEqual([["applicant", "Rules already accepted"]]);
+    });
+
+    it("leaves a bot alone on join", async () => {
+      const member = fakeMember([], { user: { id: "u1", username: "Robot", bot: true } });
+      useSettings(baseSettings);
+      await handleMemberJoin(fakeGuild(member) as never, member as never);
+      expect(member.roles.add).not.toHaveBeenCalled();
+    });
+
+    it("gives the applicant role back on the rules button", async () => {
+      const member = fakeMember();
+      useSettings(baseSettings);
+      const interaction = click("onboard:rules:g1", fakeGuild(member));
+      await handleOnboardingInteraction(interaction as never);
+      expect(member.roles.add.mock.calls).toEqual([["applicant", "Rules already accepted"]]);
+      expect(interaction.editReply.mock.calls[0]![0].content).toContain("You already accepted the rules");
+    });
+
+    it("says so on the rules button when Discord refuses the role", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const member = fakeMember();
+      member.roles.add.mockRejectedValue(new Error("Missing Permissions"));
+      useSettings(baseSettings);
+      const interaction = click("onboard:rules:g1", fakeGuild(member));
+      await handleOnboardingInteraction(interaction as never);
+      expect(interaction.editReply.mock.calls[0]![0].content).toContain("I couldn't give you your role");
+    });
+
+    it.each([["the applicant role", "applicant"], ["the Member role", "member"], ["a mapped rank role", "veteran"]])("changes nothing on the rules button for someone with %s", async (_label, held) => {
+      db.guildRankRole.findMany.mockResolvedValue([{ discordRoleId: "veteran" }]);
+      const member = fakeMember([held]);
+      useSettings(baseSettings);
+      await handleOnboardingInteraction(click("onboard:rules:g1", fakeGuild(member)) as never);
+      expect(member.roles.add).not.toHaveBeenCalled();
+    });
+  });
+
+  it("gives no role on the rules button before the rules are accepted", async () => {
+    const member = fakeMember();
+    useSettings(baseSettings);
+    const interaction = click("onboard:rules:g1", fakeGuild(member));
+    await handleOnboardingInteraction(interaction as never);
+    expect(member.roles.add).not.toHaveBeenCalled();
+    expect(customIds(interaction.editReply.mock.calls[0]![0])).toEqual(["onboard:accept:g1"]);
+  });
+
+  it("does not stop the welcome when the acceptance lookup fails on join", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    db.memberOnboarding.findUnique.mockRejectedValue(new Error("database down"));
+    const member = fakeMember();
+    useSettings(baseSettings);
+    await expect(handleMemberJoin(fakeGuild(member) as never, member as never)).resolves.toBeUndefined();
     expect(member.roles.add).not.toHaveBeenCalled();
   });
 });

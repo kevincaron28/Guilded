@@ -217,10 +217,11 @@ body.home-page { overflow-x: clip; }
 }
 .site-page .guide .grid-links li{margin:0}
 .site-page .guide a.text-link{text-decoration:none}
-.site-page .guide .play-badge img{border:0;border-radius:0}
+.site-page .play-badge img{border:0!important;border-radius:0!important}
 .site-page .recruit-cards:has(>article:only-child){grid-template-columns:minmax(0,1fr)}
 .site-page .stat-tiles:has(>:nth-child(3):last-child){grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-.site-page .companion-hero{background-color:#111416}.site-page .companion-hero p{max-width:34rem;color:#d3d8d4}
+.site-page .companion-hero{background:linear-gradient(90deg,#111416f7 0,#111416f0 52%,#11141673 78%,#11141633),url(/images/web/companion-hero-1600.webp) center/cover #111416}.site-page .companion-hero p{max-width:34rem;color:#d3d8d4}
+@media(max-width:800px){.site-page .companion-hero{background-image:linear-gradient(90deg,#111416f5 0,#111416e6 70%,#111416b3),url(/images/web/companion-hero-800.webp)}}
 .site-page .start-head{flex-wrap:nowrap;margin-bottom:8px}.site-page .start-head h3{flex:1 1 0}
 .site-page .start-paths .start-path:last-child{border-bottom:0}
 /* Three downloads side by side instead of two and a lone one. */

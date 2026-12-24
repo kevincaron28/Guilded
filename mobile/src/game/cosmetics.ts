@@ -16,7 +16,13 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "icebreaker", name: t("Icebreaker", "Brise-glace") },
   { id: "blizzard_tank", name: t("Blizzard Tank", "Tank du blizzard") },
   { id: "frost_monarch", name: t("Frost Monarch", "Monarque du givre") },
-  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") }
+  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") },
+  // Season 2, the Season of Embers (game/season.ts)
+  { id: "emberborn", name: t("Emberborn", "Né des braises") },
+  { id: "ash_walker", name: t("Ash Walker", "Marcheur des cendres") },
+  { id: "flamecaller", name: t("Flamecaller", "Appelle-flamme") },
+  { id: "cinder_tank", name: t("Cinder Tank", "Tank des cendres") },
+  { id: "ember_monarch", name: t("Ember Monarch", "Monarque des braises") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
@@ -25,7 +31,12 @@ export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
   { id: "glacier", name: t("Glacier frame", "Cadre du glacier"), color: "#e4f4ff", glow: "#a8dcff", inner: "#6fa8d8" },
-  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" }
+  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" },
+  // Season 2, the Season of Embers
+  { id: "ash", name: t("Ash frame", "Cadre de cendre"), color: "#9a948e", glow: "#d0c8c0" },
+  { id: "ember", name: t("Ember frame", "Cadre de braise"), color: "#ff7a2a", glow: "#ff5a1a" },
+  { id: "magma", name: t("Magma frame", "Cadre de magma"), color: "#ff4a2a", glow: "#ff2a0a", inner: "#ffb02a" },
+  { id: "phoenix", name: t("Phoenix frame", "Cadre du phénix"), color: "#ffcf4a", glow: "#ff8a2a", inner: "#ff3a3a" }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */
@@ -33,7 +44,11 @@ export interface LookDef { id: string; name: Text; tint: [number, number, number
 export const LOOKS: LookDef[] = [
   { id: "frostbite", name: t("Frostbite look", "Allure engelure"), tint: [0.55, 0.82, 1], strength: 0.4 },
   { id: "aurora", name: t("Aurora look", "Allure d'aurore"), tint: [0.42, 1, 0.72], strength: 0.36 },
-  { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 }
+  { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 },
+  // Season 2, the Season of Embers
+  { id: "cinder", name: t("Cinder look", "Allure de cendre"), tint: [0.58, 0.52, 0.5], strength: 0.42 },
+  { id: "magma", name: t("Magma look", "Allure de magma"), tint: [1, 0.45, 0.2], strength: 0.4 },
+  { id: "phoenix", name: t("Phoenix look", "Allure du phénix"), tint: [1, 0.78, 0.3], strength: 0.42 }
 ];
 
 export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string }

@@ -63,7 +63,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
     void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); });
   };
 
-  const head = <PageBanner source={ZONE_BANNER.frosthollow!}>
+  const head = <PageBanner source={ZONE_BANNER[cur?.def.zone ?? "frosthollow"] ?? ZONE_BANNER.frosthollow!}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
     <Text style={st.title}>{cur?.def.name[lang] ?? sw(lang, "seasonTile")}</Text>
   </PageBanner>;

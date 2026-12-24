@@ -11,7 +11,8 @@ import { grantCosmetic } from "./cosmetics";
 const t = (en: string, fr: string): Text => ({ en, fr });
 
 export type Reward = { k: "embers"; n: number } | { k: "title"; id: string } | { k: "frame"; id: string } | { k: "look"; id: string };
-export interface SeasonDef { id: string; name: Text; start: string; end: string; tiers: Reward[] }
+/** `zone`: the zone whose banner heads the season page; `mark` and `color`: the sign and colour of its points lines. */
+export interface SeasonDef { id: string; name: Text; start: string; end: string; tiers: Reward[]; zone: string; mark: string; color: string }
 
 export const TIER_POINTS = 100;
 export const TIERS = 30;
@@ -23,6 +24,7 @@ export const DAILY_CAP = 300;
 const e = (n: number): Reward => ({ k: "embers", n });
 export const SEASON_OF_FROST: SeasonDef = {
   id: "frost-2027", name: t("Season of Frost", "Saison du Givre"), start: "2027-02-09", end: "2027-03-08",
+  zone: "frosthollow", mark: "❄", color: "#9fd8ff",
   tiers: [
     e(20), e(20), { k: "frame", id: "rime" }, e(25), { k: "title", id: "frostbitten" },
     e(25), { k: "look", id: "frostbite" }, e(30), e(30), { k: "title", id: "snow_puller" },
@@ -32,8 +34,25 @@ export const SEASON_OF_FROST: SeasonDef = {
     e(50), e(50), { k: "frame", id: "frostfire" }, e(60), { k: "title", id: "frost_monarch" }
   ]
 };
+/**
+ * Season 2, "Season of Embers" (6 April to 3 May 2027, four weeks like the Season of Frost): the Searing Depths and Cinderdeep
+ * come back. The same 30 tiers and points; ash, flame and phoenix cosmetics. Its event, Ember Night, is defined with the other
+ * events. Kevin picked this theme on 23 December 2026.
+ */
+export const SEASON_OF_EMBERS: SeasonDef = {
+  id: "embers-2027", name: t("Season of Embers", "Saison des Braises"), start: "2027-04-06", end: "2027-05-03",
+  zone: "cinderdeep", mark: "🔥", color: "#ffad6a",
+  tiers: [
+    e(20), e(20), { k: "frame", id: "ash" }, e(25), { k: "title", id: "emberborn" },
+    e(25), { k: "look", id: "cinder" }, e(30), e(30), { k: "title", id: "ash_walker" },
+    e(30), { k: "frame", id: "ember" }, e(35), e(35), { k: "look", id: "magma" },
+    e(35), e(40), { k: "title", id: "flamecaller" }, e(40), { k: "frame", id: "magma" },
+    e(40), e(45), { k: "look", id: "phoenix" }, e(45), { k: "title", id: "cinder_tank" },
+    e(50), e(50), { k: "frame", id: "phoenix" }, e(60), { k: "title", id: "ember_monarch" }
+  ]
+};
 /** Every season, oldest first (the next one is added here with its own id and dates). */
-export const SEASONS: SeasonDef[] = [SEASON_OF_FROST];
+export const SEASONS: SeasonDef[] = [SEASON_OF_FROST, SEASON_OF_EMBERS];
 
 // ---- dates ----
 

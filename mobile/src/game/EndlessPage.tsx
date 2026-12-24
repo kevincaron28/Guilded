@@ -23,7 +23,7 @@ import { createEndlessRun, readEndlessBest, saveEndlessBest, survived, type Endl
 import { g } from "./words";
 import { shownLook } from "./cosmetics";
 import { afterRun } from "./seasonRun";
-import { sw } from "./seasonWords";
+import { seasonGainLine } from "./seasonWords";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600;
@@ -100,7 +100,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <Text style={st.title}>{done.newBest ? g(lang, "endlessNewBest") : g(lang, "endlessOver")}</Text>
         <Text style={st.bigTime}>{clock(done.seconds)}</Text>
         <Text style={st.muted}>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Text>
-        {done.points ? <Text style={[st.muted, { color: "#9fd8ff" }]}>❄ {sw(lang, "gainSeason", { n: done.points })}</Text> : null}
+        {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}>{seasonGainLine(lang, done.points).text}</Text> : null}
         <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{g(lang, "endlessAgain")}</Text></Pressable>
         <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{g(lang, "back")}</Text></Pressable>
       </View> : null}

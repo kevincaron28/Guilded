@@ -32,7 +32,7 @@ import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
 import { afterRun, type SeasonGain } from "../game/seasonRun";
-import { sw } from "../game/seasonWords";
+import { seasonGainLine, sw } from "../game/seasonWords";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
@@ -515,7 +515,7 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
 function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   if (!gain || (!gain.points && !gain.codex.found.length)) return null;
   return <>
-    {gain.points ? <Text style={[styles.small, { color: "#9fd8ff", marginTop: 4 }]}>❄ {sw(lang, "gainSeason", { n: gain.points })}</Text> : null}
+    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}>{seasonGainLine(lang, gain.points).text}</Text> : null}
     {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>📖 {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
   </>;
 }

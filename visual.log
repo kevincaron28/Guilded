@@ -1,0 +1,30 @@
+
+> guilded-bot@10.3.0 visual:update
+> playwright test --update-snapshots
+
+
+Running 20 tests using 2 workers
+
+  ✓   1 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: home (715ms)
+  ✓   2 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: home (955ms)
+  ✓   3 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: download (381ms)
+  ✓   4 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: download (413ms)
+  ✓   5 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: guide (375ms)
+  ✓   6 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: guide (457ms)
+  ✓   7 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: reference (671ms)
+  ✓   9 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: community (426ms)
+  ✓   8 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: reference (785ms)
+  ✓  10 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: forever-hub (413ms)
+  ✓  11 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: community (423ms)
+  ✓  12 [mobile-390] › visual/site.visual.ts:55:3 › screenshot: download-fr (398ms)
+  ✓  13 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: forever-hub (472ms)
+  ✓  14 [mobile-390] › visual/site.visual.ts:66:3 › what the screenshots must cover › the home page keeps the headline (173ms)
+  ✓  16 [mobile-390] › visual/site.visual.ts:73:3 › what the screenshots must cover › the French download page exists under the same name, so a /fr/ slug miss fails here (3ms)
+  -  17 [mobile-390] › visual/site.visual.ts:82:8 › what the screenshots must cover › leaderboards (bot-served)
+  ✓  15 [desktop-1280] › visual/site.visual.ts:55:3 › screenshot: download-fr (400ms)
+  ✓  18 [desktop-1280] › visual/site.visual.ts:66:3 › what the screenshots must cover › the home page keeps the headline (132ms)
+  ✓  19 [desktop-1280] › visual/site.visual.ts:73:3 › what the screenshots must cover › the French download page exists under the same name, so a /fr/ slug miss fails here (2ms)
+  -  20 [desktop-1280] › visual/site.visual.ts:82:8 › what the screenshots must cover › leaderboards (bot-served)
+
+  2 skipped
+  18 passed (4.7s)

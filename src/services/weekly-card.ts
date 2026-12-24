@@ -5,7 +5,7 @@ import { classColor, type CardRow, type ScoreCard, type WeeklyRecapVisual } from
 import { dungeonDisplayName } from "./dungeon-card.js";
 import { localClassName } from "./character-display.js";
 import { bossArtKey } from "./end-cards.js";
-import { EMPTY_EXTRAS } from "./weekly-recap-data.js";
+import { EMPTY_EXTRAS, type WeekDonor } from "./weekly-recap-data.js";
 import type { WeeklyReport } from "./weekly-report.js";
 import { dungeonShare } from "./community-ingame.js";
 import { pvpSub } from "./world-pvp-sub.js";
@@ -31,10 +31,31 @@ function nameParts(full: string): { name: string; character: string } {
 /** "Daisuke, Farf, Elgrone +2": the first players of a run and how many more. */
 const party = (players: string[], fr: boolean) => players.length > 3 ? `${players.slice(0, 3).join(", ")} +${players.length - 3}` : players.join(fr ? ", " : ", ");
 
-/** True when the week has nothing to show: no raid, no dungeon run, no loot, no addon kill or pull. Such a week posts no card. */
+/** What a donor gave, short: "20 × Linen Cloth, 12 × Peacebloom +3". */
+function donorItems(items: WeekDonor["items"]): string {
+  return items.slice(0, 2).map((item) => `${item.count} × ${item.name}`).join(", ") + (items.length > 2 ? ` +${items.length - 2}` : "");
+}
+
+const DONOR_ROWS = 5;
+/** The week's guild bank donors: five rows, then the others by name as far as the line goes (`wide`: the panel has the card's whole width). */
+export function donorPanel(donors: readonly WeekDonor[], lang: Lang, wide: boolean): WeeklyRecapVisual["panels"][number] {
+  const fr = lang === "fr", rest = donors.slice(DONOR_ROWS).map((row) => row.name), room = wide ? 84 : 36;
+  let more: string | undefined;
+  for (let named = rest.length; rest.length && !more; named--) {
+    const left = rest.length - named, names = rest.slice(0, named).join(", ");
+    const line = named === 0 ? `+${plural(lang, left, ["more donor", "more donors"], ["autre donateur", "autres donateurs"])}`
+      : `${fr ? "Merci aussi à" : "Thanks also to"} ${names}${left ? ` +${left}` : ""}`;
+    if (named === 0 || line.length <= room) more = line;
+  }
+  return { key: "bank", title: fr ? "Banque de guilde : merci !" : "Guild bank: thank you!", tone: "gold",
+    rows: donors.slice(0, DONOR_ROWS).map((row) => ({ name: row.name, sub: row.items.length ? donorItems(row.items) : fr ? "Don en or" : "Gold donation", ...(row.gold ? { right: row.gold, rightTone: "gold" as const } : {}) })),
+    ...(more ? { more } : {}) };
+}
+
+/** True when the week has nothing to show: no raid, no dungeon run, no loot, no addon kill or pull, no bank donor. Such a week posts no card. */
 export function weekIsEmpty(report: WeeklyReport): boolean {
   const x = report.extras;
-  return report.guild.raids === 0 && report.dungeons.runs === 0 && report.guild.lootCount === 0 && !x?.raids.length;
+  return report.guild.raids === 0 && report.dungeons.runs === 0 && report.guild.lootCount === 0 && !x?.raids.length && !x?.donors?.length;
 }
 
 /**
@@ -42,6 +63,7 @@ export function weekIsEmpty(report: WeeklyReport): boolean {
  * before where the bot knows it), the raid progress from the members' addons, then up to six panels: players of the week, fastest
  * clears, the raid cores, records, PvP, new level 60s and the guild log. Zeros and empty panels are left out. Dungeon, boss and raid
  * names are English in every language (owner rule, 22 Dec 2026); the rest follows the server's language.
+ * 24 Dec 2026: the week's guild bank donors come last, beside the six panels and never in place of one, so a busy week drops neither.
  */
 export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: string): ScoreCard {
   const day = (date: Date) => cardDate(date, lang, timeZone);
@@ -129,6 +151,7 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
   if (guildRows.length) panels.push({ key: "guild", title: t("The guild", "La guilde"), tone: "blue", rows: guildRows });
 
   const kept = panels.slice(0, 6);
+  if (x.donors?.length) kept.push(donorPanel(x.donors, lang, kept.length % 2 === 0));
   return {
     eyebrow: t("Guilded · Weekly report", "Guilded · Bilan hebdo"), title: t("The guild's week", "La semaine de la guilde"),
     subtitle: `${t("Week", "Semaine")} ${day(report.weekStart)} → ${day(report.weekEnd)}`,

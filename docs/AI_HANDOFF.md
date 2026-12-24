@@ -45,6 +45,7 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 
 ## In progress
 
+- Built 24 December 2026 (branch `claude/weekly-bank-thanks`, Kevin's ask): the weekly recap card thanks the week's guild bank donors, and servers whose weekly report posts get no separate donor cards ([GUILD_BANK_LEDGER.md](GUILD_BANK_LEDGER.md)). Merge and bot redeploy wait for Kevin's OK.
 - Merged 23 December 2026 (#1874); live after the next bot redeploy. Weekly recap card redesign (Kevin's pick "One card", 23 December 2026): the bilan-hebdo post is one picture (raid progress from the addons, figures with the change against last week, players, fastest clears in English, records, PvP, level 60s, guild log; zeros and empty parts hidden) and counts the guild's own runs only. Faint panel paintings come next: prompts in the owner's shared files (`panel-art-prompts.md`, six files for `site/card-art/weekly-recap/<key>.jpg`; the card skips a missing file). Merge and bot redeploy wait for Kevin's OK after the preview with the art. Preview: `npx tsx scripts/weekly-recap-preview.ts <dir>`.
 
 - On main by 23 December 2026 (the live list in `src/services/finder-events.ts`, group cards #1872, the linked finder #1876), shipping with 10.3.0 and phone build 42. Live dungeon finder stage 1 (Kevin's go, 22 December 2026): phone and Discord go live. Design and scope: [plans/DUNGEON_FINDER_STAGE1.md](plans/DUNGEON_FINDER_STAGE1.md). Merge, bot deploy and phone 1.3.0 wait for Kevin's OK.

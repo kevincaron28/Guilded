@@ -7,7 +7,7 @@ import type { CardRow, RecapTone, ScoreCard, WeeklyRecapVisual } from "./score-c
 /**
  * The weekly recap card (23 Dec 2026, owner pick "One card"; mock-up in the weekly recap thread): the painted weekly banner with the title
  * and the week, a strip of up to four big figures, the raid progress panel (the raid's bosses as a bar, kills, wipes, the next raid, the
- * first fallen boss's painting on the right) and up to six panels in two columns. Same kit as every card: Carlito, 24 px floor, contrast
+ * first fallen boss's painting on the right) and up to six panels in two columns, then the week's guild bank donors. Same kit as every card: Carlito, 24 px floor, contrast
  * measured. A panel may sit on a faint painting (site/card-art/weekly-recap/<key>.jpg) when one is approved; without the file it is plain.
  * The picture is as tall as its content: a quiet week is a short card.
  */
@@ -131,7 +131,8 @@ export async function drawWeeklyRecap(card: ScoreCard): Promise<{ png: Buffer; r
 
   // --- the panels, two per row (a last odd one takes the whole width) ---
   for (const cell of grid) {
-    const art = await boxArt("weekly-recap", cell.p.key, cell.x, cell.y, cell.w, cell.h);
+    // The bank panel sits on the donor card's own painting (site/card-art/bank/donation.jpg).
+    const art = cell.p.key === "bank" ? await boxArt("bank", "donation", cell.x, cell.y, cell.w, cell.h, true) : await boxArt("weekly-recap", cell.p.key, cell.x, cell.y, cell.w, cell.h);
     if (art) layers.push(art);
     await panel(c, cell.p, cell.x, cell.y, cell.w, cell.h, Boolean(art));
   }

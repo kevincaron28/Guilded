@@ -36,15 +36,25 @@ export const sampleWeek: WeeklyReport = {
     newSixties: [{ name: "Frothy", className: "Rogue" }, { name: "Juiceworld", className: "Hunter" }, { name: "Kop", className: "Paladin" }],
     joined: ["Mira", "Torvak", "Elyss", "Bram"], promoted: [{ name: "Deifo", rank: "Raider" }, { name: "Kop", rank: "Membre" }],
     pvp: { duels: 31, topDueler: { name: "Kop", wins: 9 }, bgPlayed: 8, bgWon: 5 },
-    records: [{ kind: "clear", dungeonName: "Blackmaw Hold", valueSec: 282, previousSec: 313 }, { kind: "first", dungeonName: "Deadmines" }, { kind: "deathless", dungeonName: "City of Dalaran" }]
+    records: [{ kind: "clear", dungeonName: "Blackmaw Hold", valueSec: 282, previousSec: 313 }, { kind: "first", dungeonName: "Deadmines" }, { kind: "deathless", dungeonName: "City of Dalaran" }],
+    donors: [
+      { name: "Daisuke Freecss", gold: "125g 40s", items: [{ name: "Libram of Tenacity", count: 1 }] },
+      { name: "Aeris Vale", gold: "50g", items: [] },
+      { name: "Farf Lebrave", gold: "12g 50s", items: [{ name: "Runecloth", count: 60 }, { name: "Silk Cloth", count: 40 }, { name: "Peacebloom", count: 12 }] },
+      { name: "Mira Stone", gold: null, items: [{ name: "Linen Cloth", count: 80 }, { name: "Copper Ore", count: 20 }] },
+      { name: "Torvak Roy", gold: null, items: [{ name: "Major Healing Potion", count: 10 }] },
+      { name: "Elyss Martin", gold: null, items: [{ name: "Tigerseye", count: 5 }] }, { name: "Bram Caron", gold: null, items: [{ name: "Silverleaf", count: 4 }] }, { name: "Kop Tremblay", gold: null, items: [{ name: "Wool Cloth", count: 2 }] }
+    ]
   }
 };
 
 const quiet: WeeklyReport = { ...sampleWeek, guild: stats(0, 0), dungeons: { ...sampleWeek.dungeons, runs: 40, completed: 38, previousCompleted: 52, fastest: sampleWeek.dungeons.fastest.slice(0, 2), topPoints: sampleWeek.dungeons.topPoints.slice(0, 1), marathon: null },
-  worldPvp: null, extras: { ...sampleWeek.extras!, raids: [], nextRaid: null, newSixties: [], joined: [], promoted: [], pvp: null, records: [] } };
+  worldPvp: null, extras: { ...sampleWeek.extras!, raids: [], nextRaid: null, newSixties: [], joined: [], promoted: [], pvp: null, records: [], donors: sampleWeek.extras!.donors!.slice(0, 3) } };
 
 for (const [name, report, lang] of [["full-fr", sampleWeek, "fr"], ["full-en", sampleWeek, "en"], ["quiet-fr", quiet, "fr"]] as const) {
-  const { png, report: rules } = await drawWeeklyRecap(weeklyReportCard(report, lang, "America/Toronto"));
+  const card = weeklyReportCard(report, lang, "America/Toronto");
+  card.subtitle += lang === "fr" ? " · EXEMPLE" : " · SAMPLE";
+  const { png, report: rules } = await drawWeeklyRecap(card);
   assertCardRules(rules);
   writeFileSync(join(dir, `weekly-recap-${name}.png`), png);
   console.log(`weekly-recap-${name}.png`);

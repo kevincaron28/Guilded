@@ -458,12 +458,12 @@ function stats.buildRolePage(page, ui)
     local b = ns.skinned and ns.skinned("button", CreateFrame("Button", nil, page, "UIPanelButtonTemplate")) or CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
     b:SetSize(90, 22); b:SetText(L(stats.ROLE_LABELS[role]))
     b:SetScript("OnClick", function() rolePage.role = role; stats.refreshRolePage() end)
-    at(b, page, (i - 1) * 96, -34)
+    at(b, page, (i - 1) * 96, -46) -- under three lines of intro (French)
     buttons[role] = b
   end
   local heads = { "#", L("Player"), L("Grade"), L("Best"), L("Dungeons") }
   for i, col in ipairs(ROLE_COLUMNS) do
-    local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -64)
+    local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -78)
     if fs.SetWidth then fs:SetWidth(col[2]) end
     if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
   end
@@ -471,14 +471,14 @@ function stats.buildRolePage(page, ui)
   for r = 1, 10 do
     local cells = {}
     for i, col in ipairs(ROLE_COLUMNS) do
-      local fs = at(newLabel(page, "", "GameFontHighlightSmall"), page, col[1], -82 - (r - 1) * 18)
+      local fs = at(newLabel(page, "", "GameFontHighlightSmall"), page, col[1], -96 - (r - 1) * 18)
       if fs.SetWidth then fs:SetWidth(col[2]) end
       if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
       cells[i] = fs
     end
     rows[r] = cells
   end
-  local empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86)
+  local empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -82)
   if empty.SetWidth then empty:SetWidth(ui.width or 560) end
   if empty.SetWordWrap then empty:SetWordWrap(true) end
   function stats.refreshRolePage()

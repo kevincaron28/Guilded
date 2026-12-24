@@ -13,7 +13,14 @@ import { localizedHref } from './nav.mjs';
     for (const element of document.querySelectorAll('a[data-href-en][data-href-fr]')) element.setAttribute('href', element.dataset[language === 'fr' ? 'hrefFr' : 'hrefEn']);
     for (const element of document.querySelectorAll('meta[data-content-en][data-content-fr]')) element.content = element.dataset[language === 'fr' ? 'contentFr' : 'contentEn'];
     for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.setLanguage === language));
-    for (const block of document.querySelectorAll('[data-language-copy]')) block.hidden = block.dataset.languageCopy !== language;
+    // Both copies of a page hold the same ids (#phone, #addon). Only the copy on screen keeps them, so a #link lands on the text the visitor sees.
+    for (const block of document.querySelectorAll('[data-language-copy]')) {
+      const shown = block.dataset.languageCopy === language;
+      block.hidden = !shown;
+      for (const node of block.querySelectorAll(shown ? '[data-copy-id]' : '[id]')) {
+        if (shown) { node.id = node.dataset.copyId; delete node.dataset.copyId; } else { node.dataset.copyId = node.id; node.removeAttribute('id'); }
+      }
+    }
     for (const anchor of document.querySelectorAll('a[href]')) {
       anchor.setAttribute('href', localizedHref(anchor.getAttribute('href'), language));
     }
@@ -28,6 +35,8 @@ import { localizedHref } from './nav.mjs';
   let language = explicit ? asked : /^\/fr(?:\/|$)/.test(window.location.pathname || '') ? 'fr' : null;
   if (!language) { try { language = window.localStorage.getItem('kc.language'); } catch { /* default below */ } }
   apply(language === 'fr' ? 'fr' : 'en', explicit);
+  // The browser looked for the #part before the French copy had its ids.
+  if (language === 'fr' && window.location.hash.length > 1 && window.location.hash !== '#fr') document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
   window.addEventListener('hashchange', () => {
     if (window.location.hash !== '#fr') return;
     const url = new URL(window.location.href);

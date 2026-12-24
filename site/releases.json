@@ -13,6 +13,7 @@
   "guilded": {
     "github": {
       "version": "10.3.0",
+      "publishedAt": "2026-12-23",
       "stage": "release",
       "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.3.0"
     },

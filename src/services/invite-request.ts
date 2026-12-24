@@ -6,7 +6,7 @@ import {
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { linkIfAlreadyIn, settleIfAlreadyIn } from "./invite-channel.js";
-import { parseInviteName, recordInviteRequest, SEEN, type ParsedInviteName } from "./invite-queue.js";
+import { foldKey, knownRealms, parseInviteName, recordInviteRequest, SEEN, stripRealm, type ParsedInviteName } from "./invite-queue.js";
 import { warnDoNotInvite } from "./do-not-invite.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { playsWow } from "./wow-role.js";
@@ -24,7 +24,7 @@ const INPUT = "name";
 export const DONE_BUTTON = "done";
 export const DISMISS_PREFIX = "invite:dismiss:";
 
-type Database = Pick<PrismaClient, "guildSettings" | "inviteRequest" | "inviteDm" | "member"> & Partial<Pick<PrismaClient, "wowGuild">>;
+type Database = Pick<PrismaClient, "guildSettings" | "inviteRequest" | "inviteDm" | "member"> & Partial<Pick<PrismaClient, "wowGuild" | "guildRosterEntry">>;
 
 /** The in-game guild name as the addon or companion reported it (exact spelling, accents included), if known. */
 async function inGameGuildName(database: Database, guildId: string): Promise<string | null> {
@@ -37,6 +37,18 @@ async function inGameGuildName(database: Database, guildId: string): Promise<str
 /** "/who g-"Guild" then whisper someone": added under a posted request when the guild's in-game name is known. */
 export function withWhoTip(lang: Lang, text: string, guildName?: string | null): string {
   return guildName ? `${text}\n${t(lang, "invite.whoTip", { guild: guildName })}` : text;
+}
+
+const DONE_STATUSES = ["INVITED", "JOINED"];
+
+/** True only when the stored guild roster is known and this full name is not in it. */
+export async function outsideGuild(database: Partial<Pick<PrismaClient, "guildRosterEntry">>, guildId: string, name: string): Promise<boolean> {
+  const roster = await database.guildRosterEntry?.findMany({ where: { guildId, inGuild: true }, select: { name: true } });
+  if (!roster?.length) return false;
+  const names = roster.map((row) => row.name);
+  const realms = knownRealms(names);
+  const wanted = stripRealm(foldKey(name), realms);
+  return !names.some((other) => stripRealm(foldKey(other), realms) === wanted);
 }
 
 const customId = (action: string, discordGuildId: string) => `${INVITE_REQUEST_PREFIX}${action}:${discordGuildId}`;
@@ -84,8 +96,10 @@ export async function submitInviteRequest(client: Pick<Client, "guilds" | "chann
   // Only World of Warcraft players ask for an invite or link a character (owner, 15 December 2026).
   const serverRoles = guild?.roles?.cache;
   if (serverRoles && !playsWow(serverRoles.values(), member.roles?.cache, settings.inviteWowRoleId)) return { status: "notWow", lang };
-  const already = await database.inviteRequest.findFirst({ where: { guildId: settings.guildId, discordUserId: input.discordUserId, nameKey: input.parsed.nameKey, status: { not: "CLOSED" } }, select: { id: true } }); // a closed request may be made again
-  if (already) return { status: "duplicate", lang };
+  // A closed request may be made again, and so may one marked invited or joined while the character is not in the guild: the member
+  // is asking because no invite reached them, and "you already asked" would leave nobody looking at it (23 December 2026).
+  const already = await database.inviteRequest.findFirst({ where: { guildId: settings.guildId, discordUserId: input.discordUserId, nameKey: input.parsed.nameKey, status: { not: "CLOSED" } }, orderBy: { createdAt: "desc" }, select: { status: true } });
+  if (already && !(DONE_STATUSES.includes(already.status) && await outsideGuild(database, settings.guildId, input.parsed.nameKey))) return { status: "duplicate", lang };
   const channel = await client.channels.fetch(settings.inviteChannelId).catch(() => null);
   if (!channel?.isTextBased() || !("send" in channel)) return { status: "unavailable", lang };
   const posted = await channel.send({ content: requestPostText({ discordUserId: input.discordUserId, displayName: input.parsed.displayName }), components: [inviteDoneRow(lang, input.discordGuildId)], allowedMentions: { parse: [] } }).catch(() => null);

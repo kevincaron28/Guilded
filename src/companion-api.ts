@@ -666,7 +666,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
     // Officers only (8.5 batch 3): the names waiting for a guild invite, for the addon's "To invite" panel. The bot does not
     // know which guild ranks hold the invite right, so members' files never carry applicants' names.
-    access.officer ? pendingInvites(prisma, guild.id).then(inviteListForAddon) : Promise.resolve(null),
+    access.officer ? pendingInvites(prisma, guild.id, 500).then(inviteListForAddon) : Promise.resolve(null),
     // 9.4 T10, officers only: the do-not-invite NAMES (no reason, no Discord id) so the addon can flag them in the invite panels.
     // A member's feed never carries it; the stamp is per member and officer flag, so it cannot reach a member through the shared part.
     access.officer ? dniNamesForGuild(prisma, guild.id).catch(() => null) : Promise.resolve(null),

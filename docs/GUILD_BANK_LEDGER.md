@@ -93,6 +93,14 @@ by default; officers turn each off with `/officer bank settings`.
   `donationSeenAt` before its card is queued; a line matching a seen one within 6 h is a re-upload), gold-only
   deposits under 10 gold are skipped, and at most 3 cards per server per hour (the last one thanks the rest
   together). On by default; off switch: `/officer bank settings donation_cards:False`.
+- **Donors on the weekly report (24 Dec 2026, owner request).** Where the weekly WoW report is on, has a channel and
+  posted within the last 8 days (`donorsThankedWeekly`), its card thanks the week's donors in a "Guild bank: thank you!"
+  panel (`src/services/weekly-bank-thanks.ts`) and no separate donor card is posted. The panel comes after the six other
+  panels and never takes the place of one; it lists five donors, then the others by name, and is left out when nobody
+  gave. It counts deposits by the time they were received (reset to reset), with the donor cards' rules: nothing logged
+  more than 24 h before its upload, no line uploaded twice, no gold-only total under 10 gold, no hidden donor and
+  nothing given while hidden (`donationSeenAt` = 1970). A server without a posting weekly report keeps the donor cards.
+  Past donors still in the backlog wait there. `donation_cards:False` switches off both.
 - **Past donors backfill (22 Nov 2026, owner request).** Every deposit stored before the donor cards existed is
   flagged `donationBackfill` by migration 20270314090000. Each sweep thanks one past donor, oldest first, with one card
   for everything they gave ("for all your donations"; a linked member's characters share it), at most one card every
@@ -103,7 +111,7 @@ by default; officers turn each off with `/officer bank settings`.
   per Discord user, every linked character, also ones linked later, in every server). Officers hide any bank log name in
   their server with `/officer bank hide-donor character:`, undo it with `show-donor` and list them with `hidden-donors`
   (the only way to cover unlinked or detached characters). A hidden donor's deposits get no donor card and no place on a
-  combined or backfill card (lines are stamped seen; a card still queued is checked again at delivery), are not named in
+  combined or backfill card or on the weekly WoW report (lines are stamped seen; a card still queued is checked again at delivery), are not named in
   the weekly officer post (top depositors, card and per-member lines; their withdrawals still show) and are left out of
   the phone app's guild feed. Showing a donor again never announces what they gave while hidden. Stored transactions and
   the officers' web ledger (`/me/guild-bank`) are unchanged; cards already posted stay (`src/services/bank-donor-privacy.ts`).

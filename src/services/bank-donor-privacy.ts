@@ -9,7 +9,7 @@ import { displayCharacterName, loadFullNameBook, type FullNameBook } from "./cha
  *  - an officer's per-server list of bank log names (/officer bank hide-donor, BankDonorHidden), linked or not.
  *
  * A hidden donor's DEPOSITS are never shown by name on Discord or in the phone app: donor cards (live, combined and backfill),
- * the weekly bank post and the phone guild feed. Their lines are still stamped seen, so showing them again replays nothing. The stored
+ * the weekly bank post, the weekly WoW report card and the phone guild feed. Their lines are still stamped seen, so showing them again replays nothing. The stored
  * transactions and the officers' web ledger are unchanged, and so are withdrawals.
  */
 
@@ -19,6 +19,9 @@ export const donorKey = (name: string) => name.trim().normalize("NFC").toLowerCa
 /** Whether this bank log actor is hidden. */
 export type HiddenDonors = (actor: string) => boolean;
 export const NO_HIDDEN_DONORS: HiddenDonors = () => false;
+
+/** The `donationSeenAt` of a deposit made while its donor was hidden: nothing ever thanks for it, also after the donor is shown again. */
+export const WITHHELD_AT = new Date(0);
 
 interface OwnCharacter { name: string; displayName?: string | null }
 
@@ -74,7 +77,7 @@ type RetireDb = DonorPrivacyDb & Pick<PrismaClient, "guildBankTransaction">;
  * Closes hidden donors' waiting lines (new ones and the backfill) for good. Run before someone is shown again, so a deposit made while
  * they were hidden never gets a card later. `onlyGuildId` limits it to one server (the officer list).
  */
-export async function retireHiddenDonations(db: RetireDb, onlyGuildId?: string, now = new Date()): Promise<void> {
+export async function retireHiddenDonations(db: RetireDb, onlyGuildId?: string): Promise<void> {
   const scope = onlyGuildId ? { guildId: onlyGuildId } : {};
   const select = { id: true, guildId: true, actor: true } as const;
   const [fresh, backlog] = await Promise.all([
@@ -86,7 +89,7 @@ export async function retireHiddenDonations(db: RetireDb, onlyGuildId?: string, 
     const hidden = await loadHiddenDonors(db, guildId, mine.map((row) => row.actor));
     const unseen = fresh.filter((row) => row.guildId === guildId && hidden(row.actor)).map((row) => row.id);
     const past = backlog.filter((row) => row.guildId === guildId && hidden(row.actor)).map((row) => row.id);
-    if (unseen.length) await db.guildBankTransaction.updateMany({ where: { id: { in: unseen }, donationSeenAt: null }, data: { donationSeenAt: now } });
+    if (unseen.length) await db.guildBankTransaction.updateMany({ where: { id: { in: unseen }, donationSeenAt: null }, data: { donationSeenAt: WITHHELD_AT } });
     if (past.length) await db.guildBankTransaction.updateMany({ where: { id: { in: past } }, data: { donationBackfill: false } });
   }
 }

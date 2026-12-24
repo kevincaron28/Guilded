@@ -28,6 +28,9 @@ export interface RaidWeek {
 export interface NextRaid { title: string; at: Date; signed: number; seats: number | null }
 export interface WeeklyRecordItem { kind: HighlightKind; label?: string | undefined; valueSec?: number | undefined; previousSec?: number | undefined; dungeonName: string; instanceId?: number | undefined }
 
+/** One guild bank donor of the week: gold as text ("125g 40s") and the items given, largest count first. */
+export interface WeekDonor { name: string; gold: string | null; items: { name: string; count: number }[] }
+
 export interface WeeklyRecapExtras {
   raids: RaidWeek[];
   previousRaidBosses: number;
@@ -38,9 +41,12 @@ export interface WeeklyRecapExtras {
   pvp: { duels: number; topDueler: { name: string; wins: number } | null; bgPlayed: number; bgWon: number } | null;
   /** Null when the server's own "records of the week" post is on: records then live in that post only, never twice. */
   records: WeeklyRecordItem[] | null;
+  /** 24 Dec 2026: the week's guild bank donors, biggest givers first; hidden donors left out, empty when donor thanks are switched off. */
+  donors?: WeekDonor[];
 }
 
-export type RecapExtrasDb = Partial<Pick<PrismaClient, "raidKill" | "raidPull" | "raid" | "raceHallEntry" | "guildEventEntry" | "duelResult" | "battlegroundReport" | "dungeonHighlight" | "guildSettings">>;
+export type RecapExtrasDb = Partial<Pick<PrismaClient, "raidKill" | "raidPull" | "raid" | "raceHallEntry" | "guildEventEntry" | "duelResult" | "battlegroundReport" | "dungeonHighlight" | "guildSettings"
+  | "guildBankTransaction" | "bankDonorHidden" | "bankDonationHidden" | "character" | "unclaimedCharacter" | "guildRosterEntry">>;
 
 export const EMPTY_EXTRAS: WeeklyRecapExtras = { raids: [], previousRaidBosses: 0, nextRaid: null, newSixties: [], joined: [], promoted: [], pvp: null, records: null };
 
@@ -123,12 +129,16 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     ...(row.instanceId ? { instanceId: row.instanceId } : {}), ...(row.label ? { label: row.label } : {}),
     ...(row.valueSec !== null ? { valueSec: row.valueSec } : {}), ...(row.previousSec !== null ? { previousSec: row.previousSec } : {}) }));
 
+  // Loaded on demand: the bank code pulls in the Discord job queue, which the card's preview script must run without.
+  const donors = await quiet(db.guildBankTransaction && db.guildSettings && db.bankDonorHidden && db.bankDonationHidden && db.character
+    ? async () => (await import("./weekly-bank-thanks.js")).loadWeekDonors(db as never, guildId, start, end) : null, []);
+
   const seats = next ? [next.tankLimit, next.healerLimit, next.dpsLimit].every((n) => typeof n === "number") ? (next.tankLimit ?? 0) + (next.healerLimit ?? 0) + (next.dpsLimit ?? 0) : null : null;
   return {
     raids: raidWeeks,
     previousRaidBosses: new Set(lastWeek.map(key)).size,
     nextRaid: next ? { title: next.title, at: next.scheduledAt, signed: next._count?.signups ?? 0, seats: seats && seats > 0 ? seats : null } : null,
     newSixties: sixties.map((row) => ({ name: row.name, className: row.className })),
-    joined, promoted, pvp, records
+    joined, promoted, pvp, records, donors
   };
 }

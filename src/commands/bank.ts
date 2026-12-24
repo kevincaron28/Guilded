@@ -5,6 +5,7 @@ import { hasPermission } from "../permissions.js";
 import { createBankService } from "../services/bank.js";
 import { bankItems, dmRequester, guildLang, itemMarkdown, lowStock, lowStockLines, postRequestCard, refreshRequestCard, resolveBankItem,
   searchReplyText, statusIcon, statusWord, BANK_REQUEST_PREFIX } from "../services/guild-bank-member.js";
+import { donorsThankedWeekly } from "../services/bank-donations.js";
 import { bankDonorChoices, hideBankDonor, listHiddenBankDonors, showBankDonor } from "../services/bank-donor-privacy.js";
 import { requireGuildContext } from "./context.js";
 import { BANK_HOLD_PREFIX, bankHoldMessage, decideBankHold } from "../services/guild-bank-hold.js";
@@ -205,7 +206,7 @@ export async function executeBank(interaction: ChatInputCommandInteraction): Pro
       `${t("Member search (contents only, never the ledger)", "Recherche des membres (contenu seulement, jamais le registre)")}: **${on(saved.guildBankMemberSearch)}**`,
       `${t("Request cards for officers", "Cartes de demande pour les officiers")}: **${on(saved.guildBankRequestPosts)}** · ${saved.bankRequestChannelId ? `<#${saved.bankRequestChannelId}>` : t("log channel", "salon de journal")}`,
       `${t("Low-stock alerts", "Alertes de stock bas")}: **${on(saved.guildBankStockAlerts)}**`,
-      `${t("Donor thank-you cards", "Cartes de remerciement des donateurs")}: **${on(saved.guildBankDonationCards)}**`,
+      `${t("Donor thank-you cards", "Cartes de remerciement des donateurs")}: **${on(saved.guildBankDonationCards)}**${saved.guildBankDonationCards && donorsThankedWeekly(saved) ? ` · ${t("on the weekly WoW report, no separate card", "sur le bilan hebdo WoW, sans carte séparée")}` : ""}`,
       `${t("WoW chat (donor and promotion cards)", "Chat WoW (cartes de dons et de promotions)")}: ${saved.wowChatChannelId ? `<#${saved.wowChatChannelId}>` : t("found by name (chat-wow, guild-chat…)", "trouvé par son nom (chat-wow, chat-guilde…)")}`,
       `${t("Weekly summary", "Résumé hebdomadaire")}: **${on(saved.guildBankWeeklyEnabled)}** (\`/officer stats bank\`)`
     ].join("\n"));

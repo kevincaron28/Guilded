@@ -17,7 +17,7 @@ export const HUB_CSS = `<style>
 .hub-search{display:flex;gap:8px;max-width:520px}.hub-search input{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.45);color:inherit}
 .hub-search button{min-height:44px;padding:0 16px}
 .hub-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:2px 0 6px;scrollbar-width:thin}.hub-tabs a{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;background:var(--panel)}
-@media(min-width:760px){.hub-tabs{flex-wrap:wrap;overflow:visible}}.hub-tabs a img{width:22px;height:22px;object-fit:contain}.hub-tabs a.on{border-color:var(--gold);color:var(--gold);font-weight:700}
+@media(min-width:760px){.hub-tabs{flex-wrap:wrap;overflow:visible}.hub-tabs a{padding:0 11px;font-size:15px}}.hub-tabs a img{width:22px;height:22px;object-fit:contain}.hub-tabs a.on{border-color:var(--gold);color:var(--gold);font-weight:700}
 .hub-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.hub-grid>*{min-width:0}@media(min-width:760px){.hub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hub-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hub-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;min-width:0}.hub-card h2,.hub-card h3{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:8px}.hub-card h2 img,.hub-card h3 img{width:28px;height:28px}
 .sec-art{display:block;width:100%;height:auto;aspect-ratio:1600/360;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}.podium .medal{display:block;width:44px;height:44px;margin:0 auto 4px}.podium .p1 .medal{width:56px;height:56px}
@@ -40,6 +40,7 @@ export const HUB_CSS = `<style>
 tr.rk td:first-child{box-shadow:inset 3px 0 0 transparent}tr.rk-c-warrior td:first-child{box-shadow:inset 3px 0 0 #c69b6d}tr.rk-c-paladin td:first-child{box-shadow:inset 3px 0 0 #f48cba}tr.rk-c-hunter td:first-child{box-shadow:inset 3px 0 0 #aad372}tr.rk-c-rogue td:first-child{box-shadow:inset 3px 0 0 #fff468}tr.rk-c-priest td:first-child{box-shadow:inset 3px 0 0 #fff}tr.rk-c-shaman td:first-child{box-shadow:inset 3px 0 0 #2a8cff}tr.rk-c-mage td:first-child{box-shadow:inset 3px 0 0 #3fc7eb}tr.rk-c-warlock td:first-child{box-shadow:inset 3px 0 0 #8788ee}tr.rk-c-druid td:first-child{box-shadow:inset 3px 0 0 #ff7c0a}
 .strip .dthumb{width:48px;height:25px;margin-right:6px}
 @media(max-width:480px){table.rank-cards td[data-l]:before{content:attr(data-l) ": ";color:var(--muted)}}
+@media(max-width:600px){.dungeon-head{aspect-ratio:auto}table.rank-cards tr.rk td:first-child{padding-left:10px}}
 @media(max-width:520px){.podium .pts{font-size:17px}.hub-banner{padding:20px 14px 16px}}
 </style>`;
 

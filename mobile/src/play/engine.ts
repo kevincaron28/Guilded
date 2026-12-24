@@ -669,6 +669,10 @@ export function createDailyRun(seed: number, hero: HeroId, version: number = ENG
   run.waves = buildRushWaves(seed >>> 0, omen);
   run.xpNext = rushXpFor(1);
   run.shrines = [{ k: RUSH_SHRINES[below(stream(seed >>> 0, SHRINE, 99), RUSH_SHRINES.length)]!, at: 20 * STEPS_PER_SECOND, x: 0, y: 0, got: false }];
+  // TEST BRANCH ONLY: every shrine at once and quick elites, for pictures of what they look like today
+  run.shrines = (["fury", "storm", "greed", "blood", "chance"] as ShrineKind[]).map((k, i) => ({ k, at: (2 + i) * 15, x: 0, y: 0, got: false }));
+  run.xpNext = 999999; run.maxHp = 9999; run.hp = 9999; run.mods.foeHp = 4;
+  run.waves = [2, 4, 6, 8, 10, 12].map((t) => ({ t: t * STEPS_PER_SECOND, m: MONSTER_INDEX.get("ogre_brute")!, n: 1, g: 0, o: (t * 9) % 64, p: "arc" as const }));
   run.rush = { omen: omen.id, combo: 0, comboUntil: 0, best: 0, mult: 10, points: 0, lost: [0, 0, 0, 0, 0, 0] };
   return run;
 }

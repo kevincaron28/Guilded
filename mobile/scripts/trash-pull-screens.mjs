@@ -89,6 +89,9 @@ const SCENES = {
   fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap(/^PLAY$/, /^JOUER$/); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(6000); await s.shot("fight", { fold: true });
     await s.play(45000); await s.shot("fight-later", { fold: true }); } },
+  "art-look": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+    await s.tap("TODAY'S CRYPT", "LA CRYPTE DU JOUR"); await s.tap("Practice", "Entraînement"); await s.page.waitForTimeout(3000);
+    for (let i = 0; i < 60; i++) { await s.shot(`look-${String(i).padStart(2, "0")}`, { fold: true }); await s.page.waitForTimeout(250); } } },
   "fight-left": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap(/^PLAY$/, /^JOUER$/); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(6000);
     await s.page.getByRole("button", { name: "Pause" }).click({ timeout: 20000 }); await s.page.waitForTimeout(1500); await s.shot("paused", { fold: true });

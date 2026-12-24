@@ -1,7 +1,7 @@
 name: Trash Pull freeze diagnosis (temporary branch only)
 on:
   push:
-    branches: [trash-pull-freeze-find, trash-pull-freeze-proof]
+    branches: [trash-pull-freeze-look]
 permissions:
   contents: read
   actions: read
@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [walk, walk2, stand, stand2, stand3, walk-anim]
+        mode: [walk-anim, walk2-anim]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - env:

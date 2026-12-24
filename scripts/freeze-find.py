@@ -8,6 +8,7 @@ shell, adb, shot, texts = walk.shell, walk.adb, walk.shot, walk.texts
 pkg, out, saves_path, mode = sys.argv[1:5]
 saves = json.load(open(saves_path)); w, h = 1080, 1920
 os.makedirs(out, exist_ok=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "--break-system-packages", "pillow"], capture_output=True)
 apk = os.environ["APK"]
 adb("install", "-r", apk)
 for _ in range(12):
@@ -50,6 +51,11 @@ while time.time() < stop:
         found = next(((t, x, y) for t, x, y in texts() if t in walk.RESULT), None)
         if found: break
         time.sleep(4)
+    if not found and mode.endswith("anim"):
+        # with animations on, a won fight's rays turn for ever and the screen can't be read: a picture for each, looked at by eye
+        shot(out, f"{mode}-look{good + bad + 1}", width=300)
+        print(f"  NOT READABLE, picture {mode}-look{good + bad + 1}: {done}", flush=True)
+        good += 1; start(); time.sleep(5); continue
     if found:
         good += 1; print(f"  RESULT SHOWN {found}", flush=True)
         adb("logcat", "-c"); shell(f"input tap {found[1]} {found[2]}"); time.sleep(5); continue

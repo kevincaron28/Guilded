@@ -434,17 +434,21 @@ export interface RunMods {
  * one grows by a quarter each time). `thin` is the phone's own crowd setting (100: all of it): fewer monsters, and each counts
  * for more, so a lighter crowd costs a slow phone nothing. `crowd` keeps monsters coming: `curve` is how many to have around
  * the hero at a step (a straight line between two points), `share` a crowd monster's Health in percent at the start and what
- * each second adds, `pct` the twists' and Heat's say on the numbers, `tiers` when the tougher kinds join (steps).
+ * each second adds, `pct` the twists' and Heat's say on the numbers, `tiers` when the tougher kinds join (steps). `ring` is the
+ * scare: at these steps `n` monsters (tougher by `share` percent) climb out of the ground all around the hero, and the PULL is
+ * charged to answer them.
  */
 export interface BlitzMods {
   fuse: number; frenzy: number; cards: number[]; pulls: number[]; thin: number;
   crowd?: { curve: [number, number][]; share: [number, number]; pct: number; pool: [number[], number[], number[]]; tiers: [number, number] };
+  ring?: { at: number[]; n: number; share: number };
 }
 /** A one-minute fight's own state: the PULL's charge (kills), how many were used, the step one in progress lands, the biggest
  * and the last one's count; the kill combo; the step until which the hero can't be hurt; the crowd's side and random numbers. */
 export interface BlitzState {
   charge: number; pulls: number; pullAt: number; bigPull: number; lastPull: number;
   combo: number; comboUntil: number; best: number; safe: number; cardAt: number; cards: number; side: number; rng: number; /** The step the boss landed. */ landed: number;
+  /** Rings sprung so far, the step the next one springs (0: none announced) and where. */ ring: number; ringAt: number; ringX: number; ringY: number;
 }
 
 /** A shrine's deal: fury (+60% damage, take 40% more, 25 s), storm (spells 35% faster, 3 less armour, 25 s), greed (double
@@ -652,23 +656,25 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
 /** The PULL: how far it reaches (units), how long the crowd is dragged in (steps), the blast's reach, and what it takes from
  * an elite and a boss (percent of their Health; everything else falls). */
 export const PULL_REACH = 330, PULL_STEPS = 15, PULL_BLAST = 185;
-const PULL_ELITE = 45, PULL_BOSS = 5;
+const PULL_ELITE = 45, PULL_BOSS = 8, PULL_HEAL = 15;
+/** The scare's ring: how long the ground warns (steps) and how far around the hero it opens (units). */
+export const RING_WARN = 40, RING_R = 165;
 /** A blow lands on the hero at most this often (steps): a crowd is a danger, not a shredder. */
-const BLITZ_SAFE = 14;
+const BLITZ_SAFE = 11;
 /** Steps the hero can't be hurt once cards are dealt (three seconds of slow motion, and a moment more). */
 const CARD_SAFE = 34;
 /** The fewest steps a one-minute fight's boss stands (about eight seconds). */
 const BOSS_LEAST = 240;
 /** Each hero's starting spell in a one-minute fight, so all nine mow from the first second: extra damage, area, haste and Health (percent). */
 export const BLITZ_HERO: Record<HeroId, { dmg: number; area: number; haste: number; hp: number }> = {
-  warrior: { dmg: 40, area: 30, haste: 10, hp: 0 },
+  warrior: { dmg: 48, area: 30, haste: 10, hp: 5 },
   paladin: { dmg: 62, area: 42, haste: 18, hp: 0 },
-  hunter: { dmg: 8, area: 0, haste: 0, hp: 12 },
-  rogue: { dmg: 32, area: 8, haste: 5, hp: 30 },
+  hunter: { dmg: 50, area: 0, haste: 0, hp: 65 },
+  rogue: { dmg: 34, area: 8, haste: 5, hp: 60 },
   priest: { dmg: 66, area: 40, haste: 12, hp: 0 },
-  shaman: { dmg: 70, area: 30, haste: 25, hp: 0 },
-  mage: { dmg: 30, area: 8, haste: 5, hp: 30 },
-  warlock: { dmg: -4, area: 0, haste: 0, hp: 10 },
+  shaman: { dmg: 80, area: 30, haste: 30, hp: 20 },
+  mage: { dmg: 46, area: 8, haste: 5, hp: 60 },
+  warlock: { dmg: 48, area: 0, haste: 0, hp: 65 },
   druid: { dmg: 60, area: 38, haste: 18, hp: 0 }
 };
 /** The n-th number of a list that goes on: past its end the last one grows by a quarter each time. */
@@ -703,7 +709,7 @@ export function crowdAt(mods: BlitzMods, tick: number): number {
 
 function startBlitz(run: RunState, mods: BlitzMods): void {
   const rng = stream(run.seed, WAVE, 6);
-  run.blitz = { charge: 0, pulls: 0, pullAt: 0, bigPull: 0, lastPull: 0, combo: 0, comboUntil: 0, best: 0, safe: 20, cardAt: 0, cards: 0, side: below(rng, 64), rng: rng.s, landed: 0 };
+  run.blitz = { charge: 0, pulls: 0, pullAt: 0, bigPull: 0, lastPull: 0, combo: 0, comboUntil: 0, best: 0, safe: 20, cardAt: 0, cards: 0, side: below(rng, 64), rng: rng.s, landed: 0, ring: 0, ringAt: 0, ringX: 0, ringY: 0 };
   run.xpNext = blitzXpFor(run);
   run.maxHp = run.hp = idiv(run.maxHp * (100 + BLITZ_HERO[run.hero].hp), 100);
   if (run.weapons[0]) run.weapons[0].level = 2;
@@ -730,8 +736,8 @@ function crowdMonster(run: RunState, c: NonNullable<BlitzMods["crowd"]>, r: Rng,
 function crowdSpot(run: RunState, r: Rng): [number, number] {
   let x = run.x, y = run.y;
   for (let i = 0; i < 5; i++) {
-    const a = (run.blitz!.side + below(r, 24) - 12 + 13 * i) & 63, far = 18 * SUB * below(r, 4);
-    x = run.x + ((COS(a) * (232 * SUB + far)) >> 10); y = run.y + ((SINE(a) * (400 * SUB + far)) >> 10);
+    const a = (run.blitz!.side + below(r, 14) - 7 + 13 * i) & 63, far = 16 * SUB * below(r, 6);
+    x = run.x + ((COS(a) * (205 * SUB + far)) >> 10); y = run.y + ((SINE(a) * (375 * SUB + far)) >> 10);
     if (x > 0 && y > 0 && x < ARENA && y < ARENA && !isBlocked(run, x, y)) break;
   }
   return [x, y];
@@ -753,9 +759,35 @@ function tickCrowd(run: RunState): void {
   const want = crowdAt(mods, run.tick) - live;
   if (want > 0) {
     b.side = (b.side + 9 + below(r, 14)) & 63;
-    for (let i = imin(16, want); i > 0; i--) { const [x, y] = crowdSpot(run, r); crowdMonster(run, c, r, x, y); }
+    for (let i = imin(24, want); i > 0; i--) { const [x, y] = crowdSpot(run, r); crowdMonster(run, c, r, x, y); }
   }
   b.rng = r.s;
+}
+
+/** The scare: the ground cracks all around the hero, then a ring of tougher monsters climbs out and closes in, with the PULL
+ * charged to answer it. Never while cards are up, during a PULL, or once the boss is here. */
+function tickRing(run: RunState): void {
+  const b = run.blitz!, mods = run.mods!.blitz!, q = mods.ring, c = mods.crowd;
+  if (!q || !c || run.bossSpawned) return;
+  if (!b.ringAt) {
+    const at = q.at[b.ring];
+    if (at === undefined || run.tick < at || run.offers.length || b.pullAt) return;
+    b.ringAt = run.tick + RING_WARN; b.ringX = run.x; b.ringY = run.y;
+    b.cardAt = imax(b.cardAt, b.ringAt + 45);
+    return;
+  }
+  if (run.tick < b.ringAt) return;
+  b.ringAt = 0; b.ring++;
+  const n = imax(8, idiv(q.n * c.pct * mods.thin, 10000)), r = { s: b.rng }, tough = idiv((c.share[0] + idiv(c.share[1] * run.tick, STEPS_PER_SECOND)) * q.share, 100);
+  for (let i = 0; i < n; i++) {
+    const a = (idiv(64 * i, n) + below(r, 2)) & 63, d = (RING_R - 18 + below(r, 36)) * SUB;
+    const x = b.ringX + ((COS(a) * d) >> 10), y = b.ringY + ((SINE(a) * d) >> 10);
+    const pool = c.pool[run.tick >= c.tiers[0] && below(r, 3) === 0 && c.pool[1].length ? 1 : 0];
+    if (x > 0 && y > 0 && x < ARENA && y < ARENA && !isBlocked(run, x, y)) spawnMonster(run, pool[below(r, pool.length)]!, x, y, tough);
+  }
+  b.rng = r.s;
+  b.charge = imax(b.charge, pullNeed(run));
+  run.effects.push({ k: "pulse", x: b.ringX, y: b.ringY, r: (RING_R + 30) * SUB, d: 1, ttl: 12 });
 }
 
 /** Use the PULL: every monster in reach is dragged to the hero, then the heap blows up. False when it isn't charged. */
@@ -798,7 +830,7 @@ function tickPull(run: RunState): void {
   bursting = false;
   b.charge = 0; b.lastPull = n;
   if (n > b.bigPull) b.bigPull = n;
-  heal(run, idiv(run.maxHp * 6, 100));
+  heal(run, idiv(run.maxHp * PULL_HEAL, 100));
   b.cardAt = run.tick + 18;
   run.effects.push({ k: "boom", x: run.x, y: run.y, r: reach, d: n, ttl: 16 });
 }
@@ -859,6 +891,8 @@ function blitzOffers(run: RunState, reroll: number): Offer[] {
 /** Deal the next card once enough experience is in (one hand at a time, none during a PULL). */
 function checkCards(run: RunState): void {
   const b = run.blitz!;
+  // nothing covers the boss as it lands
+  if (!run.bossSpawned && run.mods!.bossAt < run.mods!.endAt && run.tick > run.mods!.bossAt - 50) return;
   if (run.offers.length || b.pullAt || run.tick < b.cardAt || run.xp < run.xpNext) return;
   run.xp -= run.xpNext;
   run.level++;
@@ -1914,7 +1948,7 @@ function spawnBoss(run: RunState): void {
     run.effects.push({ k: "pulse", x: run.x, y: run.y, r: 400 * SUB, d: 1, ttl: 18 });
   }
   // a one-minute fight: it lands on the crowd, a short way from the hero, on the side with more room, and the crowd stays
-  if (run.blitz) { m.x = clamp(run.x + (run.x > ARENA >> 1 ? -40 : 40) * SUB, m.r, ARENA - m.r); m.y = clamp(run.y + (run.y > ARENA >> 1 ? -210 : 210) * SUB, m.r, ARENA - m.r); m.actAt = run.tick + 45; run.blitz.landed = run.tick; if (run.objs && goalDone(run)) m.hp = idiv(m.maxHp * 3, 4); }
+  if (run.blitz) { m.x = clamp(run.x + (run.x > ARENA >> 1 ? -40 : 40) * SUB, m.r, ARENA - m.r); m.y = clamp(run.y + (run.y > ARENA >> 1 ? -210 : 210) * SUB, m.r, ARENA - m.r); m.actAt = run.tick + 45; run.blitz.landed = run.tick; run.blitz.cardAt = run.tick + 75; run.blitz.safe = imax(run.blitz.safe, run.tick + 40); if (run.objs && goalDone(run)) m.hp = idiv(m.maxHp * 3, 4); }
   run.monsters.push(m);
   run.bossSpawned = true;
   run.effects.push({ k: "warn", x: m.x, y: m.y, r: m.r, d: 0, ttl: 45 });
@@ -2137,7 +2171,7 @@ export function step(run: RunState, stick: number): RunState {
   if (run.shrines) tickShrines(run);
   spawnWaves(run);
   if (run.rush) rushTick(run);
-  if (run.blitz) { tickCrowd(run); tickPull(run); }
+  if (run.blitz) { tickCrowd(run); tickRing(run); tickPull(run); }
   if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);
   buildGrid(run.monsters);

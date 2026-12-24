@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
-import { HEROES, STEPS_PER_SECOND, SUB, choose, crowdAt, pull, pullNeed, pullReady, reroll, step, type RunState } from "../play/engine";
+import { HEROES, RING_R, RING_WARN, STEPS_PER_SECOND, SUB, choose, crowdAt, pull, pullNeed, pullReady, reroll, step, type RunState } from "../play/engine";
 import { ZONES, ensureCampaignContent } from "./content";
 import { fuseOf, paidKills } from "./blitz";
 import { judge, newHero, stageRun } from "./progress";
@@ -25,7 +25,7 @@ describe("one-minute fights", () => {
     for (const h of HEROES) {
       const r = run(h.id);
       const seen = r.monsters.filter((m) => Math.abs(m.x - r.x) < 200 * SUB && Math.abs(m.y - r.y) < 420 * SUB).length;
-      expect(seen, h.id).toBeGreaterThanOrEqual(18);
+      expect(seen, h.id).toBeGreaterThanOrEqual(45);
       expect(r.weapons[0]!.level).toBeGreaterThanOrEqual(2);
     }
   });
@@ -77,6 +77,7 @@ describe("one-minute fights", () => {
     const seen: boolean[] = [];
     for (let i = 0; i < 1800 && seen.length < 4 && r.phase !== "done"; i++) {
       if (r.offers.length) { seen.push(r.offers.some((o) => o.kind === "weapon" && o.awake === true)); choose(r, Math.max(0, r.offers.findIndex((o) => o.kind === "weapon" && o.awake))); continue; }
+      pull(r);
       step(r, 1 + ((r.tick >> 5) & 15));
     }
     expect(seen).toEqual([false, false, false, true]);
@@ -85,8 +86,9 @@ describe("one-minute fights", () => {
 
   it("charges the PULL with kills, drags the crowd in and blows it up", () => {
     const r = run("rogue");
-    expect(pullReady(r)).toBe(false);
     expect(pull(r)).toBe(false);
+    // the first one is ready with the very first kill
+    expect(pullNeed(r)).toBe(1);
     r.blitz!.charge = pullNeed(r);
     expect(pullReady(r)).toBe(true);
     const before = r.kills, near = r.monsters.filter((m) => (m.x - r.x) ** 2 + (m.y - r.y) ** 2 < (250 * SUB) ** 2).length;
@@ -99,13 +101,29 @@ describe("one-minute fights", () => {
     expect(r.blitz!.charge).toBeLessThan(pullNeed(r));
   });
 
+  it("opens the ground all around the hero mid-fight, warns first, and hands over a charged PULL", () => {
+    const r = run("warrior", "brightvale-4", 9);
+    r.hp = r.maxHp = 100_000;
+    const at = r.mods!.blitz!.ring!.at[0]!;
+    while (!r.blitz!.ringAt) go(r, 1);
+    expect(r.tick).toBeGreaterThan(at);
+    expect(r.bossSpawned).toBe(false);
+    r.blitz!.charge = 0;
+    const warned = r.tick;
+    while (!r.blitz!.ring) go(r, 1);
+    expect(r.tick - warned).toBeGreaterThanOrEqual(RING_WARN - 2);
+    const far = r.monsters.map((m) => Math.hypot(m.x - r.blitz!.ringX, m.y - r.blitz!.ringY) / SUB).filter((d) => d > RING_R - 40 && d < RING_R + 40);
+    expect(far.length).toBeGreaterThanOrEqual(25);
+    expect(r.blitz!.charge).toBeGreaterThanOrEqual(pullNeed(r));
+  });
+
   it("never lets one PULL take a boss", () => {
     const r = run("warrior");
     r.hp = r.maxHp = 100_000;
     while (!r.bossSpawned) go(r, 1);
     const boss = r.monsters.find((m) => m.boss)!;
     const hp = boss.hp = boss.maxHp;
-    r.offers = []; r.blitz!.pullAt = 0; r.blitz!.charge = pullNeed(r);
+    r.offers = []; r.blitz!.pullAt = 0; r.blitz!.pulls = 3; r.blitz!.charge = pullNeed(r);
     pull(r);
     boss.x = r.x + 50 * SUB; boss.y = r.y;
     for (let i = 0; i < 15; i++) step(r, 0);
@@ -115,6 +133,7 @@ describe("one-minute fights", () => {
 
   it("asks a lighter crowd for less, so the setting costs nothing", () => {
     const full = run("mage", "brightvale-5", 3), light = run("mage", "brightvale-5", 3, 55);
+    full.blitz!.pulls = light.blitz!.pulls = 1;
     expect(light.monsters.length).toBeLessThan(full.monsters.length * 0.65);
     expect(pullNeed(light)).toBe(Math.floor((pullNeed(full) * 55) / 100));
     expect(light.xpNext).toBeLessThan(full.xpNext);
@@ -140,11 +159,11 @@ describe("one-minute fights", () => {
     expect(judge(r, s).stars).toBe(1);
   });
 
-  it("pays a crowd fairly: a fifth of the kills count toward renown and embers", () => {
+  it("pays a crowd fairly: a ninth of the kills counts toward renown and embers", () => {
     expect(paidKills({ kills: 1000 })).toBe(1000);
-    expect(paidKills({ kills: 1000, blitz: {} })).toBe(200);
+    expect(paidKills({ kills: 1800, blitz: {} })).toBe(200);
     const stage = { id: "brightvale-4", level: 5, kind: "hunt" };
-    const a = grantRun(newAccount(), { kills: 1000, elites: 0, blitz: {} }, stage, true, 0, "2026-12-10"), b = grantRun(newAccount(), { kills: 200, elites: 0 }, stage, true, 0, "2026-12-10");
+    const a = grantRun(newAccount(), { kills: 1800, elites: 0, blitz: {} }, stage, true, 0, "2026-12-10"), b = grantRun(newAccount(), { kills: 200, elites: 0 }, stage, true, 0, "2026-12-10");
     expect(a.renown).toBe(b.renown);
     expect(a.embers).toBe(b.embers);
   });

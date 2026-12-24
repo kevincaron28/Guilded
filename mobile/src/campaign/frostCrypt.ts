@@ -27,7 +27,7 @@ const frostZone = (): ZoneDef => ZONES.find((z) => z.id === "frosthollow")!;
  * percent of the dungeon's. Tuned with scripts/trash-pull-frost-crypt-sim.ts (24 Dec 2026): target 60% wins or more for a
  * level-30 hero, the one most players will bring.
  */
-export const CRYPT_EASE = { foeHp: 48, foeDmg: 55, bossHp: 58, bossDmg: 62, foeSpeed: 90 };
+export const CRYPT_EASE = { foeHp: 44, foeDmg: 44, bossHp: 55, bossDmg: 58, foeSpeed: 90 };
 
 /** The Frost Crypt as a stage at a hero's level: Frosthollow's dungeon (its timing and its map), in the crypt, with the Warden. */
 export function frostCryptStage(level: number): StageDef {

@@ -42,7 +42,7 @@ describe("daily bounties", () => {
   it("pays the bounty embers on top of the run's", () => {
     const a = newAccount(), day = "2026-12-10";
     const list = bountiesFor(day, 1);
-    const gain = grantRun(a, { kills: 2000, elites: 50, mods: { twist: "fog" }, shrines: Array.from({ length: 5 }, () => ({ got: true })), feats: [{ level: 3 }, { level: 3 }] }, { id: "brightvale-9", level: 10, kind: "dungeon" }, true, 0, day);
+    const gain = grantRun(a, { kills: 5000, elites: 50, mods: { twist: "fog" }, shrines: Array.from({ length: 5 }, () => ({ got: true })), feats: [{ level: 3 }, { level: 3 }] }, { id: "brightvale-9", level: 10, kind: "dungeon" }, true, 0, day);
     const want = list.filter((b) => b.kind !== "heat" && (b.kind !== "wins" && b.kind !== "twist" || b.need === 1)).reduce((n, b) => n + b.embers, 0);
     expect(gain.bounties.reduce((n, b) => n + b.embers, 0)).toBe(want);
     expect(a.embers).toBe(gain.embers + want + gain.bountyBonus);

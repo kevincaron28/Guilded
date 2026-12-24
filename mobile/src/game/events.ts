@@ -69,8 +69,8 @@ export const EVENTS: FestivalDef[] = [
       { metric: "stamps", need: 8, prize: { k: "title", id: "headliner" } },
       { metric: "stamps", need: 12, prize: { k: "frame", id: "grand_opening" } },
       { metric: "stamps", need: 16, prize: { k: "title", id: "great_puller" } },
-      { metric: "kills", need: 15000, prize: { k: "title", id: "sweeper" } },
-      { metric: "kills", need: 100000, prize: { k: "look", id: "golden" } }
+      { metric: "kills", need: 22000, prize: { k: "title", id: "sweeper" } },
+      { metric: "kills", need: 150000, prize: { k: "look", id: "golden" } }
     ]
   },
   {
@@ -83,7 +83,7 @@ export const EVENTS: FestivalDef[] = [
       { metric: "endless", need: 40, prize: { k: "frame", id: "horde_iron" } },
       { metric: "endless", need: 90, prize: { k: "look", id: "embercoat" } },
       { metric: "weekly", need: 2, prize: { k: "title", id: "crypt_regular" } },
-      { metric: "kills", need: 50000, prize: { k: "title", id: "horde_breaker" } }
+      { metric: "kills", need: 75000, prize: { k: "title", id: "horde_breaker" } }
     ]
   },
   {
@@ -97,7 +97,7 @@ export const EVENTS: FestivalDef[] = [
     goals: [
       { metric: "stamps", need: 1, prize: { k: "title", id: "kindled" } },
       { metric: "stamps", need: 4, prize: { k: "frame", id: "cinderstorm" } },
-      { metric: "kills", need: 25000, prize: { k: "title", id: "night_burner" } }
+      { metric: "kills", need: 38000, prize: { k: "title", id: "night_burner" } }
     ]
   }
 ];

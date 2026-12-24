@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
-import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
+import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
@@ -317,6 +317,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   canvas.drawRect(Skia.XYWHRect(-300, -600, ARENA_UNITS + 600, ARENA_UNITS + 1100), k.shader);
   k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 0.55));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
+  // a one-minute fight is packed: the ground steps back so the monsters stand out
+  if (run.blitz) { k.fill.setShader(null); k.fill.setColor(c4(0.02, 0.01, 0.06, 0.36)); canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.fill); }
   // the top wall's face and soft shadows along every wall
   k.fill.setShader(once(k, "wall1", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(-200, -70, ARENA_UNITS + 400, 100), k.fill);
@@ -384,6 +386,19 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   if (lantern) {
     const r = (weaponStats("lantern", lantern.level, lantern.awake).area * AREA_PCT(run)) / 100;
     radial(canvas, k.glow, heroX, heroY, r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1]);
+    k.glow.setShader(null);
+  }
+  // the scare: the ground cracks in a ring around the hero, brighter until the monsters climb out of it
+  if (run.blitz?.ringAt) {
+    const p = Math.min(1, 1 - (run.blitz.ringAt - run.tick) / RING_WARN), x = run.blitz.ringX / SUB, y = run.blitz.ringY / SUB;
+    k.stroke.setColor(c4(0.05, 0, 0.02, 0.55 * p)); k.stroke.setStrokeWidth(46);
+    canvas.drawCircle(x, y, RING_R, k.stroke);
+    k.stroke.setColor(c4(1, 0.16, 0.08, 0.2 + 0.5 * p * (0.6 + 0.4 * Math.sin(t * 22)))); k.stroke.setStrokeWidth(5);
+    canvas.drawCircle(x, y, RING_R + 22, k.stroke); canvas.drawCircle(x, y, RING_R - 22, k.stroke);
+    for (let i = 0; i < 28; i++) {
+      const a = i * 0.2244 + 0.09 * Math.sin(i * 7), d = RING_R + 14 * Math.sin(i * 5.3), s = (9 + 7 * Math.abs(Math.sin(i * 3.1))) * p;
+      radial(canvas, k.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, s * 2, [c4(1, 0.35, 0.1, 0.8 * p), c4(1, 0.1, 0.05, 0)], null);
+    }
     k.glow.setShader(null);
   }
   for (const e of run.effects) {

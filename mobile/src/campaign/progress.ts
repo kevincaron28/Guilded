@@ -3,7 +3,7 @@
 // into experience, gold and loot. Plain data, saved as JSON (save.ts).
 import { FEATS, HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
 import { WAVE_PACE, ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
-import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
+import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemScore, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, pactRank, withAccount, type Account } from "./account";
 import { blitzMods, blitzWaves, paidKills, tuneBlitz } from "./blitz";
@@ -426,7 +426,11 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
       }
       const pick = pickLoot(save, h, stage, zoneIndex, quality, rng);
       const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0) + (pick.unique ? 2 : 0);
-      const item = makeItem(pick.slot, quality, ilvl, zoneIndex, rng);
+      // a hero's very first win always brings something green, and better than what is worn
+      const firstWin = h.wins === 0 && i === 0 && !heroic;
+      let item = makeItem(pick.slot, firstWin ? (Math.max(2, quality) as Quality) : quality, ilvl, zoneIndex, rng);
+      const worn = h.gear[pick.slot];
+      for (let up = 1; firstWin && worn && itemScore(item) <= itemScore(worn) && up <= 12; up++) item = makeItem(pick.slot, item.quality, Math.max(1, ilvl) + up, zoneIndex, rng);
       if (pick.set !== undefined) item.set = pick.set;
       if (pick.unique) item.unique = pick.unique;
       if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);

@@ -167,6 +167,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [shout, setShout] = useState<{ text: string; small?: string } | null>(null);
   const [pulled, setPulled] = useState<{ n: number; key: number } | null>(null);
   // the cards that came up while the fight goes on: `ms` until the middle one is taken (0: they wait)
+  // the last beat before the result: the boss falls in full view, or the hero goes down (ms)
+  const fellAt = useRef(0), fallMs = useRef(0), ringSeen = useRef({ at: 0, n: 0 });
   const [left, setLeft] = useState(false); // left from the pause menu: the menu goes before the result comes
   const [live, setLive] = useState<{ key: number; offers: Offer[]; ms: number; hint: string | null } | null>(null);
   const liveRef = useRef(false), cardsLeft = useRef(0), cardPace = useRef(1), begun = useRef(false);
@@ -369,6 +371,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (m.elite && !seenElites.current.has(m.id)) { seenElites.current.add(m.id); warn(w(lang, "eliteComes", { name: MONSTERS[m.k]!.name[lang] })); sound.play("horn"); }
           if (m.boss && m.hp * 2 < m.maxHp) say("half");
         }
+        // the scare: the ground opens all around, then a ring of monsters climbs out and the PULL is ready for it
+        if (run.blitz) {
+          const seen = ringSeen.current;
+          if (run.blitz.ringAt && run.blitz.ringAt !== seen.at) { seen.at = run.blitz.ringAt; setAwoke(null); setChestGain(null); setBanner(null); setShout({ text: w(lang, "surrounded") }); sound.play("horn"); fx.trauma = Math.min(1, fx.trauma + 0.35); }
+          if (run.blitz.ring > seen.n) { seen.n = run.blitz.ring; fx.sprung(run); slowMo.current = 0.3; setShout({ text: w(lang, "surrounded"), small: w(lang, "surroundedPull") }); setTimeout(() => setShout(null), 1100); }
+        }
         if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); if (!run.rush) warn(w(lang, blitz ? "overtime" : "enrage")); }
         if (run.mods?.blitz && run.tick >= run.mods.blitz.frenzy && !said.current.has("frenzy")) { said.current.add("frenzy"); warn(w(lang, "spellFrenzy")); sound.play("horn"); }
         // the crypt rush: the frenzy (double points) at 0:50, or as soon as the Crypt Lord falls; the last ten seconds after an early frenzy
@@ -409,6 +417,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           else if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
         }
         for (const e of out.events) {
+          if (e.k === "boss" && blitz) { slowMo.current = 0.12; setAwoke(null); setChestGain(null); }
           if (e.k === "boss") { warn(run.rush ? `${w(lang, "bossArrives", { name: bossName })}\n${w(lang, "roar")}` : w(lang, "bossArrives", { name: bossName })); say("arrive"); }
           if (e.k === "kill" && e.boss) say("fall");
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
@@ -441,8 +450,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
             dealSounds(session.run.offers.length);
             setPhase("levelup");
           }, LEVEL_BEAT_MS);
-        } else if (phase === "done") finish(false);
+        } else if (phase === "done") {
+          // the boss falls in full view before the result comes; a hero who goes down gets a beat too
+          if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } }
+          else finish(false);
+        }
       }
+      if (fellAt.current && now - fellAt.current > fallMs.current) { fellAt.current = 0; finish(false); }
       const zoom = size.width / viewUnits(size, !!run.blitz);
       if (uiRef.current !== "result") fx.ambient(dt, run, size.width / 2 / zoom, size.height / 2 / zoom);
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");
@@ -730,7 +744,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
           <Text style={styles.rushScore}>{hud.rush.score.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
         </> : hud.blitz && hud.blitz.left !== null ? <>
           <Text style={[styles.clock, styles.clockBig, (hud.blitz.over || hud.blitz.left <= 10) && styles.clockEnrage]}>{hud.blitz.left}</Text>
-          <Text style={[styles.kills, hud.blitz.bossIn !== null && { color: "#ff8a6a" }]}>{hud.blitz.bossIn !== null ? w(lang, "bossIn", { n: hud.blitz.bossIn }) : `☠ ${hud.kills}`}</Text>
+          <Text style={[styles.kills, hud.blitz.bossIn !== null && { color: "#ff8a6a" }]}>{hud.blitz.bossIn !== null ? w(lang, "bossIn", { n: hud.blitz.bossIn }) : ""}</Text>
         </> : <>
           <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
           <Text style={styles.kills}>☠ {hud.kills}</Text>
@@ -802,7 +816,7 @@ function UnitFrame({ lang, hero, name, level, hp, maxHp }: { lang: Lang; hero: H
     <View style={[styles.unitRing, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.unitImg} /></View>
     <View style={styles.unitLevel}><Text style={styles.unitLevelText}>{level}</Text></View>
     <View style={styles.unitBody}>
-      <Text style={[styles.unitName, { color: def.color }]} numberOfLines={1}>{name ?? def.name[lang]}</Text>
+      {name ? <Text style={[styles.unitName, { color: def.color }]} numberOfLines={1}>{name}</Text> : null}
       <View style={styles.unitBar}>
         <View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: pct < 0.3 ? "#e0402a" : "#3fbf3f" }]} />
         <Text style={styles.unitBarText}>{hp} / {maxHp}</Text>

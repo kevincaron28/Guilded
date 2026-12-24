@@ -24,15 +24,15 @@ import { clock } from "../play/words";
 import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
-import { Embers, Money, ItemLine } from "./bits";
+import { Embers, Money } from "./bits";
 import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
 import { KIND_ICON } from "./uiArt";
 import {
-  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  HEROIC_LEVEL, MAX_HERO_LEVEL, equip, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
-import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
+import { effectiveIlvl, gearTier, itemScore } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
 import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
@@ -52,6 +52,7 @@ import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, key
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
+import { FallCard, LootReveal, fallOf, type Fall } from "./ResultParts";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
@@ -60,7 +61,9 @@ export interface Finished { stageId: string; heroic: boolean; result: StageResul
   /** 1.3: season points and codex finds (game/seasonRun.ts). */
   season?: SeasonGain;
   /** Solo: the minute in numbers, for the result's big figures. */
-  fight?: { kills: number; pull: number; combo: number } }
+  fight?: { kills: number; pull: number; combo: number };
+  /** Solo: what ended a lost fight. */
+  fall?: Fall }
 
 export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; onExit: () => void; /** "go": the hero chosen on the home. */ startHero?: HeroId;
   /** "go" = the home's PULL! button: straight into the hero's next fight, and back home after it; "first" = a new player's warrior on
@@ -178,7 +181,7 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(keyOut ? { key: keyOut } : {}) });
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(result.won || gaveUp ? {} : { fall: fallOf(run) }), ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
@@ -210,7 +213,7 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
-      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }}
+      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }} onWear={(uid) => { equip(save, hero, uid); changed(); }}
         extra={finished.key ? <KeyResult lang={lang} outcome={finished.key} /> : undefined}
         retryLabel={finished.key ? c(lang, "keyStart", { n: finished.key.after }) : undefined}
         backLabel={start === "go" ? c(lang, "toHome") : undefined}
@@ -513,7 +516,7 @@ function KeyResult({ lang, outcome: o }: { lang: Lang; outcome: KeyOutcome }) {
     <Animated.Text entering={ZoomIn.delay(1450).springify().damping(9)} style={[styles.keyBig, { color: up ? "#ffd36a" : down ? "#e0624f" : "#e0d4ee" }]}>
       {up ? c(lang, "keyUp", { a: o.played, b: o.after }) : down ? c(lang, "keyDown", { a: o.played, b: o.after }) : c(lang, "keyKept", { n: o.after })}
     </Animated.Text>
-    {o.fast ? <Text style={styles.firstClear}>{c(lang, "keyFast")}</Text> : null}
+    {o.fast ? <Text style={styles.renownGain}>{c(lang, "keyFast")}</Text> : null}
     {o.newBest ? <Text style={styles.renownGain}>{c(lang, "keyNewBest", { n: o.played, embers: o.embers })}</Text> : null}
     {o.newWeekBest ? <Text style={styles.small}>{c(lang, "keyNewWeek")}</Text> : null}
   </Animated.View>;
@@ -548,12 +551,14 @@ function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   </>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, renown, retryLabel, backLabel }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, onWear, extra, renown, retryLabel, backLabel }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
   /** Solo campaign only: the optional "Double the gold" bonus (ads/RewardOffers.tsx) adds this much gold. Never in co-op. */
   onBonusGold?: (copper: number) => void;
+  /** Solo: wear a piece of the loot straight from the result. */
+  onWear?: (uid: number) => void;
   /** Co-op: shown above the buttons (the party members to add as friends); a keyed run: the key's change. */
   extra?: ReactNode;
   /** Solo campaign only: the account's renown after the run, for the "next goal" line after a first win in the first zone. */
@@ -581,16 +586,20 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   const cue = useCues(["shard0", "shard1", "shard2", "coins", "levelup", "latch", "chest"]);
   useEffect(() => {
     if (result.won) for (let n = 1; n <= result.stars; n++) cue(`shard${n - 1}`, 250 + n * 260);
-    cue("coins", 950);
+    cue("coins", 620);
     if (r.levels > 0) cue("levelup", 1300);
     if ((finished.account?.levelAfter ?? 0) > (finished.account?.levelBefore ?? 0)) cue("chest", 1500);
-    if (result.won) r.items.forEach((_, i) => cue("latch", 1700 + i * 350));
+    if (result.won) r.items.forEach((_, i) => cue(i ? "latch" : "chest", 420 + i * 260));
   }, [cue, result, r, finished]);
   const goNext = result.won ? nextId : null;
+  const a = finished.account;
+  // the account's box only when it has news: the renown and embers themselves are in the line of spoils
+  const more = !!a && (a.levelAfter > a.levelBefore || !!finished.season?.points || !!finished.season?.codex.found.length || a.bestHeat || a.bounties.length > 0 || a.bountyBonus > 0 || a.unlocked.length > 0);
+  const betterInBag = save.bag.some((it) => itemScore(it) > (h.gear[it.slot] ? itemScore(h.gear[it.slot]!) : 0));
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.resultPage}>
       <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
-      <Text style={styles.resultStage}>{found.stage.name[lang]}</Text>
+      <Text style={styles.resultStage}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
       {result.won ? <View style={styles.starRow}>
         {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={[styles.bigStar, n === 2 && styles.bigStarMid, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
       </View> : null}
@@ -599,21 +608,22 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
         {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
       </Animated.View> : null}
-      {r.firstClear ? <Animated.Text entering={FadeInUp.delay(418)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
-      <Animated.View entering={FadeInUp.delay(342)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><CountUp style={styles.rewardXp} to={r.xp} delay={340} prefix="+" /></View>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "gold")}</Text><Money copper={r.gold} /></View>
-        {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
-          <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
-          {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
-        </Animated.View> : null}
+      {finished.fall ? <FallCard lang={lang} fall={finished.fall} gear={betterInBag} /> : null}
+      {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
+      {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
+        <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
+        {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
+      </Animated.View> : null}
+      <Animated.View entering={FadeInUp.delay(342)} style={styles.spoils}>
+        <View style={styles.spoil}><CountUp style={styles.rewardXp} to={r.xp} delay={340} prefix="+" /><Text style={styles.spoilWord}>{c(lang, "xp")}</Text></View>
+        <View style={styles.spoil}><Money copper={r.gold} /><Text style={styles.spoilWord}>{c(lang, "gold")}</Text></View>
+        {finished.account ? <View style={styles.spoil}><Embers n={finished.account.embers} prefix="+" style={styles.renownGain} /><Text style={styles.spoilWord}>{hw(lang, "embersWord")}</Text></View> : null}
+        {finished.account ? <View style={styles.spoil}><Text style={styles.renownGain}>+{finished.account.renown}</Text><Text style={styles.spoilWord}>{hw(lang, "renownWord")}{a?.heat ? ` · ${hw(lang, "heatTag", { n: a.heat })}` : ""}</Text></View> : null}
       </Animated.View>
       {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
-      {finished.account ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
-          <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
-        <SeasonLine lang={lang} gain={finished.season} />
+      {finished.account && more ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
         {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(570).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
+        <SeasonLine lang={lang} gain={finished.season} />
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
         {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(608 + i * 250).springify().damping(12)} style={styles.rewardRow}>
           <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Embers n={b.embers} prefix="+" style={styles.renownGain} />
@@ -621,15 +631,6 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(646 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
         {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(646 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
-      </Animated.View> : null}
-      {result.won ? <Animated.View entering={FadeInUp.delay(570)} style={styles.rewardBox}>
-        <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
-        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={FadeInDown.delay(646 + i * 350).duration(260)}
-          style={it.quality >= 3 || it.set !== undefined || it.unique ? [styles.lootGlow, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality], backgroundColor: `${QUALITY_COLOR[it.quality]}1f` }] : undefined}>
-          {it.unique || it.set !== undefined || it.quality === 4 ? <Text style={[styles.lootTag, { color: QUALITY_COLOR[it.quality] }]}>{c(lang, it.unique ? "bossItem" : it.set !== undefined ? "setPiece" : "epicDrop").toUpperCase()}</Text> : null}
-          <ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
-          : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
-        {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
       {goal && goalStage ? <Animated.View entering={FadeInUp.delay(684)} style={[styles.rewardBox, styles.goalBox]}>
         <Text style={styles.goalKicker}>{c(lang, "nextGoal").toUpperCase()}</Text>
@@ -677,8 +678,6 @@ export const styles = StyleSheet.create({
   goalBox: { borderColor: colors.gold, borderWidth: 1.5 },
   goalKicker: { color: colors.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
   goalName: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginTop: 2 },
-  lootGlow: { borderWidth: 1, borderRadius: 8, padding: 6, marginVertical: 3, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
-  lootTag: { fontSize: 10, fontWeight: "900", letterSpacing: 1.5, marginBottom: 2 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },
@@ -762,8 +761,10 @@ export const styles = StyleSheet.create({
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
   starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },
   bigStar: { color: "#ffd36a", fontSize: 54, textShadowColor: "#ffb400", textShadowRadius: 18 },
-  firstClear: { color: "#9fe0a0", textAlign: "center", fontWeight: "900", letterSpacing: 2, marginTop: 4 },
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
+  spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 12, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
+  spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },
+  spoilWord: { color: colors.muted, fontSize: 11, fontWeight: "700" },
   rewardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },

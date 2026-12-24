@@ -64,7 +64,7 @@ describe("The Great Pull", () => {
 
   it("lets a player who installs late still earn every prize", () => {
     const a = newAccount(), late = plus(start, 16);
-    for (const id of pull.parade!) countFestivals(a, { kills: 6500, headliner: id }, late);
+    for (const id of pull.parade!) countFestivals(a, { kills: 10000, headliner: id }, late);
     expect(claimableGoals(a, pull, late)).toEqual(pull.goals.map((_, i) => i));
     for (let i = 0; i < pull.goals.length; i++) expect(claimGoal(a, pull, i, late)).toEqual(pull.goals[i]!.prize);
     expect(claimGoal(a, pull, 0, late)).toBeNull();

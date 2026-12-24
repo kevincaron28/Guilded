@@ -16,7 +16,7 @@ const HEAT_LEVEL = 6;
 
 /** Per kind: the sizes it comes in and what each pays. */
 const KINDS: { kind: BountyKind; sizes: [number, number][]; minRenown?: number }[] = [
-  { kind: "kills", sizes: [[1000, 20], [1800, 30], [3000, 40]] },
+  { kind: "kills", sizes: [[1500, 20], [3000, 30], [5000, 40]] },
   { kind: "elites", sizes: [[4, 20], [8, 30]] },
   { kind: "wins", sizes: [[2, 20], [4, 35]] },
   { kind: "twist", sizes: [[1, 20], [2, 30]] },

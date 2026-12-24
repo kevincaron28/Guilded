@@ -18,38 +18,43 @@ const BOSS_TIME: Record<StageKind, [number, number]> = { hunt: [18, 12], hold: [
 
 /** Monsters around the hero at each second, up to the boss; then while it stands. */
 const CURVE: Record<StageKind, [number, number][]> = {
-  hunt: [[0, 26], [4, 30], [12, 42], [22, 56], [32, 70], [42, 78]],
-  elite: [[0, 26], [4, 30], [12, 44], [22, 58], [32, 72], [42, 78]],
-  hold: [[0, 28], [4, 34], [12, 48], [24, 64], [40, 82], [60, 104]],
-  zone: [[0, 26], [4, 30], [14, 44], [28, 60], [44, 74], [60, 82]],
-  dungeon: [[0, 24], [5, 28], [20, 40], [40, 54], [65, 66], [95, 76]],
+  hunt: [[0, 60], [3, 88], [12, 84], [22, 104], [32, 122], [42, 132]],
+  elite: [[0, 60], [3, 88], [12, 84], [22, 104], [32, 122], [42, 132]],
+  hold: [[0, 60], [3, 88], [12, 94], [24, 108], [40, 128], [60, 145]],
+  zone: [[0, 60], [3, 88], [14, 92], [28, 104], [44, 122], [60, 132]],
+  dungeon: [[0, 58], [4, 78], [20, 82], [40, 94], [65, 106], [95, 118]],
   raid: [[0, 0]]
 };
-const WITH_BOSS: Record<StageKind, [number, number]> = { hunt: [52, 66], hold: [0, 0], elite: [52, 66], zone: [50, 64], dungeon: [42, 56], raid: [0, 0] };
+const WITH_BOSS: Record<StageKind, [number, number]> = { hunt: [84, 104], hold: [0, 0], elite: [84, 104], zone: [80, 100], dungeon: [70, 88], raid: [0, 0] };
 
-/** Kills a run is paid for (experience, gold, renown, embers): a one-minute fight mows five or six times what a stage used to,
+/** Kills a run is paid for (experience, gold, renown, embers): a one-minute fight mows about nine times what a stage used to,
  * so an hour of play earns a little more than it did, not six times as much. The count on screen, the life totals and the goals are the real one. */
-export const paidKills = (run: { kills: number; blitz?: unknown }): number => (run.blitz ? Math.ceil(run.kills / 5) : run.kills);
+export const paidKills = (run: { kills: number; blitz?: unknown }): number => (run.blitz ? Math.ceil(run.kills / 9) : run.kills);
 
 /** When the elites walk in (seconds). */
 const ELITES: Record<StageKind, number[]> = { hunt: [21], hold: [18, 38], elite: [15, 29], zone: [18, 38], dungeon: [22, 48, 74], raid: [] };
 
+/** When the ground opens all around the hero (seconds on the kind's usual length): the scare, never close to an elite or the boss. */
+const RINGS: Record<StageKind, number[]> = { hunt: [30], hold: [27, 47], elite: [22], zone: [28, 48], dungeon: [35, 62, 86], raid: [] };
+/** How many monsters it brings, and their Health next to the crowd's (percent). */
+export const RING: [number, number] = [44, 260];
+
 /** The stage's own scaling (progress.ts stageMods) times these, in percent. */
 export const BLITZ_TUNE: Record<StageKind, { foeHp: number; foeDmg: number; bossHp: number; bossDmg: number }> = {
-  // the boss meets a hero with six big cards and a crowd to hide in, and falls in ten seconds or so
-  hunt: { foeHp: 100, foeDmg: 215, bossHp: 700, bossDmg: 215 },
-  hold: { foeHp: 100, foeDmg: 240, bossHp: 700, bossDmg: 215 },
-  elite: { foeHp: 100, foeDmg: 190, bossHp: 640, bossDmg: 200 },
-  zone: { foeHp: 100, foeDmg: 200, bossHp: 700, bossDmg: 200 },
-  dungeon: { foeHp: 100, foeDmg: 185, bossHp: 600, bossDmg: 185 },
+  // the boss meets a hero with five or six big cards and a crowd to hide in, and falls in ten seconds or so
+  hunt: { foeHp: 100, foeDmg: 258, bossHp: 420, bossDmg: 183 },
+  hold: { foeHp: 100, foeDmg: 255, bossHp: 420, bossDmg: 183 },
+  elite: { foeHp: 100, foeDmg: 230, bossHp: 384, bossDmg: 170 },
+  zone: { foeHp: 100, foeDmg: 222, bossHp: 420, bossDmg: 162 },
+  dungeon: { foeHp: 100, foeDmg: 165, bossHp: 360, bossDmg: 157 },
   raid: { foeHp: 100, foeDmg: 100, bossHp: 100, bossDmg: 100 }
 };
 
 /** A crowd monster's Health in percent of its kind's: at the start, and what each second adds. */
-export const CROWD_HP: [number, number] = [50, 5];
+export const CROWD_HP: [number, number] = [26, 3];
 /** Experience each card asks for, and the kills each PULL does. */
-export const CARDS = [18, 75, 150, 220, 260, 290, 330];
-export const PULLS = [55, 140, 210, 250, 280, 310];
+export const CARDS = [55, 140, 300, 480, 700, 950, 1200];
+export const PULLS = [0, 100, 240, 330, 400, 460];
 
 /** How a twist changes the crowd's numbers (percent). */
 export function twistCrowd(twist: TwistId | undefined): number {
@@ -73,7 +78,8 @@ export function blitzMods(zone: ZoneDef, stage: StageDef, opts: BlitzOpts): Blit
   const fuse = fuseOf(stage);
   return {
     fuse: fuse * S, frenzy: Math.round((hold ? fuse - 14 : stage.bossAt + 8) * S), cards: CARDS, pulls: PULLS, thin: opts.thin ?? 100,
-    crowd: { curve, share: CROWD_HP, pct: Math.round(pct), pool: [zone.pool[1].map(monsterIndex), zone.pool[2].map(monsterIndex), zone.pool[3].map(monsterIndex)], tiers: [10 * S, 26 * S] }
+    crowd: { curve, share: CROWD_HP, pct: Math.round(pct), pool: [zone.pool[1].map(monsterIndex), zone.pool[2].map(monsterIndex), zone.pool[3].map(monsterIndex)], tiers: [10 * S, 26 * S] },
+    ring: { at: RINGS[kind].map((t) => Math.round((t * end * S) / last)), n: RING[0], share: RING[1] }
   };
 }
 

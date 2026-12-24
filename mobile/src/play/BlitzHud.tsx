@@ -12,7 +12,7 @@ import { TITLE } from "./font";
 import { w } from "./words";
 
 /** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
-export const CARD_SPEED = 0.22, CARD_MS = 3000, FIRST_CARD_MS = 8000;
+export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
 
 export interface BlitzView {
   /** Whole seconds left before the fuse is out (then of the overtime); null: the run has no fuse to speak of (Endless), the clock counts up. */
@@ -54,7 +54,7 @@ export const Fuse = memo(function Fuse({ view, top }: { view: BlitzView; top: nu
 
 /** The kill combo: it grows and turns hotter, and only eases when it passes a round number. */
 export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: number; top: number }) {
-  if (n < 10) return null;
+  if (n < 50) return null;
   const tier = n >= 500 ? 3 : n >= 200 ? 2 : n >= 50 ? 1 : 0;
   return <Animated.View key={tier} entering={ZoomIn.duration(160)} style={[st.combo, { top }]} pointerEvents="none">
     <Text style={[st.comboN, { fontSize: 30 + tier * 5, color: ["#fff1d0", "#ffd36a", "#ff9a3a", "#ff5a3a"][tier] }]}>{n}</Text>

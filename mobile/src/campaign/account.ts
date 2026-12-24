@@ -184,12 +184,17 @@ export interface AccountGain { renown: number; embers: number; levelBefore: numb
 /** What a finished run brings to the account (a RunState fits). */
 export interface RunTally { kills: number; /** Set by a one-minute fight (blitz.ts paidKills). */ blitz?: unknown; elites: number; mods?: { twist?: string } | null; shrines?: { got: boolean }[]; feats?: { level: number }[] }
 
+/** Renown and embers a one-minute fight pays, in percent of a stage's: 100 pays about twice as much an hour as the longer fights did;
+ * 67 would bring the Hall's long climb back to about a third above it. One number, so it is easy to change (Kevin's call). */
+export const BLITZ_LONG_PAY = 100;
+
 /** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
 export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = gameDay(), coop = false): AccountGain {
   const kind = stage.kind === "dungeon" ? 1.6 : stage.kind === "zone" ? 1.3 : stage.kind === "elite" ? 1.15 : 1;
   const heatK = 1 + 0.1 * heat;
-  const renown = Math.round((paidKills(run) * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK);
-  const embers = Math.round((4 + paidKills(run) / 30 + run.elites * 2 + (won ? 10 + stage.level / 3 : 0) * kind) * heatK);
+  const pay = run.blitz ? BLITZ_LONG_PAY / 100 : 1;
+  const renown = Math.round((paidKills(run) * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK * pay);
+  const embers = Math.round((4 + paidKills(run) / 30 + run.elites * 2 + (won ? 10 + stage.level / 3 : 0) * kind) * heatK * pay);
   const levelBefore = renownLevel(a.renown).level;
   // today's bounties: what this run counts toward, paid in embers once done
   const b = trackBounties(a.bounty, day, levelBefore, {

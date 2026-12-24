@@ -18,7 +18,7 @@ const HORDE = { hp: 17, dmg: 5 };
  * scripted player wins about two in three at every level; a person does better. */
 /** One-minute fights (campaign/blitz.ts): with cards every few seconds and the PULL, the parade meets a stronger hero, so its
  * numbers go up as well (percent), keeping the wins where they were. */
-export const PARADE = { bossHp: 140, bossDmg: 190, foeHp: 130, foeDmg: 220 };
+export const PARADE = { bossHp: 130, bossDmg: 175, foeHp: 122, foeDmg: 180 };
 export const EASE: [number, number][] = [[1, 42], [5, 51], [10, 57], [20, 78], [40, 98], [60, 125]];
 export function easeAt(level: number): number {
   const i = EASE.findIndex(([at]) => at >= level);

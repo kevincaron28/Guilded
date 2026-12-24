@@ -172,6 +172,23 @@ Goal: GoldCandle has a posting price for every item before Kevin's first scan, f
 | GP7 | Ship in the next companion and GoldCandle release (10.1, on Kevin's go) (the companion build must include `goldcandle-prices.mjs`, already in `companion-app/package.json`) | Release | Shipped in 10.1.0 (17 Dec): companion installer and GoldCandle 0.5.2 Beta on CurseForge |
 | GP8 | Possible later, from Blackthornes Tradeskills: share prices between guildmates through Guilded for items nobody scanned lately; ignore a lone listing far under the rest when undercutting; a "sells fast / slow" mark from the app's listed and sold counts | Addon, companion | Merged 23 Dec (#1907): guild prices from guildmates' fresh scans (`/gc market guild off`), lone low listing ignored (`/gc lone off`), sells fast / slowly in tooltips; needs a bot redeploy (new table), the Worker route and the next addon and companion release |
 
+## Addon screen polish — requested 23 December 2026 (Kevin: "Go through guilded addon one screen at a time and make sure we polished")
+
+Every page, window and popup of the Guilded addon was drawn from the real code in English and French (57 pictures, `scripts/guilded-preview`) and fixed in seven pull requests of 24 December, stacked in this order: preview pictures, French accents, main window, raid pages, home/character/guild/dungeon pages, crafting/layer/officer/settings pages, separate windows and popups. They go in the next addon version (10.4.0). Merge, version bump and upload wait for Kevin's yes.
+
+To draw the pictures again: `node scripts/guilded-preview/dump.mjs OUT --lang fr`, then `python3 scripts/guilded-preview/render.py OUT OUT` (Python needs Pillow). They are for review only; the CurseForge galleries use real in-game captures.
+
+| # | Item | Effort | State |
+| --- | --- | --- | --- |
+| SP1 | A look in the real game, English and French, after the pull requests are in a test build: the main window at small and large size, one raid answer, a bid and a council popup, the call for help window, the setup window, and the Options page at its real width | Small | Needs the game |
+| SP2 | Screens that live inside the game's own windows, which the preview cannot draw: the Dungeons pane in the group finder, the buttons on the guild calendar, the guild window tab, the minimap button and all tooltips | Small | Needs the game |
+| SP3 | Standings as a real table (rank, name in class colour, PR, EP, GP, last raid) like the dungeon board; today it is one block of text | Small to medium | Not started |
+| SP4 | Bids and loot council answers on the Loot page as rows with an Award button each, in place of a numbered text list | Medium | Not started |
+| SP5 | One French word for a raid core: the addon says "core", "noyau" and "groupe de raid" | Small | Not started |
+| SP6 | The same check of every screen in German and Spanish: new texts are translated, but only English and French were looked at | Small | Not started |
+| SP7 | The To invite window as short as its list (it keeps its full height when nobody waits) | Small | Not started |
+| SP8 | Shaman blue and the blue score colour are hard to read on the navy background; a lighter blue for text only | Small | Not started |
+
 ## Streamer mode — requested 16 December 2026 (Kevin: "new item from roadmap, a streamer mode in game addon that hides confidential stats in the addon")
 
 Goal: a member who streams or records can turn on one switch and Guilded keeps private details off the screen. It changes only what the addon shows; nothing saved, synced or uploaded changes.

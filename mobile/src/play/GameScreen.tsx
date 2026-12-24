@@ -736,7 +736,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
     {/* top bar: my unit frame, the clock, pause */}
     {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 22 }]} pointerEvents="box-none">
       <View style={styles.topSide} pointerEvents="none">
-        <UnitFrame lang={lang} hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
+        <UnitFrame hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
         {hud.rush ? <>
@@ -809,7 +809,7 @@ function MenuButton({ label, onPress, primary, danger }: { label: string; onPres
 }
 
 /** My unit frame, the MMO way: portrait in a class-coloured ring with the level, name, and a Health bar with numbers. */
-function UnitFrame({ lang, hero, name, level, hp, maxHp }: { lang: Lang; hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
+function UnitFrame({ hero, name, level, hp, maxHp }: { hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
   const def = HEROES.find((h) => h.id === hero)!;
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
   return <View style={styles.unit}>

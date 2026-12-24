@@ -46,7 +46,7 @@ const COINS = ["#ffd36a", "#ffb52e", "#fff0b8"];
 /** The loot of a won fight. `onWear` puts an item on (absent in co-op: the bags are the place). */
 export function LootReveal({ lang, items, gear, bagFull, short, onWear }: { lang: Lang; items: Item[]; gear: Partial<Record<Slot, Item>>; bagFull: boolean; /** A short phone: a smaller picture. */ short?: boolean; onWear?: (uid: number) => void }) {
   // what was worn when the fight ended: the comparison stays the same once the new piece is on
-  const before = useMemo(() => ({ ...gear }), [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const before = useMemo(() => ({ ...gear }), [items]);
   const best = useMemo(() => [...items].sort((a, b) => b.quality - a.quality || itemScore(b) - itemScore(a)), [items]);
   const [worn, setWorn] = useState<number[]>([]);
   const main = best[0], small = short || best.length > 1;

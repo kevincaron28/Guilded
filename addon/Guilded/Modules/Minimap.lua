@@ -64,7 +64,48 @@ end
 local function at(widget, parent, x, y)
   widget:ClearAllPoints()
   widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  -- Remembered for settleRows below (plain frames only; the window's own header and rows of a list move by themselves).
+  if type(parent) == "table" then
+    local placed = rawget(parent, "guildedPlaced")
+    if not placed then placed = {}; parent.guildedPlaced = placed end
+    placed[#placed + 1] = { widget = widget, x = x, y = y }
+  end
   return widget
+end
+
+-- (24 Dec 2026) Pages are laid out with fixed places that fit English, and a longer translation widens its button (newButton), so
+-- in French, German and Spanish buttons ran over the next one ("Ouvrir les encheres" under "Fermer maintenant"). Once a page
+-- is built, whatever stands right of a button on the same line starts after that button ends. Nothing moves in a line that fits.
+local ROW_GAP = 4
+local function settleRows(parent)
+  local placed = type(parent) == "table" and rawget(parent, "guildedPlaced")
+  if not placed then return 0 end
+  local function kind(widget) return widget.GetObjectType and widget:GetObjectType() end
+  local lines, moved = {}, 0
+  for _, entry in ipairs(placed) do
+    local ok, point, relative, _, x, y = pcall(function() return entry.widget:GetPoint(1) end)
+    -- Placed again since (anchored to a neighbour, or moved by its page): not ours to touch.
+    if ok and point == "TOPLEFT" and relative == parent and x == entry.x and y == entry.y then
+      local line
+      for _, other in ipairs(lines) do if math.abs(other.y - entry.y) <= 7 then line = other; break end end
+      if not line then line = { y = entry.y }; lines[#lines + 1] = line end
+      line[#line + 1] = entry
+    end
+  end
+  for _, line in ipairs(lines) do
+    table.sort(line, function(a, b) return a.x < b.x end)
+    for i = 2, #line do
+      local left, entry = line[i - 1], line[i]
+      local width = kind(left.widget) == "Button" and left.widget.GetWidth and left.widget:GetWidth()
+      if type(width) == "number" and entry.x > left.x and entry.x < left.x + width + ROW_GAP - 2 then
+        entry.x = math.ceil(left.x + width + ROW_GAP)
+        entry.widget:ClearAllPoints()
+        entry.widget:SetPoint("TOPLEFT", parent, "TOPLEFT", entry.x, entry.y)
+        moved = moved + 1
+      end
+    end
+  end
+  return moved
 end
 
 -- Room around a button label (the button art has borders).
@@ -333,12 +374,13 @@ local function enableWheel(scroll, getRange)
   end
 end
 function ns.resetScrollWanted(scroll) if scroll then wantedScroll[scroll] = 0 end end
-ns.layoutMath = { scrollRange = scrollRange, SCROLL_STEP = SCROLL_STEP, SCROLL_PADDING = SCROLL_PADDING, PAGE_WIDTH = PAGE_WIDTH }
+ns.layoutMath = { scrollRange = scrollRange, SCROLL_STEP = SCROLL_STEP, SCROLL_PADDING = SCROLL_PADDING, PAGE_WIDTH = PAGE_WIDTH, settleRows = settleRows, at = at }
 
 local function newLabel(parent, text, font)
   local l = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
   l:SetJustifyH("LEFT")
   l:SetJustifyV("TOP")
+  if l.SetSpacing then l:SetSpacing(2) end -- a wrapped text breathes: the font alone sets its lines almost touching
   l:SetText(text and text ~= "" and L(text) or "")
   return l
 end
@@ -1853,6 +1895,8 @@ local function buildSettingsPage(page)
   advanced:SetAllPoints(page)
   buildInfoPage(advanced)
   tip(at(newButton(advanced, "Back to settings", 170, function() if ui.showAdvanced then ui.showAdvanced(false) end end), advanced, 0, 0), "Closes the advanced view.")
+  settleRows(general); settleRows(advanced)
+  if ui.advancedScroll and ui.advancedScroll.GetScrollChild then settleRows(ui.advancedScroll:GetScrollChild()) end
   advanced:Hide()
   general:Show()
   ui.settingsGeneral, ui.settingsAdvanced = general, advanced
@@ -2106,7 +2150,16 @@ local function layoutTabs(officer)
               for _, j in ipairs(list) do texts[#texts + 1] = L(ui.tabs[j].label or ui.tabs[j].name) end
               local lastLine
               rowPlan, lastLine = planSectionRow(texts, sectionWidth)
-              if lastLine >= 1 then -- zero-based: 1 is a row on two lines
+              if lastLine >= 1 then -- zero-based: 1 is a row on two lines; buttons cut to their measured text may still fit on one
+                local measured = {}
+                for k, j in ipairs(list) do
+                  local text = ui.tabs[j].button.GetFontString and ui.tabs[j].button:GetFontString()
+                  local wide = text and text.GetStringWidth and text:GetStringWidth()
+                  if type(wide) == "number" and wide > 0 then measured[texts[k]] = math.ceil(wide) + 20 end
+                end
+                rowPlan, lastLine = planSectionRow(texts, function(text) return measured[text] or sectionWidth(text) end)
+              end
+              if lastLine >= 1 then
                 rowPlan = balanceSectionRow(texts, sectionWidth) or balanceSectionRow(texts, compactSectionWidth) or planSectionRow(texts, compactSectionWidth)
               end
               rowIndex = 0
@@ -2556,19 +2609,33 @@ ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() e
 
 -- Where the page starts. A page that acts on a player has the Player field above it; when the section row is shown (up to two
 -- lines high) the field moves down below that row and the page below the field, so the two never overlap.
+-- Returns where the page starts, how far the Player field moves down, and where the gold rule goes: always under the title or
+-- the section row, never across a button.
 local PAGE_TOP = 66 + TOP_PAD
+local RULE_HALF = 8 -- the rule's art is 16 tall with its line in the middle
 function ui.pageTopFor(tab)
   local lines = ui.sectionLines or 0
-  if not (tab and tab.usesPlayer and lines > 0) then return PAGE_TOP, 0 end
-  local rowBottom = SECTION_Y + 22 + SECTION_LINE * (lines - 1)
-  local shift = rowBottom + 6 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
-  return PAGE_TOP + shift, shift
+  local player = tab and tab.usesPlayer
+  if lines == 0 and not player then
+    -- One page of its own (Crafting, Layer, Settings): the title, the rule right under it, then the page.
+    return PAGE_TOP - 14, 0, 37 + TOP_PAD
+  end
+  local rowBottom = SECTION_Y + 22 + SECTION_LINE * (math.max(1, lines) - 1)
+  if lines <= 1 and not player then return PAGE_TOP, 0, 51 + TOP_PAD end
+  local rule = rowBottom + 6 - RULE_HALF
+  if not player then return rowBottom + 16, 0, rule end
+  local shift = rowBottom + 14 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
+  return PAGE_TOP + shift - 2, shift, rule
 end
 function ui.placePageTop()
   local tab = ui.tabs[ui.currentTab or 0]
   if not tab or not panel then return end
-  local top, shift = ui.pageTopFor(tab)
+  local top, shift, rule = ui.pageTopFor(tab)
   ui.pageTop = top
+  if ui.headerRule and ui.headerRule.SetPoint then
+    ui.headerRule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -rule)
+    ui.headerRule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -rule)
+  end
   if tab.page and type(tab.page.placePane) == "function" then tab.page.placePane() end
   -- A short title under a one-line section row, in the gap above the page: where you are, and what it is for. Two-line rows
   -- and pages with the Player field have no room and keep the tooltip.
@@ -2691,13 +2758,14 @@ local function buildPanel()
     })
   end
   -- The dialog background is see-through: a window under the tools window (the guild window)
-  -- showed through it. A dark backing behind the free-floating window; hidden while docked.
+  -- showed through it. A dark backing behind the free-floating window. Guilded's own frame has a solid painted background, so
+  -- there the backing stays away: it covered the painting and left the page flat black (24 Dec 2026).
   ui.solidBack = panel:CreateTexture(nil, "BACKGROUND", nil, -7)
   ui.solidBack:SetPoint("TOPLEFT", panel, "TOPLEFT", 11, -12)
   ui.solidBack:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 11)
   if ui.solidBack.SetColorTexture then ui.solidBack:SetColorTexture(0.04, 0.04, 0.05, 1) end
-  ui.solidBack:Show()
   local skinned = rawget(panel, "guildedFrameSkin") ~= nil
+  if skinned then ui.solidBack:Hide() else ui.solidBack:Show() end
 
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
@@ -2729,7 +2797,7 @@ local function buildPanel()
     edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
     if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
     local rule = panel:CreateTexture(nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51); rule:SetHeight(1)
     -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
     if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
     ui.headerRule = rule
@@ -2770,8 +2838,8 @@ local function buildPanel()
   -- combat (the window could not be shown, hidden or moved: "Guilded tried to call GuildedPanel:Show()", 13 Nov 2026, and the
   -- bursts of "UNKNOWN()" after roster updates). So it is not inside the window: its parent is UIParent and nothing is
   -- anchored to the window; it is placed over the sidebar from the window's rectangle, out of combat only.
-  local sendButton = ns.syncNow and ns.syncNow.reloadButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 132, 26)
-    or newButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 132, function() run("sync") end, 26)
+  local sendButton = ns.syncNow and ns.syncNow.reloadButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 148, 26)
+    or newButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 148, function() run("sync") end, 26)
   sendButton:SetFrameStrata("DIALOG")
   sendButton:SetFrameLevel((panel:GetFrameLevel() or 1) + 30)
   sendButton:Hide()
@@ -2798,6 +2866,7 @@ local function buildPanel()
     page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
     page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
     def.build(page)
+    settleRows(page)
     page:Hide()
     local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
     ui.tabs[i] = { name = def.name, label = def.label, hint = def.hint, group = def.group, officer = def.officer, leader = def.leader, module = def.module, lootModes = def.lootModes, usesPlayer = def.usesPlayer, link = def.link, available = def.available, page = page, button = tabButton }
@@ -2865,7 +2934,7 @@ local function buildPanel()
       local uiScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
       if button.SetScale and uiScale and uiScale > 0 then button:SetScale(panelScale / uiScale) end
       button:ClearAllPoints()
-      button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 22, bottom + 40)
+      button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 18, bottom + 40)
       ui.sendPlaced = { left, bottom, panelScale }
     end
     button:Show()

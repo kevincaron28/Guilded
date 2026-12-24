@@ -245,6 +245,28 @@ function skin.refreshButton(button)
   showRow(parts, ROW[state])
 end
 
+-- One of a row of choices (a role, a time, a filter) is marked with the game's LockHighlight. On navy that glow alone hardly
+-- shows, so the chosen button is lit like the open tab: a gold wash inside its rim and white text.
+local function light(button, on)
+  local wash = rawget(button, "guildedSkinWash")
+  if on and not wash then
+    wash = skin.navTexture(button, "tab", false, "BORDER")
+    if wash then
+      call(wash, "SetPoint", "TOPLEFT", button, "TOPLEFT", 4, -3); call(wash, "SetPoint", "BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 3)
+      button.guildedSkinWash = wash
+    end
+  end
+  if wash then call(wash, on and "Show" or "Hide") end
+  local font = on and GameFontHighlight or GameFontNormal
+  if font then call(button, "SetNormalFontObject", font) end
+end
+local function lightWhenLocked(button)
+  local lock, unlock = button.LockHighlight, button.UnlockHighlight
+  if type(lock) ~= "function" or type(unlock) ~= "function" then return end
+  button.LockHighlight = function(self, ...) lock(self, ...); light(self, true) end
+  button.UnlockHighlight = function(self, ...) unlock(self, ...); light(self, false) end
+end
+
 function skin.button(button)
   if type(button) ~= "table" or rawget(button, "guildedSkinParts") or rawget(button, "guildedSkin") then return button end
   -- The template's art: the three Left/Middle/Right pieces (older clients), the state textures (newer ones).
@@ -276,6 +298,7 @@ function skin.button(button)
   if GameFontNormal then call(button, "SetNormalFontObject", GameFontNormal) end
   if GameFontHighlight then call(button, "SetHighlightFontObject", GameFontHighlight) end
   if GameFontDisable then call(button, "SetDisabledFontObject", GameFontDisable) end
+  lightWhenLocked(button)
   return button
 end
 

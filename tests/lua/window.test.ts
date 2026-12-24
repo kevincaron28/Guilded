@@ -199,7 +199,7 @@ describe("the section row of the Guild page", () => {
       for (const r of rows) {
         expect(r.real).toBe(r.width);
         expect(r.x + r.width).toBeLessThanOrEqual(pageWidth);          // never past the right edge
-        expect(r.width).toBeGreaterThanOrEqual(r.text.length * 7 + 20 > 200 ? 200 : r.text.length * 7 + 20); // fits its text
+        expect(r.width).toBeGreaterThanOrEqual(Math.min(200, r.text.length * 6 + 20)); // fits its text (measured, plus its padding)
         expect(r.line).toBeLessThanOrEqual(1);                          // the page starts below two lines
         if (r.line === 0) expect(r.x + r.width).toBeLessThanOrEqual(pageWidth - 90); // clear of the - / + / close buttons
       }
@@ -735,7 +735,8 @@ describe("Home shows how fresh the shared data is (6.3)", () => {
     expect(now).toMatch(/Standings: Connected snapshot, (today|yesterday|\d\d\/\d\d) \d\d:\d\d\./);
     expect(now).toMatch(/Dungeon standings: .*, shared by Amy\./);
     expect(now).not.toContain("2027-01-15T");
-    expect(s.run("return tostring(NS.windowState().solidBack.shown)")).toBe("true");
+    // Guilded's own frame paints a solid background: the flat black backing would only cover it (24 Dec 2026).
+    expect(s.run("return tostring(NS.windowState().solidBack.shown)")).toBe("false");
   });
 });
 
@@ -1114,9 +1115,15 @@ describe("window geometry that must not move (UI polish)", () => {
     expect(boxTop).toBeGreaterThanOrEqual(rowBottom);                                  // not over the row
     const scrollTop = -g(`for _, p in ipairs(NS.windowState().guildScroll.points) do if p[1] == "TOPLEFT" then return p[5] end end`);
     expect(scrollTop).toBeGreaterThanOrEqual(boxTop + 22);                             // not over the field
-    // Without the field the page starts where it always did.
+    // The gold rule sits between the row and the field, across neither.
+    const ruleLine = () => -g(`for _, p in ipairs(NS.windowState().headerRule.points) do if p[1] == "TOPLEFT" then RULE = p[5] end end; return RULE`) + 8;
+    expect(ruleLine()).toBeGreaterThanOrEqual(rowBottom);
+    expect(ruleLine()).toBeLessThanOrEqual(boxTop);
+    // Without the field the page starts below the row and its rule: at 70 under one line (66, plus 4 px under the 9.6.10 gold frame).
     s.run(`NS.windowState().selectTabByName("Guild overview")`);
-    expect(g(`return NS.windowState().pageTop`)).toBe(70); // 66, plus 4 px under the 9.6.10 gold frame
+    expect(g(`return NS.windowState().pageTop`)).toBe(lines > 1 ? rowBottom + 16 : 70);
+    expect(ruleLine()).toBeGreaterThanOrEqual(lines > 1 ? rowBottom : 58);
+    expect(g(`return NS.windowState().pageTop`)).toBeGreaterThan(ruleLine());
   });
 });
 
@@ -1255,18 +1262,18 @@ describe("taint guard: the window holds no secure frame", () => {
       for _, f in ipairs(FRAMES) do if f.frameName == "GuildedSendButtonFollower" then FOLLOW = f end end
       NS.windowState().updateSendButton()`);
     const x = () => s.run(`local p = SECURE[1].points[#SECURE[1].points]; return tostring(p[2] == UIParent) .. ":" .. tostring(p[4])`);
-    expect(x()).toBe("true:22");
+    expect(x()).toBe("true:18");
     // Not dragging: one short frame does not re-place it (the slow check runs a few times a second).
     s.run(`LEFT = 50; FOLLOW.scripts.OnUpdate(FOLLOW, 0.016)`);
-    expect(x()).toBe("true:22");
+    expect(x()).toBe("true:18");
     // Dragging: every frame places it from the window's new rectangle.
     s.run(`PANEL.scripts.OnDragStart(PANEL); LEFT = 100; FOLLOW.scripts.OnUpdate(FOLLOW, 0.016)`);
-    expect(x()).toBe("true:122");
+    expect(x()).toBe("true:118");
     s.run(`LEFT = 130; FOLLOW.scripts.OnUpdate(FOLLOW, 0.016)`);
-    expect(x()).toBe("true:152");
+    expect(x()).toBe("true:148");
     // Dropped: placed at once where the window stopped.
     s.run(`LEFT = 140; PANEL.scripts.OnDragStop(PANEL)`);
-    expect(x()).toBe("true:162");
+    expect(x()).toBe("true:158");
     expect(s.run("return tostring(NS.windowState().sendDragging)")).toBe("false");
     expect(s.run(`local n = 0; for _, p in ipairs(SECURE[1].points) do if p[2] == PANEL then n = n + 1 end end; return n`)).toBe("0");
     expect(s.run("return tostring(SECURE[1].parentRef == UIParent)")).toBe("true");
@@ -1334,5 +1341,48 @@ describe("Officer Gear table (9.5.5)", () => {
     expect(problems[1]!.replace(/\|c[0-9a-f]{8}|\|r/g, "").length).toBeLessThanOrEqual(36);
     // Word wrap is never switched off: the game then draws only the first line of a multi-line column.
     expect(s.run(`return tostring(NS.windowState().gearColumns.name.wordWrap)`)).not.toBe("false");
+  });
+});
+
+describe("rows of translated buttons (24 December 2026)", () => {
+  const FAKES = `
+    local function widget(kind, width)
+      local w = { points = {}, width = width }
+      function w:GetObjectType() return kind end
+      function w:GetWidth() return self.width end
+      function w:ClearAllPoints() self.points = {} end
+      function w:SetPoint(...) self.points[#self.points + 1] = { ... } end
+      function w:GetPoint(i) local p = self.points[i or 1]; if p then return p[1], p[2], p[3], p[4], p[5] end end
+      return w
+    end
+    PAGE = {}
+    A = NS.layoutMath.at(widget("Button", 160), PAGE, 0, -114)     -- wider than its 110 in French
+    B = NS.layoutMath.at(widget("Button", 90), PAGE, 114, -114)
+    HINT = NS.layoutMath.at(widget("FontString", 200), PAGE, 210, -119)
+    FAR = NS.layoutMath.at(widget("Button", 90), PAGE, 500, -114)
+    OTHER = NS.layoutMath.at(widget("Button", 90), PAGE, 114, -80)  -- another line
+    TIED = NS.layoutMath.at(widget("Button", 90), PAGE, 120, -114); TIED:ClearAllPoints(); TIED:SetPoint("LEFT", FAR, "RIGHT", 6, 0)
+    MOVED = NS.layoutMath.settleRows(PAGE)`;
+  it("starts each button after the one before it, and leaves the rest where they were", () => {
+    const s = openWindow(1);
+    s.run(FAKES);
+    const x = (name: string) => s.run(`return ${name}.points[1][1] .. ":" .. ${name}.points[1][4]`);
+    expect(x("A")).toBe("TOPLEFT:0");
+    expect(x("B")).toBe("TOPLEFT:164");
+    expect(x("HINT")).toBe("TOPLEFT:258");
+    expect(x("FAR")).toBe("TOPLEFT:500");
+    expect(x("OTHER")).toBe("TOPLEFT:114");
+    expect(x("TIED")).toBe("LEFT:6");
+    expect(s.run("return MOVED")).toBe("2");
+  });
+});
+
+describe("a chosen button is lit", () => {
+  it("shows a gold wash and white text with LockHighlight, and takes both away again", () => {
+    const s = openWindow(1);
+    s.run(`local ui = NS.windowState(); B30, B60 = ui.secondsButtons[30], ui.secondsButtons[60]`);
+    expect(s.run(`return tostring(rawget(B30, "guildedSkinWash") ~= nil) .. ":" .. tostring(rawget(B60, "guildedSkinWash") ~= nil)`)).toBe("true:false");
+    s.run(`B30:UnlockHighlight(); B60:LockHighlight()`);
+    expect(s.run(`return tostring(B30.guildedSkinWash.shown) .. ":" .. tostring(B60.guildedSkinWash.shown)`)).toBe("false:true");
   });
 });

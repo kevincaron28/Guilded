@@ -8,6 +8,25 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Les flacons et la nourriture dont le prochain raid a besoin, et qui les apporte.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
+  ["%s each"] = "%s pi\195\168ce",
+  ["A promise between guildmates: nothing is bought or traded for you."] = "Une promesse entre membres de la guilde : rien n'est achet\195\169 ni \195\169chang\195\169 pour toi.",
+  ["Bringing it: %s"] = "Apport\195\169 par : %s",
+  ["Buying the rest: about %s."] = "Acheter le reste : environ %s.",
+  ["Everything is covered."] = "Tout est couvert.",
+  ["Flasks %d/%d, food %d/%d promised"] = "Flacons %d/%d, nourriture %d/%d promis",
+  ["I'll bring"] = "J'apporte",
+  ["No supplies list yet: it needs a planned raid with sign-ups in the next 7 days, and the companion to bring it."] = "Pas encore de liste de provisions : il faut un raid pr\195\169vu avec des inscrits dans les 7 prochains jours, et le compagnon pour l'apporter.",
+  ["Nobody brings any yet"] = "Personne n'en apporte pour l'instant",
+  ["Raid supplies are turned off."] = "Les provisions du raid sont d\195\169sactiv\195\169es.",
+  ["Raid supplies"] = "Provisions du raid",
+  ["Supplies"] = "Provisions",
+  ["What %d signed-up raiders need for the night."] = "Ce dont les %d inscrits ont besoin pour la soir\195\169e.",
+  ["Your change reaches Discord with the next companion upload."] = "Ton changement arrive sur Discord au prochain envoi du compagnon.",
+  ["guild bank: %d"] = "banque de guilde : %d",
+  ["the flasks and food the next raid needs, and who brings them"] = "les flacons et la nourriture dont le prochain raid a besoin, et qui les apporte",
+  ["/guilded supplies - the next raid's flasks and food: how many are needed, prices, crafters, and what you bring"] = "/guilded supplies - flacons et nourriture du prochain raid : combien il en faut, prix, artisans et ce que tu apportes",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Retour \195\160 la liste",
   ["Empty: every role"] = "Vide : tous les r\195\180les",
@@ -1578,6 +1597,25 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Die Fl\195\164schchen und das Essen f\195\188r den n\195\164chsten Raid und wer sie mitbringt.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
+  ["%s each"] = "%s pro St\195\188ck",
+  ["A promise between guildmates: nothing is bought or traded for you."] = "Ein Versprechen unter Gildenmitgliedern: Es wird nichts f\195\188r dich gekauft oder gehandelt.",
+  ["Bringing it: %s"] = "Bringt mit: %s",
+  ["Buying the rest: about %s."] = "Den Rest kaufen: etwa %s.",
+  ["Everything is covered."] = "Alles ist abgedeckt.",
+  ["Flasks %d/%d, food %d/%d promised"] = "Fl\195\164schchen %d/%d, Essen %d/%d zugesagt",
+  ["I'll bring"] = "Ich bringe",
+  ["No supplies list yet: it needs a planned raid with sign-ups in the next 7 days, and the companion to bring it."] = "Noch keine Vorratsliste: Es braucht einen geplanten Raid mit Anmeldungen in den n\195\164chsten 7 Tagen und den Companion, der sie bringt.",
+  ["Nobody brings any yet"] = "Noch bringt niemand etwas mit",
+  ["Raid supplies are turned off."] = "Die Raid-Vorr\195\164te sind ausgeschaltet.",
+  ["Raid supplies"] = "Raid-Vorr\195\164te",
+  ["Supplies"] = "Vorr\195\164te",
+  ["What %d signed-up raiders need for the night."] = "Was die %d Angemeldeten f\195\188r den Abend brauchen.",
+  ["Your change reaches Discord with the next companion upload."] = "Deine \195\132nderung erreicht Discord mit dem n\195\164chsten Companion-Upload.",
+  ["guild bank: %d"] = "Gildenbank: %d",
+  ["the flasks and food the next raid needs, and who brings them"] = "die Fl\195\164schchen und das Essen f\195\188r den n\195\164chsten Raid und wer sie mitbringt",
+  ["/guilded supplies - the next raid's flasks and food: how many are needed, prices, crafters, and what you bring"] = "/guilded supplies - Fl\195\164schchen und Essen f\195\188r den n\195\164chsten Raid: wie viele n\195\182tig sind, Preise, Handwerker und was du mitbringst",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Zur\195\188ck zur Liste",
   ["Empty: every role"] = "Leer: jede Rolle",
@@ -4663,6 +4701,25 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Los frascos y la comida que necesita la pr\195\179xima banda, y qui\195\169n los trae.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
+  ["%s each"] = "%s cada uno",
+  ["A promise between guildmates: nothing is bought or traded for you."] = "Una promesa entre compa\195\177eros de hermandad: no se compra ni se comercia nada por ti.",
+  ["Bringing it: %s"] = "Lo traen: %s",
+  ["Buying the rest: about %s."] = "Comprar el resto: unos %s.",
+  ["Everything is covered."] = "Todo est\195\161 cubierto.",
+  ["Flasks %d/%d, food %d/%d promised"] = "Frascos %d/%d, comida %d/%d prometidos",
+  ["I'll bring"] = "Yo traigo",
+  ["No supplies list yet: it needs a planned raid with sign-ups in the next 7 days, and the companion to bring it."] = "A\195\186n no hay lista de provisiones: hace falta una banda planeada con inscritos en los pr\195\179ximos 7 d\195\173as y el Companion para traerla.",
+  ["Nobody brings any yet"] = "Nadie trae nada todav\195\173a",
+  ["Raid supplies are turned off."] = "Las provisiones de la banda est\195\161n desactivadas.",
+  ["Raid supplies"] = "Provisiones de la banda",
+  ["Supplies"] = "Provisiones",
+  ["What %d signed-up raiders need for the night."] = "Lo que necesitan los %d inscritos para la noche.",
+  ["Your change reaches Discord with the next companion upload."] = "Tu cambio llega a Discord con el pr\195\179ximo env\195\173o del Companion.",
+  ["guild bank: %d"] = "banco de hermandad: %d",
+  ["the flasks and food the next raid needs, and who brings them"] = "los frascos y la comida que necesita la pr\195\179xima banda, y qui\195\169n los trae",
+  ["/guilded supplies - the next raid's flasks and food: how many are needed, prices, crafters, and what you bring"] = "/guilded supplies - frascos y comida de la pr\195\179xima banda: cu\195\161ntos hacen falta, precios, artesanos y lo que traes",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["Back to the list"] = "Volver a la lista",
   ["Empty: every role"] = "Vac\195\173o: todos los roles",

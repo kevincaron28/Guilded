@@ -49,6 +49,7 @@ Modules\RaidBuffCatalog.lua
 Modules\ConsumableData.lua
 Modules\Consumables.lua
 Modules\RaidCheck.lua
+Modules\RaidSupplies.lua
 Modules\Digest.lua
 Modules\CompanionLink.lua
 Modules\API.lua

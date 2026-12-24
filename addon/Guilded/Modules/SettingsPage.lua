@@ -40,7 +40,7 @@ local MODULE_TAB = {
   chattab = "chat", chattags = "chat", guildlog = "chat", guildevents = "chat",
   milestones = "announce",
   dungeon = "dungeons", scores = "dungeons", battleground = "dungeons", duels = "dungeons", worldpvp = "dungeons", guildmap = "dungeons",
-  bidding = "raids", council = "raids", reserve = "raids", imports = "raids", consumables = "raids", calendar = "raids",
+  bidding = "raids", council = "raids", reserve = "raids", imports = "raids", consumables = "raids", raidsupplies = "raids", calendar = "raids",
   raidsignup = "raids", pugcheck = "raids", recipes = "raids", autoinvite = "raids", recruit = "raids",
 }
 page.MODULE_TAB = MODULE_TAB

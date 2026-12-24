@@ -64,6 +64,7 @@ import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
 import { ALLIANCE_ATTENDANCE_PREFIX, handleAllianceAttendanceSelect, handleAllianceSignupButton } from "./commands/raid-alliance.js";
 import { ALLIANCE_SIGNUP_PREFIX } from "./services/raid-alliance-posts.js";
+import { handleRaidSupplies, RAID_SUPPLY_PREFIX } from "./commands/raid-supplies.js";
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
@@ -1456,6 +1457,18 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith(ALLIANCE_ATTENDANCE_PREFIX)) {
     await handleAllianceAttendanceSelect(interaction);
+    return;
+  }
+  // Raid supplies: the Supplies button on a raid post, its item menu and its "how many" form.
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith(RAID_SUPPLY_PREFIX)) {
+    try {
+      await handleRaidSupplies(interaction);
+    } catch (error) {
+      reportInteractionError("Raid supplies", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not open the supplies list.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(RAID_SIGNUP_PREFIX)) {

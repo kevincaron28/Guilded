@@ -11,7 +11,7 @@ import { cardFileName, isCardFileOf, messageForDelivery, showsNothing } from "./
 import { participationDay } from "./participation-rules.js";
 
 type Db = Pick<PrismaClient, "discordJob">;
-export type JobKind = "GAME_EVENT_BOARD" | "GAME_EVENT_REMINDER" | "RAID_REMINDER" | "POLL_REFRESH" | "DUNGEON_BOARD" | "DUEL_BOARD" | "ACTIVITY_BOARD" | "WHOS_WHO_BOARD" | "RACE_BOARD" | "BG_LADDER" | "PROFESSIONS" | "RAID_POST" | "CORE_ROSTER" | "CALENDAR" | "SIGNUP_ANSWERS" | "GROUP_ANSWERS" | "GROUP_POST" | "MESSAGE" | "COMMUNITY_POST" | "SCHEDULED_EVENT" | "TEAM_ROSTER" | "TEAM_SESSION" | "TEAM_REMINDER" | "PUG_POST" | "PUG_NOTICE" | "PVP_CALL" | "PVP_RECAP" | "GAME_REMINDER" | "LINK_REMINDER" | "INVITE_CLEANUP" | "RAID_NUDGE";
+export type JobKind = "GAME_EVENT_BOARD" | "GAME_EVENT_REMINDER" | "RAID_REMINDER" | "POLL_REFRESH" | "DUNGEON_BOARD" | "DUEL_BOARD" | "ACTIVITY_BOARD" | "WHOS_WHO_BOARD" | "RACE_BOARD" | "BG_LADDER" | "PROFESSIONS" | "RAID_POST" | "CORE_ROSTER" | "CALENDAR" | "SIGNUP_ANSWERS" | "GROUP_ANSWERS" | "SUPPLY_ANSWERS" | "GROUP_POST" | "MESSAGE" | "COMMUNITY_POST" | "SCHEDULED_EVENT" | "TEAM_ROSTER" | "TEAM_SESSION" | "TEAM_REMINDER" | "PUG_POST" | "PUG_NOTICE" | "PVP_CALL" | "PVP_RECAP" | "GAME_REMINDER" | "LINK_REMINDER" | "INVITE_CLEANUP" | "RAID_NUDGE";
 export async function enqueueDiscordJob(database: Db, guildId: string, key: string, kind: JobKind, payload: Prisma.InputJsonValue = {}, notBefore?: Date) {
   return database.discordJob.upsert({ where: { guildId_key: { guildId, key } },
     create: { guildId, key, kind, payload, ...(notBefore ? { nextAttemptAt: notBefore } : {}) },
@@ -160,6 +160,12 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     const answers = Array.isArray(payload["answers"]) ? payload["answers"] as unknown as import("./signup-answers.js").SignupAnswerJob[] : [];
     const summary = await applySignupAnswers(prisma, job.guildId, answers);
     for (const raidId of summary.changedRaidIds) await enqueueDiscordJob(prisma, job.guildId, `raid:${raidId}`, "RAID_POST", { raidId });
+  } else if (job.kind === "SUPPLY_ANSWERS") {
+    // (24 Dec 2026) Raid supplies promised in game: the latest change per member and item wins; nothing is posted.
+    const { applySupplyAnswers } = await import("./raid-supplies.js");
+    const { markGuildChanged } = await import("./standings-feed.js");
+    const answers = Array.isArray(payload["answers"]) ? payload["answers"] as unknown as import("./raid-supplies.js").SupplyAnswerJob[] : [];
+    if (await applySupplyAnswers(prisma, job.guildId, answers)) markGuildChanged(job.guildId);
   } else if (job.kind === "GROUP_ANSWERS") {
     // (23 Dec 2026) Group finder answers given in game: applied like a button press on Discord or the phone, then the post is refreshed.
     const { applyGroupAnswers } = await import("./finder-addon.js");

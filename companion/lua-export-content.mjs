@@ -368,6 +368,13 @@ export function parseAddonExportDatabase(database, realm) {
       at: new Date(Number(answer.at) * 1000).toISOString()
     }));
 
+  // (24 Dec 2026) Raid supplies promised in game (addon Modules/RaidSupplies.lua): db.supplyAnswers["raid:item"] = { qty, at, name }.
+  const supplyAnswers = Object.entries(database.supplyAnswers ?? {})
+    .map(([key, answer]) => ({ match: /^([a-zA-Z0-9_-]{1,80}):(\d{1,7})$/.exec(String(key)), answer }))
+    .filter(({ match, answer }) => match && answer?.name && Number(answer.at) > 0 && Number.isInteger(Number(answer.qty)) && Number(answer.qty) >= 0 && Number(answer.qty) <= 200)
+    .sort((a, b) => Number(b.answer.at) - Number(a.answer.at)).slice(0, 60)
+    .map(({ match, answer }) => ({ raidId: match[1], itemId: Number(match[2]), quantity: Number(answer.qty), character: String(answer.name), realm, at: new Date(Number(answer.at) * 1000).toISOString() }));
+
   // (23 Dec 2026) New groups posted in game (addon Modules/GroupFinder.lua "Post a group"), until the bot answered them (`done`).
   const cleanText = (value, max) => typeof value === "string" ? value.replace(/[\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
   const groupPosts = Object.entries(database.groupPosts ?? {})
@@ -451,6 +458,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(signupAnswers.length ? { signupAnswers } : {}),
     ...(groupAnswers.length ? { groupAnswers } : {}),
     ...(groupPosts.length ? { groupPosts } : {}),
+    ...(supplyAnswers.length ? { supplyAnswers } : {}),
     raids,
     loot,
     dungeonRuns,

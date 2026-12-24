@@ -670,11 +670,11 @@ function util.whenText(stamp)
   return date("%d/%m", seconds) .. " " .. clock
 end
 
--- A button at least `min` wide, wider when its translated words need it. Returns the width.
-function util.fitButton(button, min)
+-- A button at least `min` wide, wider when its translated words need it (`pad`: room around them, 24). Returns the width.
+function util.fitButton(button, min, pad)
   local text = button and button.GetFontString and button:GetFontString()
   local needed = text and text.GetStringWidth and text:GetStringWidth()
-  local width = type(needed) == "number" and math.max(min, math.ceil(needed + 24)) or min
+  local width = type(needed) == "number" and math.max(min, math.ceil(needed + (pad or 24))) or min
   button:SetWidth(width)
   return width
 end

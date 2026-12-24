@@ -271,10 +271,11 @@ local function ensureBar()
     return b
   end
   bar.share = button(L("Share in guild chat"), 150, function() ms.share() end)
-  if ns.util and ns.util.fitButton then ns.util.fitButton(bar.share, 150) end
   bar.share:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 12, 11)
   bar.later = button(L("Not now"), 90, function() table.remove(queue, 1); ms.offer() end)
-  if ns.util and ns.util.fitButton then ns.util.fitButton(bar.later, 90) end
+  if ns.util and ns.util.fitButton then
+    bar:SetWidth(math.max(330, ns.util.fitButton(bar.share, 150) + ns.util.fitButton(bar.later, 90) + 4 + 24))
+  end
   bar.later:SetPoint("LEFT", bar.share, "RIGHT", 4, 0)
   local x = ns.skinned("closeButton", CreateFrame("Button", nil, bar, "UIPanelCloseButton"))
   x:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 2, 2)

@@ -755,10 +755,10 @@ local function ensureBanner()
   banner.cant:SetPoint("LEFT", banner.coming, "RIGHT", 4, 0)
   banner.mute = makeButton(banner, L("Mute 10 min"), 100, function() module.mute() end)
   banner.mute:SetPoint("LEFT", banner.cant, "RIGHT", 4, 0)
-  -- Translated words can be wider than the buttons; the row still ends inside the window.
+  -- Translated words can be wider than the buttons: the buttons grow, and the window with them (it stays on screen: clamped).
   if ns.util and ns.util.fitButton then
-    local used = ns.util.fitButton(banner.coming, 92) + ns.util.fitButton(banner.cant, 60) + 8
-    ns.util.fitButton(banner.mute, math.min(100, TOAST_W - 24 - used))
+    local row = ns.util.fitButton(banner.coming, 92, 16) + ns.util.fitButton(banner.cant, 60, 16) + ns.util.fitButton(banner.mute, 100, 16) + 8
+    banner:SetWidth(math.max(TOAST_W, row + 24))
   end
   -- The notice line: text, and at most one small text-style button (no panel button: it must not look like a dialog).
   banner.note = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

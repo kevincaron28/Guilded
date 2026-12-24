@@ -14,7 +14,7 @@ import { EVENT_ART } from "./eventArt";
 import { lastDay, type Gift } from "./events";
 import { dg } from "./giftWords";
 import { CALENDAR_EMBERS, calendarToday } from "./returnCalendar";
-import { RewardIcon, rewardLabel } from "./RewardIcon";
+import { RewardIcon, rewardFull, rewardLabel } from "./RewardIcon";
 import { shortDate } from "./seasonWords";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
@@ -75,7 +75,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
               <View style={st.days}>
                 {event.def.gifts!.map((g, i) => <Day key={i} n={i + 1} gift={g} hero={portrait} state={i < event.index ? "done" : i === event.index && event.open ? "now" : "later"} caption={g.k === "embers" ? `${g.n}` : ""} />)}
               </View>
-              <Text style={st.small}>{event.index >= event.def.gifts!.length ? dg(lang, "launchDone") : `${event.open ? `${rewardLabel(lang, event.def.gifts![event.index]!)}. ` : ""}${dg(lang, "launchEnds", { date: shortDate(lang, lastDay(event.def)) })}`}</Text>
+              <Text style={st.small}>{event.index >= event.def.gifts!.length ? dg(lang, "launchDone") : `${event.open ? `${rewardFull(lang, event.def.gifts![event.index]!).replace(/^./, (x) => x.toUpperCase())}. ` : ""}${dg(lang, "launchEnds", { date: shortDate(lang, lastDay(event.def)) })}`}</Text>
             </View> : null}
           </>}
 
@@ -94,7 +94,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
             {next ? <View style={st.next}>
               <View style={{ flex: 1 }}>
                 <View style={st.track}><Animated.View entering={FadeIn} style={[st.fill, { width: `${Math.round((100 * (streak - from)) / (next.days - from))}%` }]} /></View>
-                <Text style={[st.small, { color: "#f3e6c4", marginTop: 6 }]}>{dg(lang, "streakNext", { n: next.days, gift: rewardLabel(lang, next.gift) })}</Text>
+                <Text style={[st.small, { color: "#f3e6c4", marginTop: 6 }]}>{dg(lang, "streakNext", { n: next.days, gift: rewardFull(lang, next.gift) })}</Text>
               </View>
               <RewardIcon r={next.gift} hero={portrait} size={36} />
             </View> : <Text style={st.small}>{dg(lang, "streakAll")}</Text>}
@@ -119,7 +119,7 @@ export function DailyRow({ lang, account, portrait, today, onOpen }: { lang: Lan
     <Text style={st.rowIcon}>🎁</Text>
     <View style={{ flex: 1 }}>
       <Text style={st.rowTitle} numberOfLines={1}>{open ? dg(lang, "waiting") : dg(lang, "title")}</Text>
-      <Text style={st.small} numberOfLines={1}>{open ? `🔥 ${daysText(lang, streak)}` : `${dg(lang, "done")} · 🔥 ${daysText(lang, streak)}${next ? ` · ${dg(lang, "streakNext", { n: next.days, gift: rewardLabel(lang, next.gift) })}` : ""}`}</Text>
+      <Text style={st.small} numberOfLines={1}>{open ? `🔥 ${daysText(lang, streak)}` : `🔥 ${daysText(lang, streak)}${next ? ` · ${dg(lang, "streakNext", { n: next.days, gift: rewardFull(lang, next.gift) })}` : ""}`}</Text>
     </View>
     {open ? <View style={st.dot} /> : null}
     <Text style={st.chev}>›</Text>

@@ -15,7 +15,7 @@ const D = {
   streakNone: { en: "Starts today", fr: "Commence aujourd'hui" },
   streakNext: { en: "Day {n}: {gift}", fr: "Jour {n} : {gift}" },
   streakAll: { en: "Every streak gift is yours.", fr: "Tous les cadeaux de série sont à toi." },
-  streakRest: { en: "Busy? One missed day a week keeps your streak.", fr: "Occupé ? Un jour manqué par semaine ne casse pas ta série." },
+  streakRest: { en: "Busy? One missed day a week keeps your streak.", fr: "Un imprévu ? Un jour manqué par semaine ne casse pas ta série." },
   rested: { en: "You missed a day, but your streak is safe.", fr: "Tu as manqué un jour, mais ta série tient bon." },
   claim: { en: "Claim today's gifts", fr: "Prendre les cadeaux du jour" },
   got: { en: "Yours today", fr: "À toi aujourd'hui" },

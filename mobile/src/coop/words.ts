@@ -21,7 +21,7 @@ const W = {
   yourName: { en: "Your name in the party", fr: "Ton nom dans le groupe" },
   create: { en: "Make a party", fr: "Créer un groupe" },
   joinTitle: { en: "Join a friend", fr: "Rejoindre un ami" },
-  codeHint: { en: "Party code", fr: "Code du groupe" },
+  codeHint: { en: "Code", fr: "Code" },
   join: { en: "Join", fr: "Rejoindre" },
   connecting: { en: "Connecting...", fr: "Connexion..." },
   lost: { en: "Signal lost. Reconnecting...", fr: "Signal perdu. Reconnexion..." },

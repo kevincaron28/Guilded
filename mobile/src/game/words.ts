@@ -7,7 +7,7 @@ const G = {
   dailySub: { en: "Daily run, practice and your class", fr: "Partie du jour, entraînement et ta classe" },
   world: { en: "World board", fr: "Classement mondial" },
   worldTile: { en: "World board", fr: "Classement" },
-  roadCleared: { en: "The road is cleared", fr: "La route est terminée" },
+  roadCleared: { en: "The road is cleared", fr: "Route terminée" },
   worldRetry: { en: "Try again", fr: "Réessayer" },
   endlessNoBest: { en: "No run yet: set the first one.", fr: "Aucune partie : établis le premier." },
   worldSub: { en: "Today's best runs, every guild", fr: "Les meilleures parties du jour, toutes guildes" },

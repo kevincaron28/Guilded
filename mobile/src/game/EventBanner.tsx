@@ -57,12 +57,12 @@ export function EventBanner({ view }: { view: BannerView }) {
         <View style={st.shade} />
         {view.live ? <Confetti height={HEIGHT} /> : null}
         <View style={st.faces} pointerEvents="none">
-          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: color, right: i * 34, zIndex: 3 - i, opacity: 1 - i * 0.25, width: 80 - i * 14, height: 80 - i * 14, borderRadius: 42 }]} />)}
+          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: color, right: i * 24, zIndex: 3 - i, opacity: 1 - i * 0.25, width: 80 - i * 14, height: 80 - i * 14, borderRadius: 42 }]} />)}
         </View>
         <View style={st.text}>
-          <View style={{ paddingRight: 100 + Math.min(faces.length - 1, 1) * 24 }}>
+          <View style={{ paddingRight: faces.length ? 88 : 0 }}>
             <Text style={[st.tag, { color }]} numberOfLines={1}>{view.tag.toUpperCase()}</Text>
-            <Text style={[st.name, view.name.length > 14 && { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{view.name}</Text>
+            <Text style={[st.name, view.name.length > 11 && { fontSize: view.name.length > 16 ? 19 : 22 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{view.name}</Text>
           </View>
           {view.line ? <Text style={st.line} numberOfLines={1}>{view.line}</Text> : null}
           <Text style={st.when} numberOfLines={1}>{view.when}</Text>

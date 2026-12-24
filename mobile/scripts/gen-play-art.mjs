@@ -840,7 +840,7 @@ for (const [id, fn] of Object.entries(ICONS)) {
   }
   const [d, b] = fn(); await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, "icons", `${id}.png`)); }
 // portraits: the idle frame on a dark round plate (hero picker, boss card)
-for (const [id, fn, kind] of [...Object.entries(HEROES).map(([id, fn]) => [id, fn, "hero"]), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ["ogre_brute", ogre_brute, "m"], ["mire_hag", mire_hag, "m"]]) {
+for (const [id, fn, kind] of [...Object.entries(HEROES).map(([id, fn]) => [id, fn, "hero"]), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ...Object.entries(MONSTERS).map(([id, fn]) => [id, fn, "m"])]) {
   const [d, b] = paintedFrame(kind, id, 0, 2) ?? fn(0);
   const [d2, plate] = rad([[0, "#3a3020"], [0.7, "#17130c"], [1, "#0b0a08"]], 0.5, 0.45, 0.6);
   await sharp(Buffer.from(svg(256, 256, d + d2, `<circle cx="50" cy="50" r="48" fill="${plate}" stroke="#d5ad57" stroke-width="2.4"/><g transform="translate(8 6) scale(0.84)">${b}</g>`))).png().toFile(join(OUT, "portraits", `${id}.png`));

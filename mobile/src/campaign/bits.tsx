@@ -41,7 +41,7 @@ export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Ite
   const upgrade = !compare || (delta !== null && delta > 0);
   return <View style={[styles.item, { borderLeftColor: QUALITY_COLOR[item.quality] }]}>
     <View style={styles.itemHead}>
-      <Text style={[styles.itemName, { color: QUALITY_COLOR[item.quality] }]} numberOfLines={1}>{itemName(item, lang)}</Text>
+      <Text style={[styles.itemName, { color: QUALITY_COLOR[item.quality] }]} numberOfLines={2}>{itemName(item, lang)}</Text>
       {compare?.uid !== item.uid && upgrade ? <Text style={styles.up}>▲ {c(lang, "better")}</Text> : null}
     </View>
     <Text style={styles.ilvl}>{c(lang, "itemLevel", { n: effectiveIlvl(item) })}{item.forged ? ` · ${c(lang, "forged", { n: item.forged })}` : ""}{effectiveIlvl(item) < level - 8 ? " ·  ↓" : ""}</Text>

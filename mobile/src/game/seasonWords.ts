@@ -27,6 +27,7 @@ const S = {
   claimed: { en: "Claimed", fr: "Réclamé" },
   locked: { en: "Tier {n}", fr: "Palier {n}" },
   rewardEmbers: { en: "{n} embers", fr: "{n} braises" },
+  rewardTitleFull: { en: "{name} title", fr: "titre {name}" },
   rewardTitle: { en: "Title: {name}", fr: "Titre : {name}" },
   kindFrame: { en: "Nameplate frame", fr: "Cadre de nom" },
   kindLook: { en: "Hero look", fr: "Allure de héros" },

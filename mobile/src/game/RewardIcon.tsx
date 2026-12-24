@@ -15,6 +15,9 @@ export function rewardLabel(lang: Lang, r: Reward): string {
   return lookDef(r.id)?.name[lang] ?? r.id;
 }
 
+/** The same with its kind, for a line of text on its own ("Early Bird title"). */
+export const rewardFull = (lang: Lang, r: Reward): string => r.k === "title" ? sw(lang, "rewardTitleFull", { name: titleName(lang, r.id) ?? r.id }) : rewardLabel(lang, r);
+
 export function RewardIcon({ r, hero, size = 32 }: { r: Reward; hero: number; size?: number }) {
   const box = { width: size, height: size };
   if (r.k === "embers") return <Image source={UPGRADE_ICON.heat} style={box} />;

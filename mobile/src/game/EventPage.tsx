@@ -242,7 +242,7 @@ const st = StyleSheet.create({
   heroRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" },
   heroImg: { width: 44, height: 44 },
   heroName: { fontWeight: "800", fontSize: 16 },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center", marginTop: 6 },
+  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", marginTop: 6 },
   ctaSecond: { backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1.5, borderColor: colors.gold },
   ctaRow: { flexDirection: "row", gap: 8 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },

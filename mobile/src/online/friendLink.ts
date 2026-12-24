@@ -14,3 +14,12 @@ export function friendCodeFromUrl(url: string | null | undefined): string | null
 
 /** Whether a link asks for the event that is on (trashpull://event: a post or a notice about it opens the game right there). */
 export const isEventLink = (url: string | null | undefined): boolean => /^trashpull:\/\/event\b/.test(url ?? "");
+
+/** The pages a trashpull://open/PAGE link can show: every page of the hub that needs nothing more to open. */
+export const LINK_PAGES = ["daily", "campaign", "coop", "endless", "season", "codex", "world", "friends", "settings"] as const;
+export type LinkPage = (typeof LINK_PAGES)[number];
+/** The page a trashpull://open/PAGE link asks for (the release test opens every page this way), or null. */
+export function pageFromUrl(url: string | null | undefined): LinkPage | null {
+  const name = /^trashpull:\/\/open\/([a-z]+)\/?$/.exec(url ?? "")?.[1];
+  return LINK_PAGES.find((p) => p === name) ?? null;
+}

@@ -125,7 +125,58 @@ def tap_text(want, w, h, tries=4):
 
 def in_fight():
     """A fight fills the screen: neither the event page's words nor its buttons are left on it."""
-    return not any(t in ("‹ Back", "PRIZES", "Fight", "Enter the crypt") for t, _, _ in texts())
+    return not any(t in ("‹ Back", "PRIZES", "Fight", "Enter the crypt", "Go", BROKEN) for t, _, _ in texts())
+
+
+# every page of the game: the link that opens it and words that are on it (any one of them). A page with a running clock cannot be
+# read (uiautomator waits for it to stand still), so it only counts as broken when the error screen, which is still, is there.
+PAGES = [
+    ("campaign", ["Brightvale", "Harrowfields", "Cinderdeep", "Blightmarch", "Your characters"]),
+    ("coop", ["Play with AI allies", "PLAY WITH AI ALLIES"]),
+    ("daily", ["Daily run", "DAILY DUNGEON RUN", "CHOOSE YOUR CLASS", "Practice"]),
+    ("endless", ["Endless Horde"]),
+    ("season", ["Season of Frost"]),
+    ("codex", ["Codex"]),
+    ("world", ["World board", "WORLD BOARD", "Friends", "Today's best runs"]),
+    ("friends", ["Friends"]),
+    ("settings", ["Settings", "SETTINGS", "Language", "LANGUAGE"]),
+]
+BROKEN = "Something went wrong"
+
+
+def open_every_page(pkg, out, problems):
+    """Opens each page by its link and reads it: a page that stops shows the error screen, which no crash log tells."""
+    for page, words in PAGES:
+        shell(f"am start -a android.intent.action.VIEW -d trashpull://open/{page} {pkg}")
+        time.sleep(5)
+        seen = [t for t, _, _ in texts()]
+        shot(out, f"page-{page}", width=420)
+        print(f"  page {page}: " + (" | ".join(seen[:25]) or "(not readable)"))
+        if any(BROKEN in t for t in seen):
+            problems.append(f"page {page}: it stops with \"{BROKEN}\"")
+        elif (seen or page == "coop") and not any(w in t for w in words for t in seen):
+            problems.append(f"page {page}: none of {words} is on the screen")
+        if not smoke.alive(pkg):
+            problems.append(f"page {page}: the game is not running any more")
+            return
+
+
+def ally_fight(pkg, out, problems):
+    """Co-op with AI allies, the part of it one phone can play: the first fight on the list, for a few seconds."""
+    shell(f"am start -a android.intent.action.VIEW -d trashpull://open/coop {pkg}")
+    time.sleep(4)
+    size = re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1]
+    w, h = int(size[0]), int(size[1])
+    if not tap_text("Go", w, h):
+        problems.append("co-op: no fight with AI allies to start")
+        return
+    time.sleep(10)
+    if not in_fight():
+        problems.append("co-op: the fight with AI allies did not start")
+    shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2 + 200} {int(h * 0.7)} 2500")
+    shot(out, "coop-allies", width=420)
+    if any(BROKEN in t for t, _, _ in texts()) or not smoke.alive(pkg):
+        problems.append("co-op: the fight with AI allies stopped")
 
 
 def main():
@@ -175,12 +226,21 @@ def main():
             shot(out, f"cal-{day}-classes", width=full)
             shell("input keyevent KEYCODE_BACK")
             time.sleep(2)
+        if day == "2027-02-26":
+            # everything is open by now: each page once, and a co-op fight
+            open_every_page(pkg, out, problems)
+            ally_fight(pkg, out, problems)
+            shell(f"am force-stop {pkg}")
+            shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
+            time.sleep(10)
         if event:
             shell(f"am start -a android.intent.action.VIEW -d trashpull://event {pkg}")
             time.sleep(6)
             shot(out, f"cal-{day}-event", width=full)
             seen = [t for t, _, _ in texts()]
             print("  on screen: " + " | ".join(seen[:70]))
+            if any(BROKEN in t for t in seen):
+                problems.append(f"{day}: the event page stops with \"{BROKEN}\"")
             if not any(event in t for t in seen):
                 problems.append(f"{day}: the event page does not say {event}")
             if fight:

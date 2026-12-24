@@ -37,7 +37,7 @@ type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
-import { friendCodeFromUrl, isEventLink } from "../online/friendLink";
+import { friendCodeFromUrl, isEventLink, pageFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
@@ -168,7 +168,7 @@ export function GameApp({ origin }: { origin: string }) {
   // a friend link or QR (trashpull://f/CODE) opens Friends with the code filled in
   const [friendCode, setFriendCode] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestivals(gameDay(), null)[0]; const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
+    const open = (url: string | null | undefined) => { const asked = pageFromUrl(url); if (asked && (asked !== "codex" || unlocked("codex"))) setPage(asked); const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestivals(gameDay(), null)[0]; const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
     void Promise.all([Linking.getInitialURL(), loadCalendar()]).then(([url]) => open(url)).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => open(url));
     return () => sub.remove();

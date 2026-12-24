@@ -113,7 +113,7 @@ Suggested 10.4.0, "Raid night": what is merged since 10.3.0 (list above), AN1, A
 | V4 | "So close": the raid recap's best try | About 13 s | NV2 | Waits for Kevin's pick |
 | V5 | "One life. Your guild remembers": death card and graveyard | About 20 s | HC1, a real Hardcore character | Before 4 February |
 
-Tutorials, up to 60 s each, in this order. New members: install, link your character, sign up for a raid, join a group, ask a crafter, read your run card. Officers: plan a raid, check readiness, soft reserves, close the raid. Guild leaders: add the bot, pick the loot rule, open the guild page. Before the guild leader ones: the officer guide says new servers are approved by hand, so Kevin decides on automatic approval first (`HOSTED_AUTO_APPROVE_DAYS`).
+Tutorials, up to 60 s each, filmed on the 10.4.0 test build so they show the polished screens, in this order. New members: install, link your character, sign up for a raid, join a group, ask a crafter, read your run card. Officers: plan a raid, check readiness, soft reserves, close the raid. Guild leaders: add the bot, pick the loot rule, open the guild page. Before the guild leader ones: the officer guide says new servers are approved by hand, so Kevin decides on automatic approval first (`HOSTED_AUTO_APPROVE_DAYS`).
 
 **Night of 23 December, where each ask is:**
 - Raid night check: AN1, being built. Addon screen polish and website page polish: each in its own thread, started again 24 December, 5 AM Toronto.

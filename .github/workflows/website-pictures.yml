@@ -6,16 +6,23 @@ permissions:
   contents: write
 concurrency: { group: website-polish-pictures, cancel-in-progress: true }
 jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { names: '${{ steps.n.outputs.names }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: n
+        run: echo "names=$(cat NAMES)" >> "$GITHUB_OUTPUT"
   pictures:
+    needs: list
+    strategy: { fail-fast: false, matrix: { name: '${{ fromJSON(needs.list.outputs.names) }}' } }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: tool }
-      - id: ref
-        run: echo "ref=$(cat tool/REF)" >> "$GITHUB_OUTPUT"; echo "name=$(cat tool/NAME)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: site, ref: '${{ steps.ref.outputs.ref }}', persist-credentials: false }
+        with: { path: site, ref: 'website-polish-${{ matrix.name }}', persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: site/package-lock.json }
       - run: npm ci && npx playwright install --with-deps chromium && npm run site:build
@@ -25,8 +32,17 @@ jobs:
           (node scripts/preview-site.mjs &) ; sleep 2
           node shoot.mjs ../out
         working-directory: site
+      - name: New baselines and bot page samples
+        run: |
+          npm run visual:update > ../out/visual.log 2>&1 || true
+          mkdir -p ../out/baselines && cp -r visual/baselines/. ../out/baselines/
+          rm -f shoot.mjs samples.ts
+          npx vitest run > ../out/vitest.log 2>&1 || true
+          npx tsc --noEmit -p . > ../out/tsc.log 2>&1 || true
+          npx eslint . > ../out/eslint.log 2>&1 || true
+        working-directory: site
       - name: Send the pictures to the output branch
-        env: { NAME: '${{ steps.ref.outputs.name }}' }
+        env: { NAME: '${{ matrix.name }}' }
         run: |
           cd out && git init -q -b out . && git add -A
           git -c user.name=pictures -c user.email=pictures@users.noreply.github.com commit -qm "Pictures: $NAME"

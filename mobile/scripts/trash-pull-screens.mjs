@@ -61,7 +61,7 @@ const SCENES = {
   crypt: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("TODAY'S CRYPT", "LA CRYPTE DU JOUR"); await s.shot("crypt"); } },
   world: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement"); await s.shot("world"); } },
   "world-off": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement"); await s.shot("world-off"); } },
-  "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.shot("friends-none"); } },
+  "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.page.waitForTimeout(7000); await s.shot("friends-none"); } },
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("⚙", "⚙"); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },

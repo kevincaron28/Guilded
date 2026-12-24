@@ -24,7 +24,8 @@ jobs:
         working-directory: mobile
       - run: npx tsc --noEmit -p .
         working-directory: mobile
-      - run: npx vitest@5.1.2 run src --reporter=dot
+      # policy.test.ts reads files from the repository root: quality.yml runs it there
+      - run: npx vitest@5.1.2 run src --reporter=dot --exclude src/ads/policy.test.ts
         if: always()
         working-directory: mobile
   build:

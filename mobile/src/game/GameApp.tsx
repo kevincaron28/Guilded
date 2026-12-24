@@ -307,7 +307,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   const started = !!save?.heroes[heroId];
   const season = seasonTiles(lang, account, go).find((t) => t.key === "season" && t.badge);
   const left1: Medallion[] = [
-    ...banners.slice(0, 2).map((b) => ({ key: b.key, label: b.name, sub: b.when.split(" · ").pop() ?? "", art: b.art, color: b.color, hot: b.live || !!b.badge, onPress: b.onPress })),
+    ...banners.slice(0, 2).map((b) => ({ key: b.key, label: b.name, sub: (b.when.split(" · ").pop() ?? "").replace("encore ", ""), art: b.art, color: b.color, hot: b.live || !!b.badge, onPress: b.onPress })),
     ...(season ? [{ key: "season", label: season.title, art: season.art, color: "#c08bff", hot: true, onPress: season.onPress }] : [])
   ];
   const right1: Medallion[] = [

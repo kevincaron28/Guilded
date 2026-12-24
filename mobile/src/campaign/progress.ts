@@ -314,6 +314,8 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   // the one-minute fight (blitz.ts): the crowd from the first second, cards on the go, the PULL. An ambush moves the foe.
   const zoneAt = opts.zoneIndex ?? ZONES.indexOf(zone), step = Number(stage.id.split("-")[1]);
   const shown = { ...paced, bossAt: paced.kind === "hold" ? paced.bossAt : Math.round(base.bossAt / STEPS_PER_SECOND) };
+  // a minute is short against monsters this tough: Hulking Foes takes back some of its Health (scripts/trash-pull-blitz-sim.ts)
+  if (twist === "hulking" || second === "hulking") base = { ...base, foeHp: Math.round(base.foeHp * 0.8), bossHp: Math.round(base.bossHp * 0.9) };
   base = { ...tuneBlitz(base, stage.kind, zoneAt, step),
     blitz: blitzMods(zone, shown, { heroic, twists: [twist, second], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(opts.thin !== undefined ? { thin: opts.thin } : {}) }) };
   let waves = blitzWaves(zone, shown, lootRng(seed ^ 0x5a17), twist);

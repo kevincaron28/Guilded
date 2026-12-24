@@ -255,3 +255,30 @@ describe("owner page editing", () => {
     await expect(editGuildPage(editable(null), "publish", serverId)).rejects.toThrow("Create the page first");
   });
 });
+
+describe("guild page polish (24 December 2026)", () => {
+  const armory = (count: number) => ({ fetchedAt: new Date("2026-12-24T10:00:00Z"), memberCount: count, faction: "HORDE",
+    rows: Array.from({ length: count }, (_, i) => ({ name: `Member${i}`, level: 60, className: "Druid", rankLabel: "Rank 3", source: "armory" })) }) as unknown as NonNullable<GuildPageView["armory"]>;
+
+  it("folds a long Armory roster after its first rows, and loses nobody", () => {
+    const html = renderGuildPage(view({ armory: armory(500) }));
+    expect(html).toContain("Show the other 460 members");
+    expect(html.indexOf("Member39 <")).toBeLessThan(html.indexOf("<details class=\"roster-rest\">"));
+    expect(html.indexOf("Member40 <")).toBeGreaterThan(html.indexOf("<details class=\"roster-rest\">"));
+    expect(html).toContain("Member499 <");
+    expect(renderGuildPage(view({ armory: armory(12) }))).not.toContain("<details class=\"roster-rest\">");
+  });
+
+  it("names classes in French on a French guild page", () => {
+    const html = renderGuildPage(view({ language: "fr", armory: armory(1) }));
+    expect(html).toContain("<td>Druide</td>");
+    expect(html).toContain("<td>Guerrier</td>");
+    expect(renderGuildPage(view({ armory: armory(1) }))).toContain("<td>Druid</td>");
+  });
+
+  it("starts with a skip link to the main text", () => {
+    const html = renderGuildPage(view());
+    expect(html).toMatch(/<body><a class="skip" href="#main">/);
+    expect(html).toContain('<main id="main"');
+  });
+});

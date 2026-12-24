@@ -187,6 +187,7 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
     if (result.won) void reviewMoment();
   };
 
+  if (finished) console.warn("TPDBG page draws the result", finished.result.won);
   const closeGame = () => { setGame(null); setFinished(null); };
 
   let body;

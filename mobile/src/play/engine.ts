@@ -2316,6 +2316,8 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
     };
     return m;
   });
+  // TEST BRANCH ONLY: the raid boss after eight seconds and heroes who last, for pictures of the raid grounds and circles
+  if (stage.mods.bossAt > 240) { stage = { ...stage, mods: { ...stage.mods, bossAt: 240, bossHp: stage.mods.bossHp * 6 } }; for (const m of members) { m.mods = { ...m.mods, bossAt: 240 }; m.maxHp *= 40; m.hp = m.maxHp; } }
   swapIn(run, members[0]!);
   run.mods = { ...stage.mods };
   return { run, members, world: { ...stage.mods } };

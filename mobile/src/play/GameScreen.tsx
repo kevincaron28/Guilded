@@ -232,6 +232,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const hint = useRef<{ step: number; until: number }>({ step: session.run.tick === 0 ? 0 : 9, until: 0 });
   const [showHint, setShowHint] = useState<WordKey | null>(session.run.tick === 0 ? "drag" : null);
   const ended = useRef(false);
+  const dbg = useRef<string>("play");
   const coopKey = useRef("");
   const coopWaitRef = useRef(false);
   const lastHud = useRef(0);
@@ -270,7 +271,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     const run = session.run;
     sound.music(false);
     sound.play(run.won || (run.alive && !gaveUp) ? "victory" : "defeat");
-    if (onFinish) { onFinish(run, gaveUp); return; }
+    if (onFinish) { try { onFinish(run, gaveUp); console.warn("TPDBG onFinish ok"); } catch (e) { console.warn("TPDBG onFinish threw", String(e), (e as Error).stack); throw e; } return; }
     saveLocal();
     const score = scoreOf(run);
     setResult({ run, score, gaveUp, mode: session.mode, practiceBest, day: session.day });
@@ -324,6 +325,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      if (session.run.phase !== dbg.current) { console.warn("TPDBG phase", dbg.current, session.run.phase, session.run.tick, uiRef.current, fellAt.current, now); dbg.current = session.run.phase; }
       // on a fast screen that cannot keep up, a steady 60 (FramePace)
       if (!pace.draw(now, last ? (now - last) / 1000 : 0, lastWork)) return;
       const began = performance.now();
@@ -459,12 +461,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
             setPhase("levelup");
           }, LEVEL_BEAT_MS);
         } else if (phase === "done") {
+          console.warn("TPDBG done", run.tick, run.hp, run.alive, now);
           // the boss falls in full view before the result comes; a hero who goes down gets a beat too
           if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } else if (run.bossDown) fx.rout(run, now); }
           else finish(false);
         }
       }
-      if (fellAt.current && now - fellAt.current > fallMs.current) { fellAt.current = 0; finish(false); }
+      if (fellAt.current && now - fellAt.current > fallMs.current) { fellAt.current = 0; console.warn("TPDBG finish", ended.current, now); finish(false); }
       const zoom = size.width / viewUnits(size, !!run.blitz);
       if (uiRef.current !== "result") fx.ambient(dt, run, size.width / 2 / zoom, size.height / 2 / zoom);
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");

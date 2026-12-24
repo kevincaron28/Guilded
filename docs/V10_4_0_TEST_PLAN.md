@@ -1,0 +1,48 @@
+# 10.4.0: in-game test list
+
+Kevin, 24 December 2026: "10.4 will release after in game testing later this week so we can polish". Nothing is
+released before he has tested: no version bump, no "Release 10.4.0" PR, no CurseForge, Store or website upload.
+What a test finds goes in the table at the end, is fixed on main, and is tested again.
+
+What is in it: ROADMAP.md, "What a 10.4.0 release from main would hold", plus AN1, AN2, NV1, NV2 and the addon
+screen polish of 24 December. Until the release the test build still shows version 10.3.0.
+
+## 1. Before Kevin plays (PC session, WoW closed, never while he plays)
+
+1. Bot: `redeploy-oracle.bat --yes` on clean, pulled main. It dumps the database first, then adds the raid supplies
+   table (#1942). The PvP group posts (#1947) need the same redeploy. Check `/health`.
+2. Addon: back up `_forever_\Interface\AddOns\Guilded` (and `GuildedDungeons`, `GuildedDuels`), then copy
+   `addon\Guilded`, `GuildedDungeons` and `GuildedDuels` from main, keeping the installed `Standings.lua`.
+   There are new files, so a `/reload` is not enough: WoW has to be started again.
+3. Companion: run it from main, or from an installer built from main. The installed 10.3.0 companion does not carry
+   the raid night check, the raid supplies or the size of a posted PvP group.
+
+## 2. Alone, about 15 minutes
+
+Turn on `/console scriptErrors 1` first. After a click that goes to Discord, type `/reload` and give the companion a
+minute.
+
+| # | Do this | It is right when |
+|---|---|---|
+| 1 | `/guilded`, then open every page once, in the small and the large window | Nothing is cut or covered, no error window (SP1) |
+| 2 | Options page; `/guilded groups`; Raid sign-up; Loot | Buttons fit their words, in French too (SP1) |
+| 3 | Hover the minimap button; open the game's group finder, calendar and guild window | Guilded's own buttons and tooltips sit where they should (SP2) |
+| 4 | `/guilded raidrecap sample` | The card opens with bosses, tries, loot and names; Copy opens the full text and the X closes it (NV2). Do not press Share: it writes one line in guild chat |
+| 5 | `/guilded supplies` with a raid planned | The next raid's flasks and food show; press + on one, `/reload`, and the raid post's Supplies button in Discord shows your name (NV1) |
+| 6 | The same item from the Supplies button in Discord, then `/reload` | The game shows the new number (NV1) |
+| 7 | `/guilded groups`, Post a group, type Battleground, Warsong Gulch, 10 players | After a `/reload` the group is in Discord with its English name and 10 places (AN2). Members see this post: use the test server, or cancel it after |
+| 8 | The same with World PvP | Same; there is no Arena choice on WoW Forever (AN2) |
+
+## 3. With a raid or a group
+
+| # | Do this | It is right when |
+|---|---|---|
+| 9 | An officer opens the Raid page with the raid gathered and presses Scan group | The people without a flask or food are listed under the item that fits their role; item icons and French item names are right; the list scrolls (AN1) |
+| 10 | Kill or wipe on a boss, leave the raid, wait a minute | The recap opens once by itself, with the right tries and loot (NV2) |
+| 11 | A raid sign-up answer, a bid, a loot council popup, a call for help | Each window is readable and its buttons fit (SP1) |
+
+## 4. What was found
+
+| Date | Check | What was wrong | Fixed in |
+|---|---|---|---|
+| | | | |

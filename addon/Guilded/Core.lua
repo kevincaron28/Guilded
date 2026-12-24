@@ -1045,13 +1045,20 @@ local function showCharacterExport(text, title, anchor, onNext)
     background:SetPoint("TOPLEFT", exportFrame, "TOPLEFT", 8, -8)
     background:SetPoint("BOTTOMRIGHT", exportFrame, "BOTTOMRIGHT", -8, 8)
     background:SetColorTexture(0, 0, 0, 0.85)
+    if rawget(exportFrame, "guildedFrameSkin") then background:Hide() end -- the painted background is solid
     if UISpecialFrames then table.insert(UISpecialFrames, "GuildedCharacterExport") end
     local title = exportFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOP", 0, -10)
+    title:SetPoint("TOP", 0, -16)
     title:SetText(exportTitle)
     exportFrame.titleText = title
     local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, exportFrame, "UIPanelScrollFrameTemplate"))
-    scroll:SetPoint("TOPLEFT", 15, -36)
+    scroll:SetPoint("TOPLEFT", 20, -42)
+    local field = exportFrame:CreateTexture(nil, "BORDER")
+    field:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 3); field:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 4, -3)
+    if field.SetColorTexture then field:SetColorTexture(0, 0, 0, 0.55) end
+    local x = ns.skinned("closeButton", CreateFrame("Button", nil, exportFrame, "UIPanelCloseButton"))
+    x:SetPoint("TOPRIGHT", exportFrame, "TOPRIGHT", 0, 0)
+    x:SetScript("OnClick", function() exportFrame:Hide() end)
     scroll:SetSize(470, 24)
     local box = CreateFrame("EditBox", nil, scroll)
     box:SetSize(490, 24)
@@ -1062,7 +1069,7 @@ local function showCharacterExport(text, title, anchor, onNext)
     box:SetScript("OnEnterPressed", function() exportFrame:Hide() end)
     local close = ns.skinned("button", CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate"))
     close:SetSize(80, 22)
-    close:SetPoint("BOTTOM", 0, 10)
+    close:SetPoint("BOTTOM", 0, 16)
     close:SetText(ns.L and ns.L("Close") or "Close")
     close:SetScript("OnClick", function() exportFrame:Hide() end)
     exportFrame.box = box
@@ -1070,7 +1077,7 @@ local function showCharacterExport(text, title, anchor, onNext)
     -- Next (only when the caller passes a callback): shows the following line, e.g. the next name to invite.
     local nextButton = ns.skinned("button", CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate"))
     nextButton:SetSize(80, 22)
-    nextButton:SetPoint("BOTTOMRIGHT", -14, 10)
+    nextButton:SetPoint("BOTTOMRIGHT", -18, 16)
     nextButton:SetText(ns.L and ns.L("Next") or "Next")
     nextButton:SetScript("OnClick", function() if exportFrame.onNext then exportFrame.onNext() end end)
     nextButton:Hide()
@@ -1088,7 +1095,10 @@ local function showCharacterExport(text, title, anchor, onNext)
   local viewport = multi and math.min(240, lines * 16 + 8) or 24
   exportFrame.box:SetSize(470, multi and math.max(viewport, lines * 16 + 8) or 24)
   exportFrame.scroll:SetSize(470, viewport)
-  exportFrame:SetSize(520, viewport + 90)
+  exportFrame:SetSize(520, viewport + 100)
+  -- One line needs no scrollbar.
+  local bar = exportFrame.scroll.ScrollBar
+  if type(bar) == "table" and bar.SetAlpha then bar:SetAlpha(multi and 1 or 0); if bar.EnableMouse then bar:EnableMouse(multi) end end
   exportFrame.box:SetText(text)
   -- Streamer mode: a box holding a hidden value (gold, IDs) shows no text; Ctrl+A, Ctrl+C still copy it.
   if ns.streamer and ns.streamer.styleCopyBox then
@@ -2148,7 +2158,7 @@ ns.MODULES = {
   { key = "digest", name = "Login digest", desc = "what changed since your last login", commands = { "digest" } },
   { key = "chattab", name = "Guilded chat tab", desc = "Guilded's own lines in a separate chat tab", commands = { "chat" } },
   { key = "tooltip", name = "Item tooltips", desc = "who wants an item and what it costs, on item tooltips", commands = {} },
-  { key = "consumables", name = "Consumable scan", desc = "who is missing a flask or food", commands = { "consumes" } },
+  { key = "consumables", name = "Consumable scan", desc = "who is missing a flask or food", commands = { "consumes", "raidcheck" } },
   { key = "sim", name = "Test tools", desc = "fake raid and dungeon runs for officers", commands = { "sim" } },
   { key = "guildmap", name = "Guild map", desc = "guildmates on your world map and minimap", commands = { "map" } },
   { key = "scores", name = "Dungeon scores", desc = "a dungeon score per player from recorded runs, on tooltips", commands = { "score" } },
@@ -2160,6 +2170,7 @@ ns.MODULES = {
   { key = "pugcheck", name = "Pug gear check", desc = "item level and missing enchants of group members from outside the guild", commands = { "pugcheck" } },
   { key = "milestones", name = "Milestone announcements", desc = "level, first dungeon clear, honorable kills and duel wins in guild chat, if you turn them on", commands = { "milestones", "announce" } },
   { key = "raidsignup", name = "Raid sign-up", desc = "sign up for guild raids in game, with role and class counts", commands = { "signups" } },
+  { key = "raidrecap", name = "Raid recap", desc = "your raid night on one card: bosses, tries, loot, who came", commands = { "raidrecap" } },
   { key = "groupfinder", name = "Guild groups", desc = "the guild's open groups from the Discord group finder and the phone: join, leave, invite", commands = { "groups" } },
   { key = "worldpvp", name = "World PvP stats", desc = "open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish", commands = { "worldpvp", "wpvp", "enemies" } },
   { key = "hardcore", name = "Hardcore death cards", desc = "on a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board", commands = { "hardcore" } },

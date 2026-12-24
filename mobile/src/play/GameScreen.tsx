@@ -39,8 +39,7 @@ const FLOORS: Record<string, number> = {
   fen: require("../../assets/play/floor-fen.jpg"),
   dunes: require("../../assets/play/floor-dunes.jpg"),
   frost: require("../../assets/play/floor-frost.jpg"),
-  // Trash Pull 1.3's Frost Crypt (campaign/frostCrypt.ts) reuses Frosthollow's floor and walls until it has its own
-  frost_crypt: require("../../assets/play/floor-frost.jpg"),
+  frost_crypt: require("../../assets/play/floor-frost_crypt.jpg"),
   cinder: require("../../assets/play/floor-cinder.jpg"),
   blight: require("../../assets/play/floor-blight.jpg")
 };
@@ -52,7 +51,7 @@ const WALLS: Record<string, number> = {
   fen: require("../../assets/play/wall-fen.jpg"),
   dunes: require("../../assets/play/wall-dunes.jpg"),
   frost: require("../../assets/play/wall-frost.jpg"),
-  frost_crypt: require("../../assets/play/wall-frost.jpg"),
+  frost_crypt: require("../../assets/play/wall-frost_crypt.jpg"),
   cinder: require("../../assets/play/wall-cinder.jpg"),
   blight: require("../../assets/play/wall-blight.jpg")
 };
@@ -573,7 +572,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />
         <MenuButton label={soundOn ? w(lang, "soundOn") : w(lang, "soundOff")} onPress={toggleSound} />
         <MenuButton label={meterOn ? w(lang, "meterOn") : w(lang, "meterOff")} onPress={toggleMeter} />
-        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : w(lang, "quitPractice")}
+        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : session.mode === "campaign" ? w(lang, "leaveFight") : w(lang, "quitPractice")}
           onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
       </View> : <View style={styles.menu}>
         <Text style={styles.confirm}>{session.mode === "coop" ? w(lang, "coopLeaveSure") : w(lang, "giveUpDaily")}</Text>
@@ -850,15 +849,15 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   loading: { color: colors.muted, fontSize: 14 },
   top: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 16 },
-  topSide: { flex: 1 },
+  topSide: { flex: 1, minWidth: 0 },
   unit: { flexDirection: "row", alignItems: "center" },
   unitRing: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   unitImg: { width: 52, height: 52 },
   unitLevel: { position: "absolute", left: -2, bottom: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#1a140a", borderWidth: 1.5, borderColor: colors.gold, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   unitLevelText: { color: colors.gold, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  unitBody: { marginLeft: 6, flexShrink: 1, minWidth: 84 },
+  unitBody: { marginLeft: 6, marginRight: 6, flex: 1, minWidth: 0, maxWidth: 96 },
   unitName: { fontSize: 13, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4 },
-  unitBar: { height: 14, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: "#3a3224", overflow: "hidden", justifyContent: "center", marginTop: 2, width: 96 },
+  unitBar: { height: 14, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: "#3a3224", overflow: "hidden", justifyContent: "center", marginTop: 2 },
   unitFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   unitBarText: { color: "#fff", fontSize: 9.5, fontWeight: "800", textAlign: "center", textShadowColor: "#000", textShadowRadius: 3, fontVariant: ["tabular-nums"] },
   party: { position: "absolute", left: 10, gap: 4, width: 104 },

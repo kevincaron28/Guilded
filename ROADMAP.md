@@ -71,7 +71,7 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 
 | # | Item | Where | Effort | State |
 | --- | --- | --- | --- | --- |
-| AN1 | Raid night check in game: before a planned raid, the addon's Raid page lists signed-up raiders missing a flask or food (from the `/guilded consumes` scan), the flask and food that fit their role, today's lowest auction house price and up to three guild crafters. The bot already works this out for `/readiness` (`src/services/raid-shopping-list.ts`); it reaches the addon in the standings file the companion downloads. Read only: nothing is bought or sent. Helps get Pull Before Ready raid-ready | Addon, companion, bot | Medium | Not started |
+| AN1 | Raid night check in game: before a planned raid, the addon's Raid page lists signed-up raiders missing a flask or food (from the `/guilded consumes` scan), the flask and food that fit their role, today's lowest auction house price and up to three guild crafters. The bot already works this out for `/readiness` (`src/services/raid-shopping-list.ts`); it reaches the addon in the standings file the companion downloads. Read only: nothing is bought or sent. Helps get Pull Before Ready raid-ready | Addon, companion, bot | Medium | Built 24 Dec, PR open: merge, then a bot redeploy and the next companion and addon release, wait for Kevin |
 | AN2 | More group types from the addon: post PvP and other groups from the Guild groups page and `/guilded groups post`, not only dungeons (#1896 posts dungeons only; Discord and the phone already have PvP and other groups, #1872) | Addon, bot | Small | Not started |
 | AN3 | Boards and cards for the other WoW versions (stage S2c in [docs/plans/OTHER_WOW_VERSIONS.md](docs/plans/OTHER_WOW_VERSIONS.md)): the guild boards and cards that still read WoW Forever data only use the guild's own version, so Classic Era, TBC Anniversary, Mists Classic and Retail guilds see their own boards. Public sections stay WoW Forever only unless Kevin decides otherwise | Bot, website | Medium to large | Not started |
 | AN4 | Mists Classic in the companion: a Mists Classic install in `_classic_` gets addon installs and updates from the companion (today it is left unjudged because the live Forever client can also save there) | Companion | Small to medium | Not started |
@@ -80,12 +80,47 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Discord sync for every version, merged 22 December); close it on Kevin's yes.
 
 **What a 10.4.0 release from main would hold (checked 23 December 2026 against main b3479ee; v10.3.0 is 73c1c03):**
-- Addon (Guilded): post a group from the Guild groups page, `/guilded groups post DUNGEON [role]` (#1896).
+- Addon (Guilded): post a group from the Guild groups page, `/guilded groups post DUNGEON [role]` (#1896); once merged, the raid night check on the officers' Raid page, `/guilded raidcheck` (AN1; needs the bot redeploy and the new companion too).
 - Companion: shares your fresh GoldCandle auction scans with your guild and fills in guildmates' prices (GP8, #1907); streamer mode hides the Discord name, WoW account names and folder path in the companion window (SM7, #1907). A new installer and Store build are needed.
 - Bot: a redeploy for #1904, #1906 and #1907 (the group post answers from #1896 need the bot too).
 - GoldCandle (its own CurseForge project): guild prices in its window, `***` for your own gold and profit under streamer mode, a lone listing far under the rest left out when posting, and "sells fast / slowly" in tooltips (#1907) go in its next version after 0.7.0.
 
-Still needs Kevin in game or Discord (unchanged): G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
+Still needs Kevin in game or Discord: once AN1 is out, the Raid page's raid night check on a real raid night (item icons and French item names, the scroll, Scan group with the raid gathered); and, unchanged: G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
+
+## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
+
+**Kevin picked NV1 and NV2 for 10.4.0 on 24 December ("Build both"). Everything else waits for his pick, and no video is filmed or posted before it.** It sits on top of AN1 to AN5 above. Research read on 24 December: raiders' loudest complaint this month is the cost of flasks and food ([US forum](https://us.forums.blizzard.com/en/wow/t/my-core-is-falling-apart-because-of-raiding-cost/2450913), [EU forum](https://eu.forums.blizzard.com/en/wow/t/consumables-are-killing-raiding-big-time/651299)); Blizzard said on 16 December that it is discussing consumables and will talk about them on its January podcast ([post](https://eu.forums.blizzard.com/en/wow/t/wow-forever-additional-raid-adjustments-16-december/651499/1)); Hardcore opens on 4 February 2027 ([Blizzard Watch](https://blizzardwatch.com/2026/12/17/wow-forever-hardcore-mode-releases-february-4-2027/)). Boss plans and raid markers stay in Pullscript, not here.
+
+Suggested 10.4.0, "Raid night": what is merged since 10.3.0 (list above), AN1, AN2, the addon screen polish of 24 December, NV1 and NV2. Suggested 10.5.0, "Hardcore", out before 4 February: HC1, HC2, NV3 and AN4. AN3, AN5 and the rest after.
+
+| # | Idea | Where | Effort | State |
+| --- | --- | --- | --- | --- |
+| NV1 | Raid supplies: for a planned raid, one shared list of the flasks and food the signed-up raiders need, with what the guild bank holds, today's price, who can craft it, and an "I'll bring it" button in game and in Discord. The website's raid preparation page already has a supplies list with pledges (`src/services/raid-planning.ts`). Nothing is bought, traded or sent. The item list stays a data file, because Blizzard may change consumables | Addon, companion, bot, website | Large | In progress (24 December), after NV2 |
+| NV2 | Raid recap window in game after the last boss: kills, tries and the best try per boss, who came, loot. The addon already records pulls and kills (`Modules/RaidProgress.lua`). Private until someone presses Share | Addon | Small to medium | In progress (24 December) |
+| NV3 | Officer quick start: a guild leader path in the first-run setup (loot rule, first raid night, a line to share with the guild), addon only at first | Addon | Medium | Waits for Kevin's pick |
+| NV4 | Fair bench in game: officers see who sat out lately when they fill the raid. The website works it out already (`src/services/bench-rotation.ts`); advice only | Addon, companion | Small to medium | Waits for Kevin's pick |
+| NV5 | Addon check on the Officer page: who runs Guilded and who is on an old version. Today it is one chat line, `/guilded peers` | Addon | Small | Waits for Kevin's pick |
+| HC1 | Hardcore page in the addon: the guild's graveyard and longest-alive board, today only on Discord (`/leaderboard`), same privacy switches | Addon, companion | Small to medium | Waits for Kevin's pick |
+| HC2 | Duels to the death (`/makgora`) kept apart from normal duels in Guilded Duels. Needs a look on a real Hardcore character for what the game reports | Addon, bot | Small, once tested | Waits for Kevin's pick |
+
+**Videos, round 2** (free tools; real in-game captures with streamer mode on; English and French; each post waits for Kevin's yes). Make first: V1 before the release, V2 and V3 with it.
+
+| # | Video | Length | Needs | State |
+| --- | --- | --- | --- | --- |
+| V1 | "Join your guild's group without leaving the game": one group on Discord, in the addon and on the phone | About 20 s | 10.3.0 | Waits for Kevin's pick |
+| V2 | "Pull in ten minutes. Who forgot a flask?": the raid night check | About 15 s | AN1 | Waits for Kevin's pick |
+| V3 | "Raid night is eating your gold": raid supplies | About 20 s | NV1 | Waits for Kevin's pick |
+| V4 | "So close": the raid recap's best try | About 13 s | NV2 | Waits for Kevin's pick |
+| V5 | "One life. Your guild remembers": death card and graveyard | About 20 s | HC1, a real Hardcore character | Before 4 February |
+
+Tutorials, up to 60 s each, filmed on the 10.4.0 test build so they show the polished screens, in this order. New members: install, link your character, sign up for a raid, join a group, ask a crafter, read your run card. Officers: plan a raid, check readiness, soft reserves, close the raid. Guild leaders: add the bot, pick the loot rule, open the guild page. Before the guild leader ones: the officer guide says new servers are approved by hand, so Kevin decides on automatic approval first (`HOSTED_AUTO_APPROVE_DAYS`).
+
+**Night of 23 December, where each ask is:**
+- Raid night check: AN1, built and merged (#1924); it needs a bot redeploy and the next addon release. Addon screen polish (SP list) and website page polish (WS list): built, merging on 24 December on Kevin's word.
+- Lost guild invite requests: fixed and live (#1916, bot on a838e55 since 23 December, 9:58 PM Toronto). Left: two older requests that were probably ticked off by mistake; Kevin asks those players.
+- That same redeploy holds #1891 to #1897, #1904, #1906 and #1907, so the website items WP5 to WP13 below that say "live after the next bot redeploy" are on the running bot.
+- Ways Guilded could earn money (companion, addon, website, bot): the plan is written, nothing changed. Waits for Kevin: take the coffee tip request off the addon's settings page, since that research found Blizzard's addon policy allows such requests only outside the game. It would go in 10.4.0.
+- Trash Pull (launch 1.2.0, art, screens, sign-in bonuses): [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md), kept by its own channel. GoldCandle's shows: Trading-Wow `media/ROADMAP.md`.
 
 ## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")
 
@@ -110,6 +145,26 @@ What the website already has, so it is not on this list: role and class filters 
 | WP13 | Members-only website pages for guild news (pinned announcements), polls, the activity feed and My week, which exist on the phone only | #1833, #1834, #1836, #1837, #1838, #1839, #1849 | Large | Merged 23 Dec (#1906): /me/news, /me/polls, /me/activity, /me/week; the phone's personal weekly checklist stays on the phone; live after the next bot redeploy |
 
 Not recommended: a website copy of the phone's Wowhead news tab (#1860). It would be headlines from another site, the kind of low-value content AdSense refused.
+
+## Website polish, page by page — requested 23 December 2026 (Kevin: "go through the guilded website page by page and make sure everything is polished and professional research for insparation and add to roadmao if anything is missing")
+
+Every public page was pictured in English and French, on a phone (390 px) and a computer (1280 px), and checked for overflow, contrast, headings, pictures, links and stale text. The live boards were read too. Kevin said "Merge and redeploy" on 24 December.
+
+| # | What | Where | State |
+| --- | --- | --- | --- |
+| WS1 | Design pass: readable line length and text size, calmer headings, even cards, the quick reference as cards on a phone, the release date beside the version, French #links that land on the French text, the two hidden parts of the link guide shown again | Static site, PR #1929 | Merged 24 Dec; live with the site build |
+| WS2 | Old text: raid and dungeon articles rewritten now that the raids are open, phone app page with pictures and iPhone, stale tiles, one duplicate download page kept out of Google | Static site, PR #1925 | Merged 24 Dec; live with the site build |
+| WS3 | Boards and guild pages: "World firsts" became "First kills on Guilded" (other guilds killed those bosses first), same logo and colours as the site, tabs and breadcrumbs on the raid pages, the overview opens on the busiest level range, long guild rosters fold, class names in French, clearer empty, sign-in and 404 pages | Bot pages, PR #1926 | Merged 24 Dec; live after the next bot redeploy |
+| WS4 | The phone app still says "World firsts" on its Raids board (`mobile/src/stats/RaidsBoard.tsx`, `raidsView.ts`, words in EN and FR). Same wrong claim as the website: call them "First kills on Guilded". The JSON field stays `worldFirsts` | Phone app | To do |
+| WS5 | `docs/WEEKLY_RECORDS_REDDIT_TEMPLATE.md` tells us to post "World first on [boss]" and "firsts are worldwide". Do not post that: only first kills among Guilded guilds are known | Docs, marketing | To do |
+| WS6 | New pictures for the features page: today's are from 9.0.7 to 9.6 and several windows are empty (crafting orders, open raids, raid sign-up, calendar). Retake with real data on the polished 10.4.0 screens, names hidden | Needs the game on Kevin's PC | To do, after the addon screen polish |
+| WS7 | Weekly recap on guild pages shows times that cannot be right (Dire Maul in 4:01, Blackmaw Hold in 4:42, both faster than the records beside them) and lists records out of order. Find where partial runs get in (`src/services/guild-page-recap.ts`) | Bot | To do |
+| WS8 | French boards mix "tu" and "vous". The static site and most boards say "vous": choose one and sweep `src/services/*-web.ts`, `guild-directory.ts`, `linked-signins.ts`, `raid-progress.ts` | Bot pages | To do, Kevin picks tu or vous |
+| WS9 | The streamer kit page says Guilded is "in beta" twice; the rest of the site presents 10.3.0 as a release | `site/pages/streamers.md`, `.fr.md` | Kevin decides |
+| WS10 | The addon runs on five WoW versions since 10.2.0, and Discord sync since 10.3.0, but the public pages speak of WoW Forever only (the 7 November rule). Say so on the download page, or keep it quiet | Static site | Kevin decides |
+| WS11 | Quebec Gold's guild page intro names cores that are not the core shown under it (Pull Before Ready). Kevin rewrites it with `/mod page` | Discord | Kevin |
+| WS12 | Ideas from strong raid and addon sites, not started: a short stat strip and "on this page" links on the raid boards, a small FAQ on the download page, a boss list with kill counts per raid | Bot pages, static site | Ideas |
+| WS13 | The French sample pictures of the phone app say "Les Profondeurs": the raid name must stay "Barrow Deeps" in French too. Change the names in `mobile/store/capture-screenshots.mjs`, then retake `site/images/phone/app-*-fr.webp` and the French store pictures | Phone app pictures | To do |
 
 ## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
 
@@ -152,6 +207,23 @@ Goal: GoldCandle has a posting price for every item before Kevin's first scan, f
 | GP6 | **Kevin's test:** with the companion open and GoldCandle installed, wait for the line above in the companion's activity log, then `/reload` in game and type `/gc market`: it names your house, Horde or Alliance, the item count and the age. Open the auction house Post tab before any scan: items show a price. If the house is wrong: `/gc market normal` (or `rp`, `rppvp`), `/reload`, wait a few minutes, `/reload` again | Kevin, in game | Done 17 Dec by the PC session on Lebowski Banker: `/gc market` "US PvP, Horde, 7676 items, from 2 h ago"; Post scan priced 35 items, filed under PvP - Horde |
 | GP7 | Ship in the next companion and GoldCandle release (10.1, on Kevin's go) (the companion build must include `goldcandle-prices.mjs`, already in `companion-app/package.json`) | Release | Shipped in 10.1.0 (17 Dec): companion installer and GoldCandle 0.5.2 Beta on CurseForge |
 | GP8 | Possible later, from Blackthornes Tradeskills: share prices between guildmates through Guilded for items nobody scanned lately; ignore a lone listing far under the rest when undercutting; a "sells fast / slow" mark from the app's listed and sold counts | Addon, companion | Merged 23 Dec (#1907): guild prices from guildmates' fresh scans (`/gc market guild off`), lone low listing ignored (`/gc lone off`), sells fast / slowly in tooltips; needs a bot redeploy (new table), the Worker route and the next addon and companion release |
+
+## Addon screen polish — requested 23 December 2026 (Kevin: "Go through guilded addon one screen at a time and make sure we polished")
+
+Every page, window and popup of the Guilded addon was drawn from the real code in English and French (57 pictures, `scripts/guilded-preview`) and fixed in seven pull requests of 24 December, stacked in this order: preview pictures, French accents, main window, raid pages, home/character/guild/dungeon pages, crafting/layer/officer/settings pages, separate windows and popups. They go in the next addon version (10.4.0). Merge, version bump and upload wait for Kevin's yes.
+
+To draw the pictures again: `node scripts/guilded-preview/dump.mjs OUT --lang fr`, then `python3 scripts/guilded-preview/render.py OUT OUT` (Python needs Pillow). They are for review only; the CurseForge galleries use real in-game captures.
+
+| # | Item | Effort | State |
+| --- | --- | --- | --- |
+| SP1 | A look in the real game, English and French, after the pull requests are in a test build: the main window at small and large size, one raid answer, a bid and a council popup, the call for help window, the setup window, and the Options page at its real width | Small | Needs the game |
+| SP2 | Screens that live inside the game's own windows, which the preview cannot draw: the Dungeons pane in the group finder, the buttons on the guild calendar, the guild window tab, the minimap button and all tooltips | Small | Needs the game |
+| SP3 | Standings as a real table (rank, name in class colour, PR, EP, GP, last raid) like the dungeon board; today it is one block of text | Small to medium | Not started |
+| SP4 | Bids and loot council answers on the Loot page as rows with an Award button each, in place of a numbered text list | Medium | Not started |
+| SP5 | One French word for a raid core: the addon says "core", "noyau" and "groupe de raid" | Small | Not started |
+| SP6 | The same check of every screen in German and Spanish: new texts are translated, but only English and French were looked at | Small | Not started |
+| SP7 | The To invite window as short as its list (it keeps its full height when nobody waits) | Small | Not started |
+| SP8 | Shaman blue and the blue score colour are hard to read on the navy background; a lighter blue for text only | Small | Not started |
 
 ## Streamer mode — requested 16 December 2026 (Kevin: "new item from roadmap, a streamer mode in game addon that hides confidential stats in the addon")
 

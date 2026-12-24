@@ -40,8 +40,10 @@ describe('edition-specific downloads', () => {
     if (curseforge.version === published) for (const url of Object.values(curseforge.editions?.forever ?? {})) expect(html).toContain(`href="${url}"`);
     expect(html).not.toContain('undefined');
     const sitemap = page('sitemap.xml');
-    expect(sitemap).toContain('https://guildedwow.com/fr/editions/forever/');
-    expect(sitemap).toContain('https://guildedwow.com/editions/forever/</loc>');
+    // The same downloads as /download/ and /forever/: kept out of search and of the sitemap (24 Dec 2026).
+    expect(sitemap).not.toContain('/editions/forever/');
+    expect(sitemap).toContain('https://guildedwow.com/fr/forever/');
+    expect(page('editions/forever/index.html')).toContain('name="robots" content="noindex,follow"');
     for (const other of ['classic-era', 'classic-tbc', 'classic-mists', 'retail']) expect(sitemap).not.toContain(`/editions/${other}/`);
   });
 

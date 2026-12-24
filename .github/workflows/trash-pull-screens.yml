@@ -1,0 +1,73 @@
+name: Trash Pull screens
+# Pictures of every Trash Pull screen, English and French, small and large phone (mobile/scripts/trash-pull-screens.mjs), from
+# the game exported for the web. Run by hand, or by pushing a trash-pull-polish branch. Builds nothing for a store.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["trash-pull-polish*"]
+    paths: ["mobile/**", ".github/workflows/trash-pull-screens.yml"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: trash-pull-screens-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+        working-directory: mobile
+      - run: npx tsc --noEmit -p .
+        working-directory: mobile
+      # policy.test.ts reads files from the repository root: quality.yml runs it there
+      - run: npx vitest@5.1.2 run src --reporter=dot --exclude src/ads/policy.test.ts
+        if: always()
+        working-directory: mobile
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_VARIANT: game
+      CI: "1"
+      # the pictures never touch the live game: the online link and the website of this export lead nowhere
+      EXPO_PUBLIC_COOP_RELAY: ws://127.0.0.1:9/never
+      EXPO_PUBLIC_GUILDED_WEB_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+        working-directory: mobile
+      - name: Export the game for the web
+        working-directory: mobile
+        run: |
+          mkdir -p public && cp node_modules/canvaskit-wasm/bin/full/canvaskit.wasm public/
+          npx --no-install expo export --platform web --output-dir "$RUNNER_TEMP/web"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: trash-pull-web, path: "${{ runner.temp }}/web", retention-days: 1 }
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: The export
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ github.run_id }} -n trash-pull-web -D "$RUNNER_TEMP/web"
+      - name: Playwright
+        run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.66.0 && npx playwright install --with-deps chromium
+      - name: Every screen
+        run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/mobile/scripts/trash-pull-screens.mjs" "$RUNNER_TEMP/web" "$RUNNER_TEMP/shots" --part ${{ matrix.part }}/4 --log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "trash-pull-screens-${{ matrix.part }}", path: "${{ runner.temp }}/shots", if-no-files-found: warn }

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "./theme";
+import { panel } from "./panel";
 
 /**
  * The pill row used for sections inside a tab. Each pill is at least 44 px tall to tap.
@@ -23,11 +24,11 @@ export function SegmentedTabs<T extends string | number>({ options, value, onCha
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  bar: { flexDirection: "row", gap: 4, borderWidth: 1, borderColor: colors.line, borderRadius: 22, padding: 3 },
+  bar: { flexDirection: "row", gap: 4, borderWidth: 1, borderColor: panel.line, borderRadius: 22, padding: 3 },
   segment: { flex: 1, minWidth: 0, borderRadius: 18, paddingHorizontal: 2, minHeight: 44, alignItems: "center", justifyContent: "center" },
   icon: { fontSize: 14, lineHeight: 17 },
   stacked: { fontSize: 11.5, lineHeight: 14 },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
+  chip: { borderWidth: 1, borderColor: panel.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" },
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   text: { color: colors.muted, fontSize: 12.5, fontWeight: "600" },
   textOn: { color: colors.ink, fontWeight: "700" }

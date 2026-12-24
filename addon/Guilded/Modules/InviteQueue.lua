@@ -667,8 +667,8 @@ function build()
   local search = ns.skinned("editBox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
   search:SetSize(180, 20); search:SetPoint("TOPLEFT", 24, -64); search:SetAutoFocus(false)
   if search.SetMaxLetters then search:SetMaxLetters(48) end
-  local placeholder = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  placeholder:SetPoint("LEFT", search, "LEFT", 4, 0); placeholder:SetText(L("Search names"))
+  local placeholder = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall") -- in the box: under it, the box hid it
+  placeholder:SetPoint("LEFT", search, "LEFT", 6, 0); placeholder:SetText(L("Search names"))
   search:SetScript("OnTextChanged", function(self)
     local typed = self.GetText and self:GetText() or ""
     if type(typed) ~= "string" then typed = "" end

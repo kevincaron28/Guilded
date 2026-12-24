@@ -409,7 +409,7 @@ function module.noteInvited() if mine then mine.invited = true end end
 -- ---------------------------------------------------------------------
 -- Frames (created lazily; plain non-secure frames, no protected actions).
 --
--- Small and never in the way: a compact window (TOAST_W wide, 82 high for a call alone) near the top right, medium strata (under
+-- Small and never in the way: a compact window (TOAST_W wide, 84 high for a call alone) near the top right, medium strata (under
 -- dialogs and the game menu), clicks pass straight through it except on its own buttons and its title strip, it
 -- never takes the keyboard, it closes with the X or a right-click on the title strip, it hides by itself, and
 -- it can be dragged (the position is saved). One window carries every waiting call. Nothing here is protected,
@@ -417,7 +417,7 @@ function module.noteInvited() if mine then mine.invited = true end end
 -- ---------------------------------------------------------------------
 
 local TOAST_W = 300
-local TOAST_H = 82            -- the call section (title, two detail lines, one button row)
+local TOAST_H = 84            -- the call section (title, two detail lines, one button row)
 local HEADER_H = 28           -- the title strip alone (a layer request or a notice without a call)
 local LAYER_H = 52            -- LayerInvite's section inside the window
 local NOTICE_H = 28           -- the one-line notice
@@ -576,7 +576,7 @@ local function makeToast(height, onClose)
     if f.SetBackdropColor then pcall(f.SetBackdropColor, f, 0.05, 0.05, 0.07, 0.88) end
   end
   f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+  f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
   f.text:SetWidth(TOAST_W - 40)
   if f.text.SetJustifyH then f.text:SetJustifyH("LEFT") end
   addChrome(f, onClose)
@@ -746,15 +746,20 @@ local function ensureBanner()
   banner.callOpen = false
   banner.detail = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   banner.detail:SetPoint("TOPLEFT", banner.text, "BOTTOMLEFT", 0, -3)
-  banner.detail:SetWidth(TOAST_W - 20)
+  banner.detail:SetWidth(TOAST_W - 28)
   if banner.detail.SetJustifyH then banner.detail:SetJustifyH("LEFT") end
   -- One row of three buttons (never more than three on a row).
   banner.coming = makeButton(banner, L("On my way"), 92, function() module.reply(true) end)
-  banner.coming:SetPoint("TOPLEFT", banner, "TOPLEFT", 10, -54)
+  banner.coming:SetPoint("TOPLEFT", banner, "TOPLEFT", 12, -55)
   banner.cant = makeButton(banner, L("Can't"), 60, function() module.reply(false) end)
   banner.cant:SetPoint("LEFT", banner.coming, "RIGHT", 4, 0)
   banner.mute = makeButton(banner, L("Mute 10 min"), 100, function() module.mute() end)
   banner.mute:SetPoint("LEFT", banner.cant, "RIGHT", 4, 0)
+  -- Translated words can be wider than the buttons: the buttons grow, and the window with them (it stays on screen: clamped).
+  if ns.util and ns.util.fitButton then
+    local row = ns.util.fitButton(banner.coming, 92, 16) + ns.util.fitButton(banner.cant, 60, 16) + ns.util.fitButton(banner.mute, 100, 16) + 8
+    banner:SetWidth(math.max(TOAST_W, row + 24))
+  end
   -- The notice line: text, and at most one small text-style button (no panel button: it must not look like a dialog).
   banner.note = banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   banner.note:SetWidth(TOAST_W - 20)
@@ -798,7 +803,9 @@ function module.refreshWindow()
   if layer then
     layerHost:ClearAllPoints()
     layerHost:SetPoint("TOPLEFT", banner, "TOPLEFT", 0, -cursor)
-    cursor = cursor + LAYER_H
+    -- Taller when its title takes a second line (translations).
+    local height = layerHost.GetHeight and tonumber((layerHost:GetHeight()))
+    cursor = cursor + math.max(LAYER_H, height or 0)
   end
   if note then
     local showButton = noticeState.label ~= nil and now() >= (noticeState.actionAt or 0)

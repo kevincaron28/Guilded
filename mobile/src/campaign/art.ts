@@ -21,6 +21,19 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   forgemaster_kragg: require("../../assets/play/portraits/forgemaster_kragg.png"),
   stitched_colossus: require("../../assets/play/portraits/stitched_colossus.png"),
   archlich_morvane: require("../../assets/play/portraits/archlich_morvane.png"),
+  // the crypts' own monsters (the codex shows every one)
+  crypt_rat: require("../../assets/play/portraits/crypt_rat.png"),
+  cinder_imp: require("../../assets/play/portraits/cinder_imp.png"),
+  bog_lurker: require("../../assets/play/portraits/bog_lurker.png"),
+  bone_archer: require("../../assets/play/portraits/bone_archer.png"),
+  grave_hound: require("../../assets/play/portraits/grave_hound.png"),
+  ash_cultist: require("../../assets/play/portraits/ash_cultist.png"),
+  rust_golem: require("../../assets/play/portraits/rust_golem.png"),
+  storm_harpy: require("../../assets/play/portraits/storm_harpy.png"),
+  barrow_knight: require("../../assets/play/portraits/barrow_knight.png"),
+  spiderling: require("../../assets/play/portraits/spiderling.png"),
+  bat: require("../../assets/play/portraits/bat.png"),
+  ward_crystal: require("../../assets/play/portraits/ward_crystal.png"),
   meadow_wolf: require("../../assets/play/portraits/meadow_wolf.png"),
   candle_digger: require("../../assets/play/portraits/candle_digger.png"),
   candle_tosser: require("../../assets/play/portraits/candle_tosser.png"),
@@ -69,7 +82,11 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   whelpmaster_grubb: require("../../assets/play/portraits/whelpmaster_grubb.png"),
   overseer_vrakk: require("../../assets/play/portraits/overseer_vrakk.png"),
   chromara: require("../../assets/play/portraits/chromara.png"),
-  obsidra: require("../../assets/play/portraits/obsidra.png")
+  obsidra: require("../../assets/play/portraits/obsidra.png"),
+  sir_coralmere: require("../../assets/play/portraits/sir_coralmere.png"),
+  the_twice_drowned: require("../../assets/play/portraits/the_twice_drowned.png"),
+  gorrlo_tidecaller: require("../../assets/play/portraits/gorrlo_tidecaller.png"),
+  queen_velassa: require("../../assets/play/portraits/queen_velassa.png")
 };
 /** Painted zone banners (generated art, all original), shown cover-fit on the road and the zone's header. */
 export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
@@ -79,8 +96,7 @@ export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
   cinderdeep: require("../../assets/play/banners/cinderdeep.jpg"), blightmarch: require("../../assets/play/banners/blightmarch.jpg"),
   hollowcrown: require("../../assets/play/banners/hollowcrown.jpg"), searingdepths: require("../../assets/play/banners/searingdepths.jpg"),
   obsidraroost: require("../../assets/play/banners/obsidraroost.jpg"),
-  // The Sunken Court reuses the Mirefen painting until it gets a painted banner of its own
-  sunkencourt: require("../../assets/play/banners/mirefen.jpg")
+  sunkencourt: require("../../assets/play/banners/sunkencourt.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
   brightvale: require("../../assets/play/floor-vale.jpg"), harrowfields: require("../../assets/play/floor-fields.jpg"),

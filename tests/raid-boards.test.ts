@@ -171,7 +171,7 @@ describe("one board per raid", () => {
     expect(fr).toMatch(/href="[^"]*leaderboards\/raids\/\?lang=fr"/u);
     expect(perRaidJson([])).toEqual([]);
   });
-  it("shows newest kills, progress bars and world firsts by raid (phone page review 20)", () => {
+  it("shows newest kills, progress bars and first kills by raid (phone page review 20)", () => {
     const board = buildRaidBoard(kills, guilds, known);
     expect(newestKills(board).map((kill) => [kill.guild.name, kill.encounterId])).toEqual([["Alpha", 3], ["Beta", 3], ["Gamma", 1084], ["Alpha", 2], ["Beta", 2]]);
     expect(newestKills(board, 2)).toHaveLength(2);
@@ -188,9 +188,13 @@ describe("one board per raid", () => {
     expect(main.indexOf("Newest kills")).toBeLessThan(main.indexOf("By raid"));
     expect(main).toContain('role="progressbar"');
     expect(main).toContain("3 firsts");
+    // Other guilds killed these bosses earlier: the board only knows the guilds that use Guilded (24 Dec 2026).
+    expect(main).not.toMatch(/world first|worldwide/i);
+    expect(main).toContain('aria-current="page"');
     const fr = raidBoardBody(board, { t: (_e: string, f: string) => f, lang: "fr" as const, now: NOW });
     expect(fr).toContain("Dernières victoires");
     expect(fr).toContain("3 premières");
+    expect(fr).not.toMatch(/mondiale/i);
   });
   it("finds a guild on the raids board, keeping its place (website pick WP3)", () => {
     const board = buildRaidBoard(kills, guilds, known);
@@ -200,7 +204,7 @@ describe("one board per raid", () => {
     expect(all).not.toContain("Clear search");
     const found = raidBoardBody(board, { t, lang: "en" as const, now: NOW }, "alp");
     expect(found).toContain("1 match for “alp”");
-    expect(found.slice(0, found.indexOf("World firsts"))).not.toContain(">Beta</a>");
+    expect(found.slice(0, found.indexOf("First kills on Guilded"))).not.toContain(">Beta</a>");
     expect(found).not.toContain("Newest kills");
     expect(found).toMatch(/<tr><td>2<\/td><td><a href="[^"]*">Alpha<\/a>/u);
   });

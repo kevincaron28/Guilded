@@ -12,6 +12,8 @@ import { common } from "./ui/common";
 // an optional "Send error report" the person presses on purpose.
 interface State { error: Error | null; lang: Lang; sending: boolean; ref: string | null; sendFailed: boolean }
 
+const GAME = Constants.expoConfig?.extra?.["variant"] === "game";
+
 export class ErrorBoundary extends Component<{ origin: string; children: ReactNode }, State> {
   state: State = { error: null, lang: "en", sending: false, ref: null, sendFailed: false };
 
@@ -38,9 +40,9 @@ export class ErrorBoundary extends Component<{ origin: string; children: ReactNo
     if (!error) return this.props.children;
     return <SafeAreaInsetsContext.Consumer>{(insets) => <View style={[styles.frame, { paddingTop: (insets?.top ?? 40) + 12 }]}>
       <ScrollView contentContainerStyle={common.content}>
-        <Text style={common.kicker}>GUILDED</Text>
+        <Text style={common.kicker}>{GAME ? "TRASH PULL" : "GUILDED"}</Text>
         <Text style={common.title} accessibilityRole="header">{t(lang, "errorTitle")}</Text>
-        <Text style={common.intro}>{t(lang, "errorBody")}</Text>
+        <Text style={common.intro}>{GAME ? t(lang, "errorBody").replace("Guilded", "Trash Pull") : t(lang, "errorBody")}</Text>
         <Pressable onPress={() => this.setState({ error: null })} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{t(lang, "errorRetry")}</Text></Pressable>
         {ref ? <Text style={common.body} accessibilityRole="alert">{t(lang, "errorSent", { ref })}</Text>
           : <Pressable onPress={() => void this.send()} disabled={sending} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{t(lang, sending ? "errorSending" : "errorSend")}</Text></Pressable>}

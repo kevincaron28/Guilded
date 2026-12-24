@@ -1,6 +1,7 @@
 // Trash Pull's campaign: the hero roster (one hero per class), the road of eight zones, a zone's nine stages, the stage card,
 // the run itself (the same game screen as the daily crypt) with the campaign's own result (stars, experience, gold, loot), and
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
+import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -20,7 +21,7 @@ import { clock } from "../play/words";
 import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
-import { Money, ItemLine } from "./bits";
+import { Embers, Money, ItemLine } from "./bits";
 import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
 import { KIND_ICON } from "./uiArt";
 import {
@@ -223,7 +224,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
         <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.charRow, { borderColor: last ? def.color : def.color + "66" }, pressed && styles.pressed]}>
           <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[def.id]} style={styles.ringImg} /></View>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={[styles.heroBarName, { color: def.color }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
+            <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
             <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
             <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · ★ {stars}</Text>
           </View>
@@ -238,7 +239,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
       {fresh.map((def, i) => <Animated.View key={def.id} entering={FadeInDown.delay(i * 40).springify().damping(16)} style={styles.gridCell}>
         <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, pressed && styles.pressed]}>
           <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
-          <Text style={[styles.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+          <Text style={[styles.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
           <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
           <Text style={styles.small}>{c(lang, "notStarted")}</Text>
           {!started.length && def.id === "warrior" ? <View style={styles.ribbon}><Text style={styles.ribbonText}>{c(lang, "startHereTag")}</Text></View> : null}
@@ -260,7 +261,7 @@ function HeroBar({ lang, save, hero, onCharacter, onHeroes }: { lang: Lang; save
       <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.ringImg} /></View>
     </Pressable>
     <Pressable onPress={onCharacter} style={{ flex: 1 }} accessibilityRole="button">
-      <Text style={[styles.heroBarName, { color: def.color }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}</Text>
+      <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}</Text>
       <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
       <Text style={styles.xpText}>{h.level >= MAX_HERO_LEVEL ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</Text>
     </Pressable>
@@ -305,7 +306,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
         {i > 0 ? <View style={[styles.road, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
         <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
           style={({ pressed }) => [styles.zoneCard, banner ? styles.zoneCardBanner : null, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
-          {art ? <Image source={art} style={[StyleSheet.absoluteFill, banner ? styles.zoneBanner : styles.zoneArt, !open && { opacity: 0.18 }]} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
+          {art ? <Image source={art} style={[StyleSheet.absoluteFill, banner ? styles.zoneBanner : styles.zoneArt, !open && { opacity: 0.4 }]} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
           <View style={[styles.zoneShade, banner && open ? styles.zoneShadeLight : null]} />
           <View style={styles.zoneRow}>
             <View style={{ flex: 1 }}>
@@ -361,7 +362,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
             <View style={{ flex: 1 }}>
               <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
               <Text style={[styles.stageName, big && { fontSize: 18 }]}>{stage.name[lang]}</Text>
-              {boss ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
+              {boss && boss.name[lang] !== stage.name[lang] ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
             </View>
             {portrait ? <Image source={portrait} style={big ? styles.stageBossBig : styles.stageBoss} /> : null}
             <Text style={styles.stageStars}>{"★".repeat(got)}<Text style={{ color: "#4a4256" }}>{"★".repeat(3 - got)}</Text></Text>
@@ -390,7 +391,7 @@ function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart 
     <View style={styles.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
       <Animated.View entering={FadeIn.duration(200)} style={[styles.card, { borderColor: zone.color }]}>
-        <View onStartShouldSetResponder={() => true}>
+        <ScrollView showsVerticalScrollIndicator={false}>
           <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, `kind_${stage.kind}`)}{heroic ? ` · ${c(lang, "heroic")}` : ""}</Text>
           <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
           {portrait ? <Animated.Image entering={FadeIn.duration(200)} source={portrait} style={styles.cardBoss} /> : null}
@@ -406,7 +407,7 @@ function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart 
           <Pressable onPress={onStart} style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]} accessibilityRole="button">
             <Text style={styles.startText}>{c(lang, "start")}</Text>
           </Pressable>
-        </View>
+        </ScrollView>
       </Animated.View>
     </View>
   </Modal>;
@@ -585,7 +586,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
         {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(1600 + i * 250).springify().damping(12)} style={styles.rewardRow}>
-          <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Text style={styles.renownGain}>+{b.embers} 🔥</Text>
+          <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Embers n={b.embers} prefix="+" style={styles.renownGain} />
         </Animated.View>)}
         {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(1700 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
@@ -687,7 +688,7 @@ export const styles = StyleSheet.create({
   stageBossBig: { width: 56, height: 56 },
   stageStars: { color: "#ffd36a", fontSize: 13, letterSpacing: 1 },
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 },
-  card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18 },
+  card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18, width: "100%", maxWidth: 440, maxHeight: "92%", alignSelf: "center" },
   cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
   cardBoss: { width: 130, height: 130, alignSelf: "center", marginVertical: 8 },
   story: { color: "#e0d4ee", fontSize: 14, lineHeight: 20, fontStyle: "italic", marginTop: 6 },

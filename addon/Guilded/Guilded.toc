@@ -48,6 +48,7 @@ Modules\PublicRaids.lua
 Modules\RaidBuffCatalog.lua
 Modules\ConsumableData.lua
 Modules\Consumables.lua
+Modules\RaidCheck.lua
 Modules\Digest.lua
 Modules\CompanionLink.lua
 Modules\API.lua
@@ -62,6 +63,7 @@ Modules\CatchUp.lua
 Modules\Battleground.lua
 Modules\DungeonArt.lua
 Modules\RunResults.lua
+Modules\RaidRecap.lua
 Modules\SeasonSync.lua
 Modules\Tooltip.lua
 Modules\ChatTab.lua

@@ -27,7 +27,7 @@ export const ROLE_MARK: Record<Role, string> = { tank: "🛡", healer: "✚", da
 export const ROLE_COLOR: Record<Role, string> = { tank: "#6fa8ff", healer: "#7de07d", damage: "#ff7a6a" };
 
 /** Item quality colours, the MMO way: common, uncommon, rare, epic, legendary. */
-export const QUALITY = { common: "#ffffff", uncommon: "#1eff00", rare: "#0070dd", epic: "#a335ee", legendary: "#ff8000" } as const;
+export const QUALITY = { common: "#ffffff", uncommon: "#1eff00", rare: "#4a9eff", epic: "#a335ee", legendary: "#ff8000" } as const;
 
 export interface PlayAs { id: string; name: string; level: number | null; hero: HeroId }
 /** The characters a member can play as: those of a class the game has, main first. */

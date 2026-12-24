@@ -46,7 +46,7 @@ export const FOOTER_NAV = [
   { key: "discord", column: "community", href: "https://discord.gg/YjzFwtP64V", en: "Ask on Discord ↗", fr: "Demander sur Discord ↗" },
   { key: "install", column: "help", href: "/guide/install/", en: "Install guide", fr: "Guide d’installation" },
   { key: "reference", column: "help", href: "/reference/", en: "Quick reference", fr: "Référence rapide" },
-  { key: "setup-help", column: "help", href: "/docs/AI_SETUP_HELP.html", en: "Setup help", fr: "Aide à la configuration" },
+  { key: "setup-help", column: "help", href: "/guide/troubleshooting/", en: "Setup help", fr: "Aide à la configuration" },
   { key: "status", column: "help", href: "/status/", en: "Service status", fr: "État du service" },
   { key: "about", column: "about", href: "/about/", en: "About Guilded", fr: "À propos" },
   { key: "contact", column: "about", href: "/contact/", en: "Contact", fr: "Contact" },

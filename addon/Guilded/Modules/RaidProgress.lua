@@ -173,6 +173,7 @@ function rp.record(encounterId, name, difficultyId, groupSize, opts)
   s.kills[ref] = row
   prune(s, at)
   rp.receipt(row)
+  if ns.raidRecap then pcall(ns.raidRecap.onKill, row) end
   if rp.requestLockouts then rp.requestLockouts() end
   return row
 end
@@ -223,6 +224,19 @@ function rp.startFight(encounterId)
   end
 end
 
+-- The raid recap (Modules/RaidRecap.lua) counts every lost pull, whoever the group was.
+local function tellRecap(instance, encounterId, name, difficultyId, size, inGuild, at, started, low)
+  if not ns.raidRecap then return end
+  local known = rp.KNOWN[instance.id]
+  local boss = (not secret(name)) and plain(name, 60) or ""
+  if boss == "" and known and known.bosses[encounterId] then boss = known.bosses[encounterId] end
+  local instanceName = plain(instance.name, 60)
+  if instanceName == "" and known then instanceName = known.name end
+  pcall(ns.raidRecap.onWipe, { instanceId = instance.id, instance = instanceName, difficultyId = difficultyId, difficulty = plain(instance.difficultyName, 30),
+    encounterId = encounterId, boss = boss, groupSize = size, guildCount = inGuild, at = at, bestPct = low,
+    durationSec = started and at >= started and at - started < 6 * 3600 and at - started or nil })
+end
+
 -- Records one wipe of a raid boss (ENCOUNTER_END without success) for the guild raid group, keyed by raid, boss and difficulty.
 function rp.recordWipe(encounterId, name, difficultyId, groupSize)
   if secret(encounterId) or not tonumber(encounterId) then stopFight(); return nil end
@@ -235,9 +249,10 @@ function rp.recordWipe(encounterId, name, difficultyId, groupSize)
   local total, inGuild, names = guildGroup()
   local size = tonumber(groupSize)
   if secret(groupSize) or not size or size < 1 then size = total end
-  if not guildRaid(inGuild, size) then return nil end
   local at = epoch()
-  local diff = tonumber(difficultyId) or instance.difficultyId or 0
+  local diff = (not secret(difficultyId)) and tonumber(difficultyId) or instance.difficultyId or 0
+  tellRecap(instance, encounterId, name, diff, size, inGuild, at, pulls[encounterId], done and done.encounterId == encounterId and done.low or nil)
+  if not guildRaid(inGuild, size) then return nil end
   local key = instance.id .. ":" .. encounterId .. ":" .. diff
   local known = rp.KNOWN[instance.id]
   local row = s.pulls[key] or { instanceId = instance.id, encounterId = encounterId, difficultyId = diff, wipes = 0, firstAt = at }
@@ -345,6 +360,8 @@ function rp.resolvePending(final)
       -- last week's (no boss killed yet), and BOSS_KILL may be hidden too, so a stale "not killed" would lose a real first kill.
       rp.pending[encounterId] = nil
       pulls[encounterId] = nil
+      local total, inGuild = guildGroup()
+      tellRecap(p.instance, encounterId, p.name, p.difficultyId, p.groupSize or total, inGuild, p.at, p.started, p.low)
     elseif final or now - p.at > PENDING_MAX then
       rp.pending[encounterId] = nil
       pulls[encounterId] = nil
@@ -381,11 +398,12 @@ local function onEvent(event, ...)
     encounterId = tonumber(encounterId)
     if not encounterId then stopFight(); return end
     if secret(success) then
-      stopFight()
+      pcall(bossHealthLow)
+      local ended = stopFight()
       local instance = raidInstance()
       if instance then
         rp.pending[encounterId] = { at = epoch(), started = pulls[encounterId], instance = instance, name = (not secret(name)) and plain(name, 60) or "",
-          difficultyId = (not secret(difficultyId)) and tonumber(difficultyId) or instance.difficultyId or 0, groupSize = (not secret(groupSize)) and tonumber(groupSize) or nil }
+          difficultyId = (not secret(difficultyId)) and tonumber(difficultyId) or instance.difficultyId or 0, groupSize = (not secret(groupSize)) and tonumber(groupSize) or nil, low = ended and ended.encounterId == encounterId and ended.low or nil }
         rp.requestLockouts()
         rp.resolvePending()
       end

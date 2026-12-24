@@ -2,7 +2,7 @@ import { EmbedBuilder, escapeMarkdown } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
 import { canonicalClass } from "./character-display.js";
-import { GOLDCANDLE_APP, REGIONS, STALE_AFTER_S, formatGold, houseLabel, type GoldCandleData, type Quote, type Region } from "./goldcandle-prices.js";
+import { GOLDCANDLE_APP, REGIONS, STALE_AFTER_S, formatGold, houseLabel, type GoldCandleData, type Latest, type Quote, type Region } from "./goldcandle-prices.js";
 import type { CheckRow, RaidNightCheck } from "./raid-night-check.js";
 
 // 10.1 raid night shopping list (owner request, 16 December 2026): the raiders the raid night check finds without a flask
@@ -80,25 +80,38 @@ export function neededItems(check: Pick<RaidNightCheck, "rows">): { item: Consum
 type ListDb = Pick<PrismaClient, "recipeKnown"> & Partial<Pick<PrismaClient, "guildSettings">>;
 export const MAX_CRAFTERS = 3;
 
-/** The list for one raid check, or null when nobody is missing a flask or food. Price and crafter lookups never throw. */
-export async function buildShoppingList(db: ListDb, data: GoldCandleData, guildId: string, check: RaidNightCheck, lang: Lang,
-  house: { region?: string | null; house?: number | null } | null = null, now = new Date()): Promise<ShoppingList | null> {
-  const needs = neededItems(check);
-  if (!needs.length) return null;
+/** The server's auction house (the house picked in /setup, US PvP Horde by default) and its prices, null when none newer than three hours were read. Never throws. */
+export async function housePrices(db: Partial<Pick<PrismaClient, "guildSettings">>, data: GoldCandleData, guildId: string,
+  house: { region?: string | null; house?: number | null } | null = null, now = new Date()): Promise<{ region: Region; house: number; fresh: Latest | null }> {
   const settings = house ?? await db.guildSettings?.findUnique({ where: { guildId }, select: { goldCandleRegion: true, goldCandleHouse: true } })
     .then(row => row ? { region: row.goldCandleRegion, house: row.goldCandleHouse } : null).catch(() => null) ?? null;
   const region: Region = (REGIONS as readonly string[]).includes(settings?.region ?? "") ? settings!.region as Region : "us";
   const houseId = settings?.house ?? 113;
   const prices = await data.latest(region, houseId, now.getTime()).catch(() => null);
-  const fresh = prices && prices.t >= now.getTime() / 1000 - STALE_AFTER_S ? prices : null;
-  const names = lang === "fr" ? await data.names(now.getTime()).catch(() => null) : null;
-  const known = await db.recipeKnown.findMany({ where: { guildId, itemKey: { in: needs.map(need => need.item.id) } },
+  return { region, house: houseId, fresh: prices && prices.t >= now.getTime() / 1000 - STALE_AFTER_S ? prices : null };
+}
+
+/** Up to three guild crafters per item id, the most recently scanned first. Never throws. */
+export async function guildCrafters(db: Pick<PrismaClient, "recipeKnown">, guildId: string, itemIds: readonly number[]): Promise<Map<number, string[]>> {
+  const known = await db.recipeKnown.findMany({ where: { guildId, itemKey: { in: [...itemIds] } },
     select: { character: true, itemKey: true, scannedAt: true }, orderBy: { scannedAt: "desc" }, take: 500 }).catch(() => []);
-  const items = needs.map(({ item, raiders }): ShoppingItem => {
+  return new Map(itemIds.map(id => {
     const crafters: string[] = [];
-    for (const row of known) if (row.itemKey === item.id && !crafters.some(name => name.toLowerCase() === row.character.toLowerCase())) crafters.push(row.character);
-    return { item, raiders, label: names?.get(item.id)?.[1] ?? item.name, quote: fresh?.items.get(item.id) ?? null, crafters: crafters.slice(0, MAX_CRAFTERS) };
-  });
+    for (const row of known) if (row.itemKey === id && !crafters.some(name => name.toLowerCase() === row.character.toLowerCase())) crafters.push(row.character);
+    return [id, crafters.slice(0, MAX_CRAFTERS)];
+  }));
+}
+
+/** The list for one raid check, or null when nobody is missing a flask or food. Price and crafter lookups never throw. */
+export async function buildShoppingList(db: ListDb, data: GoldCandleData, guildId: string, check: RaidNightCheck, lang: Lang,
+  house: { region?: string | null; house?: number | null } | null = null, now = new Date()): Promise<ShoppingList | null> {
+  const needs = neededItems(check);
+  if (!needs.length) return null;
+  const { region, house: houseId, fresh } = await housePrices(db, data, guildId, house, now);
+  const names = lang === "fr" ? await data.names(now.getTime()).catch(() => null) : null;
+  const crafters = await guildCrafters(db, guildId, needs.map(need => need.item.id));
+  const items = needs.map(({ item, raiders }): ShoppingItem => ({ item, raiders, label: names?.get(item.id)?.[1] ?? item.name,
+    quote: fresh?.items.get(item.id) ?? null, crafters: crafters.get(item.id) ?? [] }));
   return { raidTitle: check.title, region, house: houseId, pricesAt: fresh ? fresh.t : null, items };
 }
 

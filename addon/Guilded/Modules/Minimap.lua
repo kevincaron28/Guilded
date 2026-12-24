@@ -64,7 +64,48 @@ end
 local function at(widget, parent, x, y)
   widget:ClearAllPoints()
   widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  -- Remembered for settleRows below (plain frames only; the window's own header and rows of a list move by themselves).
+  if type(parent) == "table" then
+    local placed = rawget(parent, "guildedPlaced")
+    if not placed then placed = {}; parent.guildedPlaced = placed end
+    placed[#placed + 1] = { widget = widget, x = x, y = y }
+  end
   return widget
+end
+
+-- (24 Dec 2026) Pages are laid out with fixed places that fit English, and a longer translation widens its button (newButton), so
+-- in French, German and Spanish buttons ran over the next one ("Ouvrir les encheres" under "Fermer maintenant"). Once a page
+-- is built, whatever stands right of a button on the same line starts after that button ends. Nothing moves in a line that fits.
+local ROW_GAP = 4
+local function settleRows(parent)
+  local placed = type(parent) == "table" and rawget(parent, "guildedPlaced")
+  if not placed then return 0 end
+  local function kind(widget) return widget.GetObjectType and widget:GetObjectType() end
+  local lines, moved = {}, 0
+  for _, entry in ipairs(placed) do
+    local ok, point, relative, _, x, y = pcall(function() return entry.widget:GetPoint(1) end)
+    -- Placed again since (anchored to a neighbour, or moved by its page): not ours to touch.
+    if ok and point == "TOPLEFT" and relative == parent and x == entry.x and y == entry.y then
+      local line
+      for _, other in ipairs(lines) do if math.abs(other.y - entry.y) <= 7 then line = other; break end end
+      if not line then line = { y = entry.y }; lines[#lines + 1] = line end
+      line[#line + 1] = entry
+    end
+  end
+  for _, line in ipairs(lines) do
+    table.sort(line, function(a, b) return a.x < b.x end)
+    for i = 2, #line do
+      local left, entry = line[i - 1], line[i]
+      local width = kind(left.widget) == "Button" and left.widget.GetWidth and left.widget:GetWidth()
+      if type(width) == "number" and entry.x > left.x and entry.x < left.x + width + ROW_GAP - 2 then
+        entry.x = math.ceil(left.x + width + ROW_GAP)
+        entry.widget:ClearAllPoints()
+        entry.widget:SetPoint("TOPLEFT", parent, "TOPLEFT", entry.x, entry.y)
+        moved = moved + 1
+      end
+    end
+  end
+  return moved
 end
 
 -- Room around a button label (the button art has borders).
@@ -333,12 +374,13 @@ local function enableWheel(scroll, getRange)
   end
 end
 function ns.resetScrollWanted(scroll) if scroll then wantedScroll[scroll] = 0 end end
-ns.layoutMath = { scrollRange = scrollRange, SCROLL_STEP = SCROLL_STEP, SCROLL_PADDING = SCROLL_PADDING, PAGE_WIDTH = PAGE_WIDTH }
+ns.layoutMath = { scrollRange = scrollRange, SCROLL_STEP = SCROLL_STEP, SCROLL_PADDING = SCROLL_PADDING, PAGE_WIDTH = PAGE_WIDTH, settleRows = settleRows, at = at }
 
 local function newLabel(parent, text, font)
   local l = parent:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
   l:SetJustifyH("LEFT")
   l:SetJustifyV("TOP")
+  if l.SetSpacing then l:SetSpacing(2) end -- a wrapped text breathes: the font alone sets its lines almost touching
   l:SetText(text and text ~= "" and L(text) or "")
   return l
 end
@@ -553,6 +595,12 @@ local function buildRaidPage(page)
   at(newButton(page, "Raid history", 140, function() run("raids 10") end), page, 242, -234)
   tip(at(newButton(page, "Attendance report", 140, function() run("raids report 10") end), page, 388, -234),
     "Each player's attendance, lates, loot and EP over the last 10 raids on this PC, to copy.")
+
+  -- (24 Dec 2026) Under the raid's own controls: who of the next raid's signed-up raiders has no flask or food (Modules/RaidCheck.lua).
+  if ns.raidCheck and ns.raidCheck.buildSection then
+    ns.raidCheck.buildSection(page, { newLabel = newLabel, newButton = newButton, at = at, tip = tip, run = run, width = PAGE_WIDTH - 8,
+      relayout = function() if ui.relayoutCrafting then ui.relayoutCrafting() end end }, -270)
+  end
 end
 
 local function buildEpgpPage(page)
@@ -673,7 +721,7 @@ local function buildLootPage(page)
     row.label:SetWidth(PAGE_WIDTH - 66)
     ui.dropRows[i] = row
   end
-  ui.dropEmpty = at(newLabel(page, "", "GameFontNormalSmall"), page, 0, -326)
+  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -326)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
   ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -404)
   ui.tradeText:SetWidth(PAGE_WIDTH)
@@ -690,6 +738,9 @@ local function buildPublicRaidsPage(page)
     local count = math.max(1, math.ceil(#rows / 3))
     ui.pugPage = math.max(1, math.min(ui.pugPage, count))
     local text = ns.publicRaids.statusText(ui.pugRole, ui.pugRealm:GetText())
+    for _, entry in ipairs(ui.pugRoles or {}) do
+      if entry.role == ui.pugRole then entry.button:LockHighlight() else entry.button:UnlockHighlight() end
+    end
     -- Summary and stale state are always visible. Rows have individual copy buttons.
     ui.pugStatus:SetText(fresh and (L("Snapshot from:") .. " " .. tostring(ns.util.whenText(GuildedPublicRaids.fetchedAt) or GuildedPublicRaids.fetchedAt) .. "\n" ..
       L("Counts may change. Join the host Discord and confirm there. Reload after companion sync.")) or text)
@@ -699,7 +750,8 @@ local function buildPublicRaidsPage(page)
       entry.index = index
       if row then
         local clean = function(value) return tostring(value or ""):gsub("|", ""):gsub("[%c]", " ") end
-        entry.label:SetText(clean(row.title) .. " - " .. clean(row.guildName) .. "\n" .. clean(row.at) .. " UTC\n"
+        entry.label:SetText("|cffffd100" .. clean(row.title) .. "|r - " .. clean(row.guildName) .. "\n"
+          .. clean(ns.util.whenText(row.at) or (tostring(row.at or "") .. " UTC")) .. "\n"
           .. clean(row.realm) .. " / " .. clean(row.faction) .. " / " .. clean(row.language) .. "\n"
           .. string.format(L("Tank: %d | Healer: %d | DPS: %d"), row.tanks or 0, row.healers or 0, row.dps or 0))
         entry.button:Show()
@@ -714,40 +766,48 @@ local function buildPublicRaidsPage(page)
       if count > 1 then widget:Show() else widget:Hide() end
     end
   end
-  at(newLabel(page, "Realm"), page, 0, 0)
-  ui.pugRealm = at(newEdit(page, 210), page, 6, -20)
+  -- One line for where (realm, filter, the website), one for who (the roles), then the list.
+  local realmLabel = at(newLabel(page, "Realm"), page, 0, -5)
+  ui.pugRealm = at(newEdit(page, 210), page, 66, 0)
+  if ui.pugRealm.ClearAllPoints then ui.pugRealm:ClearAllPoints(); ui.pugRealm:SetPoint("LEFT", realmLabel, "RIGHT", 16, 0) end
   -- Start on your own realm; clear the box to see every realm.
   local realmName = GetRealmName and GetRealmName()
   if type(realmName) == "string" and realmName ~= "" then ui.pugRealm:SetText(realmName) end
   tip(ui.pugRealm, "Your realm. Clear the box to see raids on every realm.")
   ui.pugRealm:SetScript("OnEnterPressed", function(self) self:ClearFocus(); ui.pugPage = 1; update() end)
-  at(newButton(page, "Filter", 80, function() ui.pugPage = 1; update() end), page, 230, -18)
+  local filter = at(newButton(page, "Filter", 80, function() ui.pugPage = 1; update() end), page, 290, 0)
+  if filter.ClearAllPoints then filter:ClearAllPoints(); filter:SetPoint("LEFT", ui.pugRealm, "RIGHT", 10, 0) end
   local roles = { { "All roles", nil }, { "Tank", "tanks" }, { "Healer", "healers" }, { "DPS", "dps" } }
   local previousRole
+  ui.pugRoles = {}
   for i, choice in ipairs(roles) do
-    local roleButton = at(newButton(page, choice[1], 90, function() ui.pugRole = choice[2]; ui.pugPage = 1; update() end), page, (i - 1) * 96, -52)
+    local roleButton = at(newButton(page, choice[1], 90, function() ui.pugRole = choice[2]; ui.pugPage = 1; update() end), page, (i - 1) * 96, -34)
+    ui.pugRoles[i] = { button = roleButton, role = choice[2] }
     -- Each beside the last, wherever its (translated, widened) width ends, so "Tous les roles" never overlaps "Tank".
     if previousRole then roleButton:ClearAllPoints(); roleButton:SetPoint("LEFT", previousRole, "RIGHT", 6, 0) end
     previousRole = roleButton
   end
-  ui.pugStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -86)
+  ui.pugStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -68)
   ui.pugStatus:SetWidth(PAGE_WIDTH)
   ui.pugRows = {}
   for i = 1, 3 do
     local entry = {}
-    entry.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -150 - (i - 1) * 92)
-    entry.label:SetWidth(PAGE_WIDTH - 120)
+    entry.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -116 - (i - 1) * 84)
+    entry.label:SetWidth(PAGE_WIDTH - 130)
     entry.button = at(newButton(page, "Copy Discord", 110, function()
       ns.publicRaids.copy(entry.index, ui.pugRole, ui.pugRealm:GetText())
-    end), page, PAGE_WIDTH - 114, -150 - (i - 1) * 92)
+    end), page, PAGE_WIDTH - 114, -116 - (i - 1) * 84)
+    if entry.button.ClearAllPoints then entry.button:ClearAllPoints(); entry.button:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH, -116 - (i - 1) * 84) end
     ui.pugRows[i] = entry
   end
-  local previous = at(newButton(page, "Previous", 90, function() ui.pugPage = ui.pugPage - 1; update() end), page, 0, -440)
-  local nextPage = at(newButton(page, "Next", 90, function() ui.pugPage = ui.pugPage + 1; update() end), page, 96, -440)
-  ui.pugPages = at(newLabel(page, ""), page, 200, -445)
+  local previous = at(newButton(page, "Previous", 90, function() ui.pugPage = ui.pugPage - 1; update() end), page, 0, -376)
+  local nextPage = at(newButton(page, "Next", 90, function() ui.pugPage = ui.pugPage + 1; update() end), page, 96, -376)
+  ui.pugPages = at(newLabel(page, ""), page, 200, -381)
   ui.pugPaging = { previous, nextPage, ui.pugPages }
   -- The website is the way to find raids when the snapshot is stale, so it sits beside the filters.
-  tip(at(newButton(page, "Website", 100, function() ns.publicRaids.copy() end), page, PAGE_WIDTH - 104, -52),
+  local website = at(newButton(page, "Website", 100, function() ns.publicRaids.copy() end), page, PAGE_WIDTH - 100, 0)
+  if website.ClearAllPoints then website:ClearAllPoints(); website:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH, 0) end
+  tip(website,
     "Shows the website address to copy, where every open raid is listed.")
   local elapsed = 0
   page:SetScript("OnUpdate", function(_, dt)
@@ -760,7 +820,7 @@ end
 local function buildCalendarPage(page)
   -- Inside the game's calendar the page is narrower than PAGE_WIDTH; updateGuildScroll narrows
   -- these two labels to what is visible so they wrap instead of being cut off.
-  ui.calendarIntro = at(newLabel(page, "Read the in-game guild calendar so the answers reach Discord, and make in-game events for your Discord raids.", "GameFontNormalSmall"), page, 0, 0)
+  ui.calendarIntro = at(newLabel(page, "Read the in-game guild calendar so the answers reach Discord, and make in-game events for your Discord raids.", "GameFontHighlightSmall"), page, 0, 0)
   ui.calendarIntro:SetWidth(PAGE_WIDTH)
   ui.calendarStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -70)
   ui.calendarStatus:SetWidth(PAGE_WIDTH)
@@ -884,7 +944,9 @@ local function buildLocalGuildPage(page)
   local function hint(text)
     local label = at(newLabel(page, text, "GameFontDisableSmall"), page, 0, y)
     label:SetWidth(PAGE_WIDTH - 8)
-    y = y - 28
+    -- A translated hint can take a third line: the row under it moves down.
+    local height = label.GetStringHeight and label:GetStringHeight()
+    y = y - math.max(28, type(height) == "number" and math.ceil(height) + 6 or 0)
   end
   local function selectedCore()
     local core = ns.loot and ns.loot.core()
@@ -901,7 +963,7 @@ local function buildLocalGuildPage(page)
 
   heading("1. Create a raid core")
   hint("A core is one raid team, for example \"Tuesday MC\". Type its name and press Create. Next core switches between teams.")
-  local coreBox = at(newEdit(page, 220), page, 6, y)
+  local coreBox = placeholder(at(newEdit(page, 220), page, 6, y), "Core name")
   tip(at(newButton(page, "Create core", 130, function()
     if not ns.localGuild then return end
     local name = (coreBox:GetText() or ""):match("^%s*(.-)%s*$")
@@ -964,7 +1026,7 @@ local function buildLocalGuildPage(page)
 
   heading("3. Add your raiders")
   hint("Type a character's name, pick their role and Main (plays every week) or Bench, then Add. Use Add again to change someone.")
-  local player = at(newEdit(page, 200), page, 6, y)
+  local player = placeholder(at(newEdit(page, 200), page, 6, y), "Character name")
   local roles, role, spot = { "DPS", "TANK", "HEALER" }, 1, "main"
   local roleNames = { DPS = "DPS", TANK = "Tank", HEALER = "Healer" }
   local roleButton, spotButton
@@ -1028,7 +1090,7 @@ local function buildMePage(page)
     at(newButton(attuneBlock, preset, 104, function() ui.attuneBox:SetText(preset) end), attuneBlock, x, -20)
     x = x + 108
   end
-  ui.attuneBox = at(newEdit(attuneBlock, 200), attuneBlock, 6, -52)
+  ui.attuneBox = placeholder(at(newEdit(attuneBlock, 200), attuneBlock, 6, -52), "Or type another one")
   local function attune(clear)
     local key = string.gsub(ui.attuneBox:GetText(), '"', "")
     if key == "" then ns.message(L("Pick or type an attunement first.")); return end
@@ -1074,14 +1136,14 @@ local function standingsCore()
 end
 
 local function buildStandingsPage(page)
-  ui.standingsView = at(newButton(page, "Guild-wide standings", PAGE_WIDTH, function()
+  ui.standingsView = at(newButton(page, "Guild-wide standings", 260, function()
     local cores, index = standingsCores(), 0
     for i, core in ipairs(cores) do if core.id == ui.standingsCoreId then index = i end end
     ui.standingsCoreId = cores[index + 1] and cores[index + 1].id or ""
     refresh()
   end), page, 0, 0)
   tip(ui.standingsView, "Click to switch between guild-wide standings and each core's roster. This does not change the loot core.")
-  ui.standingsScope = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -28)
+  ui.standingsScope = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -28)
   ui.standingsPlayer = at(newLabel(page, "", "GameFontHighlight"), page, 0, -52)
   ui.standingsPlayer:SetWidth(PAGE_WIDTH)
   ui.standingsList = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -80)
@@ -1182,9 +1244,9 @@ local function buildGeneralSettings(page)
 
   -- (9.5.4) The companion download links are on Home until the character is linked; they are not repeated here.
 
+  -- No tip line here: Blizzard's add-on policy keeps those off the game (tests/addon-no-tip-request.test.ts).
   local help = at(newLabel(page,
-    L("Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer. A key can open this window: Options > Keybindings > Guilded.")
-      .. " " .. L("Guilded is free. A coffee helps pay for hosting: kcaron.top/support"),
+    L("Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer. A key can open this window: Options > Keybindings > Guilded."),
     "GameFontHighlightSmall"), page, 0, quickBottom - 44)
   help:SetWidth(PAGE_WIDTH - 40)
 
@@ -1210,7 +1272,7 @@ local function buildGeneralSettings(page)
   for i, module in ipairs(ns.MODULES or {}) do
     local y = -(i - 1) * 22
     local row = { key = module.key, parent = scrollChild, y = y }
-    row.label = at(newLabel(scrollChild, "", "GameFontHighlightSmall"), scrollChild, 0, y - 4)
+    row.label = at(newLabel(scrollChild, "", "GameFontHighlightSmall"), scrollChild, 0, y - 6)
     row.label:SetWidth(330)
     row.mine = at(newButton(scrollChild, "", 86, function()
       local s = ns.getSettings and ns.getSettings()
@@ -1273,7 +1335,7 @@ local READY_STATUS_X = 146
 local CELL_X, CELL_STEP, CELL_SIZE = 210, 24, 18
 local DUR_X = CELL_X + #READY_COLUMNS * CELL_STEP + 2
 local GEAR_X = DUR_X + 36
-local WHY_X = GEAR_X + 28
+local WHY_X = GEAR_X + 42 -- "Equip." and "Ausr." are wider than "Gear"
 
 local function readyTooltip(anchor, entry)
   if not GameTooltip or not entry then return end
@@ -1377,6 +1439,7 @@ local function buildReadyPage(page)
   ui.readyPrev = at(newButton(page, "<", 32, function() ui.readyPage = math.max(1, (ui.readyPage or 1) - 1); refresh() end), page, PAGE_WIDTH - 170, -34)
   ui.readyPageLabel = at(newLabel(page, "", "GameFontHighlightSmall"), page, PAGE_WIDTH - 134, -40)
   ui.readyPageLabel:SetWidth(70)
+  if ui.readyPageLabel.SetJustifyH then ui.readyPageLabel:SetJustifyH("CENTER") end
   ui.readyNext = at(newButton(page, ">", 32, function() ui.readyPage = (ui.readyPage or 1) + 1; refresh() end), page, PAGE_WIDTH - 60, -34)
   at(newLabel(page, L("Player"), "GameFontDisableSmall"), page, 0, -68)
   at(newLabel(page, L("Status"), "GameFontDisableSmall"), page, READY_STATUS_X, -68)
@@ -1450,14 +1513,15 @@ local function buildReadyPage(page)
     hover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     ui.readyRows[i] = row
   end
-  ui.readyHint = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86 - READY_ROWS * 21 - 6)
-  ui.readyHint:SetWidth(PAGE_WIDTH - 420)
+  -- The buff buttons on one line, then the hint over the whole width under them (it was a five-line column beside the buttons).
+  ui.readyHint = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86 - READY_ROWS * 21 - 36)
+  ui.readyHint:SetWidth(PAGE_WIDTH)
   local bottom = -86 - READY_ROWS * 21 - 6
-  at(newButton(page, L("Buff coverage"), 130, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, PAGE_WIDTH - 130, bottom)
+  at(newButton(page, L("Buff coverage"), 130, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, 0, bottom)
   -- 10 Dec 2026: who lacks which raid buff, told to the group or to each caster (RaidBuffStatus style). Chat needs a click.
-  local reportButton = tip(at(newButton(page, L("Report buffs"), 130), page, PAGE_WIDTH - 264, bottom), "Writes who lacks which raid buff in group chat. Click twice to confirm.")
+  local reportButton = tip(at(newButton(page, L("Report buffs"), 130), page, 136, bottom), "Writes who lacks which raid buff in group chat. Click twice to confirm.")
   confirmClick(reportButton, "Report buffs", function() if ns.ready then ns.ready.reportBuffs() end end)
-  local whisperButton = tip(at(newButton(page, L("Whisper casters"), 130), page, PAGE_WIDTH - 398, bottom), "Whispers each priest, mage and druid who still needs their buff. Click twice to confirm.")
+  local whisperButton = tip(at(newButton(page, L("Whisper casters"), 130), page, 272, bottom), "Whispers each priest, mage and druid who still needs their buff. Click twice to confirm.")
   confirmClick(whisperButton, "Whisper casters", function() if ns.ready then ns.ready.whisperCasters() end end)
 end
 
@@ -1507,6 +1571,8 @@ local function refreshReady()
   if checkLine ~= "" then summary = summary .. "\n" .. checkLine end
   ui.readySummary:SetText(summary)
   ui.readyPageLabel:SetText(string.format("%d / %d", ui.readyPage, pages))
+  -- One page needs no arrows.
+  for _, widget in ipairs({ ui.readyPrev, ui.readyPageLabel, ui.readyNext }) do if pages > 1 then widget:Show() else widget:Hide() end end
   local first = (ui.readyPage - 1) * READY_ROWS
   for i = 1, READY_ROWS do
     local row = ui.readyRows[i]
@@ -1573,8 +1639,8 @@ local function buildHomePage(page)
   end
   link("Me", "My character", 0, -18, 170, "Your gear check and attunements.")
   link("Dungeons", "Dungeons", 178, -18, 170, "Your dungeon runs and the guild's dungeon boards.")
-  link("Standings", "Guild tools", 356, -18, 170, "Opens Guilded inside the game's guild window: standings, crafting.")
-  link("Calendar", "Calendar", 0, -56, 170, "Opens Guilded inside the game's calendar.")
+  link("Standings", "Standings", 356, -18, 170, "The guild's EP and GP, and each raid core's.")
+  link("Calendar", "Calendar", 0, -56, 170, "Read the guild calendar and make the Discord raids' events in it.")
   link("Layer invite", "Change layer", 178, -56, 170, "Ask guildmates on your continent to invite you, so you land on their layer.")
   -- 9.5.4: the raid core, raid and loot buttons left Home (they stay under Raids and Officer).
 
@@ -1731,7 +1797,7 @@ local INFO_OFFICER_TOOLS = {
 -- what concerns other guildmates, then (officers only) the officer buttons, speed report, GRM import and tests.
 local PERSONAL_COMMANDS = { digest = true, chattags = true }
 -- The call-for-help alert block of the Advanced view is this tall (label, button row, two checks, status line).
-local CALL_ALERT_HEIGHT = 112
+local CALL_ALERT_HEIGHT = 104
 ui.callAlertHeight = CALL_ALERT_HEIGHT
 
 local function buildInfoPage(page)
@@ -1825,14 +1891,16 @@ ui.callAlertBlock = function(page, top)
   end)
   tip(at(newButton(page, "Mute 10 min", 110, function() run("sos mute") end), page, 290, top - 16), "No call windows for 10 minutes (this session only).")
   tip(at(newButton(page, "Reset", 60, function() run("sos reset") end), page, 404, top - 16), "Put the call window back at its default place. Drag its title to move it.")
-  ui.callAlertStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, top - 94)
   ui.refreshCallAlerts = function()
     local cfh = ns.callForHelp
     if not (cfh and cfh.alertMode) then return end
     local mode = cfh.alertMode()
     ui.callAlertSound:SetChecked(cfh.sound())
     ui.callAlertQuiet:SetChecked(cfh.quiet())
-    ui.callAlertStatus:SetText(L(mode == "toast" and "small window" or mode == "chat" and "chat line only" or "off"))
+    -- The chosen way stays lit (a loose line under the block named it).
+    for i, m in ipairs(modes) do
+      if m[1] == mode then ui.callAlertButtons[i]:LockHighlight() else ui.callAlertButtons[i]:UnlockHighlight() end
+    end
   end
   page:HookScript("OnShow", function() ui.refreshCallAlerts() end)
 end
@@ -1847,6 +1915,8 @@ local function buildSettingsPage(page)
   advanced:SetAllPoints(page)
   buildInfoPage(advanced)
   tip(at(newButton(advanced, "Back to settings", 170, function() if ui.showAdvanced then ui.showAdvanced(false) end end), advanced, 0, 0), "Closes the advanced view.")
+  settleRows(general); settleRows(advanced)
+  if ui.advancedScroll and ui.advancedScroll.GetScrollChild then settleRows(ui.advancedScroll:GetScrollChild()) end
   advanced:Hide()
   general:Show()
   ui.settingsGeneral, ui.settingsAdvanced = general, advanced
@@ -2006,7 +2076,7 @@ local updateGuildScroll
 local READ_ONLY_PAGES = { ["Open raids"] = true, Calendar = true }
 -- Long pages scroll inside the window; the rest sit on the window directly.
 local SCROLLED_PAGES = { Standings = true, Gear = true, EPGP = true, ["Local guild"] = true, ["Roster admin"] = true,
-  ["Officer tools"] = true, Calendar = true, Crafting = true, ["Layer invite"] = true, Home = true }
+  ["Officer tools"] = true, Calendar = true, Crafting = true, ["Layer invite"] = true, Home = true, Raid = true }
 
 local function clock(seconds)
   seconds = math.max(0, math.floor(seconds or 0))
@@ -2100,7 +2170,16 @@ local function layoutTabs(officer)
               for _, j in ipairs(list) do texts[#texts + 1] = L(ui.tabs[j].label or ui.tabs[j].name) end
               local lastLine
               rowPlan, lastLine = planSectionRow(texts, sectionWidth)
-              if lastLine >= 1 then -- zero-based: 1 is a row on two lines
+              if lastLine >= 1 then -- zero-based: 1 is a row on two lines; buttons cut to their measured text may still fit on one
+                local measured = {}
+                for k, j in ipairs(list) do
+                  local text = ui.tabs[j].button.GetFontString and ui.tabs[j].button:GetFontString()
+                  local wide = text and text.GetStringWidth and text:GetStringWidth()
+                  if type(wide) == "number" and wide > 0 then measured[texts[k]] = math.ceil(wide) + 20 end
+                end
+                rowPlan, lastLine = planSectionRow(texts, function(text) return measured[text] or sectionWidth(text) end)
+              end
+              if lastLine >= 1 then
                 rowPlan = balanceSectionRow(texts, sectionWidth) or balanceSectionRow(texts, compactSectionWidth) or planSectionRow(texts, compactSectionWidth)
               end
               rowIndex = 0
@@ -2235,6 +2314,7 @@ local function refreshHome(db, officer, me)
     -- 9.5.4: once the character is linked, the download links and the how-to go away; only the status line stays.
     local help = show and not state.linked
     ui.homeLinked = show and state.linked == true
+    ui.homeHelp = help -- an in-game-only guild has neither block: the page ends at the buttons
     for _, widget in ipairs(ui.linkWidgets or {}) do if help then widget:Show() else widget:Hide() end end
     if show then ui.linkStatus:Show() else ui.linkStatus:Hide() end
     if show then
@@ -2297,12 +2377,14 @@ refresh = function()
   end
 
   if officer then
+    local here = ui.tabs[ui.currentTab or 0]
+    if ns.raidCheck and ns.raidCheck.refresh and here and here.name == "Raid" then ns.raidCheck.refresh() end
     local raid = ns.getActiveRaid and ns.getActiveRaid()
     for _, b in ipairs(ui.attendButtons or {}) do
       if raid then b:Enable() else b:Disable() end
     end
-    ui.raidInfo:SetText(raid and string.format("Active raid: |cffffffff%s|r (started %s, %d seen in group)", raid.title,
-      raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or "No active raid.")
+    ui.raidInfo:SetText(raid and string.format(L("Active raid: |cffffffff%s|r (started %s, %d seen in group)"), raid.title,
+      raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or L("No active raid."))
 
     local account = name and db.epgp[name]
     local discord = name and ns.getStanding and ns.getStanding(name)
@@ -2319,7 +2401,7 @@ refresh = function()
       else
         table.insert(lines, discord and string.format("%s: EP %d   GP %d   PR %.2f", source, discord.ep, discord.gp, discord.pr) or L("No standings yet."))
       end
-      if account then table.insert(lines, string.format("Recorded on this PC:  EP %d   GP %d", account.ep, account.gp)) end
+      if account then table.insert(lines, string.format(L("Recorded on this PC:  EP %d   GP %d"), account.ep, account.gp)) end
       ui.epgpInfo:SetText(table.concat(lines, "\n"))
     end
 
@@ -2383,9 +2465,14 @@ refresh = function()
       return L(text)
     end
     local problems = {}
+    -- Empty slots go on one line ("Nothing equipped: Head, Legs."), not one line each.
+    local emptySlots = {}
     for _, finding in ipairs(snapshot.findings or {}) do
-      if finding.severity ~= "INFO" then table.insert(problems, findingText(finding)) end
+      local slot = string.match(finding.message or "", "^Missing (%a+) equipment%.$")
+      if slot then table.insert(emptySlots, L(slot == "MainHand" and "Main hand" or slot))
+      elseif finding.severity ~= "INFO" then table.insert(problems, findingText(finding)) end
     end
+    if #emptySlots > 0 then table.insert(problems, 1, string.format(L("Nothing equipped: %s."), table.concat(emptySlots, ", "))) end
     -- Notes that are not problems (empty slots while levelling) are shown greyed below.
     local notes = {}
     for _, finding in ipairs(snapshot.findings or {}) do
@@ -2496,12 +2583,16 @@ updateGuildScroll = function()
     -- Greeting and "Right now" (54), the gear check, then the Discord block ending with the companion steps
     -- (the last label hangs 312 below the gear text): the whole page scrolls instead of being cut at the bottom.
     height = 54 + textHeight(ui.homeNow) + 16 + 16 + 6 + textHeight(ui.homeGear) + (ui.homeLinked and 140 or 274) + (ui.homeSteps and not ui.homeLinked and textHeight(ui.homeSteps) or 0) + 12
+  -- The raid controls end near y=-256; the raid night check below them grows with what is missing.
+  elseif tab.name == "Raid" then height = (ns.raidCheck and ns.raidCheck.bottom and ns.raidCheck.bottom() or 262) + 8
   elseif tab.name == "Layer invite" then height = 330 -- the last of five request rows ends near y=-316
   elseif tab.name == "EPGP" then height = 252 -- the lowest widget ends near y=-218, a 22 px button
   elseif tab.name == "Roster admin" then height = 36 + 30 + 40
   elseif tab.name == "Officer tools" then height = 12 + math.ceil(#OFFICER_TOOLS / 2) * 38 + 12
   elseif tab.name == "Gear" then height = 54 + math.max(textHeight(ui.gearList), textHeight(ui.gearEmpty)) + 12
   elseif tab.name == "Calendar" then height = 70 + textHeight(ui.calendarStatus) + 12 end
+  -- An in-game-only guild has no link block and no companion steps on Home: the page ends at the buttons.
+  if tab.name == "Home" and not ui.homeLinked and not ui.homeHelp then height = height - 174 end
   local scroll = ui.guildScroll
   local viewport = math.max(1, scroll:GetHeight())
   local range = scrollRange(height, viewport)
@@ -2546,19 +2637,33 @@ ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() e
 
 -- Where the page starts. A page that acts on a player has the Player field above it; when the section row is shown (up to two
 -- lines high) the field moves down below that row and the page below the field, so the two never overlap.
+-- Returns where the page starts, how far the Player field moves down, and where the gold rule goes: always under the title or
+-- the section row, never across a button.
 local PAGE_TOP = 66 + TOP_PAD
+local RULE_HALF = 8 -- the rule's art is 16 tall with its line in the middle
 function ui.pageTopFor(tab)
   local lines = ui.sectionLines or 0
-  if not (tab and tab.usesPlayer and lines > 0) then return PAGE_TOP, 0 end
-  local rowBottom = SECTION_Y + 22 + SECTION_LINE * (lines - 1)
-  local shift = rowBottom + 6 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
-  return PAGE_TOP + shift, shift
+  local player = tab and tab.usesPlayer
+  if lines == 0 and not player then
+    -- One page of its own (Crafting, Layer, Settings): the title, the rule right under it, then the page.
+    return PAGE_TOP - 14, 0, 37 + TOP_PAD
+  end
+  local rowBottom = SECTION_Y + 22 + SECTION_LINE * (math.max(1, lines) - 1)
+  if lines <= 1 and not player then return PAGE_TOP, 0, 51 + TOP_PAD end
+  local rule = rowBottom + 6 - RULE_HALF
+  if not player then return rowBottom + 16, 0, rule end
+  local shift = rowBottom + 14 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
+  return PAGE_TOP + shift - 2, shift, rule
 end
 function ui.placePageTop()
   local tab = ui.tabs[ui.currentTab or 0]
   if not tab or not panel then return end
-  local top, shift = ui.pageTopFor(tab)
+  local top, shift, rule = ui.pageTopFor(tab)
   ui.pageTop = top
+  if ui.headerRule and ui.headerRule.SetPoint then
+    ui.headerRule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -rule)
+    ui.headerRule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -rule)
+  end
   if tab.page and type(tab.page.placePane) == "function" then tab.page.placePane() end
   -- A short title under a one-line section row, in the gap above the page: where you are, and what it is for. Two-line rows
   -- and pages with the Player field have no room and keep the tooltip.
@@ -2681,17 +2786,20 @@ local function buildPanel()
     })
   end
   -- The dialog background is see-through: a window under the tools window (the guild window)
-  -- showed through it. A dark backing behind the free-floating window; hidden while docked.
+  -- showed through it. A dark backing behind the free-floating window. Guilded's own frame has a solid painted background, so
+  -- there the backing stays away: it covered the painting and left the page flat black (24 Dec 2026).
   ui.solidBack = panel:CreateTexture(nil, "BACKGROUND", nil, -7)
   ui.solidBack:SetPoint("TOPLEFT", panel, "TOPLEFT", 11, -12)
   ui.solidBack:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 11)
   if ui.solidBack.SetColorTexture then ui.solidBack:SetColorTexture(0.04, 0.04, 0.05, 1) end
-  ui.solidBack:Show()
   local skinned = rawget(panel, "guildedFrameSkin") ~= nil
+  if skinned then ui.solidBack:Hide() else ui.solidBack:Show() end
 
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
   ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16 - TOP_PAD)
+  ui.pageTitle:SetWidth(PAGE_WIDTH - 90); ui.pageTitle:SetJustifyH("LEFT") -- clear of the window's - + x buttons
+  if ui.pageTitle.SetWordWrap then ui.pageTitle:SetWordWrap(false) end
   ui.pageHint = newLabel(panel, "", "GameFontNormalSmall")
   ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42 - TOP_PAD)
   ui.pageHint:SetWidth(PAGE_WIDTH)
@@ -2719,7 +2827,7 @@ local function buildPanel()
     edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
     if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
     local rule = panel:CreateTexture(nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51); rule:SetHeight(1)
     -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
     if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
     ui.headerRule = rule
@@ -2760,8 +2868,8 @@ local function buildPanel()
   -- combat (the window could not be shown, hidden or moved: "Guilded tried to call GuildedPanel:Show()", 13 Nov 2026, and the
   -- bursts of "UNKNOWN()" after roster updates). So it is not inside the window: its parent is UIParent and nothing is
   -- anchored to the window; it is placed over the sidebar from the window's rectangle, out of combat only.
-  local sendButton = ns.syncNow and ns.syncNow.reloadButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 132, 26)
-    or newButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 132, function() run("sync") end, 26)
+  local sendButton = ns.syncNow and ns.syncNow.reloadButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 148, 26)
+    or newButton(UIParent, L(sendsToDiscord() and "Send to Discord" or "Save my addon data"), 148, function() run("sync") end, 26)
   sendButton:SetFrameStrata("DIALOG")
   sendButton:SetFrameLevel((panel:GetFrameLevel() or 1) + 30)
   sendButton:Hide()
@@ -2788,6 +2896,7 @@ local function buildPanel()
     page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
     page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
     def.build(page)
+    settleRows(page)
     page:Hide()
     local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
     ui.tabs[i] = { name = def.name, label = def.label, hint = def.hint, group = def.group, officer = def.officer, leader = def.leader, module = def.module, lootModes = def.lootModes, usesPlayer = def.usesPlayer, link = def.link, available = def.available, page = page, button = tabButton }
@@ -2855,7 +2964,7 @@ local function buildPanel()
       local uiScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
       if button.SetScale and uiScale and uiScale > 0 then button:SetScale(panelScale / uiScale) end
       button:ClearAllPoints()
-      button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 22, bottom + 40)
+      button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 18, bottom + 40)
       ui.sendPlaced = { left, bottom, panelScale }
     end
     button:Show()
@@ -3132,19 +3241,19 @@ local function showQuickMenu()
     quickMenu.buttons = {}
     if UISpecialFrames then table.insert(UISpecialFrames, "GuildedQuickMenu") end
   end
-  local height = 10
+  local height = 20
   for i, item in ipairs(items) do
     local b = quickMenu.buttons[i]
     if not b then
       b = CreateFrame("Button", nil, quickMenu)
-      b:SetSize(170, 22)
+      b:SetSize(172, 22)
       b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       b.text:SetPoint("LEFT", 8, 0)
       b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
       quickMenu.buttons[i] = b
     end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", quickMenu, "TOPLEFT", 5, -5 - (i - 1) * 22)
+    b:SetPoint("TOPLEFT", quickMenu, "TOPLEFT", 9, -10 - (i - 1) * 22)
     b.text:SetText(L(item[1]))
     local action = item[2]
     b:SetScript("OnClick", function()
@@ -3156,7 +3265,7 @@ local function showQuickMenu()
     height = height + 22
   end
   for i = #items + 1, #quickMenu.buttons do quickMenu.buttons[i]:Hide() end
-  quickMenu:SetSize(180, height)
+  quickMenu:SetSize(190, height)
   quickMenu:ClearAllPoints()
   if button then quickMenu:SetPoint("TOPRIGHT", button, "BOTTOMLEFT", 8, 8) else quickMenu:SetPoint("CENTER") end
   quickMenu.catcher:Show()

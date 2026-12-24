@@ -10,7 +10,6 @@
 <div class="stat-tile" role="listitem"><strong>FR</strong><span>Le français d'abord, tout le monde est bienvenu</span></div>
 <div class="stat-tile" role="listitem"><strong>2</strong><span>Cores de raid, chacun avec son horaire et ses règles de butin</span></div>
 <div class="stat-tile" role="listitem"><strong>Horde</strong><span>WoW Forever, royaume PvP</span></div>
-<div class="stat-tile" role="listitem"><strong>9.0</strong><span>Tableaux, classements et saisons Guilded intégrés</span></div>
 </div>
 
 <div class="recruit-cards">

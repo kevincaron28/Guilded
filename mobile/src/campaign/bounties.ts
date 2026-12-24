@@ -108,10 +108,10 @@ const WORDS: Record<BountyKind, { en: string; fr: string }> = {
   kills: { en: "Slay {n} monsters", fr: "Tue {n} monstres" },
   elites: { en: "Slay {n} elites", fr: "Tue {n} élites" },
   wins: { en: "Win {n} stages", fr: "Gagne {n} étapes" },
-  twist: { en: "Win {n} stage(s) with a twist", fr: "Gagne {n} étape(s) avec une variante" },
+  twist: { en: "Win {n} stages with a twist", fr: "Gagne {n} étapes avec une variante" },
   shrines: { en: "Take {n} shrine deals", fr: "Accepte {n} marchés d'autel" },
   feats: { en: "Pick {n} class feats", fr: "Choisis {n} dons de classe" },
   big: { en: "Win a zone boss or dungeon stage", fr: "Gagne une étape de boss de zone ou de donjon" },
   heat: { en: "Win a stage with Heat on", fr: "Gagne une étape avec de la chaleur" }
 };
-export const bountyText = (lang: Lang, b: { kind: BountyKind; need: number }): string => WORDS[b.kind][lang].replace("{n}", String(b.need));
+export const bountyText = (lang: Lang, b: { kind: BountyKind; need: number }): string => (b.kind === "twist" && b.need === 1 ? { en: "Win a stage with a twist", fr: "Gagne une étape avec une variante" }[lang] : WORDS[b.kind][lang].replace("{n}", String(b.need)));

@@ -27,6 +27,7 @@ const S = {
   claimed: { en: "Claimed", fr: "Réclamé" },
   locked: { en: "Tier {n}", fr: "Palier {n}" },
   rewardEmbers: { en: "{n} embers", fr: "{n} braises" },
+  rewardTitleFull: { en: "{name} title", fr: "titre {name}" },
   rewardTitle: { en: "Title: {name}", fr: "Titre : {name}" },
   kindFrame: { en: "Nameplate frame", fr: "Cadre de nom" },
   kindLook: { en: "Hero look", fr: "Allure de héros" },
@@ -44,7 +45,7 @@ const S = {
   styleFrameNone: { en: "No frame", fr: "Aucun cadre" },
   styleLookNone: { en: "Plain look", fr: "Allure normale" },
   styleNote: { en: "Your title and frame show on the hub and in party lists; your hero look shows in campaign, Endless Horde and Frostfall fights (the crypts and co-op show the plain hero).", fr: "Ton titre et ton cadre s'affichent sur l'accueil et dans les listes de groupe ; ton allure s'affiche dans la campagne, la Horde sans fin et la Tombée du givre (les cryptes et la coop montrent le héros normal)." },
-  lookSoon: { en: "Painted class looks are coming later; this one is a colour wash over your hero.", fr: "Les allures peintes par classe arrivent plus tard ; celle-ci est un voile de couleur sur ton héros." },
+  lookSoon: { en: "A look is a wash of colour over your hero.", fr: "Une allure est un voile de couleur sur ton héros." },
   // codex
   codexAbout: { en: "Every monster you meet, boss you beat and weapon you use goes in the codex. Each first find pays a few embers (up to {cap} a day; the rest waits for the next days).", fr: "Chaque monstre croisé, boss vaincu et arme utilisée entre dans le codex. Chaque première trouvaille donne quelques braises (jusqu'à {cap} par jour ; le reste attend les jours suivants)." },
   codexMonsters: { en: "Monsters", fr: "Monstres" },
@@ -52,6 +53,7 @@ const S = {
   codexWeapons: { en: "Weapons", fr: "Armes" },
   codexCount: { en: "{n} of {total}", fr: "{n} sur {total}" },
   codexUnknown: { en: "Not found yet", fr: "Pas encore trouvé" },
+  codexMissing: { en: "Still to find", fr: "Encore à trouver" },
   codexOwed: { en: "{n} embers wait for tomorrow.", fr: "{n} braises attendent demain." },
   codexMonsterLine: { en: "{tier} · {where}", fr: "{tier} · {where}" },
   codexRanged: { en: "shoots from afar", fr: "tire de loin" },
@@ -98,7 +100,7 @@ export type SeasonWord = keyof typeof S;
 export function sw(lang: Lang, key: SeasonWord, vars?: Record<string, string | number>): string {
   let out: string = S[key][lang];
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, String(v));
-  return out;
+  return out.replace(/([^.])\.\.(?!\.)/g, "$1."); // a short month ends on a full stop of its own ("23 févr.")
 }
 
 /** A local day (YYYY-MM-DD) as a short date: "Feb 9" / "9 févr.". */

@@ -11,9 +11,10 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
 | Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
 | The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |
-| The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; painted boss art still to make |
+| The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; boss art painted (24 December) |
 | The Key Cup | 23 March 2027 | Keyed dungeon event to 5 April | Built, opens by date |
 | Season of Embers | 6 April 2027 | Second free season to 3 May, with Ember Night from 20 April | Built, opens by date |
+| Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
 without a Play upload. Release text: `mobile/store/trash-pull/release-1.2.0.md`.
@@ -22,26 +23,18 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
-## Art still to paint (24 December 2026)
+## Art still to paint (updated 24 December 2026)
 
-Every picture the game still borrows from somewhere else, so new art can be dropped in by name. Original art only, in the game's own hand-painted style, with no text in the picture. Sizes are what the game loads today. "Clear background" means a PNG with real transparency around the figure: no white or checkerboard patches, and nothing touching the edges. Check each one in the game on an emulator before it merges.
+The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost Warden and his face, the Frost Crypt's floor, wall, pillar and grave, both season tiles, the codex tile, the seven event pictures and the three new weapons in the fight were painted and wired in on 24 December 2026 (#1930). What is left from that list:
 
 | What it should show | File | Size and kind | Today it borrows | Wired in already? |
 | --- | --- | --- | --- | --- |
-| Sir Coralmere, a drowned knight crusted in coral (Sunken Court boss 1) | `mobile/assets/play/painted/raid-sir_coralmere.png` | 320 x 320 PNG, clear background, full body; plus `-wind`, `-atk` and `-dead` poses of the same size | the Barrow Knight monster | Partly: `mobile/scripts/gen-play-art.mjs` packs `raid-<id>.png` and its poses into `atlas-raid.png` once the id is in its `RAID_R` list (with the boss's size), and a raid boss's own art then replaces the stand-in |
-| The Twice-Drowned, a pale water spirit in rags (boss 2) | `.../painted/raid-the_twice_drowned.png` | 320 x 320 PNG, clear background, with the three poses | the Bog Lurker | Partly, same as above |
-| Gorrlo the Tidecaller, a huge shelled brute with a conch (boss 3) | `.../painted/raid-gorrlo_tidecaller.png` | 320 x 320 PNG, clear background, with the three poses | the Moss Hulk | Partly, same as above |
-| Queen Velassa, the drowned queen on a throne of shells (boss 4) | `.../painted/raid-queen_velassa.png` | 320 x 320 PNG, clear background, with the three poses | the Mire Hag | Partly, same as above |
-| The four Sunken Court bosses' faces, for lists and the event banner | `mobile/assets/play/portraits/<id>.png` (the four ids above) | 256 x 256 PNG, clear background, head and shoulders | the stand-in monster's portrait | No: add a line for each to `CAMPAIGN_PORTRAITS` in `mobile/src/campaign/art.ts` |
-| The Sunken Court's banner: a sunken palace under green water | `mobile/assets/play/banners/sunkencourt.jpg` | 1080 x 604 JPG | the Mirefen banner | No: point `sunkencourt` at the new file in `mobile/src/campaign/art.ts` (`ZONE_BANNER`) |
-| The Hoarfrost Warden, an ice-armoured giant with a lantern of frozen light (Frost Crypt boss) | `mobile/assets/play/painted/boss-hoarfrost_warden.png`, plus `-atk`, `-wind` and `-dead` poses | 256 x 256 PNG each, clear background | the Frost Giant monster | Partly: named bosses' painted poses are sliced by `mobile/scripts/slice-painted-sheets.py`; add the id to its list |
-| The Hoarfrost Warden's face | `mobile/assets/play/portraits/hoarfrost_warden.png` | 256 x 256 PNG, clear background | the Frost Giant's portrait | No: a line in `CAMPAIGN_PORTRAITS` |
-| The Frost Crypt's floor, wall, pillar and grave: ice-cracked flagstones under a glacier | `mobile/assets/play/painted/floor-frost_crypt.png`, `wall-frost_crypt.png`, `env-pillar-frost_crypt.png`, `env-grave-frost_crypt.png` | floor 512 x 512, wall 256 x 256 (both full, no transparency); pillar and grave 256 x 358 PNG, clear background | Frosthollow's | No: give the `frost_crypt` arena its own entry in `mobile/src/play/looks.ts` and the art scripts |
-| Season of Frost hub tile | `mobile/assets/play/banners/season-frost.jpg` | 1080 x 604 JPG | the Frosthollow banner | No: `MENU_ART.season` in `mobile/src/game/GameApp.tsx` is one fixed picture |
-| Season of Embers hub tile and page banner: ash and embers over the Cinderdeep forge city | `mobile/assets/play/banners/season-embers.jpg` | 1080 x 604 JPG | the Frosthollow banner on the tile (wrong season from 16 March), the Cinderdeep banner on the page | No: the tile needs to follow the season of the day, like the page does through `SeasonDef.zone` |
-| Codex hub tile: an open book of monsters | `mobile/assets/play/banners/codex.jpg` | 1080 x 604 JPG | the armoury page banner | No: `MENU_ART.codex` |
-| Event pictures: The Great Pull, Horde Weeks, Frostfall, the Frost Crypt, Tidebreak, the Key Cup, Ember Night | `mobile/assets/play/banners/event-<event id>.jpg` | 750 x 333 JPG | the victory, defeat, Frosthollow and Mirefen banners | No: add each to `EVENT_ART` in `mobile/src/game/eventArt.ts` and its `art` key in `mobile/src/game/events.ts` |
-| The new weapons in the fight: the Rime Glaive's spinning blade, the Storm Totem, the Hunting Spirits | `mobile/assets/play/painted/fx-shot-rime_glaive.png`, `fx-shot-storm_totem.png`, `fx-shot-hunting_spirits.png` | 256 x 256 PNG, clear background | drawn in code, or the Cleave's crescent | No: `mobile/src/play/render.ts` draws them in code today |
 | Painted hero looks: each class wearing each look (Frostbite, Aurora, Snowblind, Golden, Embercoat, Cinder, Magma, Phoenix) | `mobile/assets/play/painted/hero-<class>-look-<look id>.png` (9 classes x 8 looks) | 256 x 256 PNG, clear background, the same pose as `hero-<class>.png` | a colour wash over the plain hero | No: looks are colour washes in `mobile/src/game/cosmetics.ts` and `mobile/src/play/looks.ts`; using pictures needs a code change |
 
-Drawn in code, so no picture needed: the season and event frames, and the hero looks' colour washes. The four new weapons' and two relics' card icons are already painted (`mobile/assets/play/icons/`).
+Original art only, in the game's own hand-painted style, with no text in the picture; a clear background means real transparency, with no white or checkerboard patches. Other missing pictures (chests, shrines and the like) are listed in `docs/plans/TRASH_PULL_ART_TODO.md` once that list is merged.
+
+## Screen polish, left over from 24 December 2026
+
+- White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
+- The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
+- The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.

@@ -1,6 +1,7 @@
 // The page of any dated event (game/events.ts), from the hub's banner: the dates, today's headliner with one big Fight, the
 // parade so far, the prizes with their progress, what the calendar opens next, and the player's style. A headliner fight is
 // the game screen with the event's run (game/eventRun.ts) and a result card of its own.
+import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -25,7 +26,7 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
 import { CLAIM_DAYS, EVENTS, claimGoal, claimableGoals, daysLeft, festivalPhase, festivalState, goalState, lastDay, metricValue, openHeadliners, todaysHeadliner, type FestivalDef, type Goal } from "./events";
 import { headlinerGold, headlinerRun, headlinerStage, headlinerXp } from "./eventRun";
-import { EVENT_ART } from "./eventArt";
+import { eventArt } from "./eventArt";
 import { Confetti } from "./EventBanner";
 import { ew, goalText } from "./eventWords";
 import { frameDef, lookDef, rgb, shownLook, titleName } from "./cosmetics";
@@ -113,7 +114,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
 
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={st.page}>
-      <PageBanner source={EVENT_ART[def.art]}>
+      <PageBanner source={eventArt(def.id)}>
         <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {ew(lang, "back")}</Text></Pressable>
         <View><Text style={[st.tag, { color: def.color }]}>{def.tag[lang].toUpperCase()}</Text><Text style={st.title}>{def.name[lang]}</Text></View>
       </PageBanner>
@@ -137,7 +138,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         <View style={st.heroRow}>
           <Image source={portrait} style={st.heroImg} />
           <View style={{ flex: 1 }}>
-            <Text style={[st.heroName, { color: heroDef.color }]}>{heroDef.name[lang]}</Text>
+            <Text style={[st.heroName, { color: readable(heroDef.color) }]}>{heroDef.name[lang]}</Text>
             <Text style={st.small}>{ew(lang, "yourLevel", { n: h.level })}</Text>
           </View>
         </View>
@@ -241,7 +242,7 @@ const st = StyleSheet.create({
   heroRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" },
   heroImg: { width: 44, height: 44 },
   heroName: { fontWeight: "800", fontSize: 16 },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center", marginTop: 6 },
+  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", marginTop: 6 },
   ctaSecond: { backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1.5, borderColor: colors.gold },
   ctaRow: { flexDirection: "row", gap: 8 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },

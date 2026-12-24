@@ -13,7 +13,7 @@ for example `D:\Kev\Desktop\qgb-rel9512`), after `npm ci` in the root and in `co
 | 1. Addon zips, one per WoW version (`-forever`, `-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail`), gathered with `SHA256SUMS` | `node scripts/release/build-zips.mjs` | |
 | 1b. The companion installer | `npm run dist --prefix companion-app`, `npm run companion:selftest`, then `build-zips.mjs --apply --gather-only` | |
 | 2. GitHub release | (by hand, or `gh release create vX.Y.Z <files> --notes-file docs/VX_Y_Z_RELEASE_NOTES.md`) | your GitHub login |
-| 3. Sign `site/releases.json` after its checksums are updated | `node scripts/release/sign-feed.mjs` | `GUILDED_RELEASE_SIGNING_KEY` |
+| 3. Sign `site/releases.json` after its checksums and `guilded.github` `version` + `publishedAt` (the release day, shown on the home page) are updated | `node scripts/release/sign-feed.mjs` | `GUILDED_RELEASE_SIGNING_KEY` |
 | 4. Installer on the bot server and the R2 mirror | `node scripts/release/upload-installer.mjs` | `~/.ssh/guilded_oracle`, `npx wrangler login` |
 | 5. CurseForge upload | `node scripts/release/curseforge.mjs` | `CURSEFORGE_API_TOKEN` |
 | 6. Website PR (`site/releases.json`, `site/downloads/`), bot deploy, Store | (by hand: `docs/COMPANION_AUTO_UPDATE.md`, `docs/DEPLOY_ORACLE.md`, `docs/MICROSOFT_STORE_MSIX.md`) | |

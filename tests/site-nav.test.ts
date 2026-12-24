@@ -141,7 +141,7 @@ describe("site menu", () => {
     expect(help.map((item) => [item.en, item.href])).toEqual([
       ["Install guide", "/guide/install/"],
       ["Quick reference", "/reference/"],
-      ["Setup help", "/docs/AI_SETUP_HELP.html"],
+      ["Setup help", "/guide/troubleshooting/"],
       ["Service status", "/status/"]
     ]);
     expect(FOOTER_NAV.some((item) => /QUICK_START|MEMBER_INSTALL/.test(item.href))).toBe(false);

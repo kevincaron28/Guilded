@@ -108,6 +108,9 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const claims = claimableGoals(account, def, today);
   const metrics = new Set(def.goals.map((x) => x.metric));
 
+  // with a fight to start, the fight comes first and the story under it: the button shows without scrolling on a small phone
+  const fighting = phase === "live" && !!def.parade && !!hero, about = <Text style={st.muted}>{def.about[lang]}</Text>;
+
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={st.page}>
       <PageBanner source={EVENT_ART[def.art]}>
@@ -115,7 +118,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         <View><Text style={[st.tag, { color: def.color }]}>{def.tag[lang].toUpperCase()}</Text><Text style={st.title}>{def.name[lang]}</Text></View>
       </PageBanner>
       <Text style={[st.when, { color: def.color }]}>{when}</Text>
-      <Text style={st.muted}>{def.about[lang]}</Text>
+      {fighting ? null : about}
       {phase === "soon" ? <Text style={st.body}>{ew(lang, "starts", { date: shortDate(lang, def.start) })}</Text> : null}
 
       {phase === "live" && !hero ? <View style={st.box}>
@@ -129,6 +132,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           <Image source={portraitOf(bossOf(head)?.id ?? "")} style={[st.headImg, { borderColor: def.color }]} />
           <Text style={st.headName}>{bossOf(head)?.name[lang]}{state.stamps.includes(head) ? "  ✓" : ""}</Text>
         </> : <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "paradeDone")}</Text>}
+        {head ? <Pressable onPress={() => start(head)} disabled={!Game} style={[st.cta, { alignSelf: "stretch" }, !Game && { opacity: 0.45 }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, state.stamps.includes(head) ? "again" : "fight")}</Text></Pressable> : null}
         {twist ? <Text style={[st.small, { textAlign: "center" }]}><Text style={{ color: twist.color, fontWeight: "900" }}>{twist.name[lang]}: </Text>{twist.text[lang]}</Text> : null}
         <View style={st.heroRow}>
           <Image source={portrait} style={st.heroImg} />
@@ -137,8 +141,9 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
             <Text style={st.small}>{ew(lang, "yourLevel", { n: h.level })}</Text>
           </View>
         </View>
-        {head ? <Pressable onPress={() => start(head)} disabled={!Game} style={[st.cta, { alignSelf: "stretch" }, !Game && { opacity: 0.45 }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, state.stamps.includes(head) ? "again" : "fight")}</Text></Pressable> : null}
       </Animated.View> : null}
+
+      {fighting ? about : null}
 
       {def.parade && phase !== "soon" ? <>
         <Text style={st.section}>{ew(lang, "parade").toUpperCase()}</Text>

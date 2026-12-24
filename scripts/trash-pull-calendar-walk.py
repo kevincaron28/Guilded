@@ -29,6 +29,7 @@ adb = smoke.adb
 DAYS = [
     ("2027-01-03", "young", "The Great Pull", False),   # a few days before the launch event: its banner says when
     ("2027-01-07", "young", "The Great Pull", True),    # launch day, a new player's level 5 mage
+    ("2027-01-12", "young", "The Great Pull", True),    # the same on a common phone size
     ("2027-01-20", "veteran", "The Great Pull", True),  # two weeks in: fourteen headliners open
     ("2027-01-30", "veteran", "Horde Weeks", False),
     ("2027-02-12", "veteran", "Frostfall", False),
@@ -50,7 +51,7 @@ def shot(out, name, width=0):
     img = Image.open(os.path.join(out, f"{name}.png")).convert("RGB")
     img.thumbnail((width, width * 3))
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=72)
+    img.save(buf, "JPEG", quality=82 if width > 420 else 72)
     data = base64.b64encode(buf.getvalue()).decode()
     print(f"THUMB-BEGIN {name}.png")
     for i in range(0, len(data), 4000):
@@ -66,7 +67,7 @@ def put_save(pkg, saves):
     db = f"/data/data/{pkg}/databases/RKStorage"
     lines = ["CREATE TABLE IF NOT EXISTS catalystLocalStorage (key TEXT PRIMARY KEY, value TEXT NOT NULL);", "DELETE FROM catalystLocalStorage WHERE key LIKE 'trashpull.%';"]
     for key, value in saves.items():
-        text = json.dumps(value, separators=(",", ":")).replace("'", "''")
+        text = (value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))).replace("'", "''")
         lines.append(f"INSERT OR REPLACE INTO catalystLocalStorage VALUES ('{key}', '{text}');")
     path = "/tmp/trash-pull-save.sql"
     with open(path, "w") as f:
@@ -96,22 +97,29 @@ def texts():
     return found
 
 
-def tap_text(want, tries=3):
+def tap_text(want, w, h, tries=4):
+    """Taps the first button with this label that is clear of the bottom edge, scrolling down a little until there is one."""
     for _ in range(tries):
         for label, x, y in texts():
-            if label == want:
+            if label == want and h * 0.08 < y < h * 0.88:
                 shell(f"input tap {x} {y}")
                 return True
+        shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2} {int(h * 0.45)} 400")
         time.sleep(2)
     return False
+
+
+def in_fight():
+    """A fight fills the screen: neither the event page's words nor its buttons are left on it."""
+    return not any(t in ("‹ Back", "PRIZES", "Fight", "Enter the crypt") for t, _, _ in texts())
 
 
 def main():
     pkg, out, saves_path = sys.argv[1:4]
     with open(saves_path) as f:
         saves = json.load(f)
-    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
-    w, h = (int(size.group(1)), int(size.group(2))) if size else (1080, 2400)
+    screen = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    small = (int(screen.group(1)), int(screen.group(2))) if screen else (720, 1280)
     adb("root", check=False)
     time.sleep(3)
     adb("wait-for-device")
@@ -121,38 +129,51 @@ def main():
     shell("svc wifi disable; svc data disable; settings put global airplane_mode_on 1; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto")
     adb("logcat", "-c")
     problems = []
+    # a status bar without the emulator's icons, for pictures that can be used
+    shell("settings put global sysui_demo_allowed 1")
     for day, who, event, fight in DAYS:
+        # the launch days on the emulator's own small screen and a common phone size, the rest on the phone size
+        big = day != "2027-01-07"
+        w, h = (1080, 1920) if big else small
+        full = 1080 if day in ("2027-01-12", "2027-01-20") else 420  # these two can be used as store pictures
+        shell("wm size 1080x1920; wm density 420" if big else "wm size reset; wm density reset")
+        time.sleep(3)
         print(f"--- {day} ({who})")
         shell(f"am force-stop {pkg}")
         shell(f"date {day[5:7]}{day[8:10]}1200{day[:4]}.00", check=False)
         print("  clock: " + shell("date").strip())
-        put_save(pkg, saves[who])
+        # the first day shows the update's card on the hub, the others start with it closed
+        put_save(pkg, saves[who] if day == DAYS[0][0] else {**saves[who], "trashpull.whatsnew.v1": "1.2.0"})
         shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
         time.sleep(14)
-        shot(out, f"cal-{day}-hub", width=420)
+        for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "notifications -e visible false"):
+            shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
+        shot(out, f"cal-{day}-hub", width=full)
         shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.3)} 400")
         time.sleep(2)
-        shot(out, f"cal-{day}-hub2", width=300)
+        shot(out, f"cal-{day}-hub2", width=max(300, full if full > 420 else 0))
         if event:
             shell(f"am start -a android.intent.action.VIEW -d trashpull://event {pkg}")
             time.sleep(6)
-            shot(out, f"cal-{day}-event", width=420)
+            shot(out, f"cal-{day}-event", width=full)
             seen = [t for t, _, _ in texts()]
             print("  on screen: " + " | ".join(seen[:70]))
             if not any(event in t for t in seen):
                 problems.append(f"{day}: the event page does not say {event}")
             if fight:
-                started = tap_text("Fight") or tap_text("Start") or tap_text("Enter the crypt")
+                started = tap_text("Enter the crypt" if "Crypt" in event else "Fight", w, h)
                 if not started:
                     problems.append(f"{day}: no Fight button")
-                time.sleep(12)
+                time.sleep(8)
+                if started and not in_fight():
+                    problems.append(f"{day}: the fight did not start")
                 # a slow circle with one thumb, so the hero kites the horde, with a tap on the middle card at each level-up
-                for turn in range(14):
+                for turn in range(22):
                     dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
                     shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2 + dx} {int(h * 0.7) + dy} 2200")
                     shell(f"input tap {w // 2} {int(h * 0.5)}")
-                    if turn in (4, 9, 13):
-                        shot(out, f"cal-{day}-fight{turn}", width=420)
+                    if turn in (4, 10, 16, 21):
+                        shot(out, f"cal-{day}-fight{turn}", width=full)
             else:
                 shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.25)} 400")
                 time.sleep(2)

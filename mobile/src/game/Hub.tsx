@@ -95,7 +95,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
         <ImageBackground source={(zone && ZONE_BANNER[zone.id]) || ZONE_BANNER.brightvale!} resizeMode="cover" style={st.stage} imageStyle={st.stageImg}>
           <View style={st.stageShade} />
           <View style={st.stageText}>
-            <Text style={[st.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+            <Text style={[st.heroName, { color: def.color }]} numberOfLines={1} adjustsFontSizeToFit>{def.name[lang]}</Text>
             <Text style={st.heroLine}>{fresh ? g(lang, "startHere") : g(lang, "heroLevel", { n: h?.level ?? 1 })}</Text>
             {h ? <View style={st.xpTrack}><View style={[st.xpFill, { width: `${Math.round((100 * h.xp) / xpToLevel(h.level))}%` }]} /></View> : null}
             <Text style={st.zoneLine} numberOfLines={fresh ? 3 : 1}>{zone ? zone.name[lang] : fresh ? g(lang, "startHereSub") : ""}</Text>

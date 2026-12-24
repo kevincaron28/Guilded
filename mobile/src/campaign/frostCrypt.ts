@@ -19,6 +19,14 @@ export const FROST_CRYPT_STORY: Text = {
 
 const frostZone = (): ZoneDef => ZONES.find((z) => z.id === "frosthollow")!;
 
+/**
+ * The crypt is a limited event for every hero, so it is gentler than Frosthollow's own dungeon (whose late-zone monsters
+ * met a level-30 hero as a level-48 zone would): monsters' and the Warden's Health and damage, and the monsters' speed, in
+ * percent of the dungeon's. Tuned with scripts/trash-pull-frost-crypt-sim.ts (24 Dec 2026): target 60% wins or more for a
+ * level-30 hero, the one most players will bring.
+ */
+export const CRYPT_EASE = { foeHp: 48, foeDmg: 55, bossHp: 58, bossDmg: 62, foeSpeed: 90 };
+
 /** The Frost Crypt as a stage at a hero's level: Frosthollow's dungeon (its timing and its map), in the crypt, with the Warden. */
 export function frostCryptStage(level: number): StageDef {
   const vault = frostZone().stages.find((s) => s.kind === "dungeon")!;
@@ -37,7 +45,13 @@ export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, ac
   // `level`: the monsters' level when it isn't the hero's own (the Frost Crypt event meets the hero from its lowest level)
   const stage = frostCryptStage(level ?? heroSave.level);
   const heat = account?.heat ?? {};
-  const base = { ...stageMods(hero, heroSave, stage, false, undefined, { zoneIndex: ZONES.indexOf(zone) }), arsenal: true };
+  const dungeon = stageMods(hero, heroSave, stage, false, undefined, { zoneIndex: ZONES.indexOf(zone) });
+  const ease = (v: number, pct: number) => Math.round((v * pct) / 100);
+  const base = {
+    ...dungeon, arsenal: true,
+    foeHp: ease(dungeon.foeHp, CRYPT_EASE.foeHp), foeDmg: ease(dungeon.foeDmg, CRYPT_EASE.foeDmg), foeSpeed: ease(dungeon.foeSpeed, CRYPT_EASE.foeSpeed),
+    bossHp: ease(dungeon.bossHp, CRYPT_EASE.bossHp), bossDmg: ease(dungeon.bossDmg, CRYPT_EASE.bossDmg)
+  };
   const run = createStageRun(seed, hero, {
     arena: FROST_CRYPT_ARENA, boss: FROST_CRYPT_BOSS, waves: heatWaves(stageWaves(zone, stage, seed, false), heat), layout: layoutFor(zone, vault),
     mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base

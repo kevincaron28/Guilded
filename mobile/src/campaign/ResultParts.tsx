@@ -44,21 +44,21 @@ function Rays({ color }: { color: string }) {
 const COINS = ["#ffd36a", "#ffb52e", "#fff0b8"];
 
 /** The loot of a won fight. `onWear` puts an item on (absent in co-op: the bags are the place). */
-export function LootReveal({ lang, items, gear, bagFull, onWear }: { lang: Lang; items: Item[]; gear: Partial<Record<Slot, Item>>; bagFull: boolean; onWear?: (uid: number) => void }) {
+export function LootReveal({ lang, items, gear, bagFull, short, onWear }: { lang: Lang; items: Item[]; gear: Partial<Record<Slot, Item>>; bagFull: boolean; /** A short phone: a smaller picture. */ short?: boolean; onWear?: (uid: number) => void }) {
   // what was worn when the fight ended: the comparison stays the same once the new piece is on
   const before = useMemo(() => ({ ...gear }), [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = useMemo(() => [...items].sort((a, b) => b.quality - a.quality || itemScore(b) - itemScore(a)), [items]);
   const [worn, setWorn] = useState<number[]>([]);
-  const main = best[0];
+  const main = best[0], small = short || best.length > 1;
   const color = main ? QUALITY_COLOR[main.quality] : "#ffd36a";
   return <View style={st.loot}>
-    <View style={st.stage}>
+    <View style={[st.stage, small && st.stageShort]}>
       <Rays color={color} />
       <View style={st.center} pointerEvents="none">{Array.from({ length: 18 }, (_, i) => <Bit key={i} i={i} of={18} delay={420} color={main && i % 3 === 1 ? color : COINS[i % 3]!} />)}</View>
       {best.length ? <View style={st.tiles}>
         {best.map((it, i) => <Animated.View key={it.uid} entering={ZoomIn.delay(420 + i * 260).springify().damping(8).stiffness(170)}
-          style={[st.tile, best.length > 1 && st.tileSmall, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality] }]}>
-          <Image source={itemIcon(it)} style={best.length > 1 ? st.iconSmall : st.icon} />
+          style={[st.tile, small && st.tileSmall, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality] }]}>
+          <Image source={itemIcon(it)} style={small ? st.iconSmall : st.icon} />
         </Animated.View>)}
       </View> : null}
     </View>
@@ -91,7 +91,7 @@ export function fallOf(run: RunState): Fall {
 }
 
 /** Why the fight was lost, in one line, and one thing to try. `gear`: something better waits in the bags. */
-export function FallCard({ lang, fall, gear }: { lang: Lang; fall: Fall; gear: boolean }) {
+export function FallCard({ lang, fall, gear, short }: { lang: Lang; fall: Fall; gear: boolean; short?: boolean }) {
   const bossName = BOSSES.find((b) => b.id === fall.boss)?.name[lang] ?? "", byBoss = fall.by === fall.boss;
   const killer = byBoss ? bossName : MONSTERS.find((m) => m.id === fall.by)?.name[lang];
   const face = portraitOf(fall.by ?? fall.boss) ?? portraitOf(fall.boss);
@@ -99,7 +99,7 @@ export function FallCard({ lang, fall, gear }: { lang: Lang; fall: Fall; gear: b
   const sub = fall.left !== null ? c(lang, "fallLeft", { name: bossName, n: fall.left }) : c(lang, "fallBefore", { name: bossName });
   const tip = c(lang, fall.pull ? "tipPull" : gear ? "tipGear" : fall.by === null ? "tipTime" : byBoss ? "tipBoss" : "tipHorde");
   return <Animated.View entering={ZoomIn.delay(200).springify().damping(11)} style={st.fall}>
-    {face ? <Image source={face} style={st.face} /> : null}
+    {face ? <Image source={face} style={[st.face, short && { width: 88, height: 88 }]} /> : null}
     <Outlined size={title.length > 26 ? 20 : 25} color="#ffe0d0" edge="#3a0a08" lines={2}>{title}</Outlined>
     <Text style={st.fallSub}>{sub}</Text>
     <View style={st.tip}><Text style={st.tipText}>{tip}</Text></View>
@@ -109,6 +109,7 @@ export function FallCard({ lang, fall, gear }: { lang: Lang; fall: Fall; gear: b
 const st = StyleSheet.create({
   loot: { alignItems: "center", marginTop: 2 },
   stage: { height: 150, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  stageShort: { height: 112 },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   bit: { position: "absolute", borderWidth: 1, borderColor: "rgba(90,40,0,0.5)" },
   rays: { position: "absolute", width: 260, height: 260, alignItems: "center", justifyContent: "center" },

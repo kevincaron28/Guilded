@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { common } from "../ui/common";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { Money } from "../campaign/bits";
 import { doubleGoldBonus, emberCacheSize } from "./gameRewards";
 import { claimReward, startGameRewards, useRewardOffer } from "./useGameRewards";
@@ -117,12 +117,12 @@ export function RemoveAdsSection({ lang }: { lang: Lang }) {
 const st = StyleSheet.create({
   box: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14 },
   offer: { flexDirection: "row", alignItems: "center", gap: 12, borderColor: "#c9a24c", backgroundColor: "#22172c", shadowColor: colors.gold, shadowOpacity: 0.25, shadowRadius: 10, elevation: 3 },
-  offerTitle: { color: "#ffe9b8", fontSize: 17, fontWeight: "800", fontFamily: TITLE_FONT },
+  offerTitle: { color: "#ffe9b8", fontSize: 17, fontWeight: "800", ...TITLE },
   offerSub: { color: "#cbbfdc", fontSize: 12, marginTop: 2 },
   plus: { flexDirection: "row", alignItems: "center", gap: 4 },
   plusSign: { color: colors.gold, fontSize: 18, fontWeight: "900" },
   doneBox: { alignItems: "center", gap: 6, borderColor: colors.gold },
-  doneTitle: { color: "#ffd36a", fontSize: 18, fontWeight: "900", fontFamily: TITLE_FONT },
+  doneTitle: { color: "#ffd36a", fontSize: 18, fontWeight: "900", ...TITLE },
   note: { color: colors.muted, fontSize: 12, textAlign: "center", marginTop: 8 },
   flame: { fontSize: 28 },
   open: { backgroundColor: colors.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14 },

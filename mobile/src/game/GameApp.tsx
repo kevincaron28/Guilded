@@ -8,7 +8,7 @@ import { music } from "../play/sound";
 import { readSoundOn, writeSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { clock } from "../play/words";
 import { HEROES } from "../play/engine";
 import { SignIn } from "../guild/SignIn";
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   slate: { opacity: 0.55 },
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },
+  pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginBottom: 6, ...TITLE },
   onBanner: { marginBottom: 0, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: "#2c2140" },
   rowFirst: { borderTopWidth: 0 },

@@ -17,7 +17,7 @@ import type { GameScreen, Submit } from "./GameScreen";
 import { practiceSeed, type SessionInit } from "./session";
 import { readCryptStreak, readLastHero, readPracticeBest, readSavedRun, writeLastHero, writePracticeBest } from "./save";
 import { PORTRAITS } from "./art";
-import { TITLE_FONT } from "./font";
+import { TITLE } from "./font";
 import { readCampaign } from "../campaign/save";
 import { panel } from "../ui/panel";
 import { loadGame } from "./skiaReady";
@@ -325,13 +325,13 @@ const styles = StyleSheet.create({
   headShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(6,6,10,0.55)" },
   headRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   kicker: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800" },
-  arena: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
+  arena: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginTop: 4, ...TITLE },
   bossLine: { color: "#d6cfbf", fontSize: 14, marginTop: 4 },
   timer: { color: colors.muted, fontSize: 12, marginTop: 8, fontVariant: ["tabular-nums"] },
   bossImg: { width: 92, height: 92 },
   omen: { marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: "rgba(60,10,20,0.55)", borderWidth: 1, borderColor: "#7a3a2a" },
   omenKicker: { color: "#e8a07a", fontSize: 10, letterSpacing: 2, fontWeight: "800" },
-  omenName: { color: "#ffd7b0", fontSize: 18, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },
+  omenName: { color: "#ffd7b0", fontSize: 18, fontWeight: "800", marginTop: 1, ...TITLE },
   omenText: { color: "#e6dccb", fontSize: 13, marginTop: 1 },
   rushLine: { color: colors.muted, fontSize: 12, marginTop: 6 },
   streak: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, backgroundColor: "rgba(0,0,0,0.4)", alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
@@ -343,11 +343,11 @@ const styles = StyleSheet.create({
   hero: { alignItems: "center", borderRadius: 14, borderWidth: 1.5, borderColor: panel.line, backgroundColor: panel.fill, paddingVertical: 8, paddingHorizontal: 4 },
   heroOn: { borderColor: colors.gold, backgroundColor: "#211c10" },
   heroImg: { width: 58, height: 58 },
-  heroName: { fontWeight: "800", fontSize: 14, marginTop: 2, fontFamily: TITLE_FONT },
+  heroName: { fontWeight: "800", fontSize: 14, marginTop: 2, ...TITLE },
   heroRole: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, marginTop: 1, textTransform: "uppercase" },
   heroHp: { color: "#e88a7a", fontSize: 12, fontWeight: "700", marginTop: 4 },
   gift: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: panel.line, backgroundColor: panel.fill, padding: 12 },
-  giftName: { fontWeight: "800", fontSize: 15, fontFamily: TITLE_FONT },
+  giftName: { fontWeight: "800", fontSize: 15, ...TITLE },
   giftText: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chars: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginBottom: 6 },
   char: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: panel.line, backgroundColor: panel.fill, paddingVertical: 6, paddingHorizontal: 8, width: "48.5%" },
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   charName: { fontWeight: "800", fontSize: 15 },
   charSub: { color: colors.muted, fontSize: 11 },
   cta: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 60, alignItems: "center", justifyContent: "center", marginTop: 18, paddingVertical: 10, shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, fontFamily: TITLE_FONT },
+  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, ...TITLE },
   ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2, textAlign: "center", paddingHorizontal: 14 },
   practice: { borderWidth: 1, borderColor: "#5a4a28", borderRadius: 14, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 12, paddingVertical: 8 },
   weekly: { borderColor: "#7a3b2a", backgroundColor: "rgba(60,14,8,0.35)" },

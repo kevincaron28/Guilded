@@ -10,7 +10,7 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { BOSSES, HEROES, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -229,7 +229,7 @@ const st = StyleSheet.create({
   page: { padding: 16, gap: 8, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  title: { color: "#fff6e0", fontSize: 28, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 28, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   when: { fontWeight: "900", fontSize: 14 },
   muted: { color: colors.muted, lineHeight: 19 },
   body: { color: "#f3e6c4", fontWeight: "700", fontSize: 14 },
@@ -238,7 +238,7 @@ const st = StyleSheet.create({
   box: { padding: 14, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.4)", borderWidth: 1, borderColor: colors.line },
   headliner: { padding: 14, borderRadius: 16, borderWidth: 2, backgroundColor: "rgba(20,10,30,0.88)", alignItems: "center", gap: 8 },
   headImg: { width: 120, height: 120, borderRadius: 60, borderWidth: 3, backgroundColor: "#140c22" },
-  headName: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center" },
+  headName: { color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center", ...TITLE },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" },
   heroImg: { width: 44, height: 44 },
   heroName: { fontWeight: "800", fontSize: 16 },

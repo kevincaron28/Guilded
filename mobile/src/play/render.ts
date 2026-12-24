@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
-import { ALL_WEAPONS, ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
+import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
@@ -40,7 +40,7 @@ export interface View { width: number; height: number; top: number; bottom: numb
 
 /** World units visible across the screen's width. */
 export const VIEW_UNITS = 400;
-const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0);
+const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0) + (run.blitz ? BLITZ_HERO[run.hero].area : 0);
 
 // ---- lazily made Skia objects (Skia is ready only once the module loaded, on the web after LoadSkiaWeb) ----
 
@@ -405,6 +405,12 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" || e.k === "burst") {
+      // one-minute fights: the PULL's blast (gold) and a card's burst (blue-white; gold when it evolved a spell), racing out
+      const full = e.k === "boom" ? 16 : 12, life = e.ttl / full, rr = r * (1.08 - 0.8 * life * life), gold = e.k === "boom" || e.d === 1;
+      k.fill.setColor(gold ? c4(1, 0.7, 0.25, 0.26 * life) : c4(0.6, 0.85, 1, 0.2 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, 1, gold ? 0.75 : 0.95, gold ? 0.3 : 1, life, e.k === "boom" ? 16 : 9, (p) => canvas.drawCircle(x, y, rr, p));
     } else if (e.k === "frost") {
       // the arsenal's Frost Nova: an icy ring racing out to its reach over a pale blue wash (Absolute Zero: brighter, white edged)
       const life = e.ttl / 14, rr = r * (1.05 - 0.75 * life * life);
@@ -413,6 +419,22 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       softStroke(k.glowStroke, 0.6, 0.9, 1, life * 0.9, e.d ? 9 : 6, (p) => canvas.drawCircle(x, y, rr, p));
       if (e.d) { k.stroke.setColor(c4(1, 1, 1, life)); k.stroke.setStrokeWidth(2); canvas.drawCircle(x, y, rr, k.stroke); }
     }
+  }
+
+  // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
+  if (run.blitz?.pullAt) {
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS));
+    for (let i = 0; i < 3; i++) {
+      const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
+      softStroke(k.glowStroke, 1, 0.6, 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+    }
+    k.stroke.setColor(c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
+      canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
+    }
+    k.stroke.setColor(c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 
   // a shielded boss: a violet bubble and a beam to each ward crystal
@@ -831,7 +853,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- screen space ----
   if (fx.hurt > 0.01) {
-    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, 0.55 * fx.hurt)], [0.55, 1], TileMode.Clamp));
+    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, (fx.calm ? 0.3 : 0.55) * fx.hurt)], [0.55, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.fill);
     k.fill.setShader(null);
   }
@@ -842,7 +864,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.fill.setShader(null);
   }
   if (fx.glow > 0.01) {
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, 0.35 * fx.glow)], [0.5, 1], TileMode.Clamp));
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, (fx.calm ? 0.12 : 0.35) * fx.glow)], [0.5, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.glow);
     k.glow.setShader(null);
   }

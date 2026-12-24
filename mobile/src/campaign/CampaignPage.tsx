@@ -12,7 +12,7 @@ import { useBack } from "../useBack";
 import { reviewMoment } from "../review";
 import { BOSSES, HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -628,7 +628,7 @@ export const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", ...TITLE },
   muted: { color: colors.muted, fontSize: 13, marginTop: 4 },
   small: { color: colors.muted, fontSize: 12 },
   pressed: { transform: [{ scale: 0.98 }] },
@@ -658,7 +658,7 @@ export const styles = StyleSheet.create({
   modeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   modeText: { color: colors.gold, fontWeight: "800" },
   continue: { marginTop: 12, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 14, shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
-  continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, fontFamily: TITLE_FONT },
+  continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, ...TITLE },
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
   road: { width: 4, height: 16, alignSelf: "center", borderRadius: 2 },
   zoneCard: { borderRadius: 16, borderWidth: 1.5, overflow: "hidden", padding: 14, backgroundColor: "#120c1a", minHeight: 96 },
@@ -669,7 +669,7 @@ export const styles = StyleSheet.create({
   zoneShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.45)" },
   zoneRow: { flexDirection: "row", gap: 10 },
   zoneLevels: { fontSize: 11, fontWeight: "800", letterSpacing: 1, textShadowColor: "#000", textShadowRadius: 5 },
-  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", marginTop: 2, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   zoneBlurb: { color: "#ece4f4", fontSize: 12, marginTop: 4, textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   zoneStars: { color: "#ffd36a", fontWeight: "800" },
   zoneBar: { width: 70, height: 5, borderRadius: 3, backgroundColor: "#2a2236", overflow: "hidden" },
@@ -683,13 +683,13 @@ export const styles = StyleSheet.create({
   nodeImg: { width: 36, height: 36, borderRadius: 18 },
   nodeText: { color: "#fff6e0", fontSize: 16, fontWeight: "900" },
   stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },
+  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", marginTop: 1, ...TITLE },
   stageBoss: { width: 40, height: 40 },
   stageBossBig: { width: 56, height: 56 },
   stageStars: { color: "#ffd36a", fontSize: 13, letterSpacing: 1 },
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 },
   card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18, width: "100%", maxWidth: 440, maxHeight: "92%", alignSelf: "center" },
-  cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
+  cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginTop: 4, ...TITLE },
   cardBoss: { width: 130, height: 130, alignSelf: "center", marginVertical: 8 },
   story: { color: "#e0d4ee", fontSize: 14, lineHeight: 20, fontStyle: "italic", marginTop: 6 },
   goal: { marginTop: 12, borderRadius: 10, backgroundColor: "#22182e", padding: 10, borderLeftWidth: 3, borderLeftColor: colors.gold },
@@ -699,12 +699,12 @@ export const styles = StyleSheet.create({
   twistText: { color: "#e8dcc8", fontSize: 13, marginTop: 3 },
   rules: { color: "#ffd36a", fontSize: 11, marginTop: 8 },
   startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, fontFamily: TITLE_FONT },
+  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
   ghostBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
   ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15 },
   resultWrap: { backgroundColor: "rgba(6,4,10,0.88)" },
   resultPage: { padding: 22, paddingTop: 70, paddingBottom: 60 },
-  resultTitle: { fontSize: 52, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 16 },
+  resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
   starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },
   bigStar: { color: "#ffd36a", fontSize: 54, textShadowColor: "#ffb400", textShadowRadius: 18 },
@@ -715,13 +715,13 @@ export const styles = StyleSheet.create({
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
   levelBadge: { alignItems: "center", backgroundColor: "#2a1f08", borderRadius: 10, borderWidth: 1, borderColor: colors.gold, padding: 10 },
   renownGain: { color: "#ffb46a", fontWeight: "900", fontSize: 14 },
-  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center" },
+  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", textAlign: "center", ...TITLE },
   keyBox: { marginTop: 12, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: colors.gold, padding: 12, gap: 4 },
   keyTitle: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "900" },
-  keyHeld: { color: "#ffd36a", fontSize: 18, fontWeight: "900", fontFamily: TITLE_FONT },
+  keyHeld: { color: "#ffd36a", fontSize: 18, fontWeight: "900", ...TITLE },
   keyTwist: { fontWeight: "800", fontSize: 13, marginTop: 4 },
   keyRow: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, backgroundColor: "#120c1a", paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 },
   keyGo: { color: colors.gold, fontWeight: "900" },
-  keyBig: { color: "#ffd36a", fontSize: 30, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", marginTop: 4 },
-  levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", fontFamily: TITLE_FONT }
+  keyBig: { color: "#ffd36a", fontSize: 30, fontWeight: "900", textAlign: "center", marginTop: 4, ...TITLE },
+  levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", ...TITLE }
 });

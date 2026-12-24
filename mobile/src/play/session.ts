@@ -1,7 +1,7 @@
 // One run on the phone: the engine at 30 steps a second behind a time accumulator, the positions of the step before (so the
 // picture can be drawn between two steps at 60 frames a second or more), the step events and when to save a checkpoint.
 import {
-  STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
+  STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type StepEvent } from "./events";
 import { HERO_LOOK } from "./looks";
@@ -108,9 +108,22 @@ export class Session {
   /** The run was saved here: the next checkpoint is 30 seconds of play away. */
   saved(): void { this.savedTick = this.run.tick; }
 
-  choose(index: number): void { choose(this.run, index); this.prevX = this.run.x; this.prevY = this.run.y; this.prevMonsters.clear(); }
+  choose(index: number): void {
+    choose(this.run, index);
+    this.prevX = this.run.x; this.prevY = this.run.y; this.prevMonsters.clear();
+  }
+
+  /** Take a card in a one-minute fight: what its burst did (the fight never stopped, so the picture goes on from where it is). */
+  take(index: number): StepEvent[] {
+    const before = snapshot(this.run);
+    choose(this.run, index);
+    return eventsOf(before, this.run);
+  }
 
   reroll(): void { reroll(this.run); }
+
+  /** One-minute fights: the PULL (false when it isn't charged). */
+  pull(): boolean { return this.run.blitz ? pull(this.run) : false; }
 
   get log(): string { return encodeLog(this.run.log); }
 

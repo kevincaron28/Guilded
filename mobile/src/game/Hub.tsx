@@ -9,7 +9,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { ZONE_BANNER } from "../campaign/art";
 import { Money } from "../campaign/bits";
 import { stageById } from "../campaign/content";
@@ -183,7 +183,7 @@ const st = StyleSheet.create({
   stageImg: { borderRadius: 16 },
   stageShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(10,6,16,0.38)" },
   stageText: { flex: 1, padding: 14, justifyContent: "flex-end" },
-  heroName: { fontFamily: TITLE_FONT, fontSize: 28, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  heroName: { fontSize: 28, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 }, ...TITLE },
   heroLine: { color: "#fff", fontWeight: "800", fontSize: 14, textShadowColor: "#000", textShadowRadius: 4 },
   xpTrack: { height: 7, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.55)", marginTop: 6, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,226,140,0.5)" },
   xpFill: { height: 5, backgroundColor: "#7fc4ff" },
@@ -195,12 +195,12 @@ const st = StyleSheet.create({
   heroWash: { position: "absolute", bottom: 14, left: 0 },
   play: { marginTop: 12, backgroundColor: "#d9a63a", borderRadius: 18, paddingVertical: 12, alignItems: "center", borderWidth: 3, borderBottomWidth: 6, borderBottomColor: "#7a5414",
     shadowColor: "#ffd36a", shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
-  playText: { fontFamily: TITLE_FONT, color: "#1a1206", fontSize: 30, fontWeight: "900", letterSpacing: 3 },
+  playText: { color: "#1a1206", fontSize: 30, fontWeight: "900", letterSpacing: 3, ...TITLE },
   playSub: { color: "#3a2608", fontSize: 13, fontWeight: "700", marginTop: -2 },
   crypt: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
   omen: { color: "#ffb48a", fontSize: 12, fontWeight: "800", marginTop: 1 },
   cryptBoss: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: GOLD },
-  cryptName: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 18, fontWeight: "800" },
+  cryptName: { color: "#fff", fontSize: 18, fontWeight: "800", ...TITLE },
   kicker: { color: GOLD, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
   small: { color: "#cbbfa8", fontSize: 12 },
   timer: { color: "#9fd0ff", fontSize: 11, fontWeight: "700", marginTop: 1 },
@@ -212,7 +212,7 @@ const st = StyleSheet.create({
   tile: { height: 112, borderRadius: 14, overflow: "hidden", padding: 10, justifyContent: "flex-end", borderWidth: 1.5, borderColor: "#6b5326" },
   tileImg: { borderRadius: 13 },
   tileShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,4,14,0.45)" },
-  tileTitle: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 17, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5 },
+  tileTitle: { color: "#fff", fontSize: 17, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
   tileSub: { color: "#e8dcc0", fontSize: 11, textShadowColor: "#000", textShadowRadius: 4 },
   badge: { position: "absolute", top: 8, right: 8, backgroundColor: "#3fbf5f", borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText: { color: "#fff", fontWeight: "900", fontSize: 11 },

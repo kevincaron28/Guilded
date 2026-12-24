@@ -12,7 +12,7 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
@@ -521,7 +521,7 @@ const st = StyleSheet.create({
   chipImg: { width: 44, height: 44 },
   chipName: { fontWeight: "800", fontSize: 12 },
   codeBox: { alignItems: "center", backgroundColor: "#170f20", borderRadius: 16, borderWidth: 1.5, borderColor: colors.gold, padding: 14, marginTop: 4 },
-  code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, fontFamily: TITLE_FONT },
+  code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, ...TITLE },
   share: { marginTop: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
   member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
   memberName: { fontWeight: "800", fontSize: 15 },

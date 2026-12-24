@@ -60,6 +60,8 @@ export class Fx {
   lastFrame = 0;
   camX: number; camY: number;
   lowEnd = false;
+  /** The player asked for a calmer picture (pause menu): a quarter of the shake, softer glows. */
+  calm = false;
   private lastHitSound = 0;
   private shardNote = 0;
   private shardRun = 0;
@@ -75,11 +77,15 @@ export class Fx {
   /** Sounds and haptics the events asked for this frame (the screen plays them). */
   react(events: StepEvent[], run: RunState, now: number, cue: (name: string, rate?: number) => void): void {
     let kills = 0;
+    // a crowd being mown (one-minute fights): past this many blows in one frame, the rest flash but throw no sparks
+    let shown = 0;
+    const most = this.lowEnd ? 6 : 14;
     for (const e of events) {
       switch (e.k) {
         case "hit": {
           this.flashes.set(e.id, now + HIT_MS);
           { if (this.recoil.size > 300) this.recoil.clear(); const dx = e.x - run.x, dy = e.y - run.y, d = Math.hypot(dx, dy) || 1; this.recoil.set(e.id, [dx / d, dy / d]); }
+          if (++shown > most && !e.big) break;
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
           // the impact: a white-hot flash where the blow landed and sparks thrown off it (bigger on an elite or the boss)
           this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
@@ -94,6 +100,7 @@ export class Fx {
           const seen = this.shown.get(e.id);
           this.shown.delete(e.id);
           this.corpses.push({ monster: e.monster, x: seen?.x ?? e.x / SUB, y: seen?.y ?? e.y / SUB, at: now, side: seen?.side ?? (e.x < run.x ? "r" : "l"), big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
+          if (kills > most && !e.elite && !e.boss) break;
           const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
           this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:ring", color: [1, 0.95, 0.8, 0.55], speed: [0, 0], life: [0.24, 0.3], size: [10, 12], additive: true, grow: 2.2 });
           const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
@@ -140,6 +147,22 @@ export class Fx {
           break;
         case "chest":
           cue("chest");
+          break;
+        case "ready":
+          this.ring(run.x / SUB, run.y / SUB, 110, [1, 0.62, 0.2, 1], 0.4);
+          cue("ready");
+          break;
+        case "boom": {
+          const x = run.x / SUB, y = run.y / SUB;
+          this.trauma = 1; this.glow = 1;
+          this.ring(x, y, 420, [1, 0.8, 0.35, 1], 0.55); this.ring(x, y, 260, [1, 0.95, 0.75, 1], 0.4);
+          this.burst(x, y, 1, { sprite: "fx:dot", color: [1, 0.9, 0.6, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
+          this.burst(x, y, 70, { sprite: "fx:spark", color: [1, 0.75, 0.3, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
+          this.burst(x, y, 26, { sprite: "fx:puff", color: [0.5, 0.38, 0.28, 0.6], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+          cue("boom");
+          break;
+        }
+        case "combo":
           break;
         case "end":
           break;
@@ -217,7 +240,7 @@ export class Fx {
 
   /** Screen shake offset in points for this moment. */
   shake(now: number): [number, number] {
-    const t = this.trauma * this.trauma * 14;
+    const t = this.trauma * this.trauma * (this.calm ? 3.5 : 14);
     if (t < 0.05) return [0, 0];
     return [Math.sin(now * 0.071) * t + Math.sin(now * 0.153) * t * 0.5, Math.cos(now * 0.083) * t + Math.sin(now * 0.131) * t * 0.5];
   }

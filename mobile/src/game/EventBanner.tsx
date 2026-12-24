@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { BOSSES } from "../play/engine";
 import { portraitOf } from "../campaign/art";
 import { ensureCampaignContent, stageById } from "../campaign/content";
@@ -83,7 +83,7 @@ const st = StyleSheet.create({
   face: { position: "absolute", top: 0, borderWidth: 2, backgroundColor: "#140c22" },
   text: { padding: 12 },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  name: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 27, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 7, textShadowOffset: { width: 0, height: 2 } },
+  name: { color: "#fff", fontSize: 27, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 7, textShadowOffset: { width: 0, height: 2 }, ...TITLE },
   line: { color: "#f3e6c4", fontWeight: "700", fontSize: 13, textShadowColor: "#000", textShadowRadius: 4 },
   when: { color: "#9fd0ff", fontWeight: "800", fontSize: 12, marginTop: 1, textShadowColor: "#000", textShadowRadius: 4 },
   badge: { position: "absolute", right: 10, bottom: 10, backgroundColor: "#3fbf5f", borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },

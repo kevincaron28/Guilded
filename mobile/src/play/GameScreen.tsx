@@ -758,7 +758,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
     </View> : null}
     {hud.blitz && ui !== "result" ? <Fuse view={hud.blitz} top={insetTop + 80} /> : null}
     {hud.blitz && ui === "play" ? <Combo lang={lang} n={hud.blitz.combo} top={insetTop + 160} /> : null}
-    {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} bottom={insetBottom + 18} onPull={onPull} /> : null}
+    {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} heal={hud.blitz.heal} bottom={insetBottom + 18} onPull={onPull} /> : null}
     {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + 200 }]} pointerEvents="none">
       {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
     </View> : null}

@@ -442,12 +442,15 @@ export interface BlitzMods {
   fuse: number; frenzy: number; cards: number[]; pulls: number[]; thin: number;
   crowd?: { curve: [number, number][]; share: [number, number]; pct: number; pool: [number[], number[], number[]]; tiers: [number, number] };
   ring?: { at: number[]; n: number; share: number };
+  /** Endless: how much harder everything hits with every minute that passes (percent), so nobody holds out for ever. */
+  rise?: number;
 }
 /** A one-minute fight's own state: the PULL's charge (kills), how many were used, the step one in progress lands, the biggest
  * and the last one's count; the kill combo; the step until which the hero can't be hurt; the crowd's side and random numbers. */
 export interface BlitzState {
-  charge: number; pulls: number; pullAt: number; bigPull: number; lastPull: number;
+  charge: number; pulls: number; pullAt: number; /** Monsters close by when the last PULL was used, and the charge left over for the next. */ near: number; spare: number; bigPull: number; lastPull: number;
   combo: number; comboUntil: number; best: number; safe: number; cardAt: number; cards: number; side: number; rng: number; /** The step the boss landed. */ landed: number;
+  /** Health sipped (killHeal, lifesteal) in this moment, and when the next one starts. */ sipped: number; sipUntil: number;
   /** Rings sprung so far, the step the next one springs (0: none announced) and where. */ ring: number; ringAt: number; ringX: number; ringY: number;
 }
 
@@ -656,26 +659,43 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
 /** The PULL: how far it reaches (units), how long the crowd is dragged in (steps), the blast's reach, and what it takes from
  * an elite and a boss (percent of their Health; everything else falls). */
 export const PULL_REACH = 330, PULL_STEPS = 15, PULL_BLAST = 185;
-const PULL_ELITE = 45, PULL_BOSS = 8, PULL_HEAL = 15;
+const PULL_ELITE = 45;
+/** What a PULL gives back (percent of the hero's Health) and takes from a boss (percent of its own): a little for a hasty one, a
+ * lot for one that let them come close. `near`: how many stood within PULL_CLOSE units when it was used. */
+export const PULL_CLOSE = 160;
+export const pullHeal = (near: number): number => imin(24, 2 + idiv(near * 3, 5));
+const pullBoss = (near: number): number => imin(14, 3 + idiv(near, 3));
+/** How many monsters stand close enough to count for the PULL's Health. */
+export function pullNear(run: RunState): number {
+  let n = 0;
+  for (const m of run.monsters) if (!m.dead && !m.boss) { const dx = m.x - run.x, dy = m.y - run.y; if (dx * dx + dy * dy < PULL_CLOSE * SUB * PULL_CLOSE * SUB) n++; }
+  return n;
+}
+/** How hard a crowd bites (percent) when `n` monsters are on the hero at once: one that slips past is a scratch, a heap is not. */
+const mobbed = (n: number): number => imin(210, 55 + 22 * (n - 1));
+/** The horde's own arrows and hexes in the air at once, at most: volleys to slip through, never a wall. */
+const BLITZ_BOLTS = 7;
+/** What a spell counts for in the hands of a hero it isn't the own spell of (percent; 100 if not listed), so no card always wins. */
+export const BLITZ_SPELL: Partial<Record<WeaponId, number>> = { knives: 56, ember_bolt: 72, chain_spark: 146, lantern: 136, frost_orbit: 122, cleave: 106 };
 /** The scare's ring: how long the ground warns (steps) and how far around the hero it opens (units). */
 export const RING_WARN = 40, RING_R = 165;
 /** A blow lands on the hero at most this often (steps): a crowd is a danger, not a shredder. */
 const BLITZ_SAFE = 11;
 /** Steps the hero can't be hurt once cards are dealt (three seconds of slow motion, and a moment more). */
 const CARD_SAFE = 34;
-/** The fewest steps a one-minute fight's boss stands (about eight seconds). */
-const BOSS_LEAST = 240;
+/** The fewest steps a one-minute fight's boss stands (about nine seconds). */
+const BOSS_LEAST = 270;
 /** Each hero's starting spell in a one-minute fight, so all nine mow from the first second: extra damage, area, haste and Health (percent). */
 export const BLITZ_HERO: Record<HeroId, { dmg: number; area: number; haste: number; hp: number }> = {
-  warrior: { dmg: 48, area: 30, haste: 10, hp: 5 },
-  paladin: { dmg: 62, area: 42, haste: 18, hp: 0 },
-  hunter: { dmg: 50, area: 0, haste: 0, hp: 65 },
-  rogue: { dmg: 34, area: 8, haste: 5, hp: 60 },
-  priest: { dmg: 66, area: 40, haste: 12, hp: 0 },
-  shaman: { dmg: 80, area: 30, haste: 30, hp: 20 },
-  mage: { dmg: 46, area: 8, haste: 5, hp: 60 },
-  warlock: { dmg: 48, area: 0, haste: 0, hp: 65 },
-  druid: { dmg: 60, area: 38, haste: 18, hp: 0 }
+  warrior: { dmg: 48, area: 30, haste: 10, hp: 7 },
+  paladin: { dmg: 44, area: 40, haste: 14, hp: -9 },
+  hunter: { dmg: 58, area: 0, haste: 0, hp: 80 },
+  rogue: { dmg: 32, area: 8, haste: 5, hp: 42 },
+  priest: { dmg: 66, area: 40, haste: 12, hp: 12 },
+  shaman: { dmg: 112, area: 34, haste: 30, hp: 74 },
+  mage: { dmg: 46, area: 8, haste: 5, hp: 75 },
+  warlock: { dmg: 36, area: 0, haste: 0, hp: 20 },
+  druid: { dmg: 76, area: 38, haste: 20, hp: 26 }
 };
 /** The n-th number of a list that goes on: past its end the last one grows by a quarter each time. */
 const grows = (list: number[], n: number): number => {
@@ -684,6 +704,8 @@ const grows = (list: number[], n: number): number => {
   for (let i = list.length; i <= n; i++) v = idiv(v * 5, 4);
   return v;
 };
+/** Damage after the minutes' rise (BlitzMods.rise; unchanged in every other fight). */
+const risen = (run: RunState, dmg: number): number => { const up = run.mods?.blitz?.rise; return up ? idiv(dmg * (6000 + idiv(up * run.tick, 30)), 6000) : dmg; };
 const thinned = (run: RunState, n: number): number => imax(1, idiv(n * run.mods!.blitz!.thin, 100));
 /** Experience this fight's next card asks for. */
 const blitzXpFor = (run: RunState): number => thinned(run, grows(run.mods!.blitz!.cards, run.blitz!.cards));
@@ -709,7 +731,7 @@ export function crowdAt(mods: BlitzMods, tick: number): number {
 
 function startBlitz(run: RunState, mods: BlitzMods): void {
   const rng = stream(run.seed, WAVE, 6);
-  run.blitz = { charge: 0, pulls: 0, pullAt: 0, bigPull: 0, lastPull: 0, combo: 0, comboUntil: 0, best: 0, safe: 20, cardAt: 0, cards: 0, side: below(rng, 64), rng: rng.s, landed: 0, ring: 0, ringAt: 0, ringX: 0, ringY: 0 };
+  run.blitz = { charge: 0, pulls: 0, pullAt: 0, near: 0, spare: 0, bigPull: 0, lastPull: 0, combo: 0, comboUntil: 0, best: 0, safe: 20, cardAt: 0, cards: 0, side: below(rng, 64), rng: rng.s, landed: 0, sipped: 0, sipUntil: 0, ring: 0, ringAt: 0, ringX: 0, ringY: 0 };
   run.xpNext = blitzXpFor(run);
   run.maxHp = run.hp = idiv(run.maxHp * (100 + BLITZ_HERO[run.hero].hp), 100);
   if (run.weapons[0]) run.weapons[0].level = 2;
@@ -795,7 +817,10 @@ function tickRing(run: RunState): void {
 export function pull(run: RunState): boolean {
   if (!pullReady(run)) return false;
   const b = run.blitz!;
-  b.charge = 0; b.pulls++; b.pullAt = run.tick + PULL_STEPS;
+  // what was charged past the brim goes to the next one (up to half of it), so holding a PULL for the crowd costs little
+  const extra = b.charge - pullNeed(run);
+  b.near = pullNear(run); b.pulls++; b.pullAt = run.tick + PULL_STEPS;
+  b.spare = imin(extra, idiv(pullNeed(run), 2)); b.charge = 0;
   b.safe = imax(b.safe, b.pullAt + 18);
   return true;
 }
@@ -818,20 +843,23 @@ function tickPull(run: RunState): void {
   }
   b.pullAt = 0;
   let n = 0;
+  let boss: Monster | null = null;
   bursting = true; // the monsters' grid is not built yet at this point of the step: no blast sets off another
   const reach = PULL_BLAST * SUB, w = WEAPON_INDEX.get(heroOf(run).weapon)!;
   for (const m of run.monsters) {
     if (m.dead) continue;
     const dx = m.x - run.x, dy = m.y - run.y, rr = reach + m.r;
     if (dx * dx + dy * dy > rr * rr) continue;
-    const cut = m.boss ? idiv(m.maxHp * PULL_BOSS, run.wards ? 500 : 100) : m.ward ? idiv(m.maxHp, 2) : m.elite ? idiv(m.maxHp * PULL_ELITE, 100) : m.hp;
+    if (m.boss) { boss = m; continue; }
+    const cut = m.ward ? idiv(m.maxHp, 2) : m.elite ? idiv(m.maxHp * PULL_ELITE, 100) : m.hp;
     m.hp -= cut; run.dealt[w] = (run.dealt[w] ?? 0) + cut;
-    if (m.hp <= 0) { kill(run, m); n++; } else if (!m.boss) shove(run, m, 14);
+    if (m.hp <= 0) { kill(run, m); n++; } else shove(run, m, 14);
   }
+  if (boss) { const cut = idiv(boss.maxHp * pullBoss(b.near), run.wards ? 500 : 100); boss.hp -= cut; run.dealt[w] = (run.dealt[w] ?? 0) + cut; if (boss.hp <= 0) kill(run, boss); }
   bursting = false;
-  b.charge = 0; b.lastPull = n;
+  b.charge = b.spare; b.lastPull = n;
   if (n > b.bigPull) b.bigPull = n;
-  heal(run, idiv(run.maxHp * PULL_HEAL, 100));
+  heal(run, idiv(run.maxHp * pullHeal(b.near), 100));
   b.cardAt = run.tick + 18;
   run.effects.push({ k: "boom", x: run.x, y: run.y, r: reach, d: n, ttl: 16 });
 }
@@ -874,12 +902,13 @@ function blitzOffers(run: RunState, reroll: number): Offer[] {
   }
   strong.sort((a, b) => (a.id === main ? -1 : b.id === main ? 1 : 0));
   if (run.weapons.length < MAX_SLOTS) for (const w of run.mods!.arsenal ? ALL_WEAPONS : WEAPONS) if (!locked?.includes(w.id) && !run.weapons.some((o) => o.id === w.id)) spells.push({ kind: "weapon", id: w.id, level: 3 });
-  for (const id of run.mods!.feats ?? []) { const had = run.feats?.find((x) => x.id === id)?.level ?? 0; if (had < FEAT_MAX) rest.push({ kind: "feat", id, level: had + 1 }); }
+  for (const id of run.mods!.feats ?? []) { const had = run.feats?.find((x) => x.id === id)?.level ?? 0; if (had < FEAT_MAX) rest.push({ kind: "feat", id, level: imin(FEAT_MAX, had + 2) }); }
   for (const p of run.mods!.arsenal ? ALL_PASSIVES : PASSIVES) {
     // shards fly to the hero by themselves here, so the Lodestone stays home
     if (p.id === "lodestone" || p.id === "spirit_bell") continue;
+    if (p.id === "frost_sigil" && !run.weapons.some((w) => w.id === "frost_orbit" || w.id === "frost_nova")) continue; // nothing slows them yet
     const had = passiveLevel(run, p.id);
-    if (had ? had < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(p.id)) rest.push({ kind: "passive", id: p.id, level: imin(MAX_LEVEL, had + 2) });
+    if (had ? had < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(p.id)) rest.push({ kind: "passive", id: p.id, level: imin(MAX_LEVEL, had + (p.id === "lucky_coin" || p.id === "whetstone" || p.id === "frost_sigil" ? 5 : p.id === "swift_boots" ? 4 : 3)) });
   }
   shuffle(spells); shuffle(rest);
   // the first hands bring new spells to see; later ones may double down
@@ -1238,6 +1267,15 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> &
 }
 
 function heal(run: RunState, n: number): void { run.hp = imin(run.maxHp, run.hp + n); }
+/** Health drawn from blows and kills. A one-minute fight's horde would make it endless, so there it gives at most 1% of the hero's
+ * Health every two thirds of a second. */
+function sip(run: RunState, n: number): void {
+  const b = run.blitz;
+  if (!b) { heal(run, n); return; }
+  if (run.tick >= b.sipUntil) { b.sipUntil = run.tick + 20; b.sipped = 0; }
+  const give = imin(n, imax(1, idiv(run.maxHp, 100)) - b.sipped);
+  if (give > 0) { b.sipped += give; heal(run, give); }
+}
 
 function checkLevel(run: RunState): void {
   if (run.blitz) { checkCards(run); return; }
@@ -1343,6 +1381,7 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   if (m.dead) return;
   const hero = heroOf(run);
   let dmg = idiv(base * (dmgPct(run) + (w === WEAPON_INDEX.get(hero.weapon) ? hero.sig : 0)), 100);
+  if (run.blitz && ALL_WEAPONS[w]!.id !== hero.weapon) { const share = BLITZ_SPELL[ALL_WEAPONS[w]!.id]; if (share) dmg = imax(1, idiv(dmg * share, 100)); }
   const crit = critPct(run);
   if (crit > 0) { const rng = { s: run.fx }; if (below(rng, 100) < crit) dmg *= 2; run.fx = rng.s; }
   if (m.boss && run.wards) dmg = imax(1, idiv(dmg, 5));
@@ -1356,7 +1395,7 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
     const cut = featVal(run, "execute");
     if (cut && m.hp > 0 && !m.elite && !m.boss && !m.ward && m.hp * 100 < m.maxHp * cut) m.hp = 0;
     const per = featVal(run, "lifesteal");
-    if (per) { run.featState.drain += dmg; if (run.featState.drain >= per) { heal(run, idiv(run.featState.drain, per)); run.featState.drain %= per; } }
+    if (per) { run.featState.drain += dmg; if (run.featState.drain >= per) { sip(run, idiv(run.featState.drain, per)); run.featState.drain %= per; } }
   }
   if (m.hp <= 0) kill(run, m);
   else if (run.blitz && !m.boss && !m.ward) shove(run, m, m.elite ? 1 : 5);
@@ -1376,7 +1415,7 @@ function kill(run: RunState, m: Monster): void {
   if (m.boss) { run.bossDown = true; run.bossTick = run.tick; return; }
   if (run.feats && run.featState) {
     const every = featVal(run, "killHeal");
-    if (every && ++run.featState.kills >= every) { run.featState.kills = 0; heal(run, 4); }
+    if (every && ++run.featState.kills >= every) { run.featState.kills = 0; sip(run, 4); }
     const burst = featVal(run, "explode");
     // a kill's burst hurts the monsters around it, but a monster the burst kills does not burst again
     if (burst && !bursting) {
@@ -1743,7 +1782,7 @@ function spawnMonster(run: RunState, k: number, x: number, y: number, trashHp = 
   let hp = idiv(def.hp * (100 + 12 * minute), 100), dmg = def.dmg + (minute >> 1), spd = idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND);
   // swarm trash: a share of the Health and 60% of the bite, so a crowd is a mowing, not a wall
   if (trashHp > 0) { hp = imax(1, idiv(hp * trashHp, 100)); dmg = imax(1, idiv(dmg * 60, 100)); }
-  if (run.mods) { hp = imax(1, idiv(hp * run.mods.foeHp, 100)); dmg = imax(1, idiv(dmg * run.mods.foeDmg, 100)); spd = idiv(spd * run.mods.foeSpeed, 100); }
+  if (run.mods) { hp = imax(1, idiv(hp * run.mods.foeHp, 100)); dmg = risen(run, imax(1, idiv(dmg * run.mods.foeDmg, 100))); spd = idiv(spd * run.mods.foeSpeed, 100); }
   const m: Monster = {
     id: run.nextId++, k, x: clamp(x, def.radius * SUB, ARENA - def.radius * SUB), y: clamp(y, def.radius * SUB, ARENA - def.radius * SUB), vx: 0, vy: 0,
     hp, maxHp: hp, dmg, spd, r: def.radius * SUB,
@@ -1836,7 +1875,7 @@ function moveMonsters(run: RunState): void {
     }
     if (!m.boss && def!.range && run.tick >= m.shotAt) {
       const d2 = dx * dx + dy * dy, range = (def!.range + 40) * SUB;
-      if (d2 < range * range) {
+      if (d2 < range * range && (m.elite || !manyBolts(run))) {
         m.shotAt = run.tick + (m.elite ? 75 : 120);
         const dir = dirOf(dx, dy), fan = run.mods && def!.skill === "fan";
         for (let j = fan ? -1 : 0; j <= (fan ? 1 : 0); j++) hazard(run, def!.bolt ?? (m.elite ? "hex" : "arrow"), m.x, m.y, (dir + 4 * j) & 63, m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
@@ -1854,6 +1893,14 @@ function crowdedMarks(run: RunState): boolean {
   let n = 0;
   for (const e of run.effects) if (e.k === "warn" && e.d === 1) n++;
   return n >= BLITZ_MARKS;
+}
+
+/** One-minute fights: enough of the horde's arrows are in the air already (an elite's always fly). */
+function manyBolts(run: RunState): boolean {
+  if (!run.blitz) return false;
+  let n = 0;
+  for (const h of run.hazards) if (h.vx || h.vy) n++;
+  return n >= BLITZ_BOLTS;
 }
 
 /** A marked blast that lands `delay` steps later (damage already scaled). d: 1 marks a monster's (the boss does not glow). */
@@ -1925,12 +1972,19 @@ function separate(run: RunState): void {
 function touchHero(run: RunState): void {
   const enrageAt = enrageAtOf(run);
   const enrage = run.tick >= enrageAt ? 100 + 10 * (1 + idiv(run.tick - enrageAt, 450)) : 100;
+  // a one-minute fight: the blow counts everyone who is on the hero, so slipping through is cheap and being swarmed is not
+  let bite = 100;
+  if (run.blitz) {
+    let on = 0;
+    near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => { const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r + 6 * SUB; if (!m.boss && dx * dx + dy * dy <= reach * reach) on++; });
+    bite = mobbed(imax(1, on));
+  }
   near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => {
     if (run.tick < m.touch || (m.frozen !== undefined && run.tick < m.frozen)) return;
     const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r;
     if (dx * dx + dy * dy > reach * reach) return;
     m.touch = run.tick + 30;
-    hurtHero(run, m.boss ? idiv(m.dmg * enrage, 100) : m.dmg, m.boss ? run.boss : MONSTERS[m.k]!.id);
+    hurtHero(run, m.boss ? idiv(m.dmg * enrage, 100) : run.blitz ? imax(1, idiv(m.dmg * bite, 100)) : m.dmg, m.boss ? run.boss : MONSTERS[m.k]!.id);
     const thorns = run.feats ? featVal(run, "thorns") : 0;
     if (thorns && !m.dead) hit(run, m, thorns, WEAPON_INDEX.get(heroOf(run).weapon)!);
   });
@@ -1941,7 +1995,7 @@ function touchHero(run: RunState): void {
 function hazard(run: RunState, k: HazardKind, x: number, y: number, dir: number, speed: number, r: number, dmg: number, life: number, slow = 0, delay = 0): void {
   if (run.hazards.length >= MAX_HAZARDS) return;
   const v = idiv(speed * SUB, STEPS_PER_SECOND);
-  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg: run.mods ? imax(1, idiv(dmg * run.mods.foeDmg, 100)) : dmg, life, slow, delay });
+  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg: run.mods ? risen(run, imax(1, idiv(dmg * run.mods.foeDmg, 100))) : dmg, life, slow, delay });
 }
 
 function spawnBoss(run: RunState): void {
@@ -1973,7 +2027,7 @@ function bossAct(run: RunState, m: Monster): void {
   // a raid boss's attacks change with each third of its Health; every other boss alternates its two
   const list = def.phases ? (def.phases[m.hp * 3 > m.maxHp * 2 ? 0 : m.hp * 3 > m.maxHp ? 1 : 2] ?? def.attacks) : def.attacks;
   if (m.act === 0) {
-    m.act = def.phases ? (idiv(run.tick, 120) % imin(3, list.length)) + 1 : (idiv(run.tick, 120) & 1) + 1;
+    m.act = def.phases ? (idiv(run.tick, 120) % imin(3, list.length)) + 1 : (idiv(run.tick, run.blitz ? 90 : 120) & 1) + 1;
     aimAt(run, m);
     m.tx = aimX; m.ty = aimY;
     m.actAt = run.tick + 30;
@@ -1983,7 +2037,7 @@ function bossAct(run: RunState, m: Monster): void {
   }
   const attack = list[(m.act - 1) % list.length]!;
   m.act = 0;
-  m.actAt = run.tick + 120;
+  m.actAt = run.tick + (run.blitz ? 60 : 120); // a one-minute fight's boss never stands idle
   const fx = { s: run.fx };
   switch (attack) {
     case "fire_ring": for (let i = 0; i < 16; i++) hazard(run, "fire", m.x, m.y, i * 4 + (idiv(run.tick, 120) & 3), 150, 10, 14, 120); break;

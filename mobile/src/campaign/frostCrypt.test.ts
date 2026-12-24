@@ -7,8 +7,8 @@ import { ARENA_THEMES, BOSS_LOOKS } from "../play/looks";
 import { ZONES } from "./content";
 import { newAccount } from "./account";
 import { newHero, stageMods } from "./progress";
-import { CRYPT_EASE, FROST_CRYPT_ARENA, FROST_CRYPT_BOSS, FROST_CRYPT_ID, frostCryptRun, frostCryptStage } from "./frostCrypt";
-import { BLITZ_TUNE } from "./blitz";
+import { CRYPT_EASE, cryptClimb, FROST_CRYPT_ARENA, FROST_CRYPT_BOSS, FROST_CRYPT_ID, frostCryptRun, frostCryptStage } from "./frostCrypt";
+import { tuneBlitz } from "./blitz";
 
 const FROST_POOL = (() => { const z = ZONES.find((x) => x.id === "frosthollow")!; return new Set([...z.pool[1], ...z.pool[2], ...z.pool[3], ...z.pool.elite]); })();
 
@@ -50,9 +50,15 @@ describe("Trash Pull 1.3's Frost Crypt", () => {
     const dungeon = stageMods("shaman", h, frostCryptStage(30), false, undefined, { zoneIndex: ZONES.indexOf(zone) });
     for (const k of ["foeHp", "foeDmg", "bossHp", "bossDmg", "foeSpeed"] as const) {
       expect(CRYPT_EASE[k]).toBeLessThanOrEqual(100);
-      const tune = k === "foeSpeed" ? 100 : BLITZ_TUNE.dungeon[k];
-      expect(Math.abs(run.mods![k] - (dungeon[k] * CRYPT_EASE[k] * tune) / 10000)).toBeLessThan(3);
     }
+    // it runs at the first zone's rung of the one-minute fights, with its own climb by level on what hits
+    const at = (k: "foeHp" | "foeDmg" | "bossDmg") => (dungeon[k] * CRYPT_EASE[k] * (k === "foeHp" ? 100 : cryptClimb(30))) / 10_000;
+    const own = tuneBlitz({ ...dungeon, foeHp: at("foeHp"), foeDmg: at("foeDmg"), bossDmg: at("bossDmg") }, "dungeon", 0, 9);
+    for (const k of ["foeHp", "foeDmg", "bossDmg"] as const) expect(Math.abs(run.mods![k] - own[k])).toBeLessThan(4);
+    // kind to a new hero, a real fight for a finished one
+    expect(cryptClimb(1)).toBeLessThan(cryptClimb(30));
+    expect(cryptClimb(45)).toBeGreaterThan(cryptClimb(30));
+    expect(cryptClimb(99)).toBe(cryptClimb(60));
     expect(run.mods!.foeHp).toBeLessThan(dungeon.foeHp);
     // the hero's own numbers are left as they are
     expect(run.mods!.hp).toBe(dungeon.hp);

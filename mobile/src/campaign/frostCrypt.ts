@@ -27,7 +27,16 @@ const frostZone = (): ZoneDef => ZONES.find((z) => z.id === "frosthollow")!;
  * percent of the dungeon's. Tuned with scripts/trash-pull-frost-crypt-sim.ts (24 Dec 2026): target 60% wins or more for a
  * level-30 hero, the one most players will bring.
  */
-export const CRYPT_EASE = { foeHp: 44, foeDmg: 44, bossHp: 55, bossDmg: 58, foeSpeed: 90 };
+export const CRYPT_EASE = { foeHp: 60, foeDmg: 92, bossHp: 90, bossDmg: 96, foeSpeed: 95 };
+/** How hard it hits by the level it is played at (percent, a straight line between two): a new hero has no gear or talents to
+ * meet a dungeon with, and a finished one has both. */
+export const CRYPT_CLIMB: [number, number][] = [[1, 64], [10, 84], [30, 98], [60, 165]];
+export function cryptClimb(level: number): number {
+  const i = CRYPT_CLIMB.findIndex(([at]) => at >= level);
+  if (i <= 0) return CRYPT_CLIMB[i === 0 ? 0 : CRYPT_CLIMB.length - 1]![1];
+  const [a, x] = CRYPT_CLIMB[i - 1]!, [b, y] = CRYPT_CLIMB[i]!;
+  return Math.round(x + ((y - x) * (level - a)) / (b - a));
+}
 
 /** The Frost Crypt as a stage at a hero's level: Frosthollow's dungeon (its timing and its map), in the crypt, with the Warden. */
 export function frostCryptStage(level: number): StageDef {
@@ -48,11 +57,11 @@ export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, ac
   const stage = frostCryptStage(level ?? heroSave.level);
   const heat = account?.heat ?? {};
   const dungeon = stageMods(hero, heroSave, stage, false, undefined, { zoneIndex: ZONES.indexOf(zone) });
-  const ease = (v: number, pct: number) => Math.round((v * pct) / 100);
+  const ease = (v: number, pct: number) => Math.round((v * pct) / 100), climb = cryptClimb(stage.level);
   const eased = {
     ...dungeon, arsenal: true,
-    foeHp: ease(dungeon.foeHp, CRYPT_EASE.foeHp), foeDmg: ease(dungeon.foeDmg, CRYPT_EASE.foeDmg), foeSpeed: ease(dungeon.foeSpeed, CRYPT_EASE.foeSpeed),
-    bossHp: ease(dungeon.bossHp, CRYPT_EASE.bossHp), bossDmg: ease(dungeon.bossDmg, CRYPT_EASE.bossDmg)
+    foeHp: ease(dungeon.foeHp, CRYPT_EASE.foeHp), foeDmg: ease(dungeon.foeDmg, (CRYPT_EASE.foeDmg * climb) / 100), foeSpeed: ease(dungeon.foeSpeed, CRYPT_EASE.foeSpeed),
+    bossHp: ease(dungeon.bossHp, CRYPT_EASE.bossHp), bossDmg: ease(dungeon.bossDmg, (CRYPT_EASE.bossDmg * climb) / 100)
   };
   const base = { ...tuneBlitz(eased, "dungeon", 0, 9), blitz: blitzMods(zone, stage, { heroic: false, twists: [], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(thin !== undefined ? { thin } : {}) }) };
   const run = createStageRun(seed, hero, {

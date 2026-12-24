@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
-import { HEROES, RING_R, RING_WARN, STEPS_PER_SECOND, SUB, choose, crowdAt, pull, pullNeed, pullReady, reroll, step, type RunState } from "../play/engine";
-import { ZONES, ensureCampaignContent } from "./content";
-import { fuseOf, paidKills } from "./blitz";
-import { judge, newHero, stageRun } from "./progress";
-import { newAccount, grantRun } from "./account";
+import { HEROES, RING_R, RING_WARN, STEPS_PER_SECOND, SUB, choose, crowdAt, pull, pullHeal, pullNeed, pullReady, reroll, step, type RunState } from "../play/engine";
+import { ZONES, ensureCampaignContent, stageById } from "./content";
+import { ZONE_BOSS, ZONE_HIT, fuseOf, paidKills, tuneBlitz } from "./blitz";
+import { judge, newHero, stageMods, stageRun } from "./progress";
+import { BLITZ_LONG_PAY, grantRun, newAccount } from "./account";
 
 ensureCampaignContent();
 const run = (hero = "mage", stage = "brightvale-1", seed = 11, thin?: number): RunState => stageRun(hero as "mage", newHero(hero as "mage"), stage, seed, false, undefined, thin === undefined ? {} : { thin });
@@ -159,12 +159,36 @@ describe("one-minute fights", () => {
     expect(judge(r, s).stars).toBe(1);
   });
 
-  it("pays a crowd fairly: a ninth of the kills counts toward renown and embers", () => {
+  it("pays a crowd fairly: a ninth of the kills counts, and two thirds of a longer fight's renown and embers", () => {
     expect(paidKills({ kills: 1000 })).toBe(1000);
     expect(paidKills({ kills: 1800, blitz: {} })).toBe(200);
     const stage = { id: "brightvale-4", level: 5, kind: "hunt" };
     const a = grantRun(newAccount(), { kills: 1800, elites: 0, blitz: {} }, stage, true, 0, "2026-12-10"), b = grantRun(newAccount(), { kills: 200, elites: 0 }, stage, true, 0, "2026-12-10");
-    expect(a.renown).toBe(b.renown);
-    expect(a.embers).toBe(b.embers);
+    expect(Math.abs(a.renown - (b.renown * BLITZ_LONG_PAY) / 100)).toBeLessThan(2);
+    expect(Math.abs(a.embers - (b.embers * BLITZ_LONG_PAY) / 100)).toBeLessThan(2);
+  });
+
+  it("climbs: the first fights are kind, each zone's dungeon hits hardest, and the late zones hit harder than the early ones", () => {
+    const base = { ...stageMods("warrior", newHero("warrior"), stageById("brightvale-1")!.stage, false) };
+    const hit = (zone: number, step: number) => tuneBlitz(base, "hunt", zone, step).foeDmg;
+    for (let step = 1; step < 9; step++) expect(hit(0, step + 1)).toBeGreaterThan(hit(0, step));
+    expect(hit(0, 1) * 1.6).toBeLessThan(hit(1, 1));
+    for (let zone = 0; zone < ZONE_HIT.length; zone++) expect(hit(zone, 9)).toBeGreaterThan(hit(zone, 1));
+    expect(Math.min(...ZONE_HIT.slice(5))).toBeGreaterThan(Math.max(...ZONE_HIT.slice(0, 5)));
+    for (let zone = 1; zone < ZONE_BOSS.length; zone++) expect(ZONE_BOSS[zone]!).toBeGreaterThanOrEqual(ZONE_BOSS[zone - 1]!);
+  });
+
+  it("rewards a PULL kept until the horde is close: more Health, and the charge past the brim isn't lost", () => {
+    expect(pullHeal(0)).toBeLessThan(pullHeal(30));
+    expect(pullHeal(30)).toBeLessThan(pullHeal(60));
+    expect(pullHeal(1000)).toBeLessThanOrEqual(25);
+    const r = go(run("warrior", "harrowfields-3"), 60);
+    r.offers = []; r.blitz!.pullAt = 0; r.blitz!.pulls = 2; r.blitz!.charge = pullNeed(r) + 30; r.phase = "play";
+    expect(pull(r)).toBe(true);
+    const from = r.blitz!.lastPull, pulled = r.blitz!.pulls;
+    for (let i = 0; i < 16; i++) step(r, 0);
+    expect(r.blitz!.pulls).toBe(pulled);
+    expect(r.blitz!.lastPull === from && r.blitz!.pullAt > 0).toBe(false);
+    expect(r.blitz!.charge).toBeGreaterThanOrEqual(30);
   });
 });

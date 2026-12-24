@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { COMBO_STEPS, featDef, passiveDef, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
+import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
 import { ICONS, PORTRAITS } from "./art";
 import { cardChanges } from "./cards";
 import { TITLE } from "./font";
@@ -21,6 +21,8 @@ export interface BlitzView {
   along: number; bossAt: number | null; bossIn: number | null;
   /** The PULL's charge, 0 to 1 (in 1/24), and whether it can be used. */
   charge: number; ready: boolean;
+  /** What a charged PULL would heal right now (percent, in fours): more the closer the horde is. */
+  heal: number;
   combo: number;
 }
 export function blitzView(run: RunState): BlitzView | undefined {
@@ -32,7 +34,7 @@ export function blitzView(run: RunState): BlitzView | undefined {
     left: endless ? null : Math.max(0, Math.ceil(((over ? mods.endAt : fuse) - run.tick) / 30)), over, frenzy: run.tick >= mods.blitz.frenzy && !endless,
     along: Math.round(Math.min(1, run.tick / fuse) * 200) / 200, bossAt: endless || boss === null ? null : Math.min(1, boss / fuse),
     bossIn: endless || boss === null || run.bossSpawned || boss - run.tick > 300 ? null : Math.max(0, Math.ceil((boss - run.tick) / 30)),
-    charge: Math.round(Math.min(1, b.charge / Math.max(1, pullNeed(run))) * 24) / 24, ready: pullReady(run),
+    charge: Math.round(Math.min(1, b.charge / Math.max(1, pullNeed(run))) * 24) / 24, ready: pullReady(run), heal: pullReady(run) ? Math.round(pullHeal(pullNear(run)) / 4) * 4 : 0,
     combo: run.tick <= b.comboUntil + COMBO_STEPS ? b.combo : 0
   };
 }
@@ -63,7 +65,7 @@ export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: numb
 });
 
 /** The PULL button: it fills with every kill, and beats once it is charged. */
-export const PullButton = memo(function PullButton({ lang, charge, ready, bottom, onPull }: { lang: Lang; charge: number; ready: boolean; bottom: number; onPull: () => void }) {
+export const PullButton = memo(function PullButton({ lang, charge, ready, heal, bottom, onPull }: { lang: Lang; charge: number; ready: boolean; heal: number; bottom: number; onPull: () => void }) {
   const beat = useSharedValue(1);
   useEffect(() => {
     if (ready) beat.value = withRepeat(withSequence(withTiming(1.12, { duration: 260, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 300 })), -1);
@@ -75,6 +77,7 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, bottom
       style={[st.pull, ready && st.pullReady]}>
       {ready ? null : <View style={[st.pullFill, { height: `${charge * 100}%` as const }]} />}
       <Text style={[st.pullText, ready && st.pullTextReady]} numberOfLines={1} adjustsFontSizeToFit>{w(lang, "pull")}</Text>
+      {ready && heal > 0 ? <Text style={[st.pullHeal, heal >= 16 && st.pullHealBig]} numberOfLines={1}>+{heal}%</Text> : null}
     </Pressable>
   </Animated.View>;
 });
@@ -164,6 +167,8 @@ const st = StyleSheet.create({
   pullReady: { backgroundColor: "#ff6a1a", borderColor: "#ffe08a", shadowColor: "#ff7a1a", shadowOpacity: 1, shadowRadius: 20, elevation: 14 },
   pullFill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(255,120,30,0.5)" },
   pullText: { ...TITLE, color: "rgba(255,235,205,0.55)", fontSize: 22, width: 80, textAlign: "center" },
+  pullHeal: { color: "#d8ffc4", fontSize: 13, fontWeight: "900", marginTop: -3, textShadowColor: "#2a1000", textShadowRadius: 4 },
+  pullHealBig: { color: "#8dff6a", fontSize: 18 },
   pullTextReady: { color: "#fff8e0", fontSize: 25, textShadowColor: "#7a2000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   count: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   countN: { ...TITLE, color: "#ffd23c", textShadowColor: "#8a2a00", textShadowRadius: 10, textShadowOffset: { width: 0, height: 5 } },

@@ -43,8 +43,8 @@ export const RING: [number, number] = [44, 260];
 export const BLITZ_TUNE: Record<StageKind, { foeHp: number; foeDmg: number; bossHp: number; bossDmg: number }> = {
   // the boss meets a hero with five or six big cards and a crowd to hide in, and falls in ten seconds or so
   hunt: { foeHp: 100, foeDmg: 258, bossHp: 420, bossDmg: 183 },
-  hold: { foeHp: 100, foeDmg: 255, bossHp: 420, bossDmg: 183 },
-  elite: { foeHp: 100, foeDmg: 230, bossHp: 384, bossDmg: 170 },
+  hold: { foeHp: 100, foeDmg: 285, bossHp: 420, bossDmg: 183 },
+  elite: { foeHp: 100, foeDmg: 255, bossHp: 384, bossDmg: 170 },
   zone: { foeHp: 100, foeDmg: 222, bossHp: 420, bossDmg: 162 },
   dungeon: { foeHp: 100, foeDmg: 165, bossHp: 360, bossDmg: 157 },
   raid: { foeHp: 100, foeDmg: 100, bossHp: 100, bossDmg: 100 }
@@ -95,11 +95,17 @@ export function blitzWaves(zone: ZoneDef, stage: StageDef, rng: () => number, tw
   return out;
 }
 
-/** The stage's mods, made for the crowd (BLITZ_TUNE). */
+/** The climb: how hard each zone hits (percent), and how much Health its named foes have (percent), on top of the stage's own
+ * level. A hero's gear, talents and cards outgrow the levels, so each zone needs its own push to stay a fight. */
+export const ZONE_HIT = [150, 147, 182, 188, 196, 246, 268, 256];
+export const ZONE_BOSS = [150, 150, 170, 180, 185, 190, 215, 215];
+/** The very first fights are kind (the first zone's stages one to four), and every zone climbs a little to its dungeon. */
+export const FIRST_STEPS = [55, 65, 75, 88];
+
+/** The stage's mods, made for the crowd (BLITZ_TUNE, then the climb). */
 export function tuneBlitz(mods: RunMods, kind: StageKind, zoneIndex: number, step: number): RunMods {
-  const k = BLITZ_TUNE[kind];
-  // six big cards count for more on a hero with talents and gear, so the later zones hit back harder; the first stages go easy
-  const later = 1 + 0.05 * Math.min(4, Math.max(0, zoneIndex - 1)), early = zoneIndex === 0 && step <= 3 ? 0.8 : 1;
-  const by = (v: number, pct: number) => Math.max(1, Math.round((v * pct * later * early) / 100));
-  return { ...mods, foeHp: Math.max(1, Math.round((mods.foeHp * k.foeHp) / 100)), foeDmg: by(mods.foeDmg, k.foeDmg), bossHp: by(mods.bossHp, k.bossHp), bossDmg: by(mods.bossDmg, k.bossDmg) };
+  const k = BLITZ_TUNE[kind], z = Math.min(ZONE_HIT.length - 1, Math.max(0, zoneIndex));
+  const climb = zoneIndex === 0 && step <= FIRST_STEPS.length ? FIRST_STEPS[step - 1]! : 93 + 1.5 * Math.min(9, step);
+  const by = (v: number, pct: number, zone: number) => Math.max(1, Math.round((v * pct * zone * climb) / 1_000_000));
+  return { ...mods, foeHp: Math.max(1, Math.round((mods.foeHp * k.foeHp) / 100)), foeDmg: by(mods.foeDmg, k.foeDmg, ZONE_HIT[z]!), bossHp: by(mods.bossHp, k.bossHp, ZONE_BOSS[z]!), bossDmg: by(mods.bossDmg, k.bossDmg, ZONE_HIT[z]!) };
 }

@@ -184,9 +184,9 @@ export interface AccountGain { renown: number; embers: number; levelBefore: numb
 /** What a finished run brings to the account (a RunState fits). */
 export interface RunTally { kills: number; /** Set by a one-minute fight (blitz.ts paidKills). */ blitz?: unknown; elites: number; mods?: { twist?: string } | null; shrines?: { got: boolean }[]; feats?: { level: number }[] }
 
-/** Renown and embers a one-minute fight pays, in percent of a stage's: 100 pays about twice as much an hour as the longer fights did;
- * 67 would bring the Hall's long climb back to about a third above it. One number, so it is easy to change (Kevin's call). */
-export const BLITZ_LONG_PAY = 100;
+/** Renown and embers a one-minute fight pays, in percent of a stage's. Three wins now fit where two did, so at 100 the Hall's long
+ * climb would go 2.3 times as fast an hour as with the longer fights; 67 keeps it at one and a half times. One number (Kevin's call). */
+export const BLITZ_LONG_PAY = 67;
 
 /** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
 export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = gameDay(), coop = false): AccountGain {

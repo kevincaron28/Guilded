@@ -290,6 +290,8 @@ export const addonGroupPostSchema = z.object({
   roles: z.array(z.enum(["TANK", "HEALER", "DPS"])).max(3).default([]),
   role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
   note: z.string().max(60).optional(),
+  // (24 Dec 2026) A PvP group: `dungeon` names the battleground, arena or world PvP (finder-addon.ts PVP_PLACES), and this how many players.
+  size: z.number().int().min(2).max(40).optional(),
   at: z.coerce.date()
 });
 export type AddonGroupPost = z.infer<typeof addonGroupPostSchema>;

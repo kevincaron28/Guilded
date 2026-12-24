@@ -390,6 +390,7 @@ export function parseAddonExportDatabase(database, realm) {
         ...(levels ? { levels } : {}), ...(when ? { when } : {}), roles: [...new Set(roles)],
         ...(["TANK", "HEALER", "DPS"].includes(post.role) ? { role: String(post.role) } : {}),
         ...(note ? { note } : {}),
+        ...(Number.isInteger(Number(post.size)) && Number(post.size) >= 2 && Number(post.size) <= 40 ? { size: Number(post.size) } : {}),
         at: new Date(Number(post.at) * 1000).toISOString()
       };
     });

@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { enqueueGroupPosts, groupPostBody, groupPostCode, groupPostKey, groupPostResults, planGroupPosts, runGroupPost, type GroupPostDeps, type GroupPostJob } from "../src/services/finder-addon.js";
+import { FINDER_DUNGEONS } from "../src/services/group-form.js";
+import { PVP_PLACES, enqueueGroupPosts, groupPostBody, groupPostCode, groupPostKey, groupPostResults, planGroupPosts, runGroupPost, type GroupPostDeps, type GroupPostJob } from "../src/services/finder-addon.js";
 import { createGroupFor } from "../src/services/mobile-groups.js";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import { groupPostsToLua } from "../companion/standings-format.mjs";
@@ -24,11 +25,18 @@ describe("the addon's post requests on the wire", () => {
       await writeFile(file, `GuildedDB = { ["groupPosts"] = {
         ["p1798000000123"] = { ["dungeon"] = "brd", ["levels"] = "55-60", ["when"] = "20:00", ["roles"] = { "TANK", "HEALER" }, ["role"] = "DPS", ["note"] = "quick run", ["at"] = 1798000000, ["name"] = "Lebowski" },
         ["p1798000000456"] = { ["dungeon"] = "strat", ["roles"] = {}, ["role"] = "TANK", ["at"] = 1797990000, ["name"] = "Lebowski", ["done"] = true },
+        ["p1798000000321"] = { ["dungeon"] = "wsg", ["size"] = 12, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797999000, ["name"] = "Lebowski" },
+        ["p1798000000322"] = { ["dungeon"] = "worldpvp", ["size"] = 400, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797998000, ["name"] = "Lebowski" },
         ["bad id!"] = { ["dungeon"] = "brd", ["at"] = 1798000000, ["name"] = "Lebowski" },
         ["p1798000000789"] = { ["dungeon"] = "BRD; DROP", ["at"] = 1798000000, ["name"] = "Lebowski" },
       }, ["exports"] = {} }`, "utf8");
       const posts = parseAddonSnapshot(await readAddonExport(file, "Forever")).groupPosts;
-      expect(posts).toHaveLength(1);
+      expect(posts).toHaveLength(3);
+      expect(posts[0]).not.toHaveProperty("size");
+      // PvP groups (roadmap AN2) carry how many players; a size out of range is left out, and the bot uses the usual one.
+      expect(posts[1]).toMatchObject({ dungeon: "wsg", size: 12 });
+      expect(posts[2]).toMatchObject({ dungeon: "worldpvp" });
+      expect(posts[2]).not.toHaveProperty("size");
       expect(posts[0]).toMatchObject({ id: "p1798000000123", character: "Lebowski", dungeon: "brd", levels: "55-60", when: "20:00", roles: ["TANK", "HEALER"], role: "DPS", note: "quick run" });
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
@@ -79,6 +87,42 @@ describe("groupPostBody", () => {
     expect(groupPostBody(job({ dungeon: "other", note: "Onyxia attunement" }), "123456", "en")).toMatchObject({ dungeon: "Onyxia attunement" });
     expect(groupPostBody(job({ dungeon: "other" }), "123456", "en")).toBeNull();
     expect(groupPostBody(job({ dungeon: "nowhere" }), "123456", "en")).toBeNull();
+  });
+});
+
+describe("PvP groups from the addon", () => {
+  const job = (over: Partial<GroupPostJob> = {}): GroupPostJob => ({ requestId: "p0001", memberId: "m1", character: "Lebowski", at: minutesAgo(1).toISOString(), dungeon: "wsg", role: "HEALER", ...over });
+
+  it("are the phone's PvP body: the activity, the battleground's English name and the size", () => {
+    expect(groupPostBody(job({ size: 12, roles: ["TANK"], note: "premade", when: "20:00", levels: "50-59" }), "123456", "fr"))
+      .toEqual({ guildDiscordId: "123456", kind: "pvp", activity: "BATTLEGROUND", size: 12, dungeon: "Warsong Gulch", character: "Lebowski", role: "HEALER", when: "20:00", levels: "50-59", note: "Cherche Tank · premade" });
+    expect(groupPostBody(job({ dungeon: "av" }), "123456", "en")).toMatchObject({ dungeon: "Alterac Valley", size: 40 });
+    expect(groupPostBody(job({ dungeon: "worldpvp", note: "Hillsbrad" }), "123456", "en")).toMatchObject({ kind: "pvp", activity: "WORLDPVP", dungeon: "", size: 20, note: "Hillsbrad" });
+    expect(groupPostBody(job({ dungeon: "arena" }), "123456", "en")).toMatchObject({ activity: "ARENA", size: 5 });
+    expect(groupPostBody(job({ dungeon: "constructor" }), "123456", "en")).toBeNull();
+  });
+
+  it("never share a key with a dungeon", () => {
+    expect(FINDER_DUNGEONS.filter(dungeon => dungeon.key in PVP_PLACES)).toEqual([]);
+  });
+
+  it("go through the phone's createGroupFor: titled, sized, in the PvP groups channel, at most two open", async () => {
+    const create = vi.fn(async (input: { title: string; channelId: string }) => ({ id: "grp9", guildId: "g", ...input }));
+    const join_ = vi.fn(async () => ({ signup: { status: "SIGNED_UP" }, promoted: [] }));
+    const db = (open: object[]) => ({
+      member: { findFirst: async () => ({ id: "m1", guildId: "g", displayName: "Kev", guild: { name: "Guild", gameEdition: "forever" } }) },
+      character: { findMany: async () => [{ id: "main", name: "Lebowski", displayName: null, className: "Paladin", level: 60, realm: "", race: "Human", ruleset: null }] },
+      guildSettings: { findUnique: async () => ({ language: "en", bgGroupsChannelId: "pvp-chan" }) },
+      dungeonGroup: { findMany: async () => open }
+    });
+    const post = (over: Partial<GroupPostJob>, open: object[] = []) => createGroupFor(db(open) as never, { create, join: join_ } as never, "u1", groupPostBody(job(over), "123456", "en")!, () => true, now);
+    expect(await post({ dungeon: "worldpvp", size: 8, note: "Hillsbrad" })).toMatchObject({ status: "ok", channelId: "pvp-chan", title: "World PvP, Hillsbrad" });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ kind: "WORLDPVP", activity: null, size: 8, title: "World PvP, Hillsbrad" }));
+    expect(await post({ dungeon: "ab" })).toMatchObject({ status: "ok", title: "Arathi Basin" });
+    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "PVP", activity: "battleground", size: 15 }));
+    const refused = await post({}, [{ kind: "PVP", createdAt: now }, { kind: "WORLDPVP", createdAt: now }]);
+    expect(refused.status).toBe("refused");
+    expect(groupPostCode((refused as { message: string }).message)).toBe("too-many");
   });
 });
 

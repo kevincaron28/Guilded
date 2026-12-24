@@ -6,8 +6,9 @@
 
 /** 2: engine 3.1 (monster skills, boss mechanics); 3: Trash Pull 0.9 swarms; 4: shorter stages (WAVE_PACE, 9 Dec 2026);
  * 5: balance patch (10 Dec 2026); 6: stage twists; 7: class feats (10 Dec 2026); 8: Trash Pull 1.3 and 1.4 (four new
- * weapons and two relics in party runs, the Sunken Court's undertow and rift, 23 Dec 2026). */
-export const COOP_RULES = 8;
+ * weapons and two relics in party runs, the Sunken Court's undertow and rift, 23 Dec 2026); 9: the launch version (the new
+ * weapons join a party run only when every seat says they are open, 24 Dec 2026). */
+export const COOP_RULES = 9;
 
 /** The rules version a member's save carries (0 from a phone too old to send one). */
 export function rulesOf(save: unknown): number {

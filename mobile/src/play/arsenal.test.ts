@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
@@ -12,6 +12,7 @@ import { partyRun } from "../coop/party";
 import { createEndlessRun } from "../game/endless";
 import { createWeeklyRun } from "../game/weeklyCrypt";
 import { cardChanges } from "./cards";
+import { previewUnlocks } from "../game/unlocks";
 
 const NEW_IDS = new Set<string>([...ARSENAL_WEAPONS.map((w) => w.id), ...ARSENAL_PASSIVES.map((p) => p.id)]);
 const day = (n: number) => dailySeed(`2027-${String(1 + (n % 12)).padStart(2, "0")}-${String(1 + (n % 28)).padStart(2, "0")}-${n}`);
@@ -35,6 +36,10 @@ function fight(weapon: WeaponId, awake: boolean, steps = 450, passives: RunState
   }
   return run;
 }
+
+// the arsenal opens on its day (game/unlocks.ts): these tests look at it open
+beforeAll(() => previewUnlocks(true));
+afterAll(() => previewUnlocks(false));
 
 describe("Trash Pull 1.3's arsenal", () => {
   it("adds four weapons and two relics, named in English and French, without touching the crypt's lists", () => {
@@ -101,7 +106,7 @@ describe("Trash Pull 1.3's arsenal", () => {
   });
 
   it("is on in co-op, raids and the Endless Horde; the weekly crypt stays the daily rush", () => {
-    const seats = (["warrior", "mage", "priest"] as const).map((hero, i) => ({ name: `P${i}`, hero, save: { ...newHero(hero), level: 30 } }));
+    const seats = (["warrior", "mage", "priest"] as const).map((hero, i) => ({ name: `P${i}`, hero, save: { ...newHero(hero), level: 30 }, account: { hall: {}, renown: 0, arsenal: true } }));
     const party = partyRun("frosthollow-9", seats, 7);
     for (const m of party.members) { expect(m.mods?.arsenal).toBe(true); expect(m.dealt).toHaveLength(ALL_WEAPONS.length); }
     expect(createEndlessRun("rogue", { ...newHero("rogue"), level: 25 }, 11).mods?.arsenal).toBe(true);

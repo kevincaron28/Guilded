@@ -9,6 +9,7 @@ import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 import { FIRST_FIGHT, quickStage } from "./firstFight";
+import { unlocked } from "../game/unlocks";
 import { keyGoldMult, keyLootShift, keyMods, parseKeys, type KeySave } from "./keys";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
@@ -170,8 +171,9 @@ const EXPECTED_GEAR = 1.25;
 
 /** `place`: where a stage outside its own rules is played. `zoneIndex`, the zone whose scaling a stage outside the zones
  * uses (1.3's Frost Crypt; found from the stage otherwise); `levelAt`, a level to play the stage at instead of its own (the
- * winter event meets each hero at their level). */
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, place: { zoneIndex?: number; levelAt?: number } = {}): RunMods {
+ * winter event meets each hero at their level). `arsenal`: whether the new weapons join (their day by default; a party run
+ * passes what its seats agreed on, coop/party.ts). */
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, place: { zoneIndex?: number; levelAt?: number; arsenal?: boolean } = {}): RunMods {
   const p = heroPower(hero, h);
   const zoneIndex = place.zoneIndex ?? ZONES.findIndex((z) => z.stages.includes(stage));
   const stageLevel = place.levelAt ?? (heroic ? HEROIC_LEVEL : stage.level);
@@ -193,8 +195,9 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
     ...(goalOf(stage) ? { goal: goalOf(stage) } : {}),
     // the class's three feats join its level-up cards (Trash Pull 0.10: each class plays its own way)
     feats: FEATS.filter((f) => f.hero === hero).map((f) => f.id),
-    // Trash Pull 1.3's arsenal (four weapons, two relics) joins every campaign, co-op and Endless run; never the daily crypt
-    arsenal: true
+    // Trash Pull 1.3's arsenal (four weapons, two relics) joins every campaign, co-op and Endless run from its day
+    // (game/unlocks.ts); never the daily crypt
+    ...((place.arsenal ?? unlocked("arsenal")) ? { arsenal: true } : {})
   };
   return twistMods(mods, twist, heroDef(hero)!.hp + mods.hp);
 }
@@ -282,7 +285,10 @@ export interface KeyRun { level: number; twists: TwistId[] }
 /** How a run differs from the stage's own: a new player's very first fight (firstFight.ts: the named foe sooner and with
  * less Health), a keyed run (always Heroic, with the week's twists in place of the seed's), or an event's set twist and
  * level (1.3's winter event). */
-export interface StageRunOpts { quick?: boolean; key?: KeyRun; twist?: TwistId; level?: number }
+export interface StageRunOpts { quick?: boolean; key?: KeyRun; twist?: TwistId; level?: number;
+  /** Scale it as this zone's, whatever zone it is in (the launch event's headliners, met at any level), and the boss's own
+   * and the monsters' Health and damage as a share (percent). */
+  zoneIndex?: number; bossHp?: number; bossDmg?: number; foeHp?: number; foeDmg?: number }
 
 /** A run of a stage for a hero. */
 export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
@@ -296,8 +302,10 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   const second = key?.twists[1];
   // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
   const paced = opts.quick && !heroic ? quickStage(stage) : stage;
-  const mods0 = stageMods(hero, h, stage, heroic, twist, opts.level !== undefined ? { levelAt: opts.level } : {});
+  const mods0 = stageMods(hero, h, stage, heroic, twist,
+    { ...(opts.level !== undefined ? { levelAt: opts.level } : {}), ...(opts.zoneIndex !== undefined ? { zoneIndex: opts.zoneIndex } : {}) });
   let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
+  for (const k of ["bossHp", "bossDmg", "foeHp", "foeDmg"] as const) { const share = opts[k]; if (share !== undefined) base = { ...base, [k]: Math.round((base[k] * share) / 100) }; }
   if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
   let waves = stageWaves(zone, paced, seed, heroic, twist);
   if (second) waves = twistWaves(waves, second);

@@ -31,8 +31,11 @@ import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
-import { afterRun, type SeasonGain } from "../game/seasonRun";
-import { sw } from "../game/seasonWords";
+import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
+import { finishKeyCup } from "../game/springEvents";
+import { seasonGainLine, sw } from "../game/seasonWords";
+import { gameDay, gameNow, unlockDef, unlocked } from "../game/unlocks";
+import { OpensOn } from "../game/OpensOn";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
@@ -66,7 +69,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const [keyCard, setKeyCard] = useState<string | null>(null);
   // the run's seed is drawn when the briefing opens, so the briefing can name the stage's twist (twists.ts) before the fight
   const cardSeed = useMemo(() => (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, [stageCard]);
-  const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string; keyLevel?: number } | null>(null);
+  const [game, setGame] = useState<{ init: SessionInit; key: number; /** The day the fight started, for the dated events. */ day: string; stageId: string; heroic: boolean; title: string; keyLevel?: number } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [tutorial, setTutorial] = useState(false);
@@ -113,7 +116,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // now, under this week's twists
     const keyLevel = keyed ? (save.keys ?? newKeys()).level : undefined;
     const run = stageRun(hero, hs, stageId, seed, hard || keyed, account,
-      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(new Date()), keyLevel) } } : { quick: !hard && firstFightOf(save, stageId) });
+      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) } } : { quick: !hard && firstFightOf(save, stageId) });
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     const look = shownLook(account);
@@ -124,7 +127,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     setKeyCard(null);
     setFinished(null);
     void countPlay("camp_start");
-    setGame({ key: Date.now(), stageId, heroic: hard || keyed, ...(keyLevel ? { keyLevel } : {}), title: keyLevel ? `${found.stage.name[lang]} · ${c(lang, "keyLevel", { n: keyLevel })}` : found.stage.name[lang],
+    setGame({ key: Date.now(), day: gameDay(), stageId, heroic: hard || keyed, ...(keyLevel ? { keyLevel } : {}), title: keyLevel ? `${found.stage.name[lang]} · ${c(lang, "keyLevel", { n: keyLevel })}` : found.stage.name[lang],
       init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
   };
 
@@ -146,12 +149,14 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // a keyed run moves the key and the bests; a new best in the dungeon pays embers to the account
     let keyOut: KeyOutcome | undefined;
     if (game.keyLevel) {
-      const settled = settleKey(save.keys ?? newKeys(), game.stageId, game.keyLevel, result.won, result.timeLeft, found.stage.length * STEPS_PER_SECOND, weekKey(new Date()));
+      const settled = settleKey(save.keys ?? newKeys(), game.stageId, game.keyLevel, result.won, result.timeLeft, found.stage.length * STEPS_PER_SECOND, weekKey(gameNow()));
       save.keys = settled.keys; keyOut = settled.outcome;
       if (keyOut.embers) account.embers += keyOut.embers;
+      // 1.4: the Key Cup (23 March to 5 April) keeps the best key won, and a key 10 won gives its frame
+      finishKeyCup(account, game.keyLevel, result.won, game.day, seasonPreview());
     }
     // 1.3: season points and codex finds
-    const season = afterRun(account, run, "stage", result.won);
+    const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
     setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
@@ -284,7 +289,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
     {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
-    {heroic && canHeroic ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : null}
+    {heroic && canHeroic ? (unlocked("keys") ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : <OpensOn lang={lang} def={unlockDef("keys")} />) : null}
     {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
       <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
         <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>
@@ -413,7 +418,7 @@ function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart 
 function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave; hero: HeroId; onKey: (stageId: string) => void }) {
   const h = heroSave(save, hero);
   const keys = save.keys ?? newKeys();
-  const week = weekKey(new Date());
+  const week = weekKey(gameNow());
   const tw = weeklyTwists(week);
   const first = twistDef(tw.first)!, second = twistDef(tw.second)!;
   const weekBest = weekBestOf(keys, week);
@@ -447,7 +452,7 @@ function KeyCard({ lang, save, stageId, onClose, onStart }: { lang: Lang; save: 
   const { zone, stage } = stageById(stageId)!;
   const keys = save.keys ?? newKeys();
   const level = keys.level;
-  const twists = keyTwists(weekKey(new Date()), level).map((id) => twistDef(id)!);
+  const twists = keyTwists(weekKey(gameNow()), level).map((id) => twistDef(id)!);
   const k = keyScale(level);
   const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
   const best = keys.best[stageId] ?? 0;
@@ -515,7 +520,7 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
 function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   if (!gain || (!gain.points && !gain.codex.found.length)) return null;
   return <>
-    {gain.points ? <Text style={[styles.small, { color: "#9fd8ff", marginTop: 4 }]}>❄ {sw(lang, "gainSeason", { n: gain.points })}</Text> : null}
+    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}>{seasonGainLine(lang, gain.points).text}</Text> : null}
     {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>📖 {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
   </>;
 }

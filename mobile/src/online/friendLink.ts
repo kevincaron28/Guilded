@@ -11,3 +11,6 @@ export function friendCodeFromUrl(url: string | null | undefined): string | null
   const m = /^trashpull:\/\/f\/([A-Za-z]{6})\b/.exec(url) ?? /\/trash-pull-friend\/?\?(?:.*&)?c=([A-Za-z]{6})\b/.exec(url);
   return m ? m[1]!.toUpperCase() : null;
 }
+
+/** Whether a link asks for the event that is on (trashpull://event: a post or a notice about it opens the game right there). */
+export const isEventLink = (url: string | null | undefined): boolean => /^trashpull:\/\/event\b/.test(url ?? "");

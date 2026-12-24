@@ -1,7 +1,7 @@
 // Trash Pull's hub (polish plan step 3): a game's home instead of an app's list. A top bar with the account level and the
 // purses, the hero last played standing on its zone with one big Play button, the other modes as picture tiles, and the
 // next account unlock as a goal. New players get the same hub with "Your first fight" on the Play button.
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
@@ -34,9 +34,11 @@ const HERO_ART: Record<HeroId, number> = {
 
 export interface Tile { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }
 
-export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, onHall, crypt, tiles }: {
+export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, onHall, banner, crypt, tiles }: {
   lang: Lang; logo: number; save: CampaignSave | null; account: Account | null;
   onPlay: () => void; onHeroes: () => void; onSettings: () => void; onHall: () => void;
+  /** 1.2: the dated event's banner (game/EventBanner.tsx), under the Play button. */
+  banner?: ReactNode;
   /** Today's crypt, the hub's second call to action. */
   crypt: { arena: string; boss: string; omen?: string; portrait: number; left: string; onPress: () => void };
   tiles: Tile[];
@@ -93,7 +95,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
         <ImageBackground source={(zone && ZONE_BANNER[zone.id]) || ZONE_BANNER.brightvale!} resizeMode="cover" style={st.stage} imageStyle={st.stageImg}>
           <View style={st.stageShade} />
           <View style={st.stageText}>
-            <Text style={[st.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+            <Text style={[st.heroName, { color: def.color }]} numberOfLines={1} adjustsFontSizeToFit>{def.name[lang]}</Text>
             <Text style={st.heroLine}>{fresh ? g(lang, "startHere") : g(lang, "heroLevel", { n: h?.level ?? 1 })}</Text>
             {h ? <View style={st.xpTrack}><View style={[st.xpFill, { width: `${Math.round((100 * h.xp) / xpToLevel(h.level))}%` }]} /></View> : null}
             <Text style={st.zoneLine} numberOfLines={fresh ? 3 : 1}>{zone ? zone.name[lang] : fresh ? g(lang, "startHereSub") : ""}</Text>
@@ -114,6 +116,8 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
         </Animated.View>
       </Pressable>
     </Animated.View>
+
+    {banner}
 
     {/* today's crypt */}
     <Animated.View entering={FadeInDown.delay(120).springify().damping(16)}>

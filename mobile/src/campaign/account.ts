@@ -7,13 +7,15 @@
 // None of it ever touches the daily crypt: that board stays equal for everyone (only runs with mods read it).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { RunMods, SpawnEvent } from "../play/engine";
-import { dayKey, parseBountyDay, trackBounties, type BountyDay, type BountyPaid } from "./bounties";
+import { parseBountyDay, trackBounties, type BountyDay, type BountyPaid } from "./bounties";
 import { parseStreakPaid, type StreakPaid } from "../game/streakRewards";
 import { parseCalendar, type CalendarState } from "../game/returnCalendar";
 import { parseSeason, type SeasonState } from "../game/season";
 import { parseCosmetics, type Cosmetics } from "../game/cosmetics";
 import { parseCodex, type CodexState } from "../game/codex";
 import { parseEvents, type EventRecord } from "../game/winterEvent";
+import { parseFestivals, type FestivalState } from "../game/events";
+import { gameDay } from "../game/unlocks";
 
 export interface Account {
   v: 1;
@@ -41,12 +43,17 @@ export interface Account {
   codex?: CodexState;
   /** 1.3: runs and wins of each limited event (game/winterEvent.ts). */
   events?: Record<string, EventRecord>;
+  /** 1.2: each dated event's headliners beaten, counts and claimed prizes (game/events.ts). */
+  festivals?: Record<string, FestivalState>;
+  /** 1.2: this account had beaten a raid boss before the calendar, so it keeps the raids testers could play (game/unlocks.ts).
+   * Decided once, when 1.2 first reads an older save; a win after that does not open a raid early. */
+  oldRaids?: boolean;
 }
 export interface Life { runs: number; wins: number; kills: number; elites: number; shrines: number; coopWins: number; raidWins: number; bountyDays: number }
 export const LIFE_KEYS = ["runs", "wins", "kills", "elites", "shrines", "coopWins", "raidWins", "bountyDays"] as const satisfies readonly (keyof Life)[];
 export const newLife = (): Life => ({ runs: 0, wins: 0, kills: 0, elites: 0, shrines: 0, coopWins: 0, raidWins: 0, bountyDays: 0 });
 
-export const newAccount = (): Account => ({ v: 1, renown: 0, embers: 0, hall: {}, heat: {}, bestHeat: {} });
+export const newAccount = (): Account => ({ v: 1, renown: 0, embers: 0, hall: {}, heat: {}, bestHeat: {}, oldRaids: false });
 
 // ---- renown ----
 
@@ -174,7 +181,7 @@ export interface AccountGain { renown: number; embers: number; levelBefore: numb
 export interface RunTally { kills: number; elites: number; mods?: { twist?: string } | null; shrines?: { got: boolean }[]; feats?: { level: number }[] }
 
 /** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
-export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = dayKey(new Date()), coop = false): AccountGain {
+export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = gameDay(), coop = false): AccountGain {
   const kind = stage.kind === "dungeon" ? 1.6 : stage.kind === "zone" ? 1.3 : stage.kind === "elite" ? 1.15 : 1;
   const heatK = 1 + 0.1 * heat;
   const renown = Math.round((run.kills * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK);
@@ -218,9 +225,9 @@ export function parseAccount(text: string | null): Account {
     const life = raw.life && typeof raw.life === "object" ? Object.fromEntries(LIFE_KEYS.map((k) => [k, num((raw.life as unknown as Record<string, unknown>)[k])])) as unknown as Life : null;
     const streakPaid = parseStreakPaid(raw.streakPaid);
     const calendar = parseCalendar(raw.calendar);
-    const season = parseSeason(raw.season), cosmetics = parseCosmetics(raw.cosmetics), codex = parseCodex(raw.codex), events = parseEvents(raw.events);
-    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}), ...(life ? { life } : {}), ...(streakPaid ? { streakPaid } : {}), ...(calendar ? { calendar } : {}),
-      ...(season ? { season } : {}), ...(cosmetics ? { cosmetics } : {}), ...(codex ? { codex } : {}), ...(events ? { events } : {}) };
+    const season = parseSeason(raw.season), cosmetics = parseCosmetics(raw.cosmetics), codex = parseCodex(raw.codex), events = parseEvents(raw.events), festivals = parseFestivals(raw.festivals);
+    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), oldRaids: typeof raw.oldRaids === "boolean" ? raw.oldRaids : (life?.raidWins ?? 0) > 0, ...(bounty ? { bounty } : {}), ...(life ? { life } : {}), ...(streakPaid ? { streakPaid } : {}), ...(calendar ? { calendar } : {}),
+      ...(season ? { season } : {}), ...(cosmetics ? { cosmetics } : {}), ...(codex ? { codex } : {}), ...(events ? { events } : {}), ...(festivals ? { festivals } : {}) };
   } catch { return newAccount(); }
 }
 export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }
@@ -228,10 +235,12 @@ export async function writeAccount(a: Account): Promise<void> { try { await Asyn
 
 /** What a co-op partner's phone needs to build my hero the same way: my Hall ranks and renown (the relay passes it on).
  * 1.3: also the title and nameplate frame I show in the party list (looks only: an older phone ignores them). */
-export interface SeatAccount { hall: Record<string, number>; renown: number; title?: string; frame?: string }
+export interface SeatAccount { hall: Record<string, number>; renown: number; title?: string; frame?: string;
+  /** 1.2: the new weapons are open on this phone (game/unlocks.ts): a party run has them only when every seat says so. */
+  arsenal?: boolean }
 const shortId = (v: unknown): string | undefined => (typeof v === "string" && /^[a-z_0-9-]{1,24}$/.test(v) ? v : undefined);
 export const seatAccountOf = (raw: unknown): SeatAccount => {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const title = shortId(r["title"]), frame = shortId(r["frame"]);
-  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}) };
+  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
 };

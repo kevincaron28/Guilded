@@ -8,6 +8,7 @@ import { colors } from "../ui";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { ICONS } from "../play/art";
 import { passiveDef, weaponDef } from "../play/engine";
+import { gameDay } from "../game/unlocks";
 import {
   HALL, HEAT_LEVEL, MAX_HEAT, MAX_RENOWN, PACTS, UNLOCKS, buyHall, hallPrice, hallRank, hallSpent, heatOf, pactRank, refundHall, renownLevel, setPact,
   type Account, type Unlock
@@ -17,7 +18,7 @@ import { HEAT_ICON, UPGRADE_ICON } from "./uiArt";
 import { hw } from "./hallWords";
 import { shownTitle, titleName } from "../game/cosmetics";
 import { EmberCacheOffer } from "../ads/RewardOffers";
-import { BOUNTY_BONUS, bountyDay, bountyText, dayKey } from "./bounties";
+import { BOUNTY_BONUS, bountyDay, bountyText } from "./bounties";
 
 type Tab = "hall" | "heat" | "unlocks";
 
@@ -39,7 +40,7 @@ export function RenownBar({ lang, account, onOpen }: { lang: Lang; account: Acco
 
 /** Today's three bounties with their progress (the road and the Hall). */
 export function BountyBoard({ lang, account }: { lang: Lang; account: Account }) {
-  const day = bountyDay(account.bounty, dayKey(new Date()), renownLevel(account.renown).level);
+  const day = bountyDay(account.bounty, gameDay(), renownLevel(account.renown).level);
   const all = day.paid.every(Boolean);
   return <View style={st.bounties}>
     <View style={st.bountyHead}>

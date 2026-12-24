@@ -582,6 +582,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const run = session.run;
+  // a one-minute fight says one thing at a time in the middle of the screen (elsewhere they keep their own places)
+  const says = !blitz ? null : live || shout ? "none" : banner ? "banner" : awoke ? "awoke" : chestGain ? "chest" : shrineNote ? "shrine" : "twist";
 
   return <View style={styles.root} onLayout={onLayout}>
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
@@ -598,24 +600,24 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
-    {twist && twistIntro && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
+    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
       <Text style={styles.twistText}>{twist.text[lang]}</Text>
     </Animated.View> : null}
-    {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, { top: insets.top + (blitz ? 146 : 96), borderColor: twist.color }]} pointerEvents="none">
+    {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, blitz ? [styles.chipLow, { bottom: insets.bottom + 58 }] : { top: insets.top + 96 }, { borderColor: twist.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
-    {shrineNote && shrineDef(shrineNote) && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 150 }]} pointerEvents="none">
+    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
       <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
     </Animated.View> : null}
-    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, { top: insets.top + (twist || omen ? 124 : 96) + (blitz ? 50 : 0), borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
+    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, blitz ? [styles.chipLow, { bottom: insets.bottom + (twist ? 84 : 58) }] : { top: insets.top + (twist || omen ? 124 : 96) }, { borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
-    {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
+    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
     </Animated.View> : null}
 
@@ -623,13 +625,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
-    {awoke && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
+    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
       <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
-    {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 170 }]} pointerEvents="none">
+    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
       <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
       <View style={styles.chestRow}>
         {chestGain.map((g) => <View key={g.id} style={styles.chestItem}>
@@ -749,7 +751,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
     {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + (hud.blitz ? 100 : 82) }]} pointerEvents="none">
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
-    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) + (hud.blitz ? 18 : 0) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) + (hud.blitz ? 18 : 0) }, hud.blitz && styles.yellBlitz]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
     {/* the omen's chip for the first ten seconds (the intro named it; after that the elites' and the Crypt Lord's frames need the room) */}
     {omenName && hud.rush && hud.rush.left > 50 && !hud.target && ui === "play" ? <View style={[styles.twistChip, { top: insetTop + 96, borderColor: "#c0704a" }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omenName}</Text>
@@ -829,7 +831,7 @@ function TargetFrame({ target, lang }: { target: Target; lang: Lang }) {
     <View style={styles.targetRing}>{face ? <Image source={face} style={styles.targetImg} /> : null}</View>
     <View style={{ flex: 1 }}>
       <View style={styles.targetHead}>
-        <Text style={styles.targetName} numberOfLines={1}>{target.name}</Text>
+        <Text style={[styles.targetName, target.name.length > 18 && { fontSize: 10.5 }]} numberOfLines={1}>{target.name}</Text>
         <Text style={styles.targetTag}>{target.boss ? "☠" : w(lang, "elite")}</Text>
       </View>
       <View style={styles.targetBar}>
@@ -995,6 +997,8 @@ const styles = StyleSheet.create({
   targetTag: { color: "#ffd24a", fontSize: 10, fontWeight: "900", marginLeft: 6, letterSpacing: 0.8, textTransform: "uppercase" },
   targetBar: { height: 12, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.7)", overflow: "hidden", justifyContent: "center", marginTop: 3 },
   targetFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "#c42a1e" },
+  yellBlitz: { right: 112, left: 12, textAlign: "left", color: "#ffb199", fontStyle: "normal", fontSize: 13 },
+  chipLow: { alignSelf: "flex-start", left: 10 },
   yell: { position: "absolute", left: 18, right: 18, textAlign: "center", color: "#ff5a3a", fontSize: 14, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, fontStyle: "italic" },
   actionBar: { position: "absolute", alignSelf: "center", flexDirection: "row", gap: 6, padding: 5, borderRadius: 12, backgroundColor: "rgba(10,8,4,0.6)", borderWidth: 1, borderColor: "#3a3224" },
   action: { width: 42, height: 42, borderRadius: 8, borderWidth: 1.5, borderColor: "#5a4a28", backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },

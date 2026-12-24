@@ -589,7 +589,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   const goNext = result.won ? nextId : null;
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.resultPage}>
-      <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={gaveUp && !result.won ? 44 : 62} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
+      <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={styles.resultStage}>{found.stage.name[lang]}</Text>
       {result.won ? <View style={styles.starRow}>
         {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={[styles.bigStar, n === 2 && styles.bigStarMid, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}

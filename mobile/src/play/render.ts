@@ -291,7 +291,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
   const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
-  const camY = Math.min(Math.max(fx.camY, halfH - 110), ARENA_UNITS - halfH + 70);
+  // (a one-minute fight has panels at the top and cards at the bottom: the view goes further out there, so the hero never stands behind them)
+  const beyond = run.blitz ? Math.max(0, halfH - 215) : 0, under = run.blitz ? Math.max(0, halfH - 175) : 0;
+  const camY = Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
   const [sx, sy] = fx.shake(now);
   const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;
   const lantern = run.weapons.find((w) => w.id === "lantern");
@@ -312,7 +314,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   };
   k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 0.5));
   k.shader.setAlphaf(1);
-  canvas.drawRect(Skia.XYWHRect(-200, -260, ARENA_UNITS + 400, ARENA_UNITS + 460), k.shader);
+  canvas.drawRect(Skia.XYWHRect(-300, -600, ARENA_UNITS + 600, ARENA_UNITS + 1100), k.shader);
   k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 0.55));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
   // the top wall's face and soft shadows along every wall
@@ -716,6 +718,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       // a partner's swing is drawn where they stood (mine follows my hero between steps)
       const far = session.partners.length > 0 && Math.abs(e.x / SUB - heroX) + Math.abs(e.y / SUB - heroY) > 24;
       const sx0 = far ? e.x / SUB : heroX, sy0 = far ? e.y / SUB : heroY;
+      // four arcs lie on top of each other: together no brighter than one, so the hero stays visible inside
+      if (e.d < 0) color[3] = Math.min(0.34, life * 0.45);
       if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", sx0, sy0, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
       else swings.fit("fx:arc", sx0 + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, sy0 + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
     } else if (e.k === "chest" || e.k === "levelup") {

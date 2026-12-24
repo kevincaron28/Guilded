@@ -11,6 +11,8 @@ import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { loadArmoryRosterView, type ArmoryRosterView } from "./armory-sync.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
+import { canonicalClass } from "./character-display.js";
+import { CLASS_NAMES_FR } from "../permissions.js";
 import { RECAP_STYLE, recapSection, type GuildPageRecap } from "./guild-page-recap.js";
 
 // A guild's public page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Read-only, no scripts, and
@@ -151,19 +153,25 @@ const paragraphs = (text: string) => text.split(/\n{2,}/).map((part) => `<p>${es
 
 const ROLE_LABEL = { TANK: { en: "Tank", fr: "Tank" }, HEALER: { en: "Healer", fr: "Heal" }, DPS: { en: "DPS", fr: "DPS" } };
 
-export const PAGE_STYLE = `:root{color-scheme:dark;--bg:#111312;--panel:#1a1e1b;--line:#353b32;--text:#f1eee4;--muted:#b9c0b2;--gold:#e8c47c}
+export const PAGE_STYLE = `:root{color-scheme:dark;--bg:#111416;--panel:#1a2023;--line:#39454c;--text:#f3f0e8;--muted:#aab5ba;--gold:#d9b66f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #9dc7f0;outline-offset:4px}
 .skip{position:absolute;left:16px;top:8px;transform:translateY(-200%);padding:10px 16px;background:var(--panel);z-index:10}.skip:focus{transform:none}
-main{max-width:960px;margin:auto;padding:48px 20px}h1{font-size:clamp(34px,6vw,56px);line-height:1.1;margin:8px 0 16px}h2{font-size:26px;margin:48px 0 16px}h3{font-size:20px;margin:0 0 6px}
+main{max-width:1100px;margin:auto;padding:40px 20px 48px}main>p{max-width:46rem}h1{font-size:clamp(32px,4.6vw,50px);line-height:1.12;margin:8px 0 16px}h2{font-size:26px;line-height:1.25;margin:44px 0 14px}h3{font-size:20px;margin:0 0 6px}
 a{color:var(--gold)}.eyebrow{color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:0}
 .muted{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .card{min-width:0;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:22px}.card p{margin:6px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.table-wrap{overflow-x:auto}.tag{color:var(--muted);font-size:13px}
 .button{display:inline-block;background:var(--gold);color:#16130b;font-weight:700;padding:12px 20px;border-radius:6px;text-decoration:none}
-.button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}.actions{display:flex;flex-wrap:wrap;gap:12px}
+.button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}.actions{display:flex;flex-wrap:wrap;gap:12px}.roster-rest{margin-top:12px}.roster-rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:64px;padding-top:20px;font-size:13px;color:var(--muted)}`;
+
+/** A class name in the page language ("Druid" is "Druide" on a French guild page). */
+function classIn(name: string, language: "en" | "fr"): string {
+  const known = canonicalClass(name);
+  return known ? (language === "fr" ? CLASS_NAMES_FR[known] ?? known : known) : name;
+}
 
 export function renderGuildPage(view: GuildPageView): string {
   const fr = view.language === "fr";
@@ -220,7 +228,7 @@ export function renderGuildPage(view: GuildPageView): string {
   if (on("rosters")) {
     for (const core of view.cores.filter((c) => c.roster?.length)) {
       parts.push(`<h2>${t("Roster", "Roster")} · ${escapeHtml(core.name)}</h2><div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th>${t("Class", "Classe")}</th><th>${t("Role", "Rôle")}</th></tr></thead><tbody>`
-        + core.roster!.map((row) => `<tr><td>${escapeHtml(row.name)}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(row.className)}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
+        + core.roster!.map((row) => `<tr><td>${escapeHtml(row.name)}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(classIn(row.className, view.language))}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
         + "</tbody></table></div>");
     }
   }
@@ -239,10 +247,13 @@ export function renderGuildPage(view: GuildPageView): string {
     + `<meta property="og:title" content="${name}"><meta property="og:description" content="${description}"><meta property="og:type" content="website">`
     + `<meta property="og:site_name" content="Guilded"><meta property="og:image" content="${siteUrl("/images/social/og-guild.jpg")}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d4af37"><link rel="icon" href="/favicon.png" type="image/png">`
     + `<style>${PAGE_STYLE}
-${view.recap ? `${RECAP_STYLE}\n` : ""}${SITE_HEADER_STYLE}</style></head><body>${siteHeader(view.language, `/g/${view.slug}/`, undefined, view.edition)}<main>`
+${view.recap ? `${RECAP_STYLE}\n` : ""}${SITE_HEADER_STYLE}</style></head><body><a class="skip" href="#main">${t("Skip to content", "Aller au contenu")}</a>${siteHeader(view.language, `/g/${view.slug}/`, undefined, view.edition)}<main id="main" tabindex="-1">`
     + breadcrumbs(view.language, [[t("Guilds", "Guildes"), `/recruitment/guilds/?lang=${view.language}`], [view.name, null]], escapeHtml) + parts.join("")
     + `<footer class="site-foot">${siteFooterNav(view.language, view.edition)}<p class="foot-note">${t("Guild page made with", "Page de guilde créée avec")} <a href="${siteUrl("/")}">Guilded</a>. ${t("Not affiliated with Blizzard Entertainment.", "Sans affiliation avec Blizzard Entertainment.")}</p></footer></main></body></html>`;
 }
+
+// The first rows of the Armory roster stay open; a 500-member guild's other rows fold, so the page's last sections are reachable.
+const ARMORY_SHOWN = 40;
 
 // The guild's whole roster from the Blizzard Armory. Armory-only rows carry a first name only and a tag saying so.
 function armorySection(view: GuildPageView, armory: ArmoryRosterView): string {
@@ -251,10 +262,13 @@ function armorySection(view: GuildPageView, armory: ArmoryRosterView): string {
   const when = armory.fetchedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const count = armory.memberCount ?? armory.rows.length;
   const rank = (label: string) => label ? escapeHtml(fr ? label.replace(/^Rank (\d+)$/, "Rang $1") : label) : "–";
-  return `<h2>${t("Guild roster", "Roster de la guilde")}</h2><p class="muted">${t(`${count} members. Updated ${when} from the Blizzard Armory.`, `${count} membres. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
-    + `<div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th class="num">${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Rank", "Rang")}</th></tr></thead><tbody>`
-    + armory.rows.map((row) => `<tr><td>${escapeHtml(row.name)}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${escapeHtml(row.className ?? "–")}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
+  const rest = armory.rows.slice(ARMORY_SHOWN);
+  const table = (rows: ArmoryRosterView["rows"]) => `<div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th class="num">${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Rank", "Rang")}</th></tr></thead><tbody>`
+    + rows.map((row) => `<tr><td>${escapeHtml(row.name)}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${row.className ? escapeHtml(classIn(row.className, view.language)) : "–"}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
     + "</tbody></table></div>";
+  return `<h2>${t("Guild roster", "Roster de la guilde")}</h2><p class="muted">${t(`${count} members. Updated ${when} from the Blizzard Armory.`, `${count} membres. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
+    + table(armory.rows.slice(0, ARMORY_SHOWN))
+    + (rest.length ? `<details class="roster-rest"><summary>${t(`Show the other ${rest.length} members`, `Afficher les ${rest.length} autres membres`)}</summary>${table(rest)}</details>` : "");
 }
 
 // Members' top scores, recent public runs and records this season (only for guilds that publish their runs).
@@ -266,7 +280,7 @@ function dungeonSection(view: GuildPageView, d: GuildDungeonSummary): string {
   const slug = (name: string | null) => (name ?? "").toLowerCase().replace(/[^a-z]/g, "");
   const table = (head: string[], rows: string[], numeric: number[]) => `<div class="table-wrap"><table><thead><tr>${head.map((h, i) => `<th${numeric.includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   const top = d.top.length ? `<h3>${t("Top characters", "Meilleurs personnages")}</h3>` + table(["#", t("Character", "Personnage"), t("Levels", "Niveaux"), t("Score", "Score")],
-    d.top.map((row, i) => `<tr><td>${i + 1}</td><td><a class="c-${slug(row.className)}" href="${to(row.path)}">${escapeHtml(row.name)}</a> <span class="tag">${escapeHtml(row.realm)}</span></td><td>${escapeHtml(row.bracket.replace("-", "–"))}</td><td class="num">${row.points}</td></tr>`), [3]) : "";
+    d.top.map((row, i) => `<tr><td>${i + 1}</td><td><a class="c-${slug(row.className)}" href="${to(row.path)}">${escapeHtml(row.name)}</a>${/^wow forever$/i.test(row.realm) ? "" : ` <span class="tag">${escapeHtml(row.realm)}</span>`}</td><td>${escapeHtml(row.bracket.replace("-", "–"))}</td><td class="num">${row.points}</td></tr>`), [3]) : "";
   const recent = d.recent.length ? `<h3>${t("Recent runs", "Essais récents")}</h3>` + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score")],
     d.recent.map((run) => `<tr><td>${run.date}</td><td><a href="${to(run.path)}">${escapeHtml(run.dungeon)}</a></td><td class="num">${escapeHtml(run.time)}</td><td class="num">${run.points ?? "–"}</td></tr>`), [2, 3]) : "";
   const records = d.records.length ? `<h3>${t("Guild records", "Records de la guilde")}</h3>` + table([t("Dungeon", "Donjon"), t("Best time", "Meilleur temps"), t("Date", "Date")],
@@ -275,7 +289,8 @@ function dungeonSection(view: GuildPageView, d: GuildDungeonSummary): string {
     + (view.dungeonPage ? `<p><a href="${escapeHtml(`${view.dungeonPage}?lang=${view.language}`)}">${t("All members' scores →", "Scores de tous les membres →")}</a></p>` : "");
 }
 
-const NOT_FOUND = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found · Guilded</title><style>${PAGE_STYLE}</style></head><body><main><h1>Page not found</h1><p class="muted">This guild page does not exist or is not published. / Cette page de guilde n'existe pas ou n'est pas publiée.</p><p><a href="/recruitment/guilds/">Guilds / Guildes</a> · <a href="${siteUrl("/")}">Guilded</a></p></main></body></html>`;
+/** An address that is no published guild page: the site's header and footer, both languages (the guild's own is unknown) and a way back. */
+const notFoundPage = (): string => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found · Guilded</title><link rel="icon" href="/favicon.png" type="image/png"><style>${PAGE_STYLE}\n${SITE_HEADER_STYLE}</style></head><body>${siteHeader("en", "/g/")}<main id="main"><p class="eyebrow">404</p><h1>Page not found</h1><p>This guild page does not exist or is not published.</p><p lang="fr">Cette page de guilde n'existe pas ou n'est pas publiée.</p><p class="actions"><a class="button" href="/recruitment/guilds/">Find a guild / Trouver une guilde</a><a class="button ghost" href="${siteUrl("/")}">Guilded</a></p><footer class="site-foot">${siteFooterNav("en")}</footer></main></body></html>`;
 
 /** The public page as data for the phone app: only what renderGuildPage shows (no Discord ids, no invite unless published). */
 export function guildPageJson(view: GuildPageView) {
@@ -309,7 +324,7 @@ export function createGuildPageServer(load: (slug: string) => Promise<GuildPageV
       // The phone app's read of the same public page: JSON of what the page already shows (cores, rosters, rankings).
       const asJson = /^\/g\/([^/]+)\/guild\.json$/.exec(pathname);
       const match = asJson ? [asJson[0], asJson[1]!, "/"] : /^\/g\/([^/]+)(\/?)$/.exec(pathname);
-      if (!match || !isPageSlug(match[1]!)) return html(404, NOT_FOUND, 60);
+      if (!match || !isPageSlug(match[1]!)) return html(404, notFoundPage(), 60);
       if (!match[2]) return { status: 301, headers: { ...security, location: `/g/${match[1]}/`, "cache-control": "public, max-age=3600" }, body: "" };
       const slug = match[1]!;
       let entry = cache.get(slug);
@@ -321,7 +336,7 @@ export function createGuildPageServer(load: (slug: string) => Promise<GuildPageV
         while (cache.size > maxEntries) cache.delete(cache.keys().next().value!);
       }
       if (asJson) return entry.json ? { status: 200, headers: { ...security, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" }, body: entry.json } : { status: 404, headers: { ...security, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" }, body: '{"error":"Not found"}' };
-            return entry.html ? html(200, entry.html, 300) : html(404, NOT_FOUND, 60);
+            return entry.html ? html(200, entry.html, 300) : html(404, notFoundPage(), 60);
     },
     forget: server.forget
   };

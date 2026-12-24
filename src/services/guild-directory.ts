@@ -171,7 +171,7 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
       + `<p><a class="button" href="${lang === "fr" ? SETUP_GUIDE_FR : SETUP_GUIDE}">${t("How to appear here", "Comment apparaître ici")}</a> `
       + `<span class="muted">${t("Officers: add the bot, then publish your guild page. It is free.", "Officiers : ajoute le bot, puis publie la page de ta guilde. C'est gratuit.")}</span></p>`
       + filterForm(ctx, filters)
-      + `<h2>${t("Guilds", "Guildes")} <span class="tag">(${found.length})</span></h2>`
+      + `<h2>${t("Guilds", "Guildes")}${found.length ? ` <span class="tag">(${found.length})</span>` : ""}</h2>`
       + (found.length
         ? `<div class="cards">${found.slice(0, SHOWN).map((guild) => guildCard(ctx, guild)).join("")}</div>`
           + (found.length > SHOWN ? `<p class="muted">${t(`Showing ${SHOWN} of ${found.length}. Search by name to find the others.`, `${SHOWN} sur ${found.length} affichées. Cherche par nom pour trouver les autres.`)}</p>` : "")

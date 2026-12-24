@@ -1429,7 +1429,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     await ensureIndex(ctx, period);
     const rules = periodRules(period);
     const all = (await periodRuns(period)).filter((run) => !run.challenge);
-    const bracket = chosenBracket(rules.brackets, ctx.request.query.get("bracket"));
+    // No level range asked for: open on the busiest one (the most ranked players), not on the lowest.
+    const asked = ctx.request.query.get("bracket");
+    let bracket = chosenBracket(rules.brackets, asked);
+    if (!asked) for (const other of rules.brackets) {
+      if (bracket && (await hubPanels(period, other.key as string)).scores.length > (await hubPanels(period, bracket.key as string)).scores.length) bracket = other;
+    }
     const week = publicWeek(now());
     const panels = await hubPanels(period, bracket?.key ?? null);
     const scores = panels.scores;
@@ -1467,11 +1472,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const risers = panels.risers;
     const riserStrip = strip(risers.map((entry) => ({
       main: `<a class="c-${classSlug(entry.row.player.className)}" href="${link(characterPath(entry.row.player), lang)}">${escapeHtml(nameOf(entry.row.player as LeaderPlayer))}</a>`,
-      side: `<span class="up">▲ ${entry.gain}</span> <span class="muted">${entry.row.points}</span>`
+      side: `<span class="up">+${entry.gain}</span> <span class="muted">${t("score", "score")} ${entry.row.points}</span>`
     })));
     const newStrip = strip(panels.newcomers.map((row) => ({
       main: `<a class="c-${classSlug(row.player.className)}" href="${link(characterPath(row.player), lang)}">${escapeHtml(nameOf(row.player as LeaderPlayer))}</a>`,
-      side: `<span class="muted">${t("new", "nouveau")}</span> ${row.points}`
+      side: `<span class="muted">${t("score", "score")} ${row.points}</span>`
     })));
     const broken = panels.broken;
     const recordStrip = strip(broken.map(({ run, previousSec }) => ({
@@ -1523,7 +1528,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<section class="hub-card"><h2>${t("Latest runs", "Derniers essais")}</h2>${latest.length ? latestStrip : emptyBox(t("No run yet", "Aucun essai"), [t("Finish a dungeon with Guilded Dungeons installed and it shows up here.", "Terminez un donjon avec Guilded Dungeons installé et il apparaîtra ici.")], "runs")}<a class="more" href="${link("/leaderboards/dungeons/", lang)}">${t("All dungeons", "Tous les donjons")} →</a></section>`
       + (globalOpen() && !duelFold ? `<section class="hub-card"><h2>${t("Latest duels", "Derniers duels")}</h2>${duelStrip || `<p class="muted">${t("No duel yet.", "Aucun duel.")}</p>`}<a class="more" href="${link("/leaderboards/duels/", lang)}">${t("All duels", "Tous les duels")} →</a></section>` : "")
       + (pvpHub && !pvpFold ? card(t("PvP this week", "PvP cette semaine"), HUB_EMBLEMS.pvp, pvpHub.podium.length ? podium(pvpHub.podium) : emptyBox(t("No PvP yet", "Aucun PvP"), [t("Open-world kills and battleground results from the Guilded addon show up here.", "Les éliminations en monde ouvert et les résultats de champs de bataille de l'addon Guilded apparaissent ici.")], "pvp"), link("/leaderboards/pvp/", lang), t("PvP leaderboards", "Classements PvP"))
-        + `<section class="hub-card"><h2>${t("Latest PvP", "Derniers événements PvP")}</h2>${pvpHub.latest || `<p class="muted">${t("No battleground yet.", "Aucun champ de bataille.")}</p>`}<a class="more" href="${link("/leaderboards/pvp/", lang)}">${t("All PvP", "Tout le PvP")} →</a></section>` : "")
+        + (pvpHub.latest ? `<section class="hub-card"><h2>${t("Latest PvP", "Derniers événements PvP")}</h2>${pvpHub.latest}<a class="more" href="${link("/leaderboards/pvp/", lang)}">${t("All PvP", "Tout le PvP")} →</a></section>` : "") : "")
       + `<section class="hub-card"><h2>▲ ${t("Biggest climbers this week", "Plus fortes hausses cette semaine")}</h2>${risers.length ? riserStrip : `<p class="muted">${t("Nobody who already had a score has gained points since the weekly reset yet.", "Personne ayant déjà un score n'a gagné de points depuis la réinitialisation hebdomadaire.")}</p>`}${panels.newcomers.length ? `<h3>${t("New on the board", "Nouveaux au classement")}</h3>${newStrip}` : ""}</section>`
       + `<section class="hub-card"><h2>🏆 ${t("Records broken this week", "Records battus cette semaine")}</h2>${broken.length ? recordStrip : `<p class="muted">${t("No dungeon record has fallen this week.", "Aucun record de donjon battu cette semaine.")}</p>`}<a class="more" href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon records", "Records des donjons")} →</a></section>`
       + `</div>` + folded

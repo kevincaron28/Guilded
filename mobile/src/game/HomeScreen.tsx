@@ -99,8 +99,8 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={g(lang, "settings")} hitSlop={8} style={st.gear}><Text style={st.gearText}>⚙</Text></Pressable>
     </View>
 
-    {/* on a short phone the hero's head reaches the small line under the title: the title alone there, the whole logo on the others */}
-    <Animated.View entering={ZoomIn.duration(300)} style={[st.logo, { height: small ? 74 : 112 }]}>
+    {/* below 800 points of height the hero's head reaches the small line under the title: the title alone there, the whole logo on the others */}
+    <Animated.View entering={ZoomIn.duration(300)} style={[st.logo, { height: small ? 74 : height < 800 ? Math.round(112 * LOGO_TITLE) : 112 }]}>
       <Image source={logo} style={{ width: "100%", height: small ? Math.round(74 / LOGO_TITLE) : 112 }} resizeMode="contain" accessibilityLabel="Trash Pull" />
     </Animated.View>
 

@@ -87,6 +87,41 @@ Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Disc
 
 Still needs Kevin in game or Discord (unchanged): G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
 
+## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
+
+**Plan only: Kevin picks before anything is built, filmed or posted.** It sits on top of AN1 to AN5 above. Research read on 24 December: raiders' loudest complaint this month is the cost of flasks and food ([US forum](https://us.forums.blizzard.com/en/wow/t/my-core-is-falling-apart-because-of-raiding-cost/2450913), [EU forum](https://eu.forums.blizzard.com/en/wow/t/consumables-are-killing-raiding-big-time/651299)); Blizzard said on 16 December that it is discussing consumables and will talk about them on its January podcast ([post](https://eu.forums.blizzard.com/en/wow/t/wow-forever-additional-raid-adjustments-16-december/651499/1)); Hardcore opens on 4 February 2027 ([Blizzard Watch](https://blizzardwatch.com/2026/12/17/wow-forever-hardcore-mode-releases-february-4-2027/)). Boss plans and raid markers stay in Pullscript, not here.
+
+Suggested 10.4.0, "Raid night": what is merged since 10.3.0 (list above), AN1, AN2, the addon screen polish of 24 December, NV1 and NV2. Suggested 10.5.0, "Hardcore", out before 4 February: HC1, HC2, NV3 and AN4. AN3, AN5 and the rest after.
+
+| # | Idea | Where | Effort | State |
+| --- | --- | --- | --- | --- |
+| NV1 | Raid supplies: for a planned raid, one shared list of the flasks and food the signed-up raiders need, with what the guild bank holds, today's price, who can craft it, and an "I'll bring it" button in game and in Discord. The website's raid preparation page already has a supplies list with pledges (`src/services/raid-planning.ts`). Nothing is bought, traded or sent. The item list stays a data file, because Blizzard may change consumables | Addon, companion, bot, website | Large | Waits for Kevin's pick |
+| NV2 | Raid recap window in game after the last boss: kills, tries and the best try per boss, who came, loot. The addon already records pulls and kills (`Modules/RaidProgress.lua`). Private until someone presses Share | Addon | Small to medium | Waits for Kevin's pick |
+| NV3 | Officer quick start: a guild leader path in the first-run setup (loot rule, first raid night, a line to share with the guild), addon only at first | Addon | Medium | Waits for Kevin's pick |
+| NV4 | Fair bench in game: officers see who sat out lately when they fill the raid. The website works it out already (`src/services/bench-rotation.ts`); advice only | Addon, companion | Small to medium | Waits for Kevin's pick |
+| NV5 | Addon check on the Officer page: who runs Guilded and who is on an old version. Today it is one chat line, `/guilded peers` | Addon | Small | Waits for Kevin's pick |
+| HC1 | Hardcore page in the addon: the guild's graveyard and longest-alive board, today only on Discord (`/leaderboard`), same privacy switches | Addon, companion | Small to medium | Waits for Kevin's pick |
+| HC2 | Duels to the death (`/makgora`) kept apart from normal duels in Guilded Duels. Needs a look on a real Hardcore character for what the game reports | Addon, bot | Small, once tested | Waits for Kevin's pick |
+
+**Videos, round 2** (free tools; real in-game captures with streamer mode on; English and French; each post waits for Kevin's yes). Make first: V1 before the release, V2 and V3 with it.
+
+| # | Video | Length | Needs | State |
+| --- | --- | --- | --- | --- |
+| V1 | "Join your guild's group without leaving the game": one group on Discord, in the addon and on the phone | About 20 s | 10.3.0 | Waits for Kevin's pick |
+| V2 | "Pull in ten minutes. Who forgot a flask?": the raid night check | About 15 s | AN1 | Waits for Kevin's pick |
+| V3 | "Raid night is eating your gold": raid supplies | About 20 s | NV1 | Waits for Kevin's pick |
+| V4 | "So close": the raid recap's best try | About 13 s | NV2 | Waits for Kevin's pick |
+| V5 | "One life. Your guild remembers": death card and graveyard | About 20 s | HC1, a real Hardcore character | Before 4 February |
+
+Tutorials, up to 60 s each, in this order. New members: install, link your character, sign up for a raid, join a group, ask a crafter, read your run card. Officers: plan a raid, check readiness, soft reserves, close the raid. Guild leaders: add the bot, pick the loot rule, open the guild page. Before the guild leader ones: the officer guide says new servers are approved by hand, so Kevin decides on automatic approval first (`HOSTED_AUTO_APPROVE_DAYS`).
+
+**Night of 23 December, where each ask is:**
+- Raid night check: AN1, being built. Addon screen polish and website page polish: each in its own thread, started again 24 December, 5 AM Toronto.
+- Lost guild invite requests: fixed and live (#1916, bot on a838e55 since 23 December, 9:58 PM Toronto). Left: two older requests that were probably ticked off by mistake; Kevin asks those players.
+- That same redeploy holds #1891 to #1897, #1904, #1906 and #1907, so the website items WP5 to WP13 below that say "live after the next bot redeploy" are on the running bot.
+- Ways Guilded could earn money (companion, addon, website): research and a plan only, in its own thread.
+- Trash Pull (launch 1.2.0, art, screens, sign-in bonuses): [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md), kept by its own channel. GoldCandle's shows: Trading-Wow `media/ROADMAP.md`.
+
 ## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")
 
 Analysis of the phone app page review (46 PRs, #1812 to #1875, list in the guilded-mobile-application channel's `FINAL_PR_LIST.md`) and the other Guilded PRs of 22 and 23 December (#1871, #1872, #1874, #1876, #1877), compared with the live guildedwow.com pages on 23 December. Ranked by value to players, then effort. Nothing here is built yet: **Kevin picks which to build.** Because AdSense refused the site for low-value generated pages (#1816 keeps them out of Google), the picks favour making the main boards, guides and guild pages richer, not adding more thin pages. Every website change is served by the bot, so each one goes live with a bot redeploy after merge. Free tools only; dungeons, bosses and raids keep their English names.

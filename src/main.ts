@@ -102,7 +102,7 @@ import { postAllWeeklyMemberTrends } from "./services/member-trend.js";
 import { runInviteChannelSweeps, scheduleInviteCleanups } from "./services/invite-cleanup.js";
 import { DISMISS_PREFIX, handleInGuildButton, handleInviteDismissButton, LEFT_PREFIX, STOP_PREFIX, sweepInGuild } from "./services/invite-in-guild.js";
 import { DROP_PREFIX, handleInviteConfirmButton, handleRequesterLeft, KEEP_PREFIX, sweepDepartedRequesters, sweepInviteExpiry } from "./services/invite-expiry.js";
-import { backCheckAllInvites, CONFIRM_NAME_PREFIX, FIX_NAME_PREFIX, handleInviteDoneButton, handleInviteNameButton, handleInviteMessage, handleInviteReaction, handleWowRoleGiven } from "./services/invite-channel.js";
+import { backCheckAllInvites, CONFIRM_NAME_PREFIX, FIX_NAME_PREFIX, handleInviteDoneButton, handleInviteNameButton, handleInviteMessage, handleInviteReaction, handleWowRoleGiven, rescueMissedPosts } from "./services/invite-channel.js";
 import { ROSTER_BUTTON_PREFIX, handleRosterButton } from "./commands/roster.js";
 import { RANK_ROLES_BUTTON_PREFIX, handleRankRolesButton } from "./commands/rank-roles.js";
 import { sweepAchievementAnnouncements } from "./services/achievement-announce.js";
@@ -563,7 +563,10 @@ client.once(Events.ClientReady, (readyClient) => {
   setTimeout(inviteExpiry, 5 * 60_000).unref?.();
   setInterval(inviteExpiry, 30 * 60_000).unref?.();
   // 9.3.5: the whole invite channel is tidied at most once an hour per server (a dry-run count is logged and a copy saved to backups/ first).
-  const inviteChannelTidy = () => void runInviteChannelSweeps(readyClient, prisma).catch(reportJobError("Guild invite channel tidy"));
+  // Posts typed while the bot was restarting are read first (start-up, then before each tidy, which would delete them).
+  const missedInvitePosts = async () => { if (config.MESSAGE_CONTENT_INTENT) await rescueMissedPosts(readyClient, prisma).catch(reportJobError("Guild invite missed posts")); };
+  setTimeout(() => void missedInvitePosts(), 2 * 60_000).unref?.();
+  const inviteChannelTidy = () => void missedInvitePosts().then(() => runInviteChannelSweeps(readyClient, prisma)).catch(reportJobError("Guild invite channel tidy"));
   setTimeout(inviteChannelTidy, 10 * 60_000).unref?.();
   setInterval(inviteChannelTidy, 60 * 60_000).unref?.();
   setInterval(() => void sendRecruitReminders(readyClient, prisma).catch(reportJobError("Recruiting cooldown reminders")), 60 * 60_000);

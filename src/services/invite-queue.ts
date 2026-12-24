@@ -156,9 +156,12 @@ export async function markInvitedByMessage(database: Database, guildId: string, 
   return markInvitedByName(database, guildId, [row.nameKey], by);
 }
 
-/** What the addon's "To invite" panel receives: names only, never Discord IDs. `id` lets the addon report back (invites sent, the game's answer). */
+/** How many names the addon's panel takes (the companion writes no more). */
+export const ADDON_INVITE_LIMIT = 30;
+
+/** What the addon's "To invite" panel receives: names only, never Discord IDs. Past the limit the newest win: a fresh request must show. `id` lets the addon report back (invites sent, the game's answer). */
 export function inviteListForAddon(rows: readonly { id?: string; displayName: string; createdAt: Date; requeuedAt?: Date | null; invitesSent?: number; gameState?: string | null; confirmAskedAt?: Date | null }[]): { name: string; at: string; id?: string; sent?: number; state?: string }[] {
-  return rows.slice(0, 30).map((row) => ({
+  return rows.slice(-ADDON_INVITE_LIMIT).map((row) => ({
     // After "I left my guild" the request is new again: the addon drops the game's old answer when the date is newer.
     name: row.displayName, at: (row.requeuedAt ?? row.createdAt).toISOString(),
     ...(row.id ? { id: row.id } : {}), ...(row.invitesSent ? { sent: row.invitesSent } : {}),

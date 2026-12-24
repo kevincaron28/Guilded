@@ -140,6 +140,24 @@ describe("DM a character name to link it", () => {
 });
 
 describe("DM a name that is not in the in-game guild yet", () => {
+  it("links a known character and still asks for the invite while nobody of theirs is in the guild", async () => {
+    const world = { members: [member], characters: [{ id: "c1", name: "Aria Ashwood", memberId: "m1", guildId: "g1" }] };
+    const withRoster = (names: string[]) => Object.assign(db(world), { guildRosterEntry: { findMany: vi.fn(async () => names.map((name) => ({ name }))) } });
+    const requestInvite = vi.fn(async () => "✅ Your request is in <#inv>.");
+    const answer = await answerCharacterDm(withRoster(["Lebowski Holyroller"]) as never, "u1", parsed("Aria Ashwood"), { requestInvite });
+    expect(requestInvite).toHaveBeenCalledTimes(1);
+    expect(answer?.content).toContain("already linked to you");
+    expect(answer?.content).toContain("Your request is in <#inv>");
+    // Already in the guild: only the link is confirmed.
+    requestInvite.mockClear();
+    await answerCharacterDm(withRoster(["Aria Ashwood"]) as never, "u1", parsed("Aria Ashwood"), { requestInvite });
+    expect(requestInvite).not.toHaveBeenCalled();
+    // An alt of someone in the guild, and a server with no roster to check: no request either.
+    const alt = Object.assign(db({ members: [member], characters: [...world.characters, { id: "c2", name: "Lebowski Holyroller", memberId: "m1", guildId: "g1" }] }), { guildRosterEntry: { findMany: vi.fn(async () => [{ name: "Lebowski Holyroller" }]) } });
+    await answerCharacterDm(alt as never, "u1", parsed("Aria Ashwood"), { requestInvite });
+    await answerCharacterDm(withRoster([]) as never, "u1", parsed("Aria Ashwood"), { requestInvite });
+    expect(requestInvite).not.toHaveBeenCalled();
+  });
   it("posts it in the invite channel (via requestInvite) instead of saying it is unknown", async () => {
     claimCharacter.mockRejectedValue(new Error("No unclaimed character"));
     const requestInvite = vi.fn(async () => "✅ Your request is in <#inv>.");

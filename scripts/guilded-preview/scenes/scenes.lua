@@ -1,6 +1,7 @@
 local S, order = {}, {}
 local function scene(name, fn) S[name] = fn; order[#order + 1] = name end
 local DAY = 86400
+local function iso(t) return (os.date("%Y-%m-%dT%H:%M:%SZ", math.floor(t))) end
 local function run(id, name, role, seconds, daysAgo, players)
   local ended = NOW - daysAgo * DAY - 3600
   return { id = "RUN-" .. id .. "-" .. ended, protocolVersion = 1, state = "COMPLETED", instanceId = id, name = name, difficultyId = 1, startedAt = ended - seconds, endedAt = ended,
@@ -31,9 +32,9 @@ local function fill()
       duels.record(ROSTER[d[1]][1], ROSTER[d[2]][1], NOW - k * 7000, k % 3 == 0 and "retreat" or "knockout", { dur = 40 + k * 7, zone = "Elwynn Forest" })
     end
   end
-  GuildedPublicRaids = { fetchedAt = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW - 120), raids = {} }
+  GuildedPublicRaids = { fetchedAt = iso(NOW - 120), raids = {} }
   for i, r in ipairs({ { "Molten Core", "Emberwatch", 1, 2, 4 }, { "Onyxia's Lair", "The Quiet Ones", 0, 1, 6 }, { "Zul'Gurub", "Second Breakfast", 1, 0, 3 } }) do
-    GuildedPublicRaids.raids[i] = { title = r[1], guildName = r[2], at = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW + i * DAY), realm = "Everlook", faction = "Alliance", language = i == 2 and "fr" or "en", tanks = r[3], healers = r[4], dps = r[5], inviteUrl = "https://example.com" }
+    GuildedPublicRaids.raids[i] = { title = r[1], guildName = r[2], at = iso(NOW + i * DAY), realm = "Everlook", faction = "Alliance", language = i == 2 and "fr" or "en", tanks = r[3], healers = r[4], dps = r[5], inviteUrl = "https://example.com" }
   end
   local book = NS.recipes and NS.recipes.book and NS.recipes.book()
   if book then
@@ -45,13 +46,13 @@ local function fill()
     book.people[ROSTER[10][1]] = { Engineering = { v = NOW - DAY, keys = { 18283 } } }
   end
   local mine = NS.craftOrders and NS.craftOrders.myName and NS.craftOrders.myName() or "Nora Lightwell"
-  GuildedOrders = { at = os.date("!%Y-%m-%dT%H:%M:%S.000Z", NOW - 600), orders = {
+  GuildedOrders = { at = iso(NOW - 600), orders = {
     { id = "req_flask0001", key = 13510, item = "Flask of the Titans", qty = 2, prof = "Alchemy", status = "OPEN", by = ROSTER[2][1], crafter = "", character = "", asked = "", mats = true, note = "For the raid", at = NOW - 7200 },
     { id = "req_power0002", key = 13512, item = "Flask of Supreme Power", qty = 1, prof = "Alchemy", status = "OPEN", by = ROSTER[5][1], crafter = "", character = "", asked = "Nora Lightwell", mats = false, note = "", at = NOW - 9000 },
     { id = "req_mine00001", ref = "g6a0b1c2d3", key = 14152, item = "Robe of the Archmage", qty = 1, prof = "Tailoring", status = "CLAIMED", by = mine, crafter = "Mirabelle", character = ROSTER[3][1], asked = "", mats = true, note = "", at = NOW - 20000 },
     { id = "req_mine00002", ref = "g6a0b1c2d4", key = 18283, item = "Biznicks 247x128 Accurascope", qty = 1, prof = "Engineering", status = "OPEN", by = mine, crafter = "", character = "", asked = "", mats = false, note = "", at = NOW - 40000 },
   } }
-  GuildedPromotion = { updatedAt = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW - 600), fromRank = "Member", minDays = 7, minLevel = 20, minVoice = 180, requireLink = true, ready = { ROSTER[16][1], ROSTER[19][1] },
+  GuildedPromotion = { updatedAt = iso(NOW - 600), fromRank = "Member", minDays = 7, minLevel = 20, minVoice = 180, requireLink = true, ready = { ROSTER[16][1], ROSTER[19][1] },
     waiting = { { name = ROSTER[21][1], why = "3 more days" } }, steps = { { fromRank = "Raider", toRank = "Veteran", minDays = 30, minLevel = 60, minRaids = 4, ready = { ROSTER[8][1] }, waiting = {} } } }
 end
 function START()
@@ -95,11 +96,12 @@ scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
 scene("window-paste", popup(function() NS.showPasteBox("Import soft reserves", "Paste the export from softres.it, then press Import.", function() end) end))
 scene("window-copy", popup(function() NS.showCopyText("/gpromote " .. ROSTER[16][1], "Copy, then paste in chat", function() end) end))
 scene("window-companion", popup(function() NS.companionLink.openCopyWindow() end))
-scene("popup-help-offer", popup(function() NS.callForHelp.open() end))
 local function whisper(prefix, text, channel, who) fire_event("CHAT_MSG_ADDON", prefix, text, channel, who or ROSTER[2][1]) end
 scene("popup-help-incoming", popup(function()
   local h = NS.callForHelp
-  h.receive(h.encode({ id = "abc123", level = 54, mapId = 1446, x = 0.514, y = 0.287, zone = "Tanaris", subzone = "Gadgetzan", attackers = { { name = "Skullbash", class = "WARRIOR", level = 60, faction = "Horde" }, { name = "Zapzul", class = "SHAMAN", level = 58, faction = "Horde" } }, time = NOW }), ROSTER[6][1], "GUILD")
+  local zone = "Tanaris"
+  GetRealZoneText, GetZoneText, GetSubZoneText = function() return zone end, function() return zone end, function() return "Gadgetzan" end
+  h.receive(h.encode({ id = "abc123", level = 54, mapId = 1446, x = 0.514, y = 0.287, zone = zone, subzone = "Gadgetzan", attackers = { { name = "Skullbash", class = "WARRIOR", level = 60, faction = "Horde" }, { name = "Zapzul", class = "SHAMAN", level = 58, faction = "Horde" } }, time = NOW }), ROSTER[6][1], "GUILD")
 end))
 scene("popup-layer", popup(function() NS.layerInvite.show({ key = "k", id = "1", name = ROSTER[7][1], zone = "Winterspring", at = NOW, state = "open", continent = 1 }) end))
 scene("menu-quick", popup(function()
@@ -112,7 +114,9 @@ scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.
 scene("popup-bid", popup(function() whisper("GuildedBid", "OPEN|b1|40|45|Lionheart Helm", "RAID") end))
 scene("popup-council", popup(function() whisper("GuildedLC", "OPEN|c1|60|Lionheart Helm", "RAID") end))
 scene("popup-council-priority", popup(function() whisper("GuildedLC", "OPENP|c2|60|120|Lionheart Helm", "RAID") end))
-scene("popup-milestone", popup(function() NS.milestones.reach("level:60", 60, { kind = "level", value = 60, cap = true }); NS.milestones.offer() end))
+scene("popup-milestone", popup(function()
+  for _, c in pairs(GuildedMilestones and GuildedMilestones.chars or NS.getDb().milestones and NS.getDb().milestones.chars or {}) do c.baselined = true end
+  NS.milestones.reach("dungeon:preview", "preview", { kind = "dungeon", value = 1, label = "Stratholme" }); NS.milestones.offer() end))
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))

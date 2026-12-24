@@ -187,6 +187,7 @@ function module.openCopyWindow()
     popup.steps:SetPoint("TOPLEFT", popup, "TOPLEFT", 26, -116)
     popup.steps:SetWidth(450)
     popup.steps:SetJustifyH("LEFT")
+    if popup.steps.SetSpacing then popup.steps:SetSpacing(2) end
     popup.box:SetScript("OnTextChanged", function(self, user)
       if user and self:GetText() ~= module.DIRECT then self:SetText(module.DIRECT); self:HighlightText() end
     end)
@@ -199,6 +200,9 @@ function module.openCopyWindow()
   end
   popup.box:SetText(module.DIRECT)
   popup.steps:SetText(table.concat(module.steps(), "\n"))
+  -- As tall as the steps need (translations run longer), with Close always under them.
+  local height = popup.steps.GetStringHeight and popup.steps:GetStringHeight()
+  popup:SetHeight(math.max(210, 116 + (type(height) == "number" and math.ceil(height) or 0) + 54))
   popup:Show()
   popup.box:SetFocus()
   popup.box:HighlightText()

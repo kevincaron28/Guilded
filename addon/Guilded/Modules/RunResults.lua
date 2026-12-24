@@ -291,7 +291,7 @@ function results.estimate(run)
   if run.state ~= "COMPLETED" or type(run.durationSec) ~= "number" or run.durationSec <= 0 then
     model.reason = L("Run not completed")
   elseif (run.gameEdition and run.gameEdition ~= "forever") or (ns.util and not ns.util.isForever()) then model.reason = L("Only WoW Forever runs are scored")
-  elseif run.completedBy ~= "final boss" then model.reason = L("Automatic final-boss evidence required")
+  elseif run.completedBy ~= "final boss" then model.reason = L("The last boss kill was not recorded: this run cannot be rated.")
   elseif seasonRoute and run.difficultyId == 0 then return seasonEstimate(run, model, seasonRoute, rule)
   elseif not route then model.reason = L("No public target for this route")
   elseif run.difficultyId ~= 0 then model.reason = L("Different difficulty from the public rules")

@@ -250,6 +250,12 @@ function module.gearRows(nowSeconds)
   return rows
 end
 
+-- "Head, Main hand" in the player's language, from the English slot words the addon messages carry.
+local function slotNames(text)
+  local L = ns.L or function(word) return word end
+  return (string.gsub(text or "", "%a+", function(slot) return L(slot == "MainHand" and "Main hand" or slot) end))
+end
+
 -- The page's text: one line per member, problems in red.
 function module.gearText(nowSeconds)
   local L = ns.L or function(text) return text end
@@ -260,7 +266,7 @@ function module.gearText(nowSeconds)
     if row.level and row.level > 0 then table.insert(parts, string.format(L("level %d"), row.level)) end
     table.insert(parts, string.format(L("item level %s"), row.itemLevel and tostring(row.itemLevel) or "n/a"))
     if row.missing > 0 then table.insert(parts, "|cffff6060" .. string.format(L("%d missing"), row.missing) .. "|r") end
-    if row.enchants ~= "" then table.insert(parts, "|cffff6060" .. L("no enchant") .. ": " .. row.enchants .. "|r") end
+    if row.enchants ~= "" then table.insert(parts, "|cffff6060" .. L("no enchant") .. ": " .. slotNames(row.enchants) .. "|r") end
     if row.durability < 50 then table.insert(parts, "|cffff6060" .. string.format(L("durability %d%%"), row.durability) .. "|r") end
     local days = row.at and math.floor((now - row.at) / 86400) or nil
     if days then table.insert(parts, days < 1 and L("today") or string.format(L("%d d ago"), days)) end
@@ -281,7 +287,7 @@ function module.gearColumns(nowSeconds)
     cols.itemLevel[#cols.itemLevel + 1] = row.itemLevel and tostring(row.itemLevel) or "-"
     local problems = {}
     if row.missing > 0 then problems[#problems + 1] = string.format(L("%d missing"), row.missing) end
-    if row.enchants ~= "" then problems[#problems + 1] = L("no enchant") .. ": " .. row.enchants end
+    if row.enchants ~= "" then problems[#problems + 1] = L("no enchant") .. ": " .. slotNames(row.enchants) end
     if row.durability < 50 then problems[#problems + 1] = string.format(L("durability %d%%"), row.durability) end
     -- The whole text, for the tooltip: the column itself cuts a long line.
     -- One entry per row (nil when the member has none), so the tooltip can show the hovered row only.
@@ -464,7 +470,7 @@ function module.assess(name, unit, inRaid, entry, live, connected, extra)
     for flag in string.gmatch(entry.flags or "", "[^,]+") do
       local slots = string.match(flag, "^ENCH:(.*)$")
       if slots then
-        if slots ~= "" then add(L("no enchant") .. ": " .. (string.gsub(slots, "%+", ", "))) end
+        if slots ~= "" then add(L("no enchant") .. ": " .. slotNames((string.gsub(slots, "%+", ", ")))) end
       else
         flags[flag] = true
       end

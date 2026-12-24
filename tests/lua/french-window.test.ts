@@ -143,7 +143,7 @@ describe("the tools window in French", () => {
       for (const r of rows) {
         expect(r.real).toBe(r.width);
         expect(r.x + r.width).toBeLessThanOrEqual(pageWidth);          // never past the right edge
-        expect(r.width).toBeGreaterThanOrEqual(r.text.length * 7 + 20 > 200 ? 200 : r.text.length * 7 + 20); // fits its text
+        expect(r.width).toBeGreaterThanOrEqual(Math.min(200, r.text.length * 6 + 20)); // fits its text (measured, plus its padding)
         expect(r.line).toBeLessThanOrEqual(1);                          // the page starts below two lines
         if (r.line === 0) expect(r.x + r.width).toBeLessThanOrEqual(pageWidth - 90); // clear of the - / + / close buttons
       }
@@ -200,8 +200,14 @@ describe("window geometry that must not move (UI polish)", () => {
     expect(boxTop).toBeGreaterThanOrEqual(rowBottom);                                  // not over the row
     const scrollTop = -g(`for _, p in ipairs(NS.windowState().guildScroll.points) do if p[1] == "TOPLEFT" then return p[5] end end`);
     expect(scrollTop).toBeGreaterThanOrEqual(boxTop + 22);                             // not over the field
-    // Without the field the page starts where it always did.
+    // The gold rule sits between the row and the field, across neither.
+    const ruleLine = () => -g(`for _, p in ipairs(NS.windowState().headerRule.points) do if p[1] == "TOPLEFT" then RULE = p[5] end end; return RULE`) + 8;
+    expect(ruleLine()).toBeGreaterThanOrEqual(rowBottom);
+    expect(ruleLine()).toBeLessThanOrEqual(boxTop);
+    // Without the field the page starts below the row and its rule: at 70 under one line (66, plus 4 px under the 9.6.10 gold frame).
     s.run(`NS.windowState().selectTabByName("Guild overview")`);
-    expect(g(`return NS.windowState().pageTop`)).toBe(70); // 66, plus 4 px under the 9.6.10 gold frame
+    expect(g(`return NS.windowState().pageTop`)).toBe(lines > 1 ? rowBottom + 16 : 70);
+    expect(ruleLine()).toBeGreaterThanOrEqual(lines > 1 ? rowBottom : 58);
+    expect(g(`return NS.windowState().pageTop`)).toBeGreaterThan(ruleLine());
   });
 });

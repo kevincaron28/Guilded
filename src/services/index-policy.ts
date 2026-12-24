@@ -5,8 +5,9 @@
 // they only carry <meta name="robots" content="noindex">. The main boards (/leaderboards/guilds/, /dungeons/, …),
 // guild pages a guild writes itself (/g/<slug>/, guild-page.ts) and every guide and article stay indexable.
 
-/** Query keys that never make a different page: the language switch and source tags (?ref=curseforge, utm_*). */
-const isNeutralKey = (key: string) => key === "lang" || key === "ref" || key.startsWith("utm_");
+/** Query keys that never make a different page: the language switch, source tags (?ref=curseforge, utm_*) and the
+ * edition the Cloudflare Worker adds to every /forever/ page it forwards (worker/index.mjs sets ?edition=forever). */
+const isNeutralKey = (key: string) => key === "lang" || key === "ref" || key === "edition" || key.startsWith("utm_");
 
 /** One page per guild, character or run on the leaderboards, and one per public player profile. */
 const GENERATED_LEAF = /^\/(?:leaderboards\/(?:guild|character|run)\/[^/]+(?:\/.*)?|players\/[^/]+\/?)$/;

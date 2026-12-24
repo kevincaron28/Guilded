@@ -223,7 +223,7 @@ end
 local function ensureBar()
   if bar then return bar end
   bar = CreateFrame("Frame", "GuildedMilestoneShare", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  bar:SetWidth(330); bar:SetHeight(70)
+  bar:SetWidth(330); bar:SetHeight(76)
   -- (4 Dec 2026) At TOP -150 the bar sat on the game's "You've Reached Level N" banner and zone text, the very moment a
   -- level milestone is offered. It now starts below that area and can be dragged; the place is remembered
   -- (settings.shareBarPos) and `/guilded cards reset` puts it back.
@@ -260,8 +260,9 @@ local function ensureBar()
     if bar.SetBackdropColor then pcall(bar.SetBackdropColor, bar, 0.05, 0.05, 0.07, 0.95) end
   end
   bar.label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bar.label:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -10)
-  bar.label:SetWidth(290)
+  bar.label:SetPoint("TOPLEFT", bar, "TOPLEFT", 14, -14)
+  if bar.label.SetJustifyH then bar.label:SetJustifyH("LEFT") end
+  bar.label:SetWidth(280)
   local function button(label, width, onClick)
     local b = ns.skinned("button", CreateFrame("Button", nil, bar, "UIPanelButtonTemplate"))
     b:SetWidth(width); b:SetHeight(22)
@@ -270,8 +271,11 @@ local function ensureBar()
     return b
   end
   bar.share = button(L("Share in guild chat"), 150, function() ms.share() end)
-  bar.share:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 10, 8)
+  bar.share:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 12, 11)
   bar.later = button(L("Not now"), 90, function() table.remove(queue, 1); ms.offer() end)
+  if ns.util and ns.util.fitButton then
+    bar:SetWidth(math.max(330, ns.util.fitButton(bar.share, 150) + ns.util.fitButton(bar.later, 90) + 4 + 24))
+  end
   bar.later:SetPoint("LEFT", bar.share, "RIGHT", 4, 0)
   local x = ns.skinned("closeButton", CreateFrame("Button", nil, bar, "UIPanelCloseButton"))
   x:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 2, 2)

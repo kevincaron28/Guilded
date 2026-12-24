@@ -401,9 +401,14 @@ function M.prune()
   end
 end
 
+-- "Fri 25 Dec 20:00" in the player's language: the game's date() only knows the English names.
+local function dayText(at)
+  if ns.util and ns.util.dayText then return ns.util.dayText(at) end
+  return date("%a %d %b %H:%M", at)
+end
+
 local function lineFor(entry, index)
-  local when = date("%a %d %b %H:%M", entry.at)
-  local text = string.format("%d. %s - %s", index, entry.title, when)
+  local text = string.format("|cffffd100%d. %s|r - %s", index, entry.title, dayText(entry.at))
   if entry.calendarOnly then
     return text .. "\n" .. string.format(L("%d yes") .. DOT .. L("%d maybe") .. DOT .. L("%d no"), entry.counts.yes, entry.counts.maybe, entry.counts.no)
   end
@@ -416,7 +421,18 @@ end
 -- The Signups page of the tools window (Minimap.lua passes its widget helpers)
 -- ---------------------------------------------------------------------
 
-local ROW = 126
+local ROW = 122
+-- The player's own answer is lit; every other button of the row stays plain.
+local function lit(button, on)
+  local method = on and "LockHighlight" or "UnlockHighlight"
+  if type(button[method]) == "function" then button[method](button) end
+end
+-- Hangs a widget from another one, so nothing floats under a short text or runs over a long one.
+local function under(widget, anchor, point, x, y)
+  if not (widget.ClearAllPoints and widget.SetPoint) then return end
+  widget:ClearAllPoints()
+  widget:SetPoint(point == "RIGHT" and "LEFT" or "TOPLEFT", anchor, point, x, y)
+end
 
 function M.buildPage(page, ui)
   local newLabel, newButton, at = ui.newLabel, ui.newButton, ui.at
@@ -428,13 +444,18 @@ function M.buildPage(page, ui)
   if intro.SetJustifyH then intro:SetJustifyH("LEFT") end
   view.roleButtons = {}
   for i, role in ipairs({ "TANK", "HEALER", "DPS" }) do
-    view.roleButtons[role] = at(newButton(page, ROLE_TEXT[role], 90, function() M.setRole(role); M.refreshView() end), page, (i - 1) * 96, -58)
+    view.roleButtons[role] = at(newButton(page, ROLE_TEXT[role], 90, function() M.setRole(role); M.refreshView() end), page, (i - 1) * 96, -36)
   end
   view.scan = at(newButton(page, "Read calendar", 110, function()
     if ns.calendar and ns.calendar.scanEvents then ns.calendar.scanEvents(function() M.refreshView() end) end
-  end), page, 300, -58)
+  end), page, 300, -36)
+  -- The last raid night (Modules/RaidRecap.lua): the same card that opens by itself after a raid.
+  if ns.raidRecap and (not ns.moduleActive or ns.moduleActive("raidrecap")) then
+    view.recap = at(newButton(page, "Raid recap", 110, function() ns.raidRecap.show() end), page, 416, -36)
+    under(view.recap, view.scan, "RIGHT", 6, 0)
+  end
   for i = 1, PER_PAGE do
-    local block = { top = -94 - (i - 1) * ROW }
+    local block = { top = -76 - (i - 1) * ROW }
     block.text = at(newLabel(page, "", "GameFontHighlight"), page, 0, block.top)
     if ui.width then block.text:SetWidth(ui.width) end
     block.yes = at(newButton(page, "Sign up", 90, function() if block.entry then M.answer(block.entry, "ACCEPTED") end end), page, 0, block.top - 66)
@@ -442,26 +463,36 @@ function M.buildPage(page, ui)
     block.no = at(newButton(page, "Can't", 90, function() if block.entry then M.answer(block.entry, "DECLINED") end end), page, 192, block.top - 66)
     block.lead = at(newButton(page, "Lead", 70, function() if block.entry then M.lead(block.entry) end end), page, 288, block.top - 66)
     block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 364, block.top - 71)
+    under(block.yes, block.text, "BOTTOMLEFT", 0, -6)
+    under(block.maybe, block.yes, "RIGHT", 6, 0)
+    under(block.no, block.maybe, "RIGHT", 6, 0)
+    under(block.lead, block.no, "RIGHT", 6, 0)
     view.blocks[i] = block
   end
-  view.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -98)
+  view.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -80)
   if ui.width and view.empty.SetWidth then view.empty:SetWidth(ui.width) end
-  view.prev = at(newButton(page, "Previous", 90, function() view.offset = math.max(0, view.offset - PER_PAGE); M.refreshView() end), page, 0, -94 - PER_PAGE * ROW)
-  view.next = at(newButton(page, "Next", 90, function() view.offset = view.offset + PER_PAGE; M.refreshView() end), page, 96, -94 - PER_PAGE * ROW)
+  view.prev = at(newButton(page, "Previous", 90, function() view.offset = math.max(0, view.offset - PER_PAGE); M.refreshView() end), page, 0, -78 - PER_PAGE * ROW)
+  view.next = at(newButton(page, "Next", 90, function() view.offset = view.offset + PER_PAGE; M.refreshView() end), page, 96, -78 - PER_PAGE * ROW)
   function M.refreshView()
     if not (page.IsShown and page:IsShown()) then return end
     local events = M.events()
     if view.offset >= #events then view.offset = 0 end
     local selected = M.role()
     for role, button in pairs(view.roleButtons) do
-      button:SetText(role == selected and ("[" .. L(ROLE_TEXT[role]) .. "]") or L(ROLE_TEXT[role]))
+      lit(button, role == selected)
     end
     for i, block in ipairs(view.blocks) do
       local entry = events[view.offset + i]
       block.entry = entry
       if entry then
         block.text:SetText(lineFor(entry, view.offset + i))
-        block.mine:SetText(M.mineText(entry))
+        -- What this player said, from their row or the calendar: that button is lit and the line beside it says it in words.
+        local wanted = entry.wanted
+        if entry.calendarOnly then wanted = entry.answer and entry.answer.status
+        elseif not wanted and answerFor(entry.raidId) then wanted = answerFor(entry.raidId).status end
+        lit(block.yes, wanted == "ACCEPTED"); lit(block.maybe, wanted == "TENTATIVE"); lit(block.no, wanted == "DECLINED")
+        block.mine:SetText((wanted == "ACCEPTED" and "|cff55dd55" or wanted == "TENTATIVE" and "|cffffcc33" or "|cff999999") .. M.mineText(entry) .. "|r")
+        under(block.mine, entry.open and not entry.lead and block.lead or block.no, "RIGHT", 12, 0)
         block.text:Show(); block.yes:Show(); block.maybe:Show(); block.no:Show(); block.mine:Show()
         if entry.open and not entry.lead then block.lead:SetText(L("Lead")); block.lead:Show() else block.lead:Hide() end
         if entry.calendarOnly then

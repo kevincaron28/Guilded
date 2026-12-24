@@ -339,6 +339,22 @@ export function groupPostsToLua(posts) {
   return ["GuildedGroupPosts = {", ...rows, "}"];
 }
 
+// (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (Modules/RaidCheck.lua): the next raid's signed-up players
+// with the flask and food that fit them and what the last scans saw, and each item's price and guild crafters. Players are
+// { name, role T/H/D, class, flask id, food id, scan time, missing "F", "D" (food), "FD" or "" }, at most 40; at most 12 items.
+// Nothing from an older bot, for a member, or with no raid planned.
+export function raidCheckToLua(check) {
+  if (!check || typeof check !== "object" || !/^[A-Za-z0-9_-]{1,80}$/.test(String(check.id ?? ""))) return ["GuildedRaidCheck = nil"];
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const whole = (value) => Number.isSafeInteger(value) && value > 0 ? value : 0;
+  const players = (Array.isArray(check.players) ? check.players : []).filter((row) => row && text(row.name, 40)).slice(0, 40)
+    .map((row) => `  { ${luaString(text(row.name, 40))}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, "").slice(0, 20))}, ${whole(row.flask)}, ${whole(row.food)}, ${whole(row.scan)}, ${luaString(`${row.noFlask === true ? "F" : ""}${row.noFood === true ? "D" : ""}`)} },`);
+  const items = (Array.isArray(check.items) ? check.items : []).filter((item) => item && whole(item.id) && ["flask", "food"].includes(item.kind)).slice(0, 12)
+    .map((item) => `  [${item.id}] = { kind = ${luaString(item.kind)}, name = ${luaString(text(item.name, 60))}, price = ${whole(item.price)}, last = ${whole(item.last)}, crafters = { ${(Array.isArray(item.crafters) ? item.crafters : []).map((name) => text(name, 40)).filter(Boolean).slice(0, 3).map(luaString).join(", ")} } },`);
+  return [`GuildedRaidCheck = { id = ${luaString(check.id)}, title = ${luaString(text(check.title, 60))}, at = ${luaString(text(check.at, 30))}, pricesAt = ${whole(check.pricesAt)}, house = ${luaString(text(check.house, 40))}, players = {`,
+    ...players, "}, items = {", ...items, "} }"];
+}
+
 /** @param {any} data @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */
 export function standingsToLua(data, shape = null) {
   const rows = data.standings.map((row) =>
@@ -418,6 +434,9 @@ export function standingsToLua(data, shape = null) {
       ...(data.nextRaid.maybe ?? []).map((name) => `  ${luaString(name)},`),
       "} }"
     ] : ["GuildedNextRaid = nil"]),
+    "",
+    "-- Officers only (24 Dec 2026): who of the next raid's signed-up players has no flask or food, what fits them, its price and the crafters.",
+    ...raidCheckToLua(data.raidCheck),
     "",
     "-- 9.1 guild bank: the guild's last contents (from any member who opened it), items below their",
     "-- minimum, and this member's own requests (Modules/GuildBank.lua).",

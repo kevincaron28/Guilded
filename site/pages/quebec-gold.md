@@ -10,7 +10,6 @@
 <div class="stat-tile" role="listitem"><strong>FR</strong><span>French first, everyone welcome</span></div>
 <div class="stat-tile" role="listitem"><strong>2</strong><span>Raid cores, each with its own schedule and loot rules</span></div>
 <div class="stat-tile" role="listitem"><strong>Horde</strong><span>WoW Forever, PvP realm</span></div>
-<div class="stat-tile" role="listitem"><strong>9.0</strong><span>Guilded boards, ladders and seasons built in</span></div>
 </div>
 
 <div class="recruit-cards">

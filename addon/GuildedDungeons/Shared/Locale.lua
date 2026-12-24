@@ -9,6 +9,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Ta soir\195\169e de raid sur une carte : boss, essais, butin, joueurs pr\195\169sents.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Les groupes ouverts de la guilde, du chercheur de groupe Discord et du t\195\169l\195\169phone : rejoindre, quitter, inviter.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
@@ -81,21 +83,21 @@ local FR = {
   -- 9.3.2 records carried for players near you.
   ["Carrying records is turned off for the whole guild by an officer."] = "Le relais est d\195\169sactiv\195\169 pour toute la guilde par un officier.",
   ["Carrying records is allowed for the guild again."] = "Le relais est de nouveau permis pour la guilde.",
-  ["Guilded now hands your duel results to a nearby player's companion, and does the same for other players, so they reach Discord without a companion of your own. Type /guilded carry off to stop."] = "Guilded confie d\195\169sormais tes r\195\169sultats de duel au companion d'un joueur proche, et fait de m\195\170me pour les autres joueurs, afin qu'ils arrivent sur Discord sans companion de ton c\195\180t\195\169. Tape /guilded carry off pour arr\195\170ter.",
+  ["Guilded now hands your duel results to a nearby player's companion, and does the same for other players, so they reach Discord without a companion of your own. Type /guilded carry off to stop."] = "Guilded confie d\195\169sormais tes r\195\169sultats de duel au compagnon d'un joueur proche, et fait de m\195\170me pour les autres joueurs, afin qu'ils arrivent sur Discord sans compagnon de ton c\195\180t\195\169. Tape /guilded carry off pour arr\195\170ter.",
   ["Carrying records is off. Type /guilded carry on to turn it on."] = "Le relais de donn\195\169es est d\195\169sactiv\195\169. Tape /guilded carry on pour l'activer.",
-  ["Your companion carries records for players near you: %d waiting for its next upload."] = "Ton companion relaie les donn\195\169es des joueurs proches de toi : %d en attente de son prochain envoi.",
-  ["1 record waits for a companion: one is in range and will take it."] = "1 donn\195\169e attend un companion : il y en a un \195\160 port\195\169e, il la prendra.",
-  ["1 record waits for a companion. No companion heard yet."] = "1 donn\195\169e attend un companion. Aucun companion rep\195\169r\195\169 pour l'instant.",
-  ["1 record waits for a companion"] = "1 donn\195\169e attend un companion",
-  ["%d records wait for a companion"] = "%d donn\195\169es attendent un companion",
-  ["1 handed over to a companion"] = "1 confi\195\169e \195\160 un companion",
-  ["%d handed over to a companion"] = "%d confi\195\169es \195\160 un companion",
-  ["1 record handed over to a companion, waiting for its receipt."] = "1 donn\195\169e confi\195\169e \195\160 un companion, en attente de son accus\195\169 de r\195\169ception.",
-  ["%d records handed over to a companion, waiting for their receipts."] = "%d donn\195\169es confi\195\169es \195\160 un companion, en attente des accus\195\169s de r\195\169ception.",
-  ["%d records wait for a companion: one is in range and will take them."] = "%d donn\195\169es attendent un companion : il y en a un \195\160 port\195\169e, il les prendra.",
-  ["%d records wait for a companion. No companion heard yet."] = "%d donn\195\169es attendent un companion. Aucun companion rep\195\169r\195\169 pour l'instant.",
-  ["Your records were uploaded by a companion near you."] = "Tes donn\195\169es ont \195\169t\195\169 envoy\195\169es par un companion proche de toi.",
-  ["Nothing to carry. A player near you with the companion will take your records."] = "Rien \195\160 relayer. Un joueur proche de toi avec le companion prendra tes donn\195\169es.",
+  ["Your companion carries records for players near you: %d waiting for its next upload."] = "Ton compagnon relaie les donn\195\169es des joueurs proches de toi : %d en attente de son prochain envoi.",
+  ["1 record waits for a companion: one is in range and will take it."] = "1 donn\195\169e attend un compagnon : il y en a un \195\160 port\195\169e, il la prendra.",
+  ["1 record waits for a companion. No companion heard yet."] = "1 donn\195\169e attend un compagnon. Aucun compagnon rep\195\169r\195\169 pour l'instant.",
+  ["1 record waits for a companion"] = "1 donn\195\169e attend un compagnon",
+  ["%d records wait for a companion"] = "%d donn\195\169es attendent un compagnon",
+  ["1 handed over to a companion"] = "1 confi\195\169e \195\160 un compagnon",
+  ["%d handed over to a companion"] = "%d confi\195\169es \195\160 un compagnon",
+  ["1 record handed over to a companion, waiting for its receipt."] = "1 donn\195\169e confi\195\169e \195\160 un compagnon, en attente de son accus\195\169 de r\195\169ception.",
+  ["%d records handed over to a companion, waiting for their receipts."] = "%d donn\195\169es confi\195\169es \195\160 un compagnon, en attente des accus\195\169s de r\195\169ception.",
+  ["%d records wait for a companion: one is in range and will take them."] = "%d donn\195\169es attendent un compagnon : il y en a un \195\160 port\195\169e, il les prendra.",
+  ["%d records wait for a companion. No companion heard yet."] = "%d donn\195\169es attendent un compagnon. Aucun compagnon rep\195\169r\195\169 pour l'instant.",
+  ["Your records were uploaded by a companion near you."] = "Tes donn\195\169es ont \195\169t\195\169 envoy\195\169es par un compagnon proche de toi.",
+  ["Nothing to carry. A player near you with the companion will take your records."] = "Rien \195\160 relayer. Un joueur proche de toi avec le compagnon prendra tes donn\195\169es.",
   ["Carrying records is off: the shared channel is left and nothing is offered, kept or announced."] = "Le relais est d\195\169sactiv\195\169 : le canal commun est quitt\195\169, plus rien n'est propos\195\169, gard\195\169 ni annonc\195\169.",
   ["Carrying records is on."] = "Le relais de donn\195\169es est activ\195\169.",
   ["Carriers heard: %d. Shared channel: %s. Type /guilded carry off to stop."] = "Relais rep\195\169r\195\169s : %d. Canal commun : %s. Tape /guilded carry off pour arr\195\170ter.",
@@ -108,9 +110,9 @@ local FR = {
   ["%d records are waiting, since %s."] = "%d donn\195\169es attendent, depuis %s.",
   ["Carrying is off."] = "Le relais est d\195\169sactiv\195\169.",
   ["Sent, waiting for confirmation."] = "Envoy\195\169e, en attente de confirmation.",
-  ["A player near you with the companion will take them."] = "Un joueur proche de toi avec le companion les prendra.",
-  ["No player with the companion is near you yet."] = "Aucun joueur avec le companion n'est encore proche de toi.",
-  ["Installing the companion sends them at once."] = "Installer le companion les envoie tout de suite.",
+  ["A player near you with the companion will take them."] = "Un joueur proche de toi avec le compagnon les prendra.",
+  ["No player with the companion is near you yet."] = "Aucun joueur avec le compagnon n'est encore proche de toi.",
+  ["Installing the companion sends them at once."] = "Installer le compagnon les envoie tout de suite.",
   ["Asking for a carrier is off. Guild and group carriers still work."] = "La recherche d'un relais est d\195\169sactiv\195\169e. Les relais de la guilde et du groupe fonctionnent toujours.",
   ["Asking for a carrier is on."] = "La recherche d'un relais est activ\195\169e.",
   -- 9.3 an abandoned run says why it will not count.
@@ -136,6 +138,8 @@ local FR = {
   ["Call for help: defender %s, guild chat line %s."] = "Appel \195\160 l'aide : d\195\169fenseur %s, ligne de guilde %s.",
   ["Pick a raid core"] = "Choisir un groupe de raid",
   ["Choose or create the raid core (team) that loot and standings use."] = "Choisis ou cr\195\169e le groupe de raid utilis\195\169 pour le butin et les classements.",
+  ["Opens Guilded inside the game's guild window: standings, crafting."] = "Ouvre Guilded dans la fen\195\170tre de guilde du jeu : classements, artisanat.",
+  ["Opens Guilded inside the game's calendar."] = "Ouvre Guilded dans le calendrier du jeu.",
   ["Preview"] = "Aper\195\167u",
   ["Language follows your game client. /reload to update the window."] = "La langue suit celle du client du jeu. /reload pour actualiser la fen\195\170tre.",
   ["Language: German. /reload to update the window."] = "Langue : allemand. /reload pour actualiser la fen\195\170tre.",
@@ -145,6 +149,7 @@ local FR = {
   ["Public season score: %d"] = "Score de saison public : %d",
   ["Public personal scores. Sync the companion, then reload. Guild scores may differ."] = "Scores publics personnels. Synchronise le compagnon, puis /reload. Les scores de guilde peuvent varier.",
   ["Administration"] = "Administration",
+  ["Guild tools"] = "Outils de guilde",
   ["Guild rankings"] = "Classement de guilde",
   ["My progress"] = "Ma progression",
   ["Page %d / %d"] = "Page %d / %d",
@@ -158,7 +163,7 @@ local FR = {
   ["Guilded will finish this after combat."] = "Guilded terminera apr\195\168s le combat.",
   ["Your standing"] = "Ton classement",
   ["Saving on this PC"] = "Sauvegarde sur ce PC",
-  ["Dungeon runs are recorded locally. Verified seasonal scores require the optional connection."] = "Les donjons sont enregistres localement. Les scores saisonniers verifies exigent la connexion facultative.",
+  ["Dungeon runs are recorded locally. Verified seasonal scores require the optional connection."] = "Les donjons sont enregistr\195\169s localement. Les scores saisonniers v\195\169rifi\195\169s exigent la connexion facultative.",
   ["Guild members only. Best time / fixed target. Past seasons keep their original rules."] = "Guilde uniquement. Meilleur temps / cible fixe. Chaque saison garde ses r\195\168gles.",
   ["100 per dungeon + up to 20 speed. Only your best run counts."] = "100 par donjon + jusqu\226\128\153\195\160 20 de vitesse. Meilleure tentative uniquement.",
   ["Historical rules: 100 per distinct dungeon, no speed bonus."] = "Anciennes r\195\168gles : 100 par donjon distinct, sans bonus de vitesse.",
@@ -168,19 +173,19 @@ local FR = {
   ["No target"] = "Sans cible",
   ["No current season score received yet."] = "Aucun score de la saison actuelle re\195\167u.",
   ["Guilded season score: %d"] = "Score saisonnier Guilded : %d",
-  ["Previous"] = "Precedent",
+  ["Previous"] = "Pr\195\169c\195\169dent",
   ["Next"] = "Suivant",
   ["Close"] = "Fermer",
   ["Dungeon overview"] = "Vue des donjons",
   ["Guilded scores"] = "Scores Guilded",
   ["Recorded bests - all time. Season standings are separate below."] = "Records locaux - toutes saisons. Classements saisonniers ci-dessous.",
-  ["Guild members only. Local records and shared snapshots may be incomplete."] = "Guilde uniquement. Les records locaux et classements peuvent etre incomplets.",
-  ["%s: %d recorded points / %d dungeons"] = "%s : %d points enregistres / %d donjons",
-  ["Not recorded"] = "Non enregistre",
+  ["Guild members only. Local records and shared snapshots may be incomplete."] = "Guilde uniquement. Les records locaux et classements peuvent \195\170tre incomplets.",
+  ["%s: %d recorded points / %d dungeons"] = "%s : %d points enregistr\195\169s / %d donjons",
+  ["Not recorded"] = "Non enregistr\195\169",
   ["Dungeons %d / %d"] = "Donjons %d / %d",
-  ["Past season"] = "Saison passee",
+  ["Past season"] = "Saison pass\195\169e",
   ["Current season"] = "Saison actuelle",
-  ["No season snapshot yet"] = "Aucun classement saisonnier recu",
+  ["No season snapshot yet"] = "Aucun classement saisonnier re\195\167u",
   ["Your season score"] = "Ton score saisonnier",
   ["Your score this week"] = "Ton score cette semaine",
   ["This week"] = "Cette semaine",
@@ -189,9 +194,9 @@ local FR = {
   ["Not in this snapshot"] = "Absent de ce classement",
   ["Season scores arrive through your companion or a guild officer."] = "Les scores arrivent via le compagnon ou un officier de guilde.",
   ["Newer season"] = "Saison suivante",
-  ["Older season"] = "Saison precedente",
-  ["No saved dungeon result yet."] = "Aucun resultat de donjon enregistre.",
-  ["RUN COMPLETE"] = "DONJON TERMINE",
+  ["Older season"] = "Saison pr\195\169c\195\169dente",
+  ["No saved dungeon result yet."] = "Aucun r\195\169sultat de donjon enregistr\195\169.",
+  ["RUN COMPLETE"] = "DONJON TERMIN\195\137",
   ["Graveyard"] = "Cimeti\195\168re",
   ["Library"] = "Biblioth\195\168que",
   ["Armory"] = "Armurerie",
@@ -212,7 +217,7 @@ local FR = {
   ["deaths unknown"] = "morts non suivies",
   ["Received by Discord. See Season for official points."] = "Re\195\167u par Discord. Voir Saison pour les points officiels.",
   ["Saved in game. Type /reload or log out to let your companion upload it. Discord validates the run and awards points."] = "Enregistr\195\169 en jeu. Tape /reload ou d\195\169connecte-toi pour permettre l'envoi par le compagnon. Discord valide les points.",
-  ["scores from recorded dungeon runs"] = "scores des donjons enregistres",
+  ["scores from recorded dungeon runs"] = "scores des donjons enregistr\195\169s",
   ["Race to 60"] = "Course au 60",
   ["Guild events in the Guilded tab: joins"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : arriv\195\169es",
   ["Guild events in the Guilded tab: leaves"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : d\195\169parts",
@@ -223,11 +228,11 @@ local FR = {
   ["Guild events in the Guilded tab: going offline"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : d\195\169connexions",
   ["none"] = "aucun",
   ["unknown"] = "inconnu",
-  ["sent"] = "accepte",
-  ["refused"] = "refuse",
+  ["sent"] = "accept\195\169",
+  ["refused"] = "refus\195\169",
   ["error"] = "erreur",
-  ["throttled"] = "limite",
-  ["request"] = "demande",
+  ["throttled"] = "limit\195\169",
+  ["request"] = "demand\195\169",
 
   -- The tools window, officer pages included (Modules/Minimap.lua), and 4.6 loot lines
   ["%s: %d thing(s) to fix (see Me)."] = "%s : %d chose(s) \195\160 corriger (voir Moi).",
@@ -407,6 +412,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Dein Raidabend auf einer Karte: Bosse, Versuche, Beute, wer dabei war.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Die offenen Gruppen der Gilde aus der Discord-Gruppensuche und vom Handy: beitreten, verlassen, einladen.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
@@ -579,7 +586,7 @@ local DE = {
   ["Any ranked clear"] = "Beliebiger gewerteter Abschluss",
   ["Apply next action"] = "N\195\164chste Aktion ausf\195\188hren",
   ["as"] = "als",
-  ["Automatic final-boss evidence required"] = "Automatischer Nachweis des letzten Bosses erforderlich",
+  ["The last boss kill was not recorded: this run cannot be rated."] = "Der letzte Boss-Kill wurde nicht aufgezeichnet: Dieser Lauf kann nicht gewertet werden.",
   ["Automatic guild message"] = "Automatische Gildennachricht",
   ["Away"] = "Abwesend",
   ["Below level range"] = "Unter dem Stufenbereich",
@@ -596,7 +603,6 @@ local DE = {
   ["Busy"] = "Besch\195\164ftigt",
   ["Call the roll"] = "Zum W\195\188rfeln aufrufen",
   ["Cancel plan"] = "Plan abbrechen",
-  ["Character name"] = "Charaktername",
   ["Check"] = "Pr\195\188fen",
   ["Only WoW Forever runs are scored"] = "Nur WoW-Forever-L\195\164ufe werden gewertet",
   ["Choose or create the raid core (team) that loot and standings use."] = "W\195\164hle oder erstelle die Raid-Stammgruppe f\195\188r Beute und Ranglisten.",
@@ -612,6 +618,8 @@ local DE = {
   ["Competitive boss records"] = "Wettbewerbs-Bossrekorde",
   ["Complete"] = "Abgeschlossen",
   ["COMPLETED"] = "ABGESCHLOSSEN",
+  ["Completed"] = "Abgeschlossen",
+  ["Abandoned"] = "Abgebrochen",
   ["Confirm plan"] = "Plan best\195\164tigen",
   ["Confirmation phrase / history search"] = "Best\195\164tigungsphrase / Verlaufssuche",
   ["Crafted by"] = "Hergestellt von",
@@ -672,6 +680,7 @@ local DE = {
   ["Guild message ready: click the Update guild message button, then press Enter (%s)."] = "Gildennachricht bereit: Klicke auf die Schaltfl\195\164che Gildennachricht aktualisieren und dr\195\188cke dann Enter (%s).",
   ["Guild rankings"] = "Gildenrangliste",
   ["guild record"] = "Gildenrekord",
+  ["Guild tools"] = "Gildenwerkzeuge",
   ["Guild-wide: allowed (click to turn off for all)"] = "Gildenweit: erlaubt (klicken, um f\195\188r alle auszuschalten)",
   ["Guild-wide: turned off (click to allow)"] = "Gildenweit: ausgeschaltet (klicken zum Erlauben)",
   ["Guilded"] = "Guilded",
@@ -769,6 +778,8 @@ local DE = {
   ["On. Waiting until you leave combat."] = "An. Wartet, bis du den Kampf verl\195\164sst.",
   ["Only an officer can change ledger sync."] = "Nur ein Offizier kann die Kassenbuch-Synchronisierung \195\164ndern.",
   ["Guilded will finish this after combat."] = "Guilded erledigt das nach dem Kampf.",
+  ["Opens Guilded inside the game's calendar."] = "\195\150ffnet Guilded im Kalender des Spiels.",
+  ["Opens Guilded inside the game's guild window: standings, crafting."] = "\195\150ffnet Guilded im Gildenfenster des Spiels: Ranglisten, Handwerk.",
   ["opt-in provisional own-character postmatch capture"] = "vorl\195\164ufige, freiwillige Aufzeichnung deines eigenen Charakters nach dem Match",
   ["Other"] = "Sonstiges",
   ["Over a week without another officer: entries sync only when two officers with sync on are online together."] = "Seit \195\188ber einer Woche kein anderer Offizier: Eintr\195\164ge werden nur synchronisiert, wenn zwei Offiziere mit aktivem Sync gleichzeitig online sind.",
@@ -1181,12 +1192,26 @@ local DE = {
   ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Finde den Gegenstand: tippe seinen Namen, klicke ihn mit Umschalt an oder \195\182ffne links einen Beruf.",
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
+  ["Jan"] = "Jan",
+  ["Feb"] = "Feb",
+  ["Mar"] = "M\195\164r",
+  ["Apr"] = "Apr",
+  ["May"] = "Mai",
+  ["Jun"] = "Jun",
+  ["Jul"] = "Jul",
+  ["Aug"] = "Aug",
+  ["Sep"] = "Sep",
+  ["Oct"] = "Okt",
+  ["Nov"] = "Nov",
+  ["Dec"] = "Dez",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
   ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Auf einem Hardcore-Realm gehen die Tode deiner Charaktere und ihre Lebenszeit in den Discord der Gilde: eine Todeskarte, der Friedhof und die Rangliste der \195\156berlebenden.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
+  ["Your raid night on one card: bosses, tries, loot, who came."] = "Tu noche de banda en una tarjeta: jefes, intentos, bot\195\173n, qui\195\169n vino.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
   ["The guild's open groups from the Discord group finder and the phone: join, leave, invite."] = "Los grupos abiertos de la hermandad del buscador de grupos de Discord y del m\195\179vil: unirse, salir, invitar.",
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
@@ -1359,7 +1384,7 @@ local ES = {
   ["Any ranked clear"] = "Cualquier finalizaci\195\179n v\195\161lida para clasificaci\195\179n",
   ["Apply next action"] = "Aplicar siguiente acci\195\179n",
   ["as"] = "como",
-  ["Automatic final-boss evidence required"] = "Se requieren pruebas autom\195\161ticas del \195\186ltimo jefe",
+  ["The last boss kill was not recorded: this run cannot be rated."] = "No se registr\195\179 la muerte del \195\186ltimo jefe: este recorrido no se puede puntuar.",
   ["Automatic guild message"] = "Mensaje de hermandad autom\195\161tico",
   ["Away"] = "Ausente",
   ["Below level range"] = "Por debajo del intervalo de niveles",
@@ -1376,7 +1401,6 @@ local ES = {
   ["Busy"] = "Ocupado",
   ["Call the roll"] = "Anunciar tirada",
   ["Cancel plan"] = "Cancelar plan",
-  ["Character name"] = "Nombre del personaje",
   ["Check"] = "Revisar",
   ["Only WoW Forever runs are scored"] = "Solo se punt\195\186an las partidas de WoW Forever",
   ["Choose or create the raid core (team) that loot and standings use."] = "Elige o crea el equipo de banda que usan el bot\195\173n y las clasificaciones.",
@@ -1392,6 +1416,8 @@ local ES = {
   ["Competitive boss records"] = "R\195\169cords competitivos de jefes",
   ["Complete"] = "Completado",
   ["COMPLETED"] = "COMPLETADO",
+  ["Completed"] = "Completada",
+  ["Abandoned"] = "Abandonada",
   ["Confirm plan"] = "Confirmar plan",
   ["Confirmation phrase / history search"] = "Frase de confirmaci\195\179n / b\195\186squeda en historial",
   ["Crafted by"] = "Fabricado por",
@@ -1452,6 +1478,7 @@ local ES = {
   ["Guild message ready: click the Update guild message button, then press Enter (%s)."] = "Mensaje de hermandad listo: pulsa el bot\195\179n Actualizar mensaje de hermandad y luego Intro (%s).",
   ["Guild rankings"] = "Clasificaci\195\179n de hermandades",
   ["guild record"] = "r\195\169cord de hermandad",
+  ["Guild tools"] = "Herramientas de hermandad",
   ["Guild-wide: allowed (click to turn off for all)"] = "Hermandad: permitido (clic para desactivar a todos)",
   ["Guild-wide: turned off (click to allow)"] = "Hermandad: desactivado (clic para permitir)",
   ["Guilded"] = "Guilded",
@@ -1549,6 +1576,8 @@ local ES = {
   ["On. Waiting until you leave combat."] = "Activado. Esperando a que salgas de combate.",
   ["Only an officer can change ledger sync."] = "Solo un oficial puede cambiar la sincronizaci\195\179n del registro.",
   ["Guilded will finish this after combat."] = "Guilded lo terminar\195\161 tras el combate.",
+  ["Opens Guilded inside the game's calendar."] = "Abre Guilded en el calendario del juego.",
+  ["Opens Guilded inside the game's guild window: standings, crafting."] = "Abre Guilded en la ventana de hermandad del juego: clasificaciones, artesan\195\173a.",
   ["opt-in provisional own-character postmatch capture"] = "captura provisional y opcional de tu propio personaje tras la partida",
   ["Other"] = "Otros",
   ["Over a week without another officer: entries sync only when two officers with sync on are online together."] = "M\195\161s de una semana sin otro oficial: las entradas solo se sincronizan cuando hay dos oficiales conectados a la vez con la sincronizaci\195\179n activada.",
@@ -1961,6 +1990,18 @@ local ES = {
   ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Busca el objeto: escribe su nombre, haz May\195\186s-clic en \195\169l o abre una profesi\195\179n a la izquierda.",
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
+  ["Jan"] = "ene",
+  ["Feb"] = "feb",
+  ["Mar"] = "mar",
+  ["Apr"] = "abr",
+  ["May"] = "may",
+  ["Jun"] = "jun",
+  ["Jul"] = "jul",
+  ["Aug"] = "ago",
+  ["Sep"] = "sep",
+  ["Oct"] = "oct",
+  ["Nov"] = "nov",
+  ["Dec"] = "dic",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
   ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "En un reino Hardcore, las muertes de tus personajes y su tiempo con vida van al Discord de la hermandad: una tarjeta de muerte, el cementerio y la clasificaci\195\179n de supervivientes.",
 }
@@ -2097,7 +2138,6 @@ FR["Level 60: best 8 distinct routes. Maximum 3200. Verified route evidence requ
 FR["Provisional targets, fixed for this season. Hover for boss records."] = "Cibles provisoires fixes pour la saison. Survole pour les boss."
 
 -- Addon-only guilds and separate party games.
-FR["Character name"] = "Nom du personnage"
 
 FR["Beta: best 8 distinct routes. Level 30. Maximum 3200. Provisional targets."] = "B\195\170ta : 8 meilleurs parcours. Niveau 30. Maximum 3200. Cibles provisoires."
 FR["Not counted in best 8"] = "Hors des 8 meilleurs"
@@ -2157,7 +2197,7 @@ FR["Guilded recovered %d dungeon run(s) whose final boss was killed; they upload
 FR["Guilded recovered %d dungeon run(s) whose final boss was killed; they are offered to your group and guild."] = "Guilded a r\195\169cup\195\169r\195\169 %d donjon(s) dont le dernier boss a \195\169t\195\169 tu\195\169 ; ils sont propos\195\169s \195\160 ton groupe et \195\160 ta guilde."
 FR["Sent to a group member's companion, not confirmed yet."] = "Envoy\195\169 au compagnon d'un membre du groupe, pas encore confirm\195\169."
 FR["Run not completed"] = "Donjon non termin\195\169"
-FR["Automatic final-boss evidence required"] = "Preuve automatique du boss final requise"
+FR["The last boss kill was not recorded: this run cannot be rated."] = "La mort du dernier boss n'a pas \195\169t\195\169 enregistr\195\169e : cette course ne peut pas \195\170tre cot\195\169e."
 FR["No public target for this route"] = "Aucune cible publique pour ce parcours"
 FR["Different difficulty from the public rules"] = "Difficult\195\169 diff\195\169rente des r\195\168gles publiques"
 FR["Party levels missing"] = "Niveaux du groupe manquants"
@@ -2229,6 +2269,8 @@ FR["Guilded"] = "Guilded"
 FR["RUN COMPLETE"] = "DONJON TERMIN\195\137"
 FR["Season"] = "Saison"
 FR["COMPLETED"] = "TERMIN\195\137"
+FR["Completed"] = "Termin\195\169"
+FR["Abandoned"] = "Abandonn\195\169"
 FR["Test tools (fake players; saved tests can sync to Discord)"] = "Tests (faux joueurs; donn\195\169es synchronisables vers Discord)"
 
 -- Milestone announcements and guild duels (8.4.5). Accents as byte escapes (the validator rejects non-ASCII).
@@ -2291,7 +2333,7 @@ FR["Press %s to promote %s (one key press each)."] = "Appuie sur %s pour promouv
 -- Guild overview page (ROADMAP item 17, Modules/GuildOverview.lua).
 -- Dungeon season page tabs and More menu (Modules/DungeonScorePanel.lua).
 FR["My season"] = "Ma saison"
-FR["Runs"] = "Donjons"
+FR["Runs"] = "Courses"
 FR["More"] = "Plus"
 FR["Current run"] = "Donjon en cours"
 FR["Show role"] = "R\195\180le affich\195\169"
@@ -2337,7 +2379,7 @@ FR["Best"] = "Meilleur"
 FR["No boss kill times saved for this dungeon yet."] = "Aucun temps de boss enregistr\195\169 pour ce donjon pour l'instant."
 FR["Your runs and the guild"] = "Tes donjons et la guilde"
 FR["Click for details."] = "Clique pour les d\195\169tails."
-FR["%d runs"] = "%d donjons"
+FR["%d runs"] = "%d courses"
 FR["(#%d of %d, top %d%%)"] = "(n\194\176%d sur %d, top %d%%)"
 FR["This character: %d runs, %d completed, %d dungeons. Click a dungeon for details."] = "Ce personnage : %d donjons, %d termin\195\169s, %d donjons diff\195\169rents. Clique sur un donjon pour les d\195\169tails."
 
@@ -2473,7 +2515,7 @@ do
   -- The end-of-duel card and the one chat line only the duellist sees ("tu": it speaks to the player).
   FR["VICTORY"] = Q("GAGN\195\137, CRISSE !", "GAGN\195\137 !")
   FR["DEFEAT"] = Q("PERDU, TABARNAK !", "OUCH, PERDU !")
-  FR["New best streak!"] = Q("Nouveau record de s\195\169rie, tabarnak !", "Nouveau record de s\195\169rie, ben bon !")
+  FR["New best streak!"] = Q("Record, tabarnak !", "Record, ben bon !")
   FR["Rematch? Target %s and choose Duel."] = "Revanche ? Cible %s et choisis Duel."
   FR["the opponent fled"] = Q("l'adversaire a criss\195\169 son camp", "l'adversaire a pris le bord")
   FR["you fled"] = "t'as pris le bord"
@@ -2495,15 +2537,15 @@ FR["Login summary: what changed since your last login. Main names: an alt's main
 -- Guilded Duels (standalone duel addon).
 FR["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded est install\195\169 et enregistre tes duels : utilise /guilded duels. Guilded Duels reste silencieux."
 FR["Saved duels: %d with guildmates, %d with other players."] = "Duels enregistr\195\169s : %d avec des membres de la guilde, %d avec d'autres joueurs."
-FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Ton companion fonctionne sur ce PC : il envoie tes duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
-FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun companion sur ce PC : un duel de guilde compte quand le companion de ton adversaire l'envoie, et tes autres duels passent par le companion d'un joueur proche. /gduels companion explique comment en obtenir un."
-FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un companion : %d (%d remis \195\160 un joueur proche, en attente du bot)."
+FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Ton compagnon fonctionne sur ce PC : il envoie tes duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
+FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun compagnon sur ce PC : un duel de guilde compte quand le compagnon de ton adversaire l'envoie, et tes autres duels passent par le compagnon d'un joueur proche. /gduels companion explique comment en obtenir un."
+FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un compagnon : %d (%d remis \195\160 un joueur proche, en attente du bot)."
 FR["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"
 -- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
 -- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
 FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."
 -- (5 Dec 2026) The companion guide of the standalone addons (GuildedDungeons/Shim.lua): window, first-run line, button.
-FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un companion Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
+FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un compagnon Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
 FR["Microsoft Store (recommended)"] = "Microsoft Store (recommand\195\169)"
 FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le site web"
 FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
@@ -2514,4 +2556,16 @@ FR["How to get the free Guild Sync Companion, which sends your runs to the Guild
 FR["Find the item: type its name, shift-click it, or open a profession on the left."] = "Trouve l'objet : tape son nom, fais Maj-clic dessus, ou ouvre un m\195\169tier \195\160 gauche."
 FR["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "Choisis-le, indique combien, puis appuie sur Demander. Clique sur un artisan pour le lui demander."
 FR["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artisan le prend et le fabrique. Tu re\195\167ois un message Discord quand c'est fait."
+FR["Jan"] = "janv."
+FR["Feb"] = "f\195\169vr."
+FR["Mar"] = "mars"
+FR["Apr"] = "avr."
+FR["May"] = "mai"
+FR["Jun"] = "juin"
+FR["Jul"] = "juil."
+FR["Aug"] = "ao\195\187t"
+FR["Sep"] = "sept."
+FR["Oct"] = "oct."
+FR["Nov"] = "nov."
+FR["Dec"] = "d\195\169c."
 FR["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Sur un royaume Hardcore, les morts de tes personnages et leur temps en vie vont dans le Discord de la guilde : une carte de mort, le cimeti\195\168re et le classement des survivants."

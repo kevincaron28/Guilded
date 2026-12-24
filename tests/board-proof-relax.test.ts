@@ -256,7 +256,7 @@ describe("relaxed: the public level board (race to 60)", () => {
     expect(found).toContain("<b>1</b> characters");
   });
   it("has its own tab on every leaderboard page", () => {
-    expect(hubTabs((en) => en, "en", "levels")).toMatch(/href="[^"]*\/leaderboards\/levels\/[^"]*" class="on" aria-current="page">Race to 60</);
+    expect(hubTabs((en) => en, "en", "levels")).toMatch(/href="[^"]*\/leaderboards\/levels\/[^"]*" class="on" aria-current="page">(?:<img [^>]*>)?Race to 60</);
   });
 });
 

@@ -2,18 +2,19 @@
 
 # WoW Forever raids: Barrow Deeps, Hyjal Summit and Onyxia's Lair
 
-WoW Forever opened on 4 November 2026 with dungeons only. Its first raids open on **9 December 2026**, and they are
+WoW Forever opened on 4 November 2026 with dungeons only. Its first raids opened on **9 December 2026**, and they are
 not the order Classic players remember: two of the three are new, and they come in three different sizes. This
-article sums up what is known before the first kill, what is still uncertain, and how to get a guild ready.
+article sums up what each raid holds, what to know before you go in, and how to get a guild ready.
 
-*Last checked 5 December 2026, before the raids opened. Boss names and order come from Blizzard's raid overview of
-20 October 2026 and from the live game client; Blizzard can still change them in a hotfix.*
+*Last checked 24 December 2026. Boss names and order come from the live game client. What players found inside comes from
+public player guides (Armory WoW Forever, WoW Forever Progress, Foreverchanges); where only players report something, the
+text says so. Blizzard can still change any of it in a hotfix.*
 
 ## The three raids at a glance
 
 | Raid | Players | Bosses | Where | Attunement |
 | --- | --- | --- | --- | --- |
-| Barrow Deeps | 10 | 8 | Under Mount Hyjal; entrances from Mount Hyjal, Winterspring and Blackmaw Hold | None |
+| Barrow Deeps | 10 | 8, and a hidden ninth reported | Under Mount Hyjal; entrances from Mount Hyjal, Winterspring and Blackmaw Hold | None |
 | Hyjal Summit | 20 | 13 | The summit of Mount Hyjal, near Nordrassil | None |
 | Onyxia's Lair | 40 | 1 | Dustwallow Marsh | Drakefire Amulet |
 
@@ -22,37 +23,59 @@ is per character, so an alt can join a second team the same week.
 
 The sizes matter more than they look. A guild of fifteen active level-60 players can field a full Barrow Deeps team
 and still have people left over, while Hyjal Summit asks for a real second group and Onyxia for most of a large
-guild. Many guilds will start with one or two 10-player teams and grow into the 20-player raid.
+guild. Many guilds start with one or two 10-player teams and grow into the 20-player raid.
+
+All three were cleared quickly. Onyxia fell within minutes of opening, and the first full clear of Hyjal Summit came about
+four and a half hours in, by the guild Vexillum. Blizzard then lowered some boss health and damage on 10 December.
 
 ## Barrow Deeps (10 players)
 
-An ancient prison beneath Mount Hyjal. The game's achievement lists eight encounters, in this order:
+An ancient prison beneath Mount Hyjal. The first five bosses are open from the start:
 
-1. Chillhowl (called "Deepscar Matriarch" in earlier test builds)
+1. Chillhowl
 2. Elder Tangleclaw
 3. Khalith the Dreadspinner
 4. Well of Sorrow
 5. Amethrax
+
+The last three wait behind the prison door:
+
 6. Del'lynar Songwood
 7. Ravus and Darlissa, a two-boss encounter
-8. Sonya Darkhallow, most likely the final boss
+8. Sonya Darkhallow
 
-The achievement order is often the intended route, but it is not a confirmed kill order: the raid branches, and
-the first teams in will find out which paths are optional. Five of the bosses drop a **Corrupted Shard**; the
-shards are marked "combine all shards found within the Barrow Deeps", so expect a reward for teams that clear
-everything over several weeks. No boss mechanics are known yet.
+**Opening the prison door** takes the Brooch of the Wardens. Each of the first five bosses drops a **Corrupted Shard**; the
+five shards make the brooch, and players report that it also asks for reputation with the Watchers (Honored). A team that
+is new to the raid should plan on five bosses the first week and check the brooch before promising the rest.
+
+Players also report a hidden ninth boss, **Umbrinoth**, past Sonya Darkhallow. The game's achievement counts eight, so you
+do not need it for the clear.
 
 **What to bring:** a ten-player raid is unforgiving of a missing role. Plan for two tanks and two or three healers,
 and keep one flexible player who can swap to a healing or tanking set.
 
 ## Hyjal Summit (20 players)
 
-Not the old Battle for Mount Hyjal: this raid is set after Archimonde's defeat, on the mountain's summit. Blizzard
-says it "begins with a battle against an ancient guardian". The client lists **thirteen bosses** spread over
-several wings, including the Verdant Labyrinth, the Undergrove, the Southern Peaks and the Rootspire, and ending
-with **the Wild King**, a druid who broke his oath.
+Not the old Battle for Mount Hyjal: this raid is set after Archimonde's defeat, on the mountain's summit. It has
+**thirteen bosses** across several wings, among them the Verdant Labyrinth, the Undergrove, the Southern Peaks and the
+Rootspire:
 
-Some encounters already show hints in the game's spell names, which may change:
+1. Bandalar
+2. Ancient of Decay
+3. Time-Lost Battalion
+4. Sylvestris Dusksong
+5. Old Gloomlurker
+6. Gharalis the Abyssal
+7. Kathris the Haunted
+8. Anara Chillwind
+9. Elder Minderel
+10. Tracker Stillwind
+11. Council of Thorns
+12. Nythus the Dreambound
+13. The Wild King, a druid who broke his oath
+
+A few things the game's own spell descriptions give away. Read the Dungeon Journal before each pull, since these are the
+parts a hotfix changes first:
 
 - **Sylvestris Dusksong** shares one health pool with a second enemy, so damage has to be split.
 - **Gharalis the Abyssal** leaves acid pools; keep the raid moving.
@@ -68,13 +91,24 @@ The Classic encounter returns: one dragon, three phases. She fights on the groun
 whelps pour out of the side caves, then lands again for the last phase, when the floor erupts.
 
 To enter you need the **Drakefire Amulet** in your bags, the reward of an attunement quest chain. In Classic that
-chain sent players across both continents and into Upper Blackrock Spire; expect a similar trip and start it early.
+chain sent players across both continents and into Upper Blackrock Spire, so start it well before your first raid night.
 Guilds usually help their raiders through it together on one or two evenings.
 
 The classic advice still holds: keep the tank facing her away from the raid so her breath and tail hit nobody else,
 stay out of the front and back cones, spread out in the air phase, and be ready to pick up whelps quickly.
 
-## Getting a guild ready for 9 December
+## Who drops the Tier 1 set
+
+Tier 1 comes as tokens spread over the raids. Player guides agree on these four pieces so far:
+
+| Piece | Boss | Raid |
+| --- | --- | --- |
+| Helm | Onyxia | Onyxia's Lair |
+| Shoulders | Kathris the Haunted | Hyjal Summit |
+| Chest | The Wild King | Hyjal Summit |
+| Boots | Tracker Stillwind | Hyjal Summit |
+
+## Getting a guild ready for its first raid
 
 1. **Count your level-60 players by role.** The raid sizes decide which teams you can field. A spreadsheet or a
    raid roster in game is enough.
@@ -88,10 +122,9 @@ stay out of the front and back cones, spread out in the air phase, and be ready 
    repairs.
 6. **Name a raid leader and a backup.** One voice on calls; the backup takes over if the leader disconnects.
 
-## What is still unknown
+## Follow your guild's progress
 
-Before the first kills nobody can confirm boss mechanics, exact loot tables or which bosses are optional. Tier 1
-armor is reported to drop across the three raids, but which boss drops which piece is not known. We will update this
-article after the first week of raids.
+Guilded records boss kills in game and shows each guild's progress on its
+[raid board](/leaderboards/raids/). Signups, reserves and attendance are covered in the [raid night guide](/guide/raid-night/).
 
 *Guilded is a fan project and is not affiliated with Blizzard Entertainment.*

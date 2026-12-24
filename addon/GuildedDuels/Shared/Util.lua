@@ -670,6 +670,21 @@ function util.whenText(stamp)
   return date("%d/%m", seconds) .. " " .. clock
 end
 
+-- A button at least `min` wide, wider when its translated words need it (`pad`: room around them, 24). Returns the width.
+function util.fitButton(button, min, pad)
+  local text = button and button.GetFontString and button:GetFontString()
+  local needed = text and text.GetStringWidth and text:GetStringWidth()
+  local width = type(needed) == "number" and math.max(min, math.ceil(needed + (pad or 24))) or min
+  button:SetWidth(width)
+  return width
+end
+
+-- "Fri 25 Dec 20:00" in the player's language: the game's date() only knows the English names.
+function util.dayText(seconds)
+  local L = ns.L or function(text) return text end
+  return string.format("%s %s %s %s", L(date("%a", seconds)), date("%d", seconds), L(date("%b", seconds)), date("%H:%M", seconds))
+end
+
 -- Opens one of the game's own windows (dungeon finder, calendar, guild) the way the game does, so
 -- Escape and the other windows treat it normally. A plain frame:Show() bypasses the game's window
 -- manager: Escape then opened the Game Menu and left the window open (seen on WoW Forever).

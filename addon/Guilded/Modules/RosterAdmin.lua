@@ -27,7 +27,7 @@ function ns.openRosterAdmin()
   place(f)
 
   local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"))
-  scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -32); scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 50)
+  scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -38); scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 50)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(CONTENT_WIDTH + 20, 900); scroll:SetScrollChild(content)
 
@@ -120,6 +120,12 @@ function ns.openRosterAdmin()
   endRow()
 
   content:SetHeight(-y + 20)
+  -- As tall as its sections: the lower half of the window was empty.
+  f:SetHeight(math.min(580, -y + 20 + 38 + 50))
+  if -y + 20 + 38 + 50 <= 580 then
+    local bar = scroll.ScrollBar
+    if type(bar) == "table" and bar.SetAlpha then bar:SetAlpha(0); if bar.EnableMouse then bar:EnableMouse(false) end end
+  end
 
   local windowScope = tools.context()
   f:SetScript("OnShow", function()

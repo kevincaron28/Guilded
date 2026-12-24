@@ -120,7 +120,7 @@ describe("safe dungeon exit result card", () => {
     expect(s.run("return NS.runResults.breakdown(RUN)")).toBe("Niveaux du groupe manquants");
     expect(s.run("return NS.runResults.syncText(RUN)")).toContain("L'envoi et la publication");
     s.run('RUN.completedBy="manual"');
-    expect(s.run("return NS.runResults.breakdown(RUN)")).toContain("Preuve automatique");
+    expect(s.run("return NS.runResults.breakdown(RUN)")).toContain("La mort du dernier boss");
   });
 });
 

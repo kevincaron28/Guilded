@@ -184,7 +184,7 @@ describe("first-run setup window", () => {
     expect(s.run(`return tostring(NS.firstRunSetup.stepDone("companion"))`)).toBe("false");
     s.run(`GuildedStandings = { updatedAt = "2026-11-19T10:00:00Z" }`);
     expect(s.run(`return tostring(NS.firstRunSetup.stepDone("companion"))`)).toBe("true");
-    expect(s.run(`local _, detail = NS.firstRunSetup.companionStatus(); return detail`)).toContain("2026-11-19");
+    expect(s.run(`local _, detail = NS.firstRunSetup.companionStatus(); return detail`)).toContain("19/11 ");
     s.run(`GuildedStandings = nil; GuildedCompanion = { mode = "device" }`);
     expect(s.run(`return tostring(NS.firstRunSetup.stepDone("companion"))`)).toBe("true");
 

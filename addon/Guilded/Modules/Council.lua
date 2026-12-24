@@ -474,27 +474,27 @@ end
 -- Short description for the window.
 function council.statusText(limit)
   local session = council.current
-  if not session then return "No loot council running." end
+  if not session then return L("No loot council running.") end
   local ranked = rankedResponses(session)
   local left = math.max(0, math.floor(session.endsAt - clock()))
-  local lines = { string.format("%s%s - %s", plainItem(session.item),
-    session.kind == "priority" and string.format(" (%d GP, priority)", session.price or 0) or "",
-    session.open and (left .. "s left") or "closed, waiting for Award") }
+  local lines = { string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
+    session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or "",
+    session.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")) }
   for i = 1, math.min(limit or 10, #ranked) do
     local r = ranked[i]
     local extra = {}
-    if r.reserved then table.insert(extra, "reserved") end
-    if r.belowMin then table.insert(extra, "below min EP") end
-    if r.votes > 0 then table.insert(extra, string.format("%d vote%s", r.votes, r.votes == 1 and "" or "s")) end
-    if r.wish then table.insert(extra, "wishlist") end
-    if r.gear then table.insert(extra, "wears " .. r.gear) end
-    local answer = session.kind == "priority" and (r.tier == "os" and "off-spec" or "wants it") or TIERS[r.tier].label
+    if r.reserved then table.insert(extra, L("reserved")) end
+    if r.belowMin then table.insert(extra, L("below min EP")) end
+    if r.votes > 0 then table.insert(extra, string.format(L(r.votes == 1 and "%d vote" or "%d votes"), r.votes)) end
+    if r.wish then table.insert(extra, L("wishlist")) end
+    if r.gear then table.insert(extra, string.format(L("wears %s"), r.gear)) end
+    local answer = session.kind == "priority" and L(r.tier == "os" and "off-spec" or "wants it") or L(TIERS[r.tier].label)
     table.insert(lines, string.format("%d. %s  %s  (PR %.2f)%s", i, r.name, answer, r.pr,
       #extra > 0 and ("  - " .. table.concat(extra, ", ")) or ""))
   end
-  if #ranked == 0 then table.insert(lines, "No answers yet.") end
+  if #ranked == 0 then table.insert(lines, L("No answers yet.")) end
   local passes = passCount(session)
-  if passes > 0 then table.insert(lines, string.format("%d passed.", passes)) end
+  if passes > 0 then table.insert(lines, string.format(L("%d passed."), passes)) end
   return table.concat(lines, "\n")
 end
 
@@ -526,13 +526,24 @@ end
 
 -- Shows the buttons this kind of session takes, side by side.
 local function layoutButtons(kind)
-  local x = 22
+  -- Each as wide as its translated word needs, the row centred in the popup (three answers sat to the left).
+  local gap, total, shown = 4, 0, 0
+  for _, entry in ipairs(popup.buttons) do
+    if takes(kind, entry.tier) then
+      entry.width = ns.util and ns.util.fitButton and ns.util.fitButton(entry.button, 76) or 76
+      total, shown = total + entry.width, shown + 1
+    end
+  end
+  total = total + math.max(0, shown - 1) * gap
+  local width = math.max(360, total + 44)
+  popup:SetWidth(width)
+  local x = math.floor((width - total) / 2)
   for _, entry in ipairs(popup.buttons) do
     if takes(kind, entry.tier) then
       entry.button:ClearAllPoints()
       entry.button:SetPoint("TOPLEFT", popup, "TOPLEFT", x, -78)
       entry.button:Show()
-      x = x + 80
+      x = x + entry.width + gap
     else
       entry.button:Hide()
     end
@@ -590,6 +601,7 @@ local function buildPopup()
   popup.title:SetText(L("Guilded - loot council"))
   popup.item = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   popup.item:SetPoint("TOP", popup, "TOP", 0, -34)
+  if popup.item.SetTextColor then popup.item:SetTextColor(1, 0.82, 0) end
   popup.info = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   popup.info:SetPoint("TOP", popup, "TOP", 0, -54)
 

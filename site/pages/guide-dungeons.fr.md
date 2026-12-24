@@ -49,7 +49,7 @@ Seul votre meilleur essai sur chaque parcours compte, et votre score de saison a
 dans votre tranche de niveaux (8 au niveau 60) : essayez-les tous. Les règles complètes sont sur la
 [page des scores](/leaderboards/scoring/?lang=fr).
 
-Les saisons suivent le jeu : **la saison 2 commence avec les premiers raids le 9 décembre 2026.** Les saisons
+Les saisons suivent le jeu : **la saison 2 a commencé avec les premiers raids le 9 décembre 2026.** Les saisons
 précédentes restent consultables dans les [archives](/leaderboards/?lang=fr).
 
 ## Notes par rôle

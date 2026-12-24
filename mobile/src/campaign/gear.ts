@@ -10,7 +10,7 @@ export type Stat = "power" | "stamina" | "haste" | "crit" | "armor" | "spirit" |
 export const STATS: Stat[] = ["power", "stamina", "haste", "crit", "armor", "spirit", "swiftness"];
 /** 0 poor (grey), 1 common (white), 2 uncommon (green), 3 rare (blue), 4 epic (purple). */
 export type Quality = 0 | 1 | 2 | 3 | 4;
-export const QUALITY_COLOR = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee"] as const;
+export const QUALITY_COLOR = ["#9d9d9d", "#ffffff", "#1eff00", "#4a9eff", "#a335ee"] as const;
 const QUALITY_BUDGET = [0.55, 0.8, 1, 1.22, 1.45];
 
 export interface Item {

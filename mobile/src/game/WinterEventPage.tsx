@@ -1,6 +1,7 @@
 // Trash Pull 1.3: a limited event's page (Frostfall or the Frost Crypt), from the hub's event tile (game/winterEvent.ts). The
 // campaign hero, the event's twist (Frostfall's frost), one Start; the run is the game screen with the event's fight
 // (game/winterRun.ts) and a small result card.
+import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Lang } from "../i18n";
@@ -102,7 +103,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
       {hero && heroDef && h ? <View style={st.heroRow}>
         <Image source={PORTRAITS[hero]} style={st.portrait} />
         <View style={{ flex: 1 }}>
-          <Text style={[st.heroName, { color: heroDef.color }]}>{heroDef.name[lang]}</Text>
+          <Text style={[st.heroName, { color: readable(heroDef.color) }]}>{heroDef.name[lang]}</Text>
           <Text style={st.muted}>{tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : ew("eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) })}</Text>
         </View>
       </View> : <Text style={st.muted}>{ew("eventNoHero")}</Text>}
@@ -118,7 +119,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
       {run && Game && !done ? <Game.screen key={run.key} lang={lang} init={{ mode: "campaign", seed: run.run.seed, day: null, hero: run.run.hero, run: run.run }} guild={null} submit={null} practiceBest={0}
         onExit={() => setRun(null)} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={finish} heroLevel={h?.level} title={def.name[lang]} /> : null}
       {run && done ? <View style={st.result}>
-        <Text style={[st.title, { color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? ew("eventWon") : ew("eventLost")}</Text>
+        <Text style={[st.title, { textAlign: "center", color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? ew("eventWon") : ew("eventLost")}</Text>
         {done.firstWin ? <Text style={st.firstWin}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text> : null}
         <Text style={st.muted}>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Text>
         {phase === "live" ? <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{sw(lang, "again")}</Text></Pressable> : null}
@@ -132,7 +133,7 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, gap: 10, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, textAlign: "center" },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   phase: { color: "#9fd8ff", fontWeight: "800" },
   muted: { color: colors.muted },
   twist: { padding: 12, borderRadius: 12, borderWidth: 1, backgroundColor: "rgba(10,20,36,0.6)" },

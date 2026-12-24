@@ -18,6 +18,7 @@ import type { Mode } from "./session";
 import { ICONS } from "./art";
 import { clock, w } from "./words";
 import { TITLE_FONT } from "./font";
+import { panel } from "../ui/panel";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
 
@@ -137,7 +138,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
 }
 
 const styles = StyleSheet.create({
-  stripBox: { alignItems: "center", marginTop: 12, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  stripBox: { alignItems: "center", marginTop: 12, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: panel.line, backgroundColor: panel.fill },
   strip: { fontSize: 26, letterSpacing: 2 },
   streak: { color: "#ffcf8a", fontWeight: "800", marginTop: 6 },
   shareBtn: { marginTop: 10, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: "#5a4a28" },
@@ -154,17 +155,17 @@ const styles = StyleSheet.create({
   newBest: { color: colors.ink, backgroundColor: colors.gold, borderRadius: 8, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 3, fontWeight: "900", marginTop: 4 },
   rank: { color: colors.gold, fontWeight: "800", marginTop: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
-  stat: { flexGrow: 1, flexBasis: "45%", backgroundColor: colors.panel, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 12, alignItems: "center" },
+  stat: { flexGrow: 1, flexBasis: "45%", backgroundColor: panel.fill, borderRadius: 14, borderWidth: 1, borderColor: panel.line, paddingVertical: 12, alignItems: "center" },
   statValue: { color: "#fff", fontSize: 24, fontWeight: "800", fontVariant: ["tabular-nums"] },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  best: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  best: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: panel.line, backgroundColor: panel.fill },
   bestName: { color: "#fff6e0", fontSize: 17, fontWeight: "800" },
   owned: { flexDirection: "row", flexWrap: "wrap", gap: 2, width: 84, justifyContent: "flex-end" },
-  panel: { marginTop: 14, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  panel: { marginTop: 14, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: panel.line, backgroundColor: panel.fill },
   panelTitle: { color: colors.gold, fontSize: 12, letterSpacing: 1.5, fontWeight: "800", marginBottom: 6, textTransform: "uppercase" },
   saving: { flexDirection: "row", gap: 10, alignItems: "center" },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  boardRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 6 },
+  boardRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: panel.line, paddingHorizontal: 6 },
   boardMe: { backgroundColor: "#2a2416", borderRadius: 8 },
   boardRank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   boardName: { color: colors.text, flex: 1, fontWeight: "600" },

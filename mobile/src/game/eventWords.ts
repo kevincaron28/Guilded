@@ -53,7 +53,7 @@ export type EventWord = keyof typeof E;
 export function ew(lang: Lang, key: EventWord, vars?: Record<string, string | number>): string {
   let out: string = E[key][lang];
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, String(v));
-  return out;
+  return out.replace(/([^.])\.\.(?!\.)/g, "$1."); // a short month ends on a full stop of its own ("23 févr.")
 }
 
 const GOALS: Record<Metric, { en: [string, string]; fr: [string, string] }> = {

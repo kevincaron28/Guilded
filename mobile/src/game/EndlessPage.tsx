@@ -1,5 +1,6 @@
 // Trash Pull 1.2: the Endless Horde page. The campaign hero, the best time on this phone, one Start; the run is the game
 // screen with the endless run (game/endless.ts) and a small result card of its own.
+import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Lang } from "../i18n";
@@ -82,13 +83,13 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
       {hero && def && h ? <View style={st.heroRow}>
         <Image source={PORTRAITS[hero]} style={st.portrait} />
         <View style={{ flex: 1 }}>
-          <Text style={[st.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+          <Text style={[st.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
           <Text style={st.muted}>{g(lang, "endlessLevel", { n: h.level })}</Text>
         </View>
       </View> : <Text style={st.muted}>{g(lang, "endlessNoHero")}</Text>}
       <View style={st.bestBox}>
         <Text style={st.bestLabel}>{g(lang, "endlessBest").toUpperCase()}</Text>
-        <Text style={st.bestValue}>{best ? `${clock(best.seconds)} · ${g(lang, "endlessKills", { n: best.kills.toLocaleString() })}` : "—"}</Text>
+        <Text style={st.bestValue}>{best ? `${clock(best.seconds)} · ${g(lang, "endlessKills", { n: best.kills.toLocaleString() })}` : g(lang, "endlessNoBest")}</Text>
       </View>
       <Pressable onPress={start} disabled={!hero || !Game} style={[st.cta, (!hero || !Game) && { opacity: 0.45 }]} accessibilityRole="button">
         <Text style={st.ctaText}>{g(lang, "endlessStart")}</Text>

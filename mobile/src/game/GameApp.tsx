@@ -1,3 +1,4 @@
+import { readable } from "../play/readable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -22,8 +23,9 @@ import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { payStreak } from "./streakRewards";
-import { CALENDAR_EMBERS, calendarToday, claimCalendar } from "./returnCalendar";
-import { dayKey as localDay } from "../campaign/bounties";
+import { claimDaily, giftsOpen, type Given } from "./dailyGifts";
+import { DailyRow, DailySheet } from "./DailyGifts";
+import { lockAccount } from "./seasonRun";
 import { Hub } from "./Hub";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
@@ -37,7 +39,7 @@ type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
-import { friendCodeFromUrl, isEventLink } from "../online/friendLink";
+import { friendCodeFromUrl, isEventLink, pageFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
@@ -127,13 +129,22 @@ export function GameApp({ origin }: { origin: string }) {
   const [whatsNew, setWhatsNew] = useState<WhatsNewEntry | null>(null);
   const whatsNewRead = useRef(false);
   const dropWhatsNew = () => { setWhatsNew(null); void seeWhatsNew(); };
-  // 1.1: the 7-day return calendar, claimed on the hub
-  const claimToday = async () => {
-    const { account: a, embers } = claimCalendar(await readAccount(), localDay(gameNow()));
-    if (!embers) return;
+  // the sign-in gifts (dailyGifts.ts): the sheet opens by itself the first time the hub shows on a day with something to claim
+  const [sheet, setSheet] = useState<{ given: Given | null } | null>(null);
+  const sheetDay = useRef("");
+  const hasHero = !!save && Object.keys(save.heroes).length > 0;
+  useEffect(() => {
+    if (page !== "home" || !hasHero || !account || sheetDay.current === gameDay()) return;
+    if (!giftsOpen(account, gameDay())) return;
+    const timer = setTimeout(() => { sheetDay.current = gameDay(); setSheet({ given: null }); }, 700);
+    return () => clearTimeout(timer);
+  }, [page, hasHero, account]);
+  const claimToday = () => void lockAccount(async () => {
+    const { account: a, given } = claimDaily(await readAccount(), gameDay());
+    if (!given) { setSheet(null); return; }
     await writeAccount(a);
-    setAccount(a);
-  };
+    setAccount(a); setSheet({ given });
+  });
   // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
   useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
   // Tapping a crypt reminder opens today's crypt.
@@ -167,7 +178,7 @@ export function GameApp({ origin }: { origin: string }) {
   // a friend link or QR (trashpull://f/CODE) opens Friends with the code filled in
   const [friendCode, setFriendCode] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestivals(gameDay(), null)[0]; const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
+    const open = (url: string | null | undefined) => { const asked = pageFromUrl(url); if (asked && (asked !== "codex" || unlocked("codex"))) setPage(asked); const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestivals(gameDay(), null)[0]; const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
     void Promise.all([Linking.getInitialURL(), loadCalendar()]).then(([url]) => open(url)).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => open(url));
     return () => sub.remove();
@@ -224,7 +235,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onClaim={() => void claimToday()} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "onlineCount", { n: online })}${requests ? ` · ${ow(lang, requests === 1 ? "requestOne" : "requestCount", { n: requests })}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -233,10 +244,14 @@ export function GameApp({ origin }: { origin: string }) {
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
+      {page === "home" && sheet && account ? <DailySheet lang={lang} account={account} portrait={PORTRAITS[save?.hero ?? "warrior"] ?? PORTRAITS["warrior"]!} today={gameDay()} given={sheet.given} onClaim={claimToday} onClose={() => setSheet(null)} /> : null}
       {page !== "daily" && page !== "campaign" ? <InviteBanner lang={lang} onJoin={joinParty} /> : null}
     </ImageBackground>
   );
 }
+
+/** A number in the game's language, whatever the phone's own ("48,210" / "48 210"). */
+const num = (lang: "en" | "fr", n: number): string => n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
 
 function useCountdown(day: string, nextAt: string | null | undefined): string {
   const [now, setNow] = useState(Date.now());
@@ -246,7 +261,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -257,6 +272,9 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
   const leader = world?.rows[0];
   const fresh = !!save && Object.keys(save.heroes).length === 0;
   const banners = hubBanners(lang, account, go, openFestival);
+  // gifts to claim show high on the hub, under Play; once claimed the row moves to the end
+  const waiting = !!account && giftsOpen(account, gameDay());
+  const gifts = <DailyRow lang={lang} account={account} today={gameDay()} onOpen={onGifts} />;
   return <Screen onRefresh={reload}>
     {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
       <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
@@ -270,17 +288,17 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
-      banner={banners.map((b) => <EventBanner key={b.key} view={b} />)}
+      banner={<>{!fresh && waiting ? gifts : null}{banners.map((b) => <EventBanner key={b.key} view={b} />)}</>}
       crypt={{ arena: arena.name[lang], boss: boss.name[lang], omen: omen?.name[lang], portrait: PORTRAITS[boss.id], left, onPress: () => go("daily") }}
       tiles={[
         { key: "campaign", title: g(lang, "campaign"), sub: g(lang, "campaignSub"), art: MENU_ART.campaign, onPress: () => openCampaign(fresh ? "first" : "heroes") },
         { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
         { key: "endless", title: g(lang, "endless"), sub: g(lang, "endlessSub"), art: MENU_ART.settings, onPress: () => (fresh ? openCampaign("first") : go("endless")) },
-        { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
+        { key: "world", title: g(lang, "worldTile"), sub: leader ? `${g(lang, "todayLeader", { name: leader.name })} · ${num(lang, leader.score)}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") },
         ...seasonTiles(lang, account, go)
       ]} />
-    <ReturnCalendar lang={lang} account={account} onClaim={onClaim} />
+    {!fresh && !waiting ? gifts : null}
     <ReminderAsk lang={lang} />
   </Screen>;
 }
@@ -288,15 +306,15 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
 /** One row of a board: rank, class portrait, name (and the guild or where it was found), score; my row lit, with a band on a large board. */
 function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank: number; name: string; sub: string; hero?: string | null; won?: boolean; score: number; me?: boolean; tag?: string | null; lang: "en" | "fr" }) {
   const def = HEROES.find((h) => h.id === hero);
-  return <View style={[styles.row, me && styles.rowMe]}>
+  return <View style={[styles.row, rank === 1 && styles.rowFirst, me && styles.rowMe]}>
     <Text style={[styles.rank, rank <= 3 && { color: colors.gold }]}>{rank}</Text>
     {def ? <Image source={PORTRAITS[def.id]} style={styles.rowHero} /> : null}
     <View style={{ flex: 1 }}>
-      <Text style={[styles.name, def && { color: def.color }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <Text style={{ color: colors.gold }}> ♛</Text> : null}</Text>
+      <Text style={[styles.name, def && { color: readable(def.color) }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <Text style={{ color: colors.gold }}> ♛</Text> : null}</Text>
       <Text style={styles.small} numberOfLines={1}>{sub}</Text>
     </View>
     {tag ? <Text style={styles.band}>{tag}</Text> : null}
-    <Text style={styles.score}>{score.toLocaleString()}</Text>
+    <Text style={styles.score}>{num(lang, score)}</Text>
   </View>;
 }
 
@@ -324,8 +342,9 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
   const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
   const cur = currentSeason(today, preview);
   // a season to come shows on the hub for its last two weeks of waiting, so it never crowds a new player's first days
-  if (cur && !(cur.phase === "soon" && daysBetween(today, cur.def.start) > SEASON_TEASE_DAYS)) {
-    const open = account ? claimable(account, cur.def, today, preview).length : 0;
+  const open = cur && account ? claimable(account, cur.def, today, preview).length : 0;
+  // a season that is over shows only while it still holds something to claim
+  if (cur && !(cur.phase === "soon" && daysBetween(today, cur.def.start) > SEASON_TEASE_DAYS) && !(cur.phase === "grace" && !open)) {
     const tier = account ? tierProgress(seasonState(account, cur.def).points).tier : 0;
     const sub = cur.phase === "soon" ? sw(lang, "seasonTileSoon", { date: shortDate(lang, cur.def.start) })
       : cur.phase === "grace" ? sw(lang, "seasonTileGrace", { date: shortDate(lang, addDays(cur.def.end, GRACE_DAYS)) })
@@ -347,7 +366,10 @@ function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang:
   const meAt = myWorldIndex(worldRows, mine);
   const standing = worldStanding(worldRows, mine);
   return <Screen onRefresh={reload}>
-    <Text style={styles.pageTitle}>{g(lang, "world")}</Text>
+    <PageBanner source={PAGE_BANNER.victory} bleed={24} inset={24}>
+      <View />
+      <Text style={[styles.pageTitle, styles.onBanner]}>{g(lang, "world")}</Text>
+    </PageBanner>
     <Text style={common.muted}>{g(lang, "worldNote")}</Text>
     <PlayGamesBoardsButton lang={lang} />
     <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "friends").toUpperCase()}</Text>
@@ -369,7 +391,10 @@ function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang:
     <Card>
       {standing && "rank" in standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "yourPlace", { n: standing.rank })}{standing.band ? ` · ${bandText(lang, standing.band)}` : ""}</Text>
         : standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "below", { n: worldRows.length })}</Text> : null}
-      {world === undefined ? <ActivityIndicator color={colors.gold} /> : world === null ? <Text style={common.muted}>{g(lang, "worldOff")}</Text>
+      {world === undefined ? <ActivityIndicator color={colors.gold} /> : world === null ? <>
+        <Text style={common.muted}>{g(lang, "worldOff")}</Text>
+        <Pressable onPress={() => void reload()} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "worldRetry")}</Text></Pressable>
+      </>
         : world.rows.length === 0 ? <Text style={common.muted}>{g(lang, "worldEmpty")}</Text>
           : world.rows.map((r, i) => <BoardLine key={`w-${r.name}-${i}`} lang={lang} rank={i + 1} name={r.name} hero={r.hero} won={r.won} score={r.score} me={i === meAt}
             sub={`${r.guild} · ${clock(r.seconds)}`} tag={i === meAt && standing && "band" in standing && standing.band ? bandText(lang, standing.band) : null} />)}
@@ -384,28 +409,6 @@ function WhatsNewCard({ lang, entry, onClose }: { lang: "en" | "fr"; entry: What
     <Text style={styles.askTitle}>✨ {title}</Text>
     {lines.map((line) => <Text key={line} style={styles.whatsNewLine}>• {line}</Text>)}
     <Pressable onPress={onClose} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "whatsNewClose")}</Text></Pressable>
-  </Card>;
-}
-
-/** The 7-day return calendar on the hub: seven gems, today's lit, one tap to claim. */
-function ReturnCalendar({ lang, account, onClaim }: { lang: "en" | "fr"; account: Account | null; onClaim: () => void }) {
-  if (!account) return null;
-  const today = calendarToday(account.calendar, localDay(gameNow()));
-  return <Card style={{ marginTop: 12 }}>
-    <Text style={styles.askTitle}>{g(lang, "calendarTitle", { n: today.day })}</Text>
-    <View style={styles.calRow}>
-      {CALENDAR_EMBERS.map((embers, i) => {
-        const done = i + 1 < today.day || (i + 1 === today.day && !today.open);
-        const now = i + 1 === today.day && today.open;
-        return <View key={i} style={[styles.calDay, done && styles.calDone, now && styles.calNow]}>
-          <Text style={styles.calNum}>{i + 1}</Text>
-          <Text style={styles.calEmbers}>{embers}</Text>
-        </View>;
-      })}
-    </View>
-    {today.open
-      ? <Pressable onPress={onClaim} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "calendarClaim", { embers: today.embers })}</Text></Pressable>
-      : <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "calendarDone")}</Text>}
   </Card>;
 }
 
@@ -476,7 +479,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
   return <Screen>
     <PageBanner source={PAGE_BANNER.settings} bleed={24} inset={24}>
       <View />
-      <Text style={[styles.pageTitle, { marginBottom: 0, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{g(lang, "settings")}</Text>
+      <Text style={[styles.pageTitle, styles.onBanner]}>{g(lang, "settings")}</Text>
     </PageBanner>
     <Text style={common.label}>{g(lang, "language").toUpperCase()}</Text>
     <SegmentedTabs value={lang} onChange={guild.setLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} />
@@ -522,7 +525,9 @@ const styles = StyleSheet.create({
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
   pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line },
+  onBanner: { marginBottom: 0, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: "#2c2140" },
+  rowFirst: { borderTopWidth: 0 },
   rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   rowMe: { backgroundColor: "#2a2416", borderRadius: 8, paddingHorizontal: 4 },
   band: { color: colors.ink, backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, fontWeight: "900", overflow: "hidden" },
@@ -535,12 +540,6 @@ const styles = StyleSheet.create({
   link: { color: colors.gold, fontWeight: "700" },
   gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
   giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
-  calRow: { flexDirection: "row", gap: 6, marginTop: 8 },
-  calDay: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 8, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  calDone: { opacity: 0.45 },
-  calNow: { borderColor: colors.gold, backgroundColor: "rgba(255,207,138,0.15)" },
-  calNum: { color: colors.muted, fontSize: 11, fontWeight: "700" },
-  calEmbers: { color: "#ffcf8a", fontWeight: "800" },
   whatsNew: { marginBottom: 10, borderColor: colors.gold, borderWidth: 1 },
   whatsNewLine: { color: colors.text, fontSize: 13, marginTop: 4, lineHeight: 18 },
   askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }

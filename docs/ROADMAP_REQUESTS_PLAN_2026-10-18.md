@@ -18,8 +18,9 @@ Added on this branch:
   `/setup` size limit is not affected.
 - **Companion app:** "Support Guilded · buy me a coffee" in the app's footer
   (`companion-app/renderer`); the desktop app opens it in the browser.
-- **Addon:** one sentence on the Settings page, with French in `Locale.lua`.
-  WoW can't open links, so it shows the short address `kcaron.top/support`.
+- **Addon:** removed on 24 December 2026. Blizzard's add-on policy allows donation
+  requests on an add-on's web page only, so nothing in the game asks for a tip
+  (`tests/addon-no-tip-request.test.ts`).
 
 Never: features behind payment, popups, or a reminder that repeats.
 

@@ -1,0 +1,156 @@
+// A picture of every Trash Pull screen, in English and French, on a small and a large phone: the game exported for the web
+// (APP_VARIANT=game) and walked by Playwright with prepared saves and a chosen day. Used to look the game over before a release
+// (docs/plans/TRASH_PULL_ROADMAP.md) and run by .github/workflows/trash-pull-screens.yml. Nothing leaves the machine: every
+// request that is not the export itself is answered here (the world board with made-up rows) or refused.
+//
+// Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--log]
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const require = createRequire(join(process.cwd(), "x.js"));
+const { chromium } = require("playwright");
+const here = dirname(fileURLToPath(import.meta.url));
+const [exportDir, outDir, ...rest] = process.argv.slice(2);
+const opt = (name) => { const i = rest.indexOf(`--${name}`); return i < 0 ? null : (rest[i + 1] ?? "").split(",").filter(Boolean); };
+const only = opt("only"), langs = opt("lang") ?? ["en", "fr"], sizes = opt("size") ?? ["small", "large"], toLog = rest.includes("--log");
+const SIZE = { small: { width: 360, height: 640 }, large: { width: 430, height: 932 } };
+const WALK = JSON.parse(readFileSync(resolve(here, "../../scripts/trash-pull-walk-save.json"), "utf8"));
+const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["trashpull.campaign.v1"])), a = clone(parse(WALK[who]["trashpull.account.v1"])); change(c, a); return { "trashpull.campaign.v1": c, "trashpull.account.v1": a }; };
+const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
+
+const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
+const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "Sablewing", "Dorrin", "Pim", "Quillfeather", "Grumbold", "Isolde"];
+const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
+
+/** Each scenario: the save, the day, and the steps to its screens. `s` has tap (by its English and French label), shot and page. */
+const SCENES = {
+  "new-player": { day: "2027-01-07", store: () => ({}), run: async (s) => { await s.shot("hub-new"); await s.tap("Your first fight", "Ton premier combat"); await s.shot("first-briefing", { fold: true }); } },
+  hub: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.shot("hub"); } },
+  "hub-news": { day: "2027-01-03", store: () => ({ ...save("young"), "trashpull.whatsnew.v1": "1.0.0" }), run: async (s) => { await s.shot("hub-news"); } },
+  "hub-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED, "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "keys"] }), run: async (s) => { await s.shot("hub-veteran"); } },
+  crypt: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("TODAY'S CRYPT", "LA CRYPTE DU JOUR"); await s.shot("crypt"); } },
+  world: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement mondial"); await s.shot("world"); } },
+  "world-off": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement mondial"); await s.shot("world-off"); } },
+  friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.shot("friends"); } },
+  settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("⚙", "⚙"); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
+  endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
+  heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Campaign", "Campagne"); await s.shot("heroes"); } },
+  road: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+    await s.tap("Campaign", "Campagne"); await s.tap(/^Mage · /, /^Mage · /); await s.shot("road");
+    await s.tap("Brightvale", "Clairval", { last: true }); await s.shot("zone"); await s.tap(/LV 2$/i, /NIV 2$/i); await s.shot("briefing", { fold: true }); } },
+  "road-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
+    await s.tap("Campaign", "Campagne"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.shot("road-veteran");
+    await s.tap("Heroic", "Héroïque"); await s.shot("road-heroic"); await s.tap(/^Key \+\d+ ›/, /^Clé \+\d+ ›/); await s.shot("key-briefing", { fold: true }); } },
+  character: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
+    await s.tap("Campaign", "Campagne"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.tap("Character", "Personnage"); await s.shot("character-gear");
+    await s.tap(/^Bags|^BAGS/, /^Sacs|^SACS/); await s.shot("character-bags"); await s.tap(/^Talents|^TALENTS/, /^Talents|^TALENTS/); await s.shot("character-talents"); } },
+  hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
+    await s.tap(/^420$/, /^420$/); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
+  coop: { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop"); } },
+  "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
+  season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
+  "season-embers": { day: "2027-04-10", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.shot("hub-embers"); await s.tap("Season of Embers", "Saison des Braises"); await s.shot("season-embers"); } },
+  codex: { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Codex", "Codex"); await s.shot("codex"); } },
+  "event-pull": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-great-pull"); } },
+  "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
+  "event-frost": { day: "2027-02-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Frostfall", "Tombée du givre"); await s.shot("event-frostfall"); } },
+  fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+    await s.tap(/^PLAY$/, /^JOUER$/); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(6000); await s.shot("fight", { fold: true });
+    await s.play(45000); await s.shot("fight-later", { fold: true }); } },
+  "first-fight": { day: "2027-01-07", slow: true, store: () => ({}), run: async (s) => {
+    await s.tap("Your first fight", "Ton premier combat"); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(5000); await s.shot("first-fight", { fold: true });
+    await s.play(110000, /^(VICTORY|Victory|Defeat)$/, /^(Victoire|Défaite)$/); await s.page.waitForTimeout(4000); await s.shot("result"); } }
+};
+
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav" };
+const root = resolve(exportDir);
+const server = createServer((req, res) => {
+  let file = normalize(join(root, decodeURIComponent(new URL(req.url, "http://x").pathname)));
+  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) file = join(root, "index.html");
+  res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+  createReadStream(file).pipe(res);
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const origin = `http://127.0.0.1:${server.address().port}`;
+mkdirSync(outDir, { recursive: true });
+
+const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const problems = [];
+
+async function scene(name, lang, size) {
+  const def = SCENES[name], tag = `${lang}-${size}`;
+  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+  const at = Date.parse(`${def.day}T15:00:00Z`);
+  await ctx.addInitScript(({ at, store, lang }) => {
+    const shift = at - Date.now(), Real = Date;
+    class Moved extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } }
+    globalThis.Date = Moved;
+    if (!localStorage.getItem("seeded")) {
+      localStorage.setItem("seeded", "1"); localStorage.setItem("guilded.mobile.lang", lang); localStorage.setItem("guilded.play.sound", "off");
+      for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+    }
+  }, { at, store: def.store(), lang });
+  const page = await ctx.newPage();
+  await page.route((url) => !url.href.startsWith(origin) && !/^(data|blob):/.test(url.href), (route) => {
+    if (!def.offline && /daily-run\.json/.test(route.request().url())) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(world(def.day)) });
+    return route.abort();
+  });
+  page.on("pageerror", (e) => problems.push(`${name} ${tag}: ${e.message.slice(0, 300)}`));
+  const say = (en, fr) => (lang === "fr" ? fr : en);
+  const s = {
+    page,
+    async tap(en, fr, { last } = {}) {
+      const want = say(en, fr);
+      const all = page.getByText(want, typeof want === "string" ? { exact: true } : {}).filter({ visible: true });
+      const el = last ? all.last() : all.first();
+      await el.scrollIntoViewIfNeeded({ timeout: 8000 }); await el.click({ timeout: 8000 });
+      await page.waitForTimeout(1300);
+    },
+    async shot(label, { fold } = {}) {
+      const file = (part) => join(outDir, `${label}-${tag}${part}.jpg`);
+      const print = (path) => { if (toLog) { const data = readFileSync(path).toString("base64"); const lines = [`THUMB-BEGIN ${path.split("/").pop()}`]; for (let i = 0; i < data.length; i += 4000) lines.push("THUMB " + data.slice(i, i + 4000)); console.log([...lines, "THUMB-END"].join("\n")); } };
+      await page.screenshot({ path: file(""), type: "jpeg", quality: 72 }); print(file(""));
+      if (fold) return;
+      // the whole page: a screen tall enough for the longest scrolling list
+      const tall = await page.evaluate(() => { let extra = 0; for (const el of document.querySelectorAll("div")) { const o = getComputedStyle(el).overflowY; if (o === "auto" || o === "scroll") extra = Math.max(extra, el.scrollHeight - el.clientHeight); } return extra; });
+      if (tall < 8) return;
+      await page.setViewportSize({ width: SIZE[size].width, height: Math.min(6000, SIZE[size].height + tall) });
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: file("-full"), type: "jpeg", quality: 72 }); print(file("-full"));
+      await page.setViewportSize(SIZE[size]); await page.waitForTimeout(300);
+    },
+    /** Plays the fight for a while: slow circles with one thumb, and a tap where the middle card of a level-up is. */
+    async play(ms, en, fr) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + ms, done = en ? say(en, fr) : null;
+      for (let turn = 0; Date.now() < end; turn++) {
+        if (done && await page.getByText(done).filter({ visible: true }).count()) return;
+        const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
+        await page.mouse.move(w / 2, h * 0.7); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.7 + dy, { steps: 4 });
+        await page.waitForTimeout(1500); await page.mouse.up();
+        await page.mouse.click(w / 2, h * 0.5);
+      }
+    }
+  };
+  try {
+    await page.goto(origin, { waitUntil: "load" });
+    await page.getByText(/^(PLAY|JOUER)$/).first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1800);
+    await def.run(s);
+  } catch (e) {
+    problems.push(`${name} ${tag}: ${String(e.message ?? e).split("\n").slice(0, 3).join(" ")}`);
+    await s.shot(`STUCK-${name}`, { fold: true }).catch(() => {});
+  }
+  await ctx.close();
+}
+
+const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
+  .flatMap((n) => langs.flatMap((l) => sizes.map((z) => [n, l, z]))).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };
+await Promise.all(Array.from({ length: 4 }, next));
+await browser.close(); server.close();
+if (problems.length) { console.log("SCREENS PROBLEMS:\n" + problems.join("\n")); process.exitCode = 1; } else console.log("SCREENS OK");

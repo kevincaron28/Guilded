@@ -34,7 +34,7 @@ export function FightsPage({ lang, banner, crypt, tiles }: { lang: Lang; /** The
           <ImageBackground source={t.art} resizeMode="cover" style={st.tile} imageStyle={st.tileImg}>
             <View style={st.tileShade} />
             {t.badge ? <View style={st.badge}><Text style={st.badgeText}>{t.badge}</Text></View> : null}
-            <Text style={st.tileTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t.title}</Text>
+            <Text style={st.tileTitle} numberOfLines={2}>{t.title}</Text>
             <Text style={st.tileSub} numberOfLines={2}>{t.sub}</Text>
           </ImageBackground>
         </Pressable>
@@ -59,7 +59,7 @@ const st = StyleSheet.create({
   tile: { height: 122, borderRadius: 18, overflow: "hidden", padding: 10, justifyContent: "flex-end", borderWidth: 3, borderColor: "#ffb52e" },
   tileImg: { borderRadius: 15 },
   tileShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,4,14,0.4)" },
-  tileTitle: { color: "#fff", fontSize: 20, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
+  tileTitle: { color: "#fff", fontSize: 19, lineHeight: 21, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
   tileSub: { color: "#f3e6c4", fontSize: 12, fontWeight: "600", textShadowColor: "#000", textShadowRadius: 4 },
   badge: { position: "absolute", top: 8, right: 8, backgroundColor: "#3fbf5f", borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText: { color: "#fff", fontWeight: "900", fontSize: 11 },

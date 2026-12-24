@@ -117,6 +117,12 @@ export function GameApp({ origin }: { origin: string }) {
   const [homeHero, setHomeHero] = useState<HeroId | null>(null);
   const [fontIn, fontError] = useFonts(HAS_GAME_FONT ? { [GAME_FONT]: TITLE_FACE } : {});
   useEffect(() => { void loadPrefs(); }, []);
+  // in a browser a drag must move the hero, never mark the words on the screen
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const page = (globalThis as { document?: { body?: { style: Record<string, string> } } }).document?.body?.style;
+    if (page) { page.userSelect = "none"; page.webkitUserSelect = "none"; page.overscrollBehavior = "none"; }
+  }, []);
   useEffect(() => {
     if (page !== "home") return;
     let live = true;

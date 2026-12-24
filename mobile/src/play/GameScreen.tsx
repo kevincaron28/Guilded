@@ -14,7 +14,7 @@ import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
-import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
+import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
 import { Sound } from "./sound";
@@ -167,6 +167,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [shout, setShout] = useState<{ text: string; small?: string } | null>(null);
   const [pulled, setPulled] = useState<{ n: number; key: number } | null>(null);
   // the cards that came up while the fight goes on: `ms` until the middle one is taken (0: they wait)
+  const [left, setLeft] = useState(false); // left from the pause menu: the menu goes before the result comes
   const [live, setLive] = useState<{ key: number; offers: Offer[]; ms: number; hint: string | null } | null>(null);
   const liveRef = useRef(false), cardsLeft = useRef(0), cardPace = useRef(1), begun = useRef(false);
   const dealLive = useRef<() => void>(() => {}), takeCard = useRef<(index: number, late: boolean) => void>(() => {});
@@ -442,7 +443,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }, LEVEL_BEAT_MS);
         } else if (phase === "done") finish(false);
       }
-      const zoom = size.width / VIEW_UNITS;
+      const zoom = size.width / viewUnits(size, !!run.blitz);
       if (uiRef.current !== "result") fx.ambient(dt, run, size.width / 2 / zoom, size.height / 2 / zoom);
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");
       if (now - lastHud.current > 100) {
@@ -577,7 +578,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); dealSounds(session.run.offers.length); };
   const toggleMeter = () => { const next = !meterOn; meterOnRef.current = next; setMeterOn(next); if (!next) setMeterText(""); void writeMeterOn(next); };
   const toggleSound = () => { const next = !soundOn; setSoundOn(next); sound.setOn(next); if (!next) sound.music(false); void writeSoundOn(next); };
-  const giveUp = () => { sound.play("tap"); finish(true); };
+  const giveUp = () => { sound.play("tap"); setLeft(true); finish(true); };
 
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const run = session.run;
@@ -593,7 +594,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
     {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
 
-    {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
+    {showHint && ui === "play" && !live ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
@@ -675,7 +676,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       </Pressable>
     </Animated.View> : null}
 
-    {ui === "paused" || ui === "confirm" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, styles.center]}>
+    {(ui === "paused" || ui === "confirm") && !left ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, styles.center]}>
       <Text style={styles.pausedTitle}>{session.mode === "coop" ? w(lang, "coopMenu") : w(lang, "paused")}</Text>
       {ui === "paused" ? <View style={styles.menu}>
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />

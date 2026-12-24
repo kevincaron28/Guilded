@@ -125,8 +125,9 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
           <View style={[st.face, { borderColor: pick.heroic ? "#b77bff" : "#ff6a3a" }]}><Image source={face ?? KIND_ICON.hold!} style={face ? st.faceImg : st.faceIcon} /></View>
           <View style={st.plateText}>
             <Outlined size={small ? 44 : 54} edge="#7a2c04" width={4}>{g(lang, "pull")}</Outlined>
-            <Text style={st.plateSub} numberOfLines={1} adjustsFontSizeToFit>{boss?.name[lang] ?? stage.name[lang]} · {pick.heroic ? `${g(lang, "heroicTag")} · ` : ""}{stage.length <= 75 ? g(lang, "oneMinute") : g(lang, "minutes", { n: Math.max(2, Math.round(stage.length / 60)) })}</Text>
+            <Text style={st.plateSub} numberOfLines={1} adjustsFontSizeToFit>{boss?.name[lang] ?? stage.name[lang]}</Text>
           </View>
+          <Text style={st.time}>{pick.heroic ? `${g(lang, "heroicTag")} · ` : ""}{stage.length <= 75 ? g(lang, "oneMinute") : g(lang, "minutes", { n: Math.max(2, Math.round(stage.length / 60)) })}</Text>
         </ImageBackground>
       </Pressable>
     </Animated.View>
@@ -192,6 +193,7 @@ const st = StyleSheet.create({
   faceIcon: { width: 62, height: 62 },
   plateText: { flex: 1, alignItems: "center", paddingLeft: 4 },
   plateSub: { color: "#5a1f02", fontSize: 15, fontWeight: "900", marginTop: -8, ...TITLE },
+  time: { position: "absolute", top: -9, right: 22, backgroundColor: "#2a1030", color: "#ffd23c", borderColor: "#ffc94a", borderWidth: 2, borderRadius: 12, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 1, fontSize: 13, fontWeight: "900", ...TITLE },
   nav: { flexDirection: "row", backgroundColor: "rgba(14,6,22,0.92)", borderTopWidth: 2, borderTopColor: "#ffb52e", paddingTop: 4, paddingHorizontal: 4 },
   navItem: { flex: 1, alignItems: "center", marginTop: -14 },
   navIcon: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: "#ffc94a", backgroundColor: "#1c0f18" },
@@ -201,7 +203,7 @@ const st = StyleSheet.create({
   medal: { width: 84, alignItems: "center" },
   medalRing: { borderWidth: 3, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#160c1e", shadowOpacity: 0.7, shadowRadius: 8, elevation: 5 },
   medalText: { color: "#fff", fontSize: 13, lineHeight: 15, textAlign: "center", marginTop: 3, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
-  medalSub: { color: "#ffd98a", fontSize: 12, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
+  medalSub: { color: "#ffd98a", fontSize: 12, width: 108, textAlign: "center", fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
   hot: { position: "absolute", top: -4, right: 8, width: 22, height: 22, borderRadius: 11, backgroundColor: "#e8341c", borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   hotText: { color: "#fff", fontSize: 13, fontWeight: "900" },
   notice: { position: "absolute", left: 16, right: 16, zIndex: 5 }

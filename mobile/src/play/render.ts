@@ -40,6 +40,9 @@ export interface View { width: number; height: number; top: number; bottom: numb
 
 /** World units visible across the screen's width. */
 export const VIEW_UNITS = 400;
+/** A one-minute fight stands closer on a tall phone, so the crowd fills the screen: about the same field on every phone. */
+export const viewUnits = (view: { width: number; height: number }, blitz: boolean): number =>
+  blitz && view.height > 0 ? Math.min(385, Math.max(340, (view.width / view.height) * 760)) : VIEW_UNITS;
 const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0) + (run.blitz ? BLITZ_HERO[run.hero].area : 0);
 
 // ---- lazily made Skia objects (Skia is ready only once the module loaded, on the web after LoadSkiaWeb) ----
@@ -284,7 +287,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   batchAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
-  const zoom = view.width / VIEW_UNITS;
+  const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
   const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);

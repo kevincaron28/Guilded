@@ -120,7 +120,7 @@ const problems = [];
 
 async function scene(name, lang, size) {
   const def = SCENES[name], tag = `${lang}-${size}`;
-  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: def.slow && size === "large" ? 1 : 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
   const at = Date.parse(`${def.day}T15:00:00Z`);
   await ctx.addInitScript(({ at, store, lang }) => {
     const shift = at - Date.now(), Real = Date;

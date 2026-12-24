@@ -51,6 +51,7 @@ const W = {
   meterOff: { en: "Frame meter: off", fr: "Compteur d'images : coupé" },
   giveUp: { en: "Give up", fr: "Abandonner" },
   giveUpDaily: { en: "Give up today's run? It ends here and counts as today's score.", fr: "Abandonner la partie du jour ? Elle s'arrête ici et compte comme ton score du jour." },
+  leaveFight: { en: "Leave the fight", fr: "Quitter le combat" },
   quitPractice: { en: "Leave practice", fr: "Quitter l'entraînement" },
   keepPlaying: { en: "Keep playing", fr: "Continuer" },
   levelUp: { en: "Level {n}", fr: "Niveau {n}" },

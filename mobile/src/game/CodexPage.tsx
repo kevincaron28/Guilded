@@ -84,7 +84,7 @@ export function CodexPage({ lang, onExit }: { lang: Lang; onExit: () => void }) 
           <Text style={st.unknown}>?</Text>
         </View>)}
       </View>
-    </View> : null} />;
+    </View> : undefined} />;
 }
 
 const st = StyleSheet.create({

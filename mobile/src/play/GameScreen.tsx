@@ -573,7 +573,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />
         <MenuButton label={soundOn ? w(lang, "soundOn") : w(lang, "soundOff")} onPress={toggleSound} />
         <MenuButton label={meterOn ? w(lang, "meterOn") : w(lang, "meterOff")} onPress={toggleMeter} />
-        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : w(lang, "quitPractice")}
+        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : session.mode === "campaign" ? w(lang, "leaveFight") : w(lang, "quitPractice")}
           onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
       </View> : <View style={styles.menu}>
         <Text style={styles.confirm}>{session.mode === "coop" ? w(lang, "coopLeaveSure") : w(lang, "giveUpDaily")}</Text>

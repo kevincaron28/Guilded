@@ -87,6 +87,10 @@ const SCENES = {
   fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap(/^PLAY$/, /^JOUER$/); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(6000); await s.shot("fight", { fold: true });
     await s.play(45000); await s.shot("fight-later", { fold: true }); } },
+  "fight-left": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+    await s.tap(/^PLAY$/, /^JOUER$/); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(6000);
+    await s.page.getByRole("button", { name: "Pause" }).click({ timeout: 20000 }); await s.page.waitForTimeout(1500); await s.shot("paused", { fold: true });
+    await s.tap("Leave the fight", "Quitter le combat"); await s.page.waitForTimeout(5000); await s.shot("result-left"); } },
   "first-fight": { day: "2027-01-07", slow: true, store: () => ({}), run: async (s) => {
     await s.tap("Your first fight", "Ton premier combat"); await s.tap(/^Start$/, /^Commencer$/); await s.page.waitForTimeout(5000); await s.shot("first-fight", { fold: true });
     await s.play(110000, /^(VICTORY|Victory|Defeat)$/, /^(Victoire|Défaite)$/); await s.page.waitForTimeout(4000); await s.shot("result"); } }

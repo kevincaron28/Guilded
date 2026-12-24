@@ -11,8 +11,7 @@ import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { loadArmoryRosterView, type ArmoryRosterView } from "./armory-sync.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
-import { canonicalClass } from "./character-display.js";
-import { CLASS_NAMES_FR } from "../permissions.js";
+import { localClassName } from "./character-display.js";
 import { RECAP_STYLE, recapSection, type GuildPageRecap } from "./guild-page-recap.js";
 
 // A guild's public page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Read-only, no scripts, and
@@ -167,12 +166,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.table-wrap{ove
 .button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}.actions{display:flex;flex-wrap:wrap;gap:12px}.roster-rest{margin-top:12px}.roster-rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:64px;padding-top:20px;font-size:13px;color:var(--muted)}`;
 
-/** A class name in the page language ("Druid" is "Druide" on a French guild page). */
-function classIn(name: string, language: "en" | "fr"): string {
-  const known = canonicalClass(name);
-  return known ? (language === "fr" ? CLASS_NAMES_FR[known] ?? known : known) : name;
-}
-
 export function renderGuildPage(view: GuildPageView): string {
   const fr = view.language === "fr";
   const t = (en: string, frText: string) => (fr ? frText : en);
@@ -228,7 +221,7 @@ export function renderGuildPage(view: GuildPageView): string {
   if (on("rosters")) {
     for (const core of view.cores.filter((c) => c.roster?.length)) {
       parts.push(`<h2>${t("Roster", "Roster")} · ${escapeHtml(core.name)}</h2><div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th>${t("Class", "Classe")}</th><th>${t("Role", "Rôle")}</th></tr></thead><tbody>`
-        + core.roster!.map((row) => `<tr><td>${escapeHtml(row.name)}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(classIn(row.className, view.language))}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
+        + core.roster!.map((row) => `<tr><td>${escapeHtml(row.name)}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(localClassName(row.className, view.language))}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
         + "</tbody></table></div>");
     }
   }
@@ -264,7 +257,7 @@ function armorySection(view: GuildPageView, armory: ArmoryRosterView): string {
   const rank = (label: string) => label ? escapeHtml(fr ? label.replace(/^Rank (\d+)$/, "Rang $1") : label) : "–";
   const rest = armory.rows.slice(ARMORY_SHOWN);
   const table = (rows: ArmoryRosterView["rows"]) => `<div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th class="num">${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Rank", "Rang")}</th></tr></thead><tbody>`
-    + rows.map((row) => `<tr><td>${escapeHtml(row.name)}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${row.className ? escapeHtml(classIn(row.className, view.language)) : "–"}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
+    + rows.map((row) => `<tr><td>${escapeHtml(row.name)}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${row.className ? escapeHtml(localClassName(row.className, view.language)) : "–"}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
     + "</tbody></table></div>";
   return `<h2>${t("Guild roster", "Roster de la guilde")}</h2><p class="muted">${t(`${count} members. Updated ${when} from the Blizzard Armory.`, `${count} membres. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
     + table(armory.rows.slice(0, ARMORY_SHOWN))

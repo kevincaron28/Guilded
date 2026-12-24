@@ -231,6 +231,40 @@ def pull_fight(pkg, out, problems, w, h, width):
         problems.append("the result's big button did not start the next fight")
 
 
+def cards_dealt():
+    """Whether the three level-up cards lie on the screen: each third of it is mostly the cards' own dark colours (on grass)."""
+    try:
+        from PIL import Image
+        raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+        img = Image.open(io.BytesIO(raw)).convert("RGB").resize((270, 480))
+    except Exception:  # no Pillow, or a broken frame
+        return False
+    for left in (12, 100, 188):
+        box = img.crop((left, 262, left + 70, 372))
+        own = [n for n, c in box.getcolors(70 * 110) if any(all(abs(c[i] - k[i]) <= 12 for i in range(3)) for k in ((26, 18, 30), (44, 28, 36), (66, 34, 6)))]
+        if sum(own) < 0.4 * 70 * 110:
+            return False
+    return True
+
+
+def cards_picture(pkg, out, day, w, h, width):
+    """The level-up cards for a picture: a fight with "more card time" on (it stops until a card is tapped) and the whole crowd."""
+    button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (w // 2, int(h * 0.8)))
+    shell(f"input tap {button[0]} {button[1]}")
+    time.sleep(5)
+    for turn in range(16):
+        dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
+        shell(f"input swipe {w // 2} {int(h * 0.55)} {w // 2 + dx} {int(h * 0.55) + dy} 1200")
+        if turn in (1, 3):
+            shot(out, f"crowd-{turn}", width=width)
+        if cards_dealt():
+            time.sleep(2)
+            shot(out, f"levelup-{day}", width=width)
+            print(f"  level-up cards: on the screen after {turn + 1} moves")
+            return
+    print("  level-up cards: not caught this time")
+
+
 def main():
     pkg, out, saves_path = sys.argv[1:4]
     with open(saves_path) as f:
@@ -283,6 +317,13 @@ def main():
             time.sleep(3)
             pull_fight(pkg, out, problems, w, h, full)
             shell(f"am force-stop {pkg}")
+            put_save(pkg, {**saves[who], "trashpull.whatsnew.v1": "99.0.0", "guilded.play.prefs": {"crowd": "full", "calm": False, "cardTime": True, "slow": False}})
+            shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
+            time.sleep(12)
+            claim_gifts(f"{day}-again", out, problems, 0)
+            cards_picture(pkg, out, day, w, h, full)
+            shell(f"am force-stop {pkg}")
+            put_save(pkg, {**saves[who], "trashpull.whatsnew.v1": "99.0.0", "guilded.play.prefs": {"crowd": "auto", "calm": False, "cardTime": False, "slow": False}})
             shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
             time.sleep(10)
         if day == "2027-02-26":

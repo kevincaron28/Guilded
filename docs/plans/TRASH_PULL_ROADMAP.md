@@ -37,7 +37,6 @@ After playing it, "Build all six" (24 December 2026): twice the horde, a PULL fr
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
 - **The Road** as a painted path to scroll instead of a list of zone cards; **Heroes**, **Hall** and **Friends** pages in the home's style (outlined letters, big pictures, fewer boxes).
-- The home's small "RAID TIME KILLER" line sits behind the hero's hat and helmet: move it up under the logo, or drop it there (seen on the store pictures, 24 December 2026).
 - **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
 - **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
 - **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.

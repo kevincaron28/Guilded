@@ -1188,9 +1188,9 @@ local function buildGeneralSettings(page)
 
   -- (9.5.4) The companion download links are on Home until the character is linked; they are not repeated here.
 
+  -- No tip line here: Blizzard's add-on policy keeps those off the game (tests/addon-no-tip-request.test.ts).
   local help = at(newLabel(page,
-    L("Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer. A key can open this window: Options > Keybindings > Guilded.")
-      .. " " .. L("Guilded is free. A coffee helps pay for hosting: kcaron.top/support"),
+    L("Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer. A key can open this window: Options > Keybindings > Guilded."),
     "GameFontHighlightSmall"), page, 0, quickBottom - 44)
   help:SetWidth(PAGE_WIDTH - 40)
 

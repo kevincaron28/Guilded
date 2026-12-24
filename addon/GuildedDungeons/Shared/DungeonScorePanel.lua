@@ -127,6 +127,7 @@ local function label(parent, x, y, width, font)
   local text = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
   text:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   text:SetWidth(width); text:SetJustifyH("LEFT"); text:SetJustifyV("TOP")
+  if text.SetSpacing then text:SetSpacing(2) end
   return text
 end
 local function button(parent, text, x, y, width, action)
@@ -174,7 +175,9 @@ end
 -- the More menu (pane.more). Tab row y, and where each page's content starts.
 local TAB_Y, PAGE_Y = -38, -66
 -- Guild board rows (9.1): 12 per page under the comparison line, each with a points bar.
-local BOARD_ROWS, BOARD_ROW, BOARD_Y = 12, 18, PAGE_Y - 62
+local BOARD_ROWS, BOARD_ROW, BOARD_FROM_PAGE = 12, 17, -62
+-- Inside the Guilded window the section row replaces the title and the tabs, so the content starts where they were.
+local EMBEDDED_PAGE_Y = -36
 local RUN_HINT = "Recording starts and ends by itself in a dungeon. Use these only to fix a run."
 
 local function tip(widget, text, anchor)
@@ -242,13 +245,18 @@ local function buildMenu(pane, anchor)
 end
 
 local function buildRun(pane, width)
+  local PAGE_Y = pane.pageY or PAGE_Y
   local run = CreateFrame("Frame", nil, pane)
   run:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, PAGE_Y)
   run:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT")
   run:SetFrameLevel(pane:GetFrameLevel() + 40)
   run:EnableMouse(true)
-  local bg = run:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints()
-  bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble", "REPEAT", "REPEAT"); bg:SetHorizTile(true); bg:SetVertTile(true)
+  -- In the game's finder this page covers the cards, on the finder's marble. In the Guilded window nothing shows through, so
+  -- the window's own background stays (the marble was a grey block in the middle of it).
+  if not pane.embedded then
+    local bg = run:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints()
+    bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble", "REPEAT", "REPEAT"); bg:SetHorizTile(true); bg:SetVertTile(true)
+  end
   -- The painting of the dungeon being recorded, as a dark band behind the "Current run" text (same textures as the result
   -- card; the upper part of the picture, before it fades). Hidden without a run, a painting, or with Card art off.
   run.banner = run:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -263,13 +271,14 @@ local function buildRun(pane, width)
   run.action = action
   -- (5 Dec 2026) The three buttons in one tidy row at the top of the tab, not floating mid-panel below an empty area.
   local narrow = width < 500
-  run.last = tip(button(run, "Last result", 16, -6, narrow and 108 or 136, function() action("results") end), "Shows the result card of your last run.")
-  run.timer = tip(button(run, "Live timer", narrow and 130 or 158, -6, narrow and 150 or 170, function()
+  local rowY = pane.embedded and -1 or -6 -- level with the More button
+  run.last = tip(button(run, "Last result", 16, rowY, narrow and 108 or 136, function() action("results") end), "Shows the result card of your last run.")
+  run.timer = tip(button(run, "Live timer", narrow and 130 or 158, rowY, narrow and 150 or 170, function()
     if not active("dungeon") then return end
     if ns.runResults then ns.runResults.setTimerEnabled(not ns.runResults.timerEnabled()) end
     pane:Refresh()
   end), "Shows the run clock and boss splits on screen while you are in a dungeon.")
-  run.cardArt = tip(button(run, "Card art", narrow and 286 or 334, -6, narrow and 138 or 150, function()
+  run.cardArt = tip(button(run, "Card art", narrow and 286 or 334, rowY, narrow and 138 or 150, function()
     if not active("dungeon") then return end
     if ns.dungeonArt then ns.dungeonArt.setEnabled(not ns.dungeonArt.enabled()) end
     pane:Refresh()
@@ -322,7 +331,8 @@ local function buildRun(pane, width)
       local mine
       for n, player in pairs(saved.players or {}) do if ns.normalizeName(n) == ns.normalizeName(ns.playerName()) then mine = player end end
       local deaths = mine and mine.deaths ~= nil and (" - " .. string.format(L("%d deaths"), tonumber(mine.deaths) or 0)) or ""
-      lines[#lines + 1] = (saved.name or "?") .. " - " .. duration(saved.durationSec or 0) .. " - " .. L(saved.state or "") .. deaths .. (when and (" - " .. when) or "")
+      local state = saved.state == "COMPLETED" and L("Completed") or saved.state == "ABANDONED" and L("Abandoned") or L(saved.state or "")
+      lines[#lines + 1] = "|cffffd100" .. (saved.name or "?") .. "|r  " .. duration(saved.durationSec or 0) .. " - " .. state .. deaths .. (when and (" - " .. when) or "")
         .. (season and (" - " .. season) or "")
     end
     self.recent:SetText(#lines > 0 and table.concat(lines, "\n\n") or L("No saved dungeon result yet."))
@@ -401,6 +411,9 @@ function view.build(parent, compact, opts)
   pane:SetSize(width, opts.height or 492); pane:EnableMouse(true)
   pane.width = width
   pane.embedded = embedded
+  local PAGE_Y = embedded and EMBEDDED_PAGE_Y or PAGE_Y
+  local BOARD_Y = PAGE_Y + BOARD_FROM_PAGE
+  pane.pageY = PAGE_Y
   if not compact and not embedded then pane:SetFrameStrata("DIALOG") end
   pane:SetClampedToScreen(true)
   -- Inside the Guilded window the window's own backdrop shows through, like its other pages.
@@ -414,7 +427,7 @@ function view.build(parent, compact, opts)
   pane.title = label(pane, compact and 64 or 16, -12, 200, "GameFontNormalLarge")
   pane.title:SetText(L("Dungeons"))
   -- My season: your score, then the one thing worth doing next, then the rules line.
-  pane.summary = label(pane, 16, PAGE_Y - 6, width - 32, "GameFontNormal")
+  pane.summary = label(pane, 16, PAGE_Y - 6, width - (embedded and 112 or 32), "GameFontNormal") -- clear of the More button beside it
   if pane.summary.SetWordWrap then pane.summary:SetWordWrap(false) end
   pane.nextLine = label(pane, 16, PAGE_Y - 26, width - 32)
   if pane.nextLine.SetWordWrap then pane.nextLine:SetWordWrap(false) end
@@ -516,7 +529,7 @@ function view.build(parent, compact, opts)
   -- Season footer: which season, how fresh, whose copy.
   pane.seasonTitle = label(pane, 16, pagerY - 38, width - 32, "GameFontNormal")
   pane.seasonRows = label(pane, 16, pagerY - 58, width - 32)
-  pane.footer = label(pane, 16, -458, width - 32, "GameFontDisableSmall")
+  pane.footer = label(pane, 16, embedded and pagerY - 96 or -458, width - 32, "GameFontDisableSmall")
   pane.footer:SetText(L(ns.standalone and "Public personal scores. Sync the companion, then reload. Guild scores may differ."
     or "Guild members only. Best time / fixed target. Past seasons keep their original rules."))
 
@@ -563,6 +576,8 @@ function view.build(parent, compact, opts)
       for _, part in ipairs(self.seasonParts) do part:Hide() end
       for _, card in ipairs(self.cards) do card:Hide() end
       self.rankings:Hide()
+      -- Without the marble the season page's own lines would show through.
+      if self.embedded then for _, part in ipairs({ self.note, self.footer, self.pageLabel, self.prevButton, self.nextButton, self.rankings.header }) do part:Hide() end end
       local on = active("dungeon")
       self.startButton.wanted, self.completeButton.wanted, self.abandonButton.wanted = on, on, on
       if self.more:Layout() > 0 then self.moreButton:Show() else self.moreButton:Hide(); self.more:Hide() end
@@ -570,6 +585,7 @@ function view.build(parent, compact, opts)
     end
     self.runView:Hide()
     for _, part in ipairs(self.seasonParts) do part:Show() end
+    if self.embedded then self.note:Show(); self.footer:Show() end
     local name = ns.playerName()
     local chosenRole = self.role
     if self.guildRanking or self.period == "week" then chosenRole = nil end
@@ -605,7 +621,7 @@ function view.build(parent, compact, opts)
     self.summary:SetText(summaryText)
     -- (9.3.4) One line: when name, score and standing do not fit the pane, the words "Your season score" shrink to "Score".
     local summaryWidth = textWidth(self.summary)
-    if summaryWidth and summaryWidth > (self.width or 440) - 32 and model.period ~= "week" then
+    if summaryWidth and summaryWidth > (self.width or 440) - (self.embedded and 112 or 32) and model.period ~= "week" then
       -- A plain find: the translated words may hold pattern characters.
       local from, to = string.find(summaryText, L("Your season score") .. ":", 1, true)
       if from then self.summary:SetText(string.sub(summaryText, 1, from - 1) .. L("Score") .. ":" .. string.sub(summaryText, to + 1)) end
@@ -630,7 +646,8 @@ function view.build(parent, compact, opts)
         if card.art:SetTexture(artwork(row)) then card.art:Show() end
         -- One level shows as "(30)", not "(30-30)".
         local levels = row.minLevel and ((row.maxLevel and row.maxLevel ~= row.minLevel) and (row.minLevel .. "-" .. row.maxLevel) or tostring(row.minLevel))
-        card:Show(); card.name:SetText(row.name .. (levels and (" (" .. levels .. ")") or ""))
+        -- "Temple of Atal'Hakkar (Sunken Temple)" is too long for a card: the second name is in the tooltip.
+        card:Show(); card.name:SetText((#row.name > 30 and row.name:gsub("%s*%b()$", "") or row.name) .. (levels and (" (" .. levels .. ")") or ""))
         local tierColor = ns.dungeonStats and ("|cff" .. ns.dungeonStats.tier(math.min(1, (row.points or 0) / ((model.version or 0) >= 3 and 400 or 120))).hex) or "|cffefca68"
         card.value:SetText(row.sec and (tierColor .. (row.reason and ("|cff8993a4" .. L("Unranked - no points")) or tostring(row.points)) .. (row.penalty and (" (-" .. row.penalty .. "%)") or "") .. (model.version == 2 and " (+" .. row.speedBonus .. ")" or "") .. ((model.version == 4 or model.version == 5) and row.counted == false and not row.reason and (" - " .. L("Not counted in best 8")) or "")
           .. (model.version == 6 and model.bracket and row.counted == false and not row.reason and (" - " .. string.format(L("Not counted in best %d"), model.bracket.bestCount)) or "") .. "|r  " .. duration(row.sec)
@@ -768,7 +785,7 @@ function view.build(parent, compact, opts)
         "How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards.", "ANCHOR_BOTTOM")
     end
   end
-  pane.moreButton = tip(button(pane, "More", width - 86, TAB_Y, 70, function()
+  pane.moreButton = tip(button(pane, "More", width - 86, embedded and PAGE_Y - 1 or TAB_Y, 70, function()
     if pane.more:IsShown() then pane.more:Hide() else pane.more:Layout(); pane.more:Show() end
   end), "Less common options: role, level bracket, older seasons, run corrections.")
   pane.more = buildMenu(pane, pane.moreButton)
@@ -838,6 +855,8 @@ function view.build(parent, compact, opts)
   -- Shown on the season tabs only; the Runs tab has its own page.
   pane.seasonParts = { pane.summary, pane.nextLine, pane.seasonTitle, pane.seasonRows }
   pane.runView = buildRun(pane, width)
+  -- The Runs page covers the pane; the More button beside its own buttons stays above it.
+  if embedded and pane.moreButton.SetFrameLevel then pane.moreButton:SetFrameLevel(pane:GetFrameLevel() + 45) end
   -- One dungeon's detail page (Modules/DungeonStats.lua), under the tabs like the Runs page.
   if ns.dungeonStats then
     pane.detail = ns.dungeonStats.buildDetail(pane, width, function() pane.detailCard = false; pane:Refresh() end)

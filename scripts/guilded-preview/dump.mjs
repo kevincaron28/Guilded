@@ -44,8 +44,9 @@ exec(readFileSync(join(here, "frames.lua"), "utf8"), "frames.lua");
 exec(`MEMBER = ${member}; EMPTY = ${empty}; API = ${api}; function GetLocale() return "${locale}" end; NS = {}`, "options");
 exec(rosterLua, "roster");
 exec(readFileSync(join(here, "scenes", "world.lua"), "utf8"), "world.lua");
-if (!empty) exec(worldLua(), "standings");
 for (const file of readFileSync(join(addon, "Guilded.toc"), "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l.endsWith(".lua")).map((l) => l.replace(/\\/g, "/"))) {
+  // The companion writes Standings.lua: the made-up guild takes its place.
+  if (file === "Standings.lua" && !empty) { exec(worldLua(), "standings"); continue; }
   lua.lua_pushstring(L, to_luastring(readFileSync(join(addon, file), "utf8")));
   lua.lua_setglobal(L, to_luastring("__SRC"));
   exec(`loadaddon("${file}", __SRC, NS)`, file);

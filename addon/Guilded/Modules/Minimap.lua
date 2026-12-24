@@ -1088,7 +1088,7 @@ local function buildMePage(page)
     at(newButton(attuneBlock, preset, 104, function() ui.attuneBox:SetText(preset) end), attuneBlock, x, -20)
     x = x + 108
   end
-  ui.attuneBox = at(newEdit(attuneBlock, 200), attuneBlock, 6, -52)
+  ui.attuneBox = placeholder(at(newEdit(attuneBlock, 200), attuneBlock, 6, -52), "Or type another one")
   local function attune(clear)
     local key = string.gsub(ui.attuneBox:GetText(), '"', "")
     if key == "" then ns.message(L("Pick or type an attunement first.")); return end
@@ -1134,14 +1134,14 @@ local function standingsCore()
 end
 
 local function buildStandingsPage(page)
-  ui.standingsView = at(newButton(page, "Guild-wide standings", PAGE_WIDTH, function()
+  ui.standingsView = at(newButton(page, "Guild-wide standings", 260, function()
     local cores, index = standingsCores(), 0
     for i, core in ipairs(cores) do if core.id == ui.standingsCoreId then index = i end end
     ui.standingsCoreId = cores[index + 1] and cores[index + 1].id or ""
     refresh()
   end), page, 0, 0)
   tip(ui.standingsView, "Click to switch between guild-wide standings and each core's roster. This does not change the loot core.")
-  ui.standingsScope = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -28)
+  ui.standingsScope = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -28)
   ui.standingsPlayer = at(newLabel(page, "", "GameFontHighlight"), page, 0, -52)
   ui.standingsPlayer:SetWidth(PAGE_WIDTH)
   ui.standingsList = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -80)
@@ -1637,8 +1637,8 @@ local function buildHomePage(page)
   end
   link("Me", "My character", 0, -18, 170, "Your gear check and attunements.")
   link("Dungeons", "Dungeons", 178, -18, 170, "Your dungeon runs and the guild's dungeon boards.")
-  link("Standings", "Guild tools", 356, -18, 170, "Opens Guilded inside the game's guild window: standings, crafting.")
-  link("Calendar", "Calendar", 0, -56, 170, "Opens Guilded inside the game's calendar.")
+  link("Standings", "Standings", 356, -18, 170, "The guild's EP and GP, and each raid core's.")
+  link("Calendar", "Calendar", 0, -56, 170, "Read the guild calendar and make the Discord raids' events in it.")
   link("Layer invite", "Change layer", 178, -56, 170, "Ask guildmates on your continent to invite you, so you land on their layer.")
   -- 9.5.4: the raid core, raid and loot buttons left Home (they stay under Raids and Officer).
 
@@ -2310,6 +2310,7 @@ local function refreshHome(db, officer, me)
     -- 9.5.4: once the character is linked, the download links and the how-to go away; only the status line stays.
     local help = show and not state.linked
     ui.homeLinked = show and state.linked == true
+    ui.homeHelp = help -- an in-game-only guild has neither block: the page ends at the buttons
     for _, widget in ipairs(ui.linkWidgets or {}) do if help then widget:Show() else widget:Hide() end end
     if show then ui.linkStatus:Show() else ui.linkStatus:Hide() end
     if show then
@@ -2460,9 +2461,14 @@ refresh = function()
       return L(text)
     end
     local problems = {}
+    -- Empty slots go on one line ("Nothing equipped: Head, Legs."), not one line each.
+    local emptySlots = {}
     for _, finding in ipairs(snapshot.findings or {}) do
-      if finding.severity ~= "INFO" then table.insert(problems, findingText(finding)) end
+      local slot = string.match(finding.message or "", "^Missing (%a+) equipment%.$")
+      if slot then table.insert(emptySlots, L(slot == "MainHand" and "Main hand" or slot))
+      elseif finding.severity ~= "INFO" then table.insert(problems, findingText(finding)) end
     end
+    if #emptySlots > 0 then table.insert(problems, 1, string.format(L("Nothing equipped: %s."), table.concat(emptySlots, ", "))) end
     -- Notes that are not problems (empty slots while levelling) are shown greyed below.
     local notes = {}
     for _, finding in ipairs(snapshot.findings or {}) do
@@ -2581,6 +2587,8 @@ updateGuildScroll = function()
   elseif tab.name == "Officer tools" then height = 12 + math.ceil(#OFFICER_TOOLS / 2) * 38 + 12
   elseif tab.name == "Gear" then height = 54 + math.max(textHeight(ui.gearList), textHeight(ui.gearEmpty)) + 12
   elseif tab.name == "Calendar" then height = 70 + textHeight(ui.calendarStatus) + 12 end
+  -- An in-game-only guild has no link block and no companion steps on Home: the page ends at the buttons.
+  if tab.name == "Home" and not ui.homeLinked and not ui.homeHelp then height = height - 174 end
   local scroll = ui.guildScroll
   local viewport = math.max(1, scroll:GetHeight())
   local range = scrollRange(height, viewport)

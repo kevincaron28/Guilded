@@ -98,6 +98,6 @@ describe("season label under Recent runs", () => {
       P = NS.dungeonScorePanel.build(UIParent)
       P.runView:Refresh()`);
     const text = s.run("return P.runView.recent.text");
-    expect(text).toMatch(/^The Hall of Thanes - 22:25 - COMPLETED - \d\d\/\d\d \d\d:\d\d - Beta Best 8\n\nOlder - 1:00 - COMPLETED - \d\d\/\d\d \d\d:\d\d$/);
+    expect(text).toMatch(/^\|cffffd100The Hall of Thanes\|r {2}22:25 - Completed - \d\d\/\d\d \d\d:\d\d - Beta Best 8\n\n\|cffffd100Older\|r {2}1:00 - Completed - \d\d\/\d\d \d\d:\d\d$/);
   });
 });

@@ -120,7 +120,7 @@ export function GameApp({ origin }: { origin: string }) {
   // in a browser a drag must move the hero, never mark the words on the screen
   useEffect(() => {
     if (Platform.OS !== "web") return;
-    const page = (globalThis as { document?: { body?: { style: Record<string, string> } } }).document?.body?.style;
+    const page = (globalThis as unknown as { document?: { body?: { style: Record<string, string> } } }).document?.body?.style;
     if (page) { page.userSelect = "none"; page.webkitUserSelect = "none"; page.overscrollBehavior = "none"; }
   }, []);
   useEffect(() => {

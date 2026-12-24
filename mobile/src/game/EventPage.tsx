@@ -5,12 +5,14 @@ import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import { crowdThin } from "../play/save";
+import { paidKills } from "../campaign/blitz";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { BOSSES, HEROES, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -77,7 +79,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     const p = heroPower(hero, h);
     setDone(null);
-    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, crowdThin()) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     if (!run || !hero || settled.current === run.key) return;
@@ -91,7 +93,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
       const gain = grantRun(a, r, headlinerStage(def, stage, before), won, 0);
       const hall = hallBonus(a.hall), p = heroPower(hero, me);
       const xp = gaveUp ? 0 : Math.round((headlinerXp(before, won, first) * (100 + hall.xp + p.xp)) / 100);
-      const gold = gaveUp ? 0 : Math.round((headlinerGold(before, won, r.kills) * (100 + hall.gold + p.gold)) / 100);
+      const gold = gaveUp ? 0 : Math.round((headlinerGold(before, won, paidKills(r)) * (100 + hall.gold + p.gold)) / 100);
       gainXp(me, xp); s.gold += gold;
       const season = afterRun(a, r, "event", won, run.day, { event: won ? { headliner: stage } : {} });
       await Promise.all([writeAccount(a), writeCampaign(s)]);
@@ -229,7 +231,7 @@ const st = StyleSheet.create({
   page: { padding: 16, gap: 8, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  title: { color: "#fff6e0", fontSize: 28, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 28, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   when: { fontWeight: "900", fontSize: 14 },
   muted: { color: colors.muted, lineHeight: 19 },
   body: { color: "#f3e6c4", fontWeight: "700", fontSize: 14 },
@@ -238,7 +240,7 @@ const st = StyleSheet.create({
   box: { padding: 14, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.4)", borderWidth: 1, borderColor: colors.line },
   headliner: { padding: 14, borderRadius: 16, borderWidth: 2, backgroundColor: "rgba(20,10,30,0.88)", alignItems: "center", gap: 8 },
   headImg: { width: 120, height: 120, borderRadius: 60, borderWidth: 3, backgroundColor: "#140c22" },
-  headName: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center" },
+  headName: { color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center", ...TITLE },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" },
   heroImg: { width: 44, height: 44 },
   heroName: { fontWeight: "800", fontSize: 16 },

@@ -106,6 +106,11 @@ const SOUNDS = {
   ), 0.09, 0.4, 6),
   // the hero falls
   defeat: () => room(mix(...[[392, 0], [349, 0.25], [311, 0.5], [262, 0.8]].map(([f, at]) => delay(gain(lowpass(tone(f, 1.0, "saw", 0.02, 0.4), 1200), 0.4), at)), delay(gain(tone(65, 1.6, "sine", 0.01, 0.6), 0.6), 0.8)), 0.1, 0.45, 6),
+  // Trash Pull's PULL: the crowd is dragged in (a rising suck of air), then the heap blows up (a deep blast with grit)
+  suck: () => mix(highpass(lowpass(render(0.5, (t) => noise() * (t / 0.5) ** 2), 2600), 260), gain(tone(90, 0.5, "saw", 0.3, 0.3, 2), 0.35)),
+  boom: () => room(mix(tone(62, 0.9, "sine", 0.002, 0.26, -1), gain(lowpass(noiseBurst(0.7, 0.001, 0.16), 1400), 1.1), gain(highpass(noiseBurst(0.12, 0.001, 0.03), 2500), 0.5), gain(tone(124, 0.35, "square", 0.001, 0.07, -1.2), 0.3)), 0.08, 0.35, 4),
+  // the PULL is charged: two quick bright notes
+  ready: () => room(mix(tone(784, 0.2, "triangle", 0.002, 0.07), delay(tone(1175, 0.35, "triangle", 0.002, 0.14), 0.08)), 0.05, 0.3, 3),
   // the 3-2-1 before play resumes
   beep: () => gain(tone(660, 0.14, "square", 0.002, 0.05), 0.5),
   go: () => room(gain(tone(990, 0.3, "square", 0.002, 0.12), 0.5), 0.05, 0.3, 3),
@@ -129,7 +134,9 @@ const SOUNDS = {
 };
 
 mkdirSync(OUT, { recursive: true });
+const only = process.argv.slice(2); // names to write (all of them when none is given)
 for (const [name, make] of Object.entries(SOUNDS)) {
+  if (only.length && !only.includes(name)) continue;
   const buf = normalize(make(), name === "ambient" ? 0.5 : 0.85, name !== "ambient");
   // the ambient loop keeps its exact length so it loops without a gap
   writeFileSync(join(OUT, `${name}.wav`), wav(name === "ambient" ? buf.subarray(0, 8 * RATE) : buf));

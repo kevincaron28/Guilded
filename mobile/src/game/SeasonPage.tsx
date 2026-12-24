@@ -8,7 +8,7 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { PageBanner } from "../campaign/PageBanner";
 import { SEASON_ART } from "./eventArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
@@ -103,7 +103,7 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48, gap: 6 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   muted: { color: colors.muted, fontSize: 13 },
   small: { color: colors.muted, fontSize: 12, marginTop: 4 },
   phase: { color: "#9fd8ff", fontWeight: "800", marginTop: 4 },

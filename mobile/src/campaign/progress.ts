@@ -3,9 +3,10 @@
 // into experience, gold and loot. Plain data, saved as JSON (save.ts).
 import { FEATS, HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
 import { WAVE_PACE, ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
-import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
+import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemScore, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
-import { hallBonus, heatWaves, withAccount, type Account } from "./account";
+import { hallBonus, heatWaves, pactRank, withAccount, type Account } from "./account";
+import { blitzMods, blitzWaves, paidKills, tuneBlitz } from "./blitz";
 import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 import { FIRST_FIGHT, quickStage } from "./firstFight";
@@ -288,7 +289,9 @@ export interface KeyRun { level: number; twists: TwistId[] }
 export interface StageRunOpts { quick?: boolean; key?: KeyRun; twist?: TwistId; level?: number;
   /** Scale it as this zone's, whatever zone it is in (the launch event's headliners, met at any level), and the boss's own
    * and the monsters' Health and damage as a share (percent). */
-  zoneIndex?: number; bossHp?: number; bossDmg?: number; foeHp?: number; foeDmg?: number }
+  zoneIndex?: number; bossHp?: number; bossDmg?: number; foeHp?: number; foeDmg?: number;
+  /** The phone's crowd setting in percent (blitz.ts CROWD; 100 unless set). */
+  thin?: number }
 
 /** A run of a stage for a hero. */
 export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
@@ -307,9 +310,16 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
   for (const k of ["bossHp", "bossDmg", "foeHp", "foeDmg"] as const) { const share = opts[k]; if (share !== undefined) base = { ...base, [k]: Math.round((base[k] * share) / 100) }; }
   if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
-  let waves = stageWaves(zone, paced, seed, heroic, twist);
-  if (second) waves = twistWaves(waves, second);
   const heat = account?.heat ?? {};
+  // the one-minute fight (blitz.ts): the crowd from the first second, cards on the go, the PULL. An ambush moves the foe.
+  const zoneAt = opts.zoneIndex ?? ZONES.indexOf(zone), step = Number(stage.id.split("-")[1]);
+  const shown = { ...paced, bossAt: paced.kind === "hold" ? paced.bossAt : Math.round(base.bossAt / STEPS_PER_SECOND) };
+  // a minute is short against monsters this tough: Hulking Foes takes back some of its Health (scripts/trash-pull-blitz-sim.ts)
+  if (twist === "hulking" || second === "hulking") base = { ...base, foeHp: Math.round(base.foeHp * 0.8), bossHp: Math.round(base.bossHp * 0.9) };
+  base = { ...tuneBlitz(base, stage.kind, zoneAt, step),
+    blitz: blitzMods(zone, shown, { heroic, twists: [twist, second], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(opts.thin !== undefined ? { thin: opts.thin } : {}) }) };
+  let waves = blitzWaves(zone, shown, lootRng(seed ^ 0x5a17), twist);
+  if (second) waves = twistWaves(waves, second);
   const run = createStageRun(seed, hero, {
     arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(waves, heat), layout: layoutFor(zone, stage),
     mods: { ...(account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base), ...(shrines.length ? { shrines } : {}) }
@@ -325,12 +335,13 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
 export interface StageResult { won: boolean; stars: number; timeLeft: number }
 
 /** Won: the boss fell (hunt, elite, zone, dungeon) or the hero lived to the end (hold). Stars: 1 won, 2 with half Health or
- * more left, 3 also with the boss down within 60 s of coming (a hold: with three quarters of Health left). */
+ * more left, 3 also with the boss down before the minute is up (a co-op or older run: within 60 s of coming; a hold: with
+ * three quarters of Health left). */
 export function judge(run: RunState, stage: StageDef): StageResult {
   const won = stage.kind === "hold" ? run.alive && run.phase === "done" : run.bossDown && run.alive;
   if (!won) return { won: false, stars: 0, timeLeft: 0 };
   const half = run.hp * 2 >= run.maxHp;
-  const quick = stage.kind === "hold" ? run.hp * 4 >= run.maxHp * 3 : run.bossTick - (run.mods?.bossAt ?? stage.bossAt * STEPS_PER_SECOND) <= 60 * STEPS_PER_SECOND;
+  const quick = stage.kind === "hold" ? run.hp * 4 >= run.maxHp * 3 : run.mods?.blitz ? run.bossTick <= run.mods.blitz.fuse : run.bossTick - (run.mods?.bossAt ?? stage.bossAt * STEPS_PER_SECOND) <= 60 * STEPS_PER_SECOND;
   return { won: true, stars: 1 + (half ? 1 : 0) + (half && quick ? 1 : 0), timeLeft: Math.max(0, stage.length * STEPS_PER_SECOND - run.tick) };
 }
 
@@ -391,9 +402,9 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
   const base = xpToLevel(Math.max(1, Math.min(MAX_HERO_LEVEL - 1, level))) * span * 0.6 * KIND_XP[stage.kind];
   const share = !result.won ? 0.08 : firstClear ? 1 : 0.25;
   const tw = twistReward(run.mods?.twist);
-  const xp = Math.round(tw.xp * base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (run.kills * xpToLevel(level) * span) / 2500);
+  const xp = Math.round(tw.xp * base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (paidKills(run) * xpToLevel(level) * span) / 2500);
   // gold: copper from every kill, more from elites and the boss
-  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1) * tw.gold * (key ? keyGoldMult(key) : 1));
+  const gold = Math.round(((paidKills(run) * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1) * tw.gold * (key ? keyGoldMult(key) : 1));
   const items: Item[] = [];
   let bagFull = false;
   if (result.won) {
@@ -415,7 +426,11 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
       }
       const pick = pickLoot(save, h, stage, zoneIndex, quality, rng);
       const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0) + (pick.unique ? 2 : 0);
-      const item = makeItem(pick.slot, quality, ilvl, zoneIndex, rng);
+      // a hero's very first win always brings something green, and better than what is worn
+      const firstWin = h.wins === 0 && i === 0 && !heroic;
+      let item = makeItem(pick.slot, firstWin ? (Math.max(2, quality) as Quality) : quality, ilvl, zoneIndex, rng);
+      const worn = h.gear[pick.slot] ? itemScore(h.gear[pick.slot]!) : 0;
+      for (let up = 1; firstWin && itemScore(item) <= worn && up <= 12; up++) item = makeItem(pick.slot, item.quality, Math.max(1, ilvl) + up, zoneIndex, rng);
       if (pick.set !== undefined) item.set = pick.set;
       if (pick.unique) item.unique = pick.unique;
       if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);

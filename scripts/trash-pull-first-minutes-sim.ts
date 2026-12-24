@@ -3,8 +3,8 @@
 // game keeps it, and the report says how long the first fight takes and when the first account unlock (renown level 2) lands.
 // Play time is each run's own length plus 20 seconds a stage for the briefing and the result screen.
 // Usage: npx tsx scripts/trash-pull-first-minutes-sim.ts [--seeds 20] [--plain]  (--plain: the first fight at its full length, as before 1.1)
-import { HEROES, choose, step, type RunState } from "../mobile/src/play/engine.js";
-import { greedyPick, kiter } from "./trash-pull-bots.js";
+import { HEROES, type RunState } from "../mobile/src/play/engine.js";
+import { turn } from "./trash-pull-bots.js";
 import { ZONES } from "../mobile/src/campaign/content.js";
 import { heroSave, newSave, reward, stageRun, judge, heroPower } from "../mobile/src/campaign/progress.js";
 import { grantRun, newAccount, renownLevel } from "../mobile/src/campaign/account.js";
@@ -14,8 +14,7 @@ function play(run: RunState, secondWind: boolean): RunState {
   let risen = false;
   while (run.phase !== "done" || (secondWind && !risen && !run.alive)) {
     if (run.phase === "done") { risen = true; run.alive = true; run.hp = Math.round(run.maxHp * 0.4); run.phase = "play"; run.killedBy = ""; continue; }
-    if (run.phase === "levelup") choose(run, greedyPick(run));
-    else step(run, kiter(run));
+    turn(run);
   }
   return run;
 }

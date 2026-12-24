@@ -89,3 +89,31 @@ export async function readCryptDays(): Promise<string[]> {
 export async function readCryptStreak(today: string, previousDay: (d: string) => string): Promise<{ current: number; best: number }> {
   try { const raw = JSON.parse((await AsyncStorage.getItem(DAYS)) ?? "[]") as unknown; return streakOfDays(Array.isArray(raw) ? raw.filter((d): d is string => typeof d === "string") : [], today, previousDay); } catch { return { current: 0, best: 0 }; }
 }
+
+// ---- how the fight plays on this phone (Trash Pull's settings and the pause menu) ----
+
+/** `crowd`: how many monsters (auto: all of them, fewer on a phone that struggled). `calm`: less shaking and flashing.
+ * `cardTime`: the fight stops for the level-up cards, with no countdown. */
+export interface PlayPrefs { crowd: "auto" | "full" | "light"; calm: boolean; cardTime: boolean; /** A fight ran slowly on this phone: "auto" keeps the crowd light. */ slow: boolean }
+export const DEFAULT_PREFS: PlayPrefs = { crowd: "auto", calm: false, cardTime: false, slow: false };
+const PREFS = "guilded.play.prefs";
+export function parsePrefs(text: string | null): PlayPrefs {
+  try {
+    const r = JSON.parse(text ?? "null") as Partial<Record<keyof PlayPrefs, unknown>> | null;
+    if (!r || typeof r !== "object") return { ...DEFAULT_PREFS };
+    return { crowd: r.crowd === "full" || r.crowd === "light" ? r.crowd : "auto", calm: r.calm === true, cardTime: r.cardTime === true, slow: r.slow === true };
+  } catch { return { ...DEFAULT_PREFS }; }
+}
+let prefs: PlayPrefs = { ...DEFAULT_PREFS };
+/** The settings as last read (the defaults until loadPrefs has run once). */
+export const playPrefs = (): PlayPrefs => prefs;
+export async function loadPrefs(): Promise<PlayPrefs> {
+  try { prefs = parsePrefs(await AsyncStorage.getItem(PREFS)); } catch { /* the ones in memory */ }
+  return prefs;
+}
+export async function savePrefs(change: Partial<PlayPrefs>): Promise<void> {
+  prefs = { ...prefs, ...change };
+  try { await AsyncStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* kept until the app closes */ }
+}
+/** How many monsters a fight on this phone gets, in percent (campaign/blitz.ts CROWD). */
+export const crowdThin = (p: PlayPrefs = prefs): number => (p.crowd === "light" || (p.crowd === "auto" && p.slow) ? 55 : 100);

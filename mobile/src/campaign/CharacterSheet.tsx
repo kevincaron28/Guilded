@@ -7,7 +7,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { MAX_FORGE, QUALITY_COLOR, SETS, SLOTS, SLOT_NAME, forgePrice, sellPrice, setCounts, type Item } from "./gear";
 import { BAG_SIZE, equip, forge, heroPower, heroSave, learn, resetTalents, sell, sellGreys, type CampaignSave } from "./progress";
 import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPoints, talentPoints, treePoints } from "./talents";
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   ring: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, overflow: "hidden", backgroundColor: "#0b0810" },
   ringImg: { width: 62, height: 62 },
-  name: { fontSize: 24, fontWeight: "800", fontFamily: TITLE_FONT },
+  name: { fontSize: 24, fontWeight: "800", ...TITLE },
   muted: { color: colors.muted, fontSize: 13 },
   small: { color: colors.muted, fontSize: 12 },
   statGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#3a2c4c", padding: 8 },
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   ghostText: { color: colors.gold, fontWeight: "800" },
   points: { color: colors.muted, fontWeight: "800", marginBottom: 8 },
   tree: { marginBottom: 14 },
-  treeName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },
+  treeName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", marginBottom: 6, ...TITLE },
   talent: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#130d1a", borderRadius: 10, borderWidth: 1, borderColor: "#2e2440", padding: 9, marginBottom: 6 },
   talentOn: { borderColor: "#1eff00" },
   talentFull: { borderColor: "#ffd36a" },

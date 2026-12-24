@@ -8,7 +8,7 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -20,6 +20,7 @@ import { gearTier } from "../campaign/gear";
 import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
 import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
+import { crowdThin } from "../play/save";
 import { createEndlessRun, readEndlessBest, saveEndlessBest, survived, type EndlessBest } from "./endless";
 import { g } from "./words";
 import { shownLook } from "./cosmetics";
@@ -28,7 +29,7 @@ import { gameDay } from "./unlocks";
 import { seasonGainLine } from "./seasonWords";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
-const KILLS_PAID = 600;
+const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
 
 export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
@@ -57,13 +58,13 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), day: gameDay(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), day: gameDay(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, crowdThin()) });
   };
   const finish = (r: RunState) => {
     void (async () => {
       const newBest = await saveEndlessBest(r);
       const a = await readAccount();
-      const gain = grantRun(a, { ...r, kills: Math.min(KILLS_PAID, r.kills) }, { id: "endless", level: h?.level ?? 1, kind: "hold" }, false, 0);
+      const gain = grantRun(a, { ...r, kills: Math.min(KILLS_PAID * 5, r.kills) }, { id: "endless", level: h?.level ?? 1, kind: "hold" }, false, 0);
       // 1.3: season points (more for a longer run) and codex finds
       const season = afterRun(a, r, "endless", false, run?.day, { minutes: survived(r) / 60 });
       await writeAccount(a);
@@ -114,7 +115,7 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, gap: 12 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   muted: { color: colors.muted },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   portrait: { width: 56, height: 56 },

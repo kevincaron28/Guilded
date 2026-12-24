@@ -271,8 +271,12 @@ const LENGTH_0_9: Record<StageKind, [number, number]> = { hunt: [120, 255], hold
  * schedule before it is squeezed by the same factor (progress.ts stageWaves), so a stage keeps its fights, kills and XP,
  * only faster. The time after the boss comes is unchanged. A hold is squeezed whole. */
 export const WAVE_PACE: Record<StageKind, number> = { hunt: 0.55, hold: 0.6, elite: 0.55, zone: 0.5, dungeon: 0.45, raid: 1 };
+/** The one-minute fights (Kevin, 24 December 2026): the boss lands at 0:42 and the minute is up at 1:00, with a short overtime;
+ * a hold is exactly a minute; a zone's great foe comes at 1:00. Dungeons and raids keep their length (co-op shares them). */
+export const ONE_MINUTE: Partial<Record<StageKind, [number, number]>> = { hunt: [42, 72], hold: [999, 60], elite: [42, 74], zone: [60, 100] };
 const LENGTH = Object.fromEntries(Object.entries(LENGTH_0_9).map(([kind, [bossAt, length]]) => {
-  const pace = WAVE_PACE[kind as StageKind];
+  const pace = WAVE_PACE[kind as StageKind], minute = ONE_MINUTE[kind as StageKind];
+  if (minute) return [kind, minute];
   return [kind, kind === "hold" ? [bossAt, Math.round(length * pace)] : [Math.round(bossAt * pace), Math.round(bossAt * pace) + length - bossAt]];
 })) as Record<StageKind, [number, number]>;
 

@@ -1,6 +1,6 @@
 // The run's juice: particles, damage numbers, hit flashes, screen shake, the hurt and level-up glows and the camera. All of it
 // is drawing only, in floating point and in engine units (1 unit = 16 sub-units); the rules never read it.
-import { SUB, type RunState } from "./engine";
+import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
 
 export type Rgba = [number, number, number, number];
@@ -59,7 +59,10 @@ export class Fx {
   shown = new Map<number, { x: number; y: number; side: "l" | "r"; want?: "l" | "r"; wantAt: number; seen: number }>();
   lastFrame = 0;
   camX: number; camY: number;
+  focus: { x: number; y: number; left: number } | null = null;
   lowEnd = false;
+  /** The player asked for a calmer picture (pause menu): a quarter of the shake, softer glows. */
+  calm = false;
   private lastHitSound = 0;
   private shardNote = 0;
   private shardRun = 0;
@@ -75,11 +78,15 @@ export class Fx {
   /** Sounds and haptics the events asked for this frame (the screen plays them). */
   react(events: StepEvent[], run: RunState, now: number, cue: (name: string, rate?: number) => void): void {
     let kills = 0;
+    // a crowd being mown (one-minute fights): past this many blows in one frame, the rest flash but throw no sparks
+    let shown = 0;
+    const most = this.lowEnd ? 6 : 14;
     for (const e of events) {
       switch (e.k) {
         case "hit": {
           this.flashes.set(e.id, now + HIT_MS);
           { if (this.recoil.size > 300) this.recoil.clear(); const dx = e.x - run.x, dy = e.y - run.y, d = Math.hypot(dx, dy) || 1; this.recoil.set(e.id, [dx / d, dy / d]); }
+          if (++shown > most && !e.big) break;
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
           // the impact: a white-hot flash where the blow landed and sparks thrown off it (bigger on an elite or the boss)
           this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
@@ -94,6 +101,7 @@ export class Fx {
           const seen = this.shown.get(e.id);
           this.shown.delete(e.id);
           this.corpses.push({ monster: e.monster, x: seen?.x ?? e.x / SUB, y: seen?.y ?? e.y / SUB, at: now, side: seen?.side ?? (e.x < run.x ? "r" : "l"), big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
+          if (kills > most && !e.elite && !e.boss) break;
           const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
           this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:ring", color: [1, 0.95, 0.8, 0.55], speed: [0, 0], life: [0.24, 0.3], size: [10, 12], additive: true, grow: 2.2 });
           const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
@@ -103,6 +111,13 @@ export class Fx {
           if (e.elite || e.boss) {
             this.ring(e.x / SUB, e.y / SUB, e.boss ? 260 : 140, [1, 0.85, 0.5, 0.9], 0.5);
             this.burst(e.x / SUB, e.y / SUB, e.boss ? 60 : 26, { sprite: "fx:star", color: [1, 0.85, 0.4, 1], speed: [120, e.boss ? 520 : 320], life: [0.4, 0.9], size: [8, 16], additive: true, drag: 1.6, spin: 6 });
+            if (e.boss && run.blitz) {
+              this.focus = { x: e.x / SUB, y: e.y / SUB, left: 1.6 }; this.glow = 1;
+              for (const [q, t] of [[520, 0.9], [340, 0.7], [190, 0.5]] as const) this.ring(e.x / SUB, e.y / SUB, q, [1, 0.8, 0.35, 1], t);
+              this.burst(e.x / SUB, e.y / SUB, 1, { sprite: "fx:dot", color: [1, 0.92, 0.7, 1], speed: [0, 0], life: [0.3, 0.34], size: [340, 360], additive: true, grow: 0.8 });
+              this.burst(e.x / SUB, e.y / SUB, 90, { sprite: "fx:star", color: [1, 0.8, 0.25, 1], speed: [120, 520], life: [0.8, 1.6], size: [10, 22], additive: true, ay: 160, spin: 7, drag: 1.6 });
+              this.burst(e.x / SUB, e.y / SUB, 40, { sprite: "fx:puff", color: [0.5, 0.36, 0.28, 0.7], speed: [60, 300], life: [0.6, 1.2], size: [30, 60], grow: 1.5, drag: 2.4 });
+            }
             this.trauma = Math.min(1, this.trauma + (e.boss ? 0.9 : 0.45));
             cue(e.boss ? "bossdown" : "elite");
             this.beams.push({ x: e.x / SUB, y: e.y / SUB, at: now, color: e.boss ? [1, 0.5, 0, 1] : [0.64, 0.21, 0.93, 1] });
@@ -136,10 +151,27 @@ export class Fx {
           break;
         case "boss":
           this.bossAt = now; this.trauma = Math.min(1, this.trauma + 0.6);
+          { const m = run.blitz ? run.monsters.find((o) => o.boss) : undefined; if (m) { this.trauma = 1; this.focus = { x: m.x / SUB, y: m.y / SUB, left: 1.3 }; this.ring(m.x / SUB, m.y / SUB, 360, [1, 0.4, 0.2, 1], 0.7); this.burst(m.x / SUB, m.y / SUB, 40, { sprite: "fx:puff", color: [0.5, 0.38, 0.28, 0.7], speed: [80, 320], life: [0.5, 1], size: [28, 54], grow: 1.5, drag: 2.4 }); } }
           cue("horn"); cue("boss");
           break;
         case "chest":
           cue("chest");
+          break;
+        case "ready":
+          this.ring(run.x / SUB, run.y / SUB, 110, [1, 0.62, 0.2, 1], 0.4);
+          cue("ready");
+          break;
+        case "boom": {
+          const x = run.x / SUB, y = run.y / SUB;
+          this.trauma = 1; this.glow = 1;
+          this.ring(x, y, 420, [1, 0.8, 0.35, 1], 0.55); this.ring(x, y, 260, [1, 0.95, 0.75, 1], 0.4);
+          this.burst(x, y, 1, { sprite: "fx:dot", color: [1, 0.9, 0.6, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
+          this.burst(x, y, 70, { sprite: "fx:spark", color: [1, 0.75, 0.3, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
+          this.burst(x, y, 26, { sprite: "fx:puff", color: [0.5, 0.38, 0.28, 0.6], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+          cue("boom");
+          break;
+        }
+        case "combo":
           break;
         case "end":
           break;
@@ -158,6 +190,44 @@ export class Fx {
     this.burst(x, y, 48, { sprite: "fx:star", color: [1, 0.78, 0.3, 1], speed: [80, 320], life: [0.6, 1.2], size: [8, 16], additive: true, ay: -160, spin: 6, drag: 1.4 });
   }
 
+  /** The scare springs: earth thrown up all around the ring as the monsters climb out. */
+  sprung(run: RunState): void {
+    const b = run.blitz;
+    if (!b) return;
+    const x = b.ringX / SUB, y = b.ringY / SUB;
+    this.trauma = Math.min(1, this.trauma + 0.7);
+    this.ring(x, y, RING_R + 60, [1, 0.35, 0.15, 1], 0.45);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, px = x + Math.cos(a) * RING_R, py = y + Math.sin(a) * RING_R;
+      this.burst(px, py, 2, { sprite: "fx:puff", color: [0.36, 0.26, 0.2, 0.85], speed: [30, 120], life: [0.4, 0.8], size: [18, 34], grow: 1.5, drag: 2.6 });
+      this.burst(px, py, 1, { sprite: "fx:spark", color: [1, 0.55, 0.2, 1], speed: [120, 260], life: [0.25, 0.5], size: [9, 14], additive: true, align: true });
+    }
+  }
+
+  /** The boss is down: the whole horde falls with it, a wave running out from the hero (the fight is over; only the picture changes). */
+  rout(run: RunState, now: number): void {
+    const near = run.monsters.map((m) => ({ m, d: Math.hypot(m.x - run.x, m.y - run.y) / SUB })).sort((a, b) => a.d - b.d);
+    const fallen: Fx["corpses"] = [];
+    near.forEach(({ m, d }, i) => {
+      const at = this.shown.get(m.id), x = at?.x ?? m.x / SUB, y = at?.y ?? m.y / SUB, def = MONSTERS[m.k];
+      if (d > 560 || !def) return;
+      fallen.push({ monster: def.id, x, y, at: now + d * 0.9, side: at?.side ?? (m.x < run.x ? "r" : "l"), big: m.elite ? 0.5 : 0, boss: false });
+      if (i < 44) this.burst(x, y - 6, 1, { sprite: "fx:puff", color: [0.55, 0.42, 0.34, 0.7], speed: [20, 90], life: [0.4, 0.8], size: [16, 28], grow: 1.6, drag: 2.6 });
+    });
+    this.corpses = [...fallen, ...this.corpses]; // the boss lies on top
+    this.ring(run.x / SUB, run.y / SUB, 520, [1, 0.85, 0.45, 0.9], 0.7);
+    // time has stopped for the engine: its circles and shots would hang in the air
+    run.monsters = []; run.effects = []; run.hazards = []; run.shots = [];
+  }
+
+  /** The hero goes down: a red burst and a hard shake before the result. */
+  fallen(run: RunState): void {
+    const x = run.x / SUB, y = run.y / SUB;
+    this.trauma = 1; this.hurt = 1.6;
+    this.ring(x, y, 200, [1, 0.2, 0.12, 1], 0.6);
+    this.burst(x, y, 26, { sprite: "fx:puff", color: [0.6, 0.12, 0.1, 0.8], speed: [40, 220], life: [0.5, 1], size: [16, 34], grow: 1.5, drag: 2.6 });
+  }
+
   /** Advance by dt seconds and follow the hero (world units). */
   update(dt: number, heroX: number, heroY: number, face: number, moving: boolean): void {
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
@@ -165,7 +235,9 @@ export class Fx {
     this.glow = Math.max(0, this.glow - dt * 1.4);
     // the camera leads a little in the direction of travel and eases after the hero
     const lead = moving ? 36 : 0, a = (face / 64) * Math.PI * 2;
-    const tx = heroX + Math.cos(a) * lead, ty = heroY + Math.sin(a) * lead;
+    let tx = heroX + Math.cos(a) * lead, ty = heroY + Math.sin(a) * lead;
+    // the boss's landing and its fall pull the view toward it for a moment
+    if (this.focus) { this.focus.left -= dt; tx = heroX + (this.focus.x - heroX) * 0.7; ty = heroY + (this.focus.y - heroY) * 0.7; if (this.focus.left <= 0) this.focus = null; }
     const k = 1 - Math.exp(-dt * 6);
     this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
     const ps = this.particles;
@@ -217,7 +289,7 @@ export class Fx {
 
   /** Screen shake offset in points for this moment. */
   shake(now: number): [number, number] {
-    const t = this.trauma * this.trauma * 14;
+    const t = this.trauma * this.trauma * (this.calm ? 3.5 : 14);
     if (t < 0.05) return [0, 0];
     return [Math.sin(now * 0.071) * t + Math.sin(now * 0.153) * t * 0.5, Math.cos(now * 0.083) * t + Math.sin(now * 0.131) * t * 0.5];
   }

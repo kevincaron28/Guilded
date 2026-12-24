@@ -14,11 +14,11 @@ import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
-import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
+import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
 import { Sound } from "./sound";
-import { readMeterOn, readSoundOn, writeMeterOn, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
+import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
 import { clock, w, type WordKey } from "./words";
@@ -26,7 +26,8 @@ import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, featText, heldOf, raised } from "./cards";
-import { TITLE_FONT } from "./font";
+import { TITLE } from "./font";
+import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, Fuse, LiveCards, PullButton, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -74,6 +75,8 @@ interface Hud {
   /** The crypt rush (engine 4): seconds left, the combo and its multiplier (tenths), the points so far, the frenzy, and how much
    * of the combo's two-second window is left (0 to 1, in tenths). */
   rush?: { left: number; combo: number; mult: number; score: number; frenzy: boolean; window: number };
+  /** One-minute fights: the fuse, the PULL and the combo (BlitzHud.tsx). */
+  blitz?: BlitzView;
 }
 function rushHud(run: RunState): Hud["rush"] {
   const r = run.rush;
@@ -89,13 +92,13 @@ function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = [], partne
     down: partners.length ? !run.alive : false,
     seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang),
     bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 })),
-    rush: rushHud(run)
+    rush: rushHud(run), blitz: blitzView(run)
   };
 }
 const sameRush = (a: Hud["rush"], b: Hud["rush"]) => a === b || (!!a && !!b && a.left === b.left && a.combo === b.combo && a.score === b.score && a.frenzy === b.frenzy && a.window === b.window);
 const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive && p.raise === b.party[i]?.raise) && a.down === b.down && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
   && a.target?.key === b.target?.key && Math.round((a.target?.pct ?? 0) * 100) === Math.round((b.target?.pct ?? 0) * 100)
-  && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush);
+  && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush) && sameBlitz(a.blitz, b.blitz);
 
 /** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
 interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number }
@@ -156,7 +159,20 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const stick = useRef<StickState>(idleStick());
-  const [ui, setUi] = useState<Ui>("countdown");
+  // a one-minute fight (Trash Pull) starts at once: no 3-2-1, no briefing
+  const blitz = !!session.run.blitz;
+  const [ui, setUi] = useState<Ui>(blitz ? "play" : "countdown");
+  const [prefs, setPrefs] = useState<PlayPrefs>(playPrefs());
+  useEffect(() => { void loadPrefs().then((p) => setPrefs({ ...p })); }, []);
+  const [shout, setShout] = useState<{ text: string; small?: string } | null>(null);
+  const [pulled, setPulled] = useState<{ n: number; key: number } | null>(null);
+  // the cards that came up while the fight goes on: `ms` until the middle one is taken (0: they wait)
+  // the last beat before the result: the boss falls in full view, or the hero goes down (ms)
+  const fellAt = useRef(0), fallMs = useRef(0), ringSeen = useRef({ at: 0, n: 0 });
+  const [left, setLeft] = useState(false); // left from the pause menu: the menu goes before the result comes
+  const [live, setLive] = useState<{ key: number; offers: Offer[]; ms: number; hint: string | null } | null>(null);
+  const liveRef = useRef(false), cardsLeft = useRef(0), cardPace = useRef(1), begun = useRef(false);
+  const dealLive = useRef<() => void>(() => {}), takeCard = useRef<(index: number, late: boolean) => void>(() => {});
   // the stage twist (campaign/twists.ts): its name and rule, big, as the fight starts; then a small chip under the clock
   const twist = twistDef(session.run.mods?.twist);
   const [twistIntro, setTwistIntro] = useState(false);
@@ -174,7 +190,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     // no cleanup: a level-up during the intro must not leave it stuck on (a set after unmount does nothing)
     setTimeout(() => setTwistIntro(false), 3900);
   }, [twist, ui, session, sound]);
-  const uiRef = useRef<Ui>("countdown");
+  const uiRef = useRef<Ui>(blitz ? "play" : "countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
   // The HUD (unit frame, clock, target, party, action bar) re-renders on its own from this store, ten times a second, so the
@@ -215,7 +231,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   const bossName = BOSSES.find((b) => b.id === session.run.boss)!.name[lang];
   // the six-minute crypt enrages at 5:00; a campaign stage one minute before its end; the crypt rush at its frenzy (0:50)
-  const enrageAt = session.run.rush ? RUSH_FRENZY_AT / 30 : session.run.mods ? Math.round(session.run.mods.endAt / 30) - 60 : 300;
+  const enrageAt = session.run.rush ? RUSH_FRENZY_AT / 30 : session.run.mods?.blitz ? session.run.mods.blitz.fuse / 30 : session.run.mods ? Math.round(session.run.mods.endAt / 30) - 60 : 300;
   const omen = session.run.rush ? omenDef(session.run.rush.omen) : undefined;
 
   // ---- saving ----
@@ -258,7 +274,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- sound on/off and start ----
   useEffect(() => {
     let live = true;
-    void readSoundOn().then(async (on) => { if (!live) return; setSoundOn(on); await sound.start(on); });
+    void readSoundOn().then(async (on) => { if (!live) return; setSoundOn(on); await sound.start(on); if (live && uiRef.current === "play") sound.music(true); });
     return () => { live = false; sound.stop(); };
   }, [sound]);
 
@@ -312,17 +328,37 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";
       if (stepping) {
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
+        if (blitz) {
+          if (!begun.current) { begun.current = true; sound.play("go"); setShout({ text: w(lang, "goShout"), ...(title ? { small: title } : {}) }); setTimeout(() => setShout(null), 900); }
+          // cards up: the world slows (or waits, when the player asked for time), and the middle card is taken when time runs out
+          const want = liveRef.current ? (playPrefs().cardTime ? 0 : CARD_SPEED) : 1;
+          cardPace.current += (want - cardPace.current) * Math.min(1, dt * (want < 1 ? 14 : 7));
+          if (want === 0 && cardPace.current < 0.03) cardPace.current = 0;
+          if (liveRef.current && cardsLeft.current > 0) { cardsLeft.current -= dtMs; if (cardsLeft.current <= 0) takeCard.current(Math.min(1, run.offers.length - 1), true); }
+          if (lowEnd && !playPrefs().slow) {
+            // this phone can't keep up: fewer monsters from now on, unless the player chose the full crowd
+            void savePrefs({ slow: true });
+            if (playPrefs().crowd === "auto" && run.mods?.blitz) run.mods.blitz.thin = crowdThin();
+          }
+        }
+        fx.calm = playPrefs().calm;
         const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
-          if (h.step === 0 && dir) { if (tutorial) { h.step = 1; h.until = run.tick + 4 * 30; setShowHint("tutAttack"); } else { h.step = 9; setShowHint(null); } }
+          if (h.step === 0 && dir) { if (tutorial && blitz) { h.step = 2; setShowHint(null); } else if (tutorial) { h.step = 1; h.until = run.tick + 4 * 30; setShowHint("tutAttack"); } else { h.step = 9; setShowHint(null); } }
+          else if (blitz && h.step >= 1) {
+            // a first one-minute fight: the PULL first (it is ready at once), then that the hero attacks alone
+            if (h.step === 2 && hudStore.get().blitz?.ready) { h.step = 3; setShowHint("tutPull"); }
+            else if (h.step === 3 && run.blitz!.pulls) { h.step = 4; h.until = run.tick + 5 * 30; setShowHint("tutAttack"); }
+            else if (h.step === 4 && run.tick >= h.until) { h.step = 9; setShowHint(null); }
+          }
           else if (h.step === 1 && run.tick >= h.until && run.shards.length) { h.step = 2; h.until = run.tick + 8 * 30; setShowHint("tutShards"); }
           else if (h.step === 2 && (run.xp > 0 || run.level > 1 || run.tick >= h.until)) { h.step = 9; setShowHint(null); }
         }
         const held = heldOf(run);
         // co-op never slows time: every phone must keep the relay's pace
-        const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current), dir);
+        const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current * cardPace.current), dir);
         if (out.events.length) fx.react(out.events, run, now, (cue, rate) => sound.play(cue, rate));
         const say = (moment: "arrive" | "half" | "enrage" | "fall") => {
           if (said.current.has(moment)) return;
@@ -335,7 +371,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (m.elite && !seenElites.current.has(m.id)) { seenElites.current.add(m.id); warn(w(lang, "eliteComes", { name: MONSTERS[m.k]!.name[lang] })); sound.play("horn"); }
           if (m.boss && m.hp * 2 < m.maxHp) say("half");
         }
-        if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); if (!run.rush) warn(w(lang, "enrage")); }
+        // the scare: the ground opens all around, then a ring of monsters climbs out and the PULL is ready for it
+        if (run.blitz) {
+          const seen = ringSeen.current;
+          if (run.blitz.ringAt && run.blitz.ringAt !== seen.at) { seen.at = run.blitz.ringAt; setAwoke(null); setChestGain(null); setBanner(null); setShout({ text: w(lang, "surrounded") }); sound.play("horn"); fx.trauma = Math.min(1, fx.trauma + 0.35); }
+          if (run.blitz.ring > seen.n) { seen.n = run.blitz.ring; fx.sprung(run); slowMo.current = 0.3; setShout({ text: w(lang, "surrounded"), small: w(lang, "surroundedPull") }); setTimeout(() => setShout(null), 1100); }
+        }
+        if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); if (!run.rush) warn(w(lang, blitz ? "overtime" : "enrage")); }
+        if (run.mods?.blitz && run.tick >= run.mods.blitz.frenzy && !said.current.has("frenzy")) { said.current.add("frenzy"); warn(w(lang, "spellFrenzy")); sound.play("horn"); }
         // the crypt rush: the frenzy (double points) at 0:50, or as soon as the Crypt Lord falls; the last ten seconds after an early frenzy
         if (run.rush) {
           if (run.tick >= frenzyAt(run) && !said.current.has("frenzy")) { said.current.add("frenzy"); warn(run.bossDown ? w(lang, "frenzyEarly") : w(lang, "frenzy")); sound.play("horn"); }
@@ -346,7 +389,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           const got = run.objs.filter((o) => o.got).length, gate = run.objs[0]!.k === "gate";
           if (goalSeen.current < 0) {
             goalSeen.current = got;
-            warn(gate ? (fr ? "Traverse la carte jusqu'à la porte (suis la flèche)" : "Cross the map to the gate (follow the arrow)")
+            warn(blitz ? w(lang, gate ? "gateHint" : "stonesHint", { n: run.objs.length }) : gate ? (fr ? "Traverse la carte jusqu'à la porte (suis la flèche)" : "Cross the map to the gate (follow the arrow)")
               : (fr ? `Réclame les ${run.objs.length} pierres runiques (suis la flèche)` : `Claim the ${run.objs.length} rune stones (follow the arrow)`));
           } else if (got > goalSeen.current) {
             goalSeen.current = got;
@@ -374,10 +417,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           else if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
         }
         for (const e of out.events) {
+          if (e.k === "boss" && blitz) { slowMo.current = 0.12; setAwoke(null); setChestGain(null); }
           if (e.k === "boss") { warn(run.rush ? `${w(lang, "bossArrives", { name: bossName })}\n${w(lang, "roar")}` : w(lang, "bossArrives", { name: bossName })); say("arrive"); }
-          if (e.k === "kill" && e.boss) say("fall");
+          if (e.k === "kill" && e.boss) { say("fall"); if (blitz) { setAwoke(null); setChestGain(null); setBanner(null); } }
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
+          if (e.k === "boom" && e.count >= 5) { const key = run.tick; slowMo.current = Math.min(slowMo.current, 0.25); setPulled({ n: e.count, key }); setTimeout(() => setPulled((p) => (p?.key === key ? null : p)), 1000); }
           if (e.k === "chest") {
             const gains = raised(held, run);
             if (gains.length) { setChestGain(gains); setTimeout(() => setChestGain(null), 2800); }
@@ -390,6 +435,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
         }
+        if (blitz && phase === "play" && run.offers.length && !liveRef.current) dealLive.current();
         if (out.checkpoint && phase === "play") checkpoint();
         if (phase === "levelup") {
           checkpoint();
@@ -404,9 +450,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
             dealSounds(session.run.offers.length);
             setPhase("levelup");
           }, LEVEL_BEAT_MS);
-        } else if (phase === "done") finish(false);
+        } else if (phase === "done") {
+          // the boss falls in full view before the result comes; a hero who goes down gets a beat too
+          if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } else if (run.bossDown) fx.rout(run, now); }
+          else finish(false);
+        }
       }
-      const zoom = size.width / VIEW_UNITS;
+      if (fellAt.current && now - fellAt.current > fallMs.current) { fellAt.current = 0; finish(false); }
+      const zoom = size.width / viewUnits(size, !!run.blitz);
       if (uiRef.current !== "result") fx.ambient(dt, run, size.width / 2 / zoom, size.height / 2 / zoom);
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");
       if (now - lastHud.current > 100) {
@@ -429,20 +480,88 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
+  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
 
-  // ---- touch: a floating stick anywhere on the screen ----
+  // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
+  // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can
+  // be tapped while the thumb is still steering.
+  const steer = useRef<{ id: string; dx: number; dy: number; at: number; x: number; y: number }>({ id: "", dx: 0, dy: 0, at: 0, x: 0, y: 0 });
+  const doPull = () => { if (uiRef.current === "play" && session.pull()) { sound.play("suck"); fx.trauma = Math.min(1, fx.trauma + 0.25); return true; } return false; };
   const touch = {
     onStartShouldSetResponder: () => uiRef.current === "play",
     onMoveShouldSetResponder: () => uiRef.current === "play",
-    onResponderGrant: (e: GestureResponderEvent) => { stick.current = pressStick(e.nativeEvent.locationX, e.nativeEvent.locationY); },
-    onResponderMove: (e: GestureResponderEvent) => { stick.current = moveStick(stick.current, e.nativeEvent.locationX, e.nativeEvent.locationY); },
+    onResponderGrant: (e: GestureResponderEvent) => {
+      const n = e.nativeEvent;
+      steer.current = { id: String(n.identifier), dx: n.pageX - n.locationX, dy: n.pageY - n.locationY, at: Date.now(), x: n.pageX, y: n.pageY };
+      stick.current = pressStick(n.locationX, n.locationY);
+    },
+    onResponderStart: (e: GestureResponderEvent) => {
+      const n = e.nativeEvent, s = steer.current;
+      if (!blitz || String(n.identifier) === s.id || n.touches.length < 2) return;
+      if (liveRef.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }
+      doPull();
+    },
+    onResponderMove: (e: GestureResponderEvent) => {
+      const s = steer.current, mine = e.nativeEvent.touches.find((t) => String(t.identifier) === s.id) ?? (e.nativeEvent.touches.length <= 1 ? e.nativeEvent : undefined);
+      if (mine) stick.current = moveStick(stick.current, mine.pageX - s.dx, mine.pageY - s.dy);
+    },
+    onResponderEnd: (e: GestureResponderEvent) => {
+      const n = e.nativeEvent, s = steer.current;
+      if (String(n.identifier) !== s.id) return;
+      stick.current = idleStick();
+      // a quick tap that went nowhere is the PULL
+      if (blitz && Date.now() - s.at < 230 && Math.hypot(n.pageX - s.x, n.pageY - s.y) < 14) doPull();
+    },
     onResponderRelease: () => { stick.current = idleStick(); },
     onResponderTerminate: () => { stick.current = idleStick(); }
   };
 
+  // ---- the cards of a one-minute fight ----
+  dealLive.current = () => {
+    const run = session.run, first = !!tutorial && run.blitz?.cards === 1;
+    liveRef.current = true;
+    const ms = playPrefs().cardTime ? 0 : first ? FIRST_CARD_MS : CARD_MS;
+    cardsLeft.current = ms; cardsAt.current = Date.now();
+    setLive({ key: Date.now(), offers: run.offers.slice(), ms, hint: first ? w(lang, "tutCards") : null });
+    sound.play(run.offers.some((o) => o.rare || (o.kind === "weapon" && o.awake)) ? "chest" : "whoosh");
+    dealSounds(run.offers.length);
+  };
+  takeCard.current = (index, late) => {
+    const run = session.run, card = run.offers[index];
+    if (!liveRef.current || !card || uiRef.current !== "play" || run.phase !== "play") return;
+    if (!late && Date.now() - cardsAt.current < CARD_GUARD_MS) return;
+    liveRef.current = false; cardsLeft.current = 0;
+    setLive(null);
+    sound.play("pick");
+    fx.react(session.take(index), run, performance.now(), (cue, rate) => sound.play(cue, rate));
+    if (card.kind === "weapon" && card.awake) {
+      setAwoke(card.id);
+      setTimeout(() => setAwoke(null), 1700);
+      fx.awaken(run);
+      sound.play("horn");
+    }
+  };
+  const rerollLive = () => {
+    if (!liveRef.current || !session.run.rerollsLeft) return;
+    session.reroll();
+    dealLive.current();
+  };
+  const changePrefs = (change: Partial<PlayPrefs>) => {
+    sound.play("tap");
+    void savePrefs(change);
+    setPrefs({ ...playPrefs() });
+    if (session.run.mods?.blitz) session.run.mods.blitz.thin = crowdThin();
+  };
+
   const pause = () => { if (uiRef.current !== "play") return; sound.play("tap"); checkpoint(); sound.music(false); stick.current = idleStick(); setPhase("paused"); };
-  const resume = () => { sound.play("tap"); setPhase("countdown"); };
+  const resume = () => {
+    sound.play("tap");
+    if (!blitz) { setPhase("countdown"); return; }
+    // back into the fight at once, easing out of slow motion; cards that were up start their time again
+    slowMo.current = 0.05;
+    if (liveRef.current) dealLive.current();
+    setPhase("play"); sound.music(true);
+  };
   const coopPick = (index: number) => {
     if (!coop || coop.waitingPick) return;
     if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
@@ -473,10 +592,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); dealSounds(session.run.offers.length); };
   const toggleMeter = () => { const next = !meterOn; meterOnRef.current = next; setMeterOn(next); if (!next) setMeterText(""); void writeMeterOn(next); };
   const toggleSound = () => { const next = !soundOn; setSoundOn(next); sound.setOn(next); if (!next) sound.music(false); void writeSoundOn(next); };
-  const giveUp = () => { sound.play("tap"); finish(true); };
+  const giveUp = () => { sound.play("tap"); setLeft(true); finish(true); };
 
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const run = session.run;
+  // a one-minute fight says one thing at a time in the middle of the screen (elsewhere they keep their own places)
+  const says = !blitz ? null : live || shout || pulled ? "none" : banner ? "banner" : awoke ? "awoke" : chestGain ? "chest" : shrineNote ? "shrine" : "twist";
 
   return <View style={styles.root} onLayout={onLayout}>
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
@@ -485,30 +606,32 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
-      ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
+      ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
+    {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
+    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
 
-    {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
+    {showHint && ui === "play" && !live ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
-    {twist && twistIntro && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
+    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
       <Text style={styles.twistText}>{twist.text[lang]}</Text>
     </Animated.View> : null}
-    {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, { top: insets.top + 96, borderColor: twist.color }]} pointerEvents="none">
+    {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, blitz ? [styles.chipLow, { bottom: insets.bottom + 58 }] : { top: insets.top + 96 }, { borderColor: twist.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
-    {shrineNote && shrineDef(shrineNote) && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 150 }]} pointerEvents="none">
+    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
       <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
     </Animated.View> : null}
-    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, { top: insets.top + (twist || omen ? 124 : 96), borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
+    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, blitz ? [styles.chipLow, { bottom: insets.bottom + (twist ? 84 : 58) }] : { top: insets.top + (twist || omen ? 124 : 96) }, { borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
-    {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
+    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
     </Animated.View> : null}
 
@@ -516,13 +639,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
-    {awoke && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
+    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
       <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
-    {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 170 }]} pointerEvents="none">
+    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
       <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
       <View style={styles.chestRow}>
         {chestGain.map((g) => <View key={g.id} style={styles.chestItem}>
@@ -543,6 +666,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         {coopCards.offers.map((offer, i) => <CoopCard key={i} lang={lang} offer={offer} disabled={coopWaiting} onPick={() => coopPick(i)} />)}
       </View>
     </Animated.View> : null}
+
+    {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}
+      onPick={(i) => takeCard.current(i, false)} onReroll={rerollLive} /> : null}
 
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
       {title ? <Animated.Text entering={FadeIn.duration(300)} style={styles.stageTitle}>{title}</Animated.Text> : null}
@@ -566,11 +692,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       </Pressable>
     </Animated.View> : null}
 
-    {ui === "paused" || ui === "confirm" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, styles.center]}>
+    {(ui === "paused" || ui === "confirm") && !left ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, styles.center]}>
       <Text style={styles.pausedTitle}>{session.mode === "coop" ? w(lang, "coopMenu") : w(lang, "paused")}</Text>
       {ui === "paused" ? <View style={styles.menu}>
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />
         <MenuButton label={soundOn ? w(lang, "soundOn") : w(lang, "soundOff")} onPress={toggleSound} />
+        {blitz ? <MenuButton label={w(lang, prefs.crowd === "full" ? "crowdFull" : prefs.crowd === "light" ? "crowdLight" : "crowdAuto")} onPress={() => changePrefs({ crowd: prefs.crowd === "auto" ? "light" : prefs.crowd === "light" ? "full" : "auto" })} /> : null}
+        {session.mode !== "coop" ? <MenuButton label={w(lang, prefs.calm ? "calmOn" : "calmOff")} onPress={() => changePrefs({ calm: !prefs.calm })} /> : null}
+        {blitz ? <MenuButton label={w(lang, prefs.cardTime ? "cardsSlow" : "cardsFast")} onPress={() => changePrefs({ cardTime: !prefs.cardTime })} /> : null}
         <MenuButton label={meterOn ? w(lang, "meterOn") : w(lang, "meterOff")} onPress={toggleMeter} />
         <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : session.mode === "campaign" ? w(lang, "leaveFight") : w(lang, "quitPractice")}
           onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
@@ -597,9 +726,9 @@ class HudStore {
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
 }
 
-const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
+const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom, onPull, cards }: {
   store: HudStore; lang: Lang; hero: HeroId; omenName: string | null; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
-  pause: () => void; insetTop: number; insetBottom: number;
+  pause: () => void; insetTop: number; insetBottom: number; onPull: () => void; /** The level-up cards are up. */ cards: boolean;
 }) {
   const hud = useSyncExternalStore(store.subscribe, store.get);
   const run = { hero };
@@ -607,12 +736,15 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
     {/* top bar: my unit frame, the clock, pause */}
     {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 22 }]} pointerEvents="box-none">
       <View style={styles.topSide} pointerEvents="none">
-        <UnitFrame lang={lang} hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
+        <UnitFrame hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
         {hud.rush ? <>
           <Text style={[styles.clock, (hud.rush.frenzy || hud.rush.left <= 10) && styles.clockEnrage]}>{clock(hud.rush.left)}</Text>
           <Text style={styles.rushScore}>{hud.rush.score.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
+        </> : hud.blitz && hud.blitz.left !== null ? <>
+          <Text style={[styles.clock, styles.clockBig, (hud.blitz.over || hud.blitz.left <= 10) && styles.clockEnrage]}>{hud.blitz.left}</Text>
+          <Text style={[styles.kills, hud.blitz.bossIn !== null && { color: "#ff8a6a" }]}>{hud.blitz.bossIn !== null ? w(lang, "bossIn", { n: hud.blitz.bossIn }) : ""}</Text>
         </> : <>
           <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
           <Text style={styles.kills}>☠ {hud.kills}</Text>
@@ -624,19 +756,22 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
         </Pressable>
       </View>
     </View> : null}
+    {hud.blitz && ui !== "result" ? <Fuse view={hud.blitz} top={insetTop + 80} /> : null}
+    {hud.blitz && ui === "play" ? <Combo lang={lang} n={hud.blitz.combo} top={insetTop + 160} /> : null}
+    {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} heal={hud.blitz.heal} bottom={insetBottom + 18} onPull={onPull} /> : null}
     {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + 200 }]} pointerEvents="none">
       {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
     </View> : null}
-    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + 82 }]} pointerEvents="none">
+    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + (hud.blitz ? 100 : 82) }]} pointerEvents="none">
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
-    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) + (hud.blitz ? 18 : 0) }, hud.blitz && styles.yellBlitz]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
     {/* the omen's chip for the first ten seconds (the intro named it; after that the elites' and the Crypt Lord's frames need the room) */}
     {omenName && hud.rush && hud.rush.left > 50 && !hud.target && ui === "play" ? <View style={[styles.twistChip, { top: insetTop + 96, borderColor: "#c0704a" }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omenName}</Text>
     </View> : null}
     {hud.rush && hud.rush.combo >= 2 && ui === "play" ? <ComboMeter lang={lang} rush={hud.rush} bottom={insetBottom + 84} /> : null}
-    {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} /> : null}
+    {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} small={!!hud.blitz} /> : null}
   </>;
 });
 
@@ -674,14 +809,14 @@ function MenuButton({ label, onPress, primary, danger }: { label: string; onPres
 }
 
 /** My unit frame, the MMO way: portrait in a class-coloured ring with the level, name, and a Health bar with numbers. */
-function UnitFrame({ lang, hero, name, level, hp, maxHp }: { lang: Lang; hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
+function UnitFrame({ hero, name, level, hp, maxHp }: { hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
   const def = HEROES.find((h) => h.id === hero)!;
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
   return <View style={styles.unit}>
     <View style={[styles.unitRing, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.unitImg} /></View>
     <View style={styles.unitLevel}><Text style={styles.unitLevelText}>{level}</Text></View>
     <View style={styles.unitBody}>
-      <Text style={[styles.unitName, { color: def.color }]} numberOfLines={1}>{name ?? def.name[lang]}</Text>
+      {name ? <Text style={[styles.unitName, { color: def.color }]} numberOfLines={1}>{name}</Text> : null}
       <View style={styles.unitBar}>
         <View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: pct < 0.3 ? "#e0402a" : "#3fbf3f" }]} />
         <Text style={styles.unitBarText}>{hp} / {maxHp}</Text>
@@ -710,7 +845,7 @@ function TargetFrame({ target, lang }: { target: Target; lang: Lang }) {
     <View style={styles.targetRing}>{face ? <Image source={face} style={styles.targetImg} /> : null}</View>
     <View style={{ flex: 1 }}>
       <View style={styles.targetHead}>
-        <Text style={styles.targetName} numberOfLines={1}>{target.name}</Text>
+        <Text style={[styles.targetName, target.name.length > 18 && { fontSize: 10.5 }]} numberOfLines={1}>{target.name}</Text>
         <Text style={styles.targetTag}>{target.boss ? "☠" : w(lang, "elite")}</Text>
       </View>
       <View style={styles.targetBar}>
@@ -722,11 +857,11 @@ function TargetFrame({ target, lang }: { target: Target; lang: Lang }) {
 }
 
 /** The action bar: each weapon as a button with its cooldown sweeping down, its level, and a gold glow once awakened. */
-function ActionBar({ bar, bottom }: { bar: Hud["bar"]; bottom: number }) {
+function ActionBar({ bar, bottom, small }: { bar: Hud["bar"]; bottom: number; small?: boolean }) {
   if (!bar.length) return null;
-  return <View style={[styles.actionBar, { bottom }]} pointerEvents="none">
-    {bar.map((x) => <View key={x.id} style={[styles.action, x.awake && styles.actionAwake]}>
-      <Image source={ICONS[x.id]} style={styles.actionIcon} />
+  return <View style={[styles.actionBar, { bottom }, small && styles.actionBarSmall]} pointerEvents="none">
+    {bar.map((x) => <View key={x.id} style={[styles.action, small && styles.actionSmall, x.awake && styles.actionAwake]}>
+      <Image source={ICONS[x.id]} style={small ? styles.actionIconSmall : styles.actionIcon} />
       <View style={[styles.actionCd, { height: `${x.cd * 100}%` }]} />
       <Text style={styles.actionLevel}>{x.awake ? "★" : x.level}</Text>
     </View>)}
@@ -836,7 +971,7 @@ function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: O
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#07080c" },
   downWrap: { position: "absolute", left: 30, right: 30, alignItems: "center", backgroundColor: "rgba(10,8,14,0.78)", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "#5a2a2a" },
-  downTitle: { fontFamily: TITLE_FONT, color: "#e0624f", fontSize: 26 },
+  downTitle: { color: "#e0624f", fontSize: 26, ...TITLE },
   downText: { color: "#e8e1d0", fontSize: 13, textAlign: "center", marginTop: 4 },
   coopTray: { position: "absolute", left: 10, right: 10, alignItems: "center" },
   coopTrayTitle: { color: "#ffd36a", fontSize: 13, fontWeight: "800", marginBottom: 6, textShadowColor: "#000", textShadowRadius: 4 },
@@ -872,10 +1007,12 @@ const styles = StyleSheet.create({
   targetRing: { width: 38, height: 38, borderRadius: 19, overflow: "hidden", backgroundColor: "#0b0a08", alignItems: "center", justifyContent: "center" },
   targetImg: { width: 44, height: 44 },
   targetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  targetName: { color: "#ff8a6a", fontSize: 12.5, fontWeight: "900", flexShrink: 1, fontFamily: TITLE_FONT },
+  targetName: { color: "#ff8a6a", fontSize: 12.5, fontWeight: "900", flexShrink: 1, ...TITLE },
   targetTag: { color: "#ffd24a", fontSize: 10, fontWeight: "900", marginLeft: 6, letterSpacing: 0.8, textTransform: "uppercase" },
   targetBar: { height: 12, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.7)", overflow: "hidden", justifyContent: "center", marginTop: 3 },
   targetFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "#c42a1e" },
+  yellBlitz: { right: 112, left: 12, textAlign: "left", color: "#ffb199", fontStyle: "normal", fontSize: 13 },
+  chipLow: { alignSelf: "flex-start", left: 10 },
   yell: { position: "absolute", left: 18, right: 18, textAlign: "center", color: "#ff5a3a", fontSize: 14, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, fontStyle: "italic" },
   actionBar: { position: "absolute", alignSelf: "center", flexDirection: "row", gap: 6, padding: 5, borderRadius: 12, backgroundColor: "rgba(10,8,4,0.6)", borderWidth: 1, borderColor: "#3a3224" },
   action: { width: 42, height: 42, borderRadius: 8, borderWidth: 1.5, borderColor: "#5a4a28", backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },
@@ -883,14 +1020,19 @@ const styles = StyleSheet.create({
   actionIcon: { width: 36, height: 36 },
   actionCd: { position: "absolute", left: 0, right: 0, top: 0, backgroundColor: "rgba(0,0,0,0.62)" },
   actionLevel: { position: "absolute", right: 3, bottom: 1, color: "#fff", fontSize: 11, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
+  // one-minute fights: the bar steps aside for the PULL button
+  actionBarSmall: { alignSelf: "flex-start", left: 10, gap: 4, padding: 4 },
+  actionSmall: { width: 32, height: 32, borderRadius: 7 },
+  actionIconSmall: { width: 26, height: 26 },
   topMid: { alignItems: "center" },
   meter: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   meterText: { color: "#9fe870", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
   clock: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  clockBig: { ...TITLE, fontSize: 42, lineHeight: 46 },
   clockEnrage: { color: "#ff8a6a" },
   rushScore: { color: "#ffe2a0", fontSize: 15, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
   combo: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  comboMult: { color: "#ffd36a", fontSize: 34, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#3a1a00", textShadowRadius: 10, fontVariant: ["tabular-nums"] },
+  comboMult: { color: "#ffd36a", fontSize: 34, fontWeight: "900", textShadowColor: "#3a1a00", textShadowRadius: 10, fontVariant: ["tabular-nums"], ...TITLE },
   comboHot: { color: "#ffb04a" },
   comboFrenzy: { color: "#ff7a5a" },
   comboCount: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, marginTop: -2 },
@@ -898,7 +1040,7 @@ const styles = StyleSheet.create({
   comboFill: { height: 4, borderRadius: 2, backgroundColor: "#ffd36a" },
   omenIntro: { position: "absolute", top: "62%", left: 24, right: 24, alignItems: "center", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: "rgba(40,8,14,0.78)", borderWidth: 1, borderColor: "#7a3a2a" },
   omenKicker: { color: "#e8a07a", fontSize: 11, letterSpacing: 2, fontWeight: "800" },
-  omenName: { color: "#ffd7b0", fontSize: 24, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2, textAlign: "center" },
+  omenName: { color: "#ffd7b0", fontSize: 24, fontWeight: "800", marginTop: 2, textAlign: "center", ...TITLE },
   omenText: { color: "#e6dccb", fontSize: 14, marginTop: 2, textAlign: "center" },
   kills: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
   pauseBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: "rgba(213,173,87,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
@@ -906,20 +1048,20 @@ const styles = StyleSheet.create({
   hint: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 },
   hintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
   banner: { position: "absolute", left: 16, right: 16, alignItems: "center" },
-  twistName: { fontSize: 34, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, letterSpacing: 0.5 },
+  twistName: { fontSize: 34, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, letterSpacing: 0.5, ...TITLE },
   twistText: { marginTop: 6, color: "#f4ead8", fontSize: 15, fontWeight: "700", textAlign: "center", textShadowColor: "#000", textShadowRadius: 8, maxWidth: 320 },
   twistChip: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(10,6,14,0.7)", borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
   twistChipText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
-  bannerText: { color: "#ffcf9a", fontSize: 26, fontWeight: "800", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a0a00", textShadowRadius: 14, letterSpacing: 0.5 },
-  stageTitle: { color: "#ffd36a", fontSize: 26, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 10, marginBottom: 8, paddingHorizontal: 20 },
-  count: { color: colors.gold, fontSize: 96, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 18 },
+  bannerText: { color: "#ffcf9a", fontSize: 26, fontWeight: "800", textAlign: "center", textShadowColor: "#6a0a00", textShadowRadius: 14, letterSpacing: 0.5, ...TITLE },
+  stageTitle: { color: "#ffd36a", fontSize: 26, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 10, marginBottom: 8, paddingHorizontal: 20, ...TITLE },
+  count: { color: colors.gold, fontSize: 96, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 18, ...TITLE },
   dim: { backgroundColor: "rgba(4,4,8,0.72)", justifyContent: "flex-end", paddingHorizontal: 16 },
-  levelBeat: { marginBottom: 260, color: "#ffe08a", fontSize: 54, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#b06a00", textShadowRadius: 24 },
+  levelBeat: { marginBottom: 260, color: "#ffe08a", fontSize: 54, fontWeight: "900", textAlign: "center", textShadowColor: "#b06a00", textShadowRadius: 24, ...TITLE },
   awoke: { position: "absolute", alignSelf: "center", alignItems: "center", paddingHorizontal: 22, paddingVertical: 12, borderRadius: 18, backgroundColor: "rgba(30,18,2,0.85)", borderWidth: 2, borderColor: "#ffcf5a", shadowColor: "#ff9a00", shadowOpacity: 0.9, shadowRadius: 22, elevation: 12 },
   awokeIcon: { width: 64, height: 64 },
   awokeKicker: { color: "#ffcf5a", fontSize: 12, fontWeight: "900", letterSpacing: 3, marginTop: 4 },
-  awokeName: { color: "#fff3c8", fontSize: 28, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#ff8000", textShadowRadius: 16 },
-  levelTitle: { color: colors.gold, fontSize: 40, fontWeight: "900", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a4a10", textShadowRadius: 18 },
+  awokeName: { color: "#fff3c8", fontSize: 28, fontWeight: "900", textShadowColor: "#ff8000", textShadowRadius: 16, ...TITLE },
+  levelTitle: { color: colors.gold, fontSize: 40, fontWeight: "900", textAlign: "center", textShadowColor: "#6a4a10", textShadowRadius: 18, ...TITLE },
   chooseOne: { color: colors.muted, fontSize: 14, textAlign: "center", marginBottom: 14, marginTop: 2 },
   cards: { gap: 10 },
   card: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "#16130d", borderWidth: 1.5, borderColor: "#5a4a28", borderRadius: 16, padding: 12, minHeight: 96 },
@@ -937,7 +1079,7 @@ const styles = StyleSheet.create({
   cardChange: { color: "#f3e7d0", fontSize: 13, lineHeight: 18, marginTop: 2, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cardBadgeNew: { color: colors.ink, backgroundColor: "#9fbd83", borderColor: "#9fbd83" },
   cardBadgeAwake: { color: colors.ink, backgroundColor: "#ffcf5a", borderColor: "#ffcf5a" },
-  cardName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", marginTop: 2, fontFamily: TITLE_FONT },
+  cardName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", marginTop: 2, ...TITLE },
   cardText: { color: "#d6cfbf", fontSize: 13, lineHeight: 18, marginTop: 2 },
   cardPair: { color: colors.muted, fontSize: 11, marginTop: 3 },
   pips: { flexDirection: "row", gap: 4, marginTop: 6 },
@@ -960,7 +1102,7 @@ const styles = StyleSheet.create({
   reroll: { alignSelf: "center", marginTop: 14, paddingHorizontal: 20, minHeight: 44, justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: "#5a4a28" },
   rerollText: { color: colors.gold, fontWeight: "700" },
   credit: { color: "#9a8fae", fontSize: 10, textAlign: "center", marginTop: 18, paddingHorizontal: 24 },
-  pausedTitle: { color: colors.gold, fontSize: 36, fontWeight: "900", fontFamily: TITLE_FONT, marginBottom: 20 },
+  pausedTitle: { color: colors.gold, fontSize: 36, fontWeight: "900", marginBottom: 20, ...TITLE },
   menu: { width: "100%", maxWidth: 320, gap: 12 },
   menuBtn: { minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: "#5a4a28", alignItems: "center", justifyContent: "center", backgroundColor: "#16130d" },
   menuPrimary: { backgroundColor: colors.gold, borderColor: colors.gold },

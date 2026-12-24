@@ -7,6 +7,7 @@ import { STEPS_PER_SECOND, monsterIndex, type HeroId, type RunState, type SpawnE
 import { ZONES, ensureCampaignContent, type ZoneDef } from "../campaign/content";
 import { stageRun, type HeroSave } from "../campaign/progress";
 import type { Account } from "../campaign/account";
+import { ZONE_HIT } from "../campaign/blitz";
 
 /** The longest an endless run lasts (the engine's enrage starts a minute before). */
 export const ENDLESS_MINUTES = 30;
@@ -46,14 +47,30 @@ export function endlessWaves(start: number, seed: number): SpawnEvent[] {
   return events;
 }
 
+/** The horde around the hero at each second, and a horde monster's Health in percent (at the start, and what each second adds). */
+export const ENDLESS_CROWD: [number, number][] = [[0, 60], [4, 76], [60, 84], [180, 96], [420, 110], [900, 130], [1800, 145]];
+export const ENDLESS_HP: [number, number] = [26, 4];
+/** The horde hits softer than a hold of one minute does (percent): this one is meant to last. */
+const ENDLESS_HIT = 34;
+/** The ground opens around the hero this often (seconds). */
+const ENDLESS_RING = 50;
+/** How much harder the horde hits with every minute (percent): five minutes is a good run, ten a story to tell. */
+export const ENDLESS_RISE = 38;
+/** The horde enrages here (seconds): nobody holds out for ever. */
+export const ENDLESS_RAGE = 480;
+
 /** An endless run for a campaign hero: their zone's hold stage with the horde in place of its waves, no boss, 30 minutes. */
-export function createEndlessRun(hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+export function createEndlessRun(hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">, thin?: number): RunState {
   ensureCampaignContent();
   const start = zoneFor(h.level);
   const hold = ZONES[start]!.stages.find((s) => s.kind === "hold") ?? ZONES[start]!.stages[0]!;
-  const run = stageRun(hero, h, hold.id, seed, false, account ? { ...account, heat: {} } : undefined);
-  run.waves = endlessWaves(start, seed).sort((a, b) => a.t - b.t || a.m - b.m);
-  run.mods = { ...run.mods!, bossAt: 1_000_000_000, endAt: ENDLESS_MINUTES * 60 * STEPS_PER_SECOND };
+  const run = stageRun(hero, h, hold.id, seed, false, account ? { ...account, heat: {} } : undefined, thin !== undefined ? { thin } : {});
+  // the crowd (campaign/blitz.ts) carries the fodder, so the schedule keeps what is special: rings, swarms and elites
+  run.waves = endlessWaves(start, seed).filter((w) => w.p !== "gate" || w.t % (90 * STEPS_PER_SECOND) === 20).sort((a, b) => a.t - b.t || a.m - b.m);
+  const end = ENDLESS_MINUTES * 60 * STEPS_PER_SECOND, b = run.mods!.blitz!;
+  run.mods = { ...run.mods!, bossAt: 1_000_000_000, endAt: end, foeDmg: Math.max(1, Math.round((run.mods!.foeDmg * ENDLESS_HIT * ZONE_HIT[0]!) / (100 * ZONE_HIT[start]!))),
+    blitz: { ...b, fuse: ENDLESS_RAGE * STEPS_PER_SECOND, frenzy: end, rise: ENDLESS_RISE, crowd: { ...b.crowd!, curve: ENDLESS_CROWD.map(([s, n]) => [s * STEPS_PER_SECOND, n]), share: ENDLESS_HP },
+      ring: { ...b.ring!, at: Array.from({ length: Math.floor((ENDLESS_MINUTES * 60) / ENDLESS_RING) - 1 }, (_, i) => (i + 1) * ENDLESS_RING * STEPS_PER_SECOND) } } };
   delete run.mods.goal;
   return run;
 }

@@ -66,6 +66,8 @@ const H: Record<string, { en: string; fr: string }> = {
   title_pack_leader: { en: "Pack Leader", fr: "Chef de meute" },
   title_legend: { en: "Legend", fr: "Légende" },
   title_trash_king: { en: "Trash King", fr: "Roi des poubelles" },
+  embersWord: { en: "Embers", fr: "Braises" },
+  renownWord: { en: "Renown", fr: "Renommée" },
   gainTitle: { en: "Renown", fr: "Renommée" },
   gainLine: { en: "+{r} renown · +{e} embers", fr: "+{r} renommée · +{e} braises" },
   renownUp: { en: "Renown {n}!", fr: "Renommée {n} !" },

@@ -4,7 +4,7 @@ import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View }
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { Account } from "../campaign/account";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { useCues } from "../play/sound";
 import { colors } from "../ui";
 import { SIGN_IN_STREAK, eventGift, giftsOpen, nextMilestone, streakNow, type Given } from "./dailyGifts";
@@ -130,7 +130,7 @@ const st = StyleSheet.create({
   card: { width: "100%", maxWidth: 440, maxHeight: "94%", backgroundColor: "#150e1d", borderRadius: 20, borderWidth: 2, borderColor: colors.gold, overflow: "hidden" },
   head: { height: 92, justifyContent: "flex-end", paddingHorizontal: 16, paddingBottom: 10 },
   headShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(12,7,18,0.5)" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   sub: { color: "#f3e6c4", fontSize: 13, fontWeight: "600", textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   body: { padding: 12, gap: 10 },
   block: { borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", backgroundColor: "rgba(0,0,0,0.35)", padding: 10, gap: 8 },
@@ -152,7 +152,7 @@ const st = StyleSheet.create({
   gotName: { color: "#fff6e0", fontWeight: "800", fontSize: 17 },
   foot: { padding: 12, paddingTop: 2 },
   cta: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 50, alignItems: "center", justifyContent: "center", borderBottomWidth: 4, borderBottomColor: "#7a5414" },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 17, fontFamily: TITLE_FONT },
+  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
   row: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
   rowOpen: { borderColor: colors.gold, backgroundColor: "#33260f" },
   rowIcon: { fontSize: 28 },

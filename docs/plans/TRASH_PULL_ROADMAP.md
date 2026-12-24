@@ -8,6 +8,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | 1.2.0, the launch | 7 January 2027 at the latest | The Great Pull launch event (18 days), 1.1 and 1.2 below, and everything after them already inside, opening on its own date | Built, #1914; merge, upload and release wait for Kevin's yes |
 | 1.1 Second Wind | With the launch | Crypt reminder, streak rewards and return calendar (#1793); anonymous play counts (#1795) | Merged 22 December 2026 |
 | 1.2 Full Party | With the launch | AI allies fill empty co-op dungeon and raid seats (#1844); weekly crypt (#1845); Endless Horde (#1846) | Merged 22 December 2026 |
+| 1.3 One-minute fights (the redesign) | Before the launch, if Kevin says yes | One-minute campaign fights with a crowd from the first second, the PULL, level-up cards in slow motion, the new home and result screens (branch `trash-pull-redesign`), and a balance patch (`TRASH_PULL_BALANCE.md`) | Built 24 December 2026; merging and the store build each wait for Kevin's yes |
 | Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
 | Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
 | The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |
@@ -28,3 +29,28 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 - White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
 - The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
+
+## The redesign: what is left for after the launch
+
+Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 stays for after the launch.
+After playing it, "Build all six" (24 December 2026): twice the horde, a PULL from the first second, shorter cards, the boss's moment,
+more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
+
+- **The Road** as a painted path to scroll instead of a list of zone cards; **Heroes**, **Hall** and **Friends** pages in the home's style (outlined letters, big pictures, fewer boxes).
+- **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
+- **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
+- **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.
+- **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
+- **Co-op with the live cards**: co-op keeps its own card screen today, because the phones in a party must stop on the same step.
+- **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
+
+Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):
+
+| Picture | File | Size |
+| --- | --- | --- |
+| The home's scene, one a zone (8): dusk behind, the zone's horde in the middle, a clear floor for the hero | `mobile/assets/game/home/home-<zone>.webp` | 1080x2340 |
+| Hero standing, full body, clear background (9) | `mobile/assets/game/hub/hero-<class>.webp` | 1024x1024 (today 256x256, soft on a large phone) |
+| Hero cheering, full body, clear background (9) | `mobile/assets/game/home/win-<class>.webp` | 1024x1024 |
+| The road, three pieces that join (3) | `mobile/assets/game/home/road-1..3.webp` | 1080x2340 |
+| Bar icons: Heroes, Road, Fights, Hall, Friends (5) | `mobile/assets/game/home/nav-<name>.webp` | 192x192 |
+| The PULL button's mark: a hook and chain (1) | `mobile/assets/play/ui/pull.webp` | 384x384 |

@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
-import { ALL_WEAPONS, ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
+import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
@@ -40,7 +40,10 @@ export interface View { width: number; height: number; top: number; bottom: numb
 
 /** World units visible across the screen's width. */
 export const VIEW_UNITS = 400;
-const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0);
+/** A one-minute fight stands closer on a tall phone, so the crowd fills the screen: about the same field on every phone. */
+export const viewUnits = (view: { width: number; height: number }, blitz: boolean): number =>
+  blitz && view.height > 0 ? Math.min(385, Math.max(340, (view.width / view.height) * 760)) : VIEW_UNITS;
+const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0) + (run.blitz ? BLITZ_HERO[run.hero].area : 0);
 
 // ---- lazily made Skia objects (Skia is ready only once the module loaded, on the web after LoadSkiaWeb) ----
 
@@ -284,11 +287,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   batchAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
-  const zoom = view.width / VIEW_UNITS;
+  const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
   const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
-  const camY = Math.min(Math.max(fx.camY, halfH - 110), ARENA_UNITS - halfH + 70);
+  // (a one-minute fight has panels at the top and cards at the bottom: the view goes further out there, so the hero never stands behind them)
+  const beyond = run.blitz ? Math.max(0, halfH - 300) : 0, under = run.blitz ? Math.max(0, halfH - 265) : 0;
+  const camY = Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
   const [sx, sy] = fx.shake(now);
   const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;
   const lantern = run.weapons.find((w) => w.id === "lantern");
@@ -309,9 +314,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   };
   k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 0.5));
   k.shader.setAlphaf(1);
-  canvas.drawRect(Skia.XYWHRect(-200, -260, ARENA_UNITS + 400, ARENA_UNITS + 460), k.shader);
+  canvas.drawRect(Skia.XYWHRect(-300, -600, ARENA_UNITS + 600, ARENA_UNITS + 1100), k.shader);
   k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 0.55));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
+  // a one-minute fight is packed: the ground steps back so the monsters stand out
+  if (run.blitz) { k.fill.setShader(null); k.fill.setColor(c4(0.02, 0.01, 0.06, 0.36)); canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.fill); }
   // the top wall's face and soft shadows along every wall
   k.fill.setShader(once(k, "wall1", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(-200, -70, ARENA_UNITS + 400, 100), k.fill);
@@ -381,6 +388,19 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     radial(canvas, k.glow, heroX, heroY, r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1]);
     k.glow.setShader(null);
   }
+  // the scare: the ground cracks in a ring around the hero, brighter until the monsters climb out of it
+  if (run.blitz?.ringAt) {
+    const p = Math.min(1, 1 - (run.blitz.ringAt - run.tick) / RING_WARN), x = run.blitz.ringX / SUB, y = run.blitz.ringY / SUB;
+    k.stroke.setColor(c4(0.05, 0, 0.02, 0.55 * p)); k.stroke.setStrokeWidth(46);
+    canvas.drawCircle(x, y, RING_R, k.stroke);
+    k.stroke.setColor(c4(1, 0.16, 0.08, 0.2 + 0.5 * p * (0.6 + 0.4 * Math.sin(t * 22)))); k.stroke.setStrokeWidth(5);
+    canvas.drawCircle(x, y, RING_R + 22, k.stroke); canvas.drawCircle(x, y, RING_R - 22, k.stroke);
+    for (let i = 0; i < 28; i++) {
+      const a = i * 0.2244 + 0.09 * Math.sin(i * 7), d = RING_R + 14 * Math.sin(i * 5.3), s = (9 + 7 * Math.abs(Math.sin(i * 3.1))) * p;
+      radial(canvas, k.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, s * 2, [c4(1, 0.35, 0.1, 0.8 * p), c4(1, 0.1, 0.05, 0)], null);
+    }
+    k.glow.setShader(null);
+  }
   for (const e of run.effects) {
     const x = e.x / SUB, y = e.y / SUB, r = e.r / SUB;
     if (e.k === "warn") {
@@ -405,6 +425,12 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" || e.k === "burst") {
+      // one-minute fights: the PULL's blast (gold) and a card's burst (blue-white; gold when it evolved a spell), racing out
+      const full = e.k === "boom" ? 16 : 12, life = e.ttl / full, rr = r * (1.08 - 0.8 * life * life), gold = e.k === "boom" || e.d === 1;
+      k.fill.setColor(gold ? c4(1, 0.7, 0.25, 0.26 * life) : c4(0.6, 0.85, 1, 0.2 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, 1, gold ? 0.75 : 0.95, gold ? 0.3 : 1, life, e.k === "boom" ? 16 : 9, (p) => canvas.drawCircle(x, y, rr, p));
     } else if (e.k === "frost") {
       // the arsenal's Frost Nova: an icy ring racing out to its reach over a pale blue wash (Absolute Zero: brighter, white edged)
       const life = e.ttl / 14, rr = r * (1.05 - 0.75 * life * life);
@@ -413,6 +439,22 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       softStroke(k.glowStroke, 0.6, 0.9, 1, life * 0.9, e.d ? 9 : 6, (p) => canvas.drawCircle(x, y, rr, p));
       if (e.d) { k.stroke.setColor(c4(1, 1, 1, life)); k.stroke.setStrokeWidth(2); canvas.drawCircle(x, y, rr, k.stroke); }
     }
+  }
+
+  // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
+  if (run.blitz?.pullAt) {
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS));
+    for (let i = 0; i < 3; i++) {
+      const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
+      softStroke(k.glowStroke, 1, 0.6, 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+    }
+    k.stroke.setColor(c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
+      canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
+    }
+    k.stroke.setColor(c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 
   // a shielded boss: a violet bubble and a beam to each ward crystal
@@ -567,7 +609,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
-    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = (now - c.at) / dur;
+    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = Math.max(0, now - c.at) / dur;
     const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
     // a regular monster topples in its painted hurt pose when it has one
     const hurt = !c.boss && hasSprite(`m:${c.monster}:${c.side}h`);
@@ -580,7 +622,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
     corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
     // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
-    const flashMs = c.boss ? 300 : 160, fl = 1 - (now - c.at) / flashMs;
+    const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
   const ghosts = batch(k.rects);
@@ -691,6 +733,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       // a partner's swing is drawn where they stood (mine follows my hero between steps)
       const far = session.partners.length > 0 && Math.abs(e.x / SUB - heroX) + Math.abs(e.y / SUB - heroY) > 24;
       const sx0 = far ? e.x / SUB : heroX, sy0 = far ? e.y / SUB : heroY;
+      // four arcs lie on top of each other: together no brighter than one, so the hero stays visible inside
+      if (e.d < 0) color[3] = Math.min(0.34, life * 0.45);
       if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", sx0, sy0, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
       else swings.fit("fx:arc", sx0 + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, sy0 + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
     } else if (e.k === "chest" || e.k === "levelup") {
@@ -831,7 +875,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- screen space ----
   if (fx.hurt > 0.01) {
-    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, 0.55 * fx.hurt)], [0.55, 1], TileMode.Clamp));
+    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, (fx.calm ? 0.3 : 0.55) * fx.hurt)], [0.55, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.fill);
     k.fill.setShader(null);
   }
@@ -842,7 +886,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.fill.setShader(null);
   }
   if (fx.glow > 0.01) {
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, 0.35 * fx.glow)], [0.5, 1], TileMode.Clamp));
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, (fx.calm ? 0.12 : 0.35) * fx.glow)], [0.5, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.glow);
     k.glow.setShader(null);
   }

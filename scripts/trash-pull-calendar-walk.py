@@ -196,6 +196,41 @@ def ally_fight(pkg, out, problems):
         problems.append("co-op: the fight with AI allies stopped")
 
 
+RESULT = ("NEXT PULL!", "AGAIN", "REVENGE!")
+
+
+def pull_fight(pkg, out, problems, w, h, width):
+    """The home's PULL! button: the one-minute fight starts at once, is played to its end, and its big button starts the next."""
+    button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (w // 2, int(h * 0.8)))
+    shell(f"input tap {button[0]} {button[1]}")
+    time.sleep(5)
+    shot(out, "pull-0", width=width)
+    began, ended = time.time(), None
+    for turn in range(120):
+        dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
+        shell(f"input swipe {w // 2} {int(h * 0.55)} {w // 2 + dx} {int(h * 0.55) + dy} 1500")
+        shell(f"input tap {w // 2} {int(h * 0.45)}")
+        if turn in (3, 7, 12, 18, 24, 30):
+            shot(out, f"pull-{turn}", width=width)
+        if turn > 8 and turn % 3 == 0:
+            ended = next(((t, x, y) for t, x, y in texts() if t in RESULT), None)
+            if ended:
+                break
+        if not smoke.alive(pkg):
+            problems.append("the one-minute fight: the game is not running any more")
+            return
+    if not ended:
+        problems.append("the one-minute fight did not come to its result")
+        return
+    print(f"  one-minute fight: {ended[0]} after {time.time() - began:.0f} s on this machine")
+    shot(out, "pull-result", width=width)
+    shell(f"input tap {ended[1]} {ended[2]}")
+    time.sleep(5)
+    shot(out, "pull-again", width=width)
+    if any(t in RESULT for t, _, _ in texts()):
+        problems.append("the result's big button did not start the next fight")
+
+
 def main():
     pkg, out, saves_path = sys.argv[1:4]
     with open(saves_path) as f:
@@ -230,25 +265,26 @@ def main():
         shell(f"date {day[5:7]}{day[8:10]}1200{day[:4]}.00", check=False)
         print("  clock: " + shell("date").strip())
         # the first day shows the update's card on the hub, the others start with it closed
-        put_save(pkg, saves[who] if day == DAYS[0][0] else {**saves[who], "trashpull.whatsnew.v1": "1.2.0"})
+        put_save(pkg, saves[who] if day == DAYS[0][0] else {**saves[who], "trashpull.whatsnew.v1": "99.0.0"})
         shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
         time.sleep(14)
         for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "notifications -e visible false"):
             shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
         shot(out, f"cal-{day}-hub", width=full)
         claim_gifts(day, out, problems, 420)
-        shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.3)} 400")
-        time.sleep(2)
+        # the home once the sheet is closed: one painted screen, nothing to scroll
         shot(out, f"cal-{day}-hub2", width=max(300, full if full > 420 else 0))
         if day == "2027-01-12":
-            # the class page behind the hero on the hub
-            shell(f"input swipe {w // 2} {int(h * 0.3)} {w // 2} {int(h * 0.85)} 400")
-            time.sleep(2)
-            shell(f"input tap {int(w * 0.3)} {int(h * 0.36)}")
+            # the class page, from the bar at the bottom of the home (Heroes), then a whole fight from the one big button
+            shell(f"input tap {int(w * 0.1)} {int(h * 0.955)}")
             time.sleep(4)
             shot(out, f"cal-{day}-classes", width=full)
             shell("input keyevent KEYCODE_BACK")
-            time.sleep(2)
+            time.sleep(3)
+            pull_fight(pkg, out, problems, w, h, full)
+            shell(f"am force-stop {pkg}")
+            shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
+            time.sleep(10)
         if day == "2027-02-26":
             # everything is open by now: each page once, and a co-op fight
             open_every_page(pkg, out, problems)

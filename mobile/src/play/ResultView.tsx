@@ -17,7 +17,7 @@ import type { DailyView } from "./daily";
 import type { Mode } from "./session";
 import { ICONS } from "./art";
 import { clock, w } from "./words";
-import { TITLE_FONT } from "./font";
+import { TITLE } from "./font";
 import { panel } from "../ui/panel";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
@@ -80,7 +80,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       <PageBanner source={run.won || (run.alive && !gaveUp) ? PAGE_BANNER.victory : PAGE_BANNER.defeat} bleed={22} inset={22} top={insetTop + 28} height={140 + insetTop}>
         <View />
         <View>
-          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontFamily: TITLE_FONT, fontSize: 40 }]}>{title}</Animated.Text>
+          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontSize: 40, ...TITLE }]}>{title}</Animated.Text>
           {killer ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "slainBy", { name: killer })}</Text> : run.won ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "bossDown")}</Text> : null}
         </View>
       </PageBanner>

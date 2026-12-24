@@ -4,7 +4,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem
 
 import { ensureCampaignContent, ZONES } from "./content";
 import { DRY_EPIC, heroPower, heroSave, newSave, parseSave, pickLoot, reward, stageRun } from "./progress";
-import { SETS, gearEffects, itemName, lootRng, makeItem, uniquePerk } from "./gear";
+import { SETS, gearEffects, itemName, itemScore, lootRng, makeItem, uniquePerk } from "./gear";
 
 describe("loot: sets, boss items, smart drops", () => {
   ensureCampaignContent();
@@ -47,5 +47,14 @@ describe("loot: sets, boss items, smart drops", () => {
     const r = reward(save, "warrior", dungeon.id, run, { won: true, stars: 2, timeLeft: 0 });
     expect(r.items[0]!.quality).toBe(4);
     expect(parseSave(JSON.stringify(save)).dry).toBe(save.dry);
+  });
+  it("makes every hero's very first win an upgrade, green or better", () => {
+    for (const hero of ["warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid"] as const) for (let seed = 1; seed <= 25; seed++) {
+      const save = newSave(), h = heroSave(save, hero), run = stageRun(hero, h, "brightvale-1", seed);
+      const r = reward(save, hero, "brightvale-1", run, { won: true, stars: 1, timeLeft: 0 });
+      const it = r.items[0]!, worn = h.gear[it.slot];
+      expect(it.quality).toBeGreaterThanOrEqual(2);
+      expect(itemScore(it), `${hero} ${seed} ${it.slot}`).toBeGreaterThan(worn ? itemScore(worn) : 0);
+    }
   });
 });

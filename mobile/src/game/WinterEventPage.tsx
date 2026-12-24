@@ -4,12 +4,13 @@
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { crowdThin } from "../play/save";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -68,7 +69,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def) });
+    setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def, crowdThin()) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     void (async () => {
@@ -133,11 +134,11 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, gap: 10, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   phase: { color: "#9fd8ff", fontWeight: "800" },
   muted: { color: colors.muted },
   twist: { padding: 12, borderRadius: 12, borderWidth: 1, backgroundColor: "rgba(10,20,36,0.6)" },
-  twistName: { fontWeight: "900", fontSize: 16, fontFamily: TITLE_FONT },
+  twistName: { fontWeight: "900", fontSize: 16, ...TITLE },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   portrait: { width: 56, height: 56 },
   heroName: { fontWeight: "800", fontSize: 18 },

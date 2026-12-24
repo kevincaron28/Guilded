@@ -202,10 +202,15 @@ def main():
         saves = json.load(f)
     screen = re.search(r"(\d+)x(\d+)", shell("wm size"))
     small = (int(screen.group(1)), int(screen.group(2))) if screen else (720, 1280)
-    adb("root", check=False)
-    time.sleep(3)
-    adb("wait-for-device")
-    if "uid=0" not in shell("id"):
+    # adb starts again as root, and on a slow machine it is not back within a few seconds: ask until it is, up to a minute
+    for _ in range(12):
+        said = adb("root", check=False).strip()
+        time.sleep(5)
+        adb("wait-for-device", check=False)
+        if "uid=0" in shell("id"):
+            break
+        print("  waiting for adb root: " + (said or "no answer"))
+    else:
         print("::error::adb root is not available on this image")
         sys.exit(1)
     shell("svc wifi disable; svc data disable; settings put global airplane_mode_on 1; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto")

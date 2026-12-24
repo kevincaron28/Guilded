@@ -1,0 +1,121 @@
+local S, order = {}, {}
+local function scene(name, fn) S[name] = fn; order[#order + 1] = name end
+local DAY = 86400
+local function run(id, name, role, seconds, daysAgo, players)
+  local ended = NOW - daysAgo * DAY - 3600
+  return { id = "RUN-" .. id .. "-" .. ended, protocolVersion = 1, state = "COMPLETED", instanceId = id, name = name, difficultyId = 1, startedAt = ended - seconds, endedAt = ended,
+    durationSec = seconds, completedBy = "boss", recorder = "Nora Lightwell", reporters = { ["Nora Lightwell"] = true }, encounters = {}, players = players, resultCardShown = true }
+end
+local function party(...)
+  local out, roles = { ["Nora Lightwell"] = { role = "HEALER", deaths = 0, presentSec = 3600, inGuild = true, addon = true } }, { "TANK", "DPS", "DPS", "DPS" }
+  for i, index in ipairs({ ... }) do out[ROSTER[index][1]] = { role = roles[i], deaths = i == 3 and 1 or 0, presentSec = 3600, inGuild = true, class = ROSTER[index][2] } end
+  return out
+end
+local function fill()
+  local db = NS.getDb()
+  db.settings.setupMode = "connected"; db.settings.setupModeAuto = nil
+  for i, r in ipairs(ROSTER) do
+    db.roster[r[1]] = db.roster[r[1]] or {}
+    db.roster[r[1]].inGuild, db.roster[r[1]].class, db.roster[r[1]].level = true, r[2], r[3]
+  end
+  db.dungeon = db.dungeon or {}; db.dungeon.runs = db.dungeon.runs or {}
+  for _, r in ipairs({ run(230, "Blackrock Depths", "HEALER", 4590, 1, party(2, 5, 7, 8)), run(289, "Scholomance", "HEALER", 3616, 2, party(9, 5, 7, 10)), run(229, "Lower Blackrock Spire", "HEALER", 4084, 4, party(2, 5, 4, 8)) }) do db.dungeon.runs[r.id] = r end
+  db.peerRoster = db.peerRoster or {}
+  local flags = { "IL:63", "IL:61,ENCH:Head+Legs", "IL:58,ENCH:Hands", "IL:64", "IL:55,ENCH:Chest+Legs+Feet", "IL:60" }
+  for i = 2, 10 do
+    db.peerRoster[ROSTER[i][1]] = { identity = { level = ROSTER[i][3], class = ROSTER[i][2] }, missing = i == 5 and 1 or 0, minDurability = ({ 92, 78, 34, 100, 61, 88 })[i % 6 + 1], flags = flags[i % 6 + 1], seenAt = NOW - i * 900, at = NOW - i * 900 }
+  end
+  local duels = NS.duels
+  if duels and duels.record then
+    for k, d in ipairs({ { 1, 5 }, { 7, 5 }, { 1, 7 }, { 8, 1 }, { 9, 2 }, { 2, 9 }, { 2, 10 }, { 7, 10 }, { 12, 11 }, { 4, 13 }, { 1, 4 }, { 5, 8 } }) do
+      duels.record(ROSTER[d[1]][1], ROSTER[d[2]][1], NOW - k * 7000, k % 3 == 0 and "retreat" or "knockout", { dur = 40 + k * 7, zone = "Elwynn Forest" })
+    end
+  end
+  GuildedPublicRaids = { fetchedAt = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW - 120), raids = {} }
+  for i, r in ipairs({ { "Molten Core", "Emberwatch", 1, 2, 4 }, { "Onyxia's Lair", "The Quiet Ones", 0, 1, 6 }, { "Zul'Gurub", "Second Breakfast", 1, 0, 3 } }) do
+    GuildedPublicRaids.raids[i] = { title = r[1], guildName = r[2], at = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW + i * DAY), realm = "Everlook", faction = "Alliance", language = i == 2 and "fr" or "en", tanks = r[3], healers = r[4], dps = r[5], inviteUrl = "https://example.com" }
+  end
+  local book = NS.recipes and NS.recipes.book and NS.recipes.book()
+  if book then
+    local names = { [2580] = "Brown Linen Shirt", [7026] = "Linen Belt", [13510] = "Flask of the Titans", [13512] = "Flask of Supreme Power", [12640] = "Lionheart Helm", [14152] = "Robe of the Archmage", [18283] = "Biznicks 247x128 Accurascope" }
+    for key, name in pairs(names) do book.names[key] = name end
+    book.people[ROSTER[3][1]] = { Tailoring = { v = NOW - DAY, keys = { 2580, 7026, 14152 } }, Alchemy = { v = NOW - DAY, keys = { 13510 } } }
+    book.people[ROSTER[2][1]] = { Blacksmithing = { v = NOW - DAY, keys = { 12640 } } }
+    book.people[ROSTER[1][1]] = { Alchemy = { v = NOW - DAY, keys = { 13510, 13512 } } }
+    book.people[ROSTER[10][1]] = { Engineering = { v = NOW - DAY, keys = { 18283 } } }
+  end
+  local mine = NS.craftOrders and NS.craftOrders.myName and NS.craftOrders.myName() or "Nora Lightwell"
+  GuildedOrders = { at = os.date("!%Y-%m-%dT%H:%M:%S.000Z", NOW - 600), orders = {
+    { id = "req_flask0001", key = 13510, item = "Flask of the Titans", qty = 2, prof = "Alchemy", status = "OPEN", by = ROSTER[2][1], crafter = "", character = "", asked = "", mats = true, note = "For the raid", at = NOW - 7200 },
+    { id = "req_power0002", key = 13512, item = "Flask of Supreme Power", qty = 1, prof = "Alchemy", status = "OPEN", by = ROSTER[5][1], crafter = "", character = "", asked = "Nora Lightwell", mats = false, note = "", at = NOW - 9000 },
+    { id = "req_mine00001", ref = "g6a0b1c2d3", key = 14152, item = "Robe of the Archmage", qty = 1, prof = "Tailoring", status = "CLAIMED", by = mine, crafter = "Mirabelle", character = ROSTER[3][1], asked = "", mats = true, note = "", at = NOW - 20000 },
+    { id = "req_mine00002", ref = "g6a0b1c2d4", key = 18283, item = "Biznicks 247x128 Accurascope", qty = 1, prof = "Engineering", status = "OPEN", by = mine, crafter = "", character = "", asked = "", mats = false, note = "", at = NOW - 40000 },
+  } }
+  GuildedPromotion = { updatedAt = os.date("!%Y-%m-%dT%H:%M:%SZ", NOW - 600), fromRank = "Member", minDays = 7, minLevel = 20, minVoice = 180, requireLink = true, ready = { ROSTER[16][1], ROSTER[19][1] },
+    waiting = { { name = ROSTER[21][1], why = "3 more days" } }, steps = { { fromRank = "Raider", toRank = "Veteran", minDays = 30, minLevel = 60, minRaids = 4, ready = { ROSTER[8][1] }, waiting = {} } } }
+end
+function START()
+  fire_event("ADDON_LOADED", "Guilded"); fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD")
+  RUN_TIMERS(10)
+  if not EMPTY then
+    local ok, err = pcall(fill)
+    if not ok then print("fill: " .. tostring(err)); ERRORS = ERRORS or {}; ERRORS[#ERRORS + 1] = "fill: " .. tostring(err) end
+    fire_event("GUILD_ROSTER_UPDATE"); RUN_TIMERS(10)
+  end
+  NS.commandHandlers["menu"]()
+end
+local function closeAll()
+  for _, f in ipairs(FRAMES) do if f:GetParent() == UIParent and f:IsShown() then f:Hide() end end
+end
+local function page(name, after)
+  return function() closeAll(); NS.openToolsPage(name); RUN_TIMERS(1, 1); if after then after(); RUN_TIMERS(1, 1) end end
+end
+local function press(label)
+  for _, f in ipairs(FRAMES) do
+    if f:IsVisible() and f.GetText and f:GetObjectType() == "Button" and f:GetText() and f:GetText():find(NS.L and NS.L(label) or label, 1, true) then f:Click(); return true end
+  end
+  error("no button " .. label)
+end
+for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board", "Role grades", "Duels", "Dungeons", "Dungeon runs", "Guild groups",
+  "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
+  scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
+end
+scene("page-crafting-mine", page("Crafting", function() press("My requests") end))
+scene("page-crafting-guild", page("Crafting", function() press("Craft for the guild") end))
+scene("page-crafting-advanced", page("Crafting", function() press("Advanced") end))
+scene("page-guild-groups-post", page("Guild groups", function() press("Post a group") end))
+local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
+scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
+scene("window-promotion", popup(function() NS.promotion.open() end))
+scene("window-invites", popup(function() NS.inviteQueue.open() end))
+for i = 1, 5 do scene("window-first-run-" .. i, popup(function() NS.firstRunSetup.open(); NS.firstRunSetup.go(i) end)) end
+scene("window-setup", popup(function() NS.options.openSetup() end))
+scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
+scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
+scene("window-paste", popup(function() NS.showPasteBox("Import soft reserves", "Paste the export from softres.it, then press Import.", function() end) end))
+scene("window-copy", popup(function() NS.showCopyText("/gpromote " .. ROSTER[16][1], "Copy, then paste in chat", function() end) end))
+scene("window-companion", popup(function() NS.companionLink.openCopyWindow() end))
+scene("popup-help-offer", popup(function() NS.callForHelp.open() end))
+local function whisper(prefix, text, channel, who) fire_event("CHAT_MSG_ADDON", prefix, text, channel, who or ROSTER[2][1]) end
+scene("popup-help-incoming", popup(function()
+  local h = NS.callForHelp
+  h.receive(h.encode({ id = "abc123", level = 54, mapId = 1446, x = 0.514, y = 0.287, zone = "Tanaris", subzone = "Gadgetzan", attackers = { { name = "Skullbash", class = "WARRIOR", level = 60, faction = "Horde" }, { name = "Zapzul", class = "SHAMAN", level = 58, faction = "Horde" } }, time = NOW }), ROSTER[6][1], "GUILD")
+end))
+scene("popup-layer", popup(function() NS.layerInvite.show({ key = "k", id = "1", name = ROSTER[7][1], zone = "Winterspring", at = NOW, state = "open", continent = 1 }) end))
+scene("menu-quick", popup(function()
+  for _, f in ipairs(FRAMES) do if f:GetName() == "GuildedMinimapButton" then f:Show(); f:GetScript("OnClick")(f, "RightButton"); return end end
+  error("no minimap button")
+end))
+scene("window-game-options", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show() end))
+scene("popup-duel-card", popup(function() NS.duels.showCard(NS.duels.sampleCard(), true) end))
+scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.runs); NS.runResults.show(r) end))
+scene("popup-bid", popup(function() whisper("GuildedBid", "OPEN|b1|40|45|Lionheart Helm", "RAID") end))
+scene("popup-council", popup(function() whisper("GuildedLC", "OPEN|c1|60|Lionheart Helm", "RAID") end))
+scene("popup-council-priority", popup(function() whisper("GuildedLC", "OPENP|c2|60|120|Lionheart Helm", "RAID") end))
+scene("popup-milestone", popup(function() NS.milestones.reach("level:60", 60, { kind = "level", value = 60, cap = true }); NS.milestones.offer() end))
+-- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
+scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
+scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))
+scene("page-council-open", page("Council", function() NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.simulateCouncil() end))
+function SCENE_NAMES() return table.concat(order, ",") end
+function RUN_SCENE(name) S[name]() end

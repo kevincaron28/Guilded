@@ -211,12 +211,13 @@ local function buildRow(page, ui)
     if label.SetWordWrap then label:SetWordWrap(false) end
   end
   row.raiders:SetWidth(ui.width - 42); row.crafters:SetWidth(ui.width - 42)
-  -- The game's own item tooltip, then everyone who needs it (a long list is cut on the row).
+  -- The item's name, then everyone who needs it (a long list is cut on the row). Text only: Guilded never fills the
+  -- game's tooltip from an item link (taint, see tests/addon-no-global-taint.test.ts).
   row:SetScript("OnEnter", function(self)
     local item = self.item
     if not (item and GameTooltip) then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    if type(item.id) ~= "number" or not (GameTooltip.SetHyperlink and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. item.id)) then GameTooltip:AddLine(item.name) end
+    GameTooltip:AddLine(item.name)
     GameTooltip:AddLine(string.format(L("Missing it: %s"), M.names(item.raiders)), 1, 1, 1, true)
     GameTooltip:Show()
   end)

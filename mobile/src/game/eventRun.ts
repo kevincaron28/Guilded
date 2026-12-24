@@ -16,7 +16,7 @@ const HORDE = { hp: 17, dmg: 5 };
 /** How much of the full fight a hero of this level meets (percent, by level, in between by a straight line): a hero in their
  * first hour has two weapons and no gear, one at 60 has everything. Tuned with scripts/trash-pull-event-sim.ts so the
  * scripted player wins about two in three at every level; a person does better. */
-export const EASE: [number, number][] = [[1, 42], [5, 54], [10, 64], [20, 78], [40, 98], [60, 125]];
+export const EASE: [number, number][] = [[1, 42], [5, 51], [10, 57], [20, 78], [40, 98], [60, 125]];
 export function easeAt(level: number): number {
   const i = EASE.findIndex(([at]) => at >= level);
   if (i <= 0) return EASE[i === 0 ? 0 : EASE.length - 1]![1];

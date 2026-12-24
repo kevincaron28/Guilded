@@ -29,6 +29,7 @@ import { CharacterPage } from "../me/CharacterPage";
 import { DEFAULT_WEB_ORIGIN } from "../links";
 import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView";
 import { bw, nameKey } from "../game/boards";
+import { gameNow } from "../game/unlocks";
 
 /** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
 const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
@@ -72,8 +73,8 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
-    if (IS_GAME) { const rec = await readWeekly(weekKey(new Date())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0 })); }
-    setLocalStreak((await readCryptStreak(dayKey(new Date()), previousDay)).current);
+    if (IS_GAME) { const rec = await readWeekly(weekKey(gameNow())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0 })); }
+    setLocalStreak((await readCryptStreak(dayKey(gameNow()), previousDay)).current);
     // the class last taken into the crypt: the next crypt is one tap away
     const last = await readLastHero();
     if (last && HEROES.some((h) => h.id === last)) setHero(last as HeroId);
@@ -138,7 +139,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
   const startPractice = () => { void writeLastHero(hero); setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
   const startWeekly = () => {
     void writeLastHero(hero);
-    const week = weekKey(new Date());
+    const week = weekKey(gameNow());
     setGame({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
   };
   const finishWeekly = (week: string, score: number) => {

@@ -95,15 +95,14 @@ export function festivalPhase(def: FestivalDef, today: string): FestivalPhase {
 /** Which day of the event today is (1 on the first). */
 export const eventDay = (def: FestivalDef, today: string): number => Math.round((utc(today) - utc(def.start)) / 86_400_000) + 1;
 export const daysLeft = (def: FestivalDef, today: string): number => def.days - eventDay(def, today) + 1;
-/** The event for the hub: the live one, else one whose prizes can still be claimed (only when some are), else the next one a week or less away. */
-export function hubFestival(today: string, a: Account | null): { def: FestivalDef; phase: FestivalPhase } | null {
-  const at = (phase: FestivalPhase) => EVENTS.filter((d) => festivalPhase(d, today) === phase);
-  const live = at("live")[0];
-  if (live) return { def: live, phase: "live" };
-  const claim = at("claim").find((d) => a && claimableGoals(a, d, today).length > 0);
-  if (claim) return { def: claim, phase: "claim" };
-  const soon = at("soon").sort((x, y) => (x.start < y.start ? -1 : 1))[0];
-  return soon && eventDay(soon, today) > -7 ? { def: soon, phase: "soon" } : null;
+/** The events for the hub: the live ones, then every one that is over with prizes still to claim (the next event often starts the
+ * day after), else the next one a week or less away. */
+export function hubFestivals(today: string, a: Account | null): { def: FestivalDef; phase: FestivalPhase }[] {
+  const at = (phase: FestivalPhase) => EVENTS.filter((d) => festivalPhase(d, today) === phase).map((def) => ({ def, phase }));
+  const now = [...at("live"), ...at("claim").filter(({ def }) => a && claimableGoals(a, def, today).length > 0)];
+  if (now.length) return now;
+  const soon = at("soon").sort((x, y) => (x.def.start < y.def.start ? -1 : 1))[0];
+  return soon && eventDay(soon.def, today) > -7 ? [soon] : [];
 }
 
 // ---- the parade ----

@@ -38,7 +38,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
-  const [run, setRun] = useState<{ key: number; run: RunState } | null>(null);
+  const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
   const [done, setDone] = useState<{ won: boolean; points: number; embers: number; renown: number; firstWin: boolean } | null>(null);
   useBack(true, onExit);
   useEffect(() => {
@@ -67,7 +67,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def) });
+    setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     void (async () => {
@@ -76,8 +76,9 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
       const a = await readAccount();
       const level = h?.level ?? def.minLevel;
       const gain = grantRun(a, r, eventStage(def, level), won, 0);
-      const season = afterRun(a, r, "event", won);
-      const ev = finishEvent(a, def, won, gameDay(), seasonPreview());
+      const day = run?.day ?? gameDay(); // the day the fight started: one that runs past midnight on the last day still counts
+      const season = afterRun(a, r, "event", won, day);
+      const ev = finishEvent(a, def, won, day, seasonPreview());
       await writeAccount(a);
       setAccount(a);
       setDone({ won, points: season.points, embers: gain.embers + season.codex.embers, renown: gain.renown, firstWin: ev.firstWin });

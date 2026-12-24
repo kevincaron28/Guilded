@@ -9,6 +9,7 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { asGold } from "./hud";
+import { gameNow } from "../game/unlocks";
 import { BOSSES, MONSTERS, RUSH_END_AT, STEPS_PER_SECOND, bestWeapon, weaponDef, comboMult, dayKey, previousDay, secondsOf, type RunState } from "./engine";
 import { CELL_EMOJI, rushCells, rushShareText } from "./rushShare";
 import { markCryptDay } from "./save";
@@ -67,7 +68,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
   const [streak, setStreak] = useState(0);
   // Trash Pull 1.1 anonymous play counts (a no-op in the Guilded app)
   useEffect(() => { if (rush) void countPlay("crypt_end"); }, [rush]);
-  useEffect(() => { if (!rush) return; void markCryptDay(result.day ?? dayKey(new Date()), previousDay).then((s) => setStreak(s.current)); }, [rush, result.day]);
+  useEffect(() => { if (!rush) return; void markCryptDay(result.day ?? dayKey(gameNow()), previousDay).then((s) => setStreak(s.current)); }, [rush, result.day]);
   // Trash Pull 1.3: season points and codex finds for a finished crypt (a no-op in the Guilded app)
   const [season, setSeason] = useState<SeasonGain | null>(null);
   useEffect(() => { if (rush) void cryptAfterRun(run, mode, score).then(setSeason); }, [rush, run, mode, score]);

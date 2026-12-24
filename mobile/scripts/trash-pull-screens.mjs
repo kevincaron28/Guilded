@@ -6,6 +6,7 @@
 // Playwright's page.route does not see WebSockets: without the two, each picture would make an account on the live server.
 //
 // Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--part 1/4] [--log]
+/* global localStorage, document, getComputedStyle -- used inside the page, not here */
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";

@@ -276,7 +276,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   const banners = hubBanners(lang, account, go, openFestival);
   // gifts to claim show high on the hub, under Play; once claimed the row moves to the end
   const waiting = !!account && giftsOpen(account, gameDay());
-  const gifts = <DailyRow lang={lang} account={account} portrait={PORTRAITS[save?.hero ?? "warrior"] ?? PORTRAITS["warrior"]!} today={gameDay()} onOpen={onGifts} />;
+  const gifts = <DailyRow lang={lang} account={account} today={gameDay()} onOpen={onGifts} />;
   return <Screen onRefresh={reload}>
     {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
       <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>

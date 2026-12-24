@@ -1,6 +1,5 @@
 // The sign-in gifts on the hub (rules: game/dailyGifts.ts): a sheet that opens by itself the first time the hub shows on a day
 // with something to claim, and a row on the hub to open it again. One button claims everything; then the sheet says what came.
-import { useState } from "react";
 import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
@@ -112,7 +111,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
 }
 
 /** The hub's row: lit while something waits, else the streak and what comes next. */
-export function DailyRow({ lang, account, portrait, today, onOpen }: { lang: Lang; account: Account | null; portrait: number; today: string; onOpen: () => void }) {
+export function DailyRow({ lang, account, today, onOpen }: { lang: Lang; account: Account | null; today: string; onOpen: () => void }) {
   if (!account) return null;
   const open = giftsOpen(account, today), streak = streakNow(account.signIn, today), next = nextMilestone(streak);
   return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.row, open && st.rowOpen, pressed && { transform: [{ scale: 0.98 }] }]}>

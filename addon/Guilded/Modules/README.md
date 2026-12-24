@@ -63,6 +63,7 @@ privacy boundaries and the two-client acceptance test.
 | API.lua | always on | (none) | `GuildedAPI` read-only v1 for other addons and WeakAuras (see the file header) |
 | Digest.lua | `digest` | (none) | Login digest: "since your last login" from saved data; `/guilded digest [on/off]` |
 | Consumables.lua | `consumables` | (none) | `/guilded consumes`: who in the group lacks a flask/elixir or food; your own buffs go into your readiness snapshot; buffs are read by spell id and icon (ConsumableData.lua), hidden buffs are "unknown", never "missing" |
+| RaidCheck.lua | `consumables` | (none) | 24 Dec 2026: the raid night check at the bottom of the officers' Raid page and `/guilded raidcheck`: who of the next raid's signed-up raiders lacks a flask or food (the last scan on this PC or the bot, the newer one), what fits them, its lowest auction house price and up to three guild crafters. Reads `GuildedRaidCheck` from the companion (officers' files only); never buys, whispers or posts |
 | ConsumableData.lua | with `consumables` | (none) | Spell ids of flasks, augment and vantus runes and raid buffs, and the food icons (from Ready Check Consumables, MIT) |
 | Ready.lua | always on | Guilded (`CONSUME\|`) | The Ready page and `/guilded ready`: runs on every ready check by itself, each addon reports what it carries |
 | Sim.lua | `sim` | (none) | Test raid / dungeon run for officers |

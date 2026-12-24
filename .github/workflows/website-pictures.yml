@@ -22,24 +22,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: tool }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: site, ref: 'website-polish-${{ matrix.name }}', persist-credentials: false }
+        with: { path: site, ref: ${{ matrix.name == 'beforeboards' && 'main' || format('website-polish-{0}', matrix.name) }}, persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: site/package-lock.json }
       - run: npm ci && npx playwright install --with-deps chromium && npm run site:build
         working-directory: site
       - run: |
           cp ../tool/tool/*.mjs ../tool/tool/*.ts . 2>/dev/null || true
+          if [[ '${{ matrix.name }}' == *boards ]]; then node samples.mjs; npx vitest run tests/zz-public-leaderboard.test.ts tests/zz-web-recruitment.test.ts tests/zz-raids.test.ts > ../samples.log 2>&1 || true; rm -f tests/zz-*; ls dist/site/samples | wc -l; fi
           (node scripts/preview-site.mjs &) ; sleep 2
           node shoot.mjs ../out
         working-directory: site
       - name: New baselines and bot page samples
         run: |
+          rm -rf dist/site/samples; cp ../samples.log ../out/ 2>/dev/null || true
           npm run visual:update > ../out/visual.log 2>&1 || true
           mkdir -p ../out/baselines && cp -r visual/baselines/. ../out/baselines/
-          rm -f shoot.mjs samples.ts
-          npx vitest run > ../out/vitest.log 2>&1 || true
-          npx tsc --noEmit -p . > ../out/tsc.log 2>&1 || true
-          npx eslint . > ../out/eslint.log 2>&1 || true
+          rm -f shoot.mjs samples.mjs only.json
         working-directory: site
       - name: Send the pictures to the output branch
         env: { NAME: '${{ matrix.name }}' }

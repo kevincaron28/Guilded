@@ -46,7 +46,7 @@ scores less (never under 50). A run that skips bosses scores less than a full cl
 route counts, and your season score adds up your best routes in your level bracket (8 at level 60), so try them
 all. The full rules are on the [scoring page](/leaderboards/scoring/).
 
-Seasons follow the game: **Season 2 starts with the first raids on 9 December 2026.** Earlier seasons stay
+Seasons follow the game: **Season 2 started with the first raids on 9 December 2026.** Earlier seasons stay
 readable in the [archive](/leaderboards/).
 
 ## Role grades

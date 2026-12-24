@@ -2,19 +2,20 @@
 
 # Les raids de WoW Forever : Barrow Deeps, Hyjal Summit et Onyxia's Lair
 
-WoW Forever a ouvert le 4 novembre 2026 avec des donjons seulement. Ses premiers raids ouvrent le **9 décembre 2026**,
+WoW Forever a ouvert le 4 novembre 2026 avec des donjons seulement. Ses premiers raids ont ouvert le **9 décembre 2026**,
 et ils ne suivent pas l’ordre dont se souviennent les joueurs de Classic : deux des trois sont nouveaux, et ils
-existent en trois tailles différentes. Cet article résume ce qu’on sait avant la première victoire, ce qui reste
-incertain et comment préparer une guilde.
+existent en trois tailles différentes. Cet article résume ce que contient chaque raid, ce qu’il faut savoir avant d’y
+entrer et comment préparer une guilde.
 
-*Dernière vérification le 5 décembre 2026, avant l’ouverture des raids. Les noms et l’ordre des boss viennent de l’aperçu
-des raids de Blizzard du 20 octobre 2026 et du client de jeu en direct; Blizzard peut encore les changer dans un correctif.*
+*Dernière vérification le 24 décembre 2026. Les noms et l’ordre des boss viennent du client de jeu en direct. Ce que les
+joueurs ont trouvé à l’intérieur vient de guides publics de joueurs (Armory WoW Forever, WoW Forever Progress,
+Foreverchanges); quand seuls des joueurs le rapportent, le texte le dit. Blizzard peut encore tout changer dans un correctif.*
 
 ## Les trois raids en un coup d’œil
 
 | Raid | Joueurs | Boss | Où | Accès (quête d’harmonisation) |
 | --- | --- | --- | --- | --- |
-| Barrow Deeps | 10 | 8 | Sous le mont Hyjal; entrées depuis Mount Hyjal, Winterspring et Blackmaw Hold | Aucun |
+| Barrow Deeps | 10 | 8, et un neuvième caché selon des joueurs | Sous le mont Hyjal; entrées depuis Mount Hyjal, Winterspring et Blackmaw Hold | Aucun |
 | Hyjal Summit | 20 | 13 | Le sommet du mont Hyjal, près de Nordrassil | Aucun |
 | Onyxia's Lair | 40 | 1 | Dustwallow Marsh | Drakefire Amulet |
 
@@ -23,27 +24,36 @@ matin. Le verrouillage est propre à chaque personnage : un alt peut donc se joi
 
 Les tailles comptent plus qu’il n’y paraît. Une guilde de quinze joueurs actifs de niveau 60 peut aligner une équipe
 complète de Barrow Deeps et avoir encore du monde en surplus, alors que Hyjal Summit demande un vrai deuxième groupe
-et Onyxia la plupart d’une grande guilde. Bien des guildes commenceront avec une ou deux équipes de 10 joueurs et
-grandiront jusqu’au raid de 20.
+et Onyxia la plupart d’une grande guilde. Bien des guildes commencent avec une ou deux équipes de 10 joueurs et
+grandissent jusqu’au raid de 20.
+
+Les trois ont été terminés rapidement. Onyxia est tombée quelques minutes après l’ouverture, et la guilde Vexillum a vidé
+Hyjal Summit la première, environ quatre heures et demie après le début. Blizzard a ensuite réduit la vie et les dégâts de
+certains boss le 10 décembre.
 
 ## Barrow Deeps (10 joueurs)
 
-Une ancienne prison sous le mont Hyjal. Les listes de hauts faits du jeu comptent huit rencontres, dans cet ordre :
+Une ancienne prison sous le mont Hyjal. Les cinq premiers boss sont accessibles dès le départ :
 
-1. Chillhowl (appelé « Deepscar Matriarch » dans les versions de test précédentes)
+1. Chillhowl
 2. Elder Tangleclaw
 3. Khalith the Dreadspinner
 4. Well of Sorrow
 5. Amethrax
+
+Les trois derniers attendent derrière la porte de la prison :
+
 6. Del'lynar Songwood
 7. Ravus and Darlissa, une rencontre à deux boss
-8. Sonya Darkhallow, très probablement le dernier boss
+8. Sonya Darkhallow
 
-L’ordre des hauts faits correspond souvent au parcours prévu, mais ce n’est pas un ordre de victoire confirmé : le raid
-se ramifie, et les premières équipes à y entrer découvriront quels chemins sont facultatifs. Cinq des boss laissent
-tomber un **Corrupted Shard**; les fragments portent la mention « combine all shards found within the Barrow Deeps »,
-alors attendez-vous à une récompense pour les équipes qui vident tout le raid sur plusieurs semaines. On ne connaît
-encore aucune mécanique de boss.
+**Pour ouvrir la porte de la prison**, il faut la Brooch of the Wardens. Chacun des cinq premiers boss laisse tomber un
+**Corrupted Shard**; les cinq fragments forment la broche, et des joueurs rapportent qu’elle demande aussi de la réputation
+auprès des Watchers (Honored). Une équipe qui découvre le raid devrait prévoir cinq boss la première semaine et vérifier la
+broche avant de promettre le reste.
+
+Des joueurs rapportent aussi un neuvième boss caché, **Umbrinoth**, après Sonya Darkhallow. Le haut fait du jeu en compte
+huit : vous n’en avez pas besoin pour terminer le raid.
 
 **À apporter :** un raid de dix joueurs ne pardonne pas l’absence d’un rôle. Prévoyez deux tanks et deux ou trois
 heals, et gardez un joueur polyvalent capable de passer à un équipement de soin ou de tank.
@@ -51,11 +61,25 @@ heals, et gardez un joueur polyvalent capable de passer à un équipement de soi
 ## Hyjal Summit (20 joueurs)
 
 Pas l’ancienne bataille du mont Hyjal : ce raid se passe après la défaite d’Archimonde, au sommet de la montagne.
-Blizzard dit qu’il « commence par un combat contre un ancien gardien ». Le client liste **treize boss** répartis sur
-plusieurs ailes, dont le Verdant Labyrinth, l’Undergrove, les Southern Peaks et le Rootspire, et se terminant avec
-**the Wild King**, un druide qui a trahi son serment.
+Il compte **treize boss** répartis sur plusieurs ailes, dont le Verdant Labyrinth, l’Undergrove, les Southern Peaks et le
+Rootspire :
 
-Certaines rencontres montrent déjà des indices dans les noms de sorts du jeu, qui pourraient changer :
+1. Bandalar
+2. Ancient of Decay
+3. Time-Lost Battalion
+4. Sylvestris Dusksong
+5. Old Gloomlurker
+6. Gharalis the Abyssal
+7. Kathris the Haunted
+8. Anara Chillwind
+9. Elder Minderel
+10. Tracker Stillwind
+11. Council of Thorns
+12. Nythus the Dreambound
+13. The Wild King, un druide qui a trahi son serment
+
+Voici ce que révèlent les descriptions de sorts du jeu. Lisez le Journal des donjons avant chaque essai, car c’est ce
+qu’un correctif change en premier :
 
 - **Sylvestris Dusksong** partage une seule réserve de vie avec un deuxième ennemi : les dégâts doivent donc être répartis.
 - **Gharalis the Abyssal** laisse des flaques d’acide; gardez le raid en mouvement.
@@ -71,15 +95,27 @@ La rencontre de Classic revient : un dragon, trois phases. Elle combat au sol, p
 sortent des grottes latérales, puis atterrit de nouveau pour la dernière phase, où le sol entre en éruption.
 
 Pour entrer, il vous faut la **Drakefire Amulet** dans vos sacs, récompense d’une chaîne de quêtes d’harmonisation.
-Dans Classic, cette chaîne envoyait les joueurs aux quatre coins des deux continents et dans la Upper Blackrock Spire;
-attendez-vous à un périple semblable et commencez tôt. Les guildes aident généralement leurs raiders à la faire
+Dans Classic, cette chaîne envoyait les joueurs aux quatre coins des deux continents et dans Upper Blackrock Spire :
+commencez-la bien avant votre première soirée de raid. Les guildes aident généralement leurs raiders à la faire
 ensemble, en une ou deux soirées.
 
 Le conseil classique tient toujours : le tank doit l’orienter loin du raid pour que son souffle et sa queue ne touchent
 personne d’autre, restez hors des cônes avant et arrière, dispersez-vous pendant la phase aérienne et soyez prêts à
 ramasser les dragonnets rapidement.
 
-## Préparer une guilde pour le 9 décembre
+## Qui laisse tomber le palier 1
+
+Les pièces du palier 1 s’obtiennent avec des jetons répartis dans les raids. Les guides de joueurs s’entendent sur ces quatre
+pièces pour l’instant :
+
+| Pièce | Boss | Raid |
+| --- | --- | --- |
+| Casque | Onyxia | Onyxia's Lair |
+| Épaules | Kathris the Haunted | Hyjal Summit |
+| Torse | The Wild King | Hyjal Summit |
+| Bottes | Tracker Stillwind | Hyjal Summit |
+
+## Préparer une guilde pour son premier raid
 
 1. **Comptez vos joueurs de niveau 60 par rôle.** La taille des raids décide des équipes que vous pouvez aligner. Un
    tableur ou un roster de raid en jeu suffit.
@@ -96,10 +132,10 @@ ramasser les dragonnets rapidement.
 6. **Nommez un chef de raid et un substitut.** Une seule voix pendant les appels; le substitut prend la relève si le
    chef se déconnecte.
 
-## Ce qu’on ignore encore
+## Suivre la progression de votre guilde
 
-Avant les premières victoires, personne ne peut confirmer les mécaniques des boss, les tables de butin exactes ni quels
-boss sont facultatifs. On rapporte que l’armure du palier 1 tombe dans les trois raids, mais on ne sait pas quel boss
-laisse tomber quelle pièce. Nous mettrons cet article à jour après la première semaine de raids.
+Guilded enregistre les victoires sur les boss en jeu et montre la progression de chaque guilde sur son
+[tableau des raids](/leaderboards/raids/). Les inscriptions, les réserves et les présences sont expliquées dans le
+[guide de la soirée de raid](/guide/raid-night/).
 
 *Guilded est un projet de fans et n’est pas affilié à Blizzard Entertainment.*

@@ -35,4 +35,4 @@ premier, puis laissez le compagnon synchroniser.
 - **Le bot reste muet ou ne peut pas publier :** `/setup start status:true` et
   `/setup system permissions`.
 
-[Aide à la configuration](/docs/AI_SETUP_HELP.html) · [Demander sur Discord ↗](https://discord.gg/YjzFwtP64V)
+[Aide à la configuration (en anglais)](/docs/AI_SETUP_HELP.html) · [Demander sur Discord ↗](https://discord.gg/YjzFwtP64V)

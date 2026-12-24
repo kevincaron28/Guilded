@@ -1,8 +1,16 @@
-<p class="eyebrow">FREE · ANDROID</p>
+<p class="eyebrow">FREE · ANDROID AND IPHONE</p>
 <h1>Guilded on your phone</h1>
 <p class="lead">The Guilded phone app: your guild's raids, tools and leaderboards, away from the game.</p>
 
 <p>Sign in with Discord to see your own guild. The leaderboards work without signing in. The app is in English and French, and it reads the same data as the website, the addon and the Discord bot, so nothing needs to be set up twice.</p>
+{{PLAY_BADGE}}
+<div class="phone-gallery">
+<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Next raid and calls for help (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Next raid and calls for help</figcaption></figure>
+<figure><a href="/images/phone/app-raid-answer.webp"><img src="/images/phone/app-raid-answer.webp" alt="Answer a raid in one tap (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Answer a raid in one tap</figcaption></figure>
+<figure><a href="/images/phone/app-group-finder.webp"><img src="/images/phone/app-group-finder.webp" alt="Dungeon and PvP groups (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Dungeon and PvP groups</figcaption></figure>
+<figure><a href="/images/phone/app-raid-record.webp"><img src="/images/phone/app-raid-record.webp" alt="Your raid record (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Your raid record</figcaption></figure>
+</div>
+<p class="small">Sample pictures with made-up data. <a href="/features/">More phone pictures</a></p>
 
 <h2>Raids</h2>
 <ul>
@@ -28,7 +36,7 @@
 <h2>Leaderboards</h2>
 <ul>
 <li><strong>Dungeons</strong>: top characters and guilds by level range, class and role filters, a search, and each dungeon's fastest runs.</li>
-<li><strong>Duels, PvP and raids</strong>: win rate and streaks, kill/death ratio, each guild's raid progress, the newest boss kills and the world firsts.</li>
+<li><strong>Duels, PvP and raids</strong>: win rate and streaks, kill/death ratio, each guild's raid progress, the newest boss kills and the first kills recorded on Guilded.</li>
 <li><strong>Players</strong>: follow players, compare two of them side by side, and see the race to 60. Players you follow and your own guild stand out on every board.</li>
 </ul>
 
@@ -44,6 +52,8 @@
 
 <h2>Get it</h2>
 {{PLAY_BADGE}}
-<p>The app is free. iPhone is not available yet.</p>
+<p>The app is free.</p>
+<h3>On iPhone</h3>
+<p>Open <a href="/webapp/">guildedwow.com/webapp/</a> in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. It is the same app, without notifications.</p>
 
 <p class="small">Guilded is a free, independent project. It is not affiliated with Blizzard Entertainment.</p>

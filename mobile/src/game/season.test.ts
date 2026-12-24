@@ -29,7 +29,8 @@ describe("Season of Frost track", () => {
     expect(seasonPhase(S, addDays(S.end, GRACE_DAYS))).toBe("grace");
     expect(seasonPhase(S, addDays(S.end, GRACE_DAYS + 1))).toBe("closed");
     expect(currentSeason("2026-12-23")?.phase).toBe("soon");
-    expect(currentSeason("2027-04-01")).toBeNull();
+    // after the Season of Frost closes, the next season (Season of Embers, 6 April) shows as coming
+    expect(currentSeason("2027-04-01")).toMatchObject({ def: { id: "embers-2027" }, phase: "soon" });
     expect(daysBetween("2027-02-09", "2027-03-08")).toBe(27);
   });
 

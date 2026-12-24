@@ -6,8 +6,8 @@ import { ARENAS, BOSSES, MONSTERS, choose, offersFor, step, type RunState } from
 import { ARENA_THEMES, BOSS_LOOKS } from "../play/looks";
 import { ZONES } from "./content";
 import { newAccount } from "./account";
-import { newHero } from "./progress";
-import { FROST_CRYPT_ARENA, FROST_CRYPT_BOSS, FROST_CRYPT_ID, frostCryptRun, frostCryptStage } from "./frostCrypt";
+import { newHero, stageMods } from "./progress";
+import { CRYPT_EASE, FROST_CRYPT_ARENA, FROST_CRYPT_BOSS, FROST_CRYPT_ID, frostCryptRun, frostCryptStage } from "./frostCrypt";
 
 const FROST_POOL = (() => { const z = ZONES.find((x) => x.id === "frosthollow")!; return new Set([...z.pool[1], ...z.pool[2], ...z.pool[3], ...z.pool.elite]); })();
 
@@ -38,6 +38,21 @@ describe("Trash Pull 1.3's Frost Crypt", () => {
     const ids = new Set<string>();
     for (let level = 2; level < 50; level++) for (const o of offersFor(run, level, 0)) ids.add(o.id);
     for (const id of ["rime_glaive", "frost_nova", "storm_totem", "hunting_spirits", "frost_sigil", "spirit_bell"]) expect(ids.has(id)).toBe(true);
+  });
+
+  it("is gentler than Frosthollow's own dungeon, since every hero can join the event (balance 24 Dec 2026)", () => {
+    const h = { ...newHero("shaman"), level: 30 };
+    const run = frostCryptRun("shaman", h, 77);
+    const zone = ZONES.find((z) => z.id === "frosthollow")!;
+    const dungeon = stageMods("shaman", h, frostCryptStage(30), false, undefined, { zoneIndex: ZONES.indexOf(zone) });
+    for (const k of ["foeHp", "foeDmg", "bossHp", "bossDmg", "foeSpeed"] as const) {
+      expect(CRYPT_EASE[k]).toBeLessThanOrEqual(100);
+      expect(run.mods![k]).toBe(Math.round((dungeon[k] * CRYPT_EASE[k]) / 100));
+    }
+    expect(run.mods!.foeHp).toBeLessThan(dungeon.foeHp);
+    // the hero's own numbers are left as they are
+    expect(run.mods!.hp).toBe(dungeon.hp);
+    expect(run.mods!.dmg).toBe(dungeon.dmg);
   });
 
   it("scales to the hero's level, with no level gap", () => {

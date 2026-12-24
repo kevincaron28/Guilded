@@ -76,6 +76,20 @@ export const EVENTS: FestivalDef[] = [
       { metric: "weekly", need: 2, prize: { k: "title", id: "crypt_regular" } },
       { metric: "kills", need: 10000, prize: { k: "title", id: "horde_breaker" } }
     ]
+  },
+  {
+    // Season 2's event (game/season.ts SEASON_OF_EMBERS, 6 April to 3 May 2027): its last two weeks. Fire's headliners, one
+    // more each day, under the Blood Moon (half again as many monsters, more experience and gold). Kevin picked the Season of
+    // Embers on 23 December 2026.
+    id: "ember-night-2027", name: t("Ember Night", "Nuit des Braises"), tag: t("Season of Embers event", "Événement de la Saison des Braises"),
+    about: t("The Cinderdeep never really went out. Tonight its fires climb back to the surface, and the moon burns red over the crowd they bring. Beat the night's headliners as they come and clear the ashes.",
+      "Le Gouffre-Braise ne s'est jamais vraiment éteint. Cette nuit, ses feux remontent à la surface, et la lune brûle rouge au-dessus de la foule qu'ils amènent. Bats les têtes d'affiche de la nuit à mesure qu'elles arrivent et nettoie les cendres."),
+    start: "2027-04-20", days: 14, art: "defeat", color: "#ff7a2a", parade: ["cinderdeep-8", "cinderdeep-9", "sunscar-8", "sunscar-9"], twist: "blood_moon",
+    goals: [
+      { metric: "stamps", need: 1, prize: { k: "title", id: "kindled" } },
+      { metric: "stamps", need: 4, prize: { k: "frame", id: "cinderstorm" } },
+      { metric: "kills", need: 5000, prize: { k: "title", id: "night_burner" } }
+    ]
   }
 ];
 

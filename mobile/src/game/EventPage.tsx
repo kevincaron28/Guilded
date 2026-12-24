@@ -34,7 +34,7 @@ import { StylePicker } from "./StylePicker";
 import { OpensOn } from "./OpensOn";
 import { addDays } from "./season";
 import { afterRun, lockAccount } from "./seasonRun";
-import { shortDate, sw } from "./seasonWords";
+import { shortDate, seasonGainLine, sw } from "./seasonWords";
 import { UNLOCKS, gameDay, unlocked } from "./unlocks";
 
 interface Done { won: boolean; first: boolean; boss: string; portrait: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
@@ -217,7 +217,7 @@ function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; 
     {done.level !== null ? <Text style={st.levelUp}>{ew(lang, "levelUp", { n: done.level })}</Text> : null}
     <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Text>
     {done.gold ? <Money copper={done.gold} /> : null}
-    {done.points ? <Text style={[st.muted, { color: "#9fd8ff" }]}>❄ {sw(lang, "gainSeason", { n: done.points })}</Text> : null}
+    {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}>{seasonGainLine(lang, done.points).text}</Text> : null}
     {canGo ? <Pressable onPress={onAgain} style={[st.cta, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "again")}</Text></Pressable> : null}
     <Pressable onPress={onBack} style={st.ghost} accessibilityRole="button"><Text style={st.back}>{ew(lang, "back")}</Text></Pressable>
   </View>;

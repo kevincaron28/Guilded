@@ -1,5 +1,7 @@
 // Words of the 1.3 season track, the codex and the Frostfall event, English and French in tu like the rest of the game.
 import type { Lang } from "../i18n";
+import { SEASON_OF_FROST, currentSeason } from "./season";
+import { gameDay } from "./unlocks";
 
 const S = {
   back: { en: "Back", fr: "Retour" },
@@ -87,7 +89,7 @@ const S = {
   cryptWon: { en: "The Warden falls!", fr: "Le Gardien tombe !" },
   cryptLost: { en: "The Warden holds the crypt this time", fr: "Le Gardien garde la crypte cette fois" },
   // run results
-  gainSeason: { en: "Season of Frost: +{n} points", fr: "Saison du Givre : +{n} points" },
+  gainSeason: { en: "{name}: +{n} points", fr: "{name} : +{n} points" },
   gainCodex: { en: "Codex: {n} new (+{e} embers)", fr: "Codex : {n} nouveaux (+{e} braises)" }
 } satisfies Record<string, { en: string; fr: string }>;
 
@@ -103,4 +105,10 @@ export function sw(lang: Lang, key: SeasonWord, vars?: Record<string, string | n
 export function shortDate(lang: Lang, day: string): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y!, m! - 1, d!).toLocaleDateString(lang === "fr" ? "fr-CA" : "en-CA", { month: "short", day: "numeric" });
+}
+
+/** A run's season points line, with the season of the day's sign, name and colour ("❄ Season of Frost: +40 points"). */
+export function seasonGainLine(lang: Lang, n: number, today: string = gameDay()): { text: string; color: string } {
+  const def = currentSeason(today)?.def ?? SEASON_OF_FROST;
+  return { text: `${def.mark} ${sw(lang, "gainSeason", { name: def.name[lang], n })}`, color: def.color };
 }

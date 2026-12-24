@@ -42,6 +42,7 @@ D'autres raids, une saison gratuite et des événements ouvrent à leur date d'i
 | 23 February | Raid 3: The Hollow Crown, and the Frost Crypt event |
 | 9 March | Raid 4: The Sunken Court, keyed dungeons, Tidebreak |
 | 23 March | The Key Cup, to 5 April |
+| 6 April | Season of Embers, to 3 May, with Ember Night from 20 April |
 
 The dates are in the game (`mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts`) and in `site/trash-pull-calendar.json`, which
 a phone reads when it is online. Changing that file moves a date without a Play upload. **To launch on another day**, change

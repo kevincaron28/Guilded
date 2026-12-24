@@ -36,6 +36,7 @@ DAYS = [
     ("2027-02-26", "veteran", "The Frost Crypt", True),
     ("2027-03-12", "veteran", None, False),             # Tidebreak: its banner opens co-op
     ("2027-03-25", "veteran", None, False),             # the Key Cup: its banner opens the campaign
+    ("2027-04-22", "veteran", "Ember Night", True),     # the Season of Embers' event
 ]
 
 

@@ -2,7 +2,7 @@
 // the day (daily runs) or the practice best, and the way out.
 import { countPlay } from "../game/playCounter";
 import { cryptAfterRun, type SeasonGain } from "../game/seasonRun";
-import { sw } from "../game/seasonWords";
+import { seasonGainLine, sw } from "../game/seasonWords";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -93,7 +93,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
         <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
         {streak > 0 ? <Text style={styles.streak}>🔥 {w(lang, "playStreak", { n: streak })}</Text> : null}
-        {season?.points ? <Text style={[styles.streak, { color: "#9fd8ff" }]}>❄ {sw(lang, "gainSeason", { n: season.points })}</Text> : null}
+        {season?.points ? <Text style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]}>{seasonGainLine(lang, season.points).text}</Text> : null}
         {season?.codex.found.length ? <Text style={[styles.streak, { color: "#ffcf8a" }]}>📖 {sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</Text> : null}
         <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
       </Animated.View> : null}

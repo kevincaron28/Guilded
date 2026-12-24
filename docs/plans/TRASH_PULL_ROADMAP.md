@@ -11,7 +11,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
 | Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
 | The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |
-| The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; painted boss art still to make |
+| The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; boss art painted (24 December) |
 | The Key Cup | 23 March 2027 | Keyed dungeon event to 5 April | Built, opens by date |
 | Season of Embers | 6 April 2027 | Second free season to 3 May, with Ember Night from 20 April | Built, opens by date |
 | Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |

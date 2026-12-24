@@ -9,7 +9,7 @@ import { useCues } from "../play/sound";
 import { colors } from "../ui";
 import { SIGN_IN_STREAK, eventGift, giftsOpen, nextMilestone, streakNow, type Given } from "./dailyGifts";
 import { Confetti } from "./EventBanner";
-import { EVENT_ART } from "./eventArt";
+import { PAGE_BANNER } from "../campaign/PageBanner";
 import { lastDay, type Gift } from "./events";
 import { dg } from "./giftWords";
 import { CALENDAR_EMBERS, calendarToday } from "./returnCalendar";
@@ -49,7 +49,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
     <View style={st.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={dg(lang, "go")} />
       <Animated.View entering={ZoomIn.springify().damping(16)} style={st.card}>
-        <ImageBackground source={EVENT_ART.victory} style={st.head} resizeMode="cover">
+        <ImageBackground source={PAGE_BANNER.victory} style={st.head} resizeMode="cover">
           <View style={st.headShade} />
           {given ? <Confetti height={92} /> : null}
           <Text style={st.title}>{given ? dg(lang, "got") : dg(lang, "title")}</Text>

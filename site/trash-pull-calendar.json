@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "unlocks": {
+    "raid_roost": "2027-01-25",
+    "arsenal": "2027-02-09",
+    "codex": "2027-02-09",
+    "raid_crown": "2027-02-23",
+    "raid_court": "2027-03-09",
+    "keys": "2027-03-09"
+  },
+  "events": {
+    "great-pull-2027": { "start": "2027-01-07", "days": 18 },
+    "horde-weeks-2027": { "start": "2027-01-25", "days": 15 }
+  },
+  "seasons": {
+    "frost-2027": { "start": "2027-02-09", "end": "2027-03-08" },
+    "frostfall-2027": { "start": "2027-02-09", "end": "2027-02-23" }
+  }
+}

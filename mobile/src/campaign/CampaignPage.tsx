@@ -33,6 +33,8 @@ import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
 import { afterRun, type SeasonGain } from "../game/seasonRun";
 import { sw } from "../game/seasonWords";
+import { unlockDef, unlocked } from "../game/unlocks";
+import { OpensOn } from "../game/OpensOn";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
@@ -151,7 +153,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
       if (keyOut.embers) account.embers += keyOut.embers;
     }
     // 1.3: season points and codex finds
-    const season = afterRun(account, run, "stage", result.won);
+    const season = afterRun(account, run, "stage", result.won, undefined, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
     setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
@@ -284,7 +286,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
     {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
-    {heroic && canHeroic ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : null}
+    {heroic && canHeroic ? (unlocked("keys") ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : <OpensOn lang={lang} def={unlockDef("keys")} />) : null}
     {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
       <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
         <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>

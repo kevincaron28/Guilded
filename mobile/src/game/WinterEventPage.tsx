@@ -19,13 +19,13 @@ import { gearTier } from "../campaign/gear";
 import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
 import { ensureCampaignContent, stageById } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
-import { dayKey } from "../campaign/bounties";
 import { twistDef } from "../campaign/twists";
 import { FROSTFALL, eventLevel, eventPhase, finishEvent } from "./winterEvent";
 import { eventStage, winterRun } from "./winterRun";
 import { shownLook, titleName } from "./cosmetics";
 import { afterRun, seasonPreview } from "./seasonRun";
 import { shortDate, sw } from "./seasonWords";
+import { gameDay } from "./unlocks";
 
 export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
@@ -43,7 +43,7 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
   }, []);
 
   if (!save || !account) return <View style={st.center}><ActivityIndicator color={colors.gold} /></View>;
-  const def = FROSTFALL, today = dayKey(new Date()), preview = seasonPreview();
+  const def = FROSTFALL, today = gameDay(), preview = seasonPreview();
   const phase = eventPhase(def, today, preview);
   const hero = save.heroes[save.hero] ? save.hero : null;
   const h = hero ? heroSave(save, hero) : null;
@@ -70,7 +70,7 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
       const level = h?.level ?? def.minLevel;
       const gain = grantRun(a, r, eventStage(def, level), won, 0);
       const season = afterRun(a, r, "event", won);
-      const ev = finishEvent(a, def, won, dayKey(new Date()), seasonPreview());
+      const ev = finishEvent(a, def, won, gameDay(), seasonPreview());
       await writeAccount(a);
       setAccount(a);
       setDone({ won, points: season.points, embers: gain.embers + season.codex.embers, renown: gain.renown, firstWin: ev.firstWin });

@@ -16,7 +16,15 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "icebreaker", name: t("Icebreaker", "Brise-glace") },
   { id: "blizzard_tank", name: t("Blizzard Tank", "Tank du blizzard") },
   { id: "frost_monarch", name: t("Frost Monarch", "Monarque du givre") },
-  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") }
+  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") },
+  // the launch event and Horde Weeks (game/events.ts)
+  { id: "day_one", name: t("Day One Puller", "Puller du premier jour") },
+  { id: "headliner", name: t("Headliner", "Tête d'affiche") },
+  { id: "great_puller", name: t("The Great Puller", "Maître du Grand Ménage") },
+  { id: "sweeper", name: t("Street Sweeper", "Balayeur de rues") },
+  { id: "last_standing", name: t("Last One Standing", "Dernier debout") },
+  { id: "crypt_regular", name: t("Crypt Regular", "Habitué de la crypte") },
+  { id: "horde_breaker", name: t("Horde Breaker", "Briseur de horde") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
@@ -25,7 +33,10 @@ export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
   { id: "glacier", name: t("Glacier frame", "Cadre du glacier"), color: "#e4f4ff", glow: "#a8dcff", inner: "#6fa8d8" },
-  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" }
+  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" },
+  { id: "confetti", name: t("Confetti frame", "Cadre confettis"), color: "#ff5fa2", glow: "#ffc94a", inner: "#5fd0ff" },
+  { id: "grand_opening", name: t("Grand Opening frame", "Cadre de la grande ouverture"), color: "#ffc94a", glow: "#ffdf7a", inner: "#d0304a" },
+  { id: "horde_iron", name: t("Horde Iron frame", "Cadre en fer de la Horde"), color: "#8a8f98", glow: "#ff7a4a", inner: "#ff7a4a" }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */
@@ -33,7 +44,9 @@ export interface LookDef { id: string; name: Text; tint: [number, number, number
 export const LOOKS: LookDef[] = [
   { id: "frostbite", name: t("Frostbite look", "Allure engelure"), tint: [0.55, 0.82, 1], strength: 0.4 },
   { id: "aurora", name: t("Aurora look", "Allure d'aurore"), tint: [0.42, 1, 0.72], strength: 0.36 },
-  { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 }
+  { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 },
+  { id: "golden", name: t("Golden look", "Allure dorée"), tint: [1, 0.8, 0.25], strength: 0.46 },
+  { id: "embercoat", name: t("Embercoat look", "Allure de braise"), tint: [1, 0.42, 0.2], strength: 0.4 }
 ];
 
 export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string }

@@ -1,0 +1,187 @@
+// Trash Pull's events (owner, 23 December 2026: "a major update for release, huge event"; 24 December: dated, no extra work).
+// Every event is a definition in EVENTS: its first day and length, an optional parade of headliner bosses (one more opens each
+// day, met at the hero's own level, and every one already opened stays open to the end), and goals counted over everything
+// the player does while it runs. Goals pay looks only (titles, nameplate frames, hero looks), never power. One page shows any
+// of them (game/EventPage.tsx) and the hub carries a banner for the one that is live. Works alone: nothing needs other players,
+// a board or a server. Saved in the account (Account.festivals); game/calendarSync.ts can move a first day from the website.
+import type { Text } from "../play/engine";
+import type { TwistId } from "../campaign/twists";
+import type { Account } from "../campaign/account";
+import { grantCosmetic } from "./cosmetics";
+
+const t = (en: string, fr: string): Text => ({ en, fr });
+
+export type Metric =
+  /** Different headliners beaten in this event. */
+  | "stamps"
+  /** Monsters cleared, in every mode. */
+  | "kills"
+  /** Whole minutes survived in the Endless Horde, added up. */
+  | "endless"
+  /** Weeks with a finished weekly crypt. */
+  | "weekly"
+  /** Co-op dungeons and raid bosses won (AI allies count). */
+  | "coop"
+  /** Raid bosses won. */
+  | "raid"
+  /** The highest key won. */
+  | "key";
+export type Prize = { k: "title" | "frame" | "look"; id: string };
+export interface Goal { metric: Metric; need: number; prize: Prize }
+export interface FestivalDef {
+  id: string; name: Text; tag: Text; about: Text;
+  /** First local day, and how many days it runs. */
+  start: string; days: number;
+  /** The page's and the banner's picture (game/EventPage.tsx EVENT_ART) and colour. */
+  art: "victory" | "defeat" | "frost" | "fen" | "armory"; color: string;
+  /** The headliners, in the order they open: campaign stage ids. */
+  parade?: string[];
+  /** The twist every headliner fight carries. */
+  twist?: TwistId;
+  goals: Goal[];
+}
+
+/** Every zone's great foe, then every dungeon's last boss, easiest zone first: sixteen headliners. */
+const HEADLINERS = [
+  "brightvale-8", "brightvale-9", "harrowfields-8", "harrowfields-9", "gloamwood-8", "gloamwood-9", "mirefen-8", "mirefen-9",
+  "sunscar-8", "sunscar-9", "frosthollow-8", "frosthollow-9", "cinderdeep-8", "cinderdeep-9", "blightmarch-8", "blightmarch-9"
+];
+
+export const EVENTS: FestivalDef[] = [
+  {
+    // The launch event. Its first day is the day Trash Pull goes public: move it with the launch (here, or on the website).
+    id: "great-pull-2027", name: t("The Great Pull", "Le Grand Ménage"), tag: t("Launch event", "Événement de lancement"),
+    about: t("Trash Pull is open to the world, and every monster in it heard the news. They are coming all at once: twice the horde, softer targets, and a new headliner boss at the end of the line every day. Whatever your level, they meet you there.",
+      "Trash Pull ouvre ses portes au monde entier, et tous les monstres ont eu la nouvelle. Ils arrivent tous en même temps : deux fois plus de monstres, plus fragiles, et une nouvelle tête d'affiche au bout de la file chaque jour. Peu importe ton niveau, ils t'attendent au tien."),
+    start: "2027-01-07", days: 18, art: "victory", color: "#ffc94a", parade: HEADLINERS, twist: "great_pull",
+    goals: [
+      { metric: "stamps", need: 1, prize: { k: "title", id: "day_one" } },
+      { metric: "stamps", need: 4, prize: { k: "frame", id: "confetti" } },
+      { metric: "stamps", need: 8, prize: { k: "title", id: "headliner" } },
+      { metric: "stamps", need: 12, prize: { k: "frame", id: "grand_opening" } },
+      { metric: "stamps", need: 16, prize: { k: "title", id: "great_puller" } },
+      { metric: "kills", need: 3000, prize: { k: "title", id: "sweeper" } },
+      { metric: "kills", need: 20000, prize: { k: "look", id: "golden" } }
+    ]
+  },
+  {
+    id: "horde-weeks-2027", name: t("Horde Weeks", "Les semaines de la Horde"), tag: t("Event", "Événement"),
+    about: t("The horde did not go home. Hold out in the Endless Horde, finish the weekly crypt, and clear as many as you can: everything you play counts.",
+      "La horde n'est pas rentrée chez elle. Tiens bon dans la Horde sans fin, finis la crypte de la semaine et élimine tout ce que tu peux : tout ce que tu joues compte."),
+    start: "2027-01-25", days: 15, art: "defeat", color: "#ff7a4a",
+    goals: [
+      { metric: "endless", need: 10, prize: { k: "title", id: "last_standing" } },
+      { metric: "endless", need: 40, prize: { k: "frame", id: "horde_iron" } },
+      { metric: "endless", need: 90, prize: { k: "look", id: "embercoat" } },
+      { metric: "weekly", need: 2, prize: { k: "title", id: "crypt_regular" } },
+      { metric: "kills", need: 10000, prize: { k: "title", id: "horde_breaker" } }
+    ]
+  }
+];
+
+// ---- dates ----
+
+const utc = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+const addDays = (day: string, n: number): string => new Date(utc(day) + n * 86_400_000).toISOString().slice(0, 10);
+/** Days after the end that a reached goal can still be claimed. */
+export const CLAIM_DAYS = 7;
+export const lastDay = (def: FestivalDef): string => addDays(def.start, def.days - 1);
+export type FestivalPhase = "soon" | "live" | "claim" | "over";
+export function festivalPhase(def: FestivalDef, today: string): FestivalPhase {
+  if (today < def.start) return "soon";
+  if (today <= lastDay(def)) return "live";
+  return today <= addDays(lastDay(def), CLAIM_DAYS) ? "claim" : "over";
+}
+/** Which day of the event today is (1 on the first). */
+export const eventDay = (def: FestivalDef, today: string): number => Math.round((utc(today) - utc(def.start)) / 86_400_000) + 1;
+export const daysLeft = (def: FestivalDef, today: string): number => def.days - eventDay(def, today) + 1;
+/** The event for the hub: the live one, else one whose prizes can still be claimed (only when some are), else the next one a week or less away. */
+export function hubFestival(today: string, a: Account | null): { def: FestivalDef; phase: FestivalPhase } | null {
+  const at = (phase: FestivalPhase) => EVENTS.filter((d) => festivalPhase(d, today) === phase);
+  const live = at("live")[0];
+  if (live) return { def: live, phase: "live" };
+  const claim = at("claim").find((d) => a && claimableGoals(a, d, today).length > 0);
+  if (claim) return { def: claim, phase: "claim" };
+  const soon = at("soon").sort((x, y) => (x.start < y.start ? -1 : 1))[0];
+  return soon && eventDay(soon, today) > -7 ? { def: soon, phase: "soon" } : null;
+}
+
+// ---- the parade ----
+
+/** The headliners open today, in order (none before the event; all of them once the parade has passed). */
+export const openHeadliners = (def: FestivalDef, today: string): string[] =>
+  (festivalPhase(def, today) === "live" ? (def.parade ?? []).slice(0, eventDay(def, today)) : []);
+/** Today's headliner: the newest one, or null once every one has come. */
+export function todaysHeadliner(def: FestivalDef, today: string): string | null {
+  return festivalPhase(def, today) === "live" ? def.parade?.[eventDay(def, today) - 1] ?? null : null;
+}
+
+// ---- progress ----
+
+export interface FestivalState { stamps: string[]; n: Partial<Record<Exclude<Metric, "stamps">, number>>; claimed: number[] }
+export const newFestival = (): FestivalState => ({ stamps: [], n: {}, claimed: [] });
+export const festivalState = (a: Account, def: FestivalDef): FestivalState => a.festivals?.[def.id] ?? newFestival();
+export const metricValue = (s: FestivalState, m: Metric): number => (m === "stamps" ? s.stamps.length : s.n[m] ?? 0);
+
+/** What one finished run brings to an event. */
+export interface FestivalFacts { kills: number; endlessMinutes?: number; newWeek?: boolean; coopWin?: boolean; raidWin?: boolean; keyWon?: number; headliner?: string }
+
+/** Counts a finished run toward every event live today. Returns whether anything was counted. */
+export function countFestivals(a: Account, f: FestivalFacts, today: string): boolean {
+  let any = false;
+  for (const def of EVENTS) {
+    if (festivalPhase(def, today) !== "live") continue;
+    const old = festivalState(a, def);
+    const s: FestivalState = { stamps: [...old.stamps], n: { ...old.n }, claimed: old.claimed };
+    const add = (m: Exclude<Metric, "stamps">, v: number) => { if (v > 0) { s.n[m] = (s.n[m] ?? 0) + Math.floor(v); any = true; } };
+    add("kills", f.kills);
+    add("endless", f.endlessMinutes ?? 0);
+    if (f.newWeek) add("weekly", 1);
+    if (f.coopWin) add("coop", 1);
+    if (f.raidWin) add("raid", 1);
+    if (f.keyWon && f.keyWon > (s.n.key ?? 0)) { s.n.key = f.keyWon; any = true; }
+    if (f.headliner && openHeadliners(def, today).includes(f.headliner) && !s.stamps.includes(f.headliner)) { s.stamps.push(f.headliner); any = true; }
+    a.festivals = { ...(a.festivals ?? {}), [def.id]: s };
+  }
+  return any;
+}
+
+export type GoalState = "open" | "ready" | "claimed";
+export function goalState(s: FestivalState, def: FestivalDef, i: number): GoalState {
+  if (s.claimed.includes(i)) return "claimed";
+  const g = def.goals[i]!;
+  return metricValue(s, g.metric) >= g.need ? "ready" : "open";
+}
+/** Goals reached and not claimed yet, while the event runs and for a week after. */
+export function claimableGoals(a: Account, def: FestivalDef, today: string): number[] {
+  const phase = festivalPhase(def, today);
+  if (phase !== "live" && phase !== "claim") return [];
+  const s = festivalState(a, def);
+  return def.goals.map((_, i) => i).filter((i) => goalState(s, def, i) === "ready");
+}
+export function claimGoal(a: Account, def: FestivalDef, i: number, today: string): Prize | null {
+  if (!claimableGoals(a, def, today).includes(i)) return null;
+  const s = festivalState(a, def), prize = def.goals[i]!.prize;
+  a.festivals = { ...(a.festivals ?? {}), [def.id]: { ...s, claimed: [...s.claimed, i].sort((x, y) => x - y) } };
+  grantCosmetic(a, prize.k, prize.id);
+  return prize;
+}
+
+export function parseFestivals(raw: unknown): Record<string, FestivalState> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: Record<string, FestivalState> = {};
+  for (const def of EVENTS) {
+    const r = (raw as Record<string, unknown>)[def.id];
+    if (!r || typeof r !== "object") continue;
+    const { stamps, n, claimed } = r as Record<string, unknown>;
+    const s = newFestival();
+    if (Array.isArray(stamps)) s.stamps = [...new Set(stamps.filter((x): x is string => typeof x === "string" && !!def.parade?.includes(x)))];
+    if (n && typeof n === "object") for (const m of ["kills", "endless", "weekly", "coop", "raid", "key"] as const) {
+      const v = (n as Record<string, unknown>)[m];
+      if (typeof v === "number" && Number.isFinite(v) && v > 0) s.n[m] = Math.floor(v);
+    }
+    if (Array.isArray(claimed)) s.claimed = [...new Set(claimed.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < def.goals.length))].sort((x, y) => x - y);
+    out[def.id] = s;
+  }
+  return Object.keys(out).length ? out : null;
+}

@@ -135,6 +135,9 @@ if (existsSync("site/downloads")) cpSync("site/downloads", `${out}/downloads`, {
 // The companion reads /releases.json before GitHub: the installer's version, size and SHA-256 and the
 // addon zips' SHA-256 (companion-app/update-check.cjs, addon-installer.cjs).
 copyFileSync("site/releases.json", `${out}/releases.json`);
+// Trash Pull's calendar: the days its raids, season and events open (mobile/src/game/calendarSync.ts reads it, so a date can
+// move without a new Play upload).
+copyFileSync("site/trash-pull-calendar.json", `${out}/trash-pull-calendar.json`);
 // Google's public ownership files are curated separately from other local files.
 // They are served on both sites by the existing static asset binding.
 if (existsSync("site/verification")) {

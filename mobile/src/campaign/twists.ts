@@ -6,7 +6,7 @@
 import type { RunMods, ShrineKind, SpawnEvent, Text } from "../play/engine";
 import type { StageDef } from "./content";
 
-export type TwistId = "blood_moon" | "elite_pack" | "frenzy" | "hulking" | "glass_cannon" | "swarm_night" | "ambush" | "gold_rush" | "blessed" | "fog" | "frost";
+export type TwistId = "blood_moon" | "elite_pack" | "frenzy" | "hulking" | "glass_cannon" | "swarm_night" | "ambush" | "gold_rush" | "blessed" | "fog" | "frost" | "great_pull";
 
 export interface TwistDef {
   id: TwistId; name: Text; text: Text;
@@ -42,7 +42,9 @@ export const TWISTS: TwistDef[] = [
 /** Events' own twists (game/winterEvent.ts): kept out of TWISTS, so a stage never rolls one and the stages' rolls stay as they were. */
 export const EVENT_TWISTS: TwistDef[] = [
   // Trash Pull 1.3 winter event: icy ground slows everyone, and the cold brings more of them
-  { id: "frost", name: t("Frostfall", "Tombée du givre"), text: t("Icy ground: monsters are 18% slower, you are 10% slower, and a quarter more of them come.", "Sol glacé : les monstres sont 18 % plus lents, toi 10 % plus lent, et il en vient un quart de plus."), bonus: 30, color: "#8fd0ee" }
+  { id: "frost", name: t("Frostfall", "Tombée du givre"), text: t("Icy ground: monsters are 18% slower, you are 10% slower, and a quarter more of them come.", "Sol glacé : les monstres sont 18 % plus lents, toi 10 % plus lent, et il en vient un quart de plus."), bonus: 30, color: "#8fd0ee" },
+  // the launch event (game/events.ts): the biggest pulls in the game, made of soft targets
+  { id: "great_pull", name: t("The Great Pull", "Le Grand Ménage"), text: t("Twice as many monsters, each with far less Health. Mow them down.", "Deux fois plus de monstres, chacun avec bien moins de Santé. Fauche-les."), bonus: 0, color: "#ffc94a" }
 ];
 
 export const twistDef = (id: string | undefined): TwistDef | undefined => (id ? TWISTS.find((x) => x.id === id) ?? EVENT_TWISTS.find((x) => x.id === id) : undefined);
@@ -62,6 +64,9 @@ export function stageTwist(stage: Pick<StageDef, "id" | "kind">, seed: number): 
   return allowed[Math.floor(rng() * allowed.length)]!.id;
 }
 
+/** The Great Pull: twice the monsters, their Health and damage as a share of the stage's own (tuned with scripts/trash-pull-event-sim.ts). */
+export const GREAT_PULL = { count: 2, foeHp: 0.5, foeDmg: 0.75 };
+
 /** A twist's changes to the hero and the monsters (heroHp: the hero's Health before the twist, class and gear). */
 export function twistMods(mods: RunMods, twist: TwistId | undefined, heroHp: number): RunMods {
   if (!twist) return mods;
@@ -72,6 +77,7 @@ export function twistMods(mods: RunMods, twist: TwistId | undefined, heroHp: num
     case "glass_cannon": m.dmg += 40; m.hp -= Math.round(heroHp * 0.3); break;
     case "ambush": if (m.bossAt < 1_000_000) { m.bossAt = Math.round(m.bossAt * 0.6); m.bossHp = Math.round(m.bossHp * 0.8); } break;
     case "blessed": m.hp += Math.round(heroHp * 0.25); m.regen += 8; break;
+    case "great_pull": m.foeHp = Math.round(m.foeHp * GREAT_PULL.foeHp); m.foeDmg = Math.round(m.foeDmg * GREAT_PULL.foeDmg); break;
     case "frost": m.foeSpeed = Math.round(m.foeSpeed * 0.82); m.speed -= 10; break;
     default: break;
   }
@@ -82,6 +88,7 @@ export function twistMods(mods: RunMods, twist: TwistId | undefined, heroHp: num
 export function twistWaves(events: SpawnEvent[], twist: TwistId | undefined): SpawnEvent[] {
   if (twist === "blood_moon") for (const e of events) { if (e.n > 1 || e.h) e.n = Math.round(e.n * 1.5); }
   if (twist === "hulking") for (const e of events) { if (e.n > 1) e.n = Math.max(1, Math.round(e.n * 0.6)); }
+  if (twist === "great_pull") for (const e of events) { if (e.n > 1 || e.h) e.n = Math.round(e.n * GREAT_PULL.count); }
   if (twist === "frost") for (const e of events) { if (e.n > 1 || e.h) e.n = Math.round(e.n * 1.25); }
   return events;
 }

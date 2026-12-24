@@ -449,6 +449,11 @@ function M.buildPage(page, ui)
   view.scan = at(newButton(page, "Read calendar", 110, function()
     if ns.calendar and ns.calendar.scanEvents then ns.calendar.scanEvents(function() M.refreshView() end) end
   end), page, 300, -36)
+  -- The last raid night (Modules/RaidRecap.lua): the same card that opens by itself after a raid.
+  if ns.raidRecap and (not ns.moduleActive or ns.moduleActive("raidrecap")) then
+    view.recap = at(newButton(page, "Raid recap", 110, function() ns.raidRecap.show() end), page, 416, -36)
+    under(view.recap, view.scan, "RIGHT", 6, 0)
+  end
   for i = 1, PER_PAGE do
     local block = { top = -76 - (i - 1) * ROW }
     block.text = at(newLabel(page, "", "GameFontHighlight"), page, 0, block.top)

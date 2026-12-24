@@ -16,6 +16,10 @@ describe("generated pages kept out of Google's index (AdSense low value content,
     expect(generatedPageNoindex("/leaderboards/guilds/", q("lang=fr"))).toBe(false);
     expect(generatedPageNoindex("/leaderboards/guilds/", q())).toBe(false);
     expect(generatedPageNoindex("/leaderboards/guilds/", q("ref=curseforge&utm_medium=addon"))).toBe(false);
+    // The Worker forwards every /forever/ page with ?edition=forever: the plain boards must stay indexable.
+    expect(generatedPageNoindex("/leaderboards/guilds/", q("edition=forever"))).toBe(false);
+    expect(generatedPageNoindex("/leaderboards/", q("edition=forever&lang=fr"))).toBe(false);
+    expect(generatedPageNoindex("/leaderboards/dungeons/", q("edition=forever&dungeon=230"))).toBe(true);
   });
   it("leaves guides, articles, written guild pages and the rest alone", () => {
     for (const path of ["/", "/guide/start/", "/articles/forever-raids/", "/g/quebec-gold/", "/players/", "/recruitment/", "/me/"]) {

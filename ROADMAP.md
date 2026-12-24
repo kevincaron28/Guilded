@@ -95,8 +95,8 @@ Suggested 10.4.0, "Raid night": what is merged since 10.3.0 (list above), AN1, A
 
 | # | Idea | Where | Effort | State |
 | --- | --- | --- | --- | --- |
-| NV1 | Raid supplies: for a planned raid, one shared list of the flasks and food the signed-up raiders need, with what the guild bank holds, today's price, who can craft it, and an "I'll bring it" button in game and in Discord. The website's raid preparation page already has a supplies list with pledges (`src/services/raid-planning.ts`). Nothing is bought, traded or sent. The item list stays a data file, because Blizzard may change consumables | Addon, companion, bot, website | Large | In progress (24 December), after NV2 |
-| NV2 | Raid recap window in game after the last boss: kills, tries and the best try per boss, who came, loot. The addon already records pulls and kills (`Modules/RaidProgress.lua`). Private until someone presses Share | Addon | Small to medium | In progress (24 December) |
+| NV1 | Raid supplies: for a planned raid, one shared list of the flasks and food the signed-up raiders need, with what the guild bank holds, today's price, who can craft it, and an "I'll bring it" button in game and in Discord. The website's raid preparation page already has a supplies list with pledges (`src/services/raid-planning.ts`). Nothing is bought, traded or sent. The item list stays a data file, because Blizzard may change consumables | Addon, companion, bot, website | Large | Built (24 December): `/guilded supplies`, the Supplies button on raid posts, `src/services/raid-supplies.ts`. The website page keeps its own pledges on the officer's written plan; joining the two is left for later. Waits for Kevin's yes to merge |
+| NV2 | Raid recap window in game after the last boss: kills, tries and the best try per boss, who came, loot. The addon already records pulls and kills (`Modules/RaidProgress.lua`). Private until someone presses Share | Addon | Small to medium | Merged 24 December (#1941), goes out with 10.4.0 |
 | NV3 | Officer quick start: a guild leader path in the first-run setup (loot rule, first raid night, a line to share with the guild), addon only at first | Addon | Medium | Waits for Kevin's pick |
 | NV4 | Fair bench in game: officers see who sat out lately when they fill the raid. The website works it out already (`src/services/bench-rotation.ts`); advice only | Addon, companion | Small to medium | Waits for Kevin's pick |
 | NV5 | Addon check on the Officer page: who runs Guilded and who is on an old version. Today it is one chat line, `/guilded peers` | Addon | Small | Waits for Kevin's pick |
@@ -145,6 +145,26 @@ What the website already has, so it is not on this list: role and class filters 
 | WP13 | Members-only website pages for guild news (pinned announcements), polls, the activity feed and My week, which exist on the phone only | #1833, #1834, #1836, #1837, #1838, #1839, #1849 | Large | Merged 23 Dec (#1906): /me/news, /me/polls, /me/activity, /me/week; the phone's personal weekly checklist stays on the phone; live after the next bot redeploy |
 
 Not recommended: a website copy of the phone's Wowhead news tab (#1860). It would be headlines from another site, the kind of low-value content AdSense refused.
+
+## Website polish, page by page — requested 23 December 2026 (Kevin: "go through the guilded website page by page and make sure everything is polished and professional research for insparation and add to roadmao if anything is missing")
+
+Every public page was pictured in English and French, on a phone (390 px) and a computer (1280 px), and checked for overflow, contrast, headings, pictures, links and stale text. The live boards were read too. Kevin said "Merge and redeploy" on 24 December.
+
+| # | What | Where | State |
+| --- | --- | --- | --- |
+| WS1 | Design pass: readable line length and text size, calmer headings, even cards, the quick reference as cards on a phone, the release date beside the version, French #links that land on the French text, the two hidden parts of the link guide shown again | Static site, PR #1929 | Merged 24 Dec; live with the site build |
+| WS2 | Old text: raid and dungeon articles rewritten now that the raids are open, phone app page with pictures and iPhone, stale tiles, one duplicate download page kept out of Google | Static site, PR #1925 | Merged 24 Dec; live with the site build |
+| WS3 | Boards and guild pages: "World firsts" became "First kills on Guilded" (other guilds killed those bosses first), same logo and colours as the site, tabs and breadcrumbs on the raid pages, the overview opens on the busiest level range, long guild rosters fold, class names in French, clearer empty, sign-in and 404 pages | Bot pages, PR #1926 | Merged 24 Dec; live after the next bot redeploy |
+| WS4 | The phone app still says "World firsts" on its Raids board (`mobile/src/stats/RaidsBoard.tsx`, `raidsView.ts`, words in EN and FR). Same wrong claim as the website: call them "First kills on Guilded". The JSON field stays `worldFirsts` | Phone app | To do |
+| WS5 | `docs/WEEKLY_RECORDS_REDDIT_TEMPLATE.md` tells us to post "World first on [boss]" and "firsts are worldwide". Do not post that: only first kills among Guilded guilds are known | Docs, marketing | To do |
+| WS6 | New pictures for the features page: today's are from 9.0.7 to 9.6 and several windows are empty (crafting orders, open raids, raid sign-up, calendar). Retake with real data on the polished 10.4.0 screens, names hidden | Needs the game on Kevin's PC | To do, after the addon screen polish |
+| WS7 | Weekly recap on guild pages shows times that cannot be right (Dire Maul in 4:01, Blackmaw Hold in 4:42, both faster than the records beside them) and lists records out of order. Find where partial runs get in (`src/services/guild-page-recap.ts`) | Bot | To do |
+| WS8 | French boards mix "tu" and "vous". The static site and most boards say "vous": choose one and sweep `src/services/*-web.ts`, `guild-directory.ts`, `linked-signins.ts`, `raid-progress.ts` | Bot pages | To do, Kevin picks tu or vous |
+| WS9 | The streamer kit page says Guilded is "in beta" twice; the rest of the site presents 10.3.0 as a release | `site/pages/streamers.md`, `.fr.md` | Kevin decides |
+| WS10 | The addon runs on five WoW versions since 10.2.0, and Discord sync since 10.3.0, but the public pages speak of WoW Forever only (the 7 November rule). Say so on the download page, or keep it quiet | Static site | Kevin decides |
+| WS11 | Quebec Gold's guild page intro names cores that are not the core shown under it (Pull Before Ready). Kevin rewrites it with `/mod page` | Discord | Kevin |
+| WS12 | Ideas from strong raid and addon sites, not started: a short stat strip and "on this page" links on the raid boards, a small FAQ on the download page, a boss list with kill counts per raid | Bot pages, static site | Ideas |
+| WS13 | The French sample pictures of the phone app say "Les Profondeurs": the raid name must stay "Barrow Deeps" in French too. Change the names in `mobile/store/capture-screenshots.mjs`, then retake `site/images/phone/app-*-fr.webp` and the French store pictures | Phone app pictures | To do |
 
 ## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
 

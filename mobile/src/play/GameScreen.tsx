@@ -14,6 +14,7 @@ import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
+import { botDir, botPull } from "./devbot";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
@@ -340,7 +341,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }
         }
         fx.calm = playPrefs().calm;
-        const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
+        const dir = uiRef.current === "play" ? botDir(run) ?? directionOf(stick.current) : 0;
+        if (uiRef.current === "play" && botPull(run) && session.pull()) { sound.play("suck"); fx.trauma = Math.min(1, fx.trauma + 0.25); }
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done

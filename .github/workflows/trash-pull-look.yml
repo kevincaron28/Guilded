@@ -1,0 +1,41 @@
+name: Trash Pull films
+# Temporary branch, never merged: films fights of the web export with a scripted thumb, frame by frame, for judging how they look.
+on:
+  push:
+    branches: ["trash-pull-look*"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { APP_VARIANT: game, CI: "1", EXPO_PUBLIC_COOP_RELAY: "ws://127.0.0.1:9/never", EXPO_PUBLIC_GUILDED_WEB_URL: "http://127.0.0.1:9" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+        working-directory: mobile
+      - run: |
+          mkdir -p public && cp node_modules/canvaskit-wasm/bin/full/canvaskit.wasm public/
+          npx --no-install expo export --platform web --output-dir "$RUNNER_TEMP/web"
+        working-directory: mobile
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: look-web, path: "${{ runner.temp }}/web", retention-days: 1 }
+  film:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { scene: [first, mage, late, loss] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ github.run_id }} -n look-web -D "$RUNNER_TEMP/web"
+      - run: sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq ffmpeg >/dev/null; mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.66.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools-try/film.mjs" "$RUNNER_TEMP/web" "$RUNNER_TEMP/film" ${{ matrix.scene }}

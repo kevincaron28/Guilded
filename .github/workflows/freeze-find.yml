@@ -1,0 +1,58 @@
+name: Trash Pull freeze diagnosis (temporary branch only)
+on:
+  push:
+    branches: [trash-pull-freeze-find, trash-pull-freeze-proof]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: freeze-find-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_VARIANT: game
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+        working-directory: mobile
+      - run: npx --no-install expo prebuild --platform android --no-install --clean
+        working-directory: mobile
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: mobile/android
+      - run: cp "$(ls mobile/android/app/build/outputs/apk/release/*.apk | head -1)" game.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-apk
+          path: game.apk
+  play:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [walk, walk2, stand, stand2, walk-anim, stand-anim]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} -n game-apk
+      - run: |
+          sed -e 's#^python3 "$here/android-smoke.py".*#APK="$apk" python3 "$here/freeze-find.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$MODE" || status=$?#' -e 's#^if \[ "$pkg" = "top.kcaron.trashpull" \]; then#if false; then#' scripts/android-emulator-smoke.sh > scripts/freeze-emulator.sh
+          grep -n "freeze-find\|if false" scripts/freeze-emulator.sh
+          bash scripts/freeze-emulator.sh "$PWD/game.apk" top.kcaron.trashpull freeze-out
+        env:
+          MODE: ${{ matrix.mode }}

@@ -181,11 +181,13 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
+    console.log("TPDIAG setFinished");
     setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(result.won || gaveUp ? {} : { fall: fallOf(run) }), ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
 
+  console.log(`TPDIAG campaign render finished=${!!finished} game=${game ? game.key : 0}`);
   const closeGame = () => { setGame(null); setFinished(null); };
 
   let body;
@@ -587,6 +589,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   // each reward lands with its own sound, in step with its animation below: the stars climb, the gold clinks, loot drops
   const cue = useCues(["shard0", "shard1", "shard2", "coins", "levelup", "latch", "chest"]);
   useEffect(() => {
+    console.log("TPDIAG overlay mounted");
     if (result.won) for (let n = 1; n <= result.stars; n++) cue(`shard${n - 1}`, 250 + n * 260);
     cue("coins", 620);
     if (r.levels > 0) cue("levelup", 1300);
@@ -598,7 +601,8 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   // the account's box only when it has news: the renown and embers themselves are in the line of spoils
   const more = !!a && (a.levelAfter > a.levelBefore || !!finished.season?.points || !!finished.season?.codex.found.length || a.bestHeat || a.bounties.length > 0 || a.bountyBonus > 0 || a.unlocked.length > 0);
   const betterInBag = save.bag.some((it) => itemScore(it) > (h.gear[it.slot] ? itemScore(h.gear[it.slot]!) : 0));
-  return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
+  console.log("TPDIAG overlay render");
+  return <Animated.View onLayout={(e) => console.log(`TPDIAG overlay layout ${JSON.stringify(e.nativeEvent.layout)}`)} entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 30 }]}>
       <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={styles.resultStage}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>

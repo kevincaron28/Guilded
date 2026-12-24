@@ -733,10 +733,10 @@ function crowdMonster(run: RunState, c: NonNullable<BlitzMods["crowd"]>, r: Rng,
 }
 
 /** Where a newcomer steps in: just off a phone's screen (wider up and down than sideways), on a side that keeps turning. */
-function crowdSpot(run: RunState, r: Rng): [number, number] {
+function crowdSpot(run: RunState, r: Rng, side = run.blitz!.side): [number, number] {
   let x = run.x, y = run.y;
   for (let i = 0; i < 5; i++) {
-    const a = (run.blitz!.side + below(r, 14) - 7 + 13 * i) & 63, far = 16 * SUB * below(r, 6);
+    const a = (side + below(r, 14) - 7 + 13 * i) & 63, far = 16 * SUB * below(r, 6);
     x = run.x + ((COS(a) * (205 * SUB + far)) >> 10); y = run.y + ((SINE(a) * (375 * SUB + far)) >> 10);
     if (x > 0 && y > 0 && x < ARENA && y < ARENA && !isBlocked(run, x, y)) break;
   }
@@ -749,11 +749,12 @@ function tickCrowd(run: RunState): void {
   if (!c || run.tick % 6 !== 0 || run.bossDown) return;
   const r = { s: b.rng };
   let live = 0;
-  const far = 640 * SUB;
+  // just out of view on every side: a hero who runs meets the horde again ahead, never an empty field
+  const farX = 330 * SUB, farY = 520 * SUB;
   for (const m of run.monsters) {
     if (m.boss || m.ward) continue;
     const dx = m.x - run.x, dy = m.y - run.y;
-    if (dx > far || dx < -far || dy > far || dy < -far) { [m.x, m.y] = crowdSpot(run, r); m.vx = 0; m.vy = 0; }
+    if (dx > farX || dx < -farX || dy > farY || dy < -farY) { [m.x, m.y] = crowdSpot(run, r, run.moving ? run.face : b.side); m.vx = 0; m.vy = 0; }
     live++;
   }
   const want = crowdAt(mods, run.tick) - live;

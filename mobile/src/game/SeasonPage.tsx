@@ -20,6 +20,7 @@ import { RewardIcon, rewardLabel } from "./RewardIcon";
 import { lockAccount, seasonPreview } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { shortDate, sw } from "./seasonWords";
+import { Glyph } from "../play/Glyph";
 
 export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -86,7 +87,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
           </View>
           {state === "claimed" ? <Text style={st.claimed}>✓ {sw(lang, "claimed")}</Text>
             : canNow ? <Pressable onPress={() => change((a) => { claimTier(a, def, tier, today, preview); })} style={st.claimBtn} accessibilityRole="button"><Text style={st.claimText}>{sw(lang, "claim")}</Text></Pressable>
-              : <Text style={st.lock}>🔒</Text>}
+              : <Glyph k="lock" size={20} />}
         </Animated.View>;
       })}
     </View>

@@ -1,5 +1,6 @@
 // The run's juice: particles, damage numbers, hit flashes, screen shake, the hurt and level-up glows and the camera. All of it
 // is drawing only, in floating point and in engine units (1 unit = 16 sub-units); the rules never read it.
+import { ATLAS } from "./atlas";
 import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
 
@@ -31,6 +32,15 @@ const BLOOD: Record<string, Rgba> = {
   bat: [0.45, 0.35, 0.6, 1], boss: [1, 0.8, 0.4, 1]
 };
 
+/** The painted hit spark, or the soft dot on a sheet without it. */
+const HIT_PAINTED = "fx:hit" in ATLAS;
+/** How long a chest stays (ms): 150 closed, 200 bursting open, then open, the last 400 fading. */
+export const CHEST_MS = 2350;
+/** How long a used shrine stays (ms), fading. */
+export const SPENT_MS = 1500;
+/** How long the breath and the shared blow show as they land (ms). */
+export const LANDING_MS = 250;
+
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Fx {
@@ -49,6 +59,13 @@ export class Fx {
   xpShown = 0;
   /** Loot beams where an elite or the boss fell (world units, real time ms): purple for epic, orange for legendary. */
   beams: { x: number; y: number; at: number; color: Rgba }[] = [];
+  /** Chests opened where an elite fell or a shrine gave one (world units, real time ms). */
+  chests: { x: number; y: number; at: number }[] = [];
+  /** Shrines just taken. */
+  spent: { x: number; y: number; at: number }[] = [];
+  /** A breath (all but the safe circle) or a shared blow landing: its circle. The engine drops the hazard on the step it lands. */
+  landings: { k: "breath" | "soak"; x: number; y: number; r: number; at: number }[] = [];
+  private standing = new Set<number>();
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
   /** Fallen monsters, drawn toppling and fading where they died (world units, real time ms; `monster` is its id or "boss"). */
@@ -89,7 +106,9 @@ export class Fx {
           if (++shown > most && !e.big) break;
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
           // the impact: a white-hot flash where the blow landed and sparks thrown off it (bigger on an elite or the boss)
-          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
+          this.burst(e.x / SUB, e.y / SUB - 6, 1, HIT_PAINTED
+            ? { sprite: "fx:hit", color: [1, 0.97, 0.85, 0.85], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [38, 46] : [22, 28], additive: true, grow: 0.3 }
+            : { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
           this.burst(e.x / SUB, e.y / SUB, e.big ? 5 : 3, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [90, 190], life: [0.12, 0.24], size: [7, 11], additive: true, align: true });
           if (now - this.lastHitSound > 70) { cue("hit", 0.88 + Math.random() * 0.24); this.lastHitSound = now; }
           break;
@@ -178,6 +197,24 @@ export class Fx {
       }
     }
     if (kills >= 1) cue("kill", 0.9 + Math.random() * 0.2);
+  }
+
+  /** Read once a frame: chests as they open, shrines as they are taken, and the breath and shared blow as they land. Drawing only. */
+  watch(run: RunState, now: number): void {
+    const near = (a: { x: number; y: number }, x: number, y: number) => a.x === x && a.y === y;
+    this.chests = this.chests.filter((c) => now - c.at < CHEST_MS);
+    this.spent = this.spent.filter((c) => now - c.at < SPENT_MS);
+    this.landings = this.landings.filter((c) => now - c.at < LANDING_MS);
+    for (const e of run.effects) {
+      const x = e.x / SUB, y = e.y / SUB;
+      if (e.k === "chest" && !this.chests.some((c) => near(c, x, y))) this.chests.push({ x, y, at: now });
+      // `d` marks the gap of a boss's closing ring, which is no breath
+      else if ((e.k === "soak" || (e.k === "safe" && !e.d)) && e.ttl <= 3 && !this.landings.some((l) => near(l, x, y))) this.landings.push({ k: e.k === "soak" ? "soak" : "breath", x, y, r: e.r / SUB, at: now + (e.ttl / 30) * 1000 });
+    }
+    run.shrines?.forEach((s, i) => {
+      if (!s.got) { this.standing.add(i); return; }
+      if (this.standing.delete(i)) this.spent.push({ x: s.x / SUB, y: s.y / SUB, at: now });
+    });
   }
 
   /** A weapon awakened: a double golden ring, a fountain of stars and a jolt around the hero. */

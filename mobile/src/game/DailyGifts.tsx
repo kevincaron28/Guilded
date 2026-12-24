@@ -15,6 +15,7 @@ import { dg } from "./giftWords";
 import { CALENDAR_EMBERS, calendarToday } from "./returnCalendar";
 import { RewardIcon, rewardFull, rewardLabel } from "./RewardIcon";
 import { shortDate } from "./seasonWords";
+import { Glyph } from "../play/Glyph";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
 
@@ -49,7 +50,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
     <View style={st.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={dg(lang, "go")} />
       <Animated.View entering={ZoomIn.springify().damping(16)} style={st.card}>
-        <ImageBackground source={PAGE_BANNER.victory} style={st.head} resizeMode="cover">
+        <ImageBackground source={PAGE_BANNER.gifts} style={st.head} resizeMode="cover">
           <View style={st.headShade} />
           {given ? <Confetti height={92} /> : null}
           <Text style={st.title}>{given ? dg(lang, "got") : dg(lang, "title")}</Text>
@@ -88,7 +89,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
           <View style={st.block}>
             <View style={st.rowHead}>
               <Text style={st.label}>{dg(lang, "streak").toUpperCase()}</Text>
-              <Text style={st.flame}>🔥 {daysText(lang, streak)}</Text>
+              <Text style={st.flame}><Glyph k="streak" size={16} /> {daysText(lang, streak)}</Text>
             </View>
             {next ? <View style={st.next}>
               <View style={{ flex: 1 }}>
@@ -115,10 +116,10 @@ export function DailyRow({ lang, account, today, onOpen }: { lang: Lang; account
   if (!account) return null;
   const open = giftsOpen(account, today), streak = streakNow(account.signIn, today), next = nextMilestone(streak);
   return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.row, open && st.rowOpen, pressed && { transform: [{ scale: 0.98 }] }]}>
-    <Text style={st.rowIcon}>🎁</Text>
+    <Glyph k="gift" size={36} />
     <View style={{ flex: 1 }}>
       <Text style={st.rowTitle} numberOfLines={1}>{open ? dg(lang, "waiting") : dg(lang, "title")}</Text>
-      <Text style={st.small} numberOfLines={1}>{open ? `🔥 ${daysText(lang, streak)}` : `🔥 ${daysText(lang, streak)}${next ? ` · ${dg(lang, "streakNext", { n: next.days, gift: rewardFull(lang, next.gift) })}` : ""}`}</Text>
+      <Text style={st.small} numberOfLines={1}><Glyph k="streak" size={13} /> {daysText(lang, streak)}{!open && next ? ` · ${dg(lang, "streakNext", { n: next.days, gift: rewardFull(lang, next.gift) })}` : ""}</Text>
     </View>
     {open ? <View style={st.dot} /> : null}
     <Text style={st.chev}>›</Text>
@@ -155,7 +156,6 @@ const st = StyleSheet.create({
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
   row: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
   rowOpen: { borderColor: colors.gold, backgroundColor: "#33260f" },
-  rowIcon: { fontSize: 28 },
   rowTitle: { color: "#fff6e0", fontSize: 16, fontWeight: "800" },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#3fbf5f" },
   chev: { color: colors.gold, fontSize: 28 }

@@ -55,10 +55,10 @@ const riftCast = (run: RunState) => run.effects.some((e) => e.k === "warn" && e.
 const riftMarks = (run: RunState) => run.effects.filter((e) => e.k === "warn" && e.d === 2);
 
 describe("The Sunken Court (Trash Pull 1.4)", () => {
-  it("is the fourth raid: four level 60 bosses in the fen, a step above the Hollow Crown", () => {
+  it("is the fourth raid: four level 60 bosses in their drowned palace, a step above the Hollow Crown", () => {
     expect(RAIDS.map((r) => r.id)).toEqual(["searingdepths", "obsidraroost", "hollowcrown", "sunkencourt"]);
     const court = RAIDS[3]!, crown = RAIDS[2]!;
-    expect(court.arena).toBe("fen");
+    expect(court.arena).toBe("sunken_court");
     expect(court.stages.map((s) => s.id)).toEqual(COURT);
     const def = (id: string) => CAMPAIGN_BOSSES.find((b) => b.id === id)!;
     const top = (z: typeof court, k: "hp" | "dmg") => Math.max(...z.stages.map((s) => def(s.boss!)[k]));
@@ -91,7 +91,7 @@ describe("The Sunken Court (Trash Pull 1.4)", () => {
       const p = partyRun(id, five(), 404);
       expect(p.members).toHaveLength(5);
       expect(p.run.boss).toBe(RAIDS[3]!.stages[COURT.indexOf(id)]!.boss);
-      expect(p.run.arena).toBe("fen");
+      expect(p.run.arena).toBe("sunken_court");
     }
   });
 

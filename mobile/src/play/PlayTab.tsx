@@ -22,7 +22,7 @@ import { readCampaign } from "../campaign/save";
 import { panel } from "../ui/panel";
 import { loadGame } from "./skiaReady";
 import { clock, w } from "./words";
-import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes";
+import { ROLE_COLOR, playableCharacters, type PlayAs } from "./heroes";
 import { parseMeCharacters } from "../me/meData";
 import Constants from "expo-constants";
 import { WEEKLY_CHEST, createWeeklyRun, readWeekly, saveWeekly, weekKey, weeklySeed } from "../game/weeklyCrypt";
@@ -33,6 +33,7 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView";
 import { bw, nameKey } from "../game/boards";
 import { gameNow } from "../game/unlocks";
+import { Glyph } from "./Glyph";
 
 /** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
 const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
@@ -176,7 +177,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
     <Text style={[styles.rank, i < 3 && { color: colors.gold }]}>{i + 1}</Text>
     {GUILDED && r.hero && PORTRAITS[r.hero] ? <Image source={PORTRAITS[r.hero]} style={styles.rowImg} accessibilityLabel={HEROES.find((h) => h.id === r.hero)?.name[lang] ?? r.hero} /> : null}
     {nameCell(r.name)}
-    {r.won ? <Text style={styles.crown}>♛</Text> : null}
+    {r.won ? <Glyph k="crown" size={16} /> : null}
     <Text style={styles.small}>{clock(r.seconds)}</Text>
     <Text style={styles.score}>{r.score.toLocaleString()}</Text>
   </View>;
@@ -212,11 +213,11 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
           <Text style={styles.rushLine}>{w(lang, "rushLine")}</Text>
         </View> : null}
         {view && view.member && view.streak.current > 0 ? <View style={styles.streak}>
-          <Text style={styles.flame}>🔥</Text>
+          <Glyph k="streak" size={24} />
           <Text style={styles.streakText}>{w(lang, "streak", { n: view.streak.current })}</Text>
           <Text style={styles.streakBest}>{w(lang, "bestStreak", { n: view.streak.best })}</Text>
         </View> : localStreak > 0 ? <View style={styles.streak}>
-          <Text style={styles.flame}>🔥</Text>
+          <Glyph k="streak" size={24} />
           <Text style={styles.streakText}>{w(lang, "playStreak", { n: localStreak })}</Text>
         </View> : null}
       </ImageBackground>
@@ -257,7 +258,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
               style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[h.id]} style={styles.heroImg} />
               <Text style={[styles.heroName, { color: readable(h.color) }]} numberOfLines={1}>{h.name[lang]}</Text>
-              <Text style={[styles.heroRole, { color: ROLE_COLOR[h.role] }]}>{ROLE_MARK[h.role]} {w(lang, h.role)}</Text>
+              <Text style={[styles.heroRole, { color: ROLE_COLOR[h.role] }]}><Glyph k={h.role} size={14} /> {w(lang, h.role)}</Text>
             </Pressable>
           </Animated.View>;
         })}
@@ -265,7 +266,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
       {(() => { const h = HEROES.find((x) => x.id === hero)!; return <View style={styles.gift}>
         <Text style={[styles.giftName, { color: readable(h.color) }]}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
         <Text style={styles.giftText}>{h.gift[lang]}</Text>
-        <Text style={styles.heroHp}>♥ {h.hp}</Text>
+        <Text style={styles.heroHp}><Glyph k="heart" size={14} /> {h.hp}</Text>
       </View>; })()}
 
       {door?.kind === "done" ? <Card style={{ marginTop: 16 }}>
@@ -335,7 +336,6 @@ const styles = StyleSheet.create({
   omenText: { color: "#e6dccb", fontSize: 13, marginTop: 1 },
   rushLine: { color: colors.muted, fontSize: 12, marginTop: 6 },
   streak: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, backgroundColor: "rgba(0,0,0,0.4)", alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
-  flame: { fontSize: 16 },
   streakText: { color: "#ffcf8a", fontWeight: "800" },
   streakBest: { color: colors.muted, fontSize: 12 },
   heroes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
@@ -367,7 +367,6 @@ const styles = StyleSheet.create({
   rowMe: { backgroundColor: "#2a2416", borderRadius: 8 },
   rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   name: { color: colors.text, flex: 1, fontWeight: "600" },
-  crown: { color: colors.gold },
   small: { color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] },
   rowImg: { width: 22, height: 22 },
   played: { marginBottom: 4 },

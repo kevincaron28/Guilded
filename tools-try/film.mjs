@@ -23,7 +23,7 @@ const W = 390, H = 780, FPS = 20;
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true, locale: "en-CA", timezoneId: "America/Toronto" });
 await ctx.addInitScript(({ store, bot }) => {
   globalThis.__bot = bot;
-  if (!localStorage.getItem("seeded")) { localStorage.setItem("seeded", "1"); localStorage.setItem("guilded.play.sound", "off"); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); }
+  if (!localStorage.getItem("seeded")) { localStorage.setItem("seeded", "1"); localStorage.setItem("guilded.play.sound", "off"); localStorage.setItem("guilded.play.prefs", JSON.stringify({ crowd: "full" })); for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); }
   // the clock: real until __film() is called, then moved by hand
   const real = { now: performance.now.bind(performance), raf: requestAnimationFrame.bind(window), caf: cancelAnimationFrame.bind(window), st: setTimeout.bind(window), ct: clearTimeout.bind(window), si: setInterval.bind(window), ci: clearInterval.bind(window) };
   const RealDate = Date, shift = RealDate.parse("2027-01-07T15:00:00Z") - RealDate.now();

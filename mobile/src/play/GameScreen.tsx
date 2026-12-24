@@ -321,7 +321,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       const dtMs = last ? now - last : 16.7;
       last = now;
-      const lowEnd = watch.tick(dt);
+      const lowEnd = (globalThis as { __bot?: string }).__bot ? false : watch.tick(dt);
       fx.lowEnd = lowEnd;
       const run = session.run;
       const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";

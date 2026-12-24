@@ -1,6 +1,6 @@
 // The run's juice: particles, damage numbers, hit flashes, screen shake, the hurt and level-up glows and the camera. All of it
 // is drawing only, in floating point and in engine units (1 unit = 16 sub-units); the rules never read it.
-import { SUB, type RunState, RING_R } from "./engine";
+import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
 
 export type Rgba = [number, number, number, number];
@@ -202,6 +202,21 @@ export class Fx {
       this.burst(px, py, 2, { sprite: "fx:puff", color: [0.36, 0.26, 0.2, 0.85], speed: [30, 120], life: [0.4, 0.8], size: [18, 34], grow: 1.5, drag: 2.6 });
       this.burst(px, py, 1, { sprite: "fx:spark", color: [1, 0.55, 0.2, 1], speed: [120, 260], life: [0.25, 0.5], size: [9, 14], additive: true, align: true });
     }
+  }
+
+  /** The boss is down: the whole horde falls with it, a wave running out from the hero (the fight is over; only the picture changes). */
+  rout(run: RunState, now: number): void {
+    const near = run.monsters.map((m) => ({ m, d: Math.hypot(m.x - run.x, m.y - run.y) / SUB })).sort((a, b) => a.d - b.d);
+    const fallen: Fx["corpses"] = [];
+    near.forEach(({ m, d }, i) => {
+      const at = this.shown.get(m.id), x = at?.x ?? m.x / SUB, y = at?.y ?? m.y / SUB, def = MONSTERS[m.k];
+      if (d > 560 || !def) return;
+      fallen.push({ monster: def.id, x, y, at: now + d * 0.9, side: at?.side ?? (m.x < run.x ? "r" : "l"), big: m.elite ? 0.5 : 0, boss: false });
+      if (i < 44) this.burst(x, y - 6, 1, { sprite: "fx:puff", color: [0.55, 0.42, 0.34, 0.7], speed: [20, 90], life: [0.4, 0.8], size: [16, 28], grow: 1.6, drag: 2.6 });
+    });
+    this.corpses = [...fallen, ...this.corpses]; // the boss lies on top
+    this.ring(run.x / SUB, run.y / SUB, 520, [1, 0.85, 0.45, 0.9], 0.7);
+    run.monsters = [];
   }
 
   /** The hero goes down: a red burst and a hard shake before the result. */

@@ -419,7 +419,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         for (const e of out.events) {
           if (e.k === "boss" && blitz) { slowMo.current = 0.12; setAwoke(null); setChestGain(null); }
           if (e.k === "boss") { warn(run.rush ? `${w(lang, "bossArrives", { name: bossName })}\n${w(lang, "roar")}` : w(lang, "bossArrives", { name: bossName })); say("arrive"); }
-          if (e.k === "kill" && e.boss) say("fall");
+          if (e.k === "kill" && e.boss) { say("fall"); if (blitz) { setAwoke(null); setChestGain(null); setBanner(null); } }
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
           if (e.k === "boom" && e.count >= 5) { const key = run.tick; slowMo.current = Math.min(slowMo.current, 0.25); setPulled({ n: e.count, key }); setTimeout(() => setPulled((p) => (p?.key === key ? null : p)), 1000); }
@@ -452,7 +452,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }, LEVEL_BEAT_MS);
         } else if (phase === "done") {
           // the boss falls in full view before the result comes; a hero who goes down gets a beat too
-          if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } }
+          if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } else if (run.bossDown) fx.rout(run, now); }
           else finish(false);
         }
       }
@@ -597,7 +597,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const run = session.run;
   // a one-minute fight says one thing at a time in the middle of the screen (elsewhere they keep their own places)
-  const says = !blitz ? null : live || shout ? "none" : banner ? "banner" : awoke ? "awoke" : chestGain ? "chest" : shrineNote ? "shrine" : "twist";
+  const says = !blitz ? null : live || shout || pulled ? "none" : banner ? "banner" : awoke ? "awoke" : chestGain ? "chest" : shrineNote ? "shrine" : "twist";
 
   return <View style={styles.root} onLayout={onLayout}>
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>

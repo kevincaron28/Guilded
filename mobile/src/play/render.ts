@@ -609,7 +609,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
-    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = (now - c.at) / dur;
+    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = Math.max(0, now - c.at) / dur;
     const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
     // a regular monster topples in its painted hurt pose when it has one
     const hurt = !c.boss && hasSprite(`m:${c.monster}:${c.side}h`);
@@ -622,7 +622,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
     corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
     // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
-    const flashMs = c.boss ? 300 : 160, fl = 1 - (now - c.at) / flashMs;
+    const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
   const ghosts = batch(k.rects);

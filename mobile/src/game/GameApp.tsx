@@ -264,7 +264,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
     </Pressable> : null}
     {whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} /> : null}
     {opened && !whatsNew ? <Card style={styles.whatsNew}>
-      <Text style={styles.askTitle}>🔓 {ew(lang, "opened")}: {opened.name[lang]}</Text>
+      <Text style={styles.askTitle}>🔓 {ew(lang, "opened")} · {opened.name[lang]}</Text>
       <Text style={styles.whatsNewLine}>{opened.text[lang]}</Text>
       <Pressable onPress={dropOpened} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{ew(lang, "gotIt")}</Text></Pressable>
     </Card> : null}

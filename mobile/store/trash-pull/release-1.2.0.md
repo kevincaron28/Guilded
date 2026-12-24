@@ -48,6 +48,13 @@ The dates are in the game (`mobile/src/game/events.ts`, `mobile/src/game/unlocks
 a phone reads when it is online. Changing that file moves a date without a Play upload. **To launch on another day**, change
 `great-pull-2027`'s start in both `events.ts` and the calendar file before the build (a test keeps them equal); it keeps its 18 days.
 
+## Pictures
+
+Real captures of the 1.2.0 release build on the test emulator (23 December 2026, 1080 wide, the phone's status bar cut off):
+`screens/launch/1-home.jpg`, `2-great-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`. In the listing, put them first and keep
+`screens/2-classes.jpg` and `screens/4-cards.jpg` after them. The first two show the launch event, and the second shows its dates:
+retake them if launch day moves, and take both down when The Great Pull ends.
+
 ## Before the release click
 
 1. Pull request #1914 merged (owner's yes).

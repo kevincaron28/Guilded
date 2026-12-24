@@ -31,8 +31,11 @@ import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
-import { afterRun, type SeasonGain } from "../game/seasonRun";
+import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
+import { finishKeyCup } from "../game/springEvents";
 import { seasonGainLine, sw } from "../game/seasonWords";
+import { gameDay, unlockDef, unlocked } from "../game/unlocks";
+import { OpensOn } from "../game/OpensOn";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
@@ -149,9 +152,11 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
       const settled = settleKey(save.keys ?? newKeys(), game.stageId, game.keyLevel, result.won, result.timeLeft, found.stage.length * STEPS_PER_SECOND, weekKey(new Date()));
       save.keys = settled.keys; keyOut = settled.outcome;
       if (keyOut.embers) account.embers += keyOut.embers;
+      // 1.4: the Key Cup (23 March to 5 April) keeps the best key won, and a key 10 won gives its frame
+      finishKeyCup(account, game.keyLevel, result.won, gameDay(), seasonPreview());
     }
     // 1.3: season points and codex finds
-    const season = afterRun(account, run, "stage", result.won);
+    const season = afterRun(account, run, "stage", result.won, undefined, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
     setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
@@ -284,7 +289,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
     {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
-    {heroic && canHeroic ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : null}
+    {heroic && canHeroic ? (unlocked("keys") ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : <OpensOn lang={lang} def={unlockDef("keys")} />) : null}
     {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
       <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
         <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>

@@ -40,7 +40,10 @@ import { cw, type CoopWord } from "./words";
 import { COOP_RULES, sameRules } from "./rules";
 import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
-import { afterRun } from "../game/seasonRun";
+import { afterRun, seasonPreview } from "../game/seasonRun";
+import { finishTidebreak } from "../game/springEvents";
+import { gameDay, raidGate, raidVeteran, unlocked } from "../game/unlocks";
+import { OpensOn } from "../game/OpensOn";
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -99,11 +102,11 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
   // 1.3: and the title and nameplate frame I show in the party list (looks only)
   const shown = () => { const title = shownTitle(account), frame = shownFrame(account); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}) }; };
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, ...shown() }, rules: COOP_RULES }) as HeroSave;
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, ...shown(), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
-  const find = (raid: boolean) => { if (!hero) return; const fights = matchFights(save.heroes[hero]!.level, raid); setSearchFights(fights); link.findParty(myName(), hero, sent(hero), COOP_RULES, fights); };
+  const find = (raid: boolean) => { if (!hero) return; const fights = matchFights(save.heroes[hero]!.level, raid, raidVeteran(account)); setSearchFights(fights); link.findParty(myName(), hero, sent(hero), COOP_RULES, fights); };
   const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, sent(id)); };
 
   const start = link?.start ?? null;
@@ -145,8 +148,10 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
     // 1.3: season points (a raid boss pays more) and codex finds
     const season = afterRun(account, run, found.stage.kind === "raid" ? "raid" : "coop", won);
+    // 1.4: Tidebreak (9 to 23 March): a first win against each Sunken Court boss pays embers, all four give a title
+    const tide = finishTidebreak(account, start.dungeon, won, gameDay(), seasonPreview());
     void writeCampaign(save); void writeAccount(account);
-    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain, season });
+    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: tide.embers ? { ...gain, embers: gain.embers + tide.embers } : gain, season });
   };
   const backToParty = () => { setFinished(null); link.again(); runKey.current++; };
   // 1.2: a party of AI allies on this phone (coop/allies.ts), no relay and no friends needed
@@ -155,7 +160,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (!hero) return;
     const found = FIGHTS.find((d) => d.stage.id === fight);
     if (!found) return;
-    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown } };
+    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, ...(unlocked("arsenal") ? { arsenal: true } : {}) } };
     const size = found.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon;
     setFinished(null);
     setAllies({ fight, seed: (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, seats: allySeats(me, size, allyName), key: Date.now() });
@@ -184,9 +189,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
       <HeroPicker lang={lang} save={save} hero={hero} onPick={(id) => { if (!link.queue) pickHero(id); }} />
       <Text style={cs.section}>{cw(lang, "alliesTitle").toUpperCase()}</Text>
       <Text style={cs.small}>{cw(lang, "alliesSub")}</Text>
-      <AllyFights lang={lang} level={save.heroes[hero]!.level} disabled={!!link.queue} onGo={startAllies} />
+      <AllyFights lang={lang} level={save.heroes[hero]!.level} veteran={raidVeteran(account)} disabled={!!link.queue} onGo={startAllies} />
       <Text style={cs.section}>{ow(lang, "quick").toUpperCase()}</Text>
-      <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} hero={hero} onFind={find} onAllies={searchFights.length ? alliesFromSearch : undefined} />
+      <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} veteran={raidVeteran(account)} hero={hero} onFind={find} onAllies={searchFights.length ? alliesFromSearch : undefined} />
       <Status lang={lang} link={link} />
       {!link.queue ? <OpenParties lang={lang} link={link} level={save.heroes[hero]!.level} onJoin={(c) => join(c)} /> : null}
       <Text style={cs.section}>{cw(lang, "create").toUpperCase()}</Text>
@@ -205,7 +210,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
       </View>
     </ScrollView>;
   } else {
-    body = <Lobby lang={lang} link={link} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} />;
+    body = <Lobby lang={lang} link={link} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} veteran={raidVeteran(account)} />;
   }
 
   return <View style={{ flex: 1 }}>
@@ -229,8 +234,12 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
 }
 
 /** The fights a party of AI allies can take my hero to: the four highest dungeons and raid bosses open at my level. */
-function AllyFights({ lang, level, disabled, onGo }: { lang: Lang; level: number; disabled: boolean; onGo: (fight: string) => void }) {
-  const open = FIGHTS.filter((f) => dungeonOpenFor(f.stage.level, [{ save: { level } }])).reverse().slice(0, 4);
+function AllyFights({ lang, level, veteran, disabled, onGo }: { lang: Lang; level: number; veteran: boolean; disabled: boolean; onGo: (fight: string) => void }) {
+  const today = gameDay();
+  const can = FIGHTS.filter((f) => dungeonOpenFor(f.stage.level, [{ save: { level } }]) && !(f.stage.kind === "raid" && raidGate(f.zone.id, veteran, today)));
+  // the newest raid open to me whole, then the highest dungeons
+  const raids = can.filter((f) => f.stage.kind === "raid"), newest = raids[raids.length - 1]?.zone;
+  const open = [...raids.filter((f) => f.zone === newest), ...can.filter((f) => f.stage.kind !== "raid").reverse()].slice(0, newest ? 6 : 4);
   if (!open.length) return <Text style={cs.muted}>{cw(lang, "alliesNone")}</Text>;
   return <View style={{ gap: 8, marginTop: 8 }}>
     {open.map((f) => <View key={f.stage.id} style={st.allyRow}>
@@ -270,7 +279,7 @@ function HeroPicker({ lang, save, hero, onPick }: { lang: Lang; save: CampaignSa
   </ScrollView>;
 }
 
-function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void; heat: Record<string, number> }) {
+function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { veteran: boolean; lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void; heat: Record<string, number> }) {
   const host = room.seat === room.host;
   const me = room.members[room.seat];
   const members = useMemo(() => room.members.map((m) => ({ ...m, save: seatSave(m.hero, m.save) })), [room.members]);
@@ -331,6 +340,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
     </View> : null}
     {host && !everyoneHeroic ? <Text style={cs.small}>{cw(lang, "heroicNeeds")}</Text> : null}
     {[...DUNGEONS, ...RAID_BOSSES].map(({ zone, stage }) => {
+      // a raid whose day has not come (game/unlocks.ts) shows its date once; a member of a party whose leader has it open fights it
+      const gate = stage.kind === "raid" ? raidGate(zone.id, veteran) : null;
+      if (gate && room.dungeon !== stage.id) return zone.stages[0] === stage ? <OpensOn key={stage.id} lang={lang} def={gate} /> : null;
       const ok = open(stage.level), on = room.dungeon === stage.id;
       return <View key={stage.id}>{stage.kind === "raid" && zone.stages[0] === stage ? <>
         <Text style={cs.section}>{cw(lang, "raid").toUpperCase()} · {zone.name[lang]}</Text>
@@ -364,7 +376,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
 
 const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 /** Quick match: two buttons (dungeon, raid), or the search with its wait and what role is needed. */
-function QuickMatch({ lang, link, level, hero, onFind, onAllies }: { lang: Lang; link: CoopLink; level: number; hero: HeroId; onFind: (raid: boolean) => void;
+function QuickMatch({ lang, link, level, veteran, hero, onFind, onAllies }: { lang: Lang; link: CoopLink; level: number; veteran: boolean; hero: HeroId; onFind: (raid: boolean) => void;
   /** Start the searched fight with AI allies instead (none: no fallback). */
   onAllies?: () => void }) {
   const [, tick] = useState(0);
@@ -400,7 +412,7 @@ function QuickMatch({ lang, link, level, hero, onFind, onAllies }: { lang: Lang;
       <Pressable onPress={() => link.stopFinding()} style={[cs.ghostBtn, { marginTop: 10, alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "stop")}</Text></Pressable>
     </View>;
   }
-  const dungeons = matchFights(level, false), raids = matchFights(level, true);
+  const dungeons = matchFights(level, false), raids = matchFights(level, true, veteran);
   return <View>
     <Text style={cs.small}>{ow(lang, "quickSub")}</Text>
     {dungeons.length ? <Pressable onPress={() => onFind(false)} style={cs.startBtn} accessibilityRole="button"><Text style={cs.startText}>{ow(lang, "findDungeon")}</Text></Pressable>

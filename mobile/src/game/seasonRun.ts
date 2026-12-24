@@ -6,9 +6,10 @@
 import Constants from "expo-constants";
 import type { RunState } from "../play/engine";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
-import { dayKey } from "../campaign/bounties";
 import { earnSeason, pointsFor, type Source } from "./season";
 import { discover, type CodexGain, type CodexRun } from "./codex";
+import { countFestivals, type FestivalFacts } from "./events";
+import { gameDay, previewUnlocks, unlocked } from "./unlocks";
 
 /**
  * The season preview for testing before 9 February 2027: in a development build (__DEV__) the season and the Frostfall
@@ -17,14 +18,23 @@ import { discover, type CodexGain, type CodexRun } from "./codex";
 export const SEASON_PREVIEW_IN_DEV = true;
 export const seasonPreview = (): boolean => typeof __DEV__ !== "undefined" && __DEV__ && SEASON_PREVIEW_IN_DEV;
 
+// a development build also opens everything the calendar holds back (game/unlocks.ts)
+if (seasonPreview()) previewUnlocks(true);
+
 const isGame = (): boolean => Constants.expoConfig?.extra?.["variant"] === "game";
 
 export interface SeasonGain { points: number; codex: CodexGain }
 
-/** Season points and codex finds for one finished run, on the account (it is changed in place). */
-export function afterRun(a: Account, run: CodexRun, source: Source, won: boolean, today: string = dayKey(new Date()), opts: { minutes?: number; preview?: boolean } = {}): SeasonGain {
+/** Season points, codex finds and the live event's counts for one finished run, on the account (it is changed in place).
+ * `event`: what only the caller knows about the run (a headliner beaten, a key won). */
+export function afterRun(a: Account, run: CodexRun & { kills?: number }, source: Source, won: boolean, today: string = gameDay(), opts: { minutes?: number; preview?: boolean; event?: Partial<FestivalFacts> } = {}): SeasonGain {
   const points = earnSeason(a, pointsFor(source, won, opts.minutes ?? 0), today, opts.preview ?? seasonPreview());
-  return { points, codex: discover(a, run, today) };
+  countFestivals(a, {
+    kills: run.kills ?? 0, ...(source === "endless" ? { endlessMinutes: opts.minutes ?? 0 } : {}),
+    ...(won && (source === "coop" || source === "raid") ? { coopWin: true } : {}), ...(won && source === "raid" ? { raidWin: true } : {}), ...opts.event
+  }, today);
+  // the codex opens on its day (game/unlocks.ts): nothing is written, or paid, before it
+  return { points, codex: unlocked("codex", today) ? discover(a, run, today) : { found: [], embers: 0 } };
 }
 
 // Account writes from the crypt's result screen and the weekly crypt's chest come at the same moment: one at a time.
@@ -45,7 +55,7 @@ export function cryptAfterRun(run: RunState, mode: string, score: number): Promi
   return lockAccount(async () => {
     const a = await readAccount();
     const gain = afterRun(a, run, mode === "daily" ? "crypt" : "practice", run.won);
-    if (gain.points || gain.codex.found.length || gain.codex.embers || a.codex) await writeAccount(a);
+    await writeAccount(a);
     return gain;
   }).catch(() => null);
 }
@@ -55,8 +65,11 @@ export function weeklyAfterRun(firstOfWeek: boolean): Promise<number> {
   if (!isGame()) return Promise.resolve(0);
   return lockAccount(async () => {
     const a = await readAccount();
-    const points = earnSeason(a, pointsFor("weekly", firstOfWeek), dayKey(new Date()), seasonPreview());
-    if (points) await writeAccount(a);
+    const today = gameDay();
+    const points = earnSeason(a, pointsFor("weekly", firstOfWeek), today, seasonPreview());
+    // the run's monsters were counted with the crypt's own result (cryptAfterRun); this adds the week
+    const counted = countFestivals(a, { kills: 0, newWeek: firstOfWeek }, today);
+    if (points || counted) await writeAccount(a);
     return points;
   }).catch(() => 0);
 }

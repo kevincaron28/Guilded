@@ -65,3 +65,19 @@ describe("Season of Embers (Season 2)", () => {
     expect(seasonGainLine("fr", 15, "2027-04-20").text).toBe("🔥 Saison des Braises : +15 points");
   });
 });
+
+describe("Ember Night (the Season of Embers' event)", () => {
+  it("runs the season's last two weeks, with fire's headliners and prizes that exist", async () => {
+    const { EVENTS, lastDay } = await import("./events");
+    const { stageById } = await import("../campaign/content");
+    const night = EVENTS.find((d) => d.id === "ember-night-2027")!;
+    expect(night.start).toBe("2027-04-20");
+    expect(lastDay(night)).toBe(E.end);
+    expect(night.start > E.start).toBe(true);
+    for (const id of night.parade ?? []) expect(["cinderdeep", "sunscar"]).toContain(stageById(id)?.zone.id);
+    for (const g of night.goals) {
+      const list = g.prize.k === "title" ? EARNED_TITLES : g.prize.k === "frame" ? FRAMES : LOOKS;
+      expect(list.some((x) => x.id === g.prize.id)).toBe(true);
+    }
+  });
+});

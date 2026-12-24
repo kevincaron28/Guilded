@@ -27,7 +27,7 @@ describe("Frostfall winter event", () => {
 
   it("builds the frost fight: slower monsters, a slower hero, more monsters", () => {
     const h = { ...newHero("warrior"), level: 20 };
-    const ev = winterRun("warrior", h, 1234);
+    const ev = winterRun("warrior", h, 1234, undefined, FROSTFALL);
     expect(ev.mods?.twist).toBe("frost");
     const stage = stageById(FROSTFALL.stage)!.stage;
     const calm = stageMods("warrior", h, stage, false, undefined, { levelAt: 20 }), frost = stageMods("warrior", h, stage, false, "frost", { levelAt: 20 });

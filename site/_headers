@@ -23,6 +23,9 @@
 /releases.json
   Cache-Control: public, max-age=300
 
+/trash-pull-calendar.json
+  Cache-Control: public, max-age=300
+
 # The iPhone web app (mobile/scripts/build-web.mjs): CanvasKit needs WebAssembly, and a guild may use its own server address.
 /webapp/*
   ! Content-Security-Policy

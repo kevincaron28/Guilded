@@ -17,12 +17,25 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "blizzard_tank", name: t("Blizzard Tank", "Tank du blizzard") },
   { id: "frost_monarch", name: t("Frost Monarch", "Monarque du givre") },
   { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") },
+  // the launch event and Horde Weeks (game/events.ts)
+  { id: "day_one", name: t("Day One Puller", "Puller du premier jour") },
+  { id: "headliner", name: t("Headliner", "Tête d'affiche") },
+  { id: "great_puller", name: t("The Great Puller", "Maître du Grand Ménage") },
+  { id: "sweeper", name: t("Street Sweeper", "Balayeur de rues") },
+  { id: "last_standing", name: t("Last One Standing", "Dernier debout") },
+  { id: "crypt_regular", name: t("Crypt Regular", "Habitué de la crypte") },
+  { id: "horde_breaker", name: t("Horde Breaker", "Briseur de horde") },
+  { id: "warden_breaker", name: t("Warden Breaker", "Briseur du Gardien") },
+  { id: "tidebreaker", name: t("Tidebreaker", "Brise-marée") },
   // Season 2, the Season of Embers (game/season.ts)
   { id: "emberborn", name: t("Emberborn", "Né des braises") },
   { id: "ash_walker", name: t("Ash Walker", "Marcheur des cendres") },
   { id: "flamecaller", name: t("Flamecaller", "Appelle-flamme") },
   { id: "cinder_tank", name: t("Cinder Tank", "Tank des cendres") },
-  { id: "ember_monarch", name: t("Ember Monarch", "Monarque des braises") }
+  { id: "ember_monarch", name: t("Ember Monarch", "Monarque des braises") },
+  // Ember Night, the Season of Embers' event (game/events.ts)
+  { id: "kindled", name: t("Kindled", "Attisé") },
+  { id: "night_burner", name: t("Night Burner", "Brûleur de nuit") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
@@ -32,11 +45,18 @@ export const FRAMES: FrameDef[] = [
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
   { id: "glacier", name: t("Glacier frame", "Cadre du glacier"), color: "#e4f4ff", glow: "#a8dcff", inner: "#6fa8d8" },
   { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" },
+  { id: "confetti", name: t("Confetti frame", "Cadre confettis"), color: "#ff5fa2", glow: "#ffc94a", inner: "#5fd0ff" },
+  { id: "grand_opening", name: t("Grand Opening frame", "Cadre de la grande ouverture"), color: "#ffc94a", glow: "#ffdf7a", inner: "#d0304a" },
+  { id: "horde_iron", name: t("Horde Iron frame", "Cadre en fer de la Horde"), color: "#8a8f98", glow: "#ff7a4a", inner: "#ff7a4a" },
+  // the Key Cup's prize (game/springEvents.ts): a key 10 won during the cup
+  { id: "keycup", name: t("Key Cup frame", "Cadre de la Coupe des clés"), color: "#d8b45a", glow: "#ffd36a", inner: "#3fa7a0" },
   // Season 2, the Season of Embers
   { id: "ash", name: t("Ash frame", "Cadre de cendre"), color: "#9a948e", glow: "#d0c8c0" },
   { id: "ember", name: t("Ember frame", "Cadre de braise"), color: "#ff7a2a", glow: "#ff5a1a" },
   { id: "magma", name: t("Magma frame", "Cadre de magma"), color: "#ff4a2a", glow: "#ff2a0a", inner: "#ffb02a" },
-  { id: "phoenix", name: t("Phoenix frame", "Cadre du phénix"), color: "#ffcf4a", glow: "#ff8a2a", inner: "#ff3a3a" }
+  { id: "phoenix", name: t("Phoenix frame", "Cadre du phénix"), color: "#ffcf4a", glow: "#ff8a2a", inner: "#ff3a3a" },
+  // Ember Night's prize (game/events.ts)
+  { id: "cinderstorm", name: t("Cinderstorm frame", "Cadre de tempête de cendres"), color: "#d0304a", glow: "#ff7a2a", inner: "#3a3030" }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */
@@ -45,6 +65,8 @@ export const LOOKS: LookDef[] = [
   { id: "frostbite", name: t("Frostbite look", "Allure engelure"), tint: [0.55, 0.82, 1], strength: 0.4 },
   { id: "aurora", name: t("Aurora look", "Allure d'aurore"), tint: [0.42, 1, 0.72], strength: 0.36 },
   { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 },
+  { id: "golden", name: t("Golden look", "Allure dorée"), tint: [1, 0.8, 0.25], strength: 0.46 },
+  { id: "embercoat", name: t("Embercoat look", "Allure de braise"), tint: [1, 0.42, 0.2], strength: 0.4 },
   // Season 2, the Season of Embers
   { id: "cinder", name: t("Cinder look", "Allure de cendre"), tint: [0.58, 0.52, 0.5], strength: 0.42 },
   { id: "magma", name: t("Magma look", "Allure de magma"), tint: [1, 0.45, 0.2], strength: 0.4 },

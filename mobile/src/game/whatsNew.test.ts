@@ -39,8 +39,8 @@ describe("Trash Pull What's new card", () => {
     expect(whatsNewFor(null, null, true, entries)).toBeNull();
   });
 
-  it("has a 1.1 entry of three to five bilingual lines", () => {
-    const e = WHATS_NEW.find((x) => x.version === "1.1")!;
+  it("has a 1.2 entry of three to five bilingual lines", () => {
+    const e = WHATS_NEW.find((x) => x.version === "1.2")!;
     expect(e.lines.length).toBeGreaterThanOrEqual(3);
     expect(e.lines.length).toBeLessThanOrEqual(5);
     for (const l of e.lines) { expect(l.en.length).toBeGreaterThan(0); expect(l.fr.length).toBeGreaterThan(0); expect(l.fr).not.toBe(l.en); }

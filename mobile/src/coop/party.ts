@@ -23,8 +23,8 @@ export const RAID_SCALE = { foeHp: 0.4, bossHp: 0.9, count: 0.15 };
 const scaleOf = (stage: StageDef) => (stage.kind === "raid" ? RAID_SCALE : PARTY_SCALE);
 
 /** The world's mods for a party: the monsters for the party's average level, made tougher for each extra hero. */
-export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean, twist?: TwistId): RunMods {
-  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic, twist));
+export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean, twist?: TwistId, arsenal = false): RunMods {
+  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic, twist, { arsenal }));
   const avg = (k: "foeHp" | "foeDmg" | "foeSpeed" | "bossHp" | "bossDmg") => Math.round(per.reduce((n, m) => n + m[k], 0) / per.length);
   const extra = seats.length - 1;
   const base = per[0]!;
@@ -49,11 +49,14 @@ export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, he
   const { zone, stage } = found;
   // the stage twist (campaign/twists.ts) comes from the shared seed, so every phone rolls the same one
   const twist = stageTwist(stage, seed);
+  // the new weapons (game/unlocks.ts) join only when every seat says they are open for it: read from the seats, which are the
+  // same on every phone, never from this phone's date, so a room around the opening day stays in step
+  const arsenal = seats.every((s) => s.account?.arsenal === true);
   // the party's Heat on the world; each hero's own Hall and unlocked cards on their own mods
-  const world = withAccount(partyWorld(stage, seats, heroic, twist), 0, {}, 1_000_000, heat);
+  const world = withAccount(partyWorld(stage, seats, heroic, twist, arsenal), 0, {}, 1_000_000, heat);
   delete world.locked;
   const memberMods = (s: Seat) => {
-    const own = stageMods(s.hero, s.save, stage, heroic, twist);
+    const own = stageMods(s.hero, s.save, stage, heroic, twist, { arsenal });
     const mods = withAccount(own, heroDef(s.hero)!.hp, s.account?.hall ?? {}, s.account?.renown ?? 0, heat);
     return { ...mods, foeHp: world.foeHp, foeDmg: world.foeDmg, foeSpeed: world.foeSpeed, bossHp: world.bossHp, bossDmg: world.bossDmg };
   };

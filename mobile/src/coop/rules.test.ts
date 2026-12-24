@@ -7,8 +7,8 @@ import { newHero } from "../campaign/progress";
 import { DUNGEONS, RAID_BOSSES, partyRun, type Seat } from "./party";
 import { COOP_RULES, rulesOf, sameRules } from "./rules";
 
-const seats = (n: number, level: number): Seat[] => (["warrior", "priest", "mage", "hunter", "rogue"] as const).slice(0, n)
-  .map((hero, i) => ({ name: `P${i + 1}`, hero, save: { ...newHero(hero), level } }));
+const seats = (n: number, level: number, arsenal: (seat: number) => boolean = () => false): Seat[] => (["warrior", "priest", "mage", "hunter", "rogue"] as const).slice(0, n)
+  .map((hero, i) => ({ name: `P${i + 1}`, hero, save: { ...newHero(hero), level }, account: { hall: {}, renown: 0, ...(arsenal(i) ? { arsenal: true } : {}) } }));
 const inputFor = (tick: number, seat: number): PartyInput => ({ stick: ((tick >> 4) + seat * 5) % 17, pick: tick % 5 === 0 ? (tick + seat) % 3 : -1 });
 
 function fingerprint(p: PartyRun, steps: number): string {
@@ -18,11 +18,11 @@ function fingerprint(p: PartyRun, steps: number): string {
 }
 
 /** Party runs over a dungeon, a first raid boss and the newest raid's last boss, hashed. */
-function partyRulesHash(): string {
+function partyRulesHash(arsenal: (seat: number) => boolean): string {
   const runs = [
-    fingerprint(partyRun(DUNGEONS[2]!.stage.id, seats(3, 30), 4242), 2400),
-    fingerprint(partyRun(RAID_BOSSES[0]!.stage.id, seats(5, 60), 777), 2400),
-    fingerprint(partyRun(RAID_BOSSES[RAID_BOSSES.length - 1]!.stage.id, seats(5, 60), 9001), 3000)
+    fingerprint(partyRun(DUNGEONS[2]!.stage.id, seats(3, 30, arsenal), 4242), 2400),
+    fingerprint(partyRun(RAID_BOSSES[0]!.stage.id, seats(5, 60, arsenal), 777), 2400),
+    fingerprint(partyRun(RAID_BOSSES[RAID_BOSSES.length - 1]!.stage.id, seats(5, 60, arsenal), 9001), 3000)
   ];
   return fnv1a32(runs.join("|")).toString(16);
 }
@@ -40,6 +40,13 @@ describe("the co-op rules version", () => {
   // A change to what a party run does makes phones on different versions fall out of step in the same room. When this
   // test fails, raise COOP_RULES in rules.ts (so the bot keeps old and new phones apart) and pin the new hash here.
   it("is raised whenever party runs change", () => {
-    expect({ rules: COOP_RULES, hash: partyRulesHash() }).toEqual({ rules: 8, hash: "d9d90241" });
+    expect({ rules: COOP_RULES, hash: partyRulesHash(() => false), open: partyRulesHash(() => true) }).toEqual({ rules: 9, hash: "2652ff76", open: "d9d90241" });
+  });
+
+  // around the day the new weapons open (game/unlocks.ts), one phone's date can be a day ahead of another's
+  it("decides the new weapons from the seats, never from this phone's date", () => {
+    expect(partyRulesHash((i) => i === 0)).toBe(partyRulesHash(() => false));
+    vi.useFakeTimers();
+    try { vi.setSystemTime(new Date("2027-06-01T12:00:00")); expect(partyRulesHash(() => false)).toBe("2652ff76"); } finally { vi.useRealTimers(); }
   });
 });

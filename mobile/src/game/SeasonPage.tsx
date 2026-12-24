@@ -2,7 +2,7 @@
 // tiers to claim, the player's style (title, nameplate frame, hero look) and how points are earned.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
@@ -12,14 +12,14 @@ import { TITLE_FONT } from "../play/font";
 import { PageBanner } from "../campaign/PageBanner";
 import { ZONE_BANNER } from "../campaign/art";
 import { UPGRADE_ICON } from "../campaign/uiArt";
-import { hw } from "../campaign/hallWords";
-import { readAccount, renownLevel, writeAccount, type Account } from "../campaign/account";
-import { dayKey } from "../campaign/bounties";
+import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
 import { DAILY_CAP, GRACE_DAYS, TIERS, addDays, claimAll, claimTier, claimable, currentSeason, daysBetween, seasonState, tierProgress, tierState, type Reward } from "./season";
-import { FRAMES, LOOKS, chooseCosmetic, rgb, frameChoices, frameDef, lookChoices, lookDef, shownFrame, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
+import { rgb, frameDef, lookDef, titleName } from "./cosmetics";
+import { StylePicker } from "./StylePicker";
 import { Nameplate } from "./Nameplate";
 import { lockAccount, seasonPreview } from "./seasonRun";
+import { gameDay } from "./unlocks";
 import { shortDate, sw } from "./seasonWords";
 
 export function rewardLabel(lang: Lang, r: Reward): string {
@@ -55,7 +55,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
   }, []);
   if (!account) return <View style={st.center}><ActivityIndicator color={colors.gold} /></View>;
 
-  const today = dayKey(new Date()), preview = seasonPreview();
+  const today = gameDay(), preview = seasonPreview();
   const cur = currentSeason(today, preview);
   const portrait = PORTRAITS[hero] ?? PORTRAITS["warrior"]!;
   // every change goes through the account lock, read fresh, so a crypt result saved at the same moment is never lost
@@ -113,59 +113,12 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
       })}
     </View>
 
-    <Style lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} />
+    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} />
 
     <Text style={st.section}>{sw(lang, "howTitle").toUpperCase()}</Text>
     {(["howStage", "howCrypt", "howWeekly", "howEndless", "howCoop", "howEvent"] as const).map((k) => <Text key={k} style={st.how}>• {sw(lang, k)}</Text>)}
     <Text style={[st.small, { marginTop: 6 }]}>{sw(lang, "howCap", { cap: DAILY_CAP })}</Text>
   </ScrollView>;
-}
-
-/** The player's title, frame and hero look, picked among those owned; a preview of the hub's plate on top. */
-function Style({ lang, account, portrait, heroColor, change }: { lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
-  const title = shownTitle(account), frame = shownFrame(account), look = shownLook(account);
-  const titles = titleChoices(account), frames = frameChoices(account), looks = lookChoices(account);
-  const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
-    <Text style={[st.chipText, on && { color: colors.ink }]} numberOfLines={1}>{label}</Text>
-  </Pressable>;
-  return <>
-    <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>
-    <Animated.View entering={ZoomIn.springify().damping(14)}>
-      <Nameplate frame={frame} style={st.preview}>
-        <View style={st.previewRow}>
-          <View>
-            <Image source={portrait} style={st.previewImg} />
-            {look ? <Image source={portrait} style={[st.previewImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[st.rewardName, { color: heroColor }]}>{hw(lang, "renownLevel", { n: renownLevel(account.renown).level })}</Text>
-            <Text style={st.previewTitle}>{titleName(lang, title) ?? sw(lang, "styleNone")}</Text>
-          </View>
-        </View>
-      </Nameplate>
-    </Animated.View>
-    <Text style={st.small}>{sw(lang, "kindTitle")}</Text>
-    <View style={st.chips}>
-      {chip(!account.cosmetics?.title, sw(lang, "styleNone"), () => change((a) => { chooseCosmetic(a, "title", null); }), "none")}
-      {titles.map((id) => chip(account.cosmetics?.title === id, titleName(lang, id) ?? id, () => change((a) => { chooseCosmetic(a, "title", id); }), id))}
-    </View>
-    {frames.length ? <>
-      <Text style={st.small}>{sw(lang, "kindFrame")}</Text>
-      <View style={st.chips}>
-        {chip(!frame, sw(lang, "styleFrameNone"), () => change((a) => { chooseCosmetic(a, "frame", null); }), "none")}
-        {FRAMES.filter((f) => frames.includes(f.id)).map((f) => chip(frame?.id === f.id, f.name[lang], () => change((a) => { chooseCosmetic(a, "frame", f.id); }), f.id))}
-      </View>
-    </> : null}
-    {looks.length ? <>
-      <Text style={st.small}>{sw(lang, "kindLook")}</Text>
-      <View style={st.chips}>
-        {chip(!look, sw(lang, "styleLookNone"), () => change((a) => { chooseCosmetic(a, "look", null); }), "none")}
-        {LOOKS.filter((l) => looks.includes(l.id)).map((l) => chip(look?.id === l.id, l.name[lang], () => change((a) => { chooseCosmetic(a, "look", l.id); }), l.id))}
-      </View>
-      <Text style={st.small}>{sw(lang, "lookSoon")}</Text>
-    </> : null}
-    <Text style={[st.small, { marginTop: 6 }]}>{sw(lang, "styleNote")}</Text>
-  </>;
 }
 
 const st = StyleSheet.create({
@@ -196,13 +149,5 @@ const st = StyleSheet.create({
   claimText: { color: colors.ink, fontWeight: "900" },
   lock: { fontSize: 14, opacity: 0.6 },
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
-  how: { color: colors.text, fontSize: 13 },
-  preview: { backgroundColor: "rgba(0,0,0,0.45)", padding: 10, marginVertical: 8 },
-  previewRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  previewImg: { width: 48, height: 48 },
-  previewTitle: { color: "#f3e6c4", fontWeight: "800", fontSize: 15 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  chip: { borderWidth: 1, borderColor: "#5a4a2a", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "rgba(0,0,0,0.35)" },
-  chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  chipText: { color: colors.text, fontWeight: "700", fontSize: 12 }
+  how: { color: colors.text, fontSize: 13 }
 });

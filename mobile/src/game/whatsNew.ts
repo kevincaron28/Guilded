@@ -11,13 +11,14 @@ export interface WhatsNewEntry { version: string; title: Line; lines: Line[] }
 /** Newest last. Three to five short lines each. */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
-    version: "1.1",
-    title: { en: "What's new in 1.1", fr: "Quoi de neuf dans la 1.1" },
+    // the launch version carries 1.1 and 1.2 together: 1.1 never reached Google Play
+    version: "1.2",
+    title: { en: "The launch update", fr: "La mise à jour de lancement" },
     lines: [
-      { en: "Daily crypt reminders: one a day, only if you want them (Settings).", fr: "Rappels de la crypte : un par jour, seulement si tu le veux (Réglages)." },
-      { en: "Streak gifts at 3, 7, 14 and 30 days, and a 7-day return calendar.", fr: "Cadeaux de série à 3, 7, 14 et 30 jours, et un calendrier de retour sur 7 jours." },
+      { en: "The Great Pull: a new headliner boss and a giant horde every day, at your level.", fr: "Le Grand Ménage : une nouvelle tête d'affiche et une horde géante chaque jour, à ton niveau." },
+      { en: "Endless Horde, and a harder weekly crypt with a chest.", fr: "La Horde sans fin, et une crypte de la semaine plus dure avec un coffre." },
       { en: "AI allies fill the empty seats in co-op dungeons and raids.", fr: "Des alliés IA prennent les places libres en donjon coop et en raid." },
-      { en: "A harder weekly crypt, and Endless Horde: survive as long as you can.", fr: "Une crypte de la semaine plus dure, et la Horde sans fin : survis le plus longtemps possible." },
+      { en: "Streak gifts, a 7-day return calendar and daily crypt reminders if you want them.", fr: "Des cadeaux de série, un calendrier de retour sur 7 jours et des rappels de la crypte si tu le veux." },
       { en: "Anonymous play counts help improve the game; turn them off in Settings.", fr: "Des statistiques anonymes aident à améliorer le jeu ; désactive-les dans les Réglages." }
     ]
   }

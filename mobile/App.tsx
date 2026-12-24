@@ -33,6 +33,7 @@ import { StatsTab } from "./src/stats/StatsTab";
 import { t, type CopyKey } from "./src/i18n";
 import { useGuild } from "./src/useGuild";
 import { colors } from "./src/ui";
+import { CalmMotion } from "./src/ui/CalmMotion";
 
 // Five tabs (owner, 6 December 2026): Guild, Stats, Play, News, Me. Stats, Play and News work signed out; Guild is the
 // sign-in when signed out, and Me shows a sign-in card. Alerts moved into Me as Notifications. The sample guild covers every tab.
@@ -58,7 +59,7 @@ export default function App() {
     void prepareLaunchUpdate().catch(() => "unavailable").finally(() => { if (active) setLaunched(true); });
     return () => { active = false; };
   }, []);
-  return <SafeAreaProvider><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></SafeAreaProvider>;
+  return <SafeAreaProvider><CalmMotion><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></CalmMotion></SafeAreaProvider>;
 }
 
 function GuildedApp() {

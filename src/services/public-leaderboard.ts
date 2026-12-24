@@ -1572,7 +1572,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         ? table(["#", t("Character", "Personnage"), t("Role", "Rôle"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Party", "Groupe"), t("Date", "Date"), ""],
           ranked.map((entry, index) => `<tr class="rk${classBorder(classSlug(entry.player.className))}"><td>${index + 1}</td><td>${identity(ctx, entry.player)}</td>`
             + `<td>${roleEmblem(entry.player.role)}${entry.player.role ? escapeHtml(roleLabel(entry.player.role, lang)) : ""}</td>`
-            + `<td class="num">${time(entry.run.durationSec)}</td><td class="num score">${scoreCell(ctx, entry.run, periodRules(period), entry.player)}</td><td class="num">${entry.run.deaths ?? "?"}</td><td>${party(ctx, entry.run)}</td><td>${date(entry.run.endedAt)}</td><td></td></tr>`), [3, 4, 5], "rank-cards")
+            + `<td class="num">${time(entry.run.durationSec)}</td><td class="num score">${scoreCell(ctx, entry.run, periodRules(period), entry.player)}</td><td class="num">${entry.run.deaths ?? "?"}</td><td>${party(ctx, entry.run)}</td><td>${date(entry.run.endedAt)}</td><td></td></tr>`), [3, 4, 5], "rank-cards run-cards")
         : `<p class="muted">${t("No run matches these filters yet.", "Aucun essai ne correspond encore à ces filtres.")}</p>`);
     } else {
       const weekPeriod = filterPeriod({ season: filters.season, week: true }, now(), periods);

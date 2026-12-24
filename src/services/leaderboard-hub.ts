@@ -39,7 +39,7 @@ export const HUB_CSS = `<style>
 .hub-banner .season-line{margin:0 0 8px;color:var(--gold);font-size:14px}.hub-banner .season-line b{letter-spacing:.04em}
 tr.rk td:first-child{box-shadow:inset 3px 0 0 transparent}tr.rk-c-warrior td:first-child{box-shadow:inset 3px 0 0 #c69b6d}tr.rk-c-paladin td:first-child{box-shadow:inset 3px 0 0 #f48cba}tr.rk-c-hunter td:first-child{box-shadow:inset 3px 0 0 #aad372}tr.rk-c-rogue td:first-child{box-shadow:inset 3px 0 0 #fff468}tr.rk-c-priest td:first-child{box-shadow:inset 3px 0 0 #fff}tr.rk-c-shaman td:first-child{box-shadow:inset 3px 0 0 #2a8cff}tr.rk-c-mage td:first-child{box-shadow:inset 3px 0 0 #3fc7eb}tr.rk-c-warlock td:first-child{box-shadow:inset 3px 0 0 #8788ee}tr.rk-c-druid td:first-child{box-shadow:inset 3px 0 0 #ff7c0a}
 .strip .dthumb{width:48px;height:25px;margin-right:6px}
-@media(max-width:480px){table.rank-cards td[data-l]:before{content:attr(data-l) ": ";color:var(--muted)}}
+@media(max-width:480px){table.rank-cards td[data-l]:before{content:attr(data-l) ": ";color:var(--muted)}.run-cards td:nth-child(n+4):nth-child(-n+6):before{color:var(--muted);font-weight:400}.run-cards td:nth-child(4):before{content:"Time: "}.run-cards td:nth-child(5):before{content:"Score: "}.run-cards td:nth-child(6):before{content:"Deaths: "}.run-cards:lang(fr) td:nth-child(4):before{content:"Temps : "}.run-cards:lang(fr) td:nth-child(5):before{content:"Score : "}.run-cards:lang(fr) td:nth-child(6):before{content:"Morts : "}}
 @media(max-width:600px){.dungeon-head{aspect-ratio:auto}table.rank-cards tr.rk td:first-child{padding-left:10px}}
 @media(max-width:520px){.podium .pts{font-size:17px}.hub-banner{padding:20px 14px 16px}}
 </style>`;
@@ -53,7 +53,7 @@ export function hubTabs(t: T, lang: Lang, active: HubTab, extra: Record<string, 
     ["duels", "/leaderboards/duels/", t("Duels", "Duels"), HUB_EMBLEMS.duels],
     ["pvp", "/leaderboards/pvp/", t("PvP", "PvP"), HUB_EMBLEMS.pvp],
     ["raids", "/leaderboards/raids/", t("Raids", "Raids"), EMBLEM("raids-skull")],
-    ["levels", "/leaderboards/levels/", t("Race to 60", "Course au 60"), EMBLEM("levelling-cap")],
+    ["levels", "/leaderboards/levels/", t("Race to 60", "Course au 60"), EMBLEM("ingame-boot")],
     ["players", "/leaderboards/characters/", t("Players", "Joueurs"), HUB_EMBLEMS.players],
     ["guilds", "/leaderboards/guilds/", t("Guilds", "Guildes"), HUB_EMBLEMS.guilds]
   ];

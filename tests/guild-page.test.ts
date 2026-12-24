@@ -263,9 +263,9 @@ describe("guild page polish (24 December 2026)", () => {
   it("folds a long Armory roster after its first rows, and loses nobody", () => {
     const html = renderGuildPage(view({ armory: armory(500) }));
     expect(html).toContain("Show the other 460 members");
-    expect(html.indexOf("Member39<")).toBeLessThan(html.indexOf("<details class=\"roster-rest\">"));
-    expect(html.indexOf("Member40<")).toBeGreaterThan(html.indexOf("<details class=\"roster-rest\">"));
-    expect(html).toContain("Member499<");
+    expect(html.indexOf("Member39 <")).toBeLessThan(html.indexOf("<details class=\"roster-rest\">"));
+    expect(html.indexOf("Member40 <")).toBeGreaterThan(html.indexOf("<details class=\"roster-rest\">"));
+    expect(html).toContain("Member499 <");
     expect(renderGuildPage(view({ armory: armory(12) }))).not.toContain("<details class=\"roster-rest\">");
   });
 

@@ -111,6 +111,16 @@ end))
 scene("window-game-options", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show() end))
 scene("popup-duel-card", popup(function() NS.duels.showCard(NS.duels.sampleCard(), true) end))
 scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.runs); NS.runResults.show(r) end))
+scene("popup-raid-recap", popup(function() NS.raidRecap.show(NS.raidRecap.sample()) end))
+-- Two real nights through the game's events, so the arrows and the "last time" line show too.
+scene("popup-raid-recap-close", popup(function()
+  local me = NS.playerName()
+  local function night(at, bosses) return { by = me, instanceId = 249, instance = "Onyxia's Lair", difficultyId = 0, startedAt = at - 3900, lastAt = at, size = 10, guild = 10, bosses = bosses, people = {}, loot = {} } end
+  local tonight = night(NOW - 900, { { id = 1084, name = "Onyxia", wipes = 6, bestPct = 0.034 } })
+  for i = 1, 10 do tonight.people[ROSTER[i][1]] = { class = ROSTER[i][2], guild = true } end
+  NS.getDb().raidRecap = { nights = { night(NOW - 7 * DAY, { { id = 1084, name = "Onyxia", wipes = 4, bestPct = 0.31 } }), tonight } }
+  NS.raidRecap.show()
+end))
 scene("popup-bid", popup(function() whisper("GuildedBid", "OPEN|b1|40|45|Lionheart Helm", "RAID") end))
 scene("popup-council", popup(function() whisper("GuildedLC", "OPEN|c1|60|Lionheart Helm", "RAID") end))
 scene("popup-council-priority", popup(function() whisper("GuildedLC", "OPENP|c2|60|120|Lionheart Helm", "RAID") end))

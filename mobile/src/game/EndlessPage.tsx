@@ -23,6 +23,7 @@ import { createEndlessRun, readEndlessBest, saveEndlessBest, survived, type Endl
 import { g } from "./words";
 import { shownLook } from "./cosmetics";
 import { afterRun } from "./seasonRun";
+import { gameDay } from "./unlocks";
 import { seasonGainLine } from "./seasonWords";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
@@ -33,7 +34,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const [account, setAccount] = useState<Account | null>(null);
   const [best, setBest] = useState<EndlessBest | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
-  const [run, setRun] = useState<{ key: number; run: RunState } | null>(null);
+  const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
   const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; points: number } | null>(null);
   useBack(true, onExit);
   useEffect(() => {
@@ -55,7 +56,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), day: gameDay(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
   };
   const finish = (r: RunState) => {
     void (async () => {
@@ -63,7 +64,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
       const a = await readAccount();
       const gain = grantRun(a, { ...r, kills: Math.min(KILLS_PAID, r.kills) }, { id: "endless", level: h?.level ?? 1, kind: "hold" }, false, 0);
       // 1.3: season points (more for a longer run) and codex finds
-      const season = afterRun(a, r, "endless", false, undefined, { minutes: survived(r) / 60 });
+      const season = afterRun(a, r, "endless", false, run?.day, { minutes: survived(r) / 60 });
       await writeAccount(a);
       setAccount(a);
       setBest(await readEndlessBest());

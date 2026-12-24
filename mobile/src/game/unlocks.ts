@@ -9,7 +9,7 @@
 // - Co-op: a phone's date never changes what a party run does. A raid's opening only decides who may pick it (the leader, the
 //   quick match, the AI allies): a member whose day has not turned yet still joins and fights. The new weapons join a party run
 //   only when every seat says they are open for it (coop/party.ts reads the seats, never the clock).
-// - Nobody loses what they had: an account that already won a raid boss keeps the raids that were open before the calendar.
+// - Nobody loses what they had: an account that had won a raid boss before the calendar keeps the raids that were open then.
 import type { Text } from "../play/engine";
 import { dayKey } from "../campaign/bounties";
 
@@ -56,13 +56,13 @@ export const unlocked = (id: UnlockId, today: string = gameDay()): boolean => pr
 const RAID_GATE: Record<string, UnlockId> = { obsidraroost: "raid_roost", hollowcrown: "raid_crown", sunkencourt: "raid_court" };
 /** The raids testers could already play before the calendar. */
 const OLD_RAIDS = new Set(["obsidraroost", "hollowcrown"]);
-/** What waits before this raid can be picked, or null when it is open. `veteran`: the account already won a raid boss. */
+/** What waits before this raid can be picked, or null when it is open. `veteran`: the account won a raid boss before the calendar. */
 export function raidGate(zoneId: string, veteran: boolean, today: string = gameDay()): UnlockDef | null {
   const id = RAID_GATE[zoneId];
   if (!id || unlocked(id, today) || (veteran && OLD_RAIDS.has(zoneId))) return null;
   return unlockDef(id);
 }
-export const raidVeteran = (a: { life?: { raidWins: number } | undefined } | null | undefined): boolean => (a?.life?.raidWins ?? 0) > 0;
+export const raidVeteran = (a: { oldRaids?: boolean | undefined } | null | undefined): boolean => a?.oldRaids === true;
 
 /** What opened in the last `days` days, newest first (the hub's "just opened" card), and what opens next. */
 export function justOpened(today: string, days = 10): UnlockDef[] {

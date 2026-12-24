@@ -42,7 +42,7 @@ import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
 import { afterRun, seasonPreview } from "../game/seasonRun";
 import { finishTidebreak } from "../game/springEvents";
-import { gameDay, raidGate, raidVeteran, unlocked } from "../game/unlocks";
+import { gameDay, gameNow, raidGate, raidVeteran, unlocked } from "../game/unlocks";
 import { OpensOn } from "../game/OpensOn";
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
@@ -113,7 +113,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const running = !!(link && room && start && !finished);
   // 1.1 anonymous play counts: one start per party run
   const startSeed = start?.seed;
-  useEffect(() => { if (startSeed !== undefined) void countPlay("coop_start"); }, [startSeed]);
+  // the day the fight started: one that runs past midnight on an event's last day still counts
+  const fightDay = useRef(gameDay());
+  useEffect(() => { if (startSeed !== undefined) { fightDay.current = gameDay(); void countPlay("coop_start"); } }, [startSeed]);
   const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save), account: seatAccountOf((s.save as unknown as Record<string, unknown>)["account"]) })) : [];
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
@@ -141,15 +143,15 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     h.stars = stars; h.heroic = heroicStars; // co-op clears never unlock campaign stages
     // the account: renown and embers; the Hall's and the party's Heat share of experience and gold
     const heat = heatOf(start.heat ?? {});
-    const gain = grantRun(account, run, found.stage, won, heat, localDay(new Date()), true);
+    const gain = grantRun(account, run, found.stage, won, heat, localDay(gameNow()), true);
     const hb = hallBonus(account.hall);
     const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
     if (extraXp) { r.levels += gainXp(h, extraXp); r.xp += extraXp; }
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
     // 1.3: season points (a raid boss pays more) and codex finds
-    const season = afterRun(account, run, found.stage.kind === "raid" ? "raid" : "coop", won);
+    const season = afterRun(account, run, found.stage.kind === "raid" ? "raid" : "coop", won, fightDay.current);
     // 1.4: Tidebreak (9 to 23 March): a first win against each Sunken Court boss pays embers, all four give a title
-    const tide = finishTidebreak(account, start.dungeon, won, gameDay(), seasonPreview());
+    const tide = finishTidebreak(account, start.dungeon, won, fightDay.current, seasonPreview());
     void writeCampaign(save); void writeAccount(account);
     setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: tide.embers ? { ...gain, embers: gain.embers + tide.embers } : gain, season });
   };
@@ -163,6 +165,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, ...(unlocked("arsenal") ? { arsenal: true } : {}) } };
     const size = found.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon;
     setFinished(null);
+    fightDay.current = gameDay();
     setAllies({ fight, seed: (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, seats: allySeats(me, size, allyName), key: Date.now() });
   };
   const endAllies = () => { setFinished(null); setAllies(null); };
@@ -233,15 +236,20 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   </View>;
 }
 
-/** The fights a party of AI allies can take my hero to: the four highest dungeons and raid bosses open at my level. */
+/** The fights a party of AI allies can take my hero to: every boss of one open raid (the newest first; a row picks another), then
+ * the highest dungeons open at my level. */
 function AllyFights({ lang, level, veteran, disabled, onGo }: { lang: Lang; level: number; veteran: boolean; disabled: boolean; onGo: (fight: string) => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
   const today = gameDay();
   const can = FIGHTS.filter((f) => dungeonOpenFor(f.stage.level, [{ save: { level } }]) && !(f.stage.kind === "raid" && raidGate(f.zone.id, veteran, today)));
-  // the newest raid open to me whole, then the highest dungeons
-  const raids = can.filter((f) => f.stage.kind === "raid"), newest = raids[raids.length - 1]?.zone;
-  const open = [...raids.filter((f) => f.zone === newest), ...can.filter((f) => f.stage.kind !== "raid").reverse()].slice(0, newest ? 6 : 4);
+  const raids = can.filter((f) => f.stage.kind === "raid"), zones = [...new Set(raids.map((f) => f.zone))].reverse();
+  const zone = zones.find((z) => z.id === picked) ?? zones[0];
+  const open = [...raids.filter((f) => f.zone === zone), ...can.filter((f) => f.stage.kind !== "raid").reverse().slice(0, zone ? 2 : 4)];
   if (!open.length) return <Text style={cs.muted}>{cw(lang, "alliesNone")}</Text>;
   return <View style={{ gap: 8, marginTop: 8 }}>
+    {zones.length > 1 ? <View style={st.raidTabs}>{zones.map((z) => <Pressable key={z.id} onPress={() => setPicked(z.id)} style={[st.raidTab, z === zone && st.raidTabOn]} accessibilityRole="button" accessibilityState={{ selected: z === zone }}>
+      <Text style={[st.raidTabText, z === zone && { color: colors.gold }]} numberOfLines={1}>{z.name[lang]}</Text>
+    </Pressable>)}</View> : null}
     {open.map((f) => <View key={f.stage.id} style={st.allyRow}>
       <View style={{ flex: 1 }}>
         <Text style={st.allyName} numberOfLines={1}>{f.stage.name[lang]}</Text>
@@ -484,6 +492,10 @@ const st = StyleSheet.create({
   allyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   allyName: { color: "#fff6e0", fontWeight: "800" },
   allyGo: { paddingHorizontal: 18 },
+  raidTabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  raidTab: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: "rgba(0,0,0,0.35)" },
+  raidTabOn: { borderColor: colors.gold },
+  raidTabText: { color: colors.text, fontWeight: "800", fontSize: 12 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold, color: colors.ink, textAlign: "center", fontWeight: "900", lineHeight: 20 },
   boxOn: { backgroundColor: colors.gold },

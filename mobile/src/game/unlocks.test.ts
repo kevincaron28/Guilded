@@ -12,7 +12,7 @@ import { SEASON_OF_FROST } from "./season";
 import { FROSTFALL } from "./winterEvent";
 import { RAIDS } from "../campaign/content";
 import { matchFights } from "../online/match";
-import { newAccount } from "../campaign/account";
+import { grantRun, newAccount, parseAccount } from "../campaign/account";
 
 const day = (d: string) => vi.setSystemTime(new Date(`${d}T12:00:00`));
 beforeEach(() => { store.clear(); vi.useFakeTimers(); resetCalendar(); });
@@ -39,7 +39,14 @@ describe("the calendar's openings", () => {
     // whoever already beat a raid boss keeps the raids they had, not the new one
     expect(open("2027-01-07", true)).toEqual(["searingdepths", "obsidraroost", "hollowcrown"]);
     expect(raidVeteran(newAccount())).toBe(false);
-    expect(raidVeteran({ life: { raidWins: 1 } })).toBe(true);
+    // decided once, from the save as 1.2 first reads it: a tester's raid win counts, a win after the calendar does not
+    const old = parseAccount(JSON.stringify({ v: 1, renown: 5, life: { raidWins: 1 } }));
+    expect(raidVeteran(old)).toBe(true);
+    expect(raidVeteran(parseAccount(JSON.stringify(old)))).toBe(true);
+    const fresh = parseAccount(JSON.stringify(newAccount()));
+    grantRun(fresh, { kills: 1 } as never, { id: "x", level: 60, kind: "raid" }, true, 0);
+    expect(fresh.life?.raidWins).toBe(1);
+    expect(raidVeteran(parseAccount(JSON.stringify(fresh)))).toBe(false);
   });
 
   it("queues a quick match only for raids that are open", () => {

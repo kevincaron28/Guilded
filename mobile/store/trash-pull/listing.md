@@ -1,4 +1,6 @@
-# Trash Pull: Raid Time Killer — Play listing (keyword pass, 13 December 2026)
+# Trash Pull: Raid Time Killer — Play listing (keyword pass 13 December 2026, launch text 23 December 2026)
+
+The launch event's paragraph comes out on 25 January 2027, when The Great Pull ends.
 
 Art: `icon-512.png`, `feature-en.png`, `feature-fr.png` (made by `mobile/scripts/gen-game-brand.mjs`). Screenshots come from the
 web preview (`APP_VARIANT=game CI=1 npx expo start --web`). Privacy: https://guildedwow.com/trash-pull-privacy/
@@ -16,7 +18,7 @@ name another game or company. Tester feedback (13 December 2026) asked for this 
 
 Roguelite dungeon crawler RPG: pull the trash, drop the boss, raid with friends.
 
-**Full description (4000 max, 2,984 used):**
+**Full description (4000 max, 3,367 used):**
 
 Waiting for the raid to form? Kill the time in a dungeon. Trash Pull is a fast action RPG and roguelite dungeon crawler made for raid nights, lunch breaks and the bus ride home.
 
@@ -25,11 +27,17 @@ Steer your hero with one thumb while your weapons attack on their own. Pull the 
 THE DAILY CRYPT
 One new crypt every day, the same for every player in the world. One minute, one omen that changes the rules, one Crypt Lord at the end. Chain kills for combo points, climb the daily leaderboard, then share your result as a spoiler-free strip of coloured squares.
 
+THE GREAT PULL: OUR LAUNCH EVENT
+Over 18 days, 16 headliner bosses arrive one a day, each with a giant horde, matched to your hero's level. Missed one? It stays open to the end. Win titles, frames and hero looks to keep. Nothing in the event makes you stronger, and nothing in it is for sale.
+
 A CAMPAIGN FROM LEVEL 1 TO 60
 Eight zones, from the green hills of Brightvale to the rust and rot of Blightmarch. Hunt named monsters, hold the line, beat elites and clear eight dungeons, from the Candle Mine to the Tomb of the Sand King. Your hero keeps their level, gear and talents. Clear it all and Heroic dungeons open.
 
 CO-OP DUNGEONS AND RAID BOSSES WITH FRIENDS
-Make a party, share the code and play online with two to five heroes. At level 60, take on three raids of four bosses each: The Searing Depths, Obsidra's Roost and The Hollow Crown. Every raid boss has three phases and a move your party must learn: hounds that never stop coming, a dragon that takes to the air, a king who sets the floor on fire. Tank, healer and DPS all matter.
+Make a party, share the code and play online with two to five heroes. Short of players? AI allies take the empty seats. At level 60, take on The Searing Depths, a raid of four bosses, with more raids opening on set dates. Every raid boss has three phases and a move your party must learn. Tank, healer and DPS all matter.
+
+ENDLESS HORDE AND THE WEEKLY CRYPT
+See how long your hero can stand in the Endless Horde, then take on a harder crypt each week for a chest.
 
 9 CLASSES, THREE ROLES
 Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock and Druid, as tank, healer or damage. Each class has its own gift and its own talents, and every hero gets better gear as they go, like in any good RPG.
@@ -66,7 +74,7 @@ Trash Pull is an original game by the maker of Guilded. It is not affiliated wit
 
 Donjon rogue-lite : pull les trash, tombe le boss, fais des raids entre amis.
 
-**Description complète (4000 max, 3,256 utilisés) :**
+**Description complète (4000 max, 3,706 utilisés) :**
 
 Le raid tarde à se former ? Tue le temps dans un donjon. Trash Pull est un RPG d'action et un jeu de donjon rogue-lite, rapide, fait pour les soirs de raid, la pause du midi et le trajet en bus.
 
@@ -75,11 +83,17 @@ Dirige ton héros d'un pouce pendant que tes armes frappent toutes seules. Pull 
 LA CRYPTE DU JOUR
 Une nouvelle crypte chaque jour, la même pour tous les joueurs du monde. Une minute, un présage qui change les règles, un Seigneur de la crypte au bout. Enchaîne les victimes pour le combo, grimpe au classement du jour, puis partage ton résultat en petits carrés de couleur, sans rien divulgâcher.
 
+LE GRAND MÉNAGE : L'ÉVÉNEMENT DE LANCEMENT
+En 18 jours, 16 têtes d'affiche arrivent une par jour, chacune avec une horde géante, au niveau de ton héros. Tu en manques une ? Elle reste ouverte jusqu'à la fin. Gagne des titres, des cadres et des allures à garder. Rien dans l'événement ne te rend plus fort, et rien n'y est à vendre.
+
 UNE CAMPAGNE DU NIVEAU 1 AU NIVEAU 60
 Huit zones, des collines vertes de Clairval à la rouille de la Marche-Rouille. Chasse des monstres nommés, tiens la position, bats des élites et vide huit donjons, de la mine aux chandelles au tombeau du Roi des sables. Ton héros garde son niveau, son équipement et ses talents. Finis tout et les donjons héroïques s'ouvrent.
 
 DONJONS ET BOSS DE RAID EN COOP ENTRE AMIS
-Crée un groupe, partage le code et joue en ligne de deux à cinq héros. Au niveau 60, attaque trois raids de quatre boss : les Profondeurs ardentes, le perchoir d'Obsidra et la Couronne creuse. Chaque boss de raid a trois phases et une mécanique à apprendre : des molosses qui n'arrêtent jamais d'arriver, une dragonne qui prend son envol, un roi qui met le feu au sol. Tank, soigneur et DPS comptent tous.
+Crée un groupe, partage le code et joue en ligne de deux à cinq héros. Il manque du monde ? Des alliés IA prennent les places libres. Au niveau 60, attaque les Profondeurs ardentes, un raid de quatre boss, et d'autres raids ouvrent à des dates fixes. Chaque boss de raid a trois phases et une mécanique à apprendre. Tank, soigneur et DPS comptent tous.
+
+HORDE SANS FIN ET CRYPTE DE LA SEMAINE
+Vois combien de temps ton héros tient dans la Horde sans fin, puis affronte chaque semaine une crypte plus dure pour un coffre.
 
 9 CLASSES, TROIS RÔLES
 Guerrier, paladin, chasseur, voleur, prêtre, chaman, mage, démoniste et druide, en tank, soigneur ou dégâts. Chaque classe a son don et ses talents, et chaque héros trouve un meilleur équipement en route.

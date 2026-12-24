@@ -63,9 +63,9 @@ import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { EVENT_ART } from "./eventArt";
 import { titleName } from "./cosmetics";
-import { hubFestival } from "./events";
+import { hubFestivals } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
-import { gameDay, justOpened, unlocked, type UnlockDef } from "./unlocks";
+import { gameDay, gameNow, justOpened, unlocked, type UnlockDef } from "./unlocks";
 import { readOpenedSeen, seeOpened } from "./openedSeen";
 import { ew } from "./eventWords";
 import { StyleSetting } from "./StylePicker";
@@ -113,7 +113,7 @@ export function GameApp({ origin }: { origin: string }) {
     let live = true;
     void Promise.all([readCampaign(), readAccount(), readCryptDays()]).then(async ([s, before, days]) => {
       // 1.1: a crypt streak of 3, 7, 14 and 30 days pays embers once per streak
-      const { account: a, paid } = payStreak(before, days, dayKey(new Date()), previousDay);
+      const { account: a, paid } = payStreak(before, days, dayKey(gameNow()), previousDay);
       if (paid.length) await writeAccount(a);
       void syncPlayGames(s, a);
       // 1.1: the "What's new" card, read once a launch (a fresh install never sees it: whatsNew.ts)
@@ -130,7 +130,7 @@ export function GameApp({ origin }: { origin: string }) {
   const dropWhatsNew = () => { setWhatsNew(null); void seeWhatsNew(); };
   // 1.1: the 7-day return calendar, claimed on the hub
   const claimToday = async () => {
-    const { account: a, embers } = claimCalendar(await readAccount(), localDay(new Date()));
+    const { account: a, embers } = claimCalendar(await readAccount(), localDay(gameNow()));
     if (!embers) return;
     await writeAccount(a);
     setAccount(a);
@@ -168,7 +168,7 @@ export function GameApp({ origin }: { origin: string }) {
   // a friend link or QR (trashpull://f/CODE) opens Friends with the code filled in
   const [friendCode, setFriendCode] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestival(gameDay(), null); const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
+    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestivals(gameDay(), null)[0]; const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
     void Promise.all([Linking.getInitialURL(), loadCalendar()]).then(([url]) => open(url)).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => open(url));
     return () => sub.remove();
@@ -249,7 +249,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 
 function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClaim, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onClaim: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
-  const today = world?.day ?? dayKey(new Date());
+  const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
   const omen = run.rush ? omenDef(run.rush.omen) : undefined;
   const arena = ARENAS.find((a) => a.id === run.arena)!;
@@ -307,8 +307,7 @@ function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank:
 function hubBanners(lang: "en" | "fr", account: Account | null, go: (page: Page) => void, openFestival: (id: string) => void): BannerView[] {
   const today = gameDay(), preview = seasonPreview(), out: BannerView[] = [];
   const left = (end: string) => daysBetween(today, end) + 1;
-  const festival = hubFestival(today, account);
-  if (festival) out.push(festivalView(lang, festival.def, festival.phase, account, today, () => openFestival(festival.def.id)));
+  for (const { def, phase } of hubFestivals(today, account)) out.push(festivalView(lang, def, phase, account, today, () => openFestival(def.id)));
   for (const ev of liveEvents(today, preview)) out.push({ key: ev.id, name: ev.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.frost, color: "#8fd0ee", faces: [ev.kind === "crypt" ? "hoarfrost_warden" : "trapper_hrolf"],
     line: ew(lang, "titleToWin", { name: titleName(lang, ev.title) ?? "" }), when: liveLine(lang, left(ev.end)), live: true, onPress: () => go(`event:${ev.id}`) });
   if (tidePhase(today, preview) === "live") out.push({ key: TIDEBREAK.id, name: TIDEBREAK.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.fen, color: "#2ab8c8", faces: ["queen_velassa", "gorrlo_tidecaller", "the_twice_drowned"],
@@ -392,7 +391,7 @@ function WhatsNewCard({ lang, entry, onClose }: { lang: "en" | "fr"; entry: What
 /** The 7-day return calendar on the hub: seven gems, today's lit, one tap to claim. */
 function ReturnCalendar({ lang, account, onClaim }: { lang: "en" | "fr"; account: Account | null; onClaim: () => void }) {
   if (!account) return null;
-  const today = calendarToday(account.calendar, localDay(new Date()));
+  const today = calendarToday(account.calendar, localDay(gameNow()));
   return <Card style={{ marginTop: 12 }}>
     <Text style={styles.askTitle}>{g(lang, "calendarTitle", { n: today.day })}</Text>
     <View style={styles.calRow}>

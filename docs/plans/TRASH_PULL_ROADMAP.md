@@ -5,10 +5,18 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Version | Date | What | State |
 | --- | --- | --- | --- |
 | 1.0.0 | Now | First public release on Google Play (version and release drafts #1792, true production answers #1796) | Production application sent to Google 22 December 2026, 5:16 AM Toronto; answer by email, usually within 7 days. Then Kevin's final release click in Play Console |
-| 1.1 Second Wind | 12 January 2027 | Crypt reminder, streak rewards and return calendar (#1793); anonymous play counts (#1795) | Merged 22 December 2026; held until 1.0.0 is out |
-| 1.2 Full Party | 26 January 2027 | AI allies fill empty co-op dungeon and raid seats (#1844); weekly crypt (#1845); Endless Horde (#1846) | Merged 22 December 2026; held until 1.1 is out |
-| 1.3 Season of Frost | 9 February 2027 | Free season track, new weapons | Planned, not started |
-| 1.4 The Sunken Court | 2 March 2027 | Fourth raid, harder keyed dungeons | Planned, not started |
+| 1.2.0, the launch | 7 January 2027 at the latest | The Great Pull launch event (18 days), 1.1 and 1.2 below, and everything after them already inside, opening on its own date | Built, #1914; merge, upload and release wait for Kevin's yes |
+| 1.1 Second Wind | With the launch | Crypt reminder, streak rewards and return calendar (#1793); anonymous play counts (#1795) | Merged 22 December 2026 |
+| 1.2 Full Party | With the launch | AI allies fill empty co-op dungeon and raid seats (#1844); weekly crypt (#1845); Endless Horde (#1846) | Merged 22 December 2026 |
+| Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
+| Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
+| The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |
+| The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; painted boss art still to make |
+| The Key Cup | 23 March 2027 | Keyed dungeon event to 5 April | Built, opens by date |
+| Season of Embers | 6 April 2027 | Second free season | Being built, #1915 |
+
+Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
+without a Play upload. Release text: `mobile/store/trash-pull/release-1.2.0.md`.
 
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 

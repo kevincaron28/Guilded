@@ -8,7 +8,7 @@ import { BOSSES, choose, step } from "../play/engine";
 import { newHero } from "../campaign/progress";
 import { ensureCampaignContent, stageById } from "../campaign/content";
 import { FRAMES, LOOKS, titleName } from "./cosmetics";
-import { CLAIM_DAYS, EVENTS, claimGoal, claimableGoals, countFestivals, daysLeft, eventDay, festivalPhase, festivalState, hubFestival, lastDay, openHeadliners, todaysHeadliner } from "./events";
+import { CLAIM_DAYS, EVENTS, claimGoal, claimableGoals, countFestivals, daysLeft, eventDay, festivalPhase, festivalState, hubFestivals, lastDay, openHeadliners, todaysHeadliner } from "./events";
 import { EASE, easeAt, headlinerRun, headlinerStage, headlinerXp } from "./eventRun";
 import { goalText } from "./eventWords";
 import { afterRun } from "./seasonRun";
@@ -85,12 +85,22 @@ describe("The Great Pull", () => {
     expect(countFestivals(newAccount(), { kills: 5 }, plus(start, -1))).toBe(false);
   });
 
+  it("counts a fight that ends after midnight for the day it started", () => {
+    const a = newAccount(), last = lastDay(pull);
+    afterRun(a, { kills: 50 }, "event", true, last, { event: { headliner: pull.parade!.at(-1)! } });
+    expect(festivalState(a, pull).stamps).toEqual([pull.parade!.at(-1)]);
+  });
+
   it("pays reached prizes for a week after the end, then no more", () => {
     const a = newAccount();
     countFestivals(a, { kills: 1, headliner: pull.parade![0] }, start);
     const over = plus(start, 18);
     expect(claimableGoals(a, pull, over)).toEqual([0]);
-    expect(hubFestival(over, a)?.phase === "claim" || hubFestival(over, a)?.def !== pull).toBe(true);
+    // the next event starts the day after: both have their banner until the prizes are claimed or their week is over
+    expect(hubFestivals(over, a).map((f) => [f.def.id, f.phase])).toEqual([["horde-weeks-2027", "live"], [pull.id, "claim"]]);
+    expect(hubFestivals(over, newAccount()).map((f) => f.def.id)).toEqual(["horde-weeks-2027"]);
+    claimGoal(a, pull, 0, over);
+    expect(hubFestivals(over, a).map((f) => f.def.id)).toEqual(["horde-weeks-2027"]);
     expect(claimableGoals(a, pull, plus(over, CLAIM_DAYS))).toEqual([]);
   });
 

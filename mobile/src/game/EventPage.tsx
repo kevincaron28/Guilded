@@ -46,7 +46,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
-  const [run, setRun] = useState<{ key: number; run: RunState; stage: string; secondWind: boolean; chestHeal: boolean } | null>(null);
+  const [run, setRun] = useState<{ key: number; /** The day it started: one that runs past midnight on the last day still counts. */ day: string; run: RunState; stage: string; secondWind: boolean; chestHeal: boolean } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const settled = useRef(0);
   useBack(true, onExit);
@@ -76,7 +76,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     const p = heroPower(hero, h);
     setDone(null);
-    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     if (!run || !hero || settled.current === run.key) return;
@@ -92,7 +92,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
       const xp = gaveUp ? 0 : Math.round((headlinerXp(before, won, first) * (100 + hall.xp + p.xp)) / 100);
       const gold = gaveUp ? 0 : Math.round((headlinerGold(before, won, r.kills) * (100 + hall.gold + p.gold)) / 100);
       gainXp(me, xp); s.gold += gold;
-      const season = afterRun(a, r, "event", won, undefined, { event: won ? { headliner: stage } : {} });
+      const season = afterRun(a, r, "event", won, run.day, { event: won ? { headliner: stage } : {} });
       await Promise.all([writeAccount(a), writeCampaign(s)]);
       setAccount(a); setSave(s);
       const boss = bossOf(stage);

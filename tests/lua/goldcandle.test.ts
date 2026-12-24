@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua", "Detail.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Profession.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua", "Detail.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -1523,6 +1523,170 @@ describe("GoldCandle", () => {
         function GetMerchantItemLink() return "|Hitem:30002::::|h[Pattern: Small Silk Pack]|h" end
         fire_event("MERCHANT_SHOW")`);
       expect(run(`local s = GoldCandleDB.craft.sources[4245]; return s and (s.vendor.price .. "," .. tostring(s.vendor.limited)) or "none"`)).toBe("300,nil");
+    });
+
+    describe("inside the game's profession window", () => {
+      // WoW Forever's window: a recipe panel (360 x 484), its reagent slots and a scrolling recipe list.
+      const WINDOW = String.raw`
+        ITEMS[2842] = { "Silver Bar", 2, 20, 100 }; ITEMS[4404] = { "Silver Contact", 1, 20, 25 }
+        ITEMS[2835] = { "Rough Stone", 1, 20, 2 }; ITEMS[4357] = { "Rough Blasting Powder", 1, 20, 4 }
+        DIFFICULTY, CAN = {}, { [3973] = 15 }
+        MATS = { [3973] = { 4404, 5, 5, { {2842, 1} } }, [3918] = { 4357, 1, 1, { {2835, 1} } }, [7418] = { nil, 1, 1, { {2835, 2} } } }
+        C_TradeSkillUI = {
+          GetAllRecipeIDs = function() return { 3973, 3918, 7418 } end,
+          GetBaseProfessionInfo = function() return { professionName = "Engineering", skillLevel = 108, maxSkillLevel = 150 } end,
+          GetRecipeInfo = function(id) return { recipeID = id, learned = true, name = "r" .. id, isEnchantingRecipe = id == 7418, canSkillUp = DIFFICULTY[id] ~= 3, relativeDifficulty = DIFFICULTY[id] } end,
+          GetRecipeSchematic = function(id)
+            local m, slots = MATS[id], {}
+            for i, x in ipairs(m[4]) do slots[i] = { reagentType = 1, quantityRequired = x[2], reagents = { { itemID = x[1] } } } end
+            return { outputItemID = m[1], quantityMin = m[2], quantityMax = m[3], reagentSlotSchematics = slots }
+          end,
+          GetCraftableCount = function(id) return CAN[id] or 0 end,
+          IsTradeSkillLinked = function() return LINKED or false end,
+        }
+        -- Real frames answer their edges; the harness's stand-in frames do not.
+        local function region(top, bottom) return { top = top, bottom = bottom, IsVisible = function(self) return not self.hidden end, IsShown = function(self) return not self.hidden end,
+          GetTop = function(self) return self.top end, GetBottom = function(self) return self.bottom end } end
+        FORM = region(500, 16)
+        FORM.GetWidth = function() return 360 end
+        FORM.OutputIcon, FORM.TrackRecipeCheckbox = region(472, 419), region(53, 27)
+        SLOTS = { region(375, 325) }
+        FORM.GetSlots = function() return SLOTS end
+        SELECTED = 3973
+        FORM.GetRecipeInfo = function() return SELECTED and C_TradeSkillUI.GetRecipeInfo(SELECTED) end
+        FORM.Init = function(self, id) SELECTED = id end
+        ROWS = {}
+        local create = CreateFrame
+        function CreateFrame(...)
+          local f = create(...)
+          f.CreateFontString = function(self) local fs = { text = "", points = {} }
+            return setmetatable(fs, { __index = function(_, k)
+              if k == "SetText" then return function(o, t) o.text = t end end
+              if k == "GetStringWidth" then return function(o) return #o.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6 end end
+              return function() end end }) end
+          f.SetPoint = function(self, ...) self.at = { ... } end
+          f.SetHeight = function(self, h) self.high = h end
+          f.Show = function(self) self.on = true end
+          f.Hide = function(self) self.on = false end
+          return f
+        end
+        function row(id, label)
+          local r = CreateFrame("Button")
+          r.GetWidth = function() return 250 end
+          r.Label, r.Count = { GetWidth = function() return label or 80 end }, { IsShown = function() return false end }
+          r.node = { GetData = function() return { recipeInfo = { recipeID = id } } end }
+          local make = r.CreateFontString
+          r.fs = false
+          r.CreateFontString = function(self) self.fs = make(self); return self.fs end
+          return r
+        end
+        LIST = { row(3973), row(3918), row(7418) }
+        BOX = { ForEachFrame = function(self, fn) for _, r in ipairs(LIST) do fn(r, r.node) end end }
+        ScrollUtil = { AddInitializedFrameCallback = function(box, fn, owner) FILL = function(r) fn(owner, r, r.node) end end }
+        ProfessionsFrame = CreateFrame("Frame")
+        ProfessionsFrame.CraftingPage = { SchematicForm = FORM, RecipeList = { ScrollBox = BOX } }
+        function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        function open() fire_event("TRADE_SKILL_SHOW"); NS.runTimers() end
+        function panelText()
+          local shown = NS.professionStats()
+          if not shown then return "nothing" end
+          local head, value = NS.professionHead(shown.stats)
+          local out = { head .. "=" .. value }
+          for _, l in ipairs(NS.professionLines(shown.stats, shown.can)) do out[#out + 1] = l[1] .. "=" .. l[2] end
+          out[#out + 1] = NS.professionSource(shown.stats)
+          return plain(table.concat(out, "; "))
+        end
+        function rows() local out = {}; for i, r in ipairs(LIST) do out[i] = r.fs and plain(r.fs.text) or "" end; return table.concat(out, "|") end`;
+
+      it("shows profit for a recipe that makes several, with the Craft tab's prices, and in the list", () => {
+        setup();
+        run(WINDOW);
+        run(`DIFFICULTY[3973] = 0
+          NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}}); NS.recordScan(2835, {{price=100,qty=50}}); NS.recordScan(4357, {{price=40,qty=50}})
+          open()`);
+        // 5 contacts at 285 after the cut (1,425) from one bar at 1,000: +425 a craft. The bar alone brings 950.
+        expect(run(`return panelText()`)).toBe("Profit per craft=+4s 25c  +43%; Materials=10s; Sells for, after the 5% cut=14s 25c (5 at 2s 85c); Break-even price=2s 11c each; " +
+          "Skill-up=certain \u00b7 free; You can make now=15x \u00b7 +63s 75c; Lowest listed=3s each; Prices: GoldCandle \u00b7 just now");
+        // Both places agree: the Craft tab's profit per item times what one craft makes.
+        expect(run(`for _, r in ipairs(NS.craftProfits()) do if r.key == 4404 then return r.cost .. "," .. r.value .. "," .. r.profit * 5 end end`)).toBe("200,285,425");
+        // The powder loses money; an enchant makes nothing to sell, so its line stays empty.
+        expect(run(`return rows()`)).toBe("+4s 25c|-62c|");
+        run(`FORM.Init(FORM, 3918); NS.runTimers()`);
+        expect(run(`return panelText()`)).toMatch(/^Loss per craft=-62c {2}-62%; Materials=1s; Sells for, after the 5% cut=38c; The materials alone sell for=95c; /);
+        expect(run(`return #NS.debugLog`)).toBe("0");
+      });
+
+      it("never invents a number: a missing price, an old price, no auction price and an enchant say so", () => {
+        setup();
+        run(WINDOW);
+        run(`ITEMS[4404][4] = 0; open()`);
+        expect(run(`return panelText()`)).toBe("Profit unknown=no price: Silver Bar; Skill-up=certain; You can make now=15x; ");
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).toMatch(/^Profit unknown=no price for what it makes; Materials=10s; Break-even price=/);
+        expect(run(`return rows()`)).toBe("||");
+        // Only a merchant's price: a real number, and it says the house has none.
+        run(`ITEMS[4404][4] = 25; NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).toMatch(/^Loss per craft=-8s 75c.*A merchant pays=1s 25c \(5 at 25c\).*No auction price for it yet$/);
+        // A price from 20 days ago: marked in the panel and in the list.
+        run(`NS.recordScan(4404, {{price=300,qty=40}}, NS.now() - 20 * 86400); NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).toMatch(/^Profit per craft=~\+4s 25c.*Old price: Silver Contact, 20 days ago$/);
+        expect(run(`return panelText()`)).not.toMatch(/Lowest listed/);
+        expect(run(`return rows()`)).toBe("~+4s 25c||");
+        run(`NS.recordScan(2835, {{price=100,qty=50}}); FORM.Init(FORM, 7418); NS.runTimers()`);
+        expect(run(`return panelText()`)).toMatch(/^Materials per craft=2s; /);
+        expect(run(`return #NS.debugLog`)).toBe("0");
+      });
+
+      it("skill-ups follow the game's colour, and a varying yield counts the least it makes", () => {
+        setup();
+        run(WINDOW);
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=100,qty=40}}); MATS[3973][3] = 7; DIFFICULTY[3973] = 0; open()`);
+        // 1,000 of silver less 475 back: 525 for a certain point.
+        expect(run(`return panelText()`)).toContain("Skill-up=certain \u00b7 5s 25c a point");
+        expect(run(`local s, p = NS.professionStats(); local out = {}; for _, l in ipairs(NS.professionTooltip(s.stats, s.recipe, s.can)) do out[#out + 1] = plain(l[1]) end; return table.concat(out, "; ")`))
+          .toMatch(/Silver Bar x1: 10s \(buy\).*Makes 5 to 7: counted at 5\./);
+        run(`DIFFICULTY[3973] = 3; NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).toContain("Skill-up=none now");
+        run(`DIFFICULTY[3973] = nil; NS.RECIPES[4404] = nil; NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).not.toContain("Skill-up");
+      });
+
+      it("keeps to the free space, steps out of the window when there is none, and leaves long names alone", () => {
+        setup();
+        run(WINDOW);
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}}); open()`);
+        // Between the Track Recipe box (top at 53) and the last reagent (bottom at 325).
+        expect(run(`local up, room = NS.professionRoom(FORM); return up .. "," .. room`)).toBe("45,256");
+        expect(run(`local _, p = NS.professionStats(); return tostring(p.on) .. "," .. p.at[1] .. "," .. p.at[5]`)).toBe("true,BOTTOMRIGHT,45");
+        run(`SLOTS[2] = { IsVisible = function() return true end, GetBottom = function() return 140 end }; NS.refreshProfessionStats()`);
+        expect(run(`local _, p = NS.professionStats(); return tostring(p.high <= select(2, NS.professionRoom(FORM))) .. "," .. p.at[1]`)).toBe("true,BOTTOMRIGHT");
+        run(`SLOTS[2].GetBottom = function() return 80 end; NS.refreshProfessionStats()`);
+        expect(run(`local _, p = NS.professionStats(); return p.at[1] .. "," .. p.at[3] .. "," .. tostring(p.at[2] == ProfessionsFrame)`)).toBe("TOPLEFT,BOTTOMLEFT,true");
+        run(`LONG = row(3973, 220); FILL(LONG); SHORT = row(3973, 80); FILL(SHORT)`);
+        expect(run(`return plain(LONG.fs.text) .. "|" .. plain(SHORT.fs.text)`)).toBe("|+4s 25c");
+      });
+
+      it("hides in combat, on someone else's recipes and with its switches off", () => {
+        setup();
+        run(WINDOW);
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}}); open()`);
+        const visible = `local s, p = NS.professionStats(); return tostring(s ~= nil) .. "," .. tostring(p.on)`;
+        expect(run(visible)).toBe("true,true");
+        run(`InCombatLockdown = function() return true end; fire_event("PLAYER_REGEN_DISABLED")`);
+        expect(run(visible)).toBe("false,false");
+        run(`InCombatLockdown = function() return false end; fire_event("PLAYER_REGEN_ENABLED")`);
+        expect(run(visible)).toBe("true,true");
+        run(`LINKED = true; NS.refreshProfessionStats()`);
+        expect(run(visible)).toBe("false,false");
+        run(`LINKED = false; NS.toggleSwitch("craftStats", true)`);
+        expect(run(visible)).toBe("false,false");
+        expect(run(`return rows()`)).toMatch(/^\+4s 25c/);
+        run(`NS.toggleSwitch("craftList", true)`);
+        expect(run(`return rows()`)).toBe("||");
+        // Without the window (Blizzard loads it on demand) nothing happens.
+        run(`ProfessionsFrame = nil; NS.refreshProfessionStats()`);
+        expect(run(`return #NS.debugLog`)).toBe("0");
+      });
     });
 
     it("level route takes trainer and merchant recipes the profession window lists as not known yet", () => {

@@ -235,6 +235,14 @@ Open each profession window once on each character: GoldCandle then knows its re
   Click a craft for one less, right-click to take it off; **Clear queue** (click twice) empties it.
   Beside the profession window, a pane has a Craft button for each queued recipe there, and GoldCandle's
   window moves beside them when it would cover them (back to its spot when the profession window closes).
+- **In the game's own profession window**: under the reagents of the recipe you select, a panel shows the
+  profit or loss of one craft (all it makes), its materials, what it sells for after the 5% cut, the
+  break-even price, the skill-up chance and what a point costs, how many you can make now and what they
+  bring, sales of the last day, the lowest listing and how many your characters hold; when the materials
+  alone would bring more, it says so. The last line gives where the prices come from and how old the oldest
+  is. Hover it for the cost of each reagent. In the recipe list, each recipe shows its profit (green) or
+  loss (red). A missing price is named instead of guessed, and an old one gets a ~. Same prices as
+  **Profit**. Two switches in Settings turn the panel and the list figures off.
 - **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
   which character to mail it from, and which queued crafts need it). **Buy at the house** runs a shopping scan under 110% of market.
 - **Level up**: opens on the profession whose window is open (the button switches). The cheapest route from your rank to your profession's maximum. At each point it picks

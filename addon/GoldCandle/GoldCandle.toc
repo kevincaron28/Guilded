@@ -30,6 +30,7 @@ Crafting.lua
 Learning.lua
 Disenchant.lua
 Favor.lua
+Profession.lua
 Routine.lua
 Helpers.lua
 Sniper.lua

@@ -2,8 +2,8 @@
 // and then Heroic in order (as trash-pull-campaign-sim.ts does), then climbs the key ladder: every run at the key it holds, the
 // dungeons in turn. Reports the win rate at each key level and the highest key reached.
 // Usage: npx tsx scripts/trash-pull-keys-sim.ts [--heroes warrior,mage] [--runs 60]
-import { HEROES, choose, step, STEPS_PER_SECOND, type HeroId, type RunState } from "../mobile/src/play/engine.js";
-import { greedyPick, kiter } from "./trash-pull-bots.js";
+import { HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../mobile/src/play/engine.js";
+import { turn } from "./trash-pull-bots.js";
 import { ZONES } from "../mobile/src/campaign/content.js";
 import { equip, heroSave, newSave, reward, stageRun, judge, heroPower, type CampaignSave } from "../mobile/src/campaign/progress.js";
 import { itemScore, SLOTS } from "../mobile/src/campaign/gear.js";
@@ -14,8 +14,7 @@ function play(run: RunState, secondWind: boolean): RunState {
   let risen = false;
   while (run.phase !== "done" || (secondWind && !risen && !run.alive)) {
     if (run.phase === "done") { risen = true; run.alive = true; run.hp = Math.round(run.maxHp * 0.4); run.phase = "play"; run.killedBy = ""; continue; }
-    if (run.phase === "levelup") choose(run, greedyPick(run));
-    else step(run, kiter(run));
+    turn(run);
   }
   return run;
 }

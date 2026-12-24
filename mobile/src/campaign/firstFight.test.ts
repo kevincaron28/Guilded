@@ -43,9 +43,8 @@ describe("Trash Pull 1.1 quicker first fight", () => {
     expect(quick.mods!.bossHp).toBe(Math.round((plain.mods!.bossHp * FIRST_FIGHT.bossHp) / 100));
     expect(quick.mods!.foeHp).toBe(plain.mods!.foeHp);
     expect(quick.mods!.foeDmg).toBe(plain.mods!.foeDmg);
-    // fewer monsters before the foe comes
-    const before = (r: typeof plain) => r.waves.filter((w) => w.t < r.mods!.bossAt).reduce((n, w) => n + w.n, 0);
-    expect(before(quick)).toBeLessThan(before(plain));
+    // the crowd is there from the first second either way (blitz.ts)
+    expect(quick.monsters.length).toBeGreaterThan(18);
     // a heroic run is never quickened
     const heroic = stageRun("warrior", h, firstStageId(), 7, true, undefined, { quick: true });
     expect(heroic.mods!.bossAt).toBe(stageRun("warrior", h, firstStageId(), 7, true).mods!.bossAt);

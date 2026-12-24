@@ -1,5 +1,5 @@
 // Scripted Trash Pull players for the balance sims: a kiter that dodges and gathers, and a greedy card picker.
-import { ARENA, SUB, dirOf, weaponDef, type Offer, type RunState } from "../mobile/src/play/engine.js";
+import { ARENA, SUB, choose, dirOf, pull, pullReady, step, weaponDef, type Offer, type RunState } from "../mobile/src/play/engine.js";
 
 const toStick = (dir: number) => 1 + ((((dir + 2) >> 2) & 15));
 
@@ -24,7 +24,8 @@ export function kiter(run: RunState): number {
   const goal = run.objs?.filter((o) => !o.got).sort((a, b) => ((a.x - run.x) ** 2 + (a.y - run.y) ** 2) - ((b.x - run.x) ** 2 + (b.y - run.y) ** 2))[0];
   let crowd = 0;
   for (const m of run.monsters) if ((m.x - run.x) ** 2 + (m.y - run.y) ** 2 < (130 * SUB) ** 2) crowd++;
-  if (goal && !close && crowd <= 3) {
+  // a one-minute fight never empties: the bot pushes through to the objective
+  if (goal && (run.blitz || (!close && crowd <= 3))) {
     const gx = goal.x - run.x, gy = goal.y - run.y, gd = Math.sqrt(gx * gx + gy * gy) + 1;
     fx += (gx / gd) * 4; fy += (gy / gd) * 4;
   } else if (goal && crowd <= 6) {
@@ -65,4 +66,22 @@ export function greedyPick(run: RunState): number {
   let best = 0;
   run.offers.forEach((offer, i) => { if (value(offer) > value(run.offers[best]!)) best = i; });
   return best;
+}
+
+/** One turn of any run, a one-minute fight included: takes a card (there, the middle one, about a second after it is dealt, as a
+ * person in slow motion would), uses the PULL once a crowd is in reach, and steps. */
+const dealt = new WeakMap<RunState, number>();
+export function turn(run: RunState): void {
+  if (run.phase === "levelup") { choose(run, greedyPick(run)); return; }
+  if (run.offers.length) {
+    const at = dealt.get(run) ?? run.tick;
+    dealt.set(run, at);
+    if (run.tick - at >= 7) { dealt.delete(run); choose(run, Math.min(1, run.offers.length - 1)); }
+  }
+  if (pullReady(run)) {
+    let n = 0;
+    for (const m of run.monsters) if ((m.x - run.x) ** 2 + (m.y - run.y) ** 2 < (300 * SUB) ** 2) n++;
+    if (n >= 12 || run.hp * 3 < run.maxHp) pull(run);
+  }
+  step(run, kiter(run));
 }

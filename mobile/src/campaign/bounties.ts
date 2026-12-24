@@ -16,7 +16,7 @@ const HEAT_LEVEL = 6;
 
 /** Per kind: the sizes it comes in and what each pays. */
 const KINDS: { kind: BountyKind; sizes: [number, number][]; minRenown?: number }[] = [
-  { kind: "kills", sizes: [[250, 20], [400, 30], [600, 40]] },
+  { kind: "kills", sizes: [[1000, 20], [1800, 30], [3000, 40]] },
   { kind: "elites", sizes: [[4, 20], [8, 30]] },
   { kind: "wins", sizes: [[2, 20], [4, 35]] },
   { kind: "twist", sizes: [[1, 20], [2, 30]] },
@@ -97,7 +97,7 @@ export function parseBountyDay(v: unknown): BountyDay | undefined {
   const list = Array.isArray(r["list"]) ? (r["list"] as unknown[]).flatMap((x): Bounty[] => {
     const b = x as Record<string, unknown> | null;
     const kind = b?.["kind"], need = b?.["need"], embers = b?.["embers"];
-    return typeof kind === "string" && kind in WORDS && typeof need === "number" && need >= 1 && need <= 1000 && typeof embers === "number" && embers >= 0 && embers <= 100
+    return typeof kind === "string" && kind in WORDS && typeof need === "number" && need >= 1 && need <= 100_000 && typeof embers === "number" && embers >= 0 && embers <= 100
       ? [{ kind: kind as BountyKind, need: Math.floor(need), embers: Math.floor(embers) }] : [];
   }).slice(0, 3) : [];
   if (list.length !== 3) return undefined;

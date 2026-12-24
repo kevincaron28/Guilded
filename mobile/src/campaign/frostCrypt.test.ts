@@ -8,6 +8,7 @@ import { ZONES } from "./content";
 import { newAccount } from "./account";
 import { newHero, stageMods } from "./progress";
 import { CRYPT_EASE, FROST_CRYPT_ARENA, FROST_CRYPT_BOSS, FROST_CRYPT_ID, frostCryptRun, frostCryptStage } from "./frostCrypt";
+import { BLITZ_TUNE } from "./blitz";
 
 const FROST_POOL = (() => { const z = ZONES.find((x) => x.id === "frosthollow")!; return new Set([...z.pool[1], ...z.pool[2], ...z.pool[3], ...z.pool.elite]); })();
 
@@ -26,7 +27,9 @@ describe("Trash Pull 1.3's Frost Crypt", () => {
     expect(run.arena).toBe(FROST_CRYPT_ARENA);
     expect(run.boss).toBe(FROST_CRYPT_BOSS);
     expect(run.mods?.arsenal).toBe(true);
-    expect(run.waves.length).toBeGreaterThan(20);
+    expect(run.waves.length).toBeGreaterThan(2); // the elites; the crowd brings the rest (blitz.ts)
+    const crowd = run.mods!.blitz!.crowd!;
+    for (const m of crowd.pool.flat()) expect(FROST_POOL.has(MONSTERS[m]!.id), MONSTERS[m]!.id).toBe(true);
     for (const e of run.waves) expect(FROST_POOL.has(MONSTERS[e.m]!.id), MONSTERS[e.m]!.id).toBe(true);
     expect(run.obstacles.length).toBeGreaterThan(0); // the Glacier Vault's map
     // the arena and boss exist in the engine and never in the daily crypt
@@ -47,7 +50,8 @@ describe("Trash Pull 1.3's Frost Crypt", () => {
     const dungeon = stageMods("shaman", h, frostCryptStage(30), false, undefined, { zoneIndex: ZONES.indexOf(zone) });
     for (const k of ["foeHp", "foeDmg", "bossHp", "bossDmg", "foeSpeed"] as const) {
       expect(CRYPT_EASE[k]).toBeLessThanOrEqual(100);
-      expect(run.mods![k]).toBe(Math.round((dungeon[k] * CRYPT_EASE[k]) / 100));
+      const tune = k === "foeSpeed" ? 100 : BLITZ_TUNE.dungeon[k];
+      expect(Math.abs(run.mods![k] - (dungeon[k] * CRYPT_EASE[k] * tune) / 10000)).toBeLessThan(3);
     }
     expect(run.mods!.foeHp).toBeLessThan(dungeon.foeHp);
     // the hero's own numbers are left as they are

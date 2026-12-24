@@ -19,27 +19,32 @@ describe("objective stages and mechanics (engine 3.1)", () => {
     expect(goalOf({ id: "brightvale-6", kind: "hunt" })).toBe("relics");
     expect(goalOf({ id: "brightvale-9", kind: "dungeon" })).toBeUndefined();
   });
-  it("holds the foe back until the gate is reached, then brings it out at the gate", () => {
+  it("brings the foe early, and hurt, once the gate is reached", () => {
     ensureCampaignContent();
     const h = { ...newHero("warrior"), level: 30 };
     const run = stageRun("warrior", h, "brightvale-3", 1234);
     const gate = run.objs![0]!;
     expect(gate.k).toBe("gate");
     expect(run.y).toBeGreaterThan(gate.y);
-    for (let i = 0; i < 300 && run.phase !== "done"; i++) walk(run, gate.x, gate.y);
     expect(gate.got).toBe(false);
     run.x = gate.x; run.y = gate.y + 400; // (the test does not steer around the stones)
     walk(run, gate.x, gate.y);
     expect(gate.got).toBe(true);
     for (let i = 0; i < 4000 && run.phase !== "done" && !run.bossSpawned; i++) walk(run, gate.x, gate.y);
     expect(run.bossSpawned).toBe(true);
+    expect(run.tick).toBeLessThan(run.mods!.bossAt);
+    const foe = run.monsters.find((m) => m.boss)!;
+    expect(foe.hp).toBeLessThanOrEqual((foe.maxHp * 3) / 4);
   });
   it("lays out four rune stones on a relic stage", () => {
     ensureCampaignContent();
     const run = stageRun("mage", newHero("mage"), "harrowfields-6", 99);
     expect(run.objs?.map((o) => o.k)).toEqual(["relic", "relic", "relic", "relic"]);
-    for (let i = 0; i < 1800 && run.phase !== "done"; i++) walk(run, run.x, run.y);
-    expect(run.bossSpawned).toBe(false); // never comes before the stones are claimed
+    run.hp = run.maxHp = 100_000;
+    while (run.tick < run.mods!.bossAt - 5) walk(run, run.x, run.y);
+    expect(run.bossSpawned).toBe(false); // not before its time while a stone is unclaimed
+    while (run.tick < run.mods!.bossAt + 5) walk(run, run.x, run.y);
+    expect(run.bossSpawned).toBe(true); // and a one-minute fight never waits for ever
   });
   it("gives later monsters their own moves", () => {
     ensureCampaignContent();

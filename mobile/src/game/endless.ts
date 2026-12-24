@@ -46,14 +46,25 @@ export function endlessWaves(start: number, seed: number): SpawnEvent[] {
   return events;
 }
 
+/** The horde around the hero at each second, and a horde monster's Health in percent (at the start, and what each second adds). */
+export const ENDLESS_CROWD: [number, number][] = [[0, 24], [20, 40], [60, 56], [180, 72], [420, 92], [900, 120], [1800, 145]];
+export const ENDLESS_HP: [number, number] = [50, 6];
+/** The horde hits softer than a hold of one minute does (percent): this one is meant to last. */
+const ENDLESS_HIT = 55;
+/** The horde enrages here (seconds): nobody holds out for ever. */
+export const ENDLESS_RAGE = 480;
+
 /** An endless run for a campaign hero: their zone's hold stage with the horde in place of its waves, no boss, 30 minutes. */
-export function createEndlessRun(hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+export function createEndlessRun(hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">, thin?: number): RunState {
   ensureCampaignContent();
   const start = zoneFor(h.level);
   const hold = ZONES[start]!.stages.find((s) => s.kind === "hold") ?? ZONES[start]!.stages[0]!;
-  const run = stageRun(hero, h, hold.id, seed, false, account ? { ...account, heat: {} } : undefined);
-  run.waves = endlessWaves(start, seed).sort((a, b) => a.t - b.t || a.m - b.m);
-  run.mods = { ...run.mods!, bossAt: 1_000_000_000, endAt: ENDLESS_MINUTES * 60 * STEPS_PER_SECOND };
+  const run = stageRun(hero, h, hold.id, seed, false, account ? { ...account, heat: {} } : undefined, thin !== undefined ? { thin } : {});
+  // the crowd (campaign/blitz.ts) carries the fodder, so the schedule keeps what is special: rings, swarms and elites
+  run.waves = endlessWaves(start, seed).filter((w) => w.p !== "gate" || w.t % (90 * STEPS_PER_SECOND) === 20).sort((a, b) => a.t - b.t || a.m - b.m);
+  const end = ENDLESS_MINUTES * 60 * STEPS_PER_SECOND, b = run.mods!.blitz!;
+  run.mods = { ...run.mods!, bossAt: 1_000_000_000, endAt: end, foeDmg: Math.max(1, Math.round((run.mods!.foeDmg * ENDLESS_HIT) / 100)),
+    blitz: { ...b, fuse: ENDLESS_RAGE * STEPS_PER_SECOND, frenzy: end, crowd: { ...b.crowd!, curve: ENDLESS_CROWD.map(([s, n]) => [s * STEPS_PER_SECOND, n]), share: ENDLESS_HP } } };
   delete run.mods.goal;
   return run;
 }

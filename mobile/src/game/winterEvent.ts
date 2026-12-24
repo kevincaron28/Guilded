@@ -42,7 +42,7 @@ export const eventById = (id: string): EventDef | null => EVENTS.find((e) => e.i
 
 export type EventPhase = "soon" | "live" | "over";
 /** `preview` (dev builds only, game/seasonRun.ts) opens it whatever the date. */
-export function eventPhase(def: EventDef, today: string, preview = false): EventPhase {
+export function eventPhase(def: Pick<EventDef, "start" | "end">, today: string, preview = false): EventPhase {
   if (preview) return "live";
   return today < def.start ? "soon" : today <= def.end ? "live" : "over";
 }
@@ -52,7 +52,8 @@ export const liveEvents = (today: string, preview = false): EventDef[] => EVENTS
 /** The level the event's monsters are met at: the hero's own, from the event's lowest level, at most 60. */
 export const eventLevel = (def: EventDef, heroLevel: number): number => Math.max(def.minLevel, Math.min(60, Math.floor(heroLevel)));
 
-export interface EventRecord { runs: number; wins: number }
+/** `best`: the highest key won during the Key Cup (game/springEvents.ts); other events keep none. */
+export interface EventRecord { runs: number; wins: number; best?: number }
 /** A finished event run: counts it, and the first win gives the event's title. Nothing outside the event's days. */
 export function finishEvent(a: Account, def: EventDef, won: boolean, today: string, preview = false): { counted: boolean; firstWin: boolean } {
   if (eventPhase(def, today, preview) !== "live") return { counted: false, firstWin: false };
@@ -71,8 +72,8 @@ export function parseEvents(raw: unknown): Record<string, EventRecord> | null {
   for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!/^[a-z0-9-]{1,24}$/.test(id) || !v || typeof v !== "object") continue;
     const r = v as Record<string, unknown>;
-    const runs = num(r["runs"]);
-    out[id] = { runs, wins: Math.min(runs, num(r["wins"])) };
+    const runs = num(r["runs"]), best = Math.min(40, num(r["best"]));
+    out[id] = { runs, wins: Math.min(runs, num(r["wins"])), ...(best ? { best } : {}) };
   }
   return Object.keys(out).length ? out : null;
 }

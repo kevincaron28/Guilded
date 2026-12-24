@@ -89,6 +89,11 @@ const S = {
   cryptNoHero: { en: "Play the campaign first: the Frost Crypt takes your campaign hero.", fr: "Joue d'abord la campagne : la crypte de givre prend ton héros de campagne." },
   cryptStart: { en: "Enter the crypt", fr: "Entrer dans la crypte" },
   cryptWon: { en: "The Warden falls!", fr: "Le Gardien tombe !" },
+  tideTile: { en: "Tidebreak", fr: "Brise-marée" },
+  tideTileSub: { en: "Sunken Court bosses {n}/4 · until {date}", fr: "Boss de la Cour engloutie {n}/4 · jusqu'au {date}" },
+  cupTile: { en: "Key Cup", fr: "Coupe des clés" },
+  cupTileSub: { en: "Best key {n} · win key {goal} for the frame · until {date}", fr: "Meilleure clé {n} · gagne la clé {goal} pour le cadre · jusqu'au {date}" },
+  cupTileGot: { en: "Best key {n} · frame earned · until {date}", fr: "Meilleure clé {n} · cadre gagné · jusqu'au {date}" },
   cryptLost: { en: "The Warden holds the crypt this time", fr: "Le Gardien garde la crypte cette fois" },
   // run results
   gainSeason: { en: "Season of Frost: +{n} points", fr: "Saison du Givre : +{n} points" },

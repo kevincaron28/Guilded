@@ -31,11 +31,12 @@ import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
-import { afterRun, type SeasonGain } from "../game/seasonRun";
+import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
+import { finishKeyCup } from "../game/springEvents";
 import { sw } from "../game/seasonWords";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
-import { bountyText } from "./bounties";
+import { bountyText, dayKey } from "./bounties";
 import { hw } from "./hallWords";
 import { c } from "./words";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
@@ -149,6 +150,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
       const settled = settleKey(save.keys ?? newKeys(), game.stageId, game.keyLevel, result.won, result.timeLeft, found.stage.length * STEPS_PER_SECOND, weekKey(new Date()));
       save.keys = settled.keys; keyOut = settled.outcome;
       if (keyOut.embers) account.embers += keyOut.embers;
+      // 1.4: the Key Cup (23 March to 5 April) keeps the best key won, and a key 10 won gives its frame
+      finishKeyCup(account, game.keyLevel, result.won, dayKey(new Date()), seasonPreview());
     }
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won);

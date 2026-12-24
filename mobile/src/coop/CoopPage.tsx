@@ -40,7 +40,8 @@ import { cw, type CoopWord } from "./words";
 import { COOP_RULES, sameRules } from "./rules";
 import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
-import { afterRun } from "../game/seasonRun";
+import { afterRun, seasonPreview } from "../game/seasonRun";
+import { finishTidebreak } from "../game/springEvents";
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -145,8 +146,10 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
     // 1.3: season points (a raid boss pays more) and codex finds
     const season = afterRun(account, run, found.stage.kind === "raid" ? "raid" : "coop", won);
+    // 1.4: Tidebreak (9 to 23 March): a first win against each Sunken Court boss pays embers, all four give a title
+    const tide = finishTidebreak(account, start.dungeon, won, localDay(new Date()), seasonPreview());
     void writeCampaign(save); void writeAccount(account);
-    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain, season });
+    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: tide.embers ? { ...gain, embers: gain.embers + tide.embers } : gain, season });
   };
   const backToParty = () => { setFinished(null); link.again(); runKey.current++; };
   // 1.2: a party of AI allies on this phone (coop/allies.ts), no relay and no friends needed

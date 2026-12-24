@@ -55,6 +55,7 @@ import { CodexPage, codexCount } from "./CodexPage";
 import { WinterEventPage } from "./WinterEventPage";
 import { GRACE_DAYS, addDays, claimable, currentSeason, daysBetween, seasonState, tierProgress } from "./season";
 import { eventById, liveEvents } from "./winterEvent";
+import { KEY_CUP, TIDEBREAK, cupBest, cupPhase, tideCleared, tidePhase } from "./springEvents";
 import { seasonPreview } from "./seasonRun";
 import { shortDate, sw } from "./seasonWords";
 
@@ -273,7 +274,8 @@ function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank:
   </View>;
 }
 
-/** 1.3: the season track's and the codex's tiles, and a tile for each limited event while it runs (Frostfall, the Frost Crypt). */
+/** 1.3: the season track's and the codex's tiles, and a tile for each limited event while it runs (Frostfall, the Frost Crypt,
+ * 1.4's Tidebreak and Key Cup). */
 function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page) => void) {
   const today = localDay(new Date()), preview = seasonPreview();
   const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
@@ -290,6 +292,14 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
     const crypt = ev.kind === "crypt";
     tiles.push({ key: `event:${ev.id}`, title: sw(lang, crypt ? "cryptTile" : "eventTile"), sub: sw(lang, crypt ? "cryptTileSub" : "eventTileSub", { date: shortDate(lang, ev.end) }),
       art: MENU_ART.event, badge: "❄", onPress: () => go(`event:${ev.id}`) });
+  }
+  // 1.4: Tidebreak takes you to co-op (the Sunken Court), the Key Cup to the campaign (keyed dungeons)
+  if (tidePhase(today, preview) === "live") tiles.push({ key: "tidebreak", title: sw(lang, "tideTile"), sub: sw(lang, "tideTileSub", { n: account ? tideCleared(account) : 0, date: shortDate(lang, TIDEBREAK.end) }),
+    art: MENU_ART.coop, badge: "🌊", onPress: () => go("coop") });
+  if (cupPhase(today, preview) === "live") {
+    const best = account ? cupBest(account) : 0;
+    tiles.push({ key: "keycup", title: sw(lang, "cupTile"), sub: sw(lang, best >= KEY_CUP.goal ? "cupTileGot" : "cupTileSub", { n: best, goal: KEY_CUP.goal, date: shortDate(lang, KEY_CUP.end) }),
+      art: MENU_ART.campaign, badge: "🔑", onPress: () => go("campaign") });
   }
   const count = codexCount(account);
   tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });

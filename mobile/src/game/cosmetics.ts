@@ -17,7 +17,8 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "blizzard_tank", name: t("Blizzard Tank", "Tank du blizzard") },
   { id: "frost_monarch", name: t("Frost Monarch", "Monarque du givre") },
   { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") },
-  { id: "warden_breaker", name: t("Warden Breaker", "Briseur du Gardien") }
+  { id: "warden_breaker", name: t("Warden Breaker", "Briseur du Gardien") },
+  { id: "tidebreaker", name: t("Tidebreaker", "Brise-marée") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
@@ -26,7 +27,9 @@ export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
   { id: "glacier", name: t("Glacier frame", "Cadre du glacier"), color: "#e4f4ff", glow: "#a8dcff", inner: "#6fa8d8" },
-  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" }
+  { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" },
+  // the Key Cup's prize (game/springEvents.ts): a key 10 won during the cup
+  { id: "keycup", name: t("Key Cup frame", "Cadre de la Coupe des clés"), color: "#d8b45a", glow: "#ffd36a", inner: "#3fa7a0" }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */

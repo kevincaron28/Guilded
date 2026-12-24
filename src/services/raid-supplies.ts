@@ -152,7 +152,7 @@ export function suppliesEmbed(list: RaidSupplies, memberId: string, lang: Lang):
     if (item.crafters.length) facts.push(`🔨 ${item.crafters.map(name => escapeMarkdown(name)).join(", ")}`);
     const people = item.offers.slice(0, 6).map(offer => `${offer.memberId === memberId ? t("you", "toi") : escapeMarkdown(offer.name)} ×${offer.quantity}`).join(", ");
     const more = item.offers.length > 6 ? ` +${item.offers.length - 6}` : "";
-    return `${state} **${item.name}** · ${facts.join(" · ")}${people ? `\n　${t("Bringing it:", "Apporté par :")} ${people}${more}` : ""}`;
+    return `${state} **${item.name}** · ${facts.join(" · ")}${people ? `\n\u3000${t("Bringing it:", "Apporté par :")} ${people}${more}` : ""}`;
   });
   const cost = suppliesCost(list.items);
   const left = list.items.some(item => item.left > 0);

@@ -4,7 +4,7 @@ Ready to paint
 
 Kevin asked to go through the whole game and make sure everything has artwork. This list comes from reading every draw call (`mobile/src/play/render.ts`, `fx.ts`, the screens in `mobile/src/game`, `campaign`, `coop`, `play`) and opening every picture file, on `main` with the art of #1930 in it.
 
-**61 pictures to paint, 15 to paint again, 20 files to clean by script.** 8 more wait for the redesign, and five bigger sets are for a later round. Nothing merges before Kevin has seen the art.
+**69 pictures to paint, 15 to paint again, 20 files to clean by script.** Bigger sets are for a later round. Paint in the order of the sections. Nothing merges before Kevin has seen the art.
 
 ## Rules for every picture
 
@@ -15,6 +15,7 @@ Kevin asked to go through the whole game and make sure everything has artwork. T
 - **Files** go in `mobile/assets/play/painted/` unless the row gives a folder. After adding files run `node mobile/scripts/gen-play-art.mjs` from the repo root.
 - **Sheet limit:** `atlas.png` and `atlas-campaign.png` may not pass 4096 x 4096, the largest many phones load. `atlas-campaign.png` is full (4080), so put nothing new there. `atlas.png` is at 3552 and `atlas-raid.png` at 2480. If `atlas.png` would pass 4096, pack rows 16 to 18 and 26 at 96 units instead of 128.
 - **Code:** every new sprite keeps today's drawing as the fallback when the file is missing (`hasSprite`). Never change `engine.ts`: the daily crypt is replayed by the bot. Pictures only, no rule changes.
+- **The redesign** (draft #1943, branch `trash-pull-redesign`) changes some of the same files: `render.ts`, `fx.ts`, `engine.ts`, `GameScreen.tsx`, `GameApp.tsx`, `CampaignPage.tsx`. Sections 1 to 5 hold on both sides. Work from `main`, keep code edits small, and when #1943 has merged, merge `main` in and check again. In its one-minute fights the crowd is much bigger, so `fx.ts` stops drawing sparks past a limit each frame: keep that limit for the new hit and puff art, and never skip an elite's chest.
 - Good way to paint: rows that share a group as one sheet on a flat magenta background, cut with the same steps as `mobile/scripts/slice-painted-sheets.py`.
 
 ## 1. Chests and shrines (9 pictures, first)
@@ -58,7 +59,7 @@ Shrines stand in campaign stages, the daily and weekly crypt and the endless mod
 | 29 | Queen Velassa's pearls | Borrows the purple ward crystal, though she says "my pearls will shield me" | `m-ward_pearl.png` | 256 x 256, clear | Big glowing pearl in an open shell on a coral stalk |
 | 30 | Bat, wings down | The only monster without its own step: one still picture | `m-bat-walk.png` | 256 x 256, clear | The bat of `m-bat.png`, same size and place, wings at the bottom of the beat |
 
-**Wiring.** 10 to 15 and 21, 23, 24: use `paintedStill("<file>") ?? <the drawn one>` in the matching `add(...)` lines. 30 needs nothing, the script finds it. 19 and 20: add `hz:breath` and `hz:soak` at 128 units and show them for 250 ms when the circle lands (from the `safe` and `soak` effects' last steps, in `fx.ts`), because the engine removes the hazard on the step it lands. 16 to 18, 26 and 28: draw the sprite at twice the effect's radius in place of the flat fill, keeping the closing ring that shows the time left. 22: new `fx:hit`, used by the "hit" case in `fx.ts`. 25: new `fx:levelup` behind the hero. 27: rotate the sprite, coloured gold or the shrine's colour. 29: pack `m:ward_pearl:r0` and `l0` on `atlas-raid.png` and pick it in `render.ts` when `m.ward` and the boss is `queen_velassa`.
+**Wiring.** 10 to 15 and 21, 23, 24: use `paintedStill("<file>") ?? <the drawn one>` in the matching `add(...)` lines. 30 needs nothing, the script finds it. 19 and 20: add `hz:breath` and `hz:soak` at 128 units and show them for 250 ms when the circle lands (from the `safe` and `soak` effects' last steps, in `fx.ts`), because the engine removes the hazard on the step it lands. 16 to 18, 26 and 28: draw the sprite at twice the effect's radius in place of the flat fill, keeping the closing ring that shows the time left. 22: new `fx:hit`, used by the "hit" case in `fx.ts`. 25: new `fx:levelup` behind the hero, half a second at most (in #1943 every card gives one). 27: rotate the sprite, coloured gold or the shrine's colour. 29: pack `m:ward_pearl:r0` and `l0` on `atlas-raid.png` and pick it in `render.ts` when `m.ward` and the boss is `queen_velassa`.
 
 ## 3. Raids that borrow another place (12 pictures)
 
@@ -82,7 +83,7 @@ An emoji looks different on every phone. All 96 x 96 WebP with a clear backgroun
 | --- | --- | --- | --- | --- |
 | 43, 44 | Star won, star not won | `ic-star.webp`, `ic-star-empty.webp` | ★ | Victory screen, road, zone list, awakened weapons |
 | 45, 46 | Lock, open lock | `ic-lock.webp`, `ic-unlock.webp` | 🔒 🔓 | Road, Hall, season track, dated events |
-| 47 | Skull | `ic-skull.webp` | ☠ | Kill count, boss frame, fallen partner |
+| 47 | Skull | `ic-skull.webp` | ☠ | Kill count, boss frame, fallen partner, and in #1943 the fuse clock (`BlitzHud.tsx`) |
 | 48 | Crown | `ic-crown.webp` | ♛ | World board, results |
 | 49 | Streak flame | `ic-streak.webp` | 🔥 | Sign-in streak, crypt streak, Heat |
 | 50 | Gift box | `ic-gift.webp` | 🎁 | Daily gifts |
@@ -120,21 +121,26 @@ An emoji looks different on every phone. All 96 x 96 WebP with a clear backgroun
 
 **Clean by script (20), no painting.** Take the leftover white out of the gaps with `mobile/scripts/clean-hero-cutouts.py` (it changes files in place: run it once per file and look at each result): `m-ash_cultist`, `m-storm_harpy`, `m-rust_golem`, `m-rust_golem-walk`, `m-digger_overseer`, `m-digger_overseer-walk`, `m-barrow_knight`, `m-barrow_knight-walk`, `m-ogre_brute`, `m-ogre_brute-walk`, `m-spiderling`, `m-spiderling-atk`, `m-fen_hexer`, `boss-ember_abbot`. White fur, ice, blades and glows are meant to be white: leave them. Then erase the loose scraps of a neighbouring picture at the edge of `hero-warlock-t1` (green orb, left), `hero-shaman-t1` (lightning, left), `hero-druid-t1` and `hero-druid-atk` (antlers, bottom), `boss-countess_vael-wind` (cape, right) and `boss-deacon_vile-dead` (green slash, left).
 
-## 6. Wait for the redesign (8 pictures, do not paint yet)
+## 6. Menu pictures for the new screens (8 pictures, last)
 
-"Redesign Trash Pull as a fast game" may change these screens.
+The redesign keeps all of these places, so they are ready to paint too.
 
-| Mark | What | Today |
-| --- | --- | --- |
-| wait | Endless Horde picture (tile and page top) | Cinderdeep's banner on the tile, the defeat picture on the page |
-| wait | World board picture (tile and page top) | The Hollow Crown's banner, the victory treasure |
-| wait | Friends picture (tile and page top) | Harrowfields' banner, the co-op camp |
-| wait | Daily gifts sheet top | The victory treasure |
-| wait | Settings wheel on the home screen | ⚙ |
-| wait | Season marks, frost and ember (2) | ❄ 🔥 |
-| wait | Opening screen | The old green lantern, while the app icon is the goblin |
+| # | What | File | Size | Today | Look |
+| --- | --- | --- | --- | --- | --- |
+| 62 | Endless Horde: tile on the Fights page and page top | `mobile/assets/play/banners/page-endless.jpg` | 1080 x 604 | Cinderdeep's banner on the tile, the defeat picture on the page | One small hero with a torch on a mound, monsters of every kind closing in from all sides to the horizon |
+| 63 | World board: tile and page top | `.../banners/page-world.jpg` | 1080 x 604 | The Hollow Crown's banner, the victory treasure | A great carved stone board in a torch-lit square, three empty winners' steps in gold, silver and bronze in front. No writing on the stone |
+| 64 | Friends: tile and page top | `.../banners/page-friends.jpg` | 1080 x 604 | Harrowfields' banner, the co-op camp | A warm tavern table, four different heroes laughing over mugs, weapons leaning on the bench |
+| 65 | Daily gifts: top of the sheet | `.../banners/page-gifts.jpg` | 1080 x 604 | The victory treasure | A goblin merchant's cart piled with wrapped boxes and ribbons, one box open and glowing |
+| 66 | Settings wheel | `mobile/assets/play/ui/ic-settings.webp` | 192 x 192, clear | ⚙ | One chunky bronze cogwheel with a dark outline, front view |
+| 67 | Season of Frost mark | `.../ui/ic-season-frost.webp` | 192 x 192, clear | ❄ | A single carved ice snowflake, pale blue |
+| 68 | Season of Embers mark | `.../ui/ic-season-embers.webp` | 192 x 192, clear | 🔥 | A glowing coal with one flame, clearly different from the streak flame (#49) |
+| 69 | Opening screen | `mobile/assets/game/splash.png` | 1024 x 1024, clear | The old green lantern, while the app icon is the goblin | The goblin brute of the app icon (`assets/game/source/icon-painted.png`), head and raised torch only, strong outline. It is shown small on #140c22, and newer Android phones cut it to a circle: keep everything inside a centred circle 80% as wide as the picture. No title |
 
-No picture needed, only wiring, also after the redesign: the co-op tile can use `page-coop.jpg` (it shows Gloamwood today), and the Codex page can use `codex.jpg` (it shows the armoury).
+**Cropping, 62 to 65.** The tile cuts the sides and the page top cuts the top and bottom, with words over the lower left. Keep the subject inside the middle 75% of the width and the middle 60% of the height, the rest calm and darker. JPG, under 200 KB.
+
+**Wiring, once #1943 is on `main`** (until then only add the files; the home screen file is a different one there). Tiles: `MENU_ART` in `GameApp.tsx` (`settings` is the Endless tile's key, rename it `endless`), shown by `FightsPage.tsx`. Page tops: new `endless`, `world`, `friends`, `gifts` keys in `PAGE_BANNER` (`campaign/PageBanner.tsx`), used in `EndlessPage.tsx`, the world page in `GameApp.tsx`, `online/FriendsPage.tsx` and `DailyGifts.tsx`. Wheel: `HomeScreen.tsx` (`st.gearText`). Season marks: `mark` in `game/season.ts` is put inside a sentence by `seasonWords.ts`, so draw the picture beside that line and take the emoji out of the text. Opening screen: `mobile/scripts/gen-game-brand.mjs` draws `splash.png` itself, so keep the painting as `assets/game/source/splash-painted.png` and let the script use it when it is there, as it does for the icon. It shows only in a new store build.
+
+No picture needed, only wiring, at the same time: the co-op tile can use `page-coop.jpg` (it shows Gloamwood today), and the Codex page can use `codex.jpg` (it shows the armoury).
 
 ## 7. A later round (bigger, needs new game code, not part of this batch)
 
@@ -145,6 +151,7 @@ No picture needed, only wiring, also after the redesign: the co-op tile can use 
 | Zone set pieces: 8 sets x 4 slots | 32 | The plain item's icon |
 | Talent tree emblems: 9 classes x 3 trees | 27 | Words only |
 | Twist and omen badges: 12 twists and 6 more omens | 18 | A name in a coloured frame |
+| The redesign's fourth piece, after launch: 8 tall home scenes, the Road as a painted map (3), 5 bottom-bar emblems, a PULL emblem, 9 victory poses | 26 | Home scenes put together from the zone banners and monsters by `gen-home-art.py`; the rest borrows icons. Sizes are in the redesign plan |
 
 Each boss's own item also shows the plain item's icon. The 16 nameplate frames are drawn in code and look right.
 

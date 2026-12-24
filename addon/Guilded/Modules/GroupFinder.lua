@@ -126,7 +126,7 @@ function M.countText(entry)
   if entry.kind == "DUNGEON" then
     return string.format("%s %d/1%s%s %d/1%s%s %d/3", L("Tank"), entry.counts.TANK, DOT, L("Healer"), entry.counts.HEALER, DOT, L("DPS"), entry.counts.DPS)
   end
-  return string.format("%d/%d", entry.counts.TANK + entry.counts.HEALER + entry.counts.DPS, entry.size)
+  return string.format("%s %d/%d", L("Players"), entry.counts.TANK + entry.counts.HEALER + entry.counts.DPS, entry.size)
 end
 
 -- The players, as on Discord: "Lebowski Holyroller (60, Healer)".
@@ -157,7 +157,7 @@ function M.mineText(entry)
 end
 
 local function lineFor(entry, index)
-  local head = string.format("%d. %s", index, entry.title)
+  local head = string.format("|cffffd100%d. %s|r", index, entry.title)
   local facts = {}
   local levels = levelsText(entry)
   if levels then facts[#facts + 1] = L("Levels") .. " " .. levels end
@@ -411,7 +411,20 @@ M.prunePosts = prunePosts
 -- The Guild groups page of the tools window (Minimap.lua passes its widget helpers)
 -- ---------------------------------------------------------------------
 
-local ROW = 140
+local ROW = 132
+local function lit(button, on)
+  local method = on and "LockHighlight" or "UnlockHighlight"
+  if type(button[method]) == "function" then button[method](button) end
+end
+local function enabled(button, on)
+  local method = on and "Enable" or "Disable"
+  if type(button[method]) == "function" then button[method](button) end
+end
+local function anchor(widget, point, to, toPoint, x, y)
+  if not (widget.ClearAllPoints and widget.SetPoint) then return end
+  widget:ClearAllPoints()
+  widget:SetPoint(point, to, toPoint, x, y)
+end
 
 function M.buildPage(page, ui)
   local newLabel, newButton, at = ui.newLabel, ui.newButton, ui.at
@@ -421,7 +434,7 @@ function M.buildPage(page, ui)
   if ui.width and intro.SetWidth then intro:SetWidth(ui.width) end
   if intro.SetJustifyH then intro:SetJustifyH("LEFT") end
   for i = 1, PER_PAGE do
-    local block = { top = -52 - (i - 1) * ROW }
+    local block = { top = -42 - (i - 1) * ROW }
     block.text = at(newLabel(page, "", "GameFontHighlight"), page, 0, block.top)
     if ui.width then block.text:SetWidth(ui.width) end
     block.tank = at(newButton(page, "Tank", 70, function() if block.entry then M.answer(block.entry, "JOIN", "TANK") end end), page, 0, block.top - 84)
@@ -430,17 +443,23 @@ function M.buildPage(page, ui)
     block.leave = at(newButton(page, "Leave", 70, function() if block.entry then M.answer(block.entry, "LEAVE") end end), page, 228, block.top - 84)
     block.invite = at(newButton(page, "Invite group", 100, function() if block.entry then M.invite(block.entry) end end), page, 304, block.top - 84)
     block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, block.top - 112)
+    -- The buttons hang from the text (three to five lines), and the line on your own seat from the buttons.
+    anchor(block.tank, "TOPLEFT", block.text, "BOTTOMLEFT", 0, -6)
+    for _, pair in ipairs({ { block.heal, block.tank }, { block.dps, block.heal }, { block.leave, block.dps }, { block.invite, block.leave } }) do
+      anchor(pair[1], "LEFT", pair[2], "RIGHT", 6, 0)
+    end
+    anchor(block.mine, "TOPLEFT", block.tank, "BOTTOMLEFT", 2, -4)
     view.blocks[i] = block
   end
-  view.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -56)
+  view.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -46)
   if ui.width and view.empty.SetWidth then view.empty:SetWidth(ui.width) end
-  view.prev = at(newButton(page, "Previous", 90, function() view.offset = math.max(0, view.offset - PER_PAGE); M.refreshView() end), page, 0, -52 - PER_PAGE * ROW)
-  view.next = at(newButton(page, "Next", 90, function() view.offset = view.offset + PER_PAGE; M.refreshView() end), page, 96, -52 - PER_PAGE * ROW)
+  view.prev = at(newButton(page, "Previous", 90, function() view.offset = math.max(0, view.offset - PER_PAGE); M.refreshView() end), page, 0, -46 - PER_PAGE * ROW)
+  view.next = at(newButton(page, "Next", 90, function() view.offset = view.offset + PER_PAGE; M.refreshView() end), page, 96, -46 - PER_PAGE * ROW)
   -- (23 Dec 2026) Post a group: the form replaces the list until it is posted or Back is pressed.
   view.mode = "list"
-  view.postButton = at(newButton(page, "Post a group", 120, function() view.mode = "post"; M.refreshView() end), page, 200, -52 - PER_PAGE * ROW)
+  view.postButton = at(newButton(page, "Post a group", 120, function() view.mode = "post"; M.refreshView() end), page, 200, -46 - PER_PAGE * ROW)
   -- Where my newest post stands (on its way, posted, or why not), beside the button.
-  view.myPost = at(newLabel(page, "", "GameFontDisableSmall"), page, 330, -54 - PER_PAGE * ROW)
+  view.myPost = at(newLabel(page, "", "GameFontDisableSmall"), page, 330, -50 - PER_PAGE * ROW)
   if ui.width and view.myPost.SetWidth then view.myPost:SetWidth(math.max(120, ui.width - 330)) end
   if ui.newEdit and ui.newCheck then M.buildPostForm(page, ui, view) end
   function M.refreshView()
@@ -469,8 +488,12 @@ function M.buildPage(page, ui)
         block.mine:SetText(M.mineText(entry))
         block.text:Show(); block.mine:Show(); block.leave:Show()
         for role, button in pairs({ TANK = block.tank, HEALER = block.heal, DPS = block.dps }) do
-          -- A dungeon offers only the roles with a free seat (a full role still takes the waitlist from Discord); other groups any role.
-          if entry.kind ~= "DUNGEON" or entry.needs[role] or (entry.mineRow and entry.mineRow.role == role) then button:Show() else button:Hide() end
+          -- A dungeon offers only the roles with a free seat (a full role still takes the waitlist from Discord): the full ones stay in
+          -- their place, greyed. Other groups take any role. Your own role is lit.
+          local mine = entry.mineRow and entry.mineRow.role == role
+          button:Show()
+          enabled(button, entry.kind ~= "DUNGEON" or entry.needs[role] or mine)
+          lit(button, mine)
         end
         if entry.leaderIsMe then block.invite:Show() else block.invite:Hide() end
       else

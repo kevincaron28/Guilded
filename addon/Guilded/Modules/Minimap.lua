@@ -721,7 +721,7 @@ local function buildLootPage(page)
     row.label:SetWidth(PAGE_WIDTH - 66)
     ui.dropRows[i] = row
   end
-  ui.dropEmpty = at(newLabel(page, "", "GameFontNormalSmall"), page, 0, -326)
+  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -326)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
   ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -404)
   ui.tradeText:SetWidth(PAGE_WIDTH)
@@ -738,6 +738,9 @@ local function buildPublicRaidsPage(page)
     local count = math.max(1, math.ceil(#rows / 3))
     ui.pugPage = math.max(1, math.min(ui.pugPage, count))
     local text = ns.publicRaids.statusText(ui.pugRole, ui.pugRealm:GetText())
+    for _, entry in ipairs(ui.pugRoles or {}) do
+      if entry.role == ui.pugRole then entry.button:LockHighlight() else entry.button:UnlockHighlight() end
+    end
     -- Summary and stale state are always visible. Rows have individual copy buttons.
     ui.pugStatus:SetText(fresh and (L("Snapshot from:") .. " " .. tostring(ns.util.whenText(GuildedPublicRaids.fetchedAt) or GuildedPublicRaids.fetchedAt) .. "\n" ..
       L("Counts may change. Join the host Discord and confirm there. Reload after companion sync.")) or text)
@@ -747,7 +750,8 @@ local function buildPublicRaidsPage(page)
       entry.index = index
       if row then
         local clean = function(value) return tostring(value or ""):gsub("|", ""):gsub("[%c]", " ") end
-        entry.label:SetText(clean(row.title) .. " - " .. clean(row.guildName) .. "\n" .. clean(row.at) .. " UTC\n"
+        entry.label:SetText("|cffffd100" .. clean(row.title) .. "|r - " .. clean(row.guildName) .. "\n"
+          .. clean(ns.util.whenText(row.at) or (tostring(row.at or "") .. " UTC")) .. "\n"
           .. clean(row.realm) .. " / " .. clean(row.faction) .. " / " .. clean(row.language) .. "\n"
           .. string.format(L("Tank: %d | Healer: %d | DPS: %d"), row.tanks or 0, row.healers or 0, row.dps or 0))
         entry.button:Show()
@@ -762,40 +766,48 @@ local function buildPublicRaidsPage(page)
       if count > 1 then widget:Show() else widget:Hide() end
     end
   end
-  at(newLabel(page, "Realm"), page, 0, 0)
-  ui.pugRealm = at(newEdit(page, 210), page, 6, -20)
+  -- One line for where (realm, filter, the website), one for who (the roles), then the list.
+  local realmLabel = at(newLabel(page, "Realm"), page, 0, -5)
+  ui.pugRealm = at(newEdit(page, 210), page, 66, 0)
+  if ui.pugRealm.ClearAllPoints then ui.pugRealm:ClearAllPoints(); ui.pugRealm:SetPoint("LEFT", realmLabel, "RIGHT", 16, 0) end
   -- Start on your own realm; clear the box to see every realm.
   local realmName = GetRealmName and GetRealmName()
   if type(realmName) == "string" and realmName ~= "" then ui.pugRealm:SetText(realmName) end
   tip(ui.pugRealm, "Your realm. Clear the box to see raids on every realm.")
   ui.pugRealm:SetScript("OnEnterPressed", function(self) self:ClearFocus(); ui.pugPage = 1; update() end)
-  at(newButton(page, "Filter", 80, function() ui.pugPage = 1; update() end), page, 230, -18)
+  local filter = at(newButton(page, "Filter", 80, function() ui.pugPage = 1; update() end), page, 290, 0)
+  if filter.ClearAllPoints then filter:ClearAllPoints(); filter:SetPoint("LEFT", ui.pugRealm, "RIGHT", 10, 0) end
   local roles = { { "All roles", nil }, { "Tank", "tanks" }, { "Healer", "healers" }, { "DPS", "dps" } }
   local previousRole
+  ui.pugRoles = {}
   for i, choice in ipairs(roles) do
-    local roleButton = at(newButton(page, choice[1], 90, function() ui.pugRole = choice[2]; ui.pugPage = 1; update() end), page, (i - 1) * 96, -52)
+    local roleButton = at(newButton(page, choice[1], 90, function() ui.pugRole = choice[2]; ui.pugPage = 1; update() end), page, (i - 1) * 96, -34)
+    ui.pugRoles[i] = { button = roleButton, role = choice[2] }
     -- Each beside the last, wherever its (translated, widened) width ends, so "Tous les roles" never overlaps "Tank".
     if previousRole then roleButton:ClearAllPoints(); roleButton:SetPoint("LEFT", previousRole, "RIGHT", 6, 0) end
     previousRole = roleButton
   end
-  ui.pugStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -86)
+  ui.pugStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -68)
   ui.pugStatus:SetWidth(PAGE_WIDTH)
   ui.pugRows = {}
   for i = 1, 3 do
     local entry = {}
-    entry.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -150 - (i - 1) * 92)
-    entry.label:SetWidth(PAGE_WIDTH - 120)
+    entry.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -116 - (i - 1) * 84)
+    entry.label:SetWidth(PAGE_WIDTH - 130)
     entry.button = at(newButton(page, "Copy Discord", 110, function()
       ns.publicRaids.copy(entry.index, ui.pugRole, ui.pugRealm:GetText())
-    end), page, PAGE_WIDTH - 114, -150 - (i - 1) * 92)
+    end), page, PAGE_WIDTH - 114, -116 - (i - 1) * 84)
+    if entry.button.ClearAllPoints then entry.button:ClearAllPoints(); entry.button:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH, -116 - (i - 1) * 84) end
     ui.pugRows[i] = entry
   end
-  local previous = at(newButton(page, "Previous", 90, function() ui.pugPage = ui.pugPage - 1; update() end), page, 0, -440)
-  local nextPage = at(newButton(page, "Next", 90, function() ui.pugPage = ui.pugPage + 1; update() end), page, 96, -440)
-  ui.pugPages = at(newLabel(page, ""), page, 200, -445)
+  local previous = at(newButton(page, "Previous", 90, function() ui.pugPage = ui.pugPage - 1; update() end), page, 0, -376)
+  local nextPage = at(newButton(page, "Next", 90, function() ui.pugPage = ui.pugPage + 1; update() end), page, 96, -376)
+  ui.pugPages = at(newLabel(page, ""), page, 200, -381)
   ui.pugPaging = { previous, nextPage, ui.pugPages }
   -- The website is the way to find raids when the snapshot is stale, so it sits beside the filters.
-  tip(at(newButton(page, "Website", 100, function() ns.publicRaids.copy() end), page, PAGE_WIDTH - 104, -52),
+  local website = at(newButton(page, "Website", 100, function() ns.publicRaids.copy() end), page, PAGE_WIDTH - 100, 0)
+  if website.ClearAllPoints then website:ClearAllPoints(); website:SetPoint("TOPRIGHT", page, "TOPLEFT", PAGE_WIDTH, 0) end
+  tip(website,
     "Shows the website address to copy, where every open raid is listed.")
   local elapsed = 0
   page:SetScript("OnUpdate", function(_, dt)
@@ -1321,7 +1333,7 @@ local READY_STATUS_X = 146
 local CELL_X, CELL_STEP, CELL_SIZE = 210, 24, 18
 local DUR_X = CELL_X + #READY_COLUMNS * CELL_STEP + 2
 local GEAR_X = DUR_X + 36
-local WHY_X = GEAR_X + 28
+local WHY_X = GEAR_X + 42 -- "Equip." and "Ausr." are wider than "Gear"
 
 local function readyTooltip(anchor, entry)
   if not GameTooltip or not entry then return end
@@ -1425,6 +1437,7 @@ local function buildReadyPage(page)
   ui.readyPrev = at(newButton(page, "<", 32, function() ui.readyPage = math.max(1, (ui.readyPage or 1) - 1); refresh() end), page, PAGE_WIDTH - 170, -34)
   ui.readyPageLabel = at(newLabel(page, "", "GameFontHighlightSmall"), page, PAGE_WIDTH - 134, -40)
   ui.readyPageLabel:SetWidth(70)
+  if ui.readyPageLabel.SetJustifyH then ui.readyPageLabel:SetJustifyH("CENTER") end
   ui.readyNext = at(newButton(page, ">", 32, function() ui.readyPage = (ui.readyPage or 1) + 1; refresh() end), page, PAGE_WIDTH - 60, -34)
   at(newLabel(page, L("Player"), "GameFontDisableSmall"), page, 0, -68)
   at(newLabel(page, L("Status"), "GameFontDisableSmall"), page, READY_STATUS_X, -68)
@@ -1498,14 +1511,15 @@ local function buildReadyPage(page)
     hover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     ui.readyRows[i] = row
   end
-  ui.readyHint = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86 - READY_ROWS * 21 - 6)
-  ui.readyHint:SetWidth(PAGE_WIDTH - 420)
+  -- The buff buttons on one line, then the hint over the whole width under them (it was a five-line column beside the buttons).
+  ui.readyHint = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86 - READY_ROWS * 21 - 36)
+  ui.readyHint:SetWidth(PAGE_WIDTH)
   local bottom = -86 - READY_ROWS * 21 - 6
-  at(newButton(page, L("Buff coverage"), 130, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, PAGE_WIDTH - 130, bottom)
+  at(newButton(page, L("Buff coverage"), 130, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, 0, bottom)
   -- 10 Dec 2026: who lacks which raid buff, told to the group or to each caster (RaidBuffStatus style). Chat needs a click.
-  local reportButton = tip(at(newButton(page, L("Report buffs"), 130), page, PAGE_WIDTH - 264, bottom), "Writes who lacks which raid buff in group chat. Click twice to confirm.")
+  local reportButton = tip(at(newButton(page, L("Report buffs"), 130), page, 136, bottom), "Writes who lacks which raid buff in group chat. Click twice to confirm.")
   confirmClick(reportButton, "Report buffs", function() if ns.ready then ns.ready.reportBuffs() end end)
-  local whisperButton = tip(at(newButton(page, L("Whisper casters"), 130), page, PAGE_WIDTH - 398, bottom), "Whispers each priest, mage and druid who still needs their buff. Click twice to confirm.")
+  local whisperButton = tip(at(newButton(page, L("Whisper casters"), 130), page, 272, bottom), "Whispers each priest, mage and druid who still needs their buff. Click twice to confirm.")
   confirmClick(whisperButton, "Whisper casters", function() if ns.ready then ns.ready.whisperCasters() end end)
 end
 
@@ -1555,6 +1569,8 @@ local function refreshReady()
   if checkLine ~= "" then summary = summary .. "\n" .. checkLine end
   ui.readySummary:SetText(summary)
   ui.readyPageLabel:SetText(string.format("%d / %d", ui.readyPage, pages))
+  -- One page needs no arrows.
+  for _, widget in ipairs({ ui.readyPrev, ui.readyPageLabel, ui.readyNext }) do if pages > 1 then widget:Show() else widget:Hide() end end
   local first = (ui.readyPage - 1) * READY_ROWS
   for i = 1, READY_ROWS do
     local row = ui.readyRows[i]
@@ -2362,8 +2378,8 @@ refresh = function()
     for _, b in ipairs(ui.attendButtons or {}) do
       if raid then b:Enable() else b:Disable() end
     end
-    ui.raidInfo:SetText(raid and string.format("Active raid: |cffffffff%s|r (started %s, %d seen in group)", raid.title,
-      raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or "No active raid.")
+    ui.raidInfo:SetText(raid and string.format(L("Active raid: |cffffffff%s|r (started %s, %d seen in group)"), raid.title,
+      raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or L("No active raid."))
 
     local account = name and db.epgp[name]
     local discord = name and ns.getStanding and ns.getStanding(name)
@@ -2380,7 +2396,7 @@ refresh = function()
       else
         table.insert(lines, discord and string.format("%s: EP %d   GP %d   PR %.2f", source, discord.ep, discord.gp, discord.pr) or L("No standings yet."))
       end
-      if account then table.insert(lines, string.format("Recorded on this PC:  EP %d   GP %d", account.ep, account.gp)) end
+      if account then table.insert(lines, string.format(L("Recorded on this PC:  EP %d   GP %d"), account.ep, account.gp)) end
       ui.epgpInfo:SetText(table.concat(lines, "\n"))
     end
 

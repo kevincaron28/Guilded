@@ -248,6 +248,8 @@ describe("RaidSignup.lua page", () => {
       function w:IsShown() return self.shown end
       function w:SetWidth(v) self.width = v end
       function w:SetScript(name, fn) self[name] = fn end
+      function w:LockHighlight() self.locked = true end
+      function w:UnlockHighlight() self.locked = false end
       return w
     end
     PAGE = widget()
@@ -270,14 +272,17 @@ describe("RaidSignup.lua page", () => {
     expect(view(`tostring(NS.raidSignup.view.blocks[2].text:IsShown())`)).toBe("false");
     // Pick Tank, then Sign up.
     s.run(`NS.raidSignup.view.roleButtons.TANK.click()`);
-    expect(view(`NS.raidSignup.view.roleButtons.TANK:GetText()`)).toBe("[Tank]");
+    // The chosen role is lit, and so is the answer already given.
+    expect(view(`tostring(NS.raidSignup.view.roleButtons.TANK.locked) .. ":" .. tostring(NS.raidSignup.view.roleButtons.DPS.locked)`)).toBe("true:false");
     s.run(`NS.raidSignup.view.blocks[1].yes.click()`);
     expect(view(`DB.signupAnswers.r1.role .. "/" .. DB.signupAnswers.r1.status`)).toBe("TANK/ACCEPTED");
     expect(view(`NS.raidSignup.view.blocks[1].text:GetText()`)).toContain("2 T · 2 H · 1 D");
-    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("Signed up as Tank.");
+    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("|cff55dd55Signed up as Tank.|r");
+    expect(view(`tostring(NS.raidSignup.view.blocks[1].yes.locked) .. ":" .. tostring(NS.raidSignup.view.blocks[1].no.locked)`)).toBe("true:false");
     // Can't clears it.
     s.run(`NS.raidSignup.view.blocks[1].no.click()`);
-    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("You can't make it.");
+    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("|cff999999You can't make it.|r");
+    expect(view(`tostring(NS.raidSignup.view.blocks[1].yes.locked) .. ":" .. tostring(NS.raidSignup.view.blocks[1].no.locked)`)).toBe("false:true");
   });
 
   it("wraps the top text to the page width instead of letting it run off the edge", () => {

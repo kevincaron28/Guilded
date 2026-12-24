@@ -50,7 +50,7 @@ describe("GroupFinder.lua: the guild's groups in game", () => {
     expect(text).toContain("Healer 1/1");
     expect(text).toContain("DPS 1/3");
     expect(text).toContain("Petit Voleur (55, DPS, waiting)");
-    expect(s.run(`return NS.groupFinder.countText(NS.groupFinder.groups()[2])`)).toBe("1/10");
+    expect(s.run(`return NS.groupFinder.countText(NS.groupFinder.groups()[2])`)).toBe("Players 1/10");
   });
 
   it("knows the player by their first name and tells them where they stand", () => {

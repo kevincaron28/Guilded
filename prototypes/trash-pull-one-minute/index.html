@@ -14,11 +14,13 @@ button{font:inherit;font-size:12px;white-space:nowrap;color:#f3e2b8;background:#
 button[aria-pressed=true]{background:#e9942a;color:#2a0e04}
 button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 main{flex:1;min-height:0;display:grid;place-items:center}
+footer{flex:none;text-align:center;font:10px/14px system-ui,sans-serif;opacity:.55}
 canvas{display:block;touch-action:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#0d0416}
 </style></head><body>
 <header><span id="lab">Cards</span><button id="slow" aria-pressed="true">Slow-mo</button><button id="live" aria-pressed="false">Full speed</button><button id="pause" aria-pressed="false">Pause</button><button id="lang">FR</button><button id="snd" aria-pressed="true">Sound</button></header>
 <main><canvas id="c" aria-label="Trash Pull prototype: drag to run, tap to pull"></canvas></main>
+<footer>Music: Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0</footer>
 <div id="load">Loading…</div>
 <script type="module">
 import { createGame } from "./game.js";

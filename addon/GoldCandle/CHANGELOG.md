@@ -1,4 +1,4 @@
-# GoldCandle next version (not released yet)
+# GoldCandle 0.8.0 beta (24 December 2026)
 
 Craft profit in the game's own profession window:
 

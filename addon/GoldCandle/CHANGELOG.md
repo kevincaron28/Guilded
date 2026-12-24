@@ -1,5 +1,12 @@
 # GoldCandle next version (not released yet)
 
+Craft profit in the game's own profession window:
+
+- **Profit or loss for the selected recipe**, under its reagents: one craft's profit (recipes that make several count them all) and margin, materials, what it sells for after the 5% cut, the break-even price, skill-up chance and cost per point, how many you can make now and their total profit, sales of the last day, the lowest listing and how many your characters hold. It says when the materials alone sell for more. Hover it for the cost of each reagent.
+- **Profit in the recipe list**: green or red at the end of each recipe's line. A long name keeps its room.
+- Nothing is guessed: a missing price is named, an old one is marked with ~ and its age, and an item with no auction price yet says so. The numbers are the Craft tab's.
+- Two switches in Settings: **Craft profit and stats in the profession window** and **Craft profit in its recipe list**.
+
 Prices shared with your guild, and other ideas from Blackthornes Tradeskills:
 
 - **Guild prices**: with the Guilded companion signed in, your fresh scans are shared with your guildmates through Guilded, and theirs fill in items you have not scanned lately. Your own fresh scan still comes first; then the newer of a guildmate's scan and the GoldCandle app's price. Only item prices and scan times are shared, never a character or your gold. `/gc market guild off` stops it.

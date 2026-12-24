@@ -66,7 +66,10 @@ function methods.SetJustifyH(self, j) self._justifyH = j end
 function methods.SetJustifyV(self, j) self._justifyV = j end
 function methods.SetWordWrap(self, w) self._wrap = w end
 function methods.SetFontObject(self, f) self._font = f end
-function methods.GetStringWidth(self) return #(self._text or "") * 6 end
+function methods.GetStringWidth(self) -- the words only, not their colour codes
+  local words = (self._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  return #words * 6
+end
 function methods.IsTruncated() return false end
 function methods.HasFocus() return false end
 function methods.GetEffectiveScale() return 1 end

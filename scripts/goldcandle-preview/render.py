@@ -1,6 +1,7 @@
 """GoldCandle preview stills, step 2: draws the JSON that dump.mjs wrote (the real addon's frames, anchors, colours and
 texts) to a PNG with Pillow. A layout preview, not a game capture: fonts are stand-ins and item icons are lettered tiles.
-Usage: python3 scripts/goldcandle-preview/render.py <in.json> <out.png> [--crop x0,y0,x1,y1]
+Usage: python3 scripts/goldcandle-preview/render.py <in.json> <out.png> [--crop x0,y0,x1,y1] [--backdrop screenshot.png]
+--backdrop draws over a real screenshot, stretched to the scene's screen, to see how something sits in a game window.
 """
 import json
 import re
@@ -166,6 +167,9 @@ def main():
     for i in range(0, H * SCALE, 4):
         shade = int(30 + 18 * (i / (H * SCALE)))
         bgd.rectangle([0, i, W * SCALE, i + 4], fill=(shade, shade - 6, shade + 4, 255))
+    if "--backdrop" in sys.argv:
+        shot = Image.open(sys.argv[sys.argv.index("--backdrop") + 1]).convert("RGBA")
+        img.paste(shot.resize(img.size, Image.LANCZOS), (0, 0))
     names = item_names()
     logo = Image.open(LOGO).convert("RGBA") if LOGO.exists() else None
 

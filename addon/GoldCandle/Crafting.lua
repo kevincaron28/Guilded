@@ -5,6 +5,7 @@
 local _, ns = ...
 local L = ns.L
 local MAX_DEPTH = 3
+local LISTED_MAX_AGE = 86400 -- a lowest listing older than a day is not "listed now"
 
 local function number(v, lo) return not ns.secret(v) and type(v) == "number" and v >= (lo or 0) and v < math.huge end
 
@@ -169,10 +170,35 @@ local function modernKey(t, recipeID, r, schematic)
   return -recipeID
 end
 
+-- The open window is your own profession, not one linked in chat, the guild's or a crafting NPC's.
+local function ownWindow(t)
+  if t.IsTradeSkillLinked and call(t.IsTradeSkillLinked) then return false end
+  if t.IsTradeSkillGuild and call(t.IsTradeSkillGuild) then return false end
+  if t.IsNPCCrafting and call(t.IsNPCCrafting) then return false end
+  return true
+end
+
+-- What the game says a recipe takes and makes: { made, prof = , itemId, count, ... } and the most one
+-- craft can make, or nil when a required reagent could not be read.
+local function liveMats(schematic, prof)
+  if not schematic or type(schematic.reagentSlotSchematics) ~= "table" then return nil end
+  local made, most = schematic.quantityMin, schematic.quantityMax
+  made = number(made, 1) and made or 1
+  local live = { made, prof = prof }
+  for _, slot in ipairs(schematic.reagentSlotSchematics) do
+    if type(slot) == "table" and (slot.reagentType == nil or slot.reagentType == BASIC_REAGENT) and (slot.required ~= false) then
+      local first = type(slot.reagents) == "table" and slot.reagents[1]
+      local id, count = type(first) == "table" and first.itemID, slot.quantityRequired
+      if not (number(id, 1) and number(count, 1)) then return nil end
+      live[#live + 1] = id; live[#live + 1] = count
+    end
+  end
+  if #live < 2 then return nil end
+  return live, number(most, made) and most or made
+end
+
 local function readModern(t)
-  if t.IsTradeSkillLinked and call(t.IsTradeSkillLinked) then return nil end
-  if t.IsTradeSkillGuild and call(t.IsTradeSkillGuild) then return nil end
-  if t.IsNPCCrafting and call(t.IsNPCCrafting) then return nil end
+  if not ownWindow(t) then return nil end
   if t.IsTradeSkillReady and call(t.IsTradeSkillReady) == false then return nil end
   local info = t.GetBaseProfessionInfo and call(t.GetBaseProfessionInfo)
   if type(info) ~= "table" or not number(info.skillLevel) or info.skillLevel == 0 and not number(info.maxSkillLevel, 1) then
@@ -200,23 +226,35 @@ local function readModern(t)
       if type(schematic) ~= "table" then schematic = nil end
       local key = modernKey(t, recipeID, r, schematic)
       known[key], index[key] = true, recipeID
-      if schematic and type(schematic.reagentSlotSchematics) == "table" then
-        local made = schematic.quantityMin
-        local live = { number(made, 1) and made or 1, prof = prof }
-        local ok = true
-        for _, slot in ipairs(schematic.reagentSlotSchematics) do
-          if type(slot) == "table" and (slot.reagentType == nil or slot.reagentType == BASIC_REAGENT) and (slot.required ~= false) then
-            local first = type(slot.reagents) == "table" and slot.reagents[1]
-            local id, count = type(first) == "table" and first.itemID, slot.quantityRequired
-            if number(id, 1) and number(count, 1) then live[#live + 1] = id; live[#live + 1] = count else ok = false end
-          end
-        end
-        if ok and #live > 1 then c.mats[key] = live end
-      end
+      local live = liveMats(schematic, prof)
+      if live then c.mats[key] = live end
     end
   end
   if not next(known) and not number(rank, 1) then return nil end
   return prof, rank, max, known, index
+end
+
+-- One recipe of the open window by its recipe id, as ns.recipe gives it, read from the game itself (two
+-- recipes can make the same item): plus `most` (one craft can make up to) and `info` (the game's recipe
+-- info). nil when it is not your own profession's window, or the recipe makes nothing GoldCandle can price.
+function ns.windowRecipe(recipeID)
+  local t = modernAPI()
+  if not t or not number(recipeID, 1) or not ownWindow(t) then return nil end
+  local info = call(t.GetRecipeInfo, recipeID)
+  if type(info) ~= "table" or info.isDummyRecipe or info.isRecraft then return nil end
+  local schematic = t.GetRecipeSchematic and call(t.GetRecipeSchematic, recipeID, false)
+  if type(schematic) ~= "table" then schematic = nil end
+  local key = modernKey(t, recipeID, info, schematic)
+  local r = ns.recipe(key)
+  local live, most = liveMats(schematic, nil)
+  if live then
+    r = r or { key = key }
+    r.made, r.most, r.mats = live[1], most, {}
+    for i = 2, #live - 1, 2 do r.mats[#r.mats + 1] = { live[i], live[i + 1] } end
+  end
+  if not r or #r.mats == 0 then return nil end
+  r.info = info
+  return r
 end
 
 -- Reads an open profession window: its rank, every recipe and what the game says each needs.
@@ -243,6 +281,7 @@ local function scanLater(kind)
     reading = false
     if not ok then ns.debug("profession", err) end
     if ns.refreshCraftPane then ns.refreshCraftPane() end
+    if ns.refreshProfessionStats then ns.refreshProfessionStats() end
     -- Only when a profession window opens: a window the player dragged back stays where they put it.
     if justOpened then
       justOpened = false
@@ -300,9 +339,8 @@ function ns.unitCost(id, depth, seen)
   return best, how
 end
 
--- Cost of one unit a recipe makes; nil (and the first unpriced reagent) when a reagent has no price.
-function ns.craftCost(key, depth, seen)
-  local r = ns.recipe(key)
+-- Cost of one craft of a recipe; nil (and the first unpriced reagent) when a reagent has no price.
+function ns.recipeCost(r, depth, seen)
   if not r or #r.mats == 0 then return nil end
   local total = 0
   for _, m in ipairs(r.mats) do
@@ -310,6 +348,14 @@ function ns.craftCost(key, depth, seen)
     if not cost then return nil, m[1] end
     total = total + cost * m[2]
   end
+  return total
+end
+
+-- Cost of one unit a recipe makes.
+function ns.craftCost(key, depth, seen)
+  local r = ns.recipe(key)
+  local total, missing = ns.recipeCost(r, depth, seen)
+  if not total then return nil, missing end
   return math.floor(total / math.max(1, r.made or 1) + 0.5)
 end
 
@@ -326,8 +372,8 @@ function ns.craftValue(id)
 end
 
 -- One line per reagent: "Silk Cloth x3: 1g 20s (buy)".
-function ns.craftBreakdown(key)
-  local r = ns.recipe(key)
+function ns.craftBreakdown(key, recipe)
+  local r = recipe or ns.recipe(key)
   local lines = {}
   for _, m in ipairs(r and r.mats or {}) do
     local cost, how = ns.unitCost(m[1])
@@ -342,6 +388,90 @@ function ns.sellSpeed(id)
   if lesson and lesson.perDay then return lesson.perDay, "you" end
   local _, perDay = ns.regionDemand(id)
   if perDay then return perDay, "region" end
+end
+
+-- The auction house prices a craft's numbers rest on: `notes.age` (seconds, the oldest one), `notes.old`
+-- (the first item whose price is out of date or of unknown age), `notes.sources` (in the order met) and
+-- `notes.n` (how many prices).
+local function notePrice(notes, id)
+  local c = ns.priceConfidence(id)
+  local age = c.historyAge or c.age
+  notes.n = notes.n + 1
+  if c.source and not notes.seen[c.source] then notes.seen[c.source] = true; notes.sources[#notes.sources + 1] = c.source end
+  if number(age) and age > (notes.age or -1) then notes.age = age end
+  if (c.stale or not number(age)) and not notes.old then notes.old, notes.oldAge = id, number(age) and age or nil end
+end
+local function noteMats(notes, r, depth, seen)
+  for _, m in ipairs(r.mats) do
+    local id = m[1]
+    local _, how = ns.unitCost(id, depth, seen)
+    if how == "buy" then notePrice(notes, id)
+    elseif how == "craft" then
+      local sub = ns.recipe(id)
+      if sub and not seen[id] then
+        seen[id] = true
+        noteMats(notes, sub, depth + 1, seen)
+        seen[id] = nil
+      end
+    end
+  end
+end
+
+-- Everything one craft of a recipe comes to, at the Craft tab's prices. `cost`, `worth` and `profit` are
+-- for one craft (all it makes); each is nil when a price is missing, never a guess: `missing` is the
+-- reagent without a price, `unsold` is true when nothing says what the result is worth, `noAuction` when
+-- that worth is a merchant's or a disenchant's because the house has no price for it. `brief` stops at the profit.
+function ns.craftStats(r, rank, brief)
+  if not r or #r.mats == 0 then return nil end
+  local made = math.max(1, r.made or 1)
+  local s = { key = r.key, made = made, most = r.most, notes = { n = 0, sources = {}, seen = {} } }
+  s.cost, s.missing = ns.recipeCost(r)
+  if s.cost then noteMats(s.notes, r, 0, {}) end
+  if r.key > 0 then
+    local value, how = ns.craftValue(r.key)
+    if how and value > 0 then
+      s.each, s.worth, s.how = value, value * made, how
+      if how == "auction" then notePrice(s.notes, r.key) end
+    else
+      s.unsold = true
+    end
+    s.noAuction = not number(ns.market(r.key), 1)
+  end
+  if s.cost and s.worth then
+    s.profit = s.worth - s.cost
+    if s.cost > 0 then s.margin = s.profit / s.cost end
+  end
+  if brief then return s end
+  if r.key > 0 then
+    if s.cost then s.breakEven = math.ceil(s.cost / made / ns.CUT) end
+    -- Reagents that bring more sold as they are: only when the house has a price for every one of them.
+    local raw = 0
+    for _, m in ipairs(r.mats) do
+      local market = ns.market(m[1])
+      if not number(market, 1) then raw = nil; break end
+      raw = raw + math.floor(market * ns.CUT * m[2] + 0.5)
+    end
+    if raw and s.worth and raw > s.worth then s.raw = raw end
+    local c = ns.priceConfidence(r.key)
+    if c.min and not c.stale and number(c.age) and c.age <= LISTED_MAX_AGE then s.lowest = c.min end
+    local _, sold, listed = ns.saleSpeed(r.key)
+    s.sold, s.listed = sold, listed
+    if not sold then s.perDay, s.perDayFrom = ns.sellSpeed(r.key) end
+    s.held = ns.holdings(r.key, "house")
+  end
+  -- Skill: the game's own colour for the recipe wins; the chance between yellow and grey is an estimate.
+  local info = r.info
+  if info and rank then
+    local d = info.relativeDifficulty
+    if ns.secret(d) or type(d) ~= "number" then d = nil end
+    if info.canSkillUp == false or d == 3 then s.chance = 0
+    elseif d == 0 then s.chance = 1
+    elseif r.grey then s.chance = ns.skillChance(r, rank); if s.chance == 0 then s.chance = nil end end
+    if s.chance and s.chance > 0 and s.cost then
+      s.perPoint = math.floor(math.max(0, s.cost - (s.worth or 0)) / s.chance + 0.5)
+    end
+  end
+  return s
 end
 
 -- Every known recipe that makes an item, best profit first.

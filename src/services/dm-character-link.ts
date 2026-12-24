@@ -8,6 +8,7 @@ import { companionDownloadLine } from "./companion-download.js";
 import { linkUndoRows } from "./companion-link-dm.js";
 import { queueNamedClaim, tellLinkConflicts } from "./link-conflict-dm.js";
 import { foldKey, parseInviteName, type ParsedInviteName } from "./invite-queue.js";
+import { outsideGuild } from "./invite-request.js";
 
 // Owner request (17 November 2026): "why when I message the bot my character name it doesn't link it". A DM that is a full
 // character name ("First Last") links that character to the member, the same as /character link with a typed name: the weakest
@@ -69,6 +70,16 @@ export async function linkNamedCharacter(database: Database, place: Pick<Place, 
   }
 }
 
+/** The named character is not in the stored guild roster, and neither is any character of this member (an alt of a guildmate is only linked). */
+async function stillOutside(database: Database, place: Pick<Place, "memberId" | "guildId">, parsed: ParsedInviteName): Promise<boolean> {
+  try {
+    if (!await outsideGuild(database, place.guildId, parsed.displayName)) return false;
+    const own = await database.character.findMany({ where: { memberId: place.memberId }, select: { name: true, displayName: true } });
+    for (const row of own) if (!await outsideGuild(database, place.guildId, row.displayName ?? row.name)) return false;
+    return true;
+  } catch { return false; }
+}
+
 async function placesOf(database: Database, discordUserId: string): Promise<Place[]> {
   const rows = await database.member.findMany({
     where: { discordUserId, status: { not: "LEFT" }, isTest: false },
@@ -110,6 +121,11 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
     else if (!options.offerOnly && options.requestInvite) {
       const line = await options.requestInvite({ discordGuildId: place.discordGuildId, lang: place.lang }, parsed).catch(() => null);
       if (line) { requested++; lines.push(places.length > 1 ? `**${server}**: ${line}` : line); }
+    }
+    // Linked, but nobody in the guild yet: the link alone never told an officer, so the invite request goes in too (23 Dec 2026).
+    if ((outcome.kind === "linked" || outcome.kind === "mine") && !options.offerOnly && options.requestInvite && await stillOutside(database, place, parsed)) {
+      const line = await options.requestInvite({ discordGuildId: place.discordGuildId, lang: place.lang }, parsed).catch(() => null);
+      if (line) lines.push(places.length > 1 ? `**${server}**: ${line}` : line);
     }
   }
   if (notWow && !linked && !known && !someoneElse && !requested) return { content: t(lang, "link.wowOnly"), undo, lang, bookGuildId, claimed };

@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type Button
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
+import { hostedPilot } from "../hosted-pilot.js";
 import { cheerLine } from "./cheer-lines.js";
 import { notifyInviters } from "./invite-notify.js";
 import { findWowRoleId, playsWow } from "./wow-role.js";
@@ -77,6 +78,8 @@ const BRIEF_LIFETIME_MS = 60_000;
 interface AskedName { userId: string; discordGuildId: string; channelId: string; typedMessageId: string; parsed: ParsedInviteName; answers: string | null; lang: Lang }
 /** Names found in a sentence, waiting for the member's Yes (by the id of the typed message). Lost on a restart: the member types again. */
 const askedNames = new Map<string, AskedName>();
+/** Full names typed before picking World of Warcraft, by server and member. Lost on a restart: the role DM asks again. */
+const namesBeforeRole = new Map<string, { parsed: ParsedInviteName; answers: string | null }>();
 const forget = (message: { delete: () => Promise<unknown> } | null | undefined, after: number) => { if (message) setTimeout(() => void message.delete().catch(() => undefined), after).unref?.(); };
 
 /**
@@ -84,7 +87,20 @@ const forget = (message: { delete: () => Promise<unknown> } | null | undefined, 
  * clean-up removes it when the request closes). A sentence is read for a name (invite-name.ts) and the member confirms it with a
  * button before anything is recorded; a first name alone, or no name, gets a short answer that deletes itself.
  */
-export async function handleInviteMessage(message: Message, database: Database): Promise<"recorded" | "hinted" | "asked" | "ignored"> {
+export async function handleInviteMessage(message: Message, database: Database): Promise<InvitePostOutcome> {
+  const outcome = await readInvitePost(message, database);
+  if (outcome !== "ignored") { // a failure throws, so that post is still read again by rescueMissedPosts
+    if (handledPosts.size > 5_000) handledPosts.clear();
+    handledPosts.add(message.id);
+  }
+  return outcome;
+}
+
+type InvitePostOutcome = "recorded" | "hinted" | "asked" | "ignored";
+/** Posts this process has answered or recorded (rescueMissedPosts leaves them alone). */
+const handledPosts = new Set<string>();
+
+async function readInvitePost(message: Message, database: Database): Promise<InvitePostOutcome> {
   if (!message.guildId || message.author.bot || message.webhookId || !message.content?.trim()) return "ignored";
   const settings = await database.guildSettings.findFirst({ where: { inviteChannelId: message.channelId, inviteQueueEnabled: true }, select: { guildId: true, language: true, inviteWowRoleId: true } });
   if (!settings) return "ignored";
@@ -96,6 +112,12 @@ export async function handleInviteMessage(message: Message, database: Database):
     if (!playsWow(serverRoles.values(), member?.roles.cache, settings.inviteWowRoleId)) {
       const hint = await message.reply({ content: t(lang, "link.wowOnly"), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
       forget(hint, HINT_LIFETIME_MS);
+      // Kept until they pick the game: then the request goes in by itself (handleWowRoleGiven), they need not type it again.
+      const early = parseInviteName(message.content);
+      if (early && !early.displayName.split(" ").some((word) => isFiller(word))) {
+        if (namesBeforeRole.size > 500) namesBeforeRole.clear();
+        namesBeforeRole.set(`${message.guildId}:${message.author.id}`, { parsed: early, answers: parseInviteAnswers(message.content) });
+      }
       return "hinted";
     }
   }
@@ -114,7 +136,8 @@ export async function handleInviteMessage(message: Message, database: Database):
         // The buttons carry the typed message's id; the name waits here.
         askedNames.set(message.id, { userId: message.author.id, discordGuildId: message.guildId, channelId: message.channelId, typedMessageId: message.id, parsed: { displayName: found.displayName, nameKey: found.nameKey }, answers: parseInviteAnswers(message.content), lang });
         forget(question, QUESTION_LIFETIME_MS);
-        setTimeout(() => askedNames.delete(message.id), QUESTION_LIFETIME_MS + 5_000).unref?.();
+        // No answer is not a no: the member thinks they asked, so the name goes on the list as read (officers can dismiss it).
+        setTimeout(() => void recordUnanswered(message.client, database, message.id).catch((error: unknown) => console.warn("Unanswered invite question not recorded", error)), QUESTION_LIFETIME_MS + 5_000).unref?.();
         return "asked";
       }
       return "hinted";
@@ -134,6 +157,46 @@ export async function handleInviteMessage(message: Message, database: Database):
   try { await database.member.upsert({ where: { guildId_discordUserId: { guildId: settings.guildId, discordUserId: message.author.id } }, create: { guildId: settings.guildId, discordUserId: message.author.id, displayName: message.member?.displayName ?? message.author.username }, update: {} }); } catch { /* optional */ }
   await linkIfAlreadyIn(message.client, database, { id: settings.guildId, discordId: message.guildId }, settings.language);
   return "recorded";
+}
+
+/** The question about a name read from a sentence timed out: the request is posted with that name instead of being dropped. */
+async function recordUnanswered(client: Client, database: Database, typedMessageId: string): Promise<void> {
+  const asked = askedNames.get(typedMessageId);
+  if (!asked) return; // answered
+  askedNames.delete(typedMessageId);
+  await submitInviteRequest(client, database, { discordGuildId: asked.discordGuildId, discordUserId: asked.userId, parsed: asked.parsed, answers: asked.answers });
+}
+
+/** Posts older than this with no request were missed (the bot was restarting); newer ones may still be on their way in. */
+const RESCUE_MIN_AGE_MS = 2 * 60_000;
+const RESCUE_MAX_AGE_MS = 24 * 3_600_000;
+
+/**
+ * Members' posts in the invite channel the bot never read, because it was restarting or the database failed: Discord does not
+ * send them again, and the hourly tidy would delete them. Read once each at start-up and before every tidy, and handled like a
+ * new post. A post whose author already has a request (any status) made since is left alone. Needs the Message Content intent.
+ */
+export async function rescueMissedPosts(client: Client, database: Database, now = Date.now()): Promise<number> {
+  const servers = await database.guildSettings.findMany({ where: { inviteQueueEnabled: true, inviteChannelId: { not: null } }, select: { guildId: true, inviteChannelId: true, guild: { select: { discordId: true } } } });
+  let found = 0;
+  for (const server of servers) {
+    if (!server.inviteChannelId?.trim() || !hostedPilot.allows(server.guild.discordId)) continue;
+    try {
+      const channel = await client.channels.fetch(server.inviteChannelId);
+      if (!channel?.isTextBased() || !("messages" in channel)) continue;
+      const messages = [...(await channel.messages.fetch({ limit: 100 })).values()].reverse(); // oldest first
+      for (const message of messages) {
+        const age = now - message.createdTimestamp;
+        if (message.author.bot || message.pinned || age < RESCUE_MIN_AGE_MS || age > RESCUE_MAX_AGE_MS || handledPosts.has(message.id)) continue;
+        const known = await database.inviteRequest.findFirst({ where: { guildId: server.guildId, discordUserId: message.author.id, OR: [{ messageId: message.id }, { createdAt: { gte: new Date(message.createdTimestamp) } }] }, select: { id: true } });
+        if (known) continue;
+        const outcome = await handleInviteMessage(message as Message, database);
+        if (outcome === "recorded" || outcome === "asked") found++;
+      }
+    } catch (error) { console.warn(`Missed invite posts: channel ${server.inviteChannelId} not read`, error); }
+  }
+  if (found) console.log(`Invite channel: ${found} missed post${found === 1 ? "" : "s"} picked up.`);
+  return found;
 }
 
 /** The Yes / "No, let me fix it" buttons under the bot's question about a name read from a sentence. */
@@ -219,19 +282,19 @@ export async function completeInvitesFromRoster(client: Pick<Client, "channels" 
   return markPostsDone(client, rows, asLang(settings?.language), database);
 }
 
-/** Every waiting post whose character is in the stored guild roster (or is a linked character) is done. Safe to repeat. */
-export async function backCheckInvites(client: Pick<Client, "channels" | "user">, database: Pick<PrismaClient, "inviteRequest" | "guildRosterEntry" | "character"> & Partial<Pick<PrismaClient, "guildSettings">>, guild: { id: string; discordId: string }): Promise<number> {
+/**
+ * Every waiting post whose character is in the stored guild roster is done. Safe to repeat. A LINKED character is not proof of
+ * anything here: a recruit links theirs before the invite, and counting it ticked the request off as done with nobody invited,
+ * so it left the addon's list and the channel (owner report, 23 December 2026).
+ */
+export async function backCheckInvites(client: Pick<Client, "channels" | "user">, database: Pick<PrismaClient, "inviteRequest" | "guildRosterEntry"> & Partial<Pick<PrismaClient, "guildSettings">>, guild: { id: string; discordId: string }): Promise<number> {
   if (!await database.inviteRequest.count({ where: { guildId: guild.id, status: "PENDING" } })) return 0;
-  const [roster, linked] = await Promise.all([
-    database.guildRosterEntry.findMany({ where: { guildId: guild.id, inGuild: true }, select: { name: true } }),
-    database.character.findMany({ where: { member: { guildId: guild.id } }, select: { name: true, displayName: true } })
-  ]);
-  const names = [...roster.map((row) => row.name), ...linked.flatMap((row) => [row.name, ...(row.displayName ? [row.displayName] : [])])];
-  return completeInvitesFromRoster(client, database, guild, names);
+  const roster = await database.guildRosterEntry.findMany({ where: { guildId: guild.id, inGuild: true }, select: { name: true } });
+  return completeInvitesFromRoster(client, database, guild, roster.map((row) => row.name));
 }
 
 /** Start-up and hourly: back-check the waiting requests of every server that runs the queue. */
-export async function backCheckAllInvites(client: Pick<Client, "channels" | "user">, database: Pick<PrismaClient, "guildSettings" | "inviteRequest" | "guildRosterEntry" | "character">): Promise<number> {
+export async function backCheckAllInvites(client: Pick<Client, "channels" | "user">, database: Pick<PrismaClient, "guildSettings" | "inviteRequest" | "guildRosterEntry">): Promise<number> {
   const rows = await database.guildSettings.findMany({ where: { inviteQueueEnabled: true, inviteChannelId: { not: null } }, select: { guild: { select: { id: true, discordId: true } } } });
   let done = 0;
   for (const row of rows) {
@@ -260,6 +323,16 @@ export async function handleWowRoleGiven(before: GuildMember | PartialGuildMembe
   if (after.user.bot || before.partial) return false;
   const added = after.roles.cache.filter((role) => !before.roles.cache.has(role.id));
   if (!added.size) return false;
+  const early = namesBeforeRole.get(`${after.guild.id}:${after.id}`);
+  if (early) {
+    const wow = await database.guildSettings.findFirst({ where: { guild: { discordId: after.guild.id }, inviteChannelId: { not: null }, inviteQueueEnabled: true }, select: { inviteWowRoleId: true } });
+    const roleId = findWowRoleId(after.guild.roles.cache.values(), wow?.inviteWowRoleId);
+    if (wow && roleId && added.has(roleId)) {
+      namesBeforeRole.delete(`${after.guild.id}:${after.id}`);
+      const outcome = await submitInviteRequest(after.client, database, { discordGuildId: after.guild.id, discordUserId: after.id, ...early }).catch(() => null);
+      if (outcome?.status === "posted" || outcome?.status === "duplicate") return true; // nothing left to ask by DM; else the DM below asks
+    }
+  }
   const all = await database.guildSettings.findMany({ where: { guild: { discordId: after.guild.id }, inviteChannelId: { not: null }, inviteDmEnabled: true, inviteQueueEnabled: true },
     select: { guildId: true, inviteChannelId: true, inviteWowRoleId: true, inviteQuestions: true, language: true } });
   for (const settings of all) {

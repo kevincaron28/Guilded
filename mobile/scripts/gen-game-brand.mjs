@@ -89,7 +89,10 @@ if (existsSync(painted)) {
 }
 // Themed (monochrome) icons keep the lantern silhouette: a painting does not reduce to one flat shape.
 await sharp(Buffer.from(iconSvg(1024, { background: false, scale: .62 }))).resize(1024, 1024).greyscale().threshold(40).png().toFile(join(out, "adaptive-monochrome.png"));
-await png(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 1024 1024">${defs}<g transform="translate(512 470) scale(.7)">${lantern()}</g>${title(512, 920, 150)}</svg>`, join(out, "splash.png"), 800, 800);
+// The splash: the painted goblin (made with ChatGPT for this game, all of it inside the circle Android 12+ cuts a splash to), or the lantern.
+const splash = join(here, "..", "assets", "game", "source", "splash-painted.png");
+if (existsSync(splash)) await sharp(splash).resize(800, 800).png({ compressionLevel: 9 }).toFile(join(out, "splash.png"));
+else await png(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 1024 1024">${defs}<g transform="translate(512 470) scale(.7)">${lantern()}</g>${title(512, 920, 150)}</svg>`, join(out, "splash.png"), 800, 800);
 
 // In-app logo (home screen), transparent: the title and the tagline.
 const logo = (lang) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">${defs}

@@ -3,7 +3,7 @@
 //
 // Run from the repo root after a change: node mobile/scripts/gen-arsenal-icons.mjs
 // Writes mobile/assets/play/icons/<id>.png for rime_glaive, frost_nova, storm_totem, hunting_spirits, frost_sigil, spirit_bell.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,6 +98,15 @@ const ICONS = {
 
 mkdirSync(OUT, { recursive: true });
 for (const [id, fn] of Object.entries(ICONS)) {
+  // painted (assets/play/painted/icon-<id>.png), in gen-play-art.mjs's frame; the drawing is the fallback
+  const pic = join(OUT, "..", "painted", `icon-${id}.png`);
+  if (existsSync(pic)) {
+    const b64 = readFileSync(pic).toString("base64");
+    const body = `<defs><clipPath id="c"><rect x="5" y="5" width="90" height="90" rx="16"/></clipPath></defs><g clip-path="url(#c)"><image href="data:image/png;base64,${b64}" x="5" y="5" width="90" height="90" preserveAspectRatio="xMidYMid slice"/></g><rect x="5" y="5" width="90" height="90" rx="16" fill="none" stroke="#000" stroke-width="4" opacity="0.6"/><rect x="4" y="4" width="92" height="92" rx="18" fill="none" stroke="#d5ad57" stroke-width="3"/>`;
+    await sharp(Buffer.from(svg(160, 160, "", body))).png().toFile(join(OUT, `${id}.png`));
+    console.log(`icons/${id}.png (painted)`);
+    continue;
+  }
   const [d, b] = fn();
   await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, `${id}.png`));
   console.log(`icons/${id}.png`);

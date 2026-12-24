@@ -82,6 +82,7 @@ import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { raidCheckForAddon } from "./services/raid-check-addon.js";
+import { raidSupplies, suppliesForAddon } from "./services/raid-supplies.js";
 import { goldCandleData } from "./services/goldcandle-prices.js";
 import { publicRaids } from "./services/public-raids.js";
 import { createPlayerProfiles, prismaProfileStore } from "./services/player-profiles.js";
@@ -662,7 +663,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck, supplies] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -677,7 +678,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
     groupPostResults(prisma, guild.id, access.memberId),
     // (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (raid-check-addon.ts), read once per guild and shared.
-    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null)
+    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null),
+    // (24 Dec 2026) Every member: the next raid's flasks and food, read once per guild; then this member's own offer apart (raid-supplies.ts).
+    standingsFeed.shared(guild.id, "raidSupplies", () => raidSupplies(prisma, goldCandleData, guild.id)).then((list) => suppliesForAddon(list, access.memberId)).catch(() => null)
   ]);
   const raids = mergeCalendarEvents(botRaids, scheduledEvents);
   // One snapshot per guild, shared like the reads above; only this member's ledger refs are read for them (they only grow, so reading
@@ -695,6 +698,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       ...(access.officer && raidCheck ? { raidCheck } : {}),
+      ...(supplies ? { raidSupplies: supplies } : {}),
       bank,
       ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
       publicRaids: { raids: pilotRaids } },

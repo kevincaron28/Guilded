@@ -10,9 +10,9 @@ import { stageRun, type HeroSave } from "../campaign/progress";
 import type { Account } from "../campaign/account";
 import { eventLevel, type EventDef } from "./winterEvent";
 
-export function winterRun(hero: HeroId, h: HeroSave, seed: number, account: Pick<Account, "hall" | "renown"> | undefined, def: EventDef): RunState {
-  if (def.kind === "crypt") return frostCryptRun(hero, h, seed, account ? { hall: account.hall, renown: account.renown, heat: {} } : undefined, eventLevel(def, h.level));
-  return stageRun(hero, h, def.stage, seed, false, account ? { hall: account.hall, renown: account.renown, heat: {} } : undefined, { twist: "frost", level: eventLevel(def, h.level) });
+export function winterRun(hero: HeroId, h: HeroSave, seed: number, account: Pick<Account, "hall" | "renown"> | undefined, def: EventDef, thin?: number): RunState {
+  if (def.kind === "crypt") return frostCryptRun(hero, h, seed, account ? { hall: account.hall, renown: account.renown, heat: {} } : undefined, eventLevel(def, h.level), thin);
+  return stageRun(hero, h, def.stage, seed, false, account ? { hall: account.hall, renown: account.renown, heat: {} } : undefined, { twist: "frost", level: eventLevel(def, h.level), ...(thin !== undefined ? { thin } : {}) });
 }
 
 /** The stage a finished event run is judged against (won or lost). */

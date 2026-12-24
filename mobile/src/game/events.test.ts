@@ -64,7 +64,7 @@ describe("The Great Pull", () => {
 
   it("lets a player who installs late still earn every prize", () => {
     const a = newAccount(), late = plus(start, 16);
-    for (const id of pull.parade!) countFestivals(a, { kills: 1300, headliner: id }, late);
+    for (const id of pull.parade!) countFestivals(a, { kills: 10000, headliner: id }, late);
     expect(claimableGoals(a, pull, late)).toEqual(pull.goals.map((_, i) => i));
     for (let i = 0; i < pull.goals.length; i++) expect(claimGoal(a, pull, i, late)).toEqual(pull.goals[i]!.prize);
     expect(claimGoal(a, pull, 0, late)).toBeNull();
@@ -132,7 +132,9 @@ describe("a headliner fight", () => {
       expect(run.boss).toBe(stageById(id)!.stage.boss);
       expect(run.mods?.twist).toBe("great_pull");
       expect(run.mods!.bossHp).toBeGreaterThan(0);
-      expect(run.waves.reduce((n, e) => n + e.n, 0)).toBeGreaterThan(400);
+      // half again the usual crowd, from the first second (campaign/blitz.ts)
+      expect(run.mods!.blitz!.crowd!.pct).toBe(150);
+      expect(run.monsters.length).toBeGreaterThan(28);
     }
     // the last zone's boss has twice the Health of the first's: evened out
     const boss = (id: string) => { const r = headlinerRun(pull, id, "mage", newHero("mage"), 7); return (BOSSES.find((b) => b.id === r.boss)!.hp * r.mods!.bossHp) / 100; };

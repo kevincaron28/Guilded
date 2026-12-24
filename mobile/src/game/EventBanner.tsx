@@ -4,14 +4,14 @@ import { useEffect, useMemo } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { BOSSES } from "../play/engine";
 import { portraitOf } from "../campaign/art";
 import { ensureCampaignContent, stageById } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import type { Account } from "../campaign/account";
 import { CLAIM_DAYS, claimableGoals, daysLeft, lastDay, openHeadliners, todaysHeadliner, type FestivalDef, type FestivalPhase } from "./events";
-import { EVENT_ART } from "./eventArt";
+import { eventArt } from "./eventArt";
 import { ew } from "./eventWords";
 import { shortDate } from "./seasonWords";
 import { addDays } from "./season";
@@ -42,7 +42,7 @@ export function festivalView(lang: Lang, def: FestivalDef, phase: FestivalPhase,
   const boss = head ? BOSSES.find((b) => b.id === bossId(head)) : undefined;
   const open = account ? claimableGoals(account, def, today).length : 0;
   const when = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : phase === "claim" ? ew(lang, "claimPhase", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) }) : liveLine(lang, daysLeft(def, today));
-  return { key: def.id, name: def.name[lang], tag: def.tag[lang], art: EVENT_ART[def.art], color: def.color, faces: ids.map(bossId), ...(boss ? { line: ew(lang, "today", { name: boss.name[lang] }) } : {}), when,
+  return { key: def.id, name: def.name[lang], tag: def.tag[lang], art: eventArt(def.id), color: def.color, faces: ids.map(bossId), ...(boss ? { line: ew(lang, "today", { name: boss.name[lang] }) } : {}), when,
     ...(open ? { badge: ew(lang, "toClaim", { n: open }) } : {}), live: phase === "live", onPress };
 }
 export const liveLine = (lang: Lang, left: number): string => `${ew(lang, "live")} · ${left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })}`;
@@ -83,7 +83,7 @@ const st = StyleSheet.create({
   face: { position: "absolute", top: 0, borderWidth: 2, backgroundColor: "#140c22" },
   text: { padding: 12 },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  name: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 27, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 7, textShadowOffset: { width: 0, height: 2 } },
+  name: { color: "#fff", fontSize: 27, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 7, textShadowOffset: { width: 0, height: 2 }, ...TITLE },
   line: { color: "#f3e6c4", fontWeight: "700", fontSize: 13, textShadowColor: "#000", textShadowRadius: 4 },
   when: { color: "#9fd0ff", fontWeight: "800", fontSize: 12, marginTop: 1, textShadowColor: "#000", textShadowRadius: 4 },
   badge: { position: "absolute", right: 10, bottom: 10, backgroundColor: "#3fbf5f", borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },

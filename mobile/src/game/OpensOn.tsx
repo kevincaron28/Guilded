@@ -5,12 +5,13 @@ import { colors } from "../ui";
 import type { UnlockDef } from "./unlocks";
 import { shortDate } from "./seasonWords";
 import { ew } from "./eventWords";
+import { Glyph } from "../play/Glyph";
 
 export function OpensOn({ lang, def }: { lang: Lang; def: UnlockDef }) {
   return <View style={st.box} accessible accessibilityLabel={`${def.name[lang]}. ${ew(lang, "opensOn", { date: shortDate(lang, def.day) })}`}>
     <View style={st.head}>
       <Text style={st.name}>{def.name[lang]}</Text>
-      <Text style={st.day}>🔒 {ew(lang, "opensOn", { date: shortDate(lang, def.day) })}</Text>
+      <Text style={st.day}><Glyph k="lock" size={14} /> {ew(lang, "opensOn", { date: shortDate(lang, def.day) })}</Text>
     </View>
     <Text style={st.text}>{def.text[lang]}</Text>
   </View>;

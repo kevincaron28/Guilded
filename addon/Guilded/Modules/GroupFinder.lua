@@ -18,12 +18,15 @@
 -- guild's finder channel, at most three open groups, your own linked character) and posts it in Discord. The bot's answer comes back as
 -- GuildedGroupPosts[requestId] = { status = "posted"|"refused"|"waiting", group, title, code, message }; until then it shows as on its way.
 -- One post waits at a time; an answered post is marked done (the companion stops sending it).
+-- PvP groups (24 Dec 2026, roadmap AN2): the same form and record, with `dungeon` naming a battleground ("wsg", "bg" for any), "arena" or
+-- "worldpvp" (PVP_PLACES), and `size` for how many players. A bot from before this refuses the name, and the page says it needs an update.
 --
 --   /guilded groups                       the open groups
 --   /guilded groups join N [tank|healer|dps]
 --   /guilded groups leave N
 --   /guilded groups invite N              the leader invites the group's players
 --   /guilded groups post DUNGEON [tank|healer|dps]   post a new group (the dungeon's short name, e.g. brd, or its English name)
+--   /guilded groups post wsg|ab|av|bg|arena|worldpvp [tank|healer|dps] [note]   post a new PvP group
 local _, ns = ...
 local M = {}
 ns.groupFinder = M
@@ -96,7 +99,7 @@ function M.groups()
   for _, group in ipairs(list) do
     if type(group) == "table" and type(group.id) == "string" and type(group.title) == "string" then
       local entry = { id = group.id, kind = group.kind or "DUNGEON", title = group.title, dungeon = group.dungeon or "", min = tonumber(group.min), max = tonumber(group.max),
-        size = tonumber(group.size) or 5, status = group.status == "STARTED" and "STARTED" or "OPEN", leader = group.leader or "", needs = {}, members = {}, counts = { TANK = 0, HEALER = 0, DPS = 0 } }
+        activity = group.activity or "", size = tonumber(group.size) or 5, status = group.status == "STARTED" and "STARTED" or "OPEN", leader = group.leader or "", needs = {}, members = {}, counts = { TANK = 0, HEALER = 0, DPS = 0 } }
       for _, role in ipairs(type(group.needs) == "table" and group.needs or {}) do if ROLE_TEXT[role] then entry.needs[role] = true end end
       for _, row in ipairs(type(group.members) == "table" and group.members or {}) do
         if type(row) == "table" and type(row[1]) == "string" then
@@ -156,9 +159,16 @@ function M.mineText(entry)
   return ""
 end
 
+-- What a PvP group plays, as Discord's post names it; nil for the others.
+function M.kindText(entry)
+  if entry.kind == "WORLDPVP" then return L("World PvP") end
+  if entry.kind == "PVP" then return entry.activity == "arena" and L("Arena") or L("Battleground") end
+  return nil
+end
+
 local function lineFor(entry, index)
   local head = string.format("|cffffd100%d. %s|r", index, entry.title)
-  local facts = {}
+  local facts = { M.kindText(entry) }
   local levels = levelsText(entry)
   if levels then facts[#facts + 1] = L("Levels") .. " " .. levels end
   facts[#facts + 1] = entry.status == "STARTED" and L("Started") or L("Open")
@@ -244,6 +254,48 @@ local DUNGEONS = {
   { key = "other", name = "Other (name it in the note)", short = "", min = nil, max = nil },
 }
 M.DUNGEONS = DUNGEONS
+-- PvP groups: the same activities as the Discord and phone finder (src/services/finder-addon.ts PVP_PLACES), with the usual group size.
+-- Battlegrounds keep their English names, like dungeons. The first battleground is "any".
+local PVP_PLACES = {
+  BATTLEGROUND = {
+    { key = "bg", label = "Any battleground", names = { "bg", "battleground", "battlegrounds" }, size = 10 },
+    { key = "wsg", name = "Warsong Gulch", names = { "wsg", "warsong" }, size = 10 },
+    { key = "ab", name = "Arathi Basin", names = { "ab", "arathi" }, size = 15 },
+    { key = "av", name = "Alterac Valley", names = { "av", "alterac" }, size = 40 },
+  },
+  ARENA = { { key = "arena", label = "Arena", names = { "arena" }, size = 5 } },
+  WORLDPVP = { { key = "worldpvp", label = "World PvP", names = { "worldpvp", "world-pvp", "wpvp", "world" }, size = 20 } },
+}
+M.PVP_PLACES = PVP_PLACES
+local TYPE_TEXT = { DUNGEON = "Dungeon", BATTLEGROUND = "Battleground", ARENA = "Arena", WORLDPVP = "World PvP" }
+local SIZE_MIN, SIZE_MAX = 2, 40
+
+-- The kinds of group this client can post. WoW Forever has no arenas.
+function M.types()
+  if ns.util and ns.util.isForever and ns.util.isForever() then return { "DUNGEON", "BATTLEGROUND", "WORLDPVP" } end
+  return { "DUNGEON", "BATTLEGROUND", "ARENA", "WORLDPVP" }
+end
+
+-- The PvP place with this key, and its type.
+local function pvpPlace(key)
+  for kind, places in pairs(PVP_PLACES) do
+    for _, place in ipairs(places) do if place.key == key then return place, kind end end
+  end
+  return nil
+end
+M.pvpPlace = pvpPlace
+
+-- A PvP place this client can post, by a word typed after /guilded groups post.
+function M.findPvp(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local wanted = string.lower(text)
+  for _, kind in ipairs(M.types()) do
+    for _, place in ipairs(PVP_PLACES[kind] or {}) do
+      for _, name in ipairs(place.names) do if name == wanted then return place end end
+    end
+  end
+  return nil
+end
 -- The bot refuses a request older than this; the addon stops waiting for it then.
 local POST_WAIT = 6 * 3600
 local KEEP_POSTS = 86400
@@ -341,7 +393,11 @@ local REFUSALS = {
   ["not-member"] = "You are not an active member of the guild's Discord server.",
 }
 
+local OLD_BOT = "Your guild's bot can't post PvP groups yet: it needs an update."
+
 local function dungeonText(post)
+  local place = pvpPlace(post.dungeon)
+  if place then return place.name or L(place.key == "bg" and "Battleground" or place.label) end
   local i = M.dungeonIndex(post.dungeon)
   if i and post.dungeon ~= "other" then return DUNGEONS[i].name end
   local note = type(post.note) == "string" and post.note or ""
@@ -357,7 +413,7 @@ function M.postText(entry)
     return string.format(L("Posted on Discord: %s. It shows in this list after the next companion refresh."), title)
   elseif entry.state == "refused" then
     local result = entry.result or {}
-    local why = REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
+    local why = result.code == "invalid" and pvpPlace(entry.post.dungeon) and L(OLD_BOT) or REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
     return string.format(L("Not posted: %s"), why)
   elseif entry.state == "expired" then
     return string.format(L("Not posted: %s"), L(REFUSALS["too-old"]))
@@ -365,7 +421,8 @@ function M.postText(entry)
   return string.format(L("Posting %s: reaches Discord with the next companion upload."), name)
 end
 
--- Saves a new group for the companion. form = { dungeon = key, levels, when, roles = { TANK = true, ... }, role, note }.
+-- Saves a new group for the companion. form = { dungeon = key, levels, when, roles = { TANK = true, ... }, role, note, size }; the key is
+-- a dungeon's or a PvP place's, and the size counts for PvP only.
 function M.post(form)
   if not active() then say(L("The guild group finder is turned off.")) return false end
   if type(form) ~= "table" then return false end
@@ -373,11 +430,18 @@ function M.post(form)
   if not name then return false end
   local waiting = M.waitingPost()
   if waiting then say(L("Your last group is still on its way to Discord: wait for the bot's answer.")) return false end
+  local place = pvpPlace(form.dungeon)
   local index = M.dungeonIndex(form.dungeon)
   local note = clean(form.note, NOTE_MAX)
-  if not index or (form.dungeon == "other" and #note < 2) then say(L("Pick a dungeon, or name it in the note.")) return false end
+  if not (index or place) or (form.dungeon == "other" and #note < 2) then say(L("Pick a dungeon, or name it in the note.")) return false end
   local levels = clean(form.levels, 9)
   if not M.validLevels(levels) then say(L("Levels: one level or a range, like 60 or 55-60.")) return false end
+  local size
+  if place then
+    local typed = clean(form.size, 4)
+    size = typed == "" and place.size or (typed:match("^%d+$") and tonumber(typed))
+    if not size or size < SIZE_MIN or size > SIZE_MAX then say(string.format(L("Players: a number from %d to %d."), SIZE_MIN, SIZE_MAX)) return false end
+  end
   local role = ROLE_TEXT[form.role] and form.role or M.role()
   local roles = {}
   for _, wanted in ipairs({ "TANK", "HEALER", "DPS" }) do
@@ -388,7 +452,7 @@ function M.post(form)
   local d = db()
   if not d then return false end
   d.groupPosts = d.groupPosts or {}
-  d.groupPosts[id] = { dungeon = DUNGEONS[index].key, levels = levels ~= "" and levels or nil, when = clean(form.when, 20) ~= "" and clean(form.when, 20) or nil,
+  d.groupPosts[id] = { dungeon = place and place.key or DUNGEONS[index].key, size = size, levels = levels ~= "" and levels or nil, when = clean(form.when, 20) ~= "" and clean(form.when, 20) or nil,
     roles = roles, role = role, note = note ~= "" and note or nil, at = at, name = name }
   M.setRole(role)
   say(string.format(L("Posting %s: reaches Discord with the next companion upload."), dungeonText(d.groupPosts[id])))
@@ -519,38 +583,57 @@ function M.buildPostForm(page, ui, view)
   local frame = CreateFrame("Frame", nil, page)
   frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -52)
   frame:SetWidth(ui.width or 560)
-  frame:SetHeight(300)
-  local form = { frame = frame, dungeon = M.dungeonFor(type(UnitLevel) == "function" and UnitLevel("player") or nil), role = M.role(), roles = {} }
+  frame:SetHeight(336)
+  local form = { frame = frame, kind = "DUNGEON", battleground = 1, dungeon = M.dungeonFor(type(UnitLevel) == "function" and UnitLevel("player") or nil), role = M.role(), roles = {} }
   view.form = form
-  at(newLabel(frame, "Dungeon"), frame, 0, -4)
-  form.dungeonText = at(newLabel(frame, "", "GameFontHighlight"), frame, 280, -4)
+  -- What kind of group: a dungeon, or PvP as in the Discord and phone finder.
+  at(newLabel(frame, "Type"), frame, 0, -4)
+  form.typeButtons = {}
+  local left = 90
+  for _, kind in ipairs(M.types()) do
+    local width = kind == "ARENA" and 80 or kind == "DUNGEON" and 90 or 140
+    form.typeButtons[kind] = at(newButton(frame, TYPE_TEXT[kind], width, function() form.kind = kind; form.refresh() end), frame, left, 0)
+    left = left + width + 6
+  end
+  -- The PvP place picked, or nil for a dungeon.
+  form.place = function()
+    local places = PVP_PLACES[form.kind]
+    return places and (places[form.kind == "BATTLEGROUND" and form.battleground or 1]) or nil
+  end
+  form.placeLabel = at(newLabel(frame, "Dungeon"), frame, 0, -40)
+  form.dungeonText = at(newLabel(frame, "", "GameFontHighlight"), frame, 280, -40)
   local function step(by)
-    form.dungeon = ((form.dungeon or 1) - 1 + by) % #DUNGEONS + 1
+    if form.kind == "BATTLEGROUND" then form.battleground = (form.battleground - 1 + by) % #PVP_PLACES.BATTLEGROUND + 1
+    else form.dungeon = ((form.dungeon or 1) - 1 + by) % #DUNGEONS + 1 end
     form.refresh()
   end
-  at(newButton(frame, "Previous", 90, function() step(-1) end), frame, 90, 0)
-  at(newButton(frame, "Next", 90, function() step(1) end), frame, 186, 0)
-  at(newLabel(frame, "Levels (optional)"), frame, 0, -40)
-  form.levels = at(newEdit(frame, 70), frame, 150, -36)
-  at(newLabel(frame, "Time (optional)"), frame, 240, -40)
-  form.when = at(newEdit(frame, 120), frame, 370, -36)
-  at(newLabel(frame, "Roles wanted"), frame, 0, -74)
+  form.prevPlace = at(newButton(frame, "Previous", 90, function() step(-1) end), frame, 90, -36)
+  form.nextPlace = at(newButton(frame, "Next", 90, function() step(1) end), frame, 186, -36)
+  at(newLabel(frame, "Levels (optional)"), frame, 0, -76)
+  form.levels = at(newEdit(frame, 70), frame, 150, -72)
+  at(newLabel(frame, "Time (optional)"), frame, 240, -76)
+  form.when = at(newEdit(frame, 120), frame, 370, -72)
+  at(newLabel(frame, "Roles wanted"), frame, 0, -110)
   form.checks = {
-    TANK = at(newCheck(frame, "Tank"), frame, 150, -68),
-    HEALER = at(newCheck(frame, "Healer"), frame, 230, -68),
-    DPS = at(newCheck(frame, "DPS"), frame, 320, -68),
+    TANK = at(newCheck(frame, "Tank"), frame, 150, -104),
+    HEALER = at(newCheck(frame, "Healer"), frame, 230, -104),
+    DPS = at(newCheck(frame, "DPS"), frame, 320, -104),
   }
-  at(newLabel(frame, "Empty: every role", "GameFontDisableSmall"), frame, 400, -74)
-  at(newLabel(frame, "Your role"), frame, 0, -108)
+  at(newLabel(frame, "Empty: every role", "GameFontDisableSmall"), frame, 400, -110)
+  at(newLabel(frame, "Your role"), frame, 0, -144)
   local order = { "TANK", "HEALER", "DPS" }
   form.roleButton = at(newButton(frame, "DPS", 100, function()
     local pick = 1
     for i, role in ipairs(order) do if role == form.role then pick = i % #order + 1 end end
     form.role = order[pick]
     form.refresh()
-  end), frame, 150, -104)
-  at(newLabel(frame, "Note (optional)"), frame, 0, -142)
-  form.note = at(newEdit(frame, 280), frame, 150, -138)
+  end), frame, 150, -140)
+  -- How many players a PvP group takes (a dungeon is always five).
+  form.sizeLabel = at(newLabel(frame, "Players"), frame, 280, -144)
+  form.size = at(newEdit(frame, 50), frame, 370, -140)
+  if form.size.SetMaxLetters then form.size:SetMaxLetters(2) end
+  at(newLabel(frame, "Note (optional)"), frame, 0, -178)
+  form.note = at(newEdit(frame, 280), frame, 150, -174)
   if form.note.SetMaxLetters then form.note:SetMaxLetters(NOTE_MAX) end
   if form.levels.SetMaxLetters then form.levels:SetMaxLetters(9) end
   if form.when.SetMaxLetters then form.when:SetMaxLetters(20) end
@@ -561,7 +644,8 @@ function M.buildPostForm(page, ui, view)
   form.read = function()
     local roles = {}
     for role, box in pairs(form.checks) do if box.GetChecked and box:GetChecked() == true then roles[role] = true end end
-    return { dungeon = DUNGEONS[form.dungeon] and DUNGEONS[form.dungeon].key, levels = text(form.levels), when = text(form.when), roles = roles, role = form.role, note = text(form.note) }
+    local place = form.place()
+    return { dungeon = place and place.key or DUNGEONS[form.dungeon] and DUNGEONS[form.dungeon].key, size = place and text(form.size) or nil, levels = text(form.levels), when = text(form.when), roles = roles, role = form.role, note = text(form.note) }
   end
   form.postButton = at(newButton(frame, "Post this group", 130, function()
     if M.post(form.read()) then
@@ -569,21 +653,35 @@ function M.buildPostForm(page, ui, view)
       view.mode = "list"
     end
     M.refreshView()
-  end), frame, 0, -176)
-  at(newButton(frame, "Back to the list", 140, function() view.mode = "list"; M.refreshView() end), frame, 136, -176)
+  end), frame, 0, -212)
+  at(newButton(frame, "Back to the list", 140, function() view.mode = "list"; M.refreshView() end), frame, 136, -212)
   form.forget = at(newButton(frame, "Forget it", 100, function()
     local waiting = M.waitingPost()
     if waiting then M.forgetPost(waiting.id) end
     M.refreshView()
-  end), frame, 282, -176)
-  form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -210)
+  end), frame, 282, -212)
+  form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -246)
   if ui.width and form.status.SetWidth then form.status:SetWidth(ui.width) end
-  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups. It reaches Discord with the next companion upload.", "GameFontDisableSmall"), frame, 0, -246)
+  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP. It reaches Discord with the next companion upload.", "GameFontDisableSmall"), frame, 0, -282)
   if ui.width and hint.SetWidth then hint:SetWidth(ui.width) end
   form.refresh = function()
     frame:Show()
-    local dungeon = DUNGEONS[form.dungeon] or DUNGEONS[1]
-    form.dungeonText:SetText(dungeon.min and string.format("%s (%d-%d)", dungeon.name, dungeon.min, dungeon.max) or L(dungeon.name))
+    for kind, button in pairs(form.typeButtons) do lit(button, kind == form.kind) end
+    local place = form.place()
+    if place then
+      form.placeLabel:SetText(L("Where"))
+      form.dungeonText:SetText(form.kind == "BATTLEGROUND" and (place.name or L(place.label)) or L("Say where in the note, if you like."))
+      -- The usual size of the place, until the player types another.
+      if text(form.size) == "" or text(form.size) == form.sizeShown then form.sizeShown = tostring(place.size); form.size:SetText(form.sizeShown) end
+    else
+      local dungeon = DUNGEONS[form.dungeon] or DUNGEONS[1]
+      form.placeLabel:SetText(L("Dungeon"))
+      form.dungeonText:SetText(dungeon.min and string.format("%s (%d-%d)", dungeon.name, dungeon.min, dungeon.max) or L(dungeon.name))
+    end
+    local listed = form.kind == "DUNGEON" or form.kind == "BATTLEGROUND"
+    for _, button in ipairs({ form.prevPlace, form.nextPlace }) do if listed then button:Show() else button:Hide() end end
+    anchor(form.dungeonText, "TOPLEFT", frame, "TOPLEFT", listed and 280 or 92, -40)
+    for _, widget in ipairs({ form.sizeLabel, form.size }) do if place then widget:Show() else widget:Hide() end end
     form.roleButton:SetText(L(ROLE_TEXT[form.role] or "DPS"))
     local latest = M.posts()[1]
     form.status:SetText(latest and M.postText(latest) or "")
@@ -614,10 +712,13 @@ ns.commandHandlers["groups"] = function(args)
   if not active() then say(L("The guild group finder is turned off.")) return end
   local first = string.lower(args[1] or "")
   if first == "post" then
-    local dungeon = M.findDungeon(args[2])
-    if not dungeon then say(L("Name the dungeon: its short name (brd, strat) or its English name.")) return end
-    local role, from = ROLE_WORD[string.lower(args[3] or "")], 3
-    if role then from = 4 end
+    local dungeon = M.findPvp(args[2]) or M.findDungeon(args[2])
+    if not dungeon then say(L("Name the dungeon (brd, strat or its English name) or the PvP group (bg, wsg, ab, av, worldpvp).")) return end
+    local from = 3
+    -- "world pvp" typed as two words.
+    if string.lower(args[2]) == "world" and string.lower(args[3] or "") == "pvp" then from = 4 end
+    local role = ROLE_WORD[string.lower(args[from] or "")]
+    if role then from = from + 1 end
     local note = {}
     for i = from, #args do note[#note + 1] = args[i] end
     M.post({ dungeon = dungeon.key, role = role, note = table.concat(note, " ") })
@@ -639,7 +740,7 @@ ns.commandHandlers["groups"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded groups [join N [tank||healer||dps] || leave N || invite N || post DUNGEON [role]] - the guild's open groups from Discord and the phone")
+table.insert(ns.commandHelp, "/guilded groups [join N [tank||healer||dps] || leave N || invite N || post DUNGEON or bg, wsg, ab, av, worldpvp [role]] - the guild's open groups from Discord and the phone")
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")

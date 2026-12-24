@@ -7,7 +7,7 @@ import { colors, SegmentedTabs } from "../ui";
 import { useBack } from "../useBack";
 import { BOSSES, MONSTERS, WEAPONS, type MonsterDef } from "../play/engine";
 import { ICONS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { PageBanner, PAGE_BANNER } from "../campaign/PageBanner";
 import { portraitOf } from "../campaign/art";
 import { RAIDS, ZONES, ensureCampaignContent } from "../campaign/content";
@@ -91,7 +91,7 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   muted: { color: colors.muted, fontSize: 13 },
   owed: { color: "#ffb36a", fontWeight: "700" },
   count: { color: colors.gold, fontWeight: "800", fontSize: 13 },

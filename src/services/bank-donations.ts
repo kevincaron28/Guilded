@@ -16,7 +16,7 @@ import { guildChannelLikes, guildPostable, wowChatChannel, type WowChatDb } from
 import { combinedDonationCard, combinedDonationText, donationCard, donationText, type DonorTotal } from "./card-donation.js";
 import { textlessEmbed } from "./card-only.js";
 import { withGuildScope } from "./guild-scope.js";
-import { donorKey, loadHiddenDonors, NO_HIDDEN_DONORS, type DonorPrivacyDb, type HiddenDonors } from "./bank-donor-privacy.js";
+import { donorKey, loadHiddenDonors, NO_HIDDEN_DONORS, WITHHELD_AT, type DonorPrivacyDb, type HiddenDonors } from "./bank-donor-privacy.js";
 
 /**
  * Guild bank donor cards (owner request, 21 Nov 2026): a thank-you card in the WoW chat channel (wow-chat.ts, shared with the promotion
@@ -36,6 +36,9 @@ import { donorKey, loadHiddenDonors, NO_HIDDEN_DONORS, type DonorPrivacyDb, type
  *    card left this hour the donors wait for the next sweep (and fold into one combined card then).
  *  - Hidden donors (bank-donor-privacy.ts: their own choice or an officer's) get no card and no place on a combined one: their lines are
  *    stamped seen at once, and a card still waiting for delivery is checked again.
+ *  - 24 Dec 2026 (owner: "combine with the bilan hebdo wow card"): where the weekly WoW report is posting, its card thanks the week's donors
+ *    (weekly-bank-thanks.ts) and no separate card is posted; lines are stamped seen as usual. A server without that report keeps these
+ *    cards. `donation_cards:false` switches off both.
  */
 export const DONATION_MIN_COPPER = 10 * 10_000;
 export const DONATION_MAX_AGE_MS = 24 * 3_600_000;
@@ -43,6 +46,21 @@ export const DONATION_SETTLE_MS = 15 * 60_000;
 export const DONATION_SAME_LINE_MS = 6 * 3_600_000;
 export const DONATION_CARDS_PER_HOUR = 3;
 export const DONATION_JOB_PREFIX = "bank-donation:";
+
+/** The settings that decide where donors are thanked. */
+export const DONOR_THANKS_SETTINGS = { guildBankDonationCards: true, weeklyReportEnabled: true, weeklyReportChannelId: true, notifyChannelId: true, weeklyReportLastAt: true } as const;
+export interface DonorThanksSettings { guildBankDonationCards?: boolean | null; weeklyReportEnabled?: boolean | null; weeklyReportChannelId?: string | null; notifyChannelId?: string | null; weeklyReportLastAt?: Date | null }
+/** A little over a week: the weekly report counts as posting while its last post is at most this old. */
+export const WEEKLY_REPORT_ALIVE_MS = 8 * 86_400_000;
+
+/**
+ * True when the weekly WoW report thanks the donors, so no separate card is posted. It must be on, have a channel and really be posting (a
+ * recent last post): a server whose report was never posted or stopped keeps its donor cards, so nobody's thanks get lost.
+ */
+export function donorsThankedWeekly(settings: DonorThanksSettings | null | undefined, now = new Date()): boolean {
+  return settings?.weeklyReportEnabled === true && Boolean(settings.weeklyReportChannelId ?? settings.notifyChannelId)
+    && !!settings.weeklyReportLastAt && now.getTime() - settings.weeklyReportLastAt.getTime() < WEEKLY_REPORT_ALIVE_MS;
+}
 
 export interface DonationRow { id: string; kind: string; type: string; actor: string; itemId: number | null; itemName: string | null; count: number | null; amount: bigint | null; at: Date; createdAt: Date }
 export interface DonorGroup { actor: string; rows: DonationRow[]; copper: bigint; items: { itemId: number | null; name: string; count: number }[] }
@@ -54,7 +72,7 @@ export interface DonationPlan {
 
 const isDeposit = (row: Pick<DonationRow, "type">) => row.type.toLowerCase() === "deposit";
 const key = donorKey;
-const sameLine = (a: DonationRow, b: DonationRow) => a.kind === b.kind && key(a.actor) === key(b.actor) && a.itemId === b.itemId && a.count === b.count
+export const sameDonation = (a: DonationRow, b: DonationRow) => a.kind === b.kind && key(a.actor) === key(b.actor) && a.itemId === b.itemId && a.count === b.count
   && a.amount === b.amount && Math.abs(a.at.getTime() - b.at.getTime()) <= DONATION_SAME_LINE_MS;
 
 /** Pure: one donor's lines summed (gold, and each item's count). */
@@ -77,7 +95,7 @@ export function planDonations(pending: readonly DonationRow[], seenBefore: reado
   for (const row of pending) {
     if (!isDeposit(row) || (row.kind !== "item" && row.kind !== "money") || hidden(row.actor)) { seen.push(row.id); continue; }
     if (row.createdAt.getTime() - row.at.getTime() > DONATION_MAX_AGE_MS) { seen.push(row.id); continue; }
-    if (seenBefore.some((old) => old.id !== row.id && sameLine(old, row))) { seen.push(row.id); continue; }
+    if (seenBefore.some((old) => old.id !== row.id && sameDonation(old, row))) { seen.push(row.id); continue; }
     const list = waiting.get(key(row.actor)) ?? [];
     list.push(row);
     waiting.set(key(row.actor), list);
@@ -130,8 +148,8 @@ export async function announceBankDonations(db: DonationDb, discordGuild: Parame
   const pending: DonationRow[] = await db.guildBankTransaction.findMany({ where: { guildId, donationSeenAt: null }, orderBy: { at: "asc" }, take: 500,
     select: { id: true, kind: true, type: true, actor: true, itemId: true, itemName: true, count: true, amount: true, at: true, createdAt: true } });
   if (!pending.length) return 0;
-  const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { language: true, guildBankDonationCards: true } });
-  const enabled = settings?.guildBankDonationCards !== false;
+  const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { language: true, ...DONOR_THANKS_SETTINGS } });
+  const enabled = settings?.guildBankDonationCards !== false && !donorsThankedWeekly(settings, now);
   const channelId = enabled ? await wowChatChannel(db, guildId, guildChannelLikes(discordGuild), guildPostable(discordGuild as never)) : null;
   const from = new Date(Math.min(...pending.map((r) => r.at.getTime())) - DONATION_SAME_LINE_MS);
   const seenBefore: DonationRow[] = await db.guildBankTransaction.findMany({ where: { guildId, type: { in: ["deposit", "Deposit", "DEPOSIT"] }, donationSeenAt: { not: null }, at: { gte: from } }, take: 2_000,
@@ -142,6 +160,9 @@ export async function announceBankDonations(db: DonationDb, discordGuild: Parame
   if (!plan.seen.length) return 0;
   // Claim first: a line is stamped before its card is queued, so a crash or a second sweep never announces it twice.
   const claimed = await db.guildBankTransaction.updateMany({ where: { id: { in: plan.seen }, donationSeenAt: null }, data: { donationSeenAt: now } });
+  // Deposits made while hidden keep their own stamp: the weekly card never thanks for them, even once the donor is shown again.
+  const withheld = pending.filter((r) => hidden(r.actor)).map((r) => r.id);
+  if (withheld.length) await db.guildBankTransaction.updateMany({ where: { id: { in: withheld } }, data: { donationSeenAt: WITHHELD_AT } });
   if (claimed.count !== plan.seen.length || !channelId || (!plan.single.length && !plan.combined.length)) return 0;
   const lang: Lang = settings?.language === "fr" ? "fr" : "en";
   const donors = await donorTotals(db, guildId, [...plan.single, ...plan.combined]);
@@ -169,11 +190,12 @@ export const BACKFILL_GAP_MS = 20 * 60_000;
  * claimed before the card is queued, so nobody is thanked twice. Switched off: the backlog is dropped. Returns the number of cards queued.
  */
 export async function backfillBankDonations(db: DonationDb, discordGuild: Parameters<typeof guildChannelLikes>[0], guildId: string, now = new Date()): Promise<number> {
-  const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { language: true, guildBankDonationCards: true } });
+  const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { language: true, ...DONOR_THANKS_SETTINGS } });
   if (settings?.guildBankDonationCards === false) {
     await db.guildBankTransaction.updateMany({ where: { guildId, donationBackfill: true }, data: { donationBackfill: false } });
     return 0;
   }
+  if (donorsThankedWeekly(settings, now)) return 0; // no separate cards here; the backlog is kept, not dropped
   if (await db.guildBankTransaction.findFirst({ where: { guildId, donationSeenAt: null }, select: { id: true } })) return 0; // new donors first
   const channelId = await wowChatChannel(db, guildId, guildChannelLikes(discordGuild), guildPostable(discordGuild as never));
   if (!channelId) return 0;

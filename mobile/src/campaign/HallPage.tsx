@@ -20,6 +20,7 @@ import { hw } from "./hallWords";
 import { shownTitle, titleName } from "../game/cosmetics";
 import { EmberCacheOffer } from "../ads/RewardOffers";
 import { BOUNTY_BONUS, bountyDay, bountyText } from "./bounties";
+import { Glyph } from "../play/Glyph";
 
 type Tab = "hall" | "heat" | "unlocks";
 
@@ -102,7 +103,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
           </View>
           {open && !full ? <Pressable onPress={() => { if (buyHall(account, d.id)) changed(); }} disabled={!afford} accessibilityRole="button" style={[st.buy, !afford && { opacity: 0.4 }]}>
             <Embers n={price} style={st.buyText} />
-          </Pressable> : open ? <Text style={st.full}>{hw(lang, "full")}</Text> : <Text style={st.lock}>🔒</Text>}
+          </Pressable> : open ? <Text style={st.full}>{hw(lang, "full")}</Text> : <Glyph k="lock" size={20} />}
         </Animated.View>;
       })}
       {hallSpent(account) > 0 ? <Pressable onPress={() => { refundHall(account); changed(); }} style={[cs.ghostBtn, { marginTop: 14 }]} accessibilityRole="button">
@@ -149,7 +150,7 @@ export function UnlockRow({ lang, unlock, open }: { lang: Lang; unlock: Unlock; 
       <Text style={st.rowName}>{unlockName(lang, unlock)}</Text>
       <Text style={cs.small}>{hw(lang, `kind_${unlock.kind}`)}</Text>
     </View>
-    <Text style={open ? st.full : st.lock}>{open ? "✓" : "🔒"}</Text>
+    {open ? <Text style={st.full}>✓</Text> : <Glyph k="lock" size={20} />}
   </View>;
 }
 
@@ -182,7 +183,6 @@ const st = StyleSheet.create({
   buy: { backgroundColor: "#3a2208", borderWidth: 1, borderColor: "#ff9a3c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   buyText: { color: "#ffcf8a", fontWeight: "900" },
   full: { color: "#7fd67f", fontWeight: "900" },
-  lock: { fontSize: 18 },
   heatHead: { alignItems: "center", marginTop: 14 },
   heatNum: { color: "#ff6a3c", fontSize: 46, fontWeight: "900" },
   heatMax: { color: colors.muted, fontSize: 18 },

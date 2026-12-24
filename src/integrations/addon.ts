@@ -267,6 +267,17 @@ export const addonGroupAnswerSchema = z.object({
 });
 export type AddonGroupAnswer = z.infer<typeof addonGroupAnswerSchema>;
 
+// (24 Dec 2026) Raid supplies in game (addon Modules/RaidSupplies.lua): "I'll bring N of this item" for one raid; 0 takes it back. Optional.
+export const addonSupplyAnswerSchema = z.object({
+  raidId: z.string().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/),
+  itemId: z.number().int().positive().max(9_999_999),
+  quantity: z.number().int().min(0).max(200),
+  character: z.string().min(1),
+  realm: z.string().default(""),
+  at: z.coerce.date()
+});
+export type AddonSupplyAnswer = z.infer<typeof addonSupplyAnswerSchema>;
+
 // (23 Dec 2026) A new group posted from the addon's Guild groups page (Modules/GroupFinder.lua "Post a group"). Optional: older addons send none.
 // `dungeon` is a group-form.ts FINDER_DUNGEONS key ("other": the note names it); `role` is the poster's own seat, `roles` the roles wanted.
 export const addonGroupPostSchema = z.object({
@@ -279,6 +290,8 @@ export const addonGroupPostSchema = z.object({
   roles: z.array(z.enum(["TANK", "HEALER", "DPS"])).max(3).default([]),
   role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
   note: z.string().max(60).optional(),
+  // (24 Dec 2026) A PvP group: `dungeon` names the battleground, arena or world PvP (finder-addon.ts PVP_PLACES), and this how many players.
+  size: z.number().int().min(2).max(40).optional(),
   at: z.coerce.date()
 });
 export type AddonGroupPost = z.infer<typeof addonGroupPostSchema>;
@@ -319,6 +332,7 @@ export const addonSnapshotSchema = z.object({
   signupAnswers: z.array(addonSignupAnswerSchema).max(100).default([]),
   groupAnswers: z.array(addonGroupAnswerSchema).max(30).default([]),
   groupPosts: z.array(addonGroupPostSchema).max(10).default([]),
+  supplyAnswers: z.array(addonSupplyAnswerSchema).max(60).default([]),
   recipes: z.array(addonRecipeSetSchema).max(800).default([]),
   recipeNames: z.record(z.string(), z.string().max(100)).default({}),
   cooldowns: z.array(addonCooldownSetSchema).max(300).default([]),
@@ -396,7 +410,7 @@ export type AddonSnapshot = z.infer<typeof addonSnapshotSchema>;
 const ROW_SCHEMAS = {
   transactions: addonTransactionSchema, epgpTransactions: addonEpgpTransactionSchema, readiness: addonReadinessSchema,
   attunements: addonAttunementSchema, raids: addonRaidSchema, loot: addonLootSchema, characters: addonCharacterSchema,
-  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema,
+  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema, supplyAnswers: addonSupplyAnswerSchema,
   recipes: addonRecipeSetSchema, cooldowns: addonCooldownSetSchema, battlegroundReports: battlegroundReportSchema
 } as const;
 

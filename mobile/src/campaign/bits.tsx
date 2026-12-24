@@ -6,8 +6,7 @@ import { QUALITY_COLOR, SETS, STATS, STAT_NAME, effectiveIlvl, itemName, itemSco
 import { EFFECT_TEXT, type Effect } from "./talents";
 import { UPGRADE_ICON } from "./uiArt";
 import { c } from "./words";
-
-const COIN = { g: "#ffd36a", s: "#d6d9de", c: "#d08a4c" } as const;
+import { Glyph } from "../play/Glyph";
 
 export function Money({ copper, small }: { copper: number; small?: boolean }) {
   const n = Math.max(0, Math.floor(copper));
@@ -17,7 +16,7 @@ export function Money({ copper, small }: { copper: number; small?: boolean }) {
   return <View style={styles.money}>
     {shown.map(([k, v]) => <View key={k} style={styles.coinPart}>
       <Text style={[styles.coinNum, { fontSize: size }]}>{v}</Text>
-      <View style={[styles.coin, { backgroundColor: COIN[k], width: size - 3, height: size - 3, borderRadius: (size - 3) / 2 }]} />
+      <Glyph k={`coin_${k}`} size={size + 1} />
     </View>)}
   </View>;
 }
@@ -57,7 +56,6 @@ const styles = StyleSheet.create({
   money: { flexDirection: "row", alignItems: "center", gap: 6 },
   coinPart: { flexDirection: "row", alignItems: "center", gap: 2 },
   coinNum: { color: "#fff6e0", fontWeight: "800", fontVariant: ["tabular-nums"] },
-  coin: { borderWidth: 1, borderColor: "rgba(0,0,0,0.35)" },
   item: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 2 },
   itemHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   itemName: { fontWeight: "800", fontSize: 14, flexShrink: 1 },

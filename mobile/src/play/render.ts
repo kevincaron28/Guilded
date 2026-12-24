@@ -11,11 +11,11 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
-import { ALL_WEAPONS, ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
+import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
-import { HIT_MS, type Fx } from "./fx";
+import { CHEST_MS, HIT_MS, LANDING_MS, SPENT_MS, type Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
@@ -40,7 +40,10 @@ export interface View { width: number; height: number; top: number; bottom: numb
 
 /** World units visible across the screen's width. */
 export const VIEW_UNITS = 400;
-const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0);
+/** A one-minute fight stands closer on a tall phone, so the crowd fills the screen: about the same field on every phone. */
+export const viewUnits = (view: { width: number; height: number }, blitz: boolean): number =>
+  blitz && view.height > 0 ? Math.min(385, Math.max(340, (view.width / view.height) * 760)) : VIEW_UNITS;
+const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0) + (run.blitz ? BLITZ_HERO[run.hero].area : 0);
 
 // ---- lazily made Skia objects (Skia is ready only once the module loaded, on the web after LoadSkiaWeb) ----
 
@@ -233,22 +236,35 @@ const TRAIL: Record<string, [number, number, number]> = {
   rime_glaive: [0.6, 0.88, 1], hunting_spirits: [0.45, 1, 0.75]
 };
 
-/**
- * Trash Pull 1.3's arsenal, drawn in code or with the crypt's own sprites until it gets painted art: a storm totem (a carved post
- * with a crackling orb that dims as it crumbles). The glaive borrows the Cleave's crescent, spinning; the spirits are glows.
- */
-function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, s: Shot, t: number): void {
+/** An arrow beside the hero pointing along `ang`, in the goal's colour: the painted arrowhead, or a plain triangle without it. */
+function drawArrow(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, x: number, y: number, ang: number, scale: number, color: SkColor): void {
+  const head = batch(k.rects);
+  if (head.fit("fx:arrow", x, y, 32 * scale, ang, color)) { head.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate); return; }
+  const tip = (d: number, a: number): [number, number] => [x + Math.cos(ang + a) * d * scale, y + Math.sin(ang + a) * d * scale];
+  const [x1, y1] = tip(16, 0), [x2, y2] = tip(11, 2.5), [x3, y3] = tip(11, -2.5);
+  k.fill.setColor(color);
+  const pb = Skia.PathBuilder.Make(); pb.moveTo(x1, y1); pb.lineTo(x2, y2); pb.lineTo(x3, y3); pb.close();
+  canvas.drawPath(pb.detach(), k.fill);
+}
+
+/** A storm totem: its shadow, the painted post (fading as it crumbles) and the glow of its orb, which flares when it strikes. */
+function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, s: Shot, t: number): void {
   const x = s.x / SUB, y = s.y / SUB, left = 1 - s.age / s.life, fade = Math.min(1, left * 4);
   const zapped = s.a && s.a.zap >= s.a.every - 4 ? 1 : 0; // just struck: the orb flares
   k.fill.setColor(c4(0, 0, 0, 0.35 * fade)); canvas.drawOval(Skia.XYWHRect(x - 13, y - 4, 26, 9), k.fill);
-  k.fill.setColor(c4(0.36, 0.23, 0.13, fade)); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.fill);
-  k.stroke.setColor(c4(0.09, 0.06, 0.05, fade)); k.stroke.setStrokeWidth(2); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.stroke);
-  k.stroke.setColor(c4(0.5, 0.78, 1, 0.8 * fade)); k.stroke.setStrokeWidth(1.6);
-  canvas.drawLine(x - 6, y - 20, x + 6, y - 20, k.stroke); canvas.drawLine(x - 6, y - 10, x + 6, y - 10, k.stroke);
+  const post = batch(k.rects), painted = post.fit("shot:storm_totem", x, y, 52, 0, c4(1, 1, 1, fade), 0.96);
+  if (painted) post.draw(canvas, images, k.plain, k.sampling);
+  else {
+    k.fill.setColor(c4(0.36, 0.23, 0.13, fade)); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.fill);
+    k.stroke.setColor(c4(0.09, 0.06, 0.05, fade)); k.stroke.setStrokeWidth(2); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.stroke);
+    k.stroke.setColor(c4(0.5, 0.78, 1, 0.8 * fade)); k.stroke.setStrokeWidth(1.6);
+    canvas.drawLine(x - 6, y - 20, x + 6, y - 20, k.stroke); canvas.drawLine(x - 6, y - 10, x + 6, y - 10, k.stroke);
+  }
   const pulse = 0.75 + 0.25 * Math.sin(t * 11 + s.x), glow = (0.35 + 0.45 * zapped) * fade * pulse;
-  radial(canvas, k.glow, x, y - 36, 16 + 10 * zapped, [c4(0.85, 0.95, 1, glow), c4(0.3, 0.55, 1, glow * 0.6), c4(0.2, 0.4, 1, 0)], [0, 0.45, 1]);
+  const orb = y - (painted ? 44 : 36);
+  radial(canvas, k.glow, x, orb, 16 + 10 * zapped, [c4(0.85, 0.95, 1, glow), c4(0.3, 0.55, 1, glow * 0.6), c4(0.2, 0.4, 1, 0)], [0, 0.45, 1]);
   k.glow.setShader(null);
-  k.fill.setColor(c4(0.85, 0.95, 1, fade)); canvas.drawCircle(x, y - 36, 4.5, k.fill);
+  if (!painted) { k.fill.setColor(c4(0.85, 0.95, 1, fade)); canvas.drawCircle(x, orb, 4.5, k.fill); }
 }
 
 const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
@@ -282,11 +298,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   batchAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
-  const zoom = view.width / VIEW_UNITS;
+  const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
   const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
-  const camY = Math.min(Math.max(fx.camY, halfH - 110), ARENA_UNITS - halfH + 70);
+  // (a one-minute fight has panels at the top and cards at the bottom: the view goes further out there, so the hero never stands behind them)
+  const beyond = run.blitz ? Math.max(0, halfH - 300) : 0, under = run.blitz ? Math.max(0, halfH - 265) : 0;
+  const camY = Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
   const [sx, sy] = fx.shake(now);
   const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;
   const lantern = run.weapons.find((w) => w.id === "lantern");
@@ -307,9 +325,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   };
   k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 0.5));
   k.shader.setAlphaf(1);
-  canvas.drawRect(Skia.XYWHRect(-200, -260, ARENA_UNITS + 400, ARENA_UNITS + 460), k.shader);
+  canvas.drawRect(Skia.XYWHRect(-300, -600, ARENA_UNITS + 600, ARENA_UNITS + 1100), k.shader);
   k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 0.55));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
+  // a one-minute fight is packed: the ground steps back so the monsters stand out
+  if (run.blitz) { k.fill.setShader(null); k.fill.setColor(c4(0.02, 0.01, 0.06, 0.36)); canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.fill); }
   // the top wall's face and soft shadows along every wall
   k.fill.setShader(once(k, "wall1", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(-200, -70, ARENA_UNITS + 400, 100), k.fill);
@@ -366,12 +386,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
+  fx.watch(run, now);
   const groundFx = batch(k.rects);
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
   const everyShot = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
   for (const s of everyShot) if (s.ground && !s.a) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${ALL_WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
   groundFx.draw(canvas, images, k.plain, k.sampling);
-  for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, s, t);
+  for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, images, s, t);
 
   // lantern aura and the engine's pulses, swings and warnings
   if (lantern) {
@@ -379,22 +400,40 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     radial(canvas, k.glow, heroX, heroY, r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1]);
     k.glow.setShader(null);
   }
+  // the scare: the ground cracks in a ring around the hero, brighter until the monsters climb out of it
+  if (run.blitz?.ringAt) {
+    const p = Math.min(1, 1 - (run.blitz.ringAt - run.tick) / RING_WARN), x = run.blitz.ringX / SUB, y = run.blitz.ringY / SUB;
+    k.stroke.setColor(c4(0.05, 0, 0.02, 0.55 * p)); k.stroke.setStrokeWidth(46);
+    canvas.drawCircle(x, y, RING_R, k.stroke);
+    k.stroke.setColor(c4(1, 0.16, 0.08, 0.2 + 0.5 * p * (0.6 + 0.4 * Math.sin(t * 22)))); k.stroke.setStrokeWidth(5);
+    canvas.drawCircle(x, y, RING_R + 22, k.stroke); canvas.drawCircle(x, y, RING_R - 22, k.stroke);
+    for (let i = 0; i < 28; i++) {
+      const a = i * 0.2244 + 0.09 * Math.sin(i * 7), d = RING_R + 14 * Math.sin(i * 5.3), s = (9 + 7 * Math.abs(Math.sin(i * 3.1))) * p;
+      radial(canvas, k.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, s * 2, [c4(1, 0.35, 0.1, 0.8 * p), c4(1, 0.1, 0.05, 0)], null);
+    }
+    k.glow.setShader(null);
+  }
+  // the painted circles, drawn at the effect's real reach (their rim is at 98% of the picture); the plain ones stay for a sheet without them
+  const rings = batch(k.rects), ringUnits = (r: number) => (r * 2) / 0.96;
   for (const e of run.effects) {
     const x = e.x / SUB, y = e.y / SUB, r = e.r / SUB;
     if (e.k === "warn") {
       const pulse = 0.5 + 0.5 * Math.sin(t * 18);
+      const painted = hasSprite("fx:warn");
       k.fill.setColor(c4(0.9, 0.12, 0.08, 0.16 + 0.12 * pulse));
       canvas.drawCircle(x, y, r, k.fill);
+      if (painted) rings.fit("fx:warn", x, y, ringUnits(r), 0, c4(1, 1, 1, 0.75 + 0.25 * pulse));
       k.stroke.setColor(c4(1, 0.3, 0.2, 0.6 + 0.3 * pulse)); k.stroke.setStrokeWidth(3);
       canvas.drawCircle(x, y, r * (1 - (e.ttl % 15) / 30), k.stroke);
-      canvas.drawCircle(x, y, r, k.stroke);
+      if (!painted) canvas.drawCircle(x, y, r, k.stroke);
     } else if (e.k === "safe" || e.k === "soak") {
       // stand here when it lands: the safe circle (green) from a breath that burns everything else, the soak (gold) to share
       const pulse = 0.5 + 0.5 * Math.sin(t * 10), safe = e.k === "safe";
       k.fill.setColor(safe ? c4(0.3, 1, 0.45, 0.14 + 0.08 * pulse) : c4(1, 0.8, 0.2, 0.16 + 0.1 * pulse));
       canvas.drawCircle(x, y, r, k.fill);
       k.stroke.setColor(safe ? c4(0.5, 1, 0.6, 0.85) : c4(1, 0.85, 0.3, 0.9)); k.stroke.setStrokeWidth(4);
-      canvas.drawCircle(x, y, r, k.stroke);
+      if (hasSprite(`fx:${e.k}`)) rings.fit(`fx:${e.k}`, x, y, ringUnits(r), 0, c4(1, 1, 1, 0.8 + 0.2 * pulse));
+      else canvas.drawCircle(x, y, r, k.stroke);
       k.stroke.setStrokeWidth(3);
       canvas.drawCircle(x, y, r * (e.ttl / 90), k.stroke);
     } else if (e.k === "ring") {
@@ -403,14 +442,47 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" || e.k === "burst") {
+      // one-minute fights: the PULL's blast (gold) and a card's burst (blue-white; gold when it evolved a spell), racing out
+      const full = e.k === "boom" ? 16 : 12, life = e.ttl / full, rr = r * (1.08 - 0.8 * life * life), gold = e.k === "boom" || e.d === 1;
+      k.fill.setColor(gold ? c4(1, 0.7, 0.25, 0.26 * life) : c4(0.6, 0.85, 1, 0.2 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, 1, gold ? 0.75 : 0.95, gold ? 0.3 : 1, life, e.k === "boom" ? 16 : 9, (p) => canvas.drawCircle(x, y, rr, p));
     } else if (e.k === "frost") {
       // the arsenal's Frost Nova: an icy ring racing out to its reach over a pale blue wash (Absolute Zero: brighter, white edged)
       const life = e.ttl / 14, rr = r * (1.05 - 0.75 * life * life);
       k.fill.setColor(c4(0.55, 0.85, 1, 0.16 * life + (e.d ? 0.08 : 0)));
       canvas.drawCircle(x, y, rr, k.fill);
-      softStroke(k.glowStroke, 0.6, 0.9, 1, life * 0.9, e.d ? 9 : 6, (p) => canvas.drawCircle(x, y, rr, p));
+      if (hasSprite("fx:frost")) rings.fit("fx:frost", x, y, ringUnits(rr), 0, c4(1, 1, 1, Math.min(1, life * 1.3)));
+      else softStroke(k.glowStroke, 0.6, 0.9, 1, life * 0.9, e.d ? 9 : 6, (p) => canvas.drawCircle(x, y, rr, p));
       if (e.d) { k.stroke.setColor(c4(1, 1, 1, life)); k.stroke.setStrokeWidth(2); canvas.drawCircle(x, y, rr, k.stroke); }
     }
+  }
+  // the breath and the shared blow as they land (fx.landings): the breath burns all around the safe circle, never on it
+  for (const l of fx.landings) {
+    const p = Math.max(0, (now - l.at) / LANDING_MS), fade = c4(1, 1, 1, 1 - p * p), grow = 0.75 + 0.25 * p;
+    if (l.k === "soak") { if (hasSprite("hz:soak")) rings.fit("hz:soak", l.x, l.y, l.r * 2.3 * grow, 0, fade); }
+    else if (hasSprite("hz:breath")) for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, d = l.r + 105;
+      if (onScreen(l.x + Math.cos(a) * d, l.y + Math.sin(a) * d, 110)) rings.fit("hz:breath", l.x + Math.cos(a) * d, l.y + Math.sin(a) * d, 200 * grow, a, fade);
+    }
+  }
+  rings.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+
+  // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
+  if (run.blitz?.pullAt) {
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS));
+    for (let i = 0; i < 3; i++) {
+      const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
+      softStroke(k.glowStroke, 1, 0.6, 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+    }
+    k.stroke.setColor(c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
+      canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
+    }
+    k.stroke.setColor(c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 
   // a shielded boss: a violet bubble and a beam to each ward crystal
@@ -420,9 +492,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       const bx = bm.x / SUB, by = bm.y / SUB, br = bm.r / SUB;
       k.stroke.setColor(c4(0.75, 0.5, 1, 0.5 + 0.2 * Math.sin(t * 6))); k.stroke.setStrokeWidth(2);
       for (const w of run.monsters) if (w.ward) canvas.drawLine(bx, by - br * 0.5, w.x / SUB, w.y / SUB - 14, k.stroke);
-      k.fill.setColor(c4(0.6, 0.35, 1, 0.16 + 0.06 * Math.sin(t * 5)));
-      canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.fill);
-      k.stroke.setStrokeWidth(4); canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.stroke);
+      if (!hasSprite("fx:bubble")) {
+        k.fill.setColor(c4(0.6, 0.35, 1, 0.16 + 0.06 * Math.sin(t * 5)));
+        canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.fill);
+        k.stroke.setStrokeWidth(4); canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.stroke);
+      }
     }
   }
   // the way to the next objective: a gold arrow beside the hero while it is off screen
@@ -430,12 +504,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   if (goal && run.alive && !onScreen(goal.x / SUB, goal.y / SUB, 0)) {
     const dx = goal.x / SUB - heroX, dy = goal.y / SUB - heroY, ang = Math.atan2(dy, dx);
     const ax = heroX + Math.cos(ang) * 58, ay = heroY - 10 + Math.sin(ang) * 58, s2 = 1 + 0.12 * Math.sin(t * 6);
-    const tip = (d: number, a: number): [number, number] => [ax + Math.cos(ang + a) * d * s2, ay + Math.sin(ang + a) * d * s2];
-    const [x1, y1] = tip(16, 0), [x2, y2] = tip(11, 2.5), [x3, y3] = tip(11, -2.5);
-    k.fill.setColor(c4(1, 0.82, 0.3, 0.95));
-    const pb = Skia.PathBuilder.Make(); pb.moveTo(x1, y1); pb.lineTo(x2, y2); pb.lineTo(x3, y3); pb.close();
-    const path = pb.detach();
-    canvas.drawPath(path, k.fill);
+    drawArrow(canvas, k, images, ax, ay, ang, s2, c4(1, 0.82, 0.3, 0.95));
   }
 
   // ---- shadows ----
@@ -510,7 +579,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const mPose = m.boss ? "" : hitNow ? "h" : Math.hypot(x - heroX, y - heroY) < r + 18 && Math.sin(t * 7 + m.id) > -0.3 ? "a" : "";
     const [key, natural] = pose && hasSprite(`boss:${id}:${side}${pose}`) ? unitKey(true, id, side, pose)
       : mPose && hasSprite(`m:${id}:${side}${mPose}`) ? unitKey(false, id, side, mPose) : unitKey(m.boss, id, side, fr);
-    const units = natural ?? r * 4;
+    const pearl = m.ward && boss.id === "queen_velassa" && hasSprite("env:ward_pearl");
+    const units = pearl ? unitsOf("env:ward_pearl") : natural ?? r * 4;
     const moving = m.vx !== 0 || m.vy !== 0;
     const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
     // alive: a waddle while walking, breathing while still, a recoil away from the blow when struck
@@ -535,7 +605,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
     const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
     // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
-    items.push({ y, key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
+    items.push({ y, key: pearl ? "env:ward_pearl" : key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
   }
   {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
@@ -565,7 +635,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
-    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = (now - c.at) / dur;
+    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = Math.max(0, now - c.at) / dur;
     const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
     // a regular monster topples in its painted hurt pose when it has one
     const hurt = !c.boss && hasSprite(`m:${c.monster}:${c.side}h`);
@@ -578,7 +648,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
     corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
     // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
-    const flashMs = c.boss ? 300 : 160, fl = 1 - (now - c.at) / flashMs;
+    const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
   const ghosts = batch(k.rects);
@@ -620,8 +690,28 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
     if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.tint ?? (it.key.startsWith("hero") ? red : white), it.anchor);
   }
+  // chests where an elite fell (or a shrine gave one): closed with a bounce, bursting open, open, gone; and the level-up burst behind the hero
+  const chests = batch(k.rects);
+  for (const c of fx.chests) {
+    if (!hasSprite("obj:chest") || !onScreen(c.x, c.y, 60)) continue;
+    const age = now - c.at, bounce = age < 150 ? 0.7 + 0.3 * Math.sin((age / 150) * Math.PI * 0.5) + 0.12 * Math.sin((age / 150) * Math.PI) : 1;
+    const key = age < 150 ? "obj:chest" : age < 350 && hasSprite("obj:chest_opening") ? "obj:chest_opening" : hasSprite("obj:chest_open") ? "obj:chest_open" : "obj:chest";
+    chests.fit(key, c.x, c.y - 16, 60 * bounce, 0, c4(1, 1, 1, age > CHEST_MS - 400 ? Math.max(0, (CHEST_MS - age) / 400) : 1));
+  }
+  if (hasSprite("fx:levelup")) for (const e of run.effects) if (e.k === "levelup" && e.ttl > 15) {
+    const life = (e.ttl - 15) / 15;
+    chests.fit("fx:levelup", heroX, heroY - 10, 150 - 60 * life, 0, c4(1, 1, 1, Math.min(1, life * 1.8)));
+  }
+  chests.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  // the shielded boss inside its painted bubble
+  const shielded = run.wards && hasSprite("fx:bubble") ? run.monsters.find((m) => m.boss) : undefined;
+  if (shielded) {
+    const bubble = batch(k.rects), at = fx.shown.get(shielded.id), br = shielded.r / SUB;
+    bubble.fit("fx:bubble", at?.x ?? shielded.x / SUB, (at?.y ?? shielded.y / SUB) - br * 0.4, br * 3.6 * (1 + 0.02 * Math.sin(t * 5)), 0, c4(1, 1, 1, 0.75 + 0.15 * Math.sin(t * 5)));
+    bubble.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  }
 
   // elite and boss health under them
   for (const m of run.monsters) {
@@ -646,9 +736,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       const tc = TRAIL[id] ?? TRAIL.ember_bolt!;
       for (let i = 1; i <= 3; i++) trail.fit("fx:dot", x - (s.vx / SUB) * i * 0.55, y - (s.vy / SUB) * i * 0.55, size * (1 - i * 0.2), 0, c4(tc[0], tc[1], tc[2], 0.5 - i * 0.13));
     }
-    // the arsenal: the glaive spins the Cleave's crescent; a spirit is a bright core in its own glow
-    if (s.a?.k === "glaive") air.fit("shot:cleave", x, y, size * 1.1, t * 22 + s.w);
-    else if (s.a?.k === "spirit") { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.7)); trail.fit("fx:dot", x, y, size * 0.6, 0, c4(1, 1, 1, 0.9)); }
+    // the arsenal: the glaive spins; a spirit is a wolf running in its own glow (mirrored for the way left, so it is never upside down)
+    if (s.a?.k === "glaive") air.fit(hasSprite("shot:rime_glaive") ? "shot:rime_glaive" : "shot:cleave", x, y, size * 1.1, t * 22 + s.w);
+    else if (s.a?.k === "spirit") {
+      const left = s.vx < 0, wolf = `shot:hunting_spirits:${left ? "l" : "r"}${Math.floor(t * 9 + s.x) & 1}`;
+      if (hasSprite(wolf)) { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.45)); air.fit(wolf, x, y, Math.max(40, size * 1.25), left ? a + Math.PI : a); }
+      else { trail.fit("fx:dot", x, y, size * 1.5, 0, c4(0.45, 1, 0.75, 0.7)); trail.fit("fx:dot", x, y, size * 0.6, 0, c4(1, 1, 1, 0.9)); }
+    }
     else air.fit(`shot:${id}`, x, y, size, a);
   }
   for (const h of run.hazards) {
@@ -685,9 +779,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       // a partner's swing is drawn where they stood (mine follows my hero between steps)
       const far = session.partners.length > 0 && Math.abs(e.x / SUB - heroX) + Math.abs(e.y / SUB - heroY) > 24;
       const sx0 = far ? e.x / SUB : heroX, sy0 = far ? e.y / SUB : heroY;
+      // four arcs lie on top of each other: together no brighter than one, so the hero stays visible inside
+      if (e.d < 0) color[3] = Math.min(0.34, life * 0.45);
       if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", sx0, sy0, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
       else swings.fit("fx:arc", sx0 + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, sy0 + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
-    } else if (e.k === "chest" || e.k === "levelup") {
+    } else if (e.k === "chest" || (e.k === "levelup" && !hasSprite("fx:levelup"))) {
       swings.fit("fx:dot", e.x / SUB, e.y / SUB, 80 + (30 - e.ttl) * 4, 0, c4(1, 0.85, 0.4, e.ttl / 30));
     }
   }
@@ -759,29 +855,33 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   if (over > 0.02) darkness(over);
 
   // shrines (solo campaign), over the light so fog and night never hide them: a pillar of their colour while they stand, fading in its last five seconds, and an arrow when off screen
+  const altars = batch(k.rects), altar = (key: string, x: number, y: number, a: number) => altars.fit(key, x, y - 34, 84, 0, c4(1, 1, 1, a));
+  // one just used: its light gone out, fading
+  for (const s of fx.spent) { const age = (now - s.at) / SPENT_MS; if (onScreen(s.x, s.y, 100)) altar("obj:shrine_spent", s.x, s.y, Math.min(1, (1 - age) * 2)); }
   for (const sh of run.shrines ?? []) {
     if (sh.got || run.tick < sh.at || run.tick >= sh.at + SHRINE_LIFE) continue;
     const [r, g, b] = SHRINE_RGB[sh.k], x = sh.x / SUB, y = sh.y / SUB;
     const left = sh.at + SHRINE_LIFE - run.tick, fade = Math.min(1, left / (5 * STEPS_PER_SECOND)) * (left < 5 * STEPS_PER_SECOND ? 0.6 + 0.4 * Math.sin(t * 14) : 1);
     if (onScreen(x, y, 300)) {
+      const painted = hasSprite(`obj:shrine_${sh.k}`), bw = painted ? 10 : 18;
       radial(canvas, k.glow, x, y, 70, [c4(r, g, b, 0.5 * fade), c4(r, g, b, 0)], null);
       k.glow.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(x, y - 240), Skia.Point(x, y), [c4(r, g, b, 0), c4(r, g, b, 0.45 * fade), c4(1, 1, 1, 0.75 * fade)], [0, 0.8, 1], TileMode.Clamp));
-      canvas.drawRect(Skia.XYWHRect(x - 9, y - 240, 18, 240), k.glow);
+      canvas.drawRect(Skia.XYWHRect(x - bw / 2, y - 240, bw, 240), k.glow);
       k.glow.setShader(null);
       k.stroke.setColor(c4(r, g, b, 0.8 * fade)); k.stroke.setStrokeWidth(3);
       canvas.drawCircle(x, y, 40 + 6 * Math.sin(t * 4), k.stroke);
-      k.fill.setColor(c4(Math.min(1, r + 0.3), Math.min(1, g + 0.3), Math.min(1, b + 0.3), 0.95 * fade));
-      canvas.drawCircle(x, y - 28 - 5 * Math.sin(t * 3), 9, k.fill);
+      if (painted) altar(`obj:shrine_${sh.k}`, x, y, fade);
+      else {
+        k.fill.setColor(c4(Math.min(1, r + 0.3), Math.min(1, g + 0.3), Math.min(1, b + 0.3), 0.95 * fade));
+        canvas.drawCircle(x, y - 28 - 5 * Math.sin(t * 3), 9, k.fill);
+      }
     }
     if (run.alive && !onScreen(x, y, -20)) {
       const ang = Math.atan2(y - heroY, x - heroX), ax = heroX + Math.cos(ang) * 74, ay = heroY - 10 + Math.sin(ang) * 74;
-      const tip = (d: number, a: number): [number, number] => [ax + Math.cos(ang + a) * d, ay + Math.sin(ang + a) * d];
-      const [x1, y1] = tip(14, 0), [x2, y2] = tip(10, 2.5), [x3, y3] = tip(10, -2.5);
-      k.fill.setColor(c4(r, g, b, 0.95 * fade));
-      const pb = Skia.PathBuilder.Make(); pb.moveTo(x1, y1); pb.lineTo(x2, y2); pb.lineTo(x3, y3); pb.close();
-      canvas.drawPath(pb.detach(), k.fill);
+      drawArrow(canvas, k, images, ax, ay, ang, 0.9, c4(r, g, b, 0.95 * fade));
     }
   }
+  altars.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   // a shrine's deal on the hero: a ring of its colour under the feet while it lasts
   if (run.boon && run.tick < run.boon.until) {
     const [r, g, b] = SHRINE_RGB[run.boon.k];
@@ -825,7 +925,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- screen space ----
   if (fx.hurt > 0.01) {
-    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, 0.55 * fx.hurt)], [0.55, 1], TileMode.Clamp));
+    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, (fx.calm ? 0.3 : 0.55) * fx.hurt)], [0.55, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.fill);
     k.fill.setShader(null);
   }
@@ -836,7 +936,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.fill.setShader(null);
   }
   if (fx.glow > 0.01) {
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, 0.35 * fx.glow)], [0.5, 1], TileMode.Clamp));
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, (fx.calm ? 0.12 : 0.35) * fx.glow)], [0.5, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.glow);
     k.glow.setShader(null);
   }

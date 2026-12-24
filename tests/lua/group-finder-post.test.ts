@@ -109,7 +109,53 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.role .. " " .. post.note`)).toBe("strat HEALER living side");
     s.run(`DB.groupPosts = nil`);
     s.run(`NS.commandHandlers.groups({ "post", "nowhere" })`);
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Name the dungeon: its short name (brd, strat) or its English name.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Name the dungeon (brd, strat or its English name) or the PvP group (bg, wsg, ab, av, worldpvp).");
+  });
+
+  it("saves a PvP group with the usual size of its place, or the size typed", () => {
+    const s = module();
+    const post = `${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.size .. " " .. post.role .. " " .. tostring(post.note)`;
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "av", role = "HEALER" })))`)).toBe("true");
+    expect(s.run(post)).toBe("av 40 HEALER nil");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Alterac Valley: reaches Discord with the next companion upload.");
+    s.run(`DB.groupPosts = nil`);
+    expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "worldpvp", size = "8", note = "Hillsbrad", role = "DPS" })))`)).toBe("true");
+    expect(s.run(post)).toBe("worldpvp 8 DPS Hillsbrad");
+    s.run(`DB.groupPosts = nil`);
+    for (const size of ["1", "41", "ten"]) {
+      expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "wsg", size = "${size}" })))`)).toBe("false");
+      expect(s.run(`return CHAT[#CHAT]`)).toBe("Players: a number from 2 to 40.");
+    }
+    // A dungeon never carries a size.
+    s.run(`NS.groupFinder.post({ dungeon = "brd", size = "8" })`);
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return tostring(post.size)`)).toBe("nil");
+  });
+
+  it("answers /guilded groups post for PvP, and offers arenas only where the game has them", () => {
+    const s = module();
+    s.run(`NS.util = { isForever = function() return FOREVER end }`);
+    const post = `${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.role .. " " .. tostring(post.note)`;
+    for (const [args, saved] of [[`"WSG", "healer", "living", "side"`, "wsg HEALER living side"], [`"world", "pvp", "tank"`, "worldpvp TANK nil"], [`"bg"`, "bg TANK nil"], [`"arena", "dps"`, "arena DPS nil"]]) {
+      s.run(`DB.groupPosts = nil; NS.commandHandlers.groups({ "post", ${args} })`);
+      expect(s.run(post)).toBe(saved);
+    }
+    expect(s.run(`return table.concat(NS.groupFinder.types(), " ")`)).toBe("DUNGEON BATTLEGROUND ARENA WORLDPVP");
+    s.run(`FOREVER = true; DB.groupPosts = nil`);
+    expect(s.run(`return table.concat(NS.groupFinder.types(), " ")`)).toBe("DUNGEON BATTLEGROUND WORLDPVP");
+    s.run(`NS.commandHandlers.groups({ "post", "arena" })`);
+    expect(s.run(`return tostring(DB.groupPosts)`)).toBe("nil");
+  });
+
+  it("says the guild's bot needs an update when an older one refuses a PvP group", () => {
+    const s = module(`DB.groupPosts = { p1 = { dungeon = "wsg", size = 10, roles = {}, role = "TANK", at = NOW - 60, name = "Lebowski" } }
+      GuildedGroupPosts = { p1 = { status = "refused", group = "", title = "", code = "invalid", message = "Pick a dungeon, or name it in the note." } }`);
+    expect(s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toBe("Not posted: Your guild's bot can't post PvP groups yet: it needs an update.");
+  });
+
+  it("names what a PvP group plays in the list", () => {
+    const s = module();
+    const kind = (entry: string) => s.run(`return tostring(NS.groupFinder.kindText(${entry}))`);
+    expect([kind(`{ kind = "PVP", activity = "battleground" }`), kind(`{ kind = "PVP", activity = "arena" }`), kind(`{ kind = "WORLDPVP" }`), kind(`{ kind = "DUNGEON" }`)]).toEqual(["Battleground", "Arena", "World PvP", "nil"]);
   });
 
   it("builds the Post a group form on the page and posts what it holds", () => {
@@ -140,5 +186,15 @@ describe("GroupFinder.lua: posting a new group", () => {
       .toBe("scholo 58-60 HEALER TANK full clear");
     expect(s.run(`return NS.groupFinder.view.mode`)).toBe("list");
     expect(s.run(`return NS.groupFinder.view.myPost.value`)).toBe("Posting Scholomance: reaches Discord with the next companion upload.");
+    // PvP on the same form: the battleground's usual size follows the pick until the player types another.
+    s.run(`DB.groupPosts = nil; BUTTONS["Post a group"].scripts.OnClick(); local f = NS.groupFinder.view.form; f.levels:SetText(""); f.checks.HEALER.checked = false; BUTTONS["Battleground"].scripts.OnClick()`);
+    const shown = `local f = NS.groupFinder.view.form; return f.dungeonText.value .. " " .. f.size.value`;
+    expect(s.run(shown)).toBe("Any battleground 10");
+    s.run(`BUTTONS["Previous"].scripts.OnClick()`);
+    expect(s.run(shown)).toBe("Alterac Valley 40");
+    s.run(`NS.groupFinder.view.form.size:SetText("25"); BUTTONS["Previous"].scripts.OnClick()`);
+    expect(s.run(shown)).toBe("Arathi Basin 25");
+    s.run(`BUTTONS["Post this group"].scripts.OnClick()`);
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.size .. " " .. post.role .. " " .. #post.roles`)).toBe("ab 25 TANK 0");
   });
 });

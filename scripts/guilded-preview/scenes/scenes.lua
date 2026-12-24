@@ -84,7 +84,11 @@ end
 scene("page-crafting-mine", page("Crafting", function() press("My requests") end))
 scene("page-crafting-guild", page("Crafting", function() press("Craft for the guild") end))
 scene("page-crafting-advanced", page("Crafting", function() press("Advanced") end))
-scene("page-guild-groups-post", page("Guild groups", function() press("Post a group") end))
+-- The Post a group form, from the list each time.
+local function postForm(after) return page("Guild groups", function() NS.groupFinder.view.mode = "list"; NS.groupFinder.refreshView(); press("Post a group"); if after then after() end end) end
+scene("page-guild-groups-post", postForm())
+scene("page-guild-groups-post-pvp", postForm(function() press("Battleground"); press("Next") end))
+scene("page-guild-groups-post-world-pvp", postForm(function() press("World PvP") end))
 local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
 scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
 scene("window-promotion", popup(function() NS.promotion.open() end))
@@ -111,6 +115,11 @@ end))
 scene("window-game-options", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show() end))
 scene("popup-duel-card", popup(function() NS.duels.showCard(NS.duels.sampleCard(), true) end))
 scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.runs); NS.runResults.show(r) end))
+scene("popup-raid-supplies", popup(function() NS.raidSupplies.open() end))
+scene("popup-raid-supplies-covered", popup(function()
+  for _, item in ipairs(NS.raidSupplies.view().items) do NS.raidSupplies.offer("r1", item.id, item.mine + item.left) end
+  NS.raidSupplies.open(); NS.getDb().supplyAnswers = nil
+end))
 scene("popup-raid-recap", popup(function() NS.raidRecap.show(NS.raidRecap.sample()) end))
 -- Two real nights through the game's events, so the arrows and the "last time" line show too.
 scene("popup-raid-recap-close", popup(function()

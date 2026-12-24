@@ -12,7 +12,7 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
@@ -45,6 +45,7 @@ import { afterRun, seasonPreview } from "../game/seasonRun";
 import { finishTidebreak } from "../game/springEvents";
 import { gameDay, gameNow, raidGate, raidVeteran, unlocked } from "../game/unlocks";
 import { OpensOn } from "../game/OpensOn";
+import { Glyph } from "../play/Glyph";
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -327,7 +328,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={!m.online && { opacity: 0.5 }}><Nameplate frame={frameDef(looks.frame)} radius={12} style={[st.member, frameDef(looks.frame) && { borderWidth: 0 }]}>
         <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}><Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={[st.memberName, { color: readable(def.color) }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
+          <Text style={[st.memberName, { color: readable(def.color) }]} numberOfLines={1}>{m.name}{i === room.seat ? <> <Glyph k="star" size={13} /></> : null}</Text>
           {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}
           <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
           {sameRules(room.members[i]?.save) ? null : <Text style={[cs.small, { color: "#e8735a" }]} numberOfLines={1}>{cw(lang, "otherVersion")}</Text>}
@@ -372,7 +373,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       </Pressable></View>;
     })}
     <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
-    {heatOf(room.heat ?? {}) ? <Text style={st.heat}>🔥 {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
+    {heatOf(room.heat ?? {}) ? <Text style={st.heat}><Glyph k="streak" size={15} /> {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
     {mismatch ? <Text style={[cs.small, { marginTop: 10, color: "#e8735a" }]}>{lang === "fr" ? "Un joueur a une autre version du jeu : tout le monde doit mettre Trash Pull à jour sur le Play Store." : "Someone has a different version of the game: everyone needs the latest Trash Pull from the Play Store."}</Text> : null}
     {checking ? null : host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
       <Text style={cs.startText}>{tooFew ? cw(lang, "raidRule", { n: RAID_MIN }) : othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
@@ -450,8 +451,8 @@ function OpenParties({ lang, link, level, onJoin }: { lang: Lang; link: CoopLink
       const ok = !!stage && level + LEVEL_REACH >= stage.level && Math.max(l.hi, level) - Math.min(l.lo, level) <= LEVEL_REACH;
       return <Pressable key={l.room} onPress={() => ok && onJoin(l.room)} disabled={!ok} style={[st.lobby, !ok && { opacity: 0.45 }]} accessibilityRole="button">
         <View style={{ flex: 1 }}>
-          <Text style={st.lobbyName} numberOfLines={1}>{fightName(lang, l.fight)}{l.heroic ? " ★" : ""}{l.friend ? <Text style={st.friendTag}>  {ow(lang, "friendTag")}</Text> : null}</Text>
-          <Text style={cs.small} numberOfLines={1}>{l.host} · {ow(lang, "levels", { lo: l.lo, hi: l.hi })} · 🛡{l.roles.tank} ✚{l.roles.healer} ⚔{l.roles.damage}</Text>
+          <Text style={st.lobbyName} numberOfLines={1}>{fightName(lang, l.fight)}{l.heroic ? <> <Glyph k="star" size={13} /></> : null}{l.friend ? <Text style={st.friendTag}>  {ow(lang, "friendTag")}</Text> : null}</Text>
+          <Text style={cs.small} numberOfLines={1}>{l.host} · {ow(lang, "levels", { lo: l.lo, hi: l.hi })} · <Glyph k="tank" size={13} />{l.roles.tank} <Glyph k="healer" size={13} />{l.roles.healer} <Glyph k="damage" size={13} />{l.roles.damage}</Text>
         </View>
         <Text style={st.seats}>{l.seats}/{MAX_PARTY}</Text>
       </Pressable>;
@@ -521,7 +522,7 @@ const st = StyleSheet.create({
   chipImg: { width: 44, height: 44 },
   chipName: { fontWeight: "800", fontSize: 12 },
   codeBox: { alignItems: "center", backgroundColor: "#170f20", borderRadius: 16, borderWidth: 1.5, borderColor: colors.gold, padding: 14, marginTop: 4 },
-  code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, fontFamily: TITLE_FONT },
+  code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, ...TITLE },
   share: { marginTop: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
   member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
   memberName: { fontWeight: "800", fontSize: 15 },

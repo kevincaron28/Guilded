@@ -17,10 +17,12 @@ import type { DailyView } from "./daily";
 import type { Mode } from "./session";
 import { ICONS } from "./art";
 import { clock, w } from "./words";
-import { TITLE_FONT } from "./font";
+import { TITLE } from "./font";
 import { panel } from "../ui/panel";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
+import { Glyph } from "./Glyph";
+import { SeasonGainLine } from "../game/SeasonGainLine";
 
 
 export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number;
@@ -80,7 +82,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       <PageBanner source={run.won || (run.alive && !gaveUp) ? PAGE_BANNER.victory : PAGE_BANNER.defeat} bleed={22} inset={22} top={insetTop + 28} height={140 + insetTop}>
         <View />
         <View>
-          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontFamily: TITLE_FONT, fontSize: 40 }]}>{title}</Animated.Text>
+          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontSize: 40, ...TITLE }]}>{title}</Animated.Text>
           {killer ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "slainBy", { name: killer })}</Text> : run.won ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "bossDown")}</Text> : null}
         </View>
       </PageBanner>
@@ -93,9 +95,9 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       </Animated.View>
       {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
         <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
-        {streak > 0 ? <Text style={styles.streak}>🔥 {w(lang, "playStreak", { n: streak })}</Text> : null}
-        {season?.points ? <Text style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]}>{seasonGainLine(lang, season.points).text}</Text> : null}
-        {season?.codex.found.length ? <Text style={[styles.streak, { color: "#ffcf8a" }]}>📖 {sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</Text> : null}
+        {streak > 0 ? <Text style={styles.streak}><Glyph k="streak" size={16} /> {w(lang, "playStreak", { n: streak })}</Text> : null}
+        {season?.points ? <Text style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]}><SeasonGainLine lang={lang} n={season.points} /></Text> : null}
+        {season?.codex.found.length ? <Text style={[styles.streak, { color: "#ffcf8a" }]}><Glyph k="codex" size={16} /> {sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</Text> : null}
         <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
       </Animated.View> : null}
       <View style={styles.grid}>
@@ -123,7 +125,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
           {board.board.slice(0, 10).map((r, i) => <View key={`${r.name}-${i}`} style={[styles.boardRow, r.me && styles.boardMe]}>
             <Text style={styles.boardRank}>{i + 1}</Text>
             <Text style={styles.boardName} numberOfLines={1}>{r.name}</Text>
-            {r.won ? <Text style={styles.crown}>♛</Text> : null}
+            {r.won ? <Glyph k="crown" size={16} /> : null}
             <Text style={styles.boardScore}>{r.score.toLocaleString()}</Text>
           </View>)}
         </View> : null}
@@ -169,7 +171,6 @@ const styles = StyleSheet.create({
   boardMe: { backgroundColor: "#2a2416", borderRadius: 8 },
   boardRank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   boardName: { color: colors.text, flex: 1, fontWeight: "600" },
-  crown: { color: colors.gold },
   boardScore: { color: colors.text, fontWeight: "800", fontVariant: ["tabular-nums"] },
   primary: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 18 },
   primaryText: { color: colors.ink, fontWeight: "900", fontSize: 16 },

@@ -1,7 +1,8 @@
 // GoldCandle preview stills, step 1: runs the real addon files (in GoldCandle.toc order) under fengari against
 // recording frames (frames.lua) and the auction house mocks of tests/lua/goldcandle.test.ts, plays one scene
 // (scenes/<name>.lua), and writes every frame, texture and text to a JSON file for render.py to draw.
-// Usage: node scripts/goldcandle-preview/dump.mjs <scene> <out.json>
+// Usage: node scripts/goldcandle-preview/dump.mjs <scene> <out.json> [--backdrop]
+// --backdrop: leaves out a scene's stand-in game window, for render.py --backdrop screenshot.png.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +49,7 @@ exec(`fire_event("ADDON_LOADED", "GoldCandle"); fire_event("PLAYER_LOGIN"); NS.r
 lua.lua_pushstring(L, to_luastring(readFileSync(join(here, "scenes", "setup_post.lua"), "utf8")));
 lua.lua_setglobal(L, to_luastring("SETUP_SRC"));
 exec(`function dofile_setup() assert(load(SETUP_SRC, "=setup_post.lua"))() end`, "setup");
+exec(`BACKDROP = ${process.argv.includes("--backdrop")}`, "options");
 exec(readFileSync(join(here, "scenes", `${scene}.lua`), "utf8"), `${scene}.lua`);
 writeFileSync(out, exec("return DUMP()", "dump"));
 console.log(`Wrote ${out}`);

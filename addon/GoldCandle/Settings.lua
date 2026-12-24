@@ -233,6 +233,8 @@ ns.SWITCHES = {
   { "mailReminder", "Line at login when mail runs out soon", true },
   { "minimap", "Minimap button", true },
   { "craftPane", "Craft queue beside the profession window", true },
+  { "craftStats", "Craft profit and stats in the profession window", true },
+  { "craftList", "Craft profit in its recipe list", true },
   { "autoJunk", "Sell junk by itself at merchants", false },
   { "mailAlts", "Alt list beside the mailbox", true },
   { "mailCard", "Summary card after Open all", true },
@@ -248,5 +250,6 @@ function ns.toggleSwitch(key, default)
   local s = ns.db().settings
   s[key] = not ns.switchOn(key, default)
   if key == "minimap" and ns.updateMinimapButton then ns.updateMinimapButton() end
+  if (key == "craftStats" or key == "craftList") and ns.refreshProfessionStats then ns.refreshProfessionStats() end
   if ns.refresh then ns.refresh() end
 end

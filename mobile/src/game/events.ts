@@ -34,8 +34,8 @@ export interface FestivalDef {
   id: string; name: Text; tag: Text; about: Text;
   /** First local day, and how many days it runs. */
   start: string; days: number;
-  /** The page's and the banner's picture (game/EventPage.tsx EVENT_ART) and colour. */
-  art: "victory" | "defeat" | "frost" | "fen" | "armory"; color: string;
+  /** The page's and the banner's colour (their picture goes by the event's id: game/eventArt.ts). */
+  color: string;
   /** The headliners, in the order they open: campaign stage ids. */
   parade?: string[];
   /** The twist every headliner fight carries. */
@@ -57,7 +57,7 @@ export const EVENTS: FestivalDef[] = [
     id: "great-pull-2027", name: t("The Great Pull", "Le Grand Ménage"), tag: t("Launch event", "Lancement"),
     about: t("Trash Pull is open to the world, and every monster in it heard the news. They are coming all at once: twice the horde, softer targets, and a new headliner boss at the end of the line every day. Whatever your level, they meet you there.",
       "Trash Pull ouvre ses portes au monde entier, et tous les monstres ont eu la nouvelle. Ils arrivent tous en même temps : deux fois plus de monstres, plus fragiles, et une nouvelle tête d'affiche au bout de la file chaque jour. Peu importe ton niveau, ils t'attendent au tien."),
-    start: "2027-01-07", days: 18, art: "victory", color: "#ffc94a", parade: HEADLINERS, twist: "great_pull",
+    start: "2027-01-07", days: 18, color: "#ffc94a", parade: HEADLINERS, twist: "great_pull",
     // the launch sign-in bonus: seven gifts in the event's eighteen days (175 embers, then looks)
     gifts: [
       { k: "embers", n: 50 }, { k: "title", id: "opening_act" }, { k: "embers", n: 50 }, { k: "frame", id: "ticket" },
@@ -69,21 +69,21 @@ export const EVENTS: FestivalDef[] = [
       { metric: "stamps", need: 8, prize: { k: "title", id: "headliner" } },
       { metric: "stamps", need: 12, prize: { k: "frame", id: "grand_opening" } },
       { metric: "stamps", need: 16, prize: { k: "title", id: "great_puller" } },
-      { metric: "kills", need: 3000, prize: { k: "title", id: "sweeper" } },
-      { metric: "kills", need: 20000, prize: { k: "look", id: "golden" } }
+      { metric: "kills", need: 22000, prize: { k: "title", id: "sweeper" } },
+      { metric: "kills", need: 150000, prize: { k: "look", id: "golden" } }
     ]
   },
   {
     id: "horde-weeks-2027", name: t("Horde Weeks", "Les semaines de la Horde"), tag: t("Event", "Événement"),
     about: t("The horde did not go home. Hold out in the Endless Horde, finish the weekly crypt, and clear as many as you can: everything you play counts.",
       "La horde n'est pas rentrée chez elle. Tiens bon dans la Horde sans fin, finis la crypte de la semaine et élimine tout ce que tu peux : tout ce que tu joues compte."),
-    start: "2027-01-25", days: 15, art: "defeat", color: "#ff7a4a",
+    start: "2027-01-25", days: 15, color: "#ff7a4a",
     goals: [
       { metric: "endless", need: 10, prize: { k: "title", id: "last_standing" } },
       { metric: "endless", need: 40, prize: { k: "frame", id: "horde_iron" } },
       { metric: "endless", need: 90, prize: { k: "look", id: "embercoat" } },
       { metric: "weekly", need: 2, prize: { k: "title", id: "crypt_regular" } },
-      { metric: "kills", need: 10000, prize: { k: "title", id: "horde_breaker" } }
+      { metric: "kills", need: 75000, prize: { k: "title", id: "horde_breaker" } }
     ]
   },
   {
@@ -93,11 +93,11 @@ export const EVENTS: FestivalDef[] = [
     id: "ember-night-2027", name: t("Ember Night", "Nuit des Braises"), tag: t("Season event", "Événement de saison"),
     about: t("The Cinderdeep never really went out. Tonight its fires climb back to the surface, and the moon burns red over the crowd they bring. Beat the night's headliners as they come and clear the ashes.",
       "Le Gouffre-Braise ne s'est jamais vraiment éteint. Cette nuit, ses feux remontent à la surface, et la lune brûle rouge au-dessus de la foule qu'ils amènent. Bats les têtes d'affiche de la nuit à mesure qu'elles arrivent et nettoie les cendres."),
-    start: "2027-04-20", days: 14, art: "defeat", color: "#ff7a2a", parade: ["cinderdeep-8", "cinderdeep-9", "sunscar-8", "sunscar-9"], twist: "blood_moon",
+    start: "2027-04-20", days: 14, color: "#ff7a2a", parade: ["cinderdeep-8", "cinderdeep-9", "sunscar-8", "sunscar-9"], twist: "blood_moon",
     goals: [
       { metric: "stamps", need: 1, prize: { k: "title", id: "kindled" } },
       { metric: "stamps", need: 4, prize: { k: "frame", id: "cinderstorm" } },
-      { metric: "kills", need: 5000, prize: { k: "title", id: "night_burner" } }
+      { metric: "kills", need: 38000, prize: { k: "title", id: "night_burner" } }
     ]
   }
 ];

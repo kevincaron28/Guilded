@@ -180,6 +180,8 @@ export function weeklyReportEmbeds(report: WeeklyReport, lang: Lang = "en", lead
   ].filter(Boolean);
   if (players.length) main.addFields({ name: t(lang, "weekly.players"), value: players.join("\n") });
   if (report.worldPvp) main.addFields({ name: lang === "fr" ? "⚔️ JcJ en monde ouvert" : "⚔️ World PvP", value: lang === "fr" ? `${report.worldPvp.kills} victoires${report.worldPvp.deaths ? ` · ${report.worldPvp.deaths} morts` : ""} · ${report.worldPvp.defends} défenses · ${report.worldPvp.helped} appels répondus` : `${report.worldPvp.kills} kills${report.worldPvp.deaths ? ` · ${report.worldPvp.deaths} deaths` : ""} · ${report.worldPvp.defends} defends · ${report.worldPvp.helped} calls answered` });
+  const donors = report.extras?.donors ?? [];
+  if (donors.length) main.addFields({ name: lang === "fr" ? "🎁 Banque de guilde : merci !" : "🎁 Guild bank: thank you!", value: (donors.slice(0, 15).map((row) => row.name).join(", ") + (donors.length > 15 ? ` +${donors.length - 15}` : "")).slice(0, 1024) });
   const embeds = [main];
 
   if (report.cores.length) {
@@ -203,7 +205,7 @@ export function weeklyReportEmbeds(report: WeeklyReport, lang: Lang = "en", lead
     embeds.push(dungeons);
   }
   if (report.dailyRun) main.addFields({ name: lang === "fr" ? "🎲 Donjon du jour" : "🎲 Daily Dungeon Run", value: lang === "fr" ? `${report.dailyRun.name} : ${report.dailyRun.total} points en ${report.dailyRun.runs} jour${report.dailyRun.runs > 1 ? "s" : ""}` : `${report.dailyRun.name}: ${report.dailyRun.total} points over ${report.dailyRun.runs} day${report.dailyRun.runs > 1 ? "s" : ""}` });
-  if (report.guild.raids === 0 && d.runs === 0 && report.guild.lootCount === 0) main.addFields({ name: "\u200b", value: t(lang, "weekly.nothing") });
+  if (report.guild.raids === 0 && d.runs === 0 && report.guild.lootCount === 0 && !donors.length) main.addFields({ name: "\u200b", value: t(lang, "weekly.nothing") });
   return embeds;
 }
 

@@ -53,7 +53,7 @@ describe("class and raid role", () => {
     const off = ids(signupButtons("r1", "PLANNED", "en", signupExtrasOf({ raidClassRole: false, raidRemindMe: false })));
     expect(off).not.toContain("raidsignup:r1:CLASSROLE");
     expect(off).not.toContain("raidsignup:r1:REMIND");
-    expect(signupExtrasOf(null)).toEqual({ classRole: true, remindMe: true });
+    expect(signupExtrasOf(null)).toEqual({ classRole: true, remindMe: true, supplies: true });
     expect(signupButtons("r1", "PLANNED", "en").every(row => row.components.length <= 5)).toBe(true);
   });
 });

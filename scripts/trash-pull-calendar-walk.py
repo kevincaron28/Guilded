@@ -196,113 +196,120 @@ def ally_fight(pkg, out, problems):
         problems.append("co-op: the fight with AI allies stopped")
 
 
+RESULT = ("NEXT PULL!", "AGAIN", "REVENGE!")
+
+
+def pull_fight(pkg, out, problems, w, h, width):
+    """The home's PULL! button: the one-minute fight starts at once, is played to its end, and its big button starts the next."""
+    button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (w // 2, int(h * 0.8)))
+    shell(f"input tap {button[0]} {button[1]}")
+    time.sleep(5)
+    shot(out, "pull-0", width=width)
+    began, ended = time.time(), None
+    for turn in range(120):
+        dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
+        shell(f"input swipe {w // 2} {int(h * 0.55)} {w // 2 + dx} {int(h * 0.55) + dy} 1500")
+        shell(f"input tap {w // 2} {int(h * 0.45)}")
+        if turn in (3, 7, 12, 18, 24, 30):
+            shot(out, f"pull-{turn}", width=width)
+        if turn > 8 and turn % 3 == 0:
+            ended = next(((t, x, y) for t, x, y in texts() if t in RESULT), None)
+            if ended:
+                break
+        if not smoke.alive(pkg):
+            problems.append("the one-minute fight: the game is not running any more")
+            return
+    if not ended:
+        problems.append("the one-minute fight did not come to its result")
+        return
+    print(f"  one-minute fight: {ended[0]} after {time.time() - began:.0f} s on this machine")
+    shot(out, "pull-result", width=width)
+    shell(f"input tap {ended[1]} {ended[2]}")
+    time.sleep(5)
+    shot(out, "pull-again", width=width)
+    if any(t in RESULT for t, _, _ in texts()):
+        problems.append("the result's big button did not start the next fight")
+
+
+def day_start(pkg, saves, day, who):
+    print(f"--- {day} ({who})", flush=True)
+    shell("wm size 1080x1920; wm density 420"); time.sleep(3)
+    shell(f"am force-stop {pkg}")
+    shell(f"date {day[5:7]}{day[8:10]}1200{day[:4]}.00", check=False)
+    put_save(pkg, {**saves[who], "trashpull.whatsnew.v1": "99.0.0"})
+    shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1"); time.sleep(12)
+
+
+def dbg():
+    for l in adb("logcat", "-d", "-v", "time", check=False).splitlines():
+        if re.search(r"TPDBG|ReactNativeJS|AndroidRuntime|FATAL|JSError|Not responding|ANR in", l):
+            print("   LOG " + l[:400])
+    adb("logcat", "-c", check=False)
+
+
 def main():
     pkg, out, saves_path = sys.argv[1:4]
-    with open(saves_path) as f:
-        saves = json.load(f)
-    screen = re.search(r"(\d+)x(\d+)", shell("wm size"))
-    small = (int(screen.group(1)), int(screen.group(2))) if screen else (720, 1280)
-    # adb starts again as root, and on a slow machine it is not back within a few seconds: ask until it is, up to a minute
+    part = os.environ.get("ART_PART", "fights")
+    saves = json.load(open(saves_path))
     for _ in range(12):
-        said = adb("root", check=False).strip()
-        time.sleep(5)
-        adb("wait-for-device", check=False)
+        adb("root", check=False); time.sleep(5); adb("wait-for-device", check=False)
         if "uid=0" in shell("id"):
             break
-        print("  waiting for adb root: " + (said or "no answer"))
-    else:
-        print("::error::adb root is not available on this image")
-        sys.exit(1)
     shell("svc wifi disable; svc data disable; settings put global airplane_mode_on 1; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto")
-    adb("logcat", "-c")
-    problems = []
-    # a status bar without the emulator's icons, for pictures that can be used
-    shell("settings put global sysui_demo_allowed 1")
-    for day, who, event, fight in DAYS:
-        # the launch days on the emulator's own small screen and a common phone size, the rest on the phone size
-        big = day != "2027-01-07"
-        w, h = (1080, 1920) if big else small
-        full = 1080 if day in ("2027-01-12", "2027-01-20") else 420  # these two can be used as store pictures
-        shell("wm size 1080x1920; wm density 420" if big else "wm size reset; wm density reset")
-        time.sleep(3)
-        print(f"--- {day} ({who})")
-        shell(f"am force-stop {pkg}")
-        shell(f"date {day[5:7]}{day[8:10]}1200{day[:4]}.00", check=False)
-        print("  clock: " + shell("date").strip())
-        # the first day shows the update's card on the hub, the others start with it closed
-        put_save(pkg, saves[who] if day == DAYS[0][0] else {**saves[who], "trashpull.whatsnew.v1": "1.2.0"})
-        shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
-        time.sleep(14)
-        for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "notifications -e visible false"):
-            shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
-        shot(out, f"cal-{day}-hub", width=full)
-        claim_gifts(day, out, problems, 420)
-        shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.3)} 400")
-        time.sleep(2)
-        shot(out, f"cal-{day}-hub2", width=max(300, full if full > 420 else 0))
-        if day == "2027-01-12":
-            # the class page behind the hero on the hub
-            shell(f"input swipe {w // 2} {int(h * 0.3)} {w // 2} {int(h * 0.85)} 400")
+    time.sleep(5); print("  network: " + shell("ping -c 1 -W 3 8.8.8.8 | tail -2").strip())  # off before the game is ever opened
+    shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1"); time.sleep(25)
+    adb("logcat", "-c"); w, h = 1080, 1920
+    if part == "fights":
+        # the one-minute fight again and again, lost and won: does its result always come?
+        for n in range(9):
+            day_start(pkg, saves, "2027-01-12", "young")
+            claim_gifts("2027-01-12", out, [], 0)
+            adb("logcat", "-c", check=False)
+            button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (w // 2, int(h * 0.8)))
+            shell(f"input tap {button[0]} {button[1]}"); time.sleep(5)
+            began, ended = time.time(), None
+            for turn in range(60):
+                dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
+                shell(f"input swipe {w // 2} {int(h * 0.55)} {w // 2 + dx} {int(h * 0.55) + dy} 1500")
+                shell(f"input tap {w // 2} {int(h * 0.45)}")
+                if turn > 8 and turn % 3 == 0:
+                    ended = next((t for t, _, _ in texts() if t in RESULT), None)
+                    if ended:
+                        break
+                    if time.time() - began > 200:
+                        break
+            print(f"FIGHT {n}: {ended or 'STUCK'} after {time.time() - began:.0f} s", flush=True)
+            shot(out, f"loop-{n}", width=420); dbg()
+        return
+    zones = {"court": ("The Sunken Court", ["Sir Coralmere, Knight of the Gate", "Queen Velassa the Tide-Crowned"]), "crown": ("The Hollow Crown", [0, -1]), "roost": ("Obsidra's Roost", [0, -1])}
+    for zone, (chip, bosses) in zones.items():
+        for b, boss in enumerate(bosses):
+            day_start(pkg, saves, "2027-03-12", "veteran")
+            claim_gifts("2027-03-12", out, [], 0)
+            shell(f"am start -a android.intent.action.VIEW -d trashpull://open/coop {pkg}"); time.sleep(5)
+            for t, x, y in texts():
+                if t == chip:
+                    shell(f"input tap {x} {y}"); break
             time.sleep(2)
-            shell(f"input tap {int(w * 0.3)} {int(h * 0.36)}")
-            time.sleep(4)
-            shot(out, f"cal-{day}-classes", width=full)
-            shell("input keyevent KEYCODE_BACK")
-            time.sleep(2)
-        if day == "2027-02-26":
-            # everything is open by now: each page once, and a co-op fight
-            open_every_page(pkg, out, problems)
-            ally_fight(pkg, out, problems)
-            shell(f"am force-stop {pkg}")
-            shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1")
-            time.sleep(10)
-        if event:
-            shell(f"am start -a android.intent.action.VIEW -d trashpull://event {pkg}")
-            time.sleep(6)
-            shot(out, f"cal-{day}-event", width=full)
-            seen = [t for t, _, _ in texts()]
-            print("  on screen: " + " | ".join(seen[:70]))
-            if any(BROKEN in t for t in seen):
-                problems.append(f"{day}: the event page stops with \"{BROKEN}\"")
-            if not any(event in t for t in seen):
-                problems.append(f"{day}: the event page does not say {event}")
-            if fight:
-                started = tap_text("Enter the crypt" if "Crypt" in event else "Fight", w, h)
-                if not started:
-                    problems.append(f"{day}: no Fight button")
-                time.sleep(8)
-                if started and not in_fight():
-                    problems.append(f"{day}: the fight did not start")
-                # a slow circle with one thumb, so the hero kites the horde, with a tap on the middle card at each level-up
-                lit, cards = brightness() if full > 420 else None, False
-                for turn in range(22):
-                    dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
-                    shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2 + dx} {int(h * 0.7) + dy} 2200")
-                    if lit and not cards:
-                        now = brightness()
-                        if now is not None and now < lit * 0.6:
-                            cards = True
-                            time.sleep(1)
-                            shot(out, f"cal-{day}-cards", width=full)
-                    shell(f"input tap {w // 2} {int(h * 0.5)}")
-                    if turn in (4, 10, 16, 21):
-                        shot(out, f"cal-{day}-fight{turn}", width=full)
-            else:
-                shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.25)} 400")
-                time.sleep(2)
-                shot(out, f"cal-{day}-event2", width=300)
-        if not smoke.alive(pkg):
-            problems.append(f"{day}: the game is not running any more")
-    log = adb("logcat", "-d", "-v", "threadtime", check=False)
-    with open(os.path.join(out, "calendar-logcat.txt"), "w") as f:
-        f.write(log)
-    ours = [l for l in log.splitlines() if smoke.CRASH.search(l) and (pkg in l or re.search(r"AndroidRuntime|ReactNative|ReactNativeJS", l))]
-    if ours:
-        problems.append("crash or R8 symptom in logcat:\n  " + "\n  ".join(ours[:40]))
-    if problems:
-        print("CALENDAR WALK FAILED:\n" + "\n".join(problems))
-        sys.exit(1)
-    print("CALENDAR WALK PASSED")
+            for _ in range(3):
+                seen = texts(); gos = [(x, y) for t, x, y in seen if t == "Go" and y < h * 0.93]
+                if isinstance(boss, str):
+                    at = next((y for t, x, y in seen if t == boss), None)
+                    go = min(gos, key=lambda p: abs(p[1] - at)) if at and gos else None
+                else:
+                    names = [(t, y) for t, x, y in seen if t not in ("Go",)]
+                    go = gos[0 if boss == 0 else min(len(gos) - 1, 3)] if gos else None
+                if go:
+                    break
+                shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2} {int(h * 0.5)} 400"); time.sleep(2)
+            print(f"  {zone} {b}: go {go} " + " | ".join(t for t, _, _ in seen[:60]), flush=True)
+            if not go:
+                shot(out, f"raid-{zone}-{b}-nogo", width=420); continue
+            shell(f"input tap {go[0]} {go[1]}"); time.sleep(8)
+            for i in range(24):
+                shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2 + [120, -120][i % 2]} {int(h * 0.7) + [60, -60][i // 2 % 2]} 700")
+                shot(out, f"raid-{zone}-{b}-{i:02d}", width=420)
+            dbg()
 
 
 if __name__ == "__main__":

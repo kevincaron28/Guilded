@@ -1,0 +1,195 @@
+// The one-minute fight's own screen parts (Trash Pull): the fuse with the boss's skull on it, the kill combo, the PULL button,
+// the big "x46" after one, and the level-up cards that fly in while the fight goes on in slow motion.
+import { memo, useEffect } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import type { Lang } from "../i18n";
+import { colors } from "../ui";
+import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
+import { ICONS, PORTRAITS } from "./art";
+import { cardChanges } from "./cards";
+import { TITLE } from "./font";
+import { w } from "./words";
+import { Glyph } from "./Glyph";
+
+/** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
+export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
+
+export interface BlitzView {
+  /** Whole seconds left before the fuse is out (then of the overtime); null: the run has no fuse to speak of (Endless), the clock counts up. */
+  left: number | null; over: boolean; frenzy: boolean;
+  /** 0 to 1 along the fuse (in 1/200), and where the boss lands on it (null: no boss). */
+  along: number; bossAt: number | null; bossIn: number | null;
+  /** The PULL's charge, 0 to 1 (in 1/24), and whether it can be used. */
+  charge: number; ready: boolean;
+  /** What a charged PULL would heal right now (percent, in fours): more the closer the horde is. */
+  heal: number;
+  combo: number;
+}
+export function blitzView(run: RunState): BlitzView | undefined {
+  const b = run.blitz, mods = run.mods;
+  if (!b || !mods?.blitz) return undefined;
+  const fuse = mods.blitz.fuse, over = run.tick >= fuse, endless = mods.endAt > 18_000;
+  const boss = mods.bossAt < mods.endAt && !run.objs ? mods.bossAt : run.objs ? mods.bossAt : null;
+  return {
+    left: endless ? null : Math.max(0, Math.ceil(((over ? mods.endAt : fuse) - run.tick) / 30)), over, frenzy: run.tick >= mods.blitz.frenzy && !endless,
+    along: Math.round(Math.min(1, run.tick / fuse) * 200) / 200, bossAt: endless || boss === null ? null : Math.min(1, boss / fuse),
+    bossIn: endless || boss === null || run.bossSpawned || boss - run.tick > 300 ? null : Math.max(0, Math.ceil((boss - run.tick) / 30)),
+    charge: Math.round(Math.min(1, b.charge / Math.max(1, pullNeed(run))) * 24) / 24, ready: pullReady(run), heal: pullReady(run) ? Math.round(pullHeal(pullNear(run)) / 4) * 4 : 0,
+    combo: run.tick <= b.comboUntil + COMBO_STEPS ? b.combo : 0
+  };
+}
+export const sameBlitz = (a: BlitzView | undefined, b: BlitzView | undefined): boolean =>
+  a === b || (!!a && !!b && (Object.keys(a) as (keyof BlitzView)[]).every((k) => a[k] === b[k]));
+
+/** The minute as a burning fuse: what is left of it, the spark, and the boss's skull where it lands. */
+export const Fuse = memo(function Fuse({ view, top }: { view: BlitzView; top: number }) {
+  if (view.left === null) return null;
+  const left = `${Math.max(0, 1 - view.along) * 100}%` as const;
+  return <View style={[st.fuse, { top }]} pointerEvents="none">
+    <View style={st.fuseTrack}>
+      <View style={[st.fuseLeft, { width: left }, (view.over || view.left <= 10) && { backgroundColor: "#ff5a3a" }]} />
+    </View>
+    {view.over ? null : <View style={[st.spark, { right: `${(view.along) * 100}%` as const }]} />}
+    {view.bossAt !== null ? <View style={[st.skull, { right: `${view.bossAt * 100}%` as const }, view.along >= view.bossAt && { opacity: 0.35 }]}><Glyph k="skull" size={16} /></View> : null}
+  </View>;
+});
+
+/** The kill combo: it grows and turns hotter, and only eases when it passes a round number. */
+export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: number; top: number }) {
+  if (n < 50) return null;
+  const tier = n >= 500 ? 3 : n >= 200 ? 2 : n >= 50 ? 1 : 0;
+  return <Animated.View key={tier} entering={ZoomIn.duration(160)} style={[st.combo, { top }]} pointerEvents="none">
+    <Text style={[st.comboN, { fontSize: 30 + tier * 5, color: ["#fff1d0", "#ffd36a", "#ff9a3a", "#ff5a3a"][tier] }]}>{n}</Text>
+    <Text style={st.comboWord}>{w(lang, "comboWord")}</Text>
+  </Animated.View>;
+});
+
+/** The PULL button: it fills with every kill, and beats once it is charged. */
+export const PullButton = memo(function PullButton({ lang, charge, ready, heal, bottom, onPull }: { lang: Lang; charge: number; ready: boolean; heal: number; bottom: number; onPull: () => void }) {
+  const beat = useSharedValue(1);
+  useEffect(() => {
+    if (ready) beat.value = withRepeat(withSequence(withTiming(1.12, { duration: 260, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 300 })), -1);
+    else { cancelAnimation(beat); beat.value = withTiming(1, { duration: 120 }); }
+  }, [ready, beat]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
+  return <Animated.View style={[st.pullWrap, { bottom }, style]} pointerEvents={ready ? "auto" : "none"}>
+    <Pressable onPress={onPull} accessibilityRole="button" accessibilityLabel={w(lang, "pullName")} accessibilityState={{ disabled: !ready }} hitSlop={14}
+      style={[st.pull, ready && st.pullReady]}>
+      {ready ? null : <View style={[st.pullFill, { height: `${charge * 100}%` as const }]} />}
+      <Text style={[st.pullText, ready && st.pullTextReady]} numberOfLines={1} adjustsFontSizeToFit>{w(lang, "pull")}</Text>
+      {ready && heal > 0 ? <Text style={[st.pullHeal, heal >= 16 && st.pullHealBig]} numberOfLines={1}>{`\u2665\uFE0E +${heal}%`}</Text> : null}
+    </Pressable>
+  </Animated.View>;
+});
+
+/** After a PULL: how many it took, big. */
+export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number }) {
+  return <Animated.View entering={ZoomIn.springify().damping(9).stiffness(220)} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
+    <Text style={[st.countN, { fontSize: Math.min(110, 62 + n / 2) }]}>x{n}</Text>
+    {n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
+  </Animated.View>;
+}
+
+/** Where the cards sit, for the screen's own touch layer (a thumb on the stick, a second finger on a card). */
+export const CARDS_H = 184, CARDS_GAP = 8, CARDS_SIDE = 10;
+export const cardsBottom = (insetBottom: number): number => insetBottom + 128;
+export function cardAt(x: number, y: number, width: number, height: number, insetBottom: number, count: number): number {
+  const bottom = height - cardsBottom(insetBottom), top = bottom - CARDS_H;
+  if (y < top || y > bottom || x < CARDS_SIDE || x > width - CARDS_SIDE || !count) return -1;
+  return Math.min(count - 1, Math.floor((x - CARDS_SIDE) / ((width - 2 * CARDS_SIDE) / count)));
+}
+
+/** The level-up cards of a one-minute fight. `ms`: until the middle one is taken by itself (0: they wait). */
+export const LiveCards = memo(function LiveCards({ lang, offers, owned, ms, hint, rerolls, bottomInset, onPick, onReroll }: {
+  lang: Lang; offers: Offer[]; owned: RunState; ms: number; hint: string | null; rerolls: number; bottomInset: number; onPick: (i: number) => void; onReroll: () => void;
+}) {
+  const left = useSharedValue(1);
+  useEffect(() => { if (ms) { left.value = 1; left.value = withTiming(0, { duration: ms, easing: Easing.linear }); } }, [ms, left]);
+  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: left.value }] }));
+  return <Animated.View exiting={FadeOutDown.duration(140)} style={[st.cards, { bottom: cardsBottom(bottomInset) }]} pointerEvents="box-none">
+    <Animated.Text entering={ZoomIn.duration(180)} style={st.title}>{w(lang, "levelUpNow")}</Animated.Text>
+    {hint ? <Text style={st.hint}>{hint}</Text> : null}
+    {ms ? <View style={st.timer}><Animated.View style={[st.timerFill, bar]} /></View> : null}
+    <View style={st.row}>
+      {offers.map((o, i) => <Card key={i} lang={lang} offer={o} owned={owned} index={i} middle={i === Math.min(1, offers.length - 1)} onPick={() => onPick(i)} />)}
+    </View>
+    {rerolls > 0 ? <Pressable onPress={onReroll} accessibilityRole="button" hitSlop={8} style={st.reroll}><Text style={st.rerollText}>⟳ {w(lang, "rerollShort", { n: rerolls })}</Text></Pressable> : null}
+  </Animated.View>;
+});
+
+const iconOf = (offer: Offer): number | undefined => {
+  if (ICONS[offer.id]) return ICONS[offer.id];
+  const def = offer.kind === "feat" ? featDef(offer.id) : undefined;
+  return def ? (def.weapon ? ICONS[def.weapon] : PORTRAITS[def.hero]) : undefined;
+};
+
+function Card({ lang, offer, owned, index, middle, onPick }: { lang: Lang; offer: Offer; owned: RunState; index: number; middle: boolean; onPick: () => void }) {
+  const weapon = offer.kind === "weapon" ? weaponDef(offer.id) : undefined;
+  const evolve = offer.kind === "weapon" && offer.awake === true;
+  const def = weapon ?? (offer.kind === "feat" ? featDef(offer.id) : passiveDef(offer.id));
+  const had = (offer.kind === "weapon" ? owned.weapons : offer.kind === "feat" ? owned.feats ?? [] : owned.passives).find((x) => x.id === offer.id)?.level ?? 0;
+  const changes = evolve ? [] : cardChanges(offer, owned, lang);
+  const name = evolve ? weapon!.awakened[lang] : def?.name[lang] ?? offer.id;
+  const text = changes.length ? changes.slice(0, 2).join("\n") : evolve ? w(lang, "evolveText") : weapon?.text[lang] ?? "";
+  const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
+  const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
+  return <Animated.View entering={FadeInDown.springify().damping(15).stiffness(260).delay(index * 45)} style={{ flex: 1 }}>
+    <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
+      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, pressed && { transform: [{ scale: 0.95 }] }]}>
+      <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
+      <Image source={iconOf(offer)} style={st.icon} />
+      <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
+      <Text style={st.text} numberOfLines={3}>{text}</Text>
+    </Pressable>
+  </Animated.View>;
+}
+
+/** A word thrown on the screen for a moment ("GO!"). */
+export function Shout({ text, small }: { text: string; small?: string }) {
+  return <Animated.View entering={ZoomIn.springify().damping(10).stiffness(240)} exiting={FadeOut.duration(220)} style={st.shout} pointerEvents="none">
+    <Text style={[st.shoutText, text.length > 6 && st.shoutLong]} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
+    {small ? <Animated.Text entering={FadeIn} style={st.shoutSmall}>{small}</Animated.Text> : null}
+  </Animated.View>;
+}
+
+const st = StyleSheet.create({
+  fuse: { position: "absolute", left: 22, right: 22, height: 16, justifyContent: "center" },
+  fuseTrack: { height: 8, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.6)", borderWidth: 1, borderColor: "rgba(0,0,0,0.8)", overflow: "hidden", alignItems: "flex-start" },
+  fuseLeft: { height: 8, borderRadius: 4, backgroundColor: "#ffb52e" },
+  spark: { position: "absolute", width: 12, height: 12, marginRight: -6, borderRadius: 6, backgroundColor: "#fff3c8", shadowColor: "#ff8000", shadowOpacity: 1, shadowRadius: 8, elevation: 4 },
+  skull: { position: "absolute", width: 22, height: 22, marginRight: -11, borderRadius: 11, backgroundColor: "#b4231a", borderWidth: 1.5, borderColor: "#ffd9a8", alignItems: "center", justifyContent: "center" },
+  combo: { position: "absolute", right: 14, alignItems: "flex-end" },
+  comboN: { ...TITLE, textShadowColor: "#000", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
+  comboWord: { color: "#ffe9c4", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginTop: -4, textShadowColor: "#000", textShadowRadius: 5 },
+  pullWrap: { position: "absolute", right: 14 },
+  pull: { width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(24,12,6,0.82)", borderWidth: 4, borderColor: "#6b4a2a", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  pullReady: { backgroundColor: "#ff6a1a", borderColor: "#ffe08a", shadowColor: "#ff7a1a", shadowOpacity: 1, shadowRadius: 20, elevation: 14 },
+  pullFill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(255,120,30,0.5)" },
+  pullText: { ...TITLE, color: "rgba(255,235,205,0.55)", fontSize: 22, width: 80, textAlign: "center" },
+  pullHeal: { color: "#d8ffc4", fontSize: 14, fontWeight: "900", marginTop: -3, textShadowColor: "#2a1000", textShadowRadius: 4 },
+  pullHealBig: { color: "#a4ff86", fontSize: 17 },
+  pullTextReady: { color: "#fff8e0", fontSize: 25, textShadowColor: "#7a2000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  count: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  countN: { ...TITLE, color: "#ffd23c", textShadowColor: "#8a2a00", textShadowRadius: 10, textShadowOffset: { width: 0, height: 5 } },
+  countWord: { ...TITLE, color: "#fff3d0", fontSize: 24, marginTop: -8, textShadowColor: "#8a2a00", textShadowRadius: 8 },
+  cards: { position: "absolute", left: CARDS_SIDE, right: CARDS_SIDE },
+  title: { ...TITLE, position: "absolute", alignSelf: "center", bottom: CARDS_H + 14, color: "#ffe08a", fontSize: 34, textShadowColor: "#7a3a00", textShadowRadius: 10, textShadowOffset: { width: 0, height: 3 } },
+  hint: { position: "absolute", alignSelf: "center", bottom: CARDS_H + 58, color: "#fff", fontSize: 14, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 6 },
+  timer: { position: "absolute", left: 60, right: 60, bottom: CARDS_H + 6, height: 5, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
+  timerFill: { height: 5, backgroundColor: "#ffd36a" },
+  row: { flexDirection: "row", gap: CARDS_GAP, height: CARDS_H },
+  card: { flex: 1, alignItems: "center", backgroundColor: "rgba(26,18,30,0.95)", borderWidth: 3, borderRadius: 16, paddingHorizontal: 6, paddingBottom: 6 },
+  cardMiddle: { marginTop: -8, marginBottom: 8, backgroundColor: "rgba(44,28,36,0.97)" },
+  cardEvolve: { backgroundColor: "rgba(66,34,6,0.97)", shadowColor: "#ffb52e", shadowOpacity: 0.9, shadowRadius: 14, elevation: 10 },
+  tag: { color: "#1a0e06", fontSize: 11, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.4, paddingHorizontal: 8, paddingVertical: 2, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, overflow: "hidden", textAlign: "center" },
+  icon: { width: 62, height: 62, marginTop: 6 },
+  name: { ...TITLE, color: "#fff6e0", fontSize: 16, lineHeight: 18, textAlign: "center", marginTop: 4, minHeight: 34 },
+  text: { color: "#e2d6c4", fontSize: 11.5, lineHeight: 14, textAlign: "center", marginTop: 2, fontWeight: "600" },
+  reroll: { position: "absolute", alignSelf: "center", bottom: -42, minHeight: 34, justifyContent: "center", paddingHorizontal: 14, borderRadius: 17, backgroundColor: "rgba(10,8,14,0.8)", borderWidth: 1.5, borderColor: "#7a6236" },
+  rerollText: { color: colors.gold, fontWeight: "800", fontSize: 13 },
+  shout: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center", paddingHorizontal: 16 },
+  shoutText: { ...TITLE, color: "#ffd23c", fontSize: 82, textAlign: "center", textShadowColor: "#8a2a00", textShadowRadius: 12, textShadowOffset: { width: 0, height: 6 } },
+  shoutLong: { fontSize: 46, color: "#ff5a3a", textShadowColor: "#2a0400" },
+  shoutSmall: { ...TITLE, color: "#fff3d0", fontSize: 24, textAlign: "center", textShadowColor: "#000", textShadowRadius: 8 }
+});

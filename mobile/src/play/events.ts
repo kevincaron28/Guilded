@@ -1,10 +1,12 @@
 // What happened in one engine step, for the sounds, haptics and particles: found by comparing a small snapshot taken before the
 // step with the run after it. The engine itself never reports these (it stays the bot's exact rules), so this is renderer-only.
-import { MONSTERS, type RunState } from "./engine";
+import { MONSTERS, pullReady, type RunState } from "./engine";
 
 export interface Before {
   hp: number; level: number; kills: number; elites: number; shards: number; xp: number; bossSpawned: boolean; phase: RunState["phase"];
   chests: number;
+  /** One-minute fights: the step the PULL in progress lands (0: none), and whether the next one is charged. */
+  pullAt: number; ready: boolean; combo: number;
   /** Monster id -> [x, y, hp, kind index, elite or boss]. */
   monsters: Map<number, [number, number, number, number, number]>;
 }
@@ -18,12 +20,17 @@ export type StepEvent =
   | { k: "levelup"; level: number }
   | { k: "boss" }
   | { k: "chest" }
+  /** One-minute fights: the PULL is charged, blows up (`count` monsters fell), the combo passed a round number. */
+  | { k: "ready" } | { k: "boom"; count: number } | { k: "combo"; count: number }
   | { k: "end"; won: boolean; alive: boolean };
+
+/** Combos worth a cheer. */
+export const COMBO_MARKS = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000];
 
 export function snapshot(run: RunState): Before {
   const monsters = new Map<number, [number, number, number, number, number]>();
   for (const m of run.monsters) monsters.set(m.id, [m.x, m.y, m.hp, m.k, m.boss ? 2 : m.elite ? 1 : 0]);
-  return { hp: run.hp, level: run.level, kills: run.kills, elites: run.elites, shards: run.shards.length, xp: run.xp, bossSpawned: run.bossSpawned, phase: run.phase, chests: run.chests, monsters };
+  return { hp: run.hp, level: run.level, kills: run.kills, elites: run.elites, shards: run.shards.length, xp: run.xp, bossSpawned: run.bossSpawned, phase: run.phase, chests: run.chests, monsters, pullAt: run.blitz?.pullAt ?? 0, ready: pullReady(run), combo: run.blitz?.combo ?? 0 };
 }
 
 export function eventsOf(before: Before, run: RunState): StepEvent[] {
@@ -49,6 +56,13 @@ export function eventsOf(before: Before, run: RunState): StepEvent[] {
   if (run.level > before.level) out.push({ k: "levelup", level: run.level });
   if (run.bossSpawned && !before.bossSpawned) out.push({ k: "boss" });
   if (run.chests > before.chests) out.push({ k: "chest" });
+  const b = run.blitz;
+  if (b) {
+    if (before.pullAt && !b.pullAt) out.push({ k: "boom", count: b.lastPull });
+    if (!before.ready && pullReady(run)) out.push({ k: "ready" });
+    const mark = COMBO_MARKS.find((n) => before.combo < n && b.combo >= n);
+    if (mark) out.push({ k: "combo", count: mark });
+  }
   if (run.phase === "done" && before.phase !== "done") out.push({ k: "end", won: run.won, alive: run.alive });
   return out;
 }

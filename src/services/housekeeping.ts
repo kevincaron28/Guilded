@@ -11,7 +11,7 @@ import { currentGuildScope } from "./guild-scope.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { addonDownloadLine, companionDownloadLine } from "./companion-download.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
-import { onboardingButtons, rulesGateActive } from "./onboarding.js";
+import { giveApplicantRole, giveRulesRole, onboardingButtons, rulesAccepted, rulesGateActive } from "./onboarding.js";
 import { findWowRoleId } from "./wow-role.js";
 import { selfRoleProblem } from "./selfrole.js";
 
@@ -91,8 +91,20 @@ export async function handleMemberJoin(discordGuild: DiscordGuild, member: Guild
   if (!settings) return;
   // Not logged here: a new arrival has no guild role yet (see guildRoleOf).
 
-  // With the rules gate on, the applicant role waits until the rules are accepted (onboarding.ts).
-  if (settings.applicantRoleId && !rulesGateActive(settings)) {
+  // With the rules gate on, the applicant role waits until the rules are accepted (onboarding.ts). Someone who accepted
+  // them before leaving gets it back now; a failed lookup must not cost them the welcome.
+  const gated = !!settings.applicantRoleId && rulesGateActive(settings);
+  if (!member.user.bot && (gated || settings.rulesRoleId)) {
+    try {
+      if (await rulesAccepted(guild.id, member.id)) {
+        await giveApplicantRole(guild.id, settings, member, "Rules already accepted");
+        await giveRulesRole(settings, member, "Rules already accepted");
+      }
+    } catch (error) {
+      console.error(`Failed to check the rules acceptance of ${member.id}`, error);
+    }
+  }
+  if (settings.applicantRoleId && !gated) {
     await member.roles.add(settings.applicantRoleId).catch((error: unknown) => {
       console.error(`Failed to assign applicant role to ${member.id}`, error);
     });

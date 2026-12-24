@@ -43,6 +43,7 @@ export const FOE_PORTRAITS: Readonly<Record<string, number>> = {
   trapper_hrolf: require("../../assets/play/portraits/trapper_hrolf.png") as number,
   avalanche: require("../../assets/play/portraits/avalanche.png") as number,
   icehowl: require("../../assets/play/portraits/icehowl.png") as number,
+  hoarfrost_warden: require("../../assets/play/portraits/hoarfrost_warden.png") as number,
   cinderpaw: require("../../assets/play/portraits/cinderpaw.png") as number,
   brother_soot: require("../../assets/play/portraits/brother_soot.png") as number,
   slagheart: require("../../assets/play/portraits/slagheart.png") as number,

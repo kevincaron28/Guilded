@@ -15,6 +15,7 @@ const FILES: Record<string, number> = {
   whoosh: require("../../assets/play/sfx/whoosh.wav"), horn: require("../../assets/play/sfx/horn.wav"), chest: require("../../assets/play/sfx/chest.wav"),
   victory: require("../../assets/play/sfx/victory.wav"), defeat: require("../../assets/play/sfx/defeat.wav"), beep: require("../../assets/play/sfx/beep.wav"),
   go: require("../../assets/play/sfx/go.wav"),
+  suck: require("../../assets/play/sfx/suck.wav"), boom: require("../../assets/play/sfx/boom.wav"), ready: require("../../assets/play/sfx/ready.wav"),
   // Kenney "RPG Audio" (CC0): foley layered over the generated cues
   slice: require("../../assets/play/sfx/k-slice.mp3"), slice2: require("../../assets/play/sfx/k-slice2.mp3"), chop: require("../../assets/play/sfx/k-chop.mp3"),
   draw: require("../../assets/play/sfx/k-draw.mp3"), coins: require("../../assets/play/sfx/k-coins.mp3"), latch: require("../../assets/play/sfx/k-latch.mp3"),
@@ -33,9 +34,18 @@ const ALIAS: Record<string, string> = { elite: "chest", bossdown: "victory", hea
 /** Extra files played with a cue: the foley on top of the generated tone. A hit alternates between two slices. */
 const LAYER: Record<string, string[]> = { kill: ["chop"], whoosh: ["draw"], chest: ["latch", "coins"], tap: ["click"], pick: ["leather"], victory: ["fanfare"] };
 const VOLUME: Record<string, number> = { hit: 0.2, slice: 0.45, slice2: 0.45, kill: 0.35, chop: 0.55, shard0: 0.3, shard1: 0.3, shard2: 0.3, tap: 0.4, click: 0.5,
-  whoosh: 0.3, draw: 0.6, flip: 0.7, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7 };
+  whoosh: 0.3, draw: 0.6, flip: 0.7, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7, suck: 0.7, boom: 1, ready: 0.5 };
 const POOL: Record<string, number> = { flip: 3, hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
 const MUSIC_VOLUME = 0.4;
+/**
+ * The sounds of a crowd being mown, and the shortest time (ms) between two of the same. On Android every play() makes the game wait
+ * for the phone's main thread, which is busy drawing: a big fight asked for over a hundred a second and spent most of each frame
+ * waiting on sound. At most one of these also starts per frame (CROWD_GAP).
+ */
+const CROWD_CUES: Record<string, number> = { hit: 130, kill: 100, shard0: 70, shard1: 70, shard2: 70 };
+const CROWD_GAP = 30;
+/** Close kills or hits: past this gap (ms) a cue plays all its layers, inside it they take turns. */
+const LAYER_GAP = 260;
 
 /** One music player for the whole app: the menu theme, the dungeon loop and the boss fight hand over to each other. */
 class Music {
@@ -59,7 +69,10 @@ class Music {
 export const music = new Music();
 
 export class Sound {
-  private pools = new Map<string, { players: AudioPlayer[]; next: number }>();
+  private pools = new Map<string, { players: AudioPlayer[]; rates: number[]; /** Started before, and never paused since. */ live: boolean[]; next: number }>();
+  private lastCue = new Map<string, number>();
+  private lastCrowd = 0;
+  private turn = 0;
   on = true;
   private fight: "dungeon" | "boss" = "dungeon";
   private slices = 0;
@@ -74,7 +87,7 @@ export class Sound {
       for (const [name, file] of Object.entries(FILES)) {
         const players: AudioPlayer[] = [];
         for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
-        this.pools.set(name, { players, next: 0 });
+        this.pools.set(name, { players, rates: players.map(() => 1), live: players.map(() => false), next: 0 });
       }
       this.ready = true;
     } catch { this.ready = false; }
@@ -88,6 +101,8 @@ export class Sound {
   /** The fight's music: the dungeon loop, or the boss theme once the boss is up. */
   music(play: boolean): void {
     if (!this.ready) return;
+    // the phone pauses every player when the app leaves the screen: each one is started afresh after a break
+    for (const pool of this.pools.values()) pool.live.fill(false);
     if (play && this.on) music.play(this.fight); else music.pause();
   }
 
@@ -103,6 +118,17 @@ export class Sound {
     if (!this.on || !this.ready) return;
     if (cue === "boss") { this.bossFight(); return; }
     const name = ALIAS[cue] ?? cue;
+    const gap = CROWD_CUES[name];
+    if (gap) {
+      const now = Date.now(), kind = name.startsWith("shard") ? "shard" : name, since = now - (this.lastCue.get(kind) ?? 0);
+      if (since < gap || now - this.lastCrowd < CROWD_GAP) return;
+      this.lastCue.set(kind, now); this.lastCrowd = now;
+      if (since < LAYER_GAP && kind !== "shard") {
+        const one = name === "kill" ? ["kill", "chop"] : ["hit", "slice", "hit", "slice2"];
+        this.fire(one[this.turn++ % one.length]!, rate);
+        return;
+      }
+    }
     this.fire(name, rate);
     if (name === "hit") this.fire(this.slices++ % 2 ? "slice2" : "slice", rate);
     for (const extra of LAYER[name] ?? []) this.fire(extra, name === "kill" ? rate : 1);
@@ -111,13 +137,18 @@ export class Sound {
   private fire(name: string, rate = 1): void {
     const pool = this.pools.get(name);
     if (!pool) return;
-    const player = pool.players[pool.next]!;
-    pool.next = (pool.next + 1) % pool.players.length;
+    const at = pool.next, player = pool.players[at]!;
+    pool.next = (at + 1) % pool.players.length;
     try {
       // the pitch follows the speed (no pitch correction): a 5% faster pickup is a step higher, as the genre does it
-      if (rate !== 1 || player.playbackRate !== 1) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); }
+      // (the speed it already has is remembered here: asking the player waits for the phone's main thread)
+      if (Math.abs(rate - pool.rates[at]!) > 0.02) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); pool.rates[at] = rate; }
     } catch { /* a player that cannot change speed plays at its own */ }
-    try { void player.seekTo(0); player.play(); } catch { /* a busy audio device skips one */ }
+    try {
+      void player.seekTo(0);
+      // Android: a player once started plays again from a rewind alone, and play() would hold the game until the phone's main thread is free
+      if (Platform.OS !== "android" || !pool.live[at]) { player.play(); pool.live[at] = true; }
+    } catch { /* a busy audio device skips one */ }
   }
 
   private haptic(cue: string): void {
@@ -125,8 +156,8 @@ export class Sound {
     try {
       if (cue === "hurt") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       else if (cue === "levelup" || cue === "elite") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      else if (cue === "horn" || cue === "bossdown") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      else if (cue === "pick" || cue === "tap") void Haptics.selectionAsync();
+      else if (cue === "horn" || cue === "bossdown" || cue === "boom") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      else if (cue === "pick" || cue === "tap" || cue === "ready" || cue === "suck") void Haptics.selectionAsync();
     } catch { /* no haptics on this phone */ }
   }
 

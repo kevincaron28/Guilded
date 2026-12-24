@@ -1,12 +1,13 @@
 // A reward as a small picture and as words: an ember, a framed plate, a coloured hero, a scroll for a title. Shared by the
 // season track and the sign-in gifts.
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import type { Lang } from "../i18n";
 import { UPGRADE_ICON } from "../campaign/uiArt";
 import { frameDef, lookDef, rgb, titleName } from "./cosmetics";
 import { Nameplate } from "./Nameplate";
 import type { Reward } from "./season";
 import { sw } from "./seasonWords";
+import { Glyph } from "../play/Glyph";
 
 export function rewardLabel(lang: Lang, r: Reward): string {
   if (r.k === "embers") return sw(lang, "rewardEmbers", { n: r.n });
@@ -29,5 +30,5 @@ export function RewardIcon({ r, hero, size = 32 }: { r: Reward; hero: number; si
       {look ? <Image source={hero} style={[box, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
     </View>;
   }
-  return <Text style={{ width: size, fontSize: Math.round(size * 0.68), textAlign: "center" }}>📜</Text>;
+  return <Glyph k="title" size={size} />;
 }

@@ -2,8 +2,8 @@
 // levels fights every headliner, and the report says how often it wins, how long a fight lasts and how many monsters fall.
 // Gear is what a hero of that level would wear (green, a little under level). Usage:
 //   npx tsx scripts/trash-pull-event-sim.ts [--levels 1,5,20,40,60] [--seeds 2] [--heroes warrior,mage]
-import { HEROES, choose, step, STEPS_PER_SECOND, type RunState } from "../mobile/src/play/engine.js";
-import { greedyPick, kiter } from "./trash-pull-bots.js";
+import { HEROES, STEPS_PER_SECOND, type RunState } from "../mobile/src/play/engine.js";
+import { turn } from "./trash-pull-bots.js";
 import { judge, newHero, heroPower, type HeroSave } from "../mobile/src/campaign/progress.js";
 import { ensureCampaignContent, stageById } from "../mobile/src/campaign/content.js";
 import { SLOTS, lootRng, makeItem } from "../mobile/src/campaign/gear.js";
@@ -36,8 +36,8 @@ function play(run: RunState, secondWind: boolean): { run: RunState; most: number
   let risen = false, most = 0;
   while (run.phase !== "done" || (secondWind && !risen && !run.alive)) {
     if (run.phase === "done") { risen = true; run.alive = true; run.hp = Math.round(run.maxHp * 0.4); run.phase = "play"; run.killedBy = ""; continue; }
-    if (run.phase === "levelup") choose(run, greedyPick(run));
-    else { step(run, kiter(run)); most = Math.max(most, run.monsters.length); }
+    turn(run);
+    most = Math.max(most, run.monsters.length);
   }
   return { run, most };
 }

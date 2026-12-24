@@ -8,9 +8,9 @@ import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
+import { TITLE } from "../play/font";
 import { PageBanner } from "../campaign/PageBanner";
-import { ZONE_BANNER } from "../campaign/art";
+import { SEASON_ART } from "./eventArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
 import { DAILY_CAP, GRACE_DAYS, TIERS, addDays, claimAll, claimTier, claimable, currentSeason, daysBetween, seasonState, tierProgress, tierState } from "./season";
@@ -20,6 +20,7 @@ import { RewardIcon, rewardLabel } from "./RewardIcon";
 import { lockAccount, seasonPreview } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { shortDate, sw } from "./seasonWords";
+import { Glyph } from "../play/Glyph";
 
 export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -41,7 +42,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
     void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); });
   };
 
-  const head = <PageBanner source={ZONE_BANNER[cur?.def.zone ?? "frosthollow"] ?? ZONE_BANNER.frosthollow!}>
+  const head = <PageBanner source={SEASON_ART[cur?.def.zone ?? "frosthollow"] ?? SEASON_ART.frosthollow!}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
     <Text style={st.title}>{cur?.def.name[lang] ?? sw(lang, "seasonTile")}</Text>
   </PageBanner>;
@@ -86,7 +87,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
           </View>
           {state === "claimed" ? <Text style={st.claimed}>✓ {sw(lang, "claimed")}</Text>
             : canNow ? <Pressable onPress={() => change((a) => { claimTier(a, def, tier, today, preview); })} style={st.claimBtn} accessibilityRole="button"><Text style={st.claimText}>{sw(lang, "claim")}</Text></Pressable>
-              : <Text style={st.lock}>🔒</Text>}
+              : <Glyph k="lock" size={20} />}
         </Animated.View>;
       })}
     </View>
@@ -103,7 +104,7 @@ const st = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48, gap: 6 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   muted: { color: colors.muted, fontSize: 13 },
   small: { color: colors.muted, fontSize: 12, marginTop: 4 },
   phase: { color: "#9fd8ff", fontWeight: "800", marginTop: 4 },

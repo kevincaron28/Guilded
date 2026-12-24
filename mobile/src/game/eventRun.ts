@@ -16,6 +16,9 @@ const HORDE = { hp: 17, dmg: 5 };
 /** How much of the full fight a hero of this level meets (percent, by level, in between by a straight line): a hero in their
  * first hour has two weapons and no gear, one at 60 has everything. Tuned with scripts/trash-pull-event-sim.ts so the
  * scripted player wins about two in three at every level; a person does better. */
+/** One-minute fights (campaign/blitz.ts): with cards every few seconds and the PULL, the parade meets a stronger hero, so its
+ * numbers go up as well (percent), keeping the wins where they were. */
+export const PARADE = { bossHp: 130, bossDmg: 175, foeHp: 122, foeDmg: 180 };
 export const EASE: [number, number][] = [[1, 42], [5, 51], [10, 57], [20, 78], [40, 98], [60, 125]];
 export function easeAt(level: number): number {
   const i = EASE.findIndex(([at]) => at >= level);
@@ -32,14 +35,14 @@ function hordeWeight(stageId: string): { hp: number; dmg: number } {
   return { hp: (avg((m) => m.hp) / HORDE.hp) ** 1.3, dmg: (avg((m) => m.dmg) / HORDE.dmg) ** 1.3 };
 }
 
-export function headlinerRun(def: FestivalDef, stageId: string, hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown">): RunState {
+export function headlinerRun(def: FestivalDef, stageId: string, hero: HeroId, h: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown">, thin?: number): RunState {
   ensureCampaignContent();
   const boss = BOSSES.find((b) => b.id === stageById(stageId)?.stage.boss);
   const ease = easeAt(h.level), w = hordeWeight(stageId);
   return stageRun(hero, h, stageId, seed, false, account ? { hall: account.hall, renown: account.renown, heat: {} } : undefined, {
     twist: def.twist, level: h.level, zoneIndex: HEADLINER.zoneIndex,
-    bossHp: boss ? (ease * HEADLINER.hp) / boss.hp : ease, bossDmg: boss ? (ease * HEADLINER.dmg) / boss.dmg : ease,
-    foeHp: ease / w.hp, foeDmg: ease / w.dmg
+    bossHp: ((boss ? (ease * HEADLINER.hp) / boss.hp : ease) * PARADE.bossHp) / 100, bossDmg: ((boss ? (ease * HEADLINER.dmg) / boss.dmg : ease) * PARADE.bossDmg) / 100,
+    foeHp: ((ease / w.hp) * PARADE.foeHp) / 100, foeDmg: ((ease / w.dmg) * PARADE.foeDmg) / 100, ...(thin !== undefined ? { thin } : {})
   });
 }
 

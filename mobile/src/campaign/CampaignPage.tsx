@@ -3,8 +3,8 @@
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
 import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -12,8 +12,10 @@ import { useBack } from "../useBack";
 import { reviewMoment } from "../review";
 import { BOSSES, HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { TITLE_FONT } from "../play/font";
-import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
+import { TITLE } from "../play/font";
+import { Outlined } from "../play/Outlined";
+import { crowdThin, loadPrefs } from "../play/save";
+import { quickPick } from "./quickPick";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
@@ -21,15 +23,15 @@ import { clock } from "../play/words";
 import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
-import { Embers, Money, ItemLine } from "./bits";
+import { Embers, Money } from "./bits";
 import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
 import { KIND_ICON } from "./uiArt";
 import {
-  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  HEROIC_LEVEL, MAX_HERO_LEVEL, equip, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
-import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
+import { effectiveIlvl, gearTier, itemScore } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
 import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
@@ -49,17 +51,25 @@ import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, key
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
+import { FallCard, LootReveal, fallOf, type Fall } from "./ResultParts";
+import { Glyph } from "../play/Glyph";
+import { SeasonGainLine } from "../game/SeasonGainLine";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
   /** Trash Pull 1.4: a keyed run's key change and bests (keys.ts). */
   key?: KeyOutcome;
   /** 1.3: season points and codex finds (game/seasonRun.ts). */
-  season?: SeasonGain }
+  season?: SeasonGain;
+  /** Solo: the minute in numbers, for the result's big figures. */
+  fight?: { kills: number; pull: number; combo: number };
+  /** Solo: what ended a lost fight. */
+  fall?: Fall }
 
-export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () => void;
-  /** From the hub's Play button: "first" = a new player's warrior on the first stage's briefing; "continue" = the last hero's next stage briefing. */
-  start?: "first" | "continue" | "hall" | "heroes" }) {
+export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; onExit: () => void; /** "go": the hero chosen on the home. */ startHero?: HeroId;
+  /** "go" = the home's PULL! button: straight into the hero's next fight, and back home after it; "first" = a new player's warrior on
+   * the first stage's briefing; "continue" = the last hero's next stage briefing; "road", "hall", "heroes" = those pages. */
+  start?: "go" | "first" | "continue" | "road" | "hall" | "heroes" }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
@@ -74,10 +84,21 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [tutorial, setTutorial] = useState(false);
+  // the home's PULL!: the fight starts as soon as the save, the account and the game are in
+  const goNow = useRef(start === "go"), startRef = useRef<(() => void) | null>(null);
+  useEffect(() => { void loadPrefs(); }, []);
+  useEffect(() => { if (goNow.current && save && account && Game && startRef.current) { goNow.current = false; startRef.current(); } }, [save, account, Game]);
 
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
   useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => {
     if (!live) return;
+    if (start === "go") {
+      s.hero = startHero ?? s.hero; heroSave(s, s.hero); void writeCampaign(s);
+      setSave(s); setPage("map");
+      return;
+    }
+    // the hero shown on the home is the one its pages open with
+    if (startHero && s.heroes[startHero]) s.hero = startHero;
     if (start === "first" && Object.keys(s.heroes).length === 0) {
       const first = ZONES[0]!;
       s.hero = "warrior"; heroSave(s, "warrior"); void writeCampaign(s);
@@ -90,7 +111,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     if (next && z) { setSave(s); setZoneId(z.id); setPage("zone"); setStageCard(next.id); return; }
     setSave(s);
     if (start === "hall" && last) setPage("hall");
-    else if (start !== "heroes" && last && (start === "continue" || Object.keys(s.heroes).length < 2)) setPage("map");
+    else if (start !== "heroes" && last && (start === "continue" || start === "road" || Object.keys(s.heroes).length < 2)) setPage("map");
   }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 
@@ -117,7 +138,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // now, under this week's twists
     const keyLevel = keyed ? (save.keys ?? newKeys()).level : undefined;
     const run = stageRun(hero, hs, stageId, seed, hard || keyed, account,
-      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) } } : { quick: !hard && firstFightOf(save, stageId) });
+      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) }, thin: crowdThin() } : { quick: !hard && firstFightOf(save, stageId), thin: crowdThin() });
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     const look = shownLook(account);
@@ -131,6 +152,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     setGame({ key: Date.now(), day: gameDay(), stageId, heroic: hard || keyed, ...(keyLevel ? { keyLevel } : {}), title: keyLevel ? `${found.stage.name[lang]} · ${c(lang, "keyLevel", { n: keyLevel })}` : found.stage.name[lang],
       init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
   };
+
+  startRef.current = () => { const p = quickPick(heroSave(save, hero)); startStage(p.stageId, p.heroic); };
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
     if (!game) return;
@@ -159,15 +182,18 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, ...(keyOut ? { key: keyOut } : {}) });
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(result.won || gaveUp ? {} : { fall: fallOf(run) }), ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
 
+  if (finished) console.warn("TPDBG page draws the result", finished.result.won);
   const closeGame = () => { setGame(null); setFinished(null); };
 
   let body;
-  if (page === "heroes" || !h) {
+  // from the home straight into the fight: nothing of the campaign's pages shows behind it
+  if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
+  else if (page === "heroes" || !h) {
     body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
       onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }} onExit={onExit} />;
   } else if (page === "hall") {
@@ -189,12 +215,13 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
-      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }}
+      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }} onWear={(uid) => { equip(save, hero, uid); changed(); }}
         extra={finished.key ? <KeyResult lang={lang} outcome={finished.key} /> : undefined}
         retryLabel={finished.key ? c(lang, "keyStart", { n: finished.key.after }) : undefined}
-        onRetry={() => { const id = finished.stageId, hard = finished.heroic, keyed = !!finished.key; closeGame(); setTimeout(() => startStage(id, hard, undefined, keyed), 60); }}
-        onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
-        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
+        backLabel={start === "go" ? c(lang, "toHome") : undefined}
+        onRetry={() => startStage(finished.stageId, finished.heroic, undefined, !!finished.key)}
+        onNext={(id) => startStage(id, finished.heroic)}
+        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
   </View>;
 }
@@ -226,7 +253,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
             <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
-            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · ★ {stars}</Text>
+            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · <Glyph k="star" size={12} /> {stars}</Text>
           </View>
         </Pressable>
         <Pressable onPress={() => onContinue(def.id, next ? next.id : null)} accessibilityRole="button" style={({ pressed }) => [styles.continue, { marginTop: 6 }, pressed && styles.pressed]}>
@@ -240,7 +267,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
         <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, pressed && styles.pressed]}>
           <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
           <Text style={[styles.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
-          <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
+          <Glyph k={def.role} size={18} />
           <Text style={styles.small}>{c(lang, "notStarted")}</Text>
           {!started.length && def.id === "warrior" ? <View style={styles.ribbon}><Text style={styles.ribbonText}>{c(lang, "startHereTag")}</Text></View> : null}
         </Pressable>
@@ -285,7 +312,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     <View style={styles.modeRow}>
       {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
         style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
-        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? `${c(lang, "heroic")}${canHeroic ? "" : " 🔒"}` : c(lang, "normal")}</Text>
+        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? c(lang, "heroic") : c(lang, "normal")}{hard && !canHeroic ? <> <Glyph k="lock" size={14} /></> : null}</Text>
       </Pressable>)}
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
@@ -315,7 +342,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
               <Text style={styles.zoneBlurb} numberOfLines={2}>{open ? zone.blurb[lang] : c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}</Text>
             </View>
             <View style={{ alignItems: "flex-end", gap: 4 }}>
-              {open ? <Text style={styles.zoneStars}>★ {stars}/27</Text> : <Text style={styles.lock}>🔒</Text>}
+              {open ? <Text style={styles.zoneStars}><Glyph k="star" size={14} /> {stars}/27</Text> : <Glyph k="lock" size={24} />}
               {open ? <View style={styles.zoneBar}><View style={[styles.zoneBarFill, { width: `${Math.round((100 * zone.stages.filter((s) => (heroic ? h.heroic : h.stars)[s.id]).length) / 9)}%`, backgroundColor: zone.color }]} /></View> : null}
             </View>
           </View>
@@ -357,7 +384,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
           <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
             style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
             <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]} accessibilityLabel={c(lang, `kind_${stage.kind}`)}>
-              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Text style={styles.nodeText}>🔒</Text>}
+              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Glyph k="lock" size={24} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
@@ -365,7 +392,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
               {boss && boss.name[lang] !== stage.name[lang] ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
             </View>
             {portrait ? <Image source={portrait} style={big ? styles.stageBossBig : styles.stageBoss} /> : null}
-            <Text style={styles.stageStars}>{"★".repeat(got)}<Text style={{ color: "#4a4256" }}>{"★".repeat(3 - got)}</Text></Text>
+            <View style={styles.stageStars} accessible accessibilityLabel={`${got}/3`}>{[1, 2, 3].map((n) => <Glyph key={n} k={n <= got ? "star" : "starEmpty"} size={15} />)}</View>
           </Pressable>
         </Animated.View>;
       })}
@@ -442,7 +469,7 @@ function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave
           <Text style={styles.stageName} numberOfLines={1}>{stage.name[lang]}</Text>
           <Text style={styles.small} numberOfLines={1}>{zone.name[lang]} · {ready ? (best ? c(lang, "keyBest", { n: best }) : c(lang, "keyNoBest")) : c(lang, "keyLocked")}</Text>
         </View>
-        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Text style={styles.lock}>🔒</Text>}
+        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Glyph k="lock" size={24} />}
       </Pressable>;
     })}
   </View>;
@@ -491,7 +518,7 @@ function KeyResult({ lang, outcome: o }: { lang: Lang; outcome: KeyOutcome }) {
     <Animated.Text entering={ZoomIn.delay(1450).springify().damping(9)} style={[styles.keyBig, { color: up ? "#ffd36a" : down ? "#e0624f" : "#e0d4ee" }]}>
       {up ? c(lang, "keyUp", { a: o.played, b: o.after }) : down ? c(lang, "keyDown", { a: o.played, b: o.after }) : c(lang, "keyKept", { n: o.after })}
     </Animated.Text>
-    {o.fast ? <Text style={styles.firstClear}>{c(lang, "keyFast")}</Text> : null}
+    {o.fast ? <Text style={styles.renownGain}>{c(lang, "keyFast")}</Text> : null}
     {o.newBest ? <Text style={styles.renownGain}>{c(lang, "keyNewBest", { n: o.played, embers: o.embers })}</Text> : null}
     {o.newWeekBest ? <Text style={styles.small}>{c(lang, "keyNewWeek")}</Text> : null}
   </Animated.View>;
@@ -521,25 +548,31 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
 function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   if (!gain || (!gain.points && !gain.codex.found.length)) return null;
   return <>
-    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}>{seasonGainLine(lang, gain.points).text}</Text> : null}
-    {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>📖 {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
+    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}><SeasonGainLine lang={lang} n={gain.points} /></Text> : null}
+    {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}><Glyph k="codex" size={15} /> {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
   </>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, renown, retryLabel }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, onWear, extra, renown, retryLabel, backLabel }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
   /** Solo campaign only: the optional "Double the gold" bonus (ads/RewardOffers.tsx) adds this much gold. Never in co-op. */
   onBonusGold?: (copper: number) => void;
+  /** Solo: wear a piece of the loot straight from the result. */
+  onWear?: (uid: number) => void;
   /** Co-op: shown above the buttons (the party members to add as friends); a keyed run: the key's change. */
   extra?: ReactNode;
   /** Solo campaign only: the account's renown after the run, for the "next goal" line after a first win in the first zone. */
   renown?: number;
   /** A keyed run: the retry button runs the key held now (no Next: the ladder picks the dungeon). */
   retryLabel?: string;
+  /** The way out's own words (the home, after a fight started there). */
+  backLabel?: string;
 }) {
   const { result, reward: r, gaveUp } = finished;
+  // a short phone: smaller letters, so the loot and its button stay above the big one
+  const short = useWindowDimensions().height < 740;
   const found = stageById(finished.stageId)!;
   const h = heroSave(save, hero);
   const nextId = useMemo(() => {
@@ -557,78 +590,101 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   const cue = useCues(["shard0", "shard1", "shard2", "coins", "levelup", "latch", "chest"]);
   useEffect(() => {
     if (result.won) for (let n = 1; n <= result.stars; n++) cue(`shard${n - 1}`, 250 + n * 260);
-    cue("coins", 950);
+    cue("coins", 620);
     if (r.levels > 0) cue("levelup", 1300);
     if ((finished.account?.levelAfter ?? 0) > (finished.account?.levelBefore ?? 0)) cue("chest", 1500);
-    if (result.won) r.items.forEach((_, i) => cue("latch", 1700 + i * 350));
+    if (result.won) r.items.forEach((_, i) => cue(i ? "latch" : "chest", 420 + i * 260));
   }, [cue, result, r, finished]);
+  const goNext = result.won ? nextId : null;
+  const a = finished.account;
+  // the account's box only when it has news: the renown and embers themselves are in the line of spoils
+  const more = !!a && (a.levelAfter > a.levelBefore || !!finished.season?.points || !!finished.season?.codex.found.length || a.bestHeat || a.bounties.length > 0 || a.bountyBonus > 0 || a.unlocked.length > 0);
+  const betterInBag = save.bag.some((it) => itemScore(it) > (h.gear[it.slot] ? itemScore(h.gear[it.slot]!) : 0));
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
-    <ScrollView contentContainerStyle={styles.resultPage}>
-      <Animated.Text entering={ZoomIn.springify().damping(9)} style={[styles.resultTitle, { color: tone }]}>{title}</Animated.Text>
-      <Text style={styles.resultStage}>{found.stage.name[lang]}</Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 30 }]}>
+      <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
+      <Text style={styles.resultStage}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
       {result.won ? <View style={styles.starRow}>
-        {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(250 + n * 260).springify().damping(7)} style={[styles.bigStar, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
+        {[1, 2, 3].map((n) => { const size = (short ? 44 : 56) + (n === 2 ? (short ? 10 : 14) : 0); return <Animated.View key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={n === 2 ? { marginTop: -6 } : undefined}><Glyph k={n <= result.stars ? "star" : "starEmpty"} size={size} /></Animated.View>; })}
       </View> : null}
-      {r.firstClear ? <Animated.Text entering={FadeInUp.delay(1100)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
-      <Animated.View entering={FadeInUp.delay(900)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><CountUp style={styles.rewardXp} to={r.xp} delay={900} prefix="+" /></View>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "gold")}</Text><Money copper={r.gold} /></View>
-        {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(1300).springify().damping(8)} style={styles.levelBadge}>
-          <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
-          {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
-        </Animated.View> : null}
+      {finished.fight ? <Animated.View entering={ZoomIn.delay(120)} style={styles.figures}>
+        <Figure n={finished.fight.kills} word={c(lang, "figKills")} color="#ffd23c" />
+        {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
+        {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
+      </Animated.View> : null}
+      {finished.fall ? <FallCard lang={lang} fall={finished.fall} gear={betterInBag} short={short} /> : null}
+      {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} short={short} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
+      {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
+        <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
+        {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
+      </Animated.View> : null}
+      <Animated.View entering={FadeInUp.delay(342)} style={styles.spoils}>
+        <View style={styles.spoil}><CountUp style={styles.rewardXp} to={r.xp} delay={340} prefix="+" /><Text style={styles.spoilWord}>{c(lang, "xp")}</Text></View>
+        <View style={styles.spoil}><Money copper={r.gold} /><Text style={styles.spoilWord}>{c(lang, "gold")}</Text></View>
+        {finished.account ? <View style={styles.spoil}><Embers n={finished.account.embers} prefix="+" style={styles.renownGain} /><Text style={styles.spoilWord}>{hw(lang, "embersWord")}</Text></View> : null}
+        {finished.account ? <View style={styles.spoil}><Text style={styles.renownGain}>+{finished.account.renown}</Text><Text style={styles.spoilWord}>{hw(lang, "renownWord")}{a?.heat ? ` · ${hw(lang, "heatTag", { n: a.heat })}` : ""}</Text></View> : null}
       </Animated.View>
       {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
-      {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
-          <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
+      {finished.account && more ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
+        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(570).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         <SeasonLine lang={lang} gain={finished.season} />
-        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
-        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(1600 + i * 250).springify().damping(12)} style={styles.rewardRow}>
+        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(608 + i * 250).springify().damping(12)} style={styles.rewardRow}>
           <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Embers n={b.embers} prefix="+" style={styles.renownGain} />
         </Animated.View>)}
-        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(1700 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
+        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(646 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
-        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(1700 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
+        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(646 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
       </Animated.View> : null}
-      {result.won ? <Animated.View entering={FadeInUp.delay(1500)} style={styles.rewardBox}>
-        <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
-        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={FadeInDown.delay(1700 + i * 350).duration(260)}
-          style={it.quality >= 3 || it.set !== undefined || it.unique ? [styles.lootGlow, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality], backgroundColor: `${QUALITY_COLOR[it.quality]}1f` }] : undefined}>
-          {it.unique || it.set !== undefined || it.quality === 4 ? <Text style={[styles.lootTag, { color: QUALITY_COLOR[it.quality] }]}>{c(lang, it.unique ? "bossItem" : it.set !== undefined ? "setPiece" : "epicDrop").toUpperCase()}</Text> : null}
-          <ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
-          : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
-        {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
-      </Animated.View> : null}
-      {goal && goalStage ? <Animated.View entering={FadeInUp.delay(1800)} style={[styles.rewardBox, styles.goalBox]}>
+      {goal && goalStage ? <Animated.View entering={FadeInUp.delay(684)} style={[styles.rewardBox, styles.goalBox]}>
         <Text style={styles.goalKicker}>{c(lang, "nextGoal").toUpperCase()}</Text>
         <Text style={styles.goalName}>▶ {goalStage.name[lang]}</Text>
         <Text style={styles.small}>{goalStage.story[lang]}</Text>
         {goal.unlock ? <Text style={[styles.small, { marginTop: 4, color: "#c9a8ff" }]}>{c(lang, "nextGoalUnlock", { n: goal.renownLeft, name: unlockName(lang, goal.unlock) })}</Text> : null}
       </Animated.View> : null}
       {extra}
-      {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
-        <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
-      </View> : <View style={{ gap: 10, marginTop: 18 }}>
-        {result.won && nextId ? <Pressable onPress={() => onNext(nextId)} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{c(lang, "next")}</Text></Pressable> : null}
-        <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{retryLabel ?? c(lang, "retry")}</Text></Pressable>
-        <Pressable onPress={onDone} style={styles.ghostBtn} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "toMap")}</Text></Pressable>
-      </View>}
     </ScrollView>
+    <View style={styles.resultBar}>
+      <BigButton label={doneOnly ?? (goNext ? c(lang, "nextPull") : retryLabel ?? (result.won ? c(lang, "againPull") : c(lang, "revenge")))}
+        onPress={() => { if (doneOnly) onDone(); else if (goNext) onNext(goNext); else onRetry(); }} />
+      {doneOnly ? null : <View style={styles.resultLinks}>
+        {goNext ? <Pressable onPress={onRetry} style={styles.ghostSmall} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "againPull")}</Text></Pressable> : null}
+        <Pressable onPress={onDone} style={styles.ghostSmall} accessibilityRole="button"><Text style={styles.ghostText}>{backLabel ?? c(lang, "toMap")}</Text></Pressable>
+      </View>}
+    </View>
   </Animated.View>;
 }
 
+
+function Figure({ n, word, color, prefix = "" }: { n: number; word: string; color: string; prefix?: string }) {
+  return <View style={{ alignItems: "center", flex: 1 }}>
+    <Outlined size={34} color={color} edge="#160a10">{`${prefix}${n}`}</Outlined>
+    <Text style={styles.figureWord} numberOfLines={1} adjustsFontSizeToFit>{word}</Text>
+  </View>;
+}
+
+/** The result's one big button. It waits half a second, so a thumb still steering can't press it by accident. */
+function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const born = useRef(Date.now());
+  return <Pressable onPress={() => { if (Date.now() - born.current > 500) onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.bigBtn, pressed && { transform: [{ scale: 0.96 }, { translateY: 3 }] }]}>
+    <Outlined size={label.length > 14 ? 26 : 36} edge="#7a2c04" width={3}>{label}</Outlined>
+  </Pressable>;
+}
+
 export const styles = StyleSheet.create({
+  figures: { flexDirection: "row", alignSelf: "stretch", marginTop: 6, marginBottom: 2 },
+  figureWord: { color: "#e8dcc8", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, ...TITLE },
+  resultBar: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 22, backgroundColor: "rgba(10,5,16,0.92)", borderTopWidth: 2, borderTopColor: "#ffb52e" },
+  bigBtn: { backgroundColor: "#ffa62a", borderRadius: 20, borderWidth: 3, borderColor: "#ffe08a", borderBottomWidth: 9, borderBottomColor: "#9a4208", minHeight: 74, alignItems: "center", justifyContent: "center" },
+  resultLinks: { flexDirection: "row", gap: 10, marginTop: 10 },
+  ghostSmall: { flex: 1, minHeight: 44, borderRadius: 14, borderWidth: 2, borderColor: "#6b5326", backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   goalBox: { borderColor: colors.gold, borderWidth: 1.5 },
   goalKicker: { color: colors.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
   goalName: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginTop: 2 },
-  lootGlow: { borderWidth: 1, borderRadius: 8, padding: 6, marginVertical: 3, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
-  lootTag: { fontSize: 10, fontWeight: "900", letterSpacing: 1.5, marginBottom: 2 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", ...TITLE },
   muted: { color: colors.muted, fontSize: 13, marginTop: 4 },
   small: { color: colors.muted, fontSize: 12 },
   pressed: { transform: [{ scale: 0.98 }] },
@@ -642,7 +698,6 @@ export const styles = StyleSheet.create({
   ribbonText: { color: "#1a1206", fontWeight: "800", fontSize: 10 },
   heroImg: { width: 64, height: 64 },
   heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },
-  role: { fontSize: 12 },
   goldRow: { alignItems: "center", marginTop: 16 },
   heroBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 10 },
   ring: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, overflow: "hidden", backgroundColor: "#0b0810" },
@@ -658,7 +713,7 @@ export const styles = StyleSheet.create({
   modeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   modeText: { color: colors.gold, fontWeight: "800" },
   continue: { marginTop: 12, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 14, shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
-  continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, fontFamily: TITLE_FONT },
+  continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, ...TITLE },
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
   road: { width: 4, height: 16, alignSelf: "center", borderRadius: 2 },
   zoneCard: { borderRadius: 16, borderWidth: 1.5, overflow: "hidden", padding: 14, backgroundColor: "#120c1a", minHeight: 96 },
@@ -669,27 +724,25 @@ export const styles = StyleSheet.create({
   zoneShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.45)" },
   zoneRow: { flexDirection: "row", gap: 10 },
   zoneLevels: { fontSize: 11, fontWeight: "800", letterSpacing: 1, textShadowColor: "#000", textShadowRadius: 5 },
-  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", marginTop: 2, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
   zoneBlurb: { color: "#ece4f4", fontSize: 12, marginTop: 4, textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   zoneStars: { color: "#ffd36a", fontWeight: "800" },
   zoneBar: { width: 70, height: 5, borderRadius: 3, backgroundColor: "#2a2236", overflow: "hidden" },
   zoneBarFill: { height: 5 },
-  lock: { fontSize: 22 },
   zoneHead: { minHeight: 200, justifyContent: "space-between", overflow: "hidden", marginBottom: 12 },
   zoneHeadShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.5)" },
   path: { width: 3, height: 12, marginLeft: 31, borderRadius: 2 },
   stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: "#33284a", backgroundColor: "#160f1f", padding: 10 },
   node: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0e0914" },
   nodeImg: { width: 36, height: 36, borderRadius: 18 },
-  nodeText: { color: "#fff6e0", fontSize: 16, fontWeight: "900" },
   stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },
+  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", marginTop: 1, ...TITLE },
   stageBoss: { width: 40, height: 40 },
   stageBossBig: { width: 56, height: 56 },
-  stageStars: { color: "#ffd36a", fontSize: 13, letterSpacing: 1 },
+  stageStars: { flexDirection: "row", gap: 1 },
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 },
   card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18, width: "100%", maxWidth: 440, maxHeight: "92%", alignSelf: "center" },
-  cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
+  cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginTop: 4, ...TITLE },
   cardBoss: { width: 130, height: 130, alignSelf: "center", marginVertical: 8 },
   story: { color: "#e0d4ee", fontSize: 14, lineHeight: 20, fontStyle: "italic", marginTop: 6 },
   goal: { marginTop: 12, borderRadius: 10, backgroundColor: "#22182e", padding: 10, borderLeftWidth: 3, borderLeftColor: colors.gold },
@@ -699,29 +752,30 @@ export const styles = StyleSheet.create({
   twistText: { color: "#e8dcc8", fontSize: 13, marginTop: 3 },
   rules: { color: "#ffd36a", fontSize: 11, marginTop: 8 },
   startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, fontFamily: TITLE_FONT },
+  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
   ghostBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15 },
-  resultWrap: { backgroundColor: "rgba(6,4,10,0.88)" },
-  resultPage: { padding: 22, paddingTop: 70, paddingBottom: 60 },
-  resultTitle: { fontSize: 52, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 16 },
+  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15, ...TITLE },
+  resultWrap: { backgroundColor: "rgba(8,4,14,0.93)" },
+  resultPage: { padding: 22, paddingTop: 48, paddingBottom: 18 },
+  resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
-  starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },
-  bigStar: { color: "#ffd36a", fontSize: 54, textShadowColor: "#ffb400", textShadowRadius: 18 },
-  firstClear: { color: "#9fe0a0", textAlign: "center", fontWeight: "900", letterSpacing: 2, marginTop: 4 },
+  starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 4 },
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
+  spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 8, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
+  spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },
+  spoilWord: { color: colors.muted, fontSize: 11, fontWeight: "700" },
   rewardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
   levelBadge: { alignItems: "center", backgroundColor: "#2a1f08", borderRadius: 10, borderWidth: 1, borderColor: colors.gold, padding: 10 },
   renownGain: { color: "#ffb46a", fontWeight: "900", fontSize: 14 },
-  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center" },
+  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", textAlign: "center", ...TITLE },
   keyBox: { marginTop: 12, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: colors.gold, padding: 12, gap: 4 },
   keyTitle: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "900" },
-  keyHeld: { color: "#ffd36a", fontSize: 18, fontWeight: "900", fontFamily: TITLE_FONT },
+  keyHeld: { color: "#ffd36a", fontSize: 18, fontWeight: "900", ...TITLE },
   keyTwist: { fontWeight: "800", fontSize: 13, marginTop: 4 },
   keyRow: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, backgroundColor: "#120c1a", paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 },
   keyGo: { color: colors.gold, fontWeight: "900" },
-  keyBig: { color: "#ffd36a", fontSize: 30, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", marginTop: 4 },
-  levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", fontFamily: TITLE_FONT }
+  keyBig: { color: "#ffd36a", fontSize: 30, fontWeight: "900", textAlign: "center", marginTop: 4, ...TITLE },
+  levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", ...TITLE }
 });

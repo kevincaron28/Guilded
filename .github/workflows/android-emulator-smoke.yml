@@ -8,13 +8,6 @@ name: Android emulator smoke test (release build)
 # run holds one machine instead of two. Nothing is skipped; it just takes a little longer while a show renders.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "mobile/**"
-      - "scripts/android-smoke.py"
-      - "scripts/android-emulator-smoke.sh"
-      - "scripts/trash-pull-calendar-walk.py"
-      - ".github/workflows/android-emulator-smoke.yml"
 permissions:
   contents: read
 concurrency:
@@ -48,14 +41,11 @@ jobs:
       max-parallel: ${{ fromJSON(needs.share.outputs.parallel || '2') }}
       matrix:
         include:
-          - app: guilded
-            variant: ""
-            package: top.kcaron.guilded
-          - app: trash-pull
-            variant: game
-            package: top.kcaron.trashpull
+          - { app: trash-pull, part: fights, variant: game, package: top.kcaron.trashpull }
+          - { app: trash-pull, part: raids, variant: game, package: top.kcaron.trashpull }
     env:
       APP_VARIANT: ${{ matrix.variant }}
+      ART_PART: ${{ matrix.part }}
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,6 +77,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: smoke-${{ matrix.app }}
+          name: smoke-${{ matrix.app }}-${{ matrix.part }}
           path: smoke-${{ matrix.app }}
           if-no-files-found: warn

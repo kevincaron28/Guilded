@@ -211,7 +211,7 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   cindermaw: { sprite: "magma_hound", scale: 3.0 }, baron_smolder: { sprite: "ember_wraith", scale: 2.8 },
   steward_ashveil: { sprite: "ash_cultist", scale: 2.8 }, pyrrhos: { sprite: "molten_giant", scale: 1.7 },
   whelpmaster_grubb: { sprite: "candle_digger", scale: 3.2 }, overseer_vrakk: { sprite: "barrow_knight", scale: 2.5 },
-  // The Sunken Court: drawn with monster pictures until they get painted art of their own
+  // The Sunken Court (painted on the raid sheet; these are only the stand-ins if it is missing)
   sir_coralmere: { sprite: "barrow_knight", scale: 2.9 }, the_twice_drowned: { sprite: "bog_lurker", scale: 3.1 },
   gorrlo_tidecaller: { sprite: "moss_hulk", scale: 1.6 }, queen_velassa: { sprite: "mire_hag", scale: 2.0 }
 };
@@ -228,7 +228,11 @@ export const CAMPAIGN_ARENAS: { id: string; name: Text }[] = [
   { id: "cinder", name: t("Cinderdeep", "Gouffre-Braise") },
   { id: "blight", name: t("Blightmarch", "Marche-Rouille") },
   // Trash Pull 1.3's Frost Crypt (Frosthollow's floor, walls and stones until it has its own)
-  { id: "frost_crypt", name: t("The Frost Crypt", "La crypte de givre") }
+  { id: "frost_crypt", name: t("The Frost Crypt", "La crypte de givre") },
+  // the raids with their own ground (24 Dec 2026)
+  { id: "sunken_court", name: t("The Sunken Court", "La Cour engloutie") },
+  { id: "roost", name: t("Obsidra's Roost", "Le perchoir d'Obsidra") },
+  { id: "hollow_crown", name: t("The Hollow Crown", "La Couronne creuse") }
 ];
 
 let added = false;
@@ -271,8 +275,12 @@ const LENGTH_0_9: Record<StageKind, [number, number]> = { hunt: [120, 255], hold
  * schedule before it is squeezed by the same factor (progress.ts stageWaves), so a stage keeps its fights, kills and XP,
  * only faster. The time after the boss comes is unchanged. A hold is squeezed whole. */
 export const WAVE_PACE: Record<StageKind, number> = { hunt: 0.55, hold: 0.6, elite: 0.55, zone: 0.5, dungeon: 0.45, raid: 1 };
+/** The one-minute fights (Kevin, 24 December 2026): the boss lands at 0:42 and the minute is up at 1:00, with a short overtime;
+ * a hold is exactly a minute; a zone's great foe comes at 1:00. Dungeons and raids keep their length (co-op shares them). */
+export const ONE_MINUTE: Partial<Record<StageKind, [number, number]>> = { hunt: [42, 72], hold: [999, 60], elite: [42, 74], zone: [60, 100] };
 const LENGTH = Object.fromEntries(Object.entries(LENGTH_0_9).map(([kind, [bossAt, length]]) => {
-  const pace = WAVE_PACE[kind as StageKind];
+  const pace = WAVE_PACE[kind as StageKind], minute = ONE_MINUTE[kind as StageKind];
+  if (minute) return [kind, minute];
   return [kind, kind === "hold" ? [bossAt, Math.round(length * pace)] : [Math.round(bossAt * pace), Math.round(bossAt * pace) + length - bossAt]];
 })) as Record<StageKind, [number, number]>;
 
@@ -417,7 +425,7 @@ export const RAIDS: ZoneDef[] = [
     ]),
   zone("obsidraroost", t("Obsidra's Roost", "Le perchoir d'Obsidra"),
     t("A black dragon nests at the top of the mountain with her keepers, her guards and far too many whelps. Bring four friends, and somebody watch the eggs.", "Une dragonne noire niche au sommet de la montagne avec ses gardiens, ses gardes et beaucoup trop de dragonnets. Amène quatre amis, et que quelqu'un surveille les œufs."),
-    [60, 60], "ossuary", "ossuary", t("Obsidra's Roost", "Le perchoir d'Obsidra"), "#e0503a",
+    [60, 60], "roost", "roost", t("Obsidra's Roost", "Le perchoir d'Obsidra"), "#e0503a",
     { 1: ["roost_whelp", "cinder_imp"], 2: ["ash_cultist", "storm_harpy"], 3: ["barrow_knight"], elite: ["ogre_brute"] }, [
       ["raid", "whelpmaster_grubb", t("Whelpmaster Grubb", "Grubb, maître des dragonnets"), t("Grubb cracks every egg in the hatchery at once. Many whelps. Handle it.", "Grubb casse tous les œufs du couvoir d'un coup. Beaucoup de dragonnets. Débrouille-toi.")],
       ["raid", "overseer_vrakk", t("Overseer Vrakk", "Surveillant Vrakk"), t("The suppression hall is all traps and alarms. Someone stop pulling the levers, please.", "La salle de suppression n'est que pièges et alarmes. Que quelqu'un arrête de tirer les leviers, s'il vous plaît.")],
@@ -426,7 +434,7 @@ export const RAIDS: ZoneDef[] = [
     ]),
   zone("hollowcrown", t("The Hollow Crown", "La Couronne creuse"),
     t("The last king of the blighted land never died. His court waits for him in a spire of ash. Bring four friends.", "Le dernier roi de la terre rouillée n'est jamais mort. Sa cour l'attend dans une flèche de cendre. Amène quatre amis."),
-    [60, 60], "blight", "cinder", t("The Hollow Crown", "La Couronne creuse"), "#c06bff",
+    [60, 60], "hollow_crown", "hollow_crown", t("The Hollow Crown", "La Couronne creuse"), "#c06bff",
     { 1: ["crypt_rat", "gloam_ghoul"], 2: ["plaguebearer", "blight_gargoyle"], 3: ["stitched_brute"], elite: ["stitched_brute"] }, [
       ["raid", "gatewarden_vorn", t("Gatewarden Vorn", "Vorn, gardien de la porte"), t("The spire's gate is a man of stitched iron. He calls the barrow guard, and his fists fall like stars.", "La porte de la flèche est un homme de fer recousu. Il appelle la garde des tertres, et ses poings tombent comme des étoiles.")],
       ["raid", "matron_vexis", t("Matron Vexis", "Matrone Vexis"), t("The court's spider queen weaves in the dark. When she marks you, step away from your friends.", "La reine-araignée de la cour tisse dans le noir. Quand elle te marque, éloigne-toi de tes amis.")],
@@ -435,7 +443,7 @@ export const RAIDS: ZoneDef[] = [
     ]),
   zone("sunkencourt", t("The Sunken Court", "La Cour engloutie"),
     t("A palace sank into the fen a thousand years ago, and its court never noticed. The queen still holds audience under the water. Bring four friends, and hold your breath.", "Un palais a sombré dans le marais il y a mille ans, et sa cour ne s'en est jamais rendu compte. La reine donne encore audience sous l'eau. Amène quatre amis, et retiens ton souffle."),
-    [60, 60], "fen", "fen", t("The Sunken Court", "La Cour engloutie"), "#2ab8c8",
+    [60, 60], "sunken_court", "sunken_court", t("The Sunken Court", "La Cour engloutie"), "#2ab8c8",
     { 1: ["bloodgnat", "bog_lurker"], 2: ["mirejaw", "fen_hexer"], 3: ["barrow_knight"], elite: ["moss_hulk", "mire_hag"] }, [
       ["raid", "sir_coralmere", t("Sir Coralmere, Knight of the Gate", "Sire Coralmer, chevalier de la porte"), t("He has guarded the gate for a thousand years and nobody told him the palace sank. His drowned guard still answers. Don't stand in a line.", "Il garde la porte depuis mille ans et personne ne lui a dit que le palais a coulé. Sa garde noyée répond encore. Ne reste pas en ligne.")],
       ["raid", "the_twice_drowned", t("The Twice-Drowned", "Le Deux-fois-Noyé"), t("He drowned once in clean water and once in foul. He never decided which he liked better. When the water closes in, find the gap.", "Il s'est noyé une fois dans l'eau claire et une fois dans l'eau croupie. Il n'a jamais décidé laquelle il préférait. Quand l'eau se referme, trouve la brèche.")],

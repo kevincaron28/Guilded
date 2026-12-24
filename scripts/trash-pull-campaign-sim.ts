@@ -2,8 +2,8 @@
 // campaign in order, as a person would: retries a lost stage, wears better loot, spends talent points. Reports win rates per
 // zone, the hero's level when each zone ends and the play time.
 // Usage: npx tsx scripts/trash-pull-campaign-sim.ts [-- --heroes warrior,mage] [--heroic]
-import { HEROES, choose, step, type HeroId, type RunState } from "../mobile/src/play/engine.js";
-import { greedyPick, kiter } from "./trash-pull-bots.js";
+import { HEROES, type HeroId, type RunState } from "../mobile/src/play/engine.js";
+import { turn } from "./trash-pull-bots.js";
 import { ZONES } from "../mobile/src/campaign/content.js";
 import { equip, heroSave, newSave, reward, stageRun, judge, heroPower, type CampaignSave } from "../mobile/src/campaign/progress.js";
 import { itemScore, SLOTS } from "../mobile/src/campaign/gear.js";
@@ -13,8 +13,7 @@ function play(run: RunState, secondWind: boolean): RunState {
   let risen = false;
   while (run.phase !== "done" || (secondWind && !risen && !run.alive)) {
     if (run.phase === "done") { risen = true; run.alive = true; run.hp = Math.round(run.maxHp * 0.4); run.phase = "play"; run.killedBy = ""; continue; }
-    if (run.phase === "levelup") choose(run, greedyPick(run));
-    else step(run, kiter(run));
+    turn(run);
   }
   return run;
 }

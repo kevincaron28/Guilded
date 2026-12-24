@@ -2,8 +2,8 @@
 // campaign in order (as trash-pull-campaign-sim.ts does); when the hero first reaches each checked level, a copy of its save
 // fights the Frost Crypt at that level many times. Reports the win rate, the time left on wins and how far the Warden got.
 // Usage: npx tsx scripts/trash-pull-frost-crypt-sim.ts [--heroes warrior,mage] [--runs 30] [--levels 1,10,30,60]
-import { HEROES, choose, step, type HeroId, type RunState } from "../mobile/src/play/engine.js";
-import { greedyPick, kiter } from "./trash-pull-bots.js";
+import { HEROES, type HeroId, type RunState } from "../mobile/src/play/engine.js";
+import { turn } from "./trash-pull-bots.js";
 import { ZONES } from "../mobile/src/campaign/content.js";
 import { equip, heroSave, newSave, reward, stageRun, judge, heroPower, type CampaignSave, type HeroSave } from "../mobile/src/campaign/progress.js";
 import { itemScore, SLOTS } from "../mobile/src/campaign/gear.js";
@@ -14,8 +14,7 @@ function play(run: RunState, secondWind: boolean): RunState {
   let risen = false;
   while (run.phase !== "done" || (secondWind && !risen && !run.alive)) {
     if (run.phase === "done") { risen = true; run.alive = true; run.hp = Math.round(run.maxHp * 0.4); run.phase = "play"; run.killedBy = ""; continue; }
-    if (run.phase === "levelup") choose(run, greedyPick(run));
-    else step(run, kiter(run));
+    turn(run);
   }
   return run;
 }

@@ -18,7 +18,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
-without a Play upload. Release text: `mobile/store/trash-pull/release-1.2.0.md`.
+without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.0.md`.
 
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 
@@ -37,6 +37,7 @@ After playing it, "Build all six" (24 December 2026): twice the horde, a PULL fr
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
 - **The Road** as a painted path to scroll instead of a list of zone cards; **Heroes**, **Hall** and **Friends** pages in the home's style (outlined letters, big pictures, fewer boxes).
+- The home's small "RAID TIME KILLER" line sits behind the hero's hat and helmet: move it up under the logo, or drop it there (seen on the store pictures, 24 December 2026).
 - **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
 - **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
 - **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.

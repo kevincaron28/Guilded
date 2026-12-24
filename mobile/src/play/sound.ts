@@ -36,6 +36,7 @@ const LAYER: Record<string, string[]> = { kill: ["chop"], whoosh: ["draw"], ches
 const VOLUME: Record<string, number> = { hit: 0.2, slice: 0.45, slice2: 0.45, kill: 0.35, chop: 0.55, shard0: 0.3, shard1: 0.3, shard2: 0.3, tap: 0.4, click: 0.5,
   whoosh: 0.3, draw: 0.6, flip: 0.7, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7, suck: 0.7, boom: 1, ready: 0.5 };
 const POOL: Record<string, number> = { flip: 3, hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
+let probes = 0;
 const MUSIC_VOLUME = 0.4;
 /**
  * The sounds of a crowd being mown, and the shortest time (ms) between two of the same. On Android every play() makes the game wait
@@ -145,9 +146,11 @@ export class Sound {
       if (Math.abs(rate - pool.rates[at]!) > 0.02) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); pool.rates[at] = rate; }
     } catch { /* a player that cannot change speed plays at its own */ }
     try {
+      const rewound = pool.live[at];
       void player.seekTo(0);
       // Android: a player once started plays again from a rewind alone, and play() would hold the game until the phone's main thread is free
       if (Platform.OS !== "android" || !pool.live[at]) { player.play(); pool.live[at] = true; }
+      if (probes < 24 && rewound) { probes++; const was = player.currentTime; setTimeout(() => { console.log(`PERF SOUND ${name} playing ${player.playing} at ${was} then ${player.currentTime}`); }, 60); }
     } catch { /* a busy audio device skips one */ }
   }
 

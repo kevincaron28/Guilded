@@ -161,6 +161,23 @@ def open_every_page(pkg, out, problems):
             return
 
 
+def claim_gifts(day, out, problems, width):
+    """The sign-in gifts open by themselves on the hub: takes them, and leaves the hub clear for what follows. The confetti keeps
+    the hub moving, so the sheet cannot always be read: only a sheet that is read without its button counts as a problem."""
+    seen = texts()
+    button = next(((x, y) for t, x, y in seen if t == "Claim today's gifts"), None)
+    if button:
+        shell(f"input tap {button[0]} {button[1]}")
+        time.sleep(3)
+        shot(out, f"cal-{day}-gifts", width=width)
+    elif any(t == "Daily gifts" for t, _, _ in seen):
+        problems.append(f"{day}: the daily gifts have no button")
+    else:
+        print("  gifts: not readable, closed")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+
 def ally_fight(pkg, out, problems):
     """Co-op with AI allies, the part of it one phone can play: the first fight on the list, for a few seconds."""
     shell(f"am start -a android.intent.action.VIEW -d trashpull://open/coop {pkg}")
@@ -214,6 +231,7 @@ def main():
         for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "notifications -e visible false"):
             shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
         shot(out, f"cal-{day}-hub", width=full)
+        claim_gifts(day, out, problems, 420)
         shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.3)} 400")
         time.sleep(2)
         shot(out, f"cal-{day}-hub2", width=max(300, full if full > 420 else 0))

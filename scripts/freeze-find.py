@@ -8,7 +8,7 @@ shell, adb, shot, texts = walk.shell, walk.adb, walk.shot, walk.texts
 pkg, out, saves_path, mode = sys.argv[1:5]
 saves = json.load(open(saves_path)); w, h = 1080, 1920
 os.makedirs(out, exist_ok=True)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--user", "--break-system-packages", "pillow"], capture_output=True)
+from PIL import Image  # noqa: F401  (fails here rather than losing the pictures)
 apk = os.environ["APK"]
 adb("install", "-r", apk)
 for _ in range(12):
@@ -30,10 +30,10 @@ def start():
     walk.claim_gifts("diag", out, [], 0)
     b = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (w // 2, int(h * 0.8)))
     adb("logcat", "-c"); shell(f"input tap {b[0]} {b[1]}")
-stop = time.time() + 60 * 38
+stop = time.time() + 60 * 38; looks = 0
 good = bad = 0
 start(); time.sleep(5)
-while time.time() < stop:
+while time.time() < stop and looks < 2:
     began, turn, done = time.time(), 0, None
     while time.time() - began < 400 and not done:
         if mode.startswith("walk"):
@@ -55,7 +55,7 @@ while time.time() < stop:
         # with animations on, a won fight's rays turn for ever and the screen can't be read: a picture for each, looked at by eye
         shot(out, f"{mode}-look{good + bad + 1}", width=300)
         print(f"  NOT READABLE, picture {mode}-look{good + bad + 1}: {done}", flush=True)
-        good += 1; start(); time.sleep(5); continue
+        good += 1; looks += 1; start(); time.sleep(5); continue
     if found:
         good += 1; print(f"  RESULT SHOWN {found}", flush=True)
         adb("logcat", "-c"); shell(f"input tap {found[1]} {found[2]}"); time.sleep(5); continue

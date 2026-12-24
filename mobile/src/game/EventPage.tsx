@@ -1,6 +1,7 @@
 // The page of any dated event (game/events.ts), from the hub's banner: the dates, today's headliner with one big Fight, the
 // parade so far, the prizes with their progress, what the calendar opens next, and the player's style. A headliner fight is
 // the game screen with the event's run (game/eventRun.ts) and a result card of its own.
+import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -137,7 +138,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         <View style={st.heroRow}>
           <Image source={portrait} style={st.heroImg} />
           <View style={{ flex: 1 }}>
-            <Text style={[st.heroName, { color: heroDef.color }]}>{heroDef.name[lang]}</Text>
+            <Text style={[st.heroName, { color: readable(heroDef.color) }]}>{heroDef.name[lang]}</Text>
             <Text style={st.small}>{ew(lang, "yourLevel", { n: h.level })}</Text>
           </View>
         </View>

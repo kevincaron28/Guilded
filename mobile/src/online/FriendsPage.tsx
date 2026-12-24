@@ -7,6 +7,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { styles as cs } from "../campaign/CampaignPage";
 import { stageById } from "../campaign/content";
+import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import type { CoopLink, Friend } from "../coop/relay";
 import { useLink } from "./shared";
 import { QrCode } from "./QrCode";
@@ -46,8 +47,10 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
   const inLobby = link.room?.phase === "lobby";
   const add = () => { if (code.trim().length >= 6) { link.addFriend(code); setCode(""); } };
   return <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
-    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>‹ Trash Pull</Text></Pressable>
-    <Text style={cs.title}>{ow(lang, "friends")}</Text>
+    <PageBanner source={PAGE_BANNER.coop}>
+      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>‹ Trash Pull</Text></Pressable>
+      <Text style={[cs.title, { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{ow(lang, "friends")}</Text>
+    </PageBanner>
     {!me ? <View style={{ marginTop: 16 }}><ActivityIndicator color={colors.gold} /><Text style={[cs.muted, { textAlign: "center", marginTop: 8 }]}>{ow(lang, "notOnline")}</Text></View> : <>
       <View style={st.meBox}>
         <View style={{ flex: 1 }}>

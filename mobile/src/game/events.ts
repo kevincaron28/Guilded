@@ -27,6 +27,8 @@ export type Metric =
   /** The highest key won. */
   | "key";
 export type Prize = { k: "title" | "frame" | "look"; id: string };
+/** A sign-in gift (game/dailyGifts.ts): a look, or embers. */
+export type Gift = Prize | { k: "embers"; n: number };
 export interface Goal { metric: Metric; need: number; prize: Prize }
 export interface FestivalDef {
   id: string; name: Text; tag: Text; about: Text;
@@ -38,6 +40,8 @@ export interface FestivalDef {
   parade?: string[];
   /** The twist every headliner fight carries. */
   twist?: TwistId;
+  /** One gift for each day the player opens the game while it runs, in order; the days need not be in a row (game/dailyGifts.ts). */
+  gifts?: Gift[];
   goals: Goal[];
 }
 
@@ -50,10 +54,15 @@ const HEADLINERS = [
 export const EVENTS: FestivalDef[] = [
   {
     // The launch event. Its first day is the day Trash Pull goes public: move it with the launch (here, or on the website).
-    id: "great-pull-2027", name: t("The Great Pull", "Le Grand Ménage"), tag: t("Launch event", "Événement de lancement"),
+    id: "great-pull-2027", name: t("The Great Pull", "Le Grand Ménage"), tag: t("Launch event", "Lancement"),
     about: t("Trash Pull is open to the world, and every monster in it heard the news. They are coming all at once: twice the horde, softer targets, and a new headliner boss at the end of the line every day. Whatever your level, they meet you there.",
       "Trash Pull ouvre ses portes au monde entier, et tous les monstres ont eu la nouvelle. Ils arrivent tous en même temps : deux fois plus de monstres, plus fragiles, et une nouvelle tête d'affiche au bout de la file chaque jour. Peu importe ton niveau, ils t'attendent au tien."),
     start: "2027-01-07", days: 18, art: "victory", color: "#ffc94a", parade: HEADLINERS, twist: "great_pull",
+    // the launch sign-in bonus: seven gifts in the event's eighteen days (175 embers, then looks)
+    gifts: [
+      { k: "embers", n: 50 }, { k: "title", id: "opening_act" }, { k: "embers", n: 50 }, { k: "frame", id: "ticket" },
+      { k: "embers", n: 75 }, { k: "title", id: "front_row" }, { k: "look", id: "spotlight" }
+    ],
     goals: [
       { metric: "stamps", need: 1, prize: { k: "title", id: "day_one" } },
       { metric: "stamps", need: 4, prize: { k: "frame", id: "confetti" } },
@@ -81,7 +90,7 @@ export const EVENTS: FestivalDef[] = [
     // Season 2's event (game/season.ts SEASON_OF_EMBERS, 6 April to 3 May 2027): its last two weeks. Fire's headliners, one
     // more each day, under the Blood Moon (half again as many monsters, more experience and gold). Kevin picked the Season of
     // Embers on 23 December 2026.
-    id: "ember-night-2027", name: t("Ember Night", "Nuit des Braises"), tag: t("Season of Embers event", "Événement de la Saison des Braises"),
+    id: "ember-night-2027", name: t("Ember Night", "Nuit des Braises"), tag: t("Season event", "Événement de saison"),
     about: t("The Cinderdeep never really went out. Tonight its fires climb back to the surface, and the moon burns red over the crowd they bring. Beat the night's headliners as they come and clear the ashes.",
       "Le Gouffre-Braise ne s'est jamais vraiment éteint. Cette nuit, ses feux remontent à la surface, et la lune brûle rouge au-dessus de la foule qu'ils amènent. Bats les têtes d'affiche de la nuit à mesure qu'elles arrivent et nettoie les cendres."),
     start: "2027-04-20", days: 14, art: "defeat", color: "#ff7a2a", parade: ["cinderdeep-8", "cinderdeep-9", "sunscar-8", "sunscar-9"], twist: "blood_moon",
@@ -131,7 +140,7 @@ export function todaysHeadliner(def: FestivalDef, today: string): string | null 
 
 // ---- progress ----
 
-export interface FestivalState { stamps: string[]; n: Partial<Record<Exclude<Metric, "stamps">, number>>; claimed: number[] }
+export interface FestivalState { stamps: string[]; n: Partial<Record<Exclude<Metric, "stamps">, number>>; claimed: number[]; /** Sign-in gifts taken, and the day of the last one. */ gifts?: { n: number; last: string } }
 export const newFestival = (): FestivalState => ({ stamps: [], n: {}, claimed: [] });
 export const festivalState = (a: Account, def: FestivalDef): FestivalState => a.festivals?.[def.id] ?? newFestival();
 export const metricValue = (s: FestivalState, m: Metric): number => (m === "stamps" ? s.stamps.length : s.n[m] ?? 0);
@@ -145,7 +154,7 @@ export function countFestivals(a: Account, f: FestivalFacts, today: string): boo
   for (const def of EVENTS) {
     if (festivalPhase(def, today) !== "live") continue;
     const old = festivalState(a, def);
-    const s: FestivalState = { stamps: [...old.stamps], n: { ...old.n }, claimed: old.claimed };
+    const s: FestivalState = { stamps: [...old.stamps], n: { ...old.n }, claimed: old.claimed, ...(old.gifts ? { gifts: old.gifts } : {}) };
     const add = (m: Exclude<Metric, "stamps">, v: number) => { if (v > 0) { s.n[m] = (s.n[m] ?? 0) + Math.floor(v); any = true; } };
     add("kills", f.kills);
     add("endless", f.endlessMinutes ?? 0);
@@ -186,7 +195,7 @@ export function parseFestivals(raw: unknown): Record<string, FestivalState> | nu
   for (const def of EVENTS) {
     const r = (raw as Record<string, unknown>)[def.id];
     if (!r || typeof r !== "object") continue;
-    const { stamps, n, claimed } = r as Record<string, unknown>;
+    const { stamps, n, claimed, gifts } = r as Record<string, unknown>;
     const s = newFestival();
     if (Array.isArray(stamps)) s.stamps = [...new Set(stamps.filter((x): x is string => typeof x === "string" && !!def.parade?.includes(x)))];
     if (n && typeof n === "object") for (const m of ["kills", "endless", "weekly", "coop", "raid", "key"] as const) {
@@ -194,6 +203,10 @@ export function parseFestivals(raw: unknown): Record<string, FestivalState> | nu
       if (typeof v === "number" && Number.isFinite(v) && v > 0) s.n[m] = Math.floor(v);
     }
     if (Array.isArray(claimed)) s.claimed = [...new Set(claimed.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < def.goals.length))].sort((x, y) => x - y);
+    if (def.gifts && gifts && typeof gifts === "object") {
+      const { n: taken, last } = gifts as Record<string, unknown>;
+      if (typeof taken === "number" && Number.isInteger(taken) && taken > 0 && typeof last === "string" && /^\d{4}-\d{2}-\d{2}$/.test(last)) s.gifts = { n: Math.min(taken, def.gifts.length), last };
+    }
     out[def.id] = s;
   }
   return Object.keys(out).length ? out : null;

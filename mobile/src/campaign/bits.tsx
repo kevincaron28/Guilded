@@ -1,9 +1,10 @@
 // Small campaign pieces: money in gold, silver and copper coins, and an item line in its quality's colour.
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { QUALITY_COLOR, SETS, STATS, STAT_NAME, effectiveIlvl, itemName, itemScore, itemStats, uniquePerk, type Item } from "./gear";
 import { EFFECT_TEXT, type Effect } from "./talents";
+import { UPGRADE_ICON } from "./uiArt";
 import { c } from "./words";
 
 const COIN = { g: "#ffd36a", s: "#d6d9de", c: "#d08a4c" } as const;
@@ -18,6 +19,14 @@ export function Money({ copper, small }: { copper: number; small?: boolean }) {
       <Text style={[styles.coinNum, { fontSize: size }]}>{v}</Text>
       <View style={[styles.coin, { backgroundColor: COIN[k], width: size - 3, height: size - 3, borderRadius: (size - 3) / 2 }]} />
     </View>)}
+  </View>;
+}
+
+/** An amount of embers with their painted icon, the same everywhere (the hub, the Hall, bounties, results). */
+export function Embers({ n, prefix = "", style, size = 16 }: { n: number; prefix?: string; style?: StyleProp<TextStyle>; size?: number }) {
+  return <View style={styles.embers}>
+    <Image source={UPGRADE_ICON.heat} style={{ width: size, height: size, borderRadius: 3 }} />
+    <Text style={style}>{prefix}{n.toLocaleString()}</Text>
   </View>;
 }
 
@@ -44,6 +53,7 @@ export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Ite
 }
 
 const styles = StyleSheet.create({
+  embers: { flexDirection: "row", alignItems: "center", gap: 4 },
   money: { flexDirection: "row", alignItems: "center", gap: 6 },
   coinPart: { flexDirection: "row", alignItems: "center", gap: 2 },
   coinNum: { color: "#fff6e0", fontWeight: "800", fontVariant: ["tabular-nums"] },

@@ -1,5 +1,6 @@
 // The Hall: account progression shared by every hero (campaign/account.ts). Renown and what each level unlocks, the Hall
 // upgrades bought with embers (refundable for free), and the Heat pacts.
+import { Embers } from "./bits";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -32,7 +33,7 @@ export function RenownBar({ lang, account, onOpen }: { lang: Lang; account: Acco
       <View style={st.track}><View style={[st.fill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
     </View>
     <View style={st.embersBox}>
-      <Text style={st.embers}>🔥 {account.embers.toLocaleString()}</Text>
+      <Embers n={account.embers} style={st.embers} size={20} />
       <Text style={st.hallLink}>{hw(lang, "hall")} ›</Text>
     </View>
   </Pressable>;
@@ -55,7 +56,7 @@ export function BountyBoard({ lang, account }: { lang: Lang; account: Account })
           <Text style={[st.bountyText, done && st.bountyTextDone]}>{bountyText(lang, b)}</Text>
           {!done && b.need > 1 ? <View style={st.track}><View style={[st.fill, { width: `${Math.round((100 * got) / b.need)}%` }]} /></View> : null}
         </View>
-        <Text style={[st.bountyPay, done && { opacity: 0.5 }]}>{!done && b.need > 1 ? `${got}/${b.need}  ` : ""}🔥 {b.embers}</Text>
+        <View style={[st.bountyEnd, done && { opacity: 0.5 }]}>{!done && b.need > 1 ? <Text style={st.bountyPay}>{`${got}/${b.need}`}</Text> : null}<Embers n={b.embers} style={st.bountyPay} /></View>
       </View>;
     })}
     <Text style={cs.small}>{all ? hw(lang, "bountiesAll") : hw(lang, "bountiesNote", { n: BOUNTY_BONUS })}</Text>
@@ -79,7 +80,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
         <View style={st.track}><View style={[st.fill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
         <Text style={cs.small}>{r.need ? `${r.into.toLocaleString()} / ${r.need.toLocaleString()}` : ""}</Text>
       </View>
-      <Text style={st.embers}>🔥 {account.embers.toLocaleString()}</Text>
+      <Embers n={account.embers} style={st.embers} size={20} />
     </View>
     <BountyBoard lang={lang} account={account} />
     <EmberCacheOffer lang={lang} renownLevel={r.level} onGranted={(embers) => { account.embers += embers; changed(); }} />
@@ -100,7 +101,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
             {!open ? <Text style={st.lockText}>{hw(lang, "opensAt", { n: d.level })}</Text> : null}
           </View>
           {open && !full ? <Pressable onPress={() => { if (buyHall(account, d.id)) changed(); }} disabled={!afford} accessibilityRole="button" style={[st.buy, !afford && { opacity: 0.4 }]}>
-            <Text style={st.buyText}>🔥 {price}</Text>
+            <Embers n={price} style={st.buyText} />
           </Pressable> : open ? <Text style={st.full}>{hw(lang, "full")}</Text> : <Text style={st.lock}>🔒</Text>}
         </Animated.View>;
       })}
@@ -162,6 +163,7 @@ const st = StyleSheet.create({
   bountyCheck: { color: "#8a7a66", fontWeight: "900", fontSize: 15, width: 16, textAlign: "center" },
   bountyText: { color: "#f3e9ff", fontWeight: "700", fontSize: 14 },
   bountyTextDone: { color: "#8a7a66", textDecorationLine: "line-through" },
+  bountyEnd: { flexDirection: "row", alignItems: "center", gap: 8 },
   bountyPay: { color: "#ffb46a", fontWeight: "800", fontSize: 13, fontVariant: ["tabular-nums"] },
   bar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#1a1008", borderRadius: 14, borderWidth: 1, borderColor: "#6b4a1e", padding: 10, marginTop: 10 },
   badge: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#2a1b08", borderWidth: 2, borderColor: "#ff9a3c", alignItems: "center", justifyContent: "center" },

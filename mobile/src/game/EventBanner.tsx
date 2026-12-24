@@ -57,11 +57,13 @@ export function EventBanner({ view }: { view: BannerView }) {
         <View style={st.shade} />
         {view.live ? <Confetti height={HEIGHT} /> : null}
         <View style={st.faces} pointerEvents="none">
-          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: color, right: i * 46, zIndex: 3 - i, opacity: 1 - i * 0.18, width: 84 - i * 14, height: 84 - i * 14, borderRadius: 42 }]} />)}
+          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: color, right: i * 34, zIndex: 3 - i, opacity: 1 - i * 0.25, width: 80 - i * 14, height: 80 - i * 14, borderRadius: 42 }]} />)}
         </View>
         <View style={st.text}>
-          <Text style={[st.tag, { color }]}>{view.tag.toUpperCase()}</Text>
-          <Text style={st.name} numberOfLines={1} adjustsFontSizeToFit>{view.name}</Text>
+          <View style={{ paddingRight: 100 + Math.min(faces.length - 1, 1) * 24 }}>
+            <Text style={[st.tag, { color }]} numberOfLines={1}>{view.tag.toUpperCase()}</Text>
+            <Text style={[st.name, view.name.length > 14 && { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{view.name}</Text>
+          </View>
           {view.line ? <Text style={st.line} numberOfLines={1}>{view.line}</Text> : null}
           <Text style={st.when} numberOfLines={1}>{view.when}</Text>
         </View>
@@ -77,9 +79,9 @@ const st = StyleSheet.create({
   img: { borderRadius: 16 },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(10,5,16,0.5)" },
   piece: { position: "absolute", top: 0, width: 7, height: 7, borderRadius: 1.5 },
-  faces: { position: "absolute", right: 12, top: 14, height: 90, width: 180 },
+  faces: { position: "absolute", right: 10, top: 10, height: 84, width: 180 },
   face: { position: "absolute", top: 0, borderWidth: 2, backgroundColor: "#140c22" },
-  text: { padding: 12, paddingRight: 110 },
+  text: { padding: 12 },
   tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
   name: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 27, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 7, textShadowOffset: { width: 0, height: 2 } },
   line: { color: "#f3e6c4", fontWeight: "700", fontSize: 13, textShadowColor: "#000", textShadowRadius: 4 },

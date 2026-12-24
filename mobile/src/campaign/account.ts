@@ -10,6 +10,7 @@ import type { RunMods, SpawnEvent } from "../play/engine";
 import { parseBountyDay, trackBounties, type BountyDay, type BountyPaid } from "./bounties";
 import { parseStreakPaid, type StreakPaid } from "../game/streakRewards";
 import { parseCalendar, type CalendarState } from "../game/returnCalendar";
+import { parseSignIn, type SignInState } from "../game/dailyGifts";
 import { parseSeason, type SeasonState } from "../game/season";
 import { parseCosmetics, type Cosmetics } from "../game/cosmetics";
 import { parseCodex, type CodexState } from "../game/codex";
@@ -35,6 +36,8 @@ export interface Account {
   streakPaid?: StreakPaid;
   /** The 7-day return calendar (game/returnCalendar.ts). */
   calendar?: CalendarState;
+  /** The sign-in streak (game/dailyGifts.ts). */
+  signIn?: SignInState;
   /** 1.3: the season track's points and claimed tiers (game/season.ts). */
   season?: SeasonState;
   /** 1.3: owned and chosen titles, nameplate frames and hero looks (game/cosmetics.ts). */
@@ -225,9 +228,9 @@ export function parseAccount(text: string | null): Account {
     const life = raw.life && typeof raw.life === "object" ? Object.fromEntries(LIFE_KEYS.map((k) => [k, num((raw.life as unknown as Record<string, unknown>)[k])])) as unknown as Life : null;
     const streakPaid = parseStreakPaid(raw.streakPaid);
     const calendar = parseCalendar(raw.calendar);
-    const season = parseSeason(raw.season), cosmetics = parseCosmetics(raw.cosmetics), codex = parseCodex(raw.codex), events = parseEvents(raw.events), festivals = parseFestivals(raw.festivals);
+    const signIn = parseSignIn(raw.signIn), season = parseSeason(raw.season), cosmetics = parseCosmetics(raw.cosmetics), codex = parseCodex(raw.codex), events = parseEvents(raw.events), festivals = parseFestivals(raw.festivals);
     return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), oldRaids: typeof raw.oldRaids === "boolean" ? raw.oldRaids : (life?.raidWins ?? 0) > 0, ...(bounty ? { bounty } : {}), ...(life ? { life } : {}), ...(streakPaid ? { streakPaid } : {}), ...(calendar ? { calendar } : {}),
-      ...(season ? { season } : {}), ...(cosmetics ? { cosmetics } : {}), ...(codex ? { codex } : {}), ...(events ? { events } : {}), ...(festivals ? { festivals } : {}) };
+      ...(signIn ? { signIn } : {}), ...(season ? { season } : {}), ...(cosmetics ? { cosmetics } : {}), ...(codex ? { codex } : {}), ...(events ? { events } : {}), ...(festivals ? { festivals } : {}) };
   } catch { return newAccount(); }
 }
 export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }

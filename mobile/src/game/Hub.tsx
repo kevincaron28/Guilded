@@ -1,6 +1,7 @@
 // Trash Pull's hub (polish plan step 3): a game's home instead of an app's list. A top bar with the account level and the
 // purses, the hero last played standing on its zone with one big Play button, the other modes as picture tiles, and the
 // next account unlock as a goal. New players get the same hub with "Your first fight" on the Play button.
+import { readable } from "../play/readable";
 import { useEffect, type ReactNode } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
@@ -12,7 +13,7 @@ import { TITLE_FONT } from "../play/font";
 import { ZONE_BANNER } from "../campaign/art";
 import { Money } from "../campaign/bits";
 import { stageById } from "../campaign/content";
-import { nextStage, xpToLevel } from "../campaign/progress";
+import { MAX_HERO_LEVEL, nextStage, xpToLevel } from "../campaign/progress";
 import type { CampaignSave } from "../campaign/progress";
 import { renownLevel, UNLOCKS, type Account } from "../campaign/account";
 import { unlockName } from "../campaign/HallPage";
@@ -92,13 +93,13 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
     {/* the stage: the hero on its zone */}
     <Animated.View entering={FadeInDown.delay(60).springify().damping(16)}>
       <Pressable onPress={onHeroes} accessibilityRole="button" accessibilityLabel={g(lang, "changeHero")}>
-        <ImageBackground source={(zone && ZONE_BANNER[zone.id]) || ZONE_BANNER.brightvale!} resizeMode="cover" style={st.stage} imageStyle={st.stageImg}>
+        <ImageBackground source={(zone && ZONE_BANNER[zone.id]) || (h && !next ? ZONE_BANNER.blightmarch : undefined) || ZONE_BANNER.brightvale!} resizeMode="cover" style={st.stage} imageStyle={st.stageImg}>
           <View style={st.stageShade} />
           <View style={st.stageText}>
-            <Text style={[st.heroName, { color: def.color }]} numberOfLines={1} adjustsFontSizeToFit>{def.name[lang]}</Text>
+            <Text style={[st.heroName, { color: readable(def.color) }]} numberOfLines={1} adjustsFontSizeToFit>{def.name[lang]}</Text>
             <Text style={st.heroLine}>{fresh ? g(lang, "startHere") : g(lang, "heroLevel", { n: h?.level ?? 1 })}</Text>
-            {h ? <View style={st.xpTrack}><View style={[st.xpFill, { width: `${Math.round((100 * h.xp) / xpToLevel(h.level))}%` }]} /></View> : null}
-            <Text style={st.zoneLine} numberOfLines={fresh ? 3 : 1}>{zone ? zone.name[lang] : fresh ? g(lang, "startHereSub") : ""}</Text>
+            {h ? <View style={st.xpTrack}><View style={[st.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / xpToLevel(h.level))}%` }]} /></View> : null}
+            <Text style={st.zoneLine} numberOfLines={fresh ? 4 : 1}>{zone ? zone.name[lang] : fresh ? g(lang, "startHereSub") : h ? g(lang, "roadCleared") : ""}</Text>
             {!fresh ? <Text style={st.change}>{g(lang, "changeHero")} ›</Text> : null}
           </View>
           <View style={st.stand}>
@@ -127,7 +128,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
           <Text style={st.kicker}>{g(lang, "daily").toUpperCase()}</Text>
           <Text style={st.cryptName} numberOfLines={1}>{crypt.arena}</Text>
           <Text style={st.small} numberOfLines={1}>{crypt.boss}</Text>
-          {crypt.omen ? <Text style={st.omen} numberOfLines={1}>{lang === "fr" ? `1 minute · ${crypt.omen}` : `1 minute · ${crypt.omen}`}</Text> : null}
+          {crypt.omen ? <Text style={st.omen} numberOfLines={1}>{`1 minute · ${crypt.omen}`}</Text> : null}
           <Text style={st.timer}>{g(lang, "newCryptIn", { time: crypt.left })}</Text>
         </View>
         <Text style={st.chev}>›</Text>
@@ -141,7 +142,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
           <ImageBackground source={t.art} resizeMode="cover" style={st.tile} imageStyle={st.tileImg}>
             <View style={st.tileShade} />
             {t.badge ? <View style={st.badge}><Text style={st.badgeText}>{t.badge}</Text></View> : null}
-            <Text style={st.tileTitle} numberOfLines={1}>{t.title}</Text>
+            <Text style={st.tileTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t.title}</Text>
             <Text style={st.tileSub} numberOfLines={2}>{t.sub}</Text>
           </ImageBackground>
         </Pressable>

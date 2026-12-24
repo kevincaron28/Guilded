@@ -23,12 +23,18 @@ jobs:
         working-directory: mobile
       - run: npx tsc --noEmit -p .
         working-directory: mobile
+      - run: npx vitest@5.1.2 run src --reporter=dot
+        if: always()
+        working-directory: mobile
   screens:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       APP_VARIANT: game
       CI: "1"
+      # the pictures never touch the live game: the online link and the website of this export lead nowhere
+      EXPO_PUBLIC_COOP_RELAY: ws://127.0.0.1:9/never
+      EXPO_PUBLIC_GUILDED_WEB_URL: http://127.0.0.1:9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

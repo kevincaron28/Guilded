@@ -1,7 +1,9 @@
 // A picture of every Trash Pull screen, in English and French, on a small and a large phone: the game exported for the web
 // (APP_VARIANT=game) and walked by Playwright with prepared saves and a chosen day. Used to look the game over before a release
 // (docs/plans/TRASH_PULL_ROADMAP.md) and run by .github/workflows/trash-pull-screens.yml. Nothing leaves the machine: every
-// request that is not the export itself is answered here (the world board with made-up rows) or refused.
+// request that is not the export itself is answered here (the world board with made-up rows) or refused, the online link (a
+// WebSocket) talks to a made-up server below, and the workflow builds the export with an address that leads nowhere for it.
+// Playwright's page.route does not see WebSockets: without the two, each picture would make an account on the live server.
 //
 // Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--log]
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -21,21 +23,44 @@ const WALK = JSON.parse(readFileSync(resolve(here, "../../scripts/trash-pull-wal
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["trashpull.campaign.v1"])), a = clone(parse(WALK[who]["trashpull.account.v1"])); change(c, a); return { "trashpull.campaign.v1": c, "trashpull.account.v1": a }; };
+/** Today's sign-in gifts already taken, so the sheet stays closed where it is not the subject. */
+const claimed = (day, stores) => { const a = stores["trashpull.account.v1"]; if (a && !a.calendar) { a.calendar = { claimed: 4, last: day }; a.signIn = { last: day, streak: 4, best: 4, paid: [3] }; if (a.festivals === undefined && day >= "2027-01-07" && day <= "2027-01-24") a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: day } } }; } return stores; };
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
 const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "Sablewing", "Dorrin", "Pim", "Quillfeather", "Grumbold", "Isolde"];
 const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
 
+/** The online server, made up: my account, three friends, one open party. Never connects anywhere. */
+const online = (at, off) => (ws) => {
+  const say = (msg) => ws.send(JSON.stringify(msg));
+  ws.onMessage((raw) => {
+    const m = JSON.parse(String(raw));
+    if (off) return;
+    if (m.t === "hello") {
+      say({ t: "me", id: "p1", name: "Adventurer", tag: "0427", code: "TRSHPL", hidden: false });
+      say({ t: "friends", list: [
+        { id: "f1", name: "Tessaline", tag: "1180", state: "friend", st: "on", at }, { id: "f2", name: "Brix", tag: "7731", state: "friend", st: "run", fight: "brightvale-9", heroic: false, seats: 3, at },
+        { id: "f3", name: "Oakhollow", tag: "2054", state: "friend", st: "off", at: at - 7_200_000 }, { id: "f4", name: "Quillfeather", tag: "9032", state: "in" }, { id: "f5", name: "Pim", tag: "3309", state: "played" }] });
+    } else if (m.t === "save") say({ t: "saved", at });
+    else if (m.t === "lobbies") say({ t: "lobbies", list: [{ room: "ABCD", fight: "brightvale-9", heroic: false, seats: 2, lo: 5, hi: 9, roles: { tank: 1, healer: 0, damage: 1 }, host: "Tessaline", friend: true }] });
+  });
+};
+
 /** Each scenario: the save, the day, and the steps to its screens. `s` has tap (by its English and French label), shot and page. */
 const SCENES = {
   "new-player": { day: "2027-01-07", store: () => ({}), run: async (s) => { await s.shot("hub-new"); await s.tap("Your first fight", "Ton premier combat"); await s.shot("first-briefing", { fold: true }); } },
+  gifts: { day: "2027-01-12", gifts: true, store: () => ({ ...save("young", (_c, a) => { a.calendar = { claimed: 3, last: "2027-01-11" }; a.signIn = { last: "2027-01-11", streak: 6, best: 6, paid: [3] }; a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: "2027-01-11" } } }; }), ...CLOSED }), run: async (s) => {
+    await s.shot("gifts"); await s.tap("Claim today's gifts", "Prendre les cadeaux du jour"); await s.page.waitForTimeout(1200); await s.shot("gifts-claimed"); } },
+  "gifts-late": { day: "2027-03-12", gifts: true, store: () => ({ ...save("veteran", (_c, a) => { a.calendar = { claimed: 30, last: "2027-03-10" }; a.signIn = { last: "2027-03-10", streak: 29, best: 29, paid: [3, 7, 14, 21] }; }), ...CLOSED }), run: async (s) => {
+    await s.shot("gifts-late"); await s.tap("Claim today's gifts", "Prendre les cadeaux du jour"); await s.page.waitForTimeout(1200); await s.shot("gifts-late-claimed"); } },
   hub: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.shot("hub"); } },
   "hub-news": { day: "2027-01-03", store: () => ({ ...save("young"), "trashpull.whatsnew.v1": "1.0.0" }), run: async (s) => { await s.shot("hub-news"); } },
   "hub-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED, "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "keys"] }), run: async (s) => { await s.shot("hub-veteran"); } },
   crypt: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("TODAY'S CRYPT", "LA CRYPTE DU JOUR"); await s.shot("crypt"); } },
   world: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement mondial"); await s.shot("world"); } },
   "world-off": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("World board", "Classement mondial"); await s.shot("world-off"); } },
+  "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.shot("friends-none"); } },
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("⚙", "⚙"); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
@@ -44,10 +69,10 @@ const SCENES = {
     await s.tap("Campaign", "Campagne"); await s.tap(/^Mage · /, /^Mage · /); await s.shot("road");
     await s.tap("Brightvale", "Clairval", { last: true }); await s.shot("zone"); await s.tap(/LV 2$/i, /NIV 2$/i); await s.shot("briefing", { fold: true }); } },
   "road-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.tap("Campaign", "Campagne"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.shot("road-veteran");
+    await s.tap("Campaign", "Campagne", { last: true }); await s.tap(/^Warrior · /, /^Guerrier · /); await s.shot("road-veteran");
     await s.tap("Heroic", "Héroïque"); await s.shot("road-heroic"); await s.tap(/^Key \+\d+ ›/, /^Clé \+\d+ ›/); await s.shot("key-briefing", { fold: true }); } },
   character: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.tap("Campaign", "Campagne"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.tap("Character", "Personnage"); await s.shot("character-gear");
+    await s.tap("Campaign", "Campagne", { last: true }); await s.tap(/^Warrior · /, /^Guerrier · /); await s.tap("Character", "Personnage"); await s.shot("character-gear");
     await s.tap(/^Bags|^BAGS/, /^Sacs|^SACS/); await s.shot("character-bags"); await s.tap(/^Talents|^TALENTS/, /^Talents|^TALENTS/); await s.shot("character-talents"); } },
   hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.tap(/^420$/, /^420$/); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
@@ -55,7 +80,7 @@ const SCENES = {
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
   "season-embers": { day: "2027-04-10", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.shot("hub-embers"); await s.tap("Season of Embers", "Saison des Braises"); await s.shot("season-embers"); } },
-  codex: { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Codex", "Codex"); await s.shot("codex"); } },
+  codex: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.codex = { m: ["crypt_rat", "bat", "meadow_wolf", "bristle_boar"], b: ["greymane"], w: ["ember_bolt", "cleave"], day: "2027-02-20", paid: 60, owed: 25 }; }), ...CLOSED }), run: async (s) => { await s.tap("Codex", "Codex"); await s.shot("codex"); } },
   "event-pull": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-great-pull"); } },
   "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
   "event-frost": { day: "2027-02-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Frostfall", "Tombée du givre"); await s.shot("event-frostfall"); } },
@@ -84,7 +109,7 @@ const problems = [];
 
 async function scene(name, lang, size) {
   const def = SCENES[name], tag = `${lang}-${size}`;
-  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
   const at = Date.parse(`${def.day}T15:00:00Z`);
   await ctx.addInitScript(({ at, store, lang }) => {
     const shift = at - Date.now(), Real = Date;
@@ -94,12 +119,14 @@ async function scene(name, lang, size) {
       localStorage.setItem("seeded", "1"); localStorage.setItem("guilded.mobile.lang", lang); localStorage.setItem("guilded.play.sound", "off");
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }
-  }, { at, store: def.store(), lang });
+  }, { at, store: def.gifts ? def.store() : claimed(def.day, def.store()), lang });
+  await ctx.routeWebSocket(() => true, online(at, def.offline));
   const page = await ctx.newPage();
   await page.route((url) => !url.href.startsWith(origin) && !/^(data|blob):/.test(url.href), (route) => {
     if (!def.offline && /daily-run\.json/.test(route.request().url())) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(world(def.day)) });
     return route.abort();
   });
+  page.on("console", (m) => { if (m.type() === "error" && /React|hook|undefined|not a function/i.test(m.text())) problems.push(`${name} ${tag} console: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => problems.push(`${name} ${tag}: ${e.message.slice(0, 300)}`));
   const say = (en, fr) => (lang === "fr" ? fr : en);
   const s = {

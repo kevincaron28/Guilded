@@ -710,7 +710,8 @@ function calendar.statusText()
     table.insert(lines, L("Upcoming Discord raids:"))
     for i = 1, math.min(6, #raids) do
       local raid = raids[i]
-      table.insert(lines, string.format("%d. %s - %s%s", i, raid.title, date("%Y-%m-%d %H:%M", raid.at),
+      table.insert(lines, string.format("%d. %s - %s%s", i, raid.title,
+        ns.util and ns.util.dayText and ns.util.dayText(raid.at) or date("%Y-%m-%d %H:%M", raid.at),
         alreadyInGame(raid) and (" (" .. L("in the calendar") .. ")") or ""))
     end
   end

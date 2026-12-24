@@ -599,7 +599,6 @@ local DE = {
   ["Busy"] = "Besch\195\164ftigt",
   ["Call the roll"] = "Zum W\195\188rfeln aufrufen",
   ["Cancel plan"] = "Plan abbrechen",
-  ["Character name"] = "Charaktername",
   ["Check"] = "Pr\195\188fen",
   ["Only WoW Forever runs are scored"] = "Nur WoW-Forever-L\195\164ufe werden gewertet",
   ["Choose or create the raid core (team) that loot and standings use."] = "W\195\164hle oder erstelle die Raid-Stammgruppe f\195\188r Beute und Ranglisten.",
@@ -1396,7 +1395,6 @@ local ES = {
   ["Busy"] = "Ocupado",
   ["Call the roll"] = "Anunciar tirada",
   ["Cancel plan"] = "Cancelar plan",
-  ["Character name"] = "Nombre del personaje",
   ["Check"] = "Revisar",
   ["Only WoW Forever runs are scored"] = "Solo se punt\195\186an las partidas de WoW Forever",
   ["Choose or create the raid core (team) that loot and standings use."] = "Elige o crea el equipo de banda que usan el bot\195\173n y las clasificaciones.",
@@ -2134,7 +2132,6 @@ FR["Level 60: best 8 distinct routes. Maximum 3200. Verified route evidence requ
 FR["Provisional targets, fixed for this season. Hover for boss records."] = "Cibles provisoires fixes pour la saison. Survole pour les boss."
 
 -- Addon-only guilds and separate party games.
-FR["Character name"] = "Nom du personnage"
 
 FR["Beta: best 8 distinct routes. Level 30. Maximum 3200. Provisional targets."] = "B\195\170ta : 8 meilleurs parcours. Niveau 30. Maximum 3200. Cibles provisoires."
 FR["Not counted in best 8"] = "Hors des 8 meilleurs"

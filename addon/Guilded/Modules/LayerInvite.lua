@@ -985,6 +985,12 @@ function module.buildPage(page, helpers)
       end
     end
     if #list == 0 then empty:Show(); emptyHelp:Show() else empty:Hide(); emptyHelp:Hide() end
+    -- The steps follow the list: no gap under a short one.
+    local howY = -210 - (#list == 0 and 62 or math.min(#list, MAX_ROWS) * 28) - 12
+    if howTitle.ClearAllPoints then
+      howTitle:ClearAllPoints(); howTitle:SetPoint("TOPLEFT", page, "TOPLEFT", 0, howY)
+      how:ClearAllPoints(); how:SetPoint("TOPLEFT", page, "TOPLEFT", 0, howY - 20)
+    end
   end
   local elapsed = 0
   page:SetScript("OnShow", function() module.refreshPage() end)

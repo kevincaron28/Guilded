@@ -476,7 +476,6 @@ local DE = {
   ["Busy"] = "Besch\195\164ftigt",
   ["Call the roll"] = "Zum W\195\188rfeln aufrufen",
   ["Cancel plan"] = "Plan abbrechen",
-  ["Character name"] = "Charaktername",
   ["Check"] = "Pr\195\188fen",
   ["Choose or create the raid core (team) that loot and standings use."] = "W\195\164hle oder erstelle die Raid-Stammgruppe f\195\188r Beute und Ranglisten.",
   ["Clear all marks"] = "Alle Markierungen l\195\182schen",
@@ -1100,7 +1099,6 @@ local ES = {
   ["Busy"] = "Ocupado",
   ["Call the roll"] = "Anunciar tirada",
   ["Cancel plan"] = "Cancelar plan",
-  ["Character name"] = "Nombre del personaje",
   ["Check"] = "Revisar",
   ["Choose or create the raid core (team) that loot and standings use."] = "Elige o crea el equipo de banda que usan el bot\195\173n y las clasificaciones.",
   ["Clear all marks"] = "Borrar todas las marcas",
@@ -1680,7 +1678,6 @@ FR["Unranked"] = "Non class\195\169"
 
 
 -- Addon-only guilds and separate party games.
-FR["Character name"] = "Nom du personnage"
 
 
 -- Sidebar sections, bidding status and backup (6.3: these showed in English in French clients).

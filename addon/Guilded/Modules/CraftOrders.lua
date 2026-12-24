@@ -642,7 +642,7 @@ local CRAFTER_H = 15      -- a crafter line in the order form (16 left a reagent
 local SHOP_ROWS = 10      -- reagent rows of the shopping list
 local LIST_ROWS = 5      -- rows in each of the two lists
 local ROW_H = 28
-local MINE_ROW_H = 42   -- My requests rows carry a second line with the status chips
+local MINE_ROW_H = 48   -- My requests rows carry a second line with the status chips
 local MINE_ROWS = 8
 local MAX_PENDING = 5    -- requests of mine waiting for Discord or open there (the bot allows five)
 local NEW_COOLDOWN = 20  -- seconds between two requests for the same item
@@ -1816,16 +1816,16 @@ function orders.buildCraftingPage(page, helpers)
     local row = { frame = frame }
     row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.text:SetPoint(tall and "TOPLEFT" or "LEFT", frame, tall and "TOPLEFT" or "LEFT", 4, tall and -5 or 0)
-    row.text:SetWidth(width - 190)
+    row.text:SetWidth(width - (tall and 210 or 176))
     row.text:SetJustifyH("LEFT")
     if tall then
       row.chips = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      row.chips:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -21)
+      row.chips:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -28) -- under the buttons: the steps take the whole width
       row.chips:SetWidth(width - 8)
       row.chips:SetJustifyH("LEFT")
     end
     row.second = newButton(frame, "Done", 80, nil, 22)
-    row.second:SetPoint("RIGHT", frame, "RIGHT", -2, 0)
+    row.second:SetPoint(tall and "TOPRIGHT" or "RIGHT", frame, tall and "TOPRIGHT" or "RIGHT", -2, tall and -2 or 0)
     row.first = newButton(frame, "Claim", 80, nil, 22)
     row.first:SetPoint("RIGHT", row.second, "LEFT", -4, 0)
     local back = frame:CreateTexture(nil, "BACKGROUND")
@@ -2278,7 +2278,7 @@ local function renderRequest(view, page, y, off)
   if view.guildButton.SetChecked then view.guildButton:SetChecked(view.guildOnly and true or false) end
   view.guildButton:Show()
   place(view.onlineButton, page, 150, y + 3)
-  if view.onlineButton.label.SetWidth then view.onlineButton.label:SetWidth(140) end
+  if view.onlineButton.label.SetWidth then view.onlineButton.label:SetWidth(140); view.onlineButton.label:SetJustifyH("LEFT") end
   if view.onlineButton.SetChecked then view.onlineButton:SetChecked(view.onlineOnly and true or false) end
   view.onlineButton:Show()
   local prof = view.profession and (ns.util and ns.util.professionLabel and ns.util.professionLabel(view.profession) or view.profession) or L("All")
@@ -2497,6 +2497,7 @@ local function renderCraft(view, page, y, off, mine)
     place(view.forMeEmpty, page, 190, y + 22); view.forMeEmpty:SetWidth(math.max(60, (view.width or 580) - allWidth - 206)); view.forMeEmpty:Show()
   elseif view.forMeEmpty:GetText() ~= "" then view.forMeEmpty:SetWidth(view.width or 580); place(view.forMeEmpty, page, 4, y); view.forMeEmpty:Show(); y = y - 18
   else view.forMeEmpty:Hide() end
+  y = y - 8
   -- Shopping list across the orders you claimed.
   local shop = orders.shoppingList()
   view.shopHeader:SetText(string.format("%s (%d)", L("Shopping list"), #shop.rows))

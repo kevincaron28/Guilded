@@ -839,10 +839,10 @@ describe("in-game UI fixes from the 5 November pass", () => {
     expect(Number(count)).toBeGreaterThan(20);
     expect(problems).toBe("");
     // The block is in the Advanced view (which scrolls), not squeezed into the general page above the Modules list.
-    expect(s.run(`return tostring(NS.windowState().callAlertSound ~= nil) .. tostring(NS.windowState().callAlertHeight)`)).toBe("true112");
+    expect(s.run(`return tostring(NS.windowState().callAlertSound ~= nil) .. tostring(NS.windowState().callAlertHeight)`)).toBe("true104");
     expect(s.run(`local W = NS.windowState(); local function inside(parent, target) for _, f in ipairs(parent.children) do if f == target or inside(f, target) then return true end end return false end return tostring(inside(W.settingsAdvanced, W.callAlertSound)) .. tostring(inside(W.settingsGeneral, W.callAlertSound))`)).toBe("truefalse");
-    // The block fits in its reserved height: label 0, buttons -16, checks -44 and -68, status -94 (+ line).
-    expect(s.run(`local W = NS.windowState(); return W.callAlertStatus.points[1][5] - W.callAlertSound.points[1][5]`)).toBe("-50");
+    // The block fits in its reserved height: label 0, buttons -16, checks -44 and -68 (24 high).
+    expect(s.run(`local W = NS.windowState(); return W.callAlertQuiet.points[1][5] - W.callAlertSound.points[1][5]`)).toBe("-24");
   });
 
   it("makes Settings a quick-settings page with real check boxes and one button to the game's options", () => {

@@ -37,6 +37,15 @@ const VOLUME: Record<string, number> = { hit: 0.2, slice: 0.45, slice2: 0.45, ki
   whoosh: 0.3, draw: 0.6, flip: 0.7, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7, suck: 0.7, boom: 1, ready: 0.5 };
 const POOL: Record<string, number> = { flip: 3, hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
 const MUSIC_VOLUME = 0.4;
+/**
+ * The sounds of a crowd being mown, and the shortest time (ms) between two of the same. On Android every play() makes the game wait
+ * for the phone's main thread, which is busy drawing: a big fight asked for over a hundred a second and spent most of each frame
+ * waiting on sound. At most one of these also starts per frame (CROWD_GAP).
+ */
+const CROWD_CUES: Record<string, number> = { hit: 130, kill: 100, shard0: 70, shard1: 70, shard2: 70 };
+const CROWD_GAP = 30;
+/** Close kills or hits: past this gap (ms) a cue plays all its layers, inside it they take turns. */
+const LAYER_GAP = 260;
 
 /** One music player for the whole app: the menu theme, the dungeon loop and the boss fight hand over to each other. */
 class Music {
@@ -60,7 +69,10 @@ class Music {
 export const music = new Music();
 
 export class Sound {
-  private pools = new Map<string, { players: AudioPlayer[]; next: number }>();
+  private pools = new Map<string, { players: AudioPlayer[]; rates: number[]; next: number }>();
+  private lastCue = new Map<string, number>();
+  private lastCrowd = 0;
+  private turn = 0;
   on = true;
   private fight: "dungeon" | "boss" = "dungeon";
   private slices = 0;
@@ -75,7 +87,7 @@ export class Sound {
       for (const [name, file] of Object.entries(FILES)) {
         const players: AudioPlayer[] = [];
         for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
-        this.pools.set(name, { players, next: 0 });
+        this.pools.set(name, { players, rates: players.map(() => 1), next: 0 });
       }
       this.ready = true;
     } catch { this.ready = false; }
@@ -104,6 +116,17 @@ export class Sound {
     if (!this.on || !this.ready) return;
     if (cue === "boss") { this.bossFight(); return; }
     const name = ALIAS[cue] ?? cue;
+    const gap = CROWD_CUES[name];
+    if (gap) {
+      const now = Date.now(), kind = name.startsWith("shard") ? "shard" : name, since = now - (this.lastCue.get(kind) ?? 0);
+      if (since < gap || now - this.lastCrowd < CROWD_GAP) return;
+      this.lastCue.set(kind, now); this.lastCrowd = now;
+      if (since < LAYER_GAP && kind !== "shard") {
+        const one = name === "kill" ? ["kill", "chop"] : ["hit", "slice", "hit", "slice2"];
+        this.fire(one[this.turn++ % one.length]!, rate);
+        return;
+      }
+    }
     this.fire(name, rate);
     if (name === "hit") this.fire(this.slices++ % 2 ? "slice2" : "slice", rate);
     for (const extra of LAYER[name] ?? []) this.fire(extra, name === "kill" ? rate : 1);
@@ -112,11 +135,12 @@ export class Sound {
   private fire(name: string, rate = 1): void {
     const pool = this.pools.get(name);
     if (!pool) return;
-    const player = pool.players[pool.next]!;
-    pool.next = (pool.next + 1) % pool.players.length;
+    const at = pool.next, player = pool.players[at]!;
+    pool.next = (at + 1) % pool.players.length;
     try {
       // the pitch follows the speed (no pitch correction): a 5% faster pickup is a step higher, as the genre does it
-      if (rate !== 1 || player.playbackRate !== 1) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); }
+      // (the speed it already has is remembered here: asking the player waits for the phone's main thread)
+      if (Math.abs(rate - pool.rates[at]!) > 0.02) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); pool.rates[at] = rate; }
     } catch { /* a player that cannot change speed plays at its own */ }
     try { void player.seekTo(0); player.play(); } catch { /* a busy audio device skips one */ }
   }

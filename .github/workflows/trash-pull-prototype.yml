@@ -1,0 +1,17 @@
+name: Trash Pull prototype check
+# Opens the redesign prototype in a phone-sized browser and plays it. Only on its own branch; builds and ships nothing.
+on:
+  push:
+    branches: ["trash-pull-redesign-prototype"]
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.66.0 && npx playwright install --with-deps chromium
+      - run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/prototypes/trash-pull-one-minute/check.mjs" "$GITHUB_WORKSPACE/prototypes/trash-pull-one-minute"

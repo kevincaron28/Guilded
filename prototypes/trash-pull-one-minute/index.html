@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Trash Pull one-minute prototype</title>
+<meta name="claude:search" content="A playable feel test for a redesign of the phone game Trash Pull: a one-minute horde fight in the style of survivors games, with a home screen, slow-motion card picks, a big Pull attack, a boss and a result screen. Drag to run, tap to pull. Buttons at the top compare slow motion, full speed and full pause while picking a card.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+@font-face{font-family:Skranji;font-weight:700;src:url(art/skranji.woff2) format("woff2")}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0416;color:#f3e2b8;overflow:hidden;font:15px/1.2 Skranji,system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+header{flex:none;display:flex;gap:4px;align-items:center;justify-content:center;padding:4px 6px}
+header span{opacity:.75;font-size:13px;margin-right:2px}
+button{font:inherit;font-size:13px;color:#f3e2b8;background:#2a1838;border:2px solid #1c0b14;min-height:36px;padding:0 9px;cursor:pointer;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)}
+button[aria-pressed=true]{background:#e9942a;color:#2a0e04}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+main{flex:1;min-height:0;display:grid;place-items:center}
+canvas{display:block;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#0d0416}
+</style></head><body>
+<header><span id="lab">Cards</span><button id="slow" aria-pressed="true">Slow motion</button><button id="live" aria-pressed="false">Full speed</button><button id="pause" aria-pressed="false">Pause</button><button id="lang">FR</button><button id="snd" aria-pressed="true">Sound</button></header>
+<main><canvas id="c" aria-label="Trash Pull prototype: drag to run, tap to pull"></canvas></main>
+<div id="load">Loading…</div>
+<script type="module">
+import { createGame } from "./game.js";
+const $ = (i) => document.getElementById(i), W = 390, H = 844, cv = $("c"), ctx = cv.getContext("2d", { alpha: false });
+const NAMES = ["ember_bolt","chain_spark","frost_orbit","hourglass","winters_breath","kindled_mind","hordes","embers","greed","gate","hold","hunt","heroes","loot","heromage","logo","logofr","p_gnashfang","p_old_grimjaw"];
+const pic = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Could not load " + u)); i.src = u; });
+// ---- sound: starts on the first touch ----
+const SND = { hit:.35, kill:.5, chop:.6, hurt:.9, horn:.6, go:.6, beep:.6, shard0:.4, shard1:.4, shard2:.4, levelup:.7, flip:.9, pick:.8, whoosh:.7, chest:.8, coins:.8, defeat:.7, draw:.7, boom:1, spark:.7, fanfare:.8 };
+let ac = null, master = null, bufs = {}, music = null, soundOn = true; const last = {};
+async function audio() { if (ac) { if (ac.state === "suspended") ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); master = ac.createDynamicsCompressor(); master.connect(ac.destination); await Promise.all([...Object.keys(SND), "m_fight", "m_boss"].map(async (n) => { try { bufs[n] = await ac.decodeAudioData(await (await fetch(`sfx/${n}.mp3`)).arrayBuffer()); } catch {} })); if (game.G.state === "fight") song("m_fight"); } catch { ac = null; } }
+function song(n) { if (music) { try { music.stop(); } catch {} music = null; } if (!ac || !soundOn || !n || !bufs[n]) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[n]; s.loop = true; g.gain.value = .3; s.connect(g).connect(master); s.start(); music = s; }
+function sfx(name, vol = 1, rate = 1) { if (name === "music:boss") return song("m_boss"); if (name === "go") song("m_fight"); if (!ac || !soundOn || !bufs[name]) return; const now = ac.currentTime, gap = { hit:.045, kill:.04, chop:.05, draw:.09 }[name] || .015; if (now - (last[name] ?? -1) < gap) return; last[name] = now; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[name]; s.playbackRate.value = rate; g.gain.value = Math.min(1.2, vol * SND[name]); s.connect(g).connect(master); s.start(); if (name === "defeat" || name === "fanfare") song(null); }
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
+let game;
+function size() { const m = cv.parentElement.getBoundingClientRect(), k = Math.min(m.width / W, m.height / H), d = Math.min(window.devicePixelRatio || 1, size.max); cv.style.width = W * k + "px"; cv.style.height = H * k + "px"; cv.width = Math.round(W * k * d); cv.height = Math.round(H * k * d); size.k = k; size.s = cv.width / W; }
+size.max = 2;
+try {
+  const [atlas, floor, backdrop, meta] = await Promise.all([pic("art/atlas.webp"), pic("art/floor-vale.jpg"), pic("art/gloamwood.webp"), fetch("art/atlas.json").then((r) => r.json()), document.fonts.load("700 40px Skranji", "PULL! É")]);
+  const img = { atlas, floor, backdrop }; await Promise.all(NAMES.map(async (n) => { img[n] = await pic(`art/${n}.webp`); }));
+  game = createGame({ W, H, img, meta, sfx, buzz, makeCanvas: (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, lang: "en" });
+  try { game.G.bestKills = +localStorage.getItem("tp-proto-best") || 0; } catch {}
+  $("load").remove(); size(); addEventListener("resize", size); window.__tp = game;
+  // ---- one thumb ----
+  const at = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / size.k, y: (e.clientY - r.top) / size.k }; };
+  let st = null;
+  cv.addEventListener("pointerdown", (e) => { e.preventDefault(); audio(); const p = at(e); if (game.press(p)) return; if (st) { game.tap(); return; } st = { id: e.pointerId, bx: p.x, by: p.y, x: p.x, y: p.y, t: performance.now(), far: 0 }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+  cv.addEventListener("pointermove", (e) => { if (!st || e.pointerId !== st.id) return; const p = at(e); st.x = p.x; st.y = p.y; const dx = p.x - st.bx, dy = p.y - st.by, d = Math.hypot(dx, dy); st.far = Math.max(st.far, d); if (d > 44) { st.bx = p.x - dx / d * 44; st.by = p.y - dy / d * 44; } game.input.stick = d > 7 ? { x: dx / d, y: dy / d } : null; game.input.at = st; });
+  const up = (e) => { if (!st || e.pointerId !== st.id) return; const quick = performance.now() - st.t < 220 && st.far < 12 && e.type === "pointerup"; st = null; game.input.stick = null; game.input.at = null; if (quick) game.tap(); };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  const keys = new Set(), K = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
+  const steer = () => { let x = 0, y = 0; for (const k of keys) { x += K[k][0]; y += K[k][1]; } const l = Math.hypot(x, y); game.input.stick = l ? { x: x / l, y: y / l } : null; };
+  addEventListener("keydown", (e) => { if (e.target.tagName === "BUTTON") return; if (K[e.key]) { keys.add(e.key); steer(); e.preventDefault(); } else if (e.key === " " || e.key === "Enter") { e.preventDefault(); audio(); if (game.G.state !== "fight") { if (game.G.state === "home" || game.G.rt - game.G.resAt > .25) game.start(); } else game.tap(); } else if ("123".includes(e.key) && game.g?.cards) game.choose(+e.key - 1); });
+  addEventListener("keyup", (e) => { if (keys.delete(e.key)) steer(); });
+  // ---- the comparison buttons ----
+  for (const m of ["slow", "live", "pause"]) $(m).onclick = (e) => { game.G.mode = m; for (const o of ["slow", "live", "pause"]) $(o).setAttribute("aria-pressed", o === m); e.currentTarget.blur(); };
+  $("snd").onclick = (e) => { soundOn = !soundOn; $("snd").setAttribute("aria-pressed", soundOn); audio(); song(soundOn && game.G.state === "fight" ? (game.g.boss ? "m_boss" : "m_fight") : null); e.currentTarget.blur(); };
+  $("lang").onclick = (e) => { const fr = game.G.lang === "en"; game.G.lang = fr ? "fr" : "en"; document.documentElement.lang = game.G.lang; $("lang").textContent = fr ? "EN" : "FR"; $("lab").textContent = fr ? "Cartes" : "Cards"; $("slow").textContent = fr ? "Ralenti" : "Slow motion"; $("live").textContent = fr ? "Plein régime" : "Full speed"; $("snd").textContent = fr ? "Son" : "Sound"; size(); e.currentTarget.blur(); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (game.G.state === "fight") game.G.paused = true; ac?.suspend(); } else ac?.resume(); });
+  // ---- frames ----
+  let prev = performance.now(), slow = 0, was = "home";
+  const frame = (now) => {
+    requestAnimationFrame(frame); let dt = (now - prev) / 1000; prev = now; if (dt > .25) dt = 1 / 60;
+    if (dt > 1 / 40) slow += dt; else slow = Math.max(0, slow - dt * .5); if (slow > 2.5 && size.max > 1) { size.max = size.max > 1.4 ? 1.4 : 1; slow = 0; size(); }
+    for (let left = Math.min(dt, .066); left > 0; left -= 1 / 60) game.update(Math.min(left, 1 / 60));
+    if (game.G.state !== was) { was = game.G.state; if (was === "home") song(null); if (was === "result") try { localStorage.setItem("tp-proto-best", game.G.bestKills); } catch {} }
+    ctx.setTransform(size.s, 0, 0, size.s, 0, 0); game.draw(ctx);
+  };
+  requestAnimationFrame(frame);
+} catch (e) { $("load") && ($("load").textContent = "The prototype could not load. Reload the page."); console.error(e); }
+</script></body></html>

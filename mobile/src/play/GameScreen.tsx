@@ -257,12 +257,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   }, [submit, session]);
 
   const finish = useCallback((gaveUp: boolean) => {
+    console.log(`TPDIAG finish called ended=${ended.current}`);
     if (ended.current) return;
     ended.current = true;
     const run = session.run;
     sound.music(false);
     sound.play(run.won || (run.alive && !gaveUp) ? "victory" : "defeat");
-    if (onFinish) { onFinish(run, gaveUp); return; }
+    if (onFinish) { try { onFinish(run, gaveUp); console.log("TPDIAG onFinish returned"); } catch (e) { console.log("TPDIAG onFinish threw " + String(e) + " " + String((e as Error)?.stack)); throw e; } return; }
     saveLocal();
     const score = scoreOf(run);
     setResult({ run, score, gaveUp, mode: session.mode, practiceBest, day: session.day });
@@ -314,8 +315,10 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     const images: Images = { atlas, atlas2, atlas3, atlas4, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
+    let frames = 0; const beat = setInterval(() => { console.log(`TPDIAG beat frames=${frames} tick=${session.run.tick} phase=${session.run.phase} ui=${uiRef.current} fell=${Math.round(fellAt.current)} ended=${ended.current} hp=${session.run.hp} work=${Math.round(lastWork)}`); }, 3000);
+    console.log("TPDIAG loop starts");
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
+      raf = requestAnimationFrame(frame); frames++;
       // on a fast screen that cannot keep up, a steady 60 (FramePace)
       if (!pace.draw(now, last ? (now - last) / 1000 : 0, lastWork)) return;
       const began = performance.now();
@@ -451,6 +454,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
             setPhase("levelup");
           }, LEVEL_BEAT_MS);
         } else if (phase === "done") {
+          console.log(`TPDIAG done alive=${run.alive} by=${run.killedBy} tick=${run.tick} live=${liveRef.current} now=${Math.round(now)}`);
           // the boss falls in full view before the result comes; a hero who goes down gets a beat too
           if (blitz) { fellAt.current = now; fallMs.current = run.bossDown ? 1700 : run.alive ? 500 : 1100; if (!run.alive) { fx.fallen(run); sound.play("boom"); } else if (run.bossDown) fx.rout(run, now); }
           else finish(false);
@@ -479,7 +483,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       if (meterOnRef.current && meter.add(now, dtMs, lastWork, pace.cap60)) setMeterText(meter.text);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); clearInterval(beat); };
   }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----

@@ -28,7 +28,8 @@ import { asLang, t, type Lang } from "../i18n.js";
 //   steps   a personal checklist of the three above
 // With the rules gate on, pairing waits until the rules are accepted (games never do), and the applicant
 // role is given at that moment instead of on join (someone who accepted, left and came back gets it on
-// join). Button ids carry the server id so the same buttons work in a private message.
+// join). A server can also name a rules role, given for accepting them with the gate on or off.
+// Button ids carry the server id so the same buttons work in a private message.
 
 const guildService = createGuildService(prisma);
 // Exported so tests can stub settings lookups.
@@ -168,6 +169,33 @@ export async function giveApplicantRole(
   }
 }
 
+// The role for accepting the rules (GuildSettings.rulesRoleId), whether or not the gate is on. It is only ever added: pressing
+// the button again never takes it back. The caller checks the acceptance. False when the role is gone, carries staff
+// powers (never handed out by a button), or Discord refused it.
+export async function giveRulesRole(settings: Pick<GuildSettings, "rulesRoleId">, member: GuildMember, reason: string): Promise<boolean> {
+  const { rulesRoleId } = settings;
+  if (!rulesRoleId || member.roles.cache.has(rulesRoleId)) return true;
+  const role = member.guild.roles.cache.get(rulesRoleId);
+  if (!role || selfRoleProblem({ id: role.id, name: role.name, managed: role.managed, permissions: role.permissions.bitfield }, member.guild.id)) {
+    console.error(`Rules role ${rulesRoleId} is missing or cannot be handed out in ${member.guild.id}`);
+    return false;
+  }
+  try {
+    await member.roles.add(rulesRoleId, reason);
+    return true;
+  } catch (error) {
+    console.error(`Failed to assign rules role to ${member.id}`, error);
+    return false;
+  }
+}
+
+// Everything an accepted member is owed: the applicant role the gate held back, and the rules role.
+async function giveAcceptedRoles(guildId: string, settings: GuildSettings, member: GuildMember, reason: string): Promise<boolean> {
+  const applicant = await giveApplicantRole(guildId, settings, member, reason);
+  const rules = await giveRulesRole(settings, member, reason);
+  return applicant && rules;
+}
+
 async function loadProgress(guildId: string, settings: GuildSettings, member: GuildMember): Promise<OnboardingProgress> {
   const roles = offeredRoles(settings, member.guild);
   const owner = { guildId, discordUserId: member.id };
@@ -237,7 +265,7 @@ export async function handleOnboardingInteraction(interaction: ButtonInteraction
     if (!settings.rulesChannelId) {
       await interaction.editReply({ content: t(lang, "onboard.gone") });
     } else if (await rulesAccepted(guild.id, member.id)) {
-      const roleNote = await giveApplicantRole(guild.id, settings, member, "Rules already accepted") ? "" : `\n${t(lang, "onboard.roleFailed")}`;
+      const roleNote = await giveAcceptedRoles(guild.id, settings, member, "Rules already accepted") ? "" : `\n${t(lang, "onboard.roleFailed")}`;
       await interaction.editReply({ content: `${t(lang, "onboard.rules.already", { channel: `<#${settings.rulesChannelId}>` })}${roleNote}\n\n${await checklist()}`, components: [buttons()] });
     } else {
       await interaction.editReply(rulesPrompt(settings, discordGuild.id, lang));
@@ -255,8 +283,8 @@ export async function handleOnboardingInteraction(interaction: ButtonInteraction
         update: { rulesAcceptedAt: new Date() }
       });
     }
-    // With the gate on, the applicant role was held back on join: it comes now.
-    const roleNote = await giveApplicantRole(guild.id, settings, member, "Rules accepted") ? "" : `\n${t(lang, "onboard.roleFailed")}`;
+    // With the gate on, the applicant role was held back on join: it comes now, with the rules role.
+    const roleNote = await giveAcceptedRoles(guild.id, settings, member, "Rules accepted") ? "" : `\n${t(lang, "onboard.roleFailed")}`;
     const progress = { ...await loadProgress(guild.id, settings, member), rules: true };
     await interaction.editReply({ content: `${t(lang, "onboard.rules.thanks")}${roleNote}\n\n${await checklist(progress)}`, components: [buttons()] });
     return;

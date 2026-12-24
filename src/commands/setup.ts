@@ -48,6 +48,7 @@ import { botMessageFacts, ensureBotGuide, gettingStartedPost, updateBotMessages 
 import { dungeonGuideState, LFG_ROLE_NAMES } from "../services/dungeon-guide.js";
 import { guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
 import { asLang, tx, type Lang } from "../i18n.js";
+import { selfRoleProblem } from "../services/selfrole.js";
 import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, COMMUNITY_CHANNEL_SPECS, communityChannelNames, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, RETIRED_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
 import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
@@ -179,7 +180,7 @@ export async function gatherFacts(guild: DiscordGuild, guildId: string, settings
   const signupCanPin = signupChannel
     ? !!guild.members.me && !!signupChannel.permissionsFor(guild.members.me)?.has(PermissionFlagsBits.PinMessages)
     : null;
-  const autoRoles = [settings.applicantRoleId, settings.memberRoleId, ...settings.welcomeRoleIds]
+  const autoRoles = [settings.applicantRoleId, settings.memberRoleId, settings.rulesRoleId, ...settings.welcomeRoleIds]
     .filter((id): id is string => !!id)
     .map((id) => botCanAssign(guild, id))
     .filter((role): role is { name: string; botCanAssign: boolean } => role !== null);
@@ -443,6 +444,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         ? "🆕 **Applicant role** — given after accepting the rules: {role}"
         : "🆕 **Applicant role** — given automatically when someone joins: {role}", { role: roleLabel(lang, settings.applicantRoleId) }),
       T("🛡️ **Member role** — given when an application is approved (`/mod application approve`): {role}", { role: roleLabel(lang, settings.memberRoleId) }),
+      T("📜 **Rules role** — given for accepting the rules (needs the rules channel of step 5): {role}", { role: roleLabel(lang, settings.rulesRoleId) }),
       "",
       T("**My role must be above these roles** (Server Settings → Roles, drag me higher). The final checklist tells you if it isn't.")
     ].join("\n"));
@@ -451,6 +453,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         .setPlaceholder(T("🆕 Pick the applicant role")).setMinValues(1).setMaxValues(1)),
       new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(new RoleSelectMenuBuilder().setCustomId("setup:role-member")
         .setPlaceholder(T("🛡️ Pick the member role")).setMinValues(1).setMaxValues(1)),
+      new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(new RoleSelectMenuBuilder().setCustomId("setup:role-rules")
+        .setPlaceholder(T("📜 Pick the rules role (pick none to remove)")).setMinValues(0).setMaxValues(1)),
       navRow(6, lang, [button("autoroles-off", T("Turn auto-roles off"))])
     );
   }
@@ -1685,12 +1689,18 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
             ? T("Preview sent{where}. Try the buttons!", { where: `${sent.dm ? T(" to your DMs") : ""}${sent.dm && sent.channel ? T(" and") : ""}${sent.channel ? T(" in the welcome channel") : ""}` })
             : T("Nothing was sent: pick a welcome channel, or choose Private message. (If you chose DM, your DMs from server members may be off.)");
         } else if (action === "autoroles-off") {
-          await guildService.updateSettings(guildId, { applicantRoleId: null, memberRoleId: null });
-          note = T("Automatic Applicant / Member roles are off.");
+          await guildService.updateSettings(guildId, { applicantRoleId: null, memberRoleId: null, rulesRoleId: null });
+          note = T("Automatic Applicant / Member / Rules roles are off.");
         } else if (i.isRoleSelectMenu()) {
           const roleId = i.values[0];
-          const field = action === "role-applicant" ? "applicantRoleId" : "memberRoleId";
-          if (roleId) {
+          const field = action === "role-applicant" ? "applicantRoleId" : action === "role-rules" ? "rulesRoleId" : "memberRoleId";
+          const rulesRole = action === "role-rules" && roleId ? guild.roles.cache.get(roleId) : undefined;
+          if (action === "role-rules" && !roleId) {
+            await guildService.updateSettings(guildId, { rulesRoleId: null });
+            note = T("No role is given for accepting the rules.");
+          } else if (rulesRole && selfRoleProblem({ id: rulesRole.id, name: rulesRole.name, managed: rulesRole.managed, permissions: rulesRole.permissions.bitfield }, guild.id)) {
+            note = T("<@&{id}> is a staff or bot role, so accepting the rules can't give it. Pick another role.", { id: rulesRole.id });
+          } else if (roleId) {
             await guildService.updateSettings(guildId, { [field]: roleId });
             const check = botCanAssign(guild, roleId);
             note = check?.botCanAssign ? T("Saved <@&{id}>.", { id: roleId }) : T("Saved <@&{id}>, but **my role is below it** so I can't hand it out yet: Server Settings → Roles, drag my role above it.", { id: roleId });

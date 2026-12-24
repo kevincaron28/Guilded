@@ -5,7 +5,7 @@
 // WebSocket) talks to a made-up server below, and the workflow builds the export with an address that leads nowhere for it.
 // Playwright's page.route does not see WebSockets: without the two, each picture would make an account on the live server.
 //
-// Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--log]
+// Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--part 1/4] [--log]
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
@@ -18,6 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const [exportDir, outDir, ...rest] = process.argv.slice(2);
 const opt = (name) => { const i = rest.indexOf(`--${name}`); return i < 0 ? null : (rest[i + 1] ?? "").split(",").filter(Boolean); };
 const only = opt("only"), langs = opt("lang") ?? ["en", "fr"], sizes = opt("size") ?? ["small", "large"], toLog = rest.includes("--log");
+const [part, parts] = (opt("part")?.[0] ?? "1/1").split("/").map(Number);
 const SIZE = { small: { width: 360, height: 640 }, large: { width: 430, height: 932 } };
 const WALK = JSON.parse(readFileSync(resolve(here, "../../scripts/trash-pull-walk-save.json"), "utf8"));
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
@@ -181,6 +182,8 @@ async function scene(name, lang, size) {
 
 const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
   .flatMap((n) => langs.flatMap((l) => sizes.map((z) => [n, l, z]))).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+// one of several machines: every n-th picture, the slow fights spread over them
+jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % parts === part - 1));
 const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };
 await Promise.all(Array.from({ length: 4 }, next));
 await browser.close(); server.close();

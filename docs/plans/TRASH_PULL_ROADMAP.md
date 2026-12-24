@@ -8,7 +8,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | 1.2.0, the launch | 7 January 2027 at the latest | The Great Pull launch event (18 days), 1.1 and 1.2 below, and everything after them already inside, opening on its own date | Built, #1914; merge, upload and release wait for Kevin's yes |
 | 1.1 Second Wind | With the launch | Crypt reminder, streak rewards and return calendar (#1793); anonymous play counts (#1795) | Merged 22 December 2026 |
 | 1.2 Full Party | With the launch | AI allies fill empty co-op dungeon and raid seats (#1844); weekly crypt (#1845); Endless Horde (#1846) | Merged 22 December 2026 |
-| 1.3 One-minute fights (the redesign) | Before the launch, if Kevin says yes | One-minute campaign fights with a crowd from the first second, the PULL, level-up cards in slow motion, the new home and result screens (branch `trash-pull-redesign`) | Built 24 December 2026; merging and the store build each wait for Kevin's yes |
+| 1.3 One-minute fights (the redesign) | Before the launch, if Kevin says yes | One-minute campaign fights with a crowd from the first second, the PULL, level-up cards in slow motion, the new home and result screens (branch `trash-pull-redesign`), and a balance patch (`TRASH_PULL_BALANCE.md`) | Built 24 December 2026; merging and the store build each wait for Kevin's yes |
 | Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
 | Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
 | The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |

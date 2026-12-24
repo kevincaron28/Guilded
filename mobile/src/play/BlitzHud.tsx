@@ -77,7 +77,7 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
       style={[st.pull, ready && st.pullReady]}>
       {ready ? null : <View style={[st.pullFill, { height: `${charge * 100}%` as const }]} />}
       <Text style={[st.pullText, ready && st.pullTextReady]} numberOfLines={1} adjustsFontSizeToFit>{w(lang, "pull")}</Text>
-      {ready && heal > 0 ? <Text style={[st.pullHeal, heal >= 16 && st.pullHealBig]} numberOfLines={1}>+{heal}%</Text> : null}
+      {ready && heal > 0 ? <Text style={[st.pullHeal, heal >= 16 && st.pullHealBig]} numberOfLines={1}>{`\u2665\uFE0E +${heal}%`}</Text> : null}
     </Pressable>
   </Animated.View>;
 });
@@ -167,8 +167,8 @@ const st = StyleSheet.create({
   pullReady: { backgroundColor: "#ff6a1a", borderColor: "#ffe08a", shadowColor: "#ff7a1a", shadowOpacity: 1, shadowRadius: 20, elevation: 14 },
   pullFill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(255,120,30,0.5)" },
   pullText: { ...TITLE, color: "rgba(255,235,205,0.55)", fontSize: 22, width: 80, textAlign: "center" },
-  pullHeal: { color: "#d8ffc4", fontSize: 13, fontWeight: "900", marginTop: -3, textShadowColor: "#2a1000", textShadowRadius: 4 },
-  pullHealBig: { color: "#8dff6a", fontSize: 18 },
+  pullHeal: { color: "#d8ffc4", fontSize: 14, fontWeight: "900", marginTop: -3, textShadowColor: "#2a1000", textShadowRadius: 4 },
+  pullHealBig: { color: "#a4ff86", fontSize: 17 },
   pullTextReady: { color: "#fff8e0", fontSize: 25, textShadowColor: "#7a2000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   count: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   countN: { ...TITLE, color: "#ffd23c", textShadowColor: "#8a2a00", textShadowRadius: 10, textShadowOffset: { width: 0, height: 5 } },

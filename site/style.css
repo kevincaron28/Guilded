@@ -440,8 +440,9 @@ form { margin: 22px 0 0; }
 .start-paths { padding-top: 28px; }
 .start-path { scroll-margin-top: 96px; margin-bottom: 40px; }
 @supports selector(:has(a)) {
-  .start-paths > .start-path { display: none; margin-bottom: 0; }
-  .start-paths > .start-path:target, .start-paths:not(:has(:target)) > .start-path:first-child { display: block; }
+  /* One path at a time only where the page has the chooser (/guide/start/): /guide/link-character/ has none, and it hid its last two sections. */
+  .start-paths:has(> #player) > .start-path { display: none; margin-bottom: 0; }
+  .start-paths > .start-path:target, .start-paths:has(> #player):not(:has(:target)) > .start-path:first-child { display: block; }
 }
 .start-list { list-style: none; margin: 22px 0; padding: 0; display: grid; gap: 16px; }
 .start-step { margin: 0; padding: 22px; border: 1px solid #353b32; border-radius: 8px; background: #171b18; }

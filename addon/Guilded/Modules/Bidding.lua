@@ -258,13 +258,13 @@ function bidding.statusText()
   local ranked = rankedBids(auction)
   local lines = {}
   local left = math.max(0, math.floor(auction.endsAt - clock()))
-  table.insert(lines, string.format("%s - min %d GP - %s", plainItem(auction.item), auction.min,
-    auction.open and (left .. "s left") or "closed, waiting for Award"))
+  table.insert(lines, string.format(L("%s - min %d GP - %s"), "|cffffd100" .. plainItem(auction.item) .. "|r", auction.min,
+    auction.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")))
   for i = 1, math.min(8, #ranked) do
     local bid = ranked[i]
     table.insert(lines, string.format("%d. %s  %d GP  (PR %.2f)", i, bid.name, bid.amount, bid.pr))
   end
-  if #ranked == 0 then table.insert(lines, "No bids yet.") end
+  if #ranked == 0 then table.insert(lines, L("No bids yet.")) end
   return table.concat(lines, "\n")
 end
 

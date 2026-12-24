@@ -257,6 +257,8 @@ local function light(button, on)
     end
   end
   if wash then call(wash, on and "Show" or "Hide") end
+  -- The added glow on top of the wash would drown the white text.
+  for _, t in ipairs(wash and rawget(button, "guildedSkinGlow") or {}) do call(t, "SetAlpha", on and 0.2 or 1) end
   local font = on and GameFontHighlight or GameFontNormal
   if font then call(button, "SetNormalFontObject", font) end
 end

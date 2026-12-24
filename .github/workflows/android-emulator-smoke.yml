@@ -41,8 +41,7 @@ jobs:
       max-parallel: ${{ fromJSON(needs.share.outputs.parallel || '2') }}
       matrix:
         include:
-          - { app: trash-pull, part: fights, variant: game, package: top.kcaron.trashpull }
-          - { app: trash-pull, part: fights2, variant: game, package: top.kcaron.trashpull }
+          - { app: trash-pull, part: raids, variant: game, package: top.kcaron.trashpull }
     env:
       APP_VARIANT: ${{ matrix.variant }}
       ART_PART: ${{ matrix.part }}

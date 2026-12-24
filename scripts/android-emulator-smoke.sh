@@ -40,7 +40,7 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 status=0
-mkdir -p "$out"; adb install -r -g "$apk"
+mkdir -p "$out"; python3 -m pip install -q --user pillow || true; adb install -r -g "$apk"
 # Trash Pull: the same build on the days its calendar opens things (events, raids, the season).
 if [ "$pkg" = "top.kcaron.trashpull" ]; then
   python3 "$here/trash-pull-calendar-walk.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" || status=$?

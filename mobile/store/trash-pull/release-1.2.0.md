@@ -15,7 +15,7 @@ Trash Pull is out, and it opens with a party!
 • Endless Horde: how long can you last?
 • Weekly crypt: harder, with a chest
 • AI allies fill the empty seats in co-op dungeons and raids
-• Streak gifts and optional daily reminders
+• 7 launch gifts, and prizes for a sign-in streak
 More raids, a free season and new events open on their own dates through spring.
 ```
 
@@ -28,7 +28,7 @@ Trash Pull est sorti, et ça commence par une fête !
 • Horde sans fin : tiendras-tu longtemps ?
 • Crypte de la semaine, plus dure, avec un coffre
 • Des alliés IA prennent les places libres en coop
-• Cadeaux de série et rappels au choix
+• 7 cadeaux de lancement et des prix pour ta série
 D'autres raids, une saison gratuite et des événements ouvrent à leur date d'ici le printemps.
 ```
 
@@ -50,10 +50,11 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 
 ## Pictures
 
-Real captures of the 1.2.0 release build on the test emulator (23 December 2026, 1080 wide, the phone's status bar cut off):
-`screens/launch/1-home.jpg`, `2-great-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`. In the listing, put them first and keep
-`screens/2-classes.jpg` and `screens/4-cards.jpg` after them. The first two show the launch event, and the second shows its dates:
-retake them if launch day moves, and take both down when The Great Pull ends.
+Real captures of the 1.2.0 release build on the test emulator (23 December 2026, 1080 wide, the phone's status bar cut off), in the
+order to upload them, from `screens/launch/`: `1-home.jpg`, `2-great-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-classes.jpg`,
+`6-cards.jpg`. They replace the four from the first test version (old drawings, old logo). The first two show the launch event, and
+the second shows its dates: retake them if launch day moves, and take both down when The Great Pull ends. The banner at the top of
+the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 

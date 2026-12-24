@@ -35,8 +35,8 @@ import { localizedHref } from './nav.mjs';
   let language = explicit ? asked : /^\/fr(?:\/|$)/.test(window.location.pathname || '') ? 'fr' : null;
   if (!language) { try { language = window.localStorage.getItem('kc.language'); } catch { /* default below */ } }
   apply(language === 'fr' ? 'fr' : 'en', explicit);
-  // The browser looked for the #part before the French copy had its ids.
-  if (language === 'fr' && window.location.hash.length > 1 && window.location.hash !== '#fr') document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
+  // The browser looked for the #part before the French copy had its ids: go there again.
+  if (language === 'fr' && window.location.hash.length > 1 && window.location.hash !== '#fr') window.location.replace(window.location.hash);
   window.addEventListener('hashchange', () => {
     if (window.location.hash !== '#fr') return;
     const url = new URL(window.location.href);

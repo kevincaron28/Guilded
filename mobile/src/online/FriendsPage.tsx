@@ -1,12 +1,13 @@
 // Friends: my name and friend code, add by code, requests, friends sorted by who can play now (in a party with a free seat,
 // online, in a fight, then offline by last seen, as Discord's friends list does), people I played with, and blocks.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { styles as cs } from "../campaign/CampaignPage";
 import { stageById } from "../campaign/content";
+import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import type { CoopLink, Friend } from "../coop/relay";
 import { useLink } from "./shared";
 import { QrCode } from "./QrCode";
@@ -46,9 +47,11 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
   const inLobby = link.room?.phase === "lobby";
   const add = () => { if (code.trim().length >= 6) { link.addFriend(code); setCode(""); } };
   return <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
-    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>‹ Trash Pull</Text></Pressable>
-    <Text style={cs.title}>{ow(lang, "friends")}</Text>
-    {!me ? <View style={{ marginTop: 16 }}><ActivityIndicator color={colors.gold} /><Text style={[cs.muted, { textAlign: "center", marginTop: 8 }]}>{ow(lang, "notOnline")}</Text></View> : <>
+    <PageBanner source={PAGE_BANNER.coop}>
+      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>‹ Trash Pull</Text></Pressable>
+      <Text style={[cs.title, { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{ow(lang, "friends")}</Text>
+    </PageBanner>
+    {!me ? <NotOnline lang={lang} link={link} /> : <>
       <View style={st.meBox}>
         <View style={{ flex: 1 }}>
           <Text style={cs.small}>{ow(lang, "you").toUpperCase()}</Text>
@@ -80,14 +83,14 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
       {incoming.length ? <>
         <Text style={cs.section}>{ow(lang, "requests").toUpperCase()} · {incoming.length}</Text>
         {incoming.map((f) => <Row key={f.id} f={f} sub={null}>
-          <Pressable onPress={() => link.accept(f.id)} style={[cs.startBtn, st.rowBtn]} accessibilityRole="button"><Text style={cs.startText}>{ow(lang, "accept")}</Text></Pressable>
+          <Pressable onPress={() => link.accept(f.id)} style={[cs.startBtn, st.rowBtn]} accessibilityRole="button"><Text style={[cs.startText, st.rowText]}>{ow(lang, "accept")}</Text></Pressable>
           <Pressable onPress={() => link.unfriend(f.id)} style={[cs.ghostBtn, st.rowBtn]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "decline")}</Text></Pressable>
         </Row>)}
       </> : null}
       <Text style={cs.section}>{ow(lang, "list").toUpperCase()} · {friends.filter((f) => f.st && f.st !== "off").length}/{friends.length}</Text>
       {!friends.length ? <Text style={cs.muted}>{ow(lang, "none")}</Text> : friends.map((f, i) => <Animated.View key={f.id} entering={FadeInDown.delay(Math.min(i, 8) * 40)}>
         <Row f={f} sub={statusLine(lang, f)}>
-          {f.st === "lobby" && f.room && !link.room ? <Pressable onPress={() => onJoin(f.room!)} style={[cs.startBtn, st.rowBtn]} accessibilityRole="button"><Text style={cs.startText}>{ow(lang, "joinParty")}</Text></Pressable> : null}
+          {f.st === "lobby" && f.room && !link.room ? <Pressable onPress={() => onJoin(f.room!)} style={[cs.startBtn, st.rowBtn]} accessibilityRole="button"><Text style={[cs.startText, st.rowText]}>{ow(lang, "joinParty")}</Text></Pressable> : null}
           {inLobby && (f.st === "on" || f.st === "lobby") ? <InviteBtn lang={lang} link={link} id={f.id} /> : null}
           <Confirm lang={lang} label={ow(lang, "remove")} onYes={() => link.unfriend(f.id)} />
         </Row>
@@ -113,6 +116,18 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
       </> : null}
     </>}
   </ScrollView>;
+}
+
+/** Before the server answers: a spinner for a few seconds, then what is wrong and a button (the link keeps trying by itself). */
+function NotOnline({ lang, link }: { lang: Lang; link: CoopLink }) {
+  const [tries, setTries] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, [tries]);
+  return <View style={st.wait}>
+    {slow ? null : <ActivityIndicator color={colors.gold} />}
+    <Text style={[cs.muted, { textAlign: "center" }]}>{ow(lang, slow ? "noServer" : "notOnline")}</Text>
+    {slow ? <Pressable onPress={() => { setSlow(false); setTries((n) => n + 1); link.wake(); }} style={[cs.ghostBtn, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "tryAgain")}</Text></Pressable> : null}
+  </View>;
 }
 
 function Row({ f, sub, children }: { f: Friend; sub: string | null; children: React.ReactNode }) {
@@ -147,6 +162,7 @@ export function HubError({ lang, link }: { lang: Lang; link: CoopLink }) {
 }
 
 const st = StyleSheet.create({
+  wait: { marginTop: 24, gap: 12, alignItems: "center" },
   meBox: { flexDirection: "row", alignItems: "center", backgroundColor: "#170f20", borderRadius: 16, borderWidth: 1.5, borderColor: colors.gold, padding: 14, marginTop: 8 },
   meName: { color: "#fff6e0", fontSize: 20, fontWeight: "800" },
   tag: { color: colors.muted, fontSize: 13, fontWeight: "600" },
@@ -158,6 +174,7 @@ const st = StyleSheet.create({
   friend: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   name: { color: "#fff6e0", fontWeight: "800", fontSize: 15 },
+  rowText: { fontSize: 14, fontFamily: undefined },
   rowBtn: { paddingHorizontal: 10, paddingVertical: 6, marginTop: 0 },
   confirm: { paddingHorizontal: 4, paddingVertical: 6 },
   error: { color: "#e0624f", marginTop: 8, fontSize: 13 }

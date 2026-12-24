@@ -22,6 +22,11 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "headliner", name: t("Headliner", "Tête d'affiche") },
   { id: "great_puller", name: t("The Great Puller", "Maître du Grand Ménage") },
   { id: "sweeper", name: t("Street Sweeper", "Balayeur de rues") },
+  // the launch sign-in bonus (events.ts gifts) and the sign-in streak (game/dailyGifts.ts)
+  { id: "opening_act", name: t("Opening Act", "Première partie") },
+  { id: "front_row", name: t("Front Row", "Premier rang") },
+  { id: "early_bird", name: t("Early Bird", "Lève-tôt") },
+  { id: "old_faithful", name: t("Old Faithful", "Pilier de la place") },
   { id: "last_standing", name: t("Last One Standing", "Dernier debout") },
   { id: "crypt_regular", name: t("Crypt Regular", "Habitué de la crypte") },
   { id: "horde_breaker", name: t("Horde Breaker", "Briseur de horde") },
@@ -50,6 +55,10 @@ export const FRAMES: FrameDef[] = [
   { id: "horde_iron", name: t("Horde Iron frame", "Cadre en fer de la Horde"), color: "#8a8f98", glow: "#ff7a4a", inner: "#ff7a4a" },
   // the Key Cup's prize (game/springEvents.ts): a key 10 won during the cup
   { id: "keycup", name: t("Key Cup frame", "Cadre de la Coupe des clés"), color: "#d8b45a", glow: "#ffd36a", inner: "#3fa7a0" },
+  // sign-in gifts: the launch's fourth day, and streaks of 14 and 100 days (game/dailyGifts.ts)
+  { id: "ticket", name: t("Golden Ticket frame", "Cadre du billet doré"), color: "#e8b23a", glow: "#ffe08a", inner: "#7a1f2e" },
+  { id: "hearth", name: t("Hearth frame", "Cadre du foyer"), color: "#c9713a", glow: "#ffb066" },
+  { id: "centennial", name: t("Centennial frame", "Cadre du centenaire"), color: "#f4f0e0", glow: "#ffe9a8", inner: "#b58cff" },
   // Season 2, the Season of Embers
   { id: "ash", name: t("Ash frame", "Cadre de cendre"), color: "#9a948e", glow: "#d0c8c0" },
   { id: "ember", name: t("Ember frame", "Cadre de braise"), color: "#ff7a2a", glow: "#ff5a1a" },
@@ -67,6 +76,9 @@ export const LOOKS: LookDef[] = [
   { id: "snowblind", name: t("Snowblind look", "Allure blanc total"), tint: [0.96, 0.98, 1], strength: 0.46 },
   { id: "golden", name: t("Golden look", "Allure dorée"), tint: [1, 0.8, 0.25], strength: 0.46 },
   { id: "embercoat", name: t("Embercoat look", "Allure de braise"), tint: [1, 0.42, 0.2], strength: 0.4 },
+  // sign-in gifts: the launch's seventh day, and a streak of 30 days
+  { id: "spotlight", name: t("Spotlight look", "Allure sous les projecteurs"), tint: [1, 0.55, 0.85], strength: 0.36 },
+  { id: "moonlit", name: t("Moonlit look", "Allure au clair de lune"), tint: [0.6, 0.62, 1], strength: 0.4 },
   // Season 2, the Season of Embers
   { id: "cinder", name: t("Cinder look", "Allure de cendre"), tint: [0.58, 0.52, 0.5], strength: 0.42 },
   { id: "magma", name: t("Magma look", "Allure de magma"), tint: [1, 0.45, 0.2], strength: 0.4 },

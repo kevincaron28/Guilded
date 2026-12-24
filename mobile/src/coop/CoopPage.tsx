@@ -1,6 +1,7 @@
 // Trash Pull's co-op dungeons: pick a campaign hero, make a party (a five-letter code) or join one, the leader picks one of the
 // eight dungeons, everyone says ready, and the run plays on every phone at once (coop/session.ts). Each hero's experience,
 // gold and loot go to their own campaign save; a co-op clear does not unlock campaign zones.
+import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
@@ -93,6 +94,13 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const room = link.room;
   useBack(!!room || !!link.queue, () => { if (room) link.leave(); else link.stopFinding(); });
 
+  // these two stay above the loading screen's return: React stops the page when a later render calls more hooks than the first
+  // 1.1 anonymous play counts: one start per party run
+  const startSeed = link.start?.seed;
+  // the day the fight started: one that runs past midnight on an event's last day still counts
+  const fightDay = useRef(gameDay());
+  useEffect(() => { if (startSeed !== undefined) { fightDay.current = gameDay(); void countPlay("coop_start"); } }, [startSeed]);
+
   if (!save || !account) return <View style={cs.center}><ActivityIndicator color={colors.gold} /></View>;
   const heroes = HEROES.filter((h) => save.heroes[h.id]);
   const hero = save.heroes[save.hero] ? save.hero : heroes[0]?.id;
@@ -111,11 +119,6 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
 
   const start = link?.start ?? null;
   const running = !!(link && room && start && !finished);
-  // 1.1 anonymous play counts: one start per party run
-  const startSeed = start?.seed;
-  // the day the fight started: one that runs past midnight on an event's last day still counts
-  const fightDay = useRef(gameDay());
-  useEffect(() => { if (startSeed !== undefined) { fightDay.current = gameDay(); void countPlay("coop_start"); } }, [startSeed]);
   const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save), account: seatAccountOf((s.save as unknown as Record<string, unknown>)["account"]) })) : [];
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
@@ -281,7 +284,7 @@ function HeroPicker({ lang, save, hero, onPick }: { lang: Lang; save: CampaignSa
     {HEROES.filter((d) => save.heroes[d.id]).map((d) => <Pressable key={d.id} onPress={() => onPick(d.id)} accessibilityRole="button"
       style={[st.heroChip, { borderColor: d.id === hero ? d.color : "#33284a" }]}>
       <Image source={PORTRAITS[d.id]} style={st.chipImg} />
-      <Text style={[st.chipName, { color: d.color }]}>{d.name[lang]}</Text>
+      <Text style={[st.chipName, { color: readable(d.color) }]}>{d.name[lang]}</Text>
       <Text style={cs.small}>{cw(lang, "level", { n: save.heroes[d.id]!.level })}</Text>
     </Pressable>)}
   </ScrollView>;
@@ -324,7 +327,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={!m.online && { opacity: 0.5 }}><Nameplate frame={frameDef(looks.frame)} radius={12} style={[st.member, frameDef(looks.frame) && { borderWidth: 0 }]}>
         <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}><Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={[st.memberName, { color: def.color }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
+          <Text style={[st.memberName, { color: readable(def.color) }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
           {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}
           <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
           {sameRules(room.members[i]?.save) ? null : <Text style={[cs.small, { color: "#e8735a" }]} numberOfLines={1}>{cw(lang, "otherVersion")}</Text>}

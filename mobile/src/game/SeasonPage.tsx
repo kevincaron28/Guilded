@@ -1,7 +1,7 @@
 // Trash Pull 1.3: the season page, from the hub. The season's dates, the tier reached and the points toward the next, the 30
 // tiers to claim, the player's style (title, nameplate frame, hero look) and how points are earned.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -11,37 +11,15 @@ import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { PageBanner } from "../campaign/PageBanner";
 import { ZONE_BANNER } from "../campaign/art";
-import { UPGRADE_ICON } from "../campaign/uiArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
-import { DAILY_CAP, GRACE_DAYS, TIERS, addDays, claimAll, claimTier, claimable, currentSeason, daysBetween, seasonState, tierProgress, tierState, type Reward } from "./season";
-import { rgb, frameDef, lookDef, titleName } from "./cosmetics";
+import { DAILY_CAP, GRACE_DAYS, TIERS, addDays, claimAll, claimTier, claimable, currentSeason, daysBetween, seasonState, tierProgress, tierState } from "./season";
+import { titleName } from "./cosmetics";
 import { StylePicker } from "./StylePicker";
-import { Nameplate } from "./Nameplate";
+import { RewardIcon, rewardLabel } from "./RewardIcon";
 import { lockAccount, seasonPreview } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { shortDate, sw } from "./seasonWords";
-
-export function rewardLabel(lang: Lang, r: Reward): string {
-  if (r.k === "embers") return sw(lang, "rewardEmbers", { n: r.n });
-  if (r.k === "title") return sw(lang, "rewardTitle", { name: titleName(lang, r.id) ?? r.id });
-  if (r.k === "frame") return frameDef(r.id)?.name[lang] ?? r.id;
-  return lookDef(r.id)?.name[lang] ?? r.id;
-}
-
-/** A small picture of a reward: an ember, a framed plate, a coloured hero, a scroll for a title. */
-function RewardIcon({ r, hero }: { r: Reward; hero: number }) {
-  if (r.k === "embers") return <Image source={UPGRADE_ICON.heat} style={st.icon} />;
-  if (r.k === "frame") return <Nameplate frame={frameDef(r.id)} radius={8} style={st.iconPlate}><View /></Nameplate>;
-  if (r.k === "look") {
-    const look = lookDef(r.id);
-    return <View style={st.icon}>
-      <Image source={hero} style={st.icon} />
-      {look ? <Image source={hero} style={[st.icon, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
-    </View>;
-  }
-  return <Text style={st.scroll}>📜</Text>;
-}
 
 export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -103,7 +81,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
           <Text style={[st.tierNum, state !== "locked" && { color: colors.gold }]}>{tier}</Text>
           <RewardIcon r={r} hero={portrait} />
           <View style={{ flex: 1 }}>
-            <Text style={st.rewardName} numberOfLines={1}>{rewardLabel(lang, r)}</Text>
+            <Text style={st.rewardName} numberOfLines={1}>{r.k === "title" ? titleName(lang, r.id) ?? r.id : rewardLabel(lang, r)}</Text>
             {r.k !== "embers" ? <Text style={st.small}>{sw(lang, r.k === "frame" ? "kindFrame" : r.k === "look" ? "kindLook" : "kindTitle")}</Text> : null}
           </View>
           {state === "claimed" ? <Text style={st.claimed}>✓ {sw(lang, "claimed")}</Text>
@@ -140,9 +118,6 @@ const st = StyleSheet.create({
   tierRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   tierOpen: { borderColor: colors.gold, backgroundColor: "rgba(213,173,87,0.12)" },
   tierNum: { color: colors.muted, width: 24, fontWeight: "900", textAlign: "center", fontVariant: ["tabular-nums"] },
-  icon: { width: 32, height: 32 },
-  iconPlate: { width: 32, height: 24, marginHorizontal: 0 },
-  scroll: { width: 32, fontSize: 22, textAlign: "center" },
   rewardName: { color: colors.text, fontWeight: "700" },
   claimed: { color: "#7fd67f", fontWeight: "700", fontSize: 12 },
   claimBtn: { backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },

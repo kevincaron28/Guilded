@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendCodeFromUrl, friendLinkUrl } from "./friendLink";
+import { friendCodeFromUrl, friendLinkUrl, pageFromUrl } from "./friendLink";
 import { qrRuns } from "./qr";
 
 describe("friend links", () => {
@@ -18,5 +18,10 @@ describe("friend links", () => {
     expect(rows).toHaveLength(size);
     // the top-left finder pattern: a 7-module dark run on the first row
     expect(rows[0]![0]).toEqual([0, 7]);
+  });
+  it("opens a page of the game by its link, and nothing else", () => {
+    expect(pageFromUrl("trashpull://open/coop")).toBe("coop");
+    expect(pageFromUrl("trashpull://open/settings/")).toBe("settings");
+    for (const url of ["trashpull://open/signin", "trashpull://open/home", "trashpull://f/abcdef", "https://guildedwow.com/open/coop", null]) expect(pageFromUrl(url)).toBeNull();
   });
 });

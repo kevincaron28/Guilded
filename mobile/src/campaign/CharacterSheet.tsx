@@ -1,4 +1,5 @@
 // The character sheet: the hero's stats, the eight gear slots, the bags (equip, sell, the blacksmith) and the talent trees.
+import { readable } from "../play/readable";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -34,7 +35,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
     <View style={styles.head}>
       <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.ringImg} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.name, { color: def.color }]}>{def.name[lang]}</Text>
+        <Text style={[styles.name, { color: readable(def.color) }]}>{def.name[lang]}</Text>
         <Text style={styles.muted}>{c(lang, "level", { n: h.level })} · {c(lang, "wins", { w: h.wins, l: h.losses })}</Text>
       </View>
       <Money copper={save.gold} />

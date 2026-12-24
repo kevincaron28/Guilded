@@ -1,6 +1,7 @@
 // The Play tab (owner, 6 December 2026): the door of the Daily Dungeon Run (docs/plans/DAILY_DUNGEON_RUN.md, section 7).
 // Today's crypt and boss, my streak, the hero, Start or Resume, Practice, and the guild's board of the day and the week.
 // Signed out, in the sample guild or offline, the game plays as practice and the board is hidden.
+import { readable } from "../play/readable";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { ActivityIndicator, ImageBackground, Modal, Pressable, Share, StyleSheet, Text, View, Image } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -17,6 +18,8 @@ import { practiceSeed, type SessionInit } from "./session";
 import { readCryptStreak, readLastHero, readPracticeBest, readSavedRun, writeLastHero, writePracticeBest } from "./save";
 import { PORTRAITS } from "./art";
 import { TITLE_FONT } from "./font";
+import { readCampaign } from "../campaign/save";
+import { panel } from "../ui/panel";
 import { loadGame } from "./skiaReady";
 import { clock, w } from "./words";
 import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes";
@@ -78,6 +81,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
     // the class last taken into the crypt: the next crypt is one tap away
     const last = await readLastHero();
     if (last && HEROES.some((h) => h.id === last)) setHero(last as HeroId);
+    else if (IS_GAME) { const s = await readCampaign(); if (s.heroes[s.hero]) setHero(s.hero); }
     if (session && !preview) {
       void new GuildedClient(session.apiOrigin, session.companionCredential).meCharacters().then((body) => {
         const list = playableCharacters(parseMeCharacters(body));
@@ -222,7 +226,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
       {folded ? (() => { const h = HEROES.find((x) => x.id === hero)!; return <Pressable onPress={() => setClassOpen(true)} accessibilityRole="button" accessibilityLabel={`${playAs ? `${playAs.name}, ` : ""}${h.name[lang]}. ${dw(lang, "changeClass")}`}
         style={({ pressed }) => [styles.fold, pressed && { transform: [{ scale: 0.98 }] }]}>
         <Image source={PORTRAITS[h.id]} style={styles.charImg} />
-        <Text style={[styles.charName, { color: h.color, flex: 1 }]} numberOfLines={1}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
+        <Text style={[styles.charName, { color: readable(h.color), flex: 1 }]} numberOfLines={1}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
         <Text style={styles.foldLink}>{dw(lang, "changeClass")}</Text>
       </Pressable>; })() : null}
       {!folded && chars.length ? <>
@@ -236,7 +240,7 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
               style={({ pressed }) => [styles.char, on && styles.charOn, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[c.hero]} style={styles.charImg} />
               <View style={{ flexShrink: 1 }}>
-                <Text style={[styles.charName, { color: def.color }]} numberOfLines={1}>{c.name}</Text>
+                <Text style={[styles.charName, { color: readable(def.color) }]} numberOfLines={1}>{c.name}</Text>
                 <Text style={styles.charSub} numberOfLines={1}>{c.level ? `${w(lang, "levelN", { n: c.level })} ` : ""}{def.name[lang]}</Text>
               </View>
             </Pressable>;
@@ -252,14 +256,14 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
             <Pressable onPress={() => { if (locked) return; setHero(h.id); setPlayAs(null); if (GUILDED) setClassOpen(false); }} disabled={locked} accessibilityRole="radio" accessibilityState={{ selected: on }}
               style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[h.id]} style={styles.heroImg} />
-              <Text style={[styles.heroName, { color: h.color }]} numberOfLines={1}>{h.name[lang]}</Text>
+              <Text style={[styles.heroName, { color: readable(h.color) }]} numberOfLines={1}>{h.name[lang]}</Text>
               <Text style={[styles.heroRole, { color: ROLE_COLOR[h.role] }]}>{ROLE_MARK[h.role]} {w(lang, h.role)}</Text>
             </Pressable>
           </Animated.View>;
         })}
       </View></> : null}
       {(() => { const h = HEROES.find((x) => x.id === hero)!; return <View style={styles.gift}>
-        <Text style={[styles.giftName, { color: h.color }]}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
+        <Text style={[styles.giftName, { color: readable(h.color) }]}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
         <Text style={styles.giftText}>{h.gift[lang]}</Text>
         <Text style={styles.heroHp}>♥ {h.hp}</Text>
       </View>; })()}
@@ -336,30 +340,30 @@ const styles = StyleSheet.create({
   streakBest: { color: colors.muted, fontSize: 12 },
   heroes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   heroCell: { width: "31.5%" },
-  hero: { alignItems: "center", borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 8, paddingHorizontal: 4 },
+  hero: { alignItems: "center", borderRadius: 14, borderWidth: 1.5, borderColor: panel.line, backgroundColor: panel.fill, paddingVertical: 8, paddingHorizontal: 4 },
   heroOn: { borderColor: colors.gold, backgroundColor: "#211c10" },
   heroImg: { width: 58, height: 58 },
   heroName: { fontWeight: "800", fontSize: 14, marginTop: 2, fontFamily: TITLE_FONT },
   heroRole: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, marginTop: 1, textTransform: "uppercase" },
   heroHp: { color: "#e88a7a", fontSize: 12, fontWeight: "700", marginTop: 4 },
-  gift: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, padding: 12 },
+  gift: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: panel.line, backgroundColor: panel.fill, padding: 12 },
   giftName: { fontWeight: "800", fontSize: 15, fontFamily: TITLE_FONT },
   giftText: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chars: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginBottom: 6 },
-  char: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 6, paddingHorizontal: 8, width: "48.5%" },
+  char: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: panel.line, backgroundColor: panel.fill, paddingVertical: 6, paddingHorizontal: 8, width: "48.5%" },
   charOn: { borderColor: colors.gold, backgroundColor: "#211c10" },
   charImg: { width: 40, height: 40 },
   charName: { fontWeight: "800", fontSize: 15 },
   charSub: { color: colors.muted, fontSize: 11 },
   cta: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 60, alignItems: "center", justifyContent: "center", marginTop: 18, paddingVertical: 10, shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, fontFamily: TITLE_FONT },
-  ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2 },
+  ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2, textAlign: "center", paddingHorizontal: 14 },
   practice: { borderWidth: 1, borderColor: "#5a4a28", borderRadius: 14, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 12, paddingVertical: 8 },
   weekly: { borderColor: "#7a3b2a", backgroundColor: "rgba(60,14,8,0.35)" },
   practiceText: { color: colors.gold, fontWeight: "800", fontSize: 16 },
   practiceSub: { color: colors.muted, fontSize: 12, marginTop: 2, textAlign: "center", paddingHorizontal: 12 },
   big: { color: colors.gold, fontSize: 22, fontWeight: "800" },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderTopWidth: 1, borderColor: panel.line, paddingHorizontal: 4 },
   rowMe: { backgroundColor: "#2a2416", borderRadius: 8 },
   rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
   name: { color: colors.text, flex: 1, fontWeight: "600" },
@@ -368,7 +372,7 @@ const styles = StyleSheet.create({
   rowImg: { width: 22, height: 22 },
   played: { marginBottom: 4 },
   pinLabel: { fontSize: 11, letterSpacing: 1.5, marginTop: 10, marginBottom: 2 },
-  fold: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 8, paddingHorizontal: 10 },
+  fold: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, borderRadius: 12, borderWidth: 1.5, borderColor: panel.line, backgroundColor: panel.fill, paddingVertical: 8, paddingHorizontal: 10 },
   foldLink: { color: colors.gold, fontWeight: "700", fontSize: 13 },
   shareBtn: { marginTop: 10, alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: "#5a4a28" },
   shareText: { color: colors.gold, fontWeight: "800", fontSize: 14 },

@@ -14,6 +14,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | The Sunken Court, Tidebreak | 9 March 2027 | Fourth raid, keyed dungeons, co-op event to 23 March | Built, opens by date; painted boss art still to make |
 | The Key Cup | 23 March 2027 | Keyed dungeon event to 5 April | Built, opens by date |
 | Season of Embers | 6 April 2027 | Second free season to 3 May, with Ember Night from 20 April | Built, opens by date |
+| Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
 without a Play upload. Release text: `mobile/store/trash-pull/release-1.2.0.md`.
@@ -21,3 +22,9 @@ without a Play upload. Release text: `mobile/store/trash-pull/release-1.2.0.md`.
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
+
+## Screen polish, left over from 24 December 2026
+
+- White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
+- The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
+- The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.

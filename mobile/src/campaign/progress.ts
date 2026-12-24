@@ -429,8 +429,8 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
       // a hero's very first win always brings something green, and better than what is worn
       const firstWin = h.wins === 0 && i === 0 && !heroic;
       let item = makeItem(pick.slot, firstWin ? (Math.max(2, quality) as Quality) : quality, ilvl, zoneIndex, rng);
-      const worn = h.gear[pick.slot];
-      for (let up = 1; firstWin && worn && itemScore(item) <= itemScore(worn) && up <= 12; up++) item = makeItem(pick.slot, item.quality, Math.max(1, ilvl) + up, zoneIndex, rng);
+      const worn = h.gear[pick.slot] ? itemScore(h.gear[pick.slot]!) : 0;
+      for (let up = 1; firstWin && itemScore(item) <= worn && up <= 12; up++) item = makeItem(pick.slot, item.quality, Math.max(1, ilvl) + up, zoneIndex, rng);
       if (pick.set !== undefined) item.set = pick.set;
       if (pick.unique) item.unique = pick.unique;
       if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);

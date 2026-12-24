@@ -8,7 +8,7 @@ import { breadcrumbs } from "./site-header.js";
 import { localizedHref } from "../../site/nav.mjs";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
-import { HUB_CSS, SECTION_ART_CSS, boardMatch, boardQueryField, boardQueryNote, hubTabs, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
+import { HUB_CSS, boardMatch, boardQueryField, boardQueryNote, hubTabs, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";

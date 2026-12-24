@@ -195,7 +195,7 @@ export async function gatherImpact(guild: DiscordGuild, guildId: string, setting
       if (isPermissionRole(permission, role)) roleNames.add(role.name);
     }
   }
-  for (const id of [settings.applicantRoleId, settings.memberRoleId, ...settings.welcomeRoleIds]) {
+  for (const id of [settings.applicantRoleId, settings.memberRoleId, settings.rulesRoleId, ...settings.welcomeRoleIds]) {
     if (!id) continue;
     const role = guild.roles.cache.get(id);
     if (role) roleNames.add(role.name);

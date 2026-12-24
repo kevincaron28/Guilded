@@ -241,7 +241,11 @@ export const FR_TEXT: Record<string, string> = {
   "🆕 Pick the applicant role": "🆕 Choisir le rôle de candidat",
   "🛡️ Pick the member role": "🛡️ Choisir le rôle de membre",
   "Turn auto-roles off": "Désactiver les rôles automatiques",
-  "Automatic Applicant / Member roles are off.": "Les rôles automatiques Candidat / Membre sont désactivés.",
+  "Automatic Applicant / Member / Rules roles are off.": "Les rôles automatiques Candidat / Membre / Règles sont désactivés.",
+  "📜 **Rules role** — given for accepting the rules (needs the rules channel of step 5): {role}": "📜 **Rôle des règles** — donné quand quelqu'un accepte les règles (il faut le salon des règles de l'étape 5) : {role}",
+  "📜 Pick the rules role (pick none to remove)": "📜 Choisir le rôle des règles (aucun pour l'enlever)",
+  "No role is given for accepting the rules.": "Aucun rôle n'est donné pour l'acceptation des règles.",
+  "<@&{id}> is a staff or bot role, so accepting the rules can't give it. Pick another role.": "<@&{id}> est un rôle d'équipe ou de bot : l'acceptation des règles ne peut pas le donner. Choisis un autre rôle.",
   "Saved <@&{id}>.": "<@&{id}> enregistré.",
   "Saved <@&{id}>, but **my role is below it** so I can't hand it out yet: Server Settings → Roles, drag my role above it.": "<@&{id}> enregistré, mais **mon rôle est en dessous** donc je ne peux pas l'attribuer pour l'instant : Paramètres du serveur → Rôles, glisse mon rôle au-dessus.",
 

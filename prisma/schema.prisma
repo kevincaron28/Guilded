@@ -1073,6 +1073,8 @@ model GuildSettings {
   // join), and whether one private reminder goes out a day after joining.
   rulesChannelId           String?
   rulesGate                Boolean   @default(false)
+  // Role given for accepting the rules, on its own or next to the applicant role. Never taken back by a second click.
+  rulesRoleId              String?
   onboardingNudge          Boolean   @default(false)
   // Game reminders (services/game-reminder.ts): their own automatic switch (off by default) and the last "remind all".
   gameReminderAuto         Boolean   @default(false)

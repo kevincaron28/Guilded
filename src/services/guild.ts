@@ -164,6 +164,7 @@ export function createGuildService(database: PrismaClient) {
       welcomeMessageTemplate?: string | null;
       rulesChannelId?: string | null;
       rulesGate?: boolean;
+      rulesRoleId?: string | null;
       onboardingNudge?: boolean;
       gameReminderAuto?: boolean;
       linkReminderAuto?: boolean;

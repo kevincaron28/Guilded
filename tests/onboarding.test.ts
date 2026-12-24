@@ -172,6 +172,64 @@ describe("rules gate", () => {
     expect(member.roles.add).not.toHaveBeenCalled();
   });
 
+  // Owner, 24 December 2026: the applicant role on join, the member role for accepting the rules.
+  describe("with a rules role", () => {
+    const roles = [role("wow", "World of Warcraft"), role("poe", "Path of Exile 2"), role("community", "Membre")];
+    const settings = { ...baseSettings, rulesGate: false, memberRoleId: null, rulesRoleId: "community" };
+
+    it("gives only the applicant role on join to someone new", async () => {
+      const member = fakeMember();
+      useSettings(settings);
+      await handleMemberJoin(fakeGuild(member, roles) as never, member as never);
+      expect(member.roles.add.mock.calls).toEqual([["applicant"]]);
+    });
+
+    it("gives both on join to someone who accepted before", async () => {
+      db.memberOnboarding.findUnique.mockResolvedValue({ rulesAcceptedAt: new Date() });
+      const member = fakeMember();
+      useSettings(settings);
+      await handleMemberJoin(fakeGuild(member, roles) as never, member as never);
+      expect(member.roles.add.mock.calls).toEqual([["community", "Rules already accepted"], ["applicant"]]);
+    });
+
+    it.each([["off", false, [["community", "Rules accepted"]]], ["on", true, [["applicant", "Rules accepted"], ["community", "Rules accepted"]]]])("gives it on acceptance with the gate %s", async (_label, rulesGate, calls) => {
+      const member = fakeMember();
+      useSettings({ ...settings, rulesGate });
+      await handleOnboardingInteraction(click("onboard:accept:g1", fakeGuild(member, roles)) as never);
+      expect(db.memberOnboarding.upsert).toHaveBeenCalledTimes(1);
+      expect(member.roles.add.mock.calls).toEqual(calls);
+    });
+
+    it("keeps it on a second press", async () => {
+      const member = fakeMember();
+      const guild = fakeGuild(member, roles);
+      useSettings(settings);
+      await handleOnboardingInteraction(click("onboard:accept:g1", guild) as never);
+      db.memberOnboarding.findUnique.mockResolvedValue({ rulesAcceptedAt: new Date() });
+      await handleOnboardingInteraction(click("onboard:accept:g1", guild) as never);
+      expect(member.roles.add).toHaveBeenCalledTimes(1);
+      expect(member.roles.remove).not.toHaveBeenCalled();
+    });
+
+    it("gives it on the rules button to someone who accepted before it was set", async () => {
+      db.memberOnboarding.findUnique.mockResolvedValue({ rulesAcceptedAt: new Date() });
+      const member = fakeMember(["applicant"]);
+      useSettings(settings);
+      await handleOnboardingInteraction(click("onboard:rules:g1", fakeGuild(member, roles)) as never);
+      expect(member.roles.add.mock.calls).toEqual([["community", "Rules already accepted"]]);
+    });
+
+    it.each([["is gone", []], ["has staff powers", [role("community", "Membre", 8n)]]])("gives nothing and says so when the role %s", async (_label, guildRoles) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const member = fakeMember();
+      useSettings(settings);
+      const interaction = click("onboard:accept:g1", fakeGuild(member, guildRoles));
+      await handleOnboardingInteraction(interaction as never);
+      expect(member.roles.add).not.toHaveBeenCalled();
+      expect(interaction.editReply.mock.calls[0]![0].content).toContain("I couldn't give you your role");
+    });
+  });
+
   // Owner, 24 December 2026: someone who accepted the rules, left and came back stayed locked out of the community channels.
   describe("when the rules were accepted before", () => {
     beforeEach(() => { db.memberOnboarding.findUnique.mockResolvedValue({ rulesAcceptedAt: new Date() }); });

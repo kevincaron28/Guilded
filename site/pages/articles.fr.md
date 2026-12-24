@@ -3,12 +3,12 @@
 # Articles pour les joueurs de WoW Forever
 
 Des guides originaux sur World of Warcraft Forever, écrits par des joueurs pour des joueurs. Ils portent sur le jeu
-lui-même, pas seulement sur Guilded : les raids qui ouvrent le 9 décembre 2026, chaque donjon des premiers niveaux
+lui-même, pas seulement sur Guilded : les premiers raids, chaque donjon des premiers niveaux
 jusqu’au niveau 60, ce que fait chaque rôle de groupe et comment mener une guilde qui dure. Nous les mettons à jour à
 mesure que le jeu change et nous indiquons quand quelque chose n’est pas encore confirmé.
 
 <ul class="grid-links">
-<li><a href="/articles/forever-raids/">Les raids de WoW Forever<small>Barrow Deeps, Hyjal Summit et Onyxia's Lair : tailles, boss, accès et préparation.</small></a></li>
+<li><a href="/articles/forever-raids/">Les raids de WoW Forever<small>Barrow Deeps, Hyjal Summit et Onyxia's Lair : tailles, boss, porte de la prison, palier 1 et préparation.</small></a></li>
 <li><a href="/articles/forever-dungeons/">Chaque donjon, niveau par niveau<small>Les neuf nouveaux donjons et ceux de Classic, dans l’ordre où vous les rencontrez.</small></a></li>
 <li><a href="/articles/group-roles/">Tank, heal, DPS<small>Ce que fait chaque rôle dans un groupe de cinq joueurs, et comment apprendre un nouveau rôle.</small></a></li>
 <li><a href="/articles/running-a-guild/">Mener une guilde<small>Recrutement, rangs, officiers, soirées de raid et banque de guilde.</small></a></li>

@@ -6,7 +6,7 @@ WoW Forever keeps most of the Classic dungeons and adds **nine new ones**. Some 
 others are new places altogether. This article lists them roughly in the order you will meet them while levelling,
 says what is new, and gives advice for each stage.
 
-*Last checked 5 December 2026. The order follows the game's own dungeon list. Level ranges differ between sources
+*Last checked 24 December 2026. The order follows the game's own dungeon list. Level ranges differ between sources
 and between patches, so check the Dungeon Journal in game before you form a group.*
 
 ## The nine new dungeons
@@ -65,7 +65,7 @@ food and drink, and make sure the tank has repaired.
 **Blackrock Depths, Lower and Upper Blackrock Spire, the three wings of Dire Maul (East, North, West), Scholomance,
 the two gates of Stratholme (Main Gate and Service Gate), Blackmaw Hold and Shaper's Terrace.**
 
-At level 60, dungeons are where you gear up for the [raids that open on 9 December](/articles/forever-raids/).
+At level 60, dungeons are where you gear up for the [first raids, open since 9 December](/articles/forever-raids/).
 Blackmaw Hold is also one of the entrances to the Barrow Deeps raid. Upper Blackrock Spire is a larger dungeon; check
 the group size the game allows before you invite.
 
@@ -83,7 +83,7 @@ sap, a hunter's freezing trap) and waits for cooldowns will finish faster than a
 ## Dungeon scores and seasons
 
 Guilded's [leaderboards](/leaderboards/) rank dungeon runs by season. Season 1 ranked the levelling brackets;
-**Season 2 starts on 9 December 2026** and adds the level 45-59 and level 60 dungeons. Runs are recorded by the
+**Season 2 started on 9 December 2026** and added the level 45-59 and level 60 dungeons. Runs are recorded by the
 Guilded addon in game. How runs are timed and scored is explained in the
 [dungeons and scores guide](/guide/dungeons/) and on the [scoring page](/leaderboards/scoring/).
 

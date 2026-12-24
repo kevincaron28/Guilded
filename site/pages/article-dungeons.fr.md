@@ -6,7 +6,7 @@ WoW Forever garde la plupart des donjons de Classic et en ajoute **neuf nouveaux
 à d’anciens endroits, d’autres sont carrément de nouveaux lieux. Cet article les liste à peu près dans l’ordre où vous
 les rencontrerez en montant de niveau, dit ce qui est nouveau et donne des conseils pour chaque étape.
 
-*Dernière vérification le 5 décembre 2026. L’ordre suit la propre liste de donjons du jeu. Les plages de niveaux
+*Dernière vérification le 24 décembre 2026. L’ordre suit la propre liste de donjons du jeu. Les plages de niveaux
 diffèrent selon les sources et les correctifs : consultez le Journal des donjons en jeu avant de former un groupe.*
 
 ## Les neuf nouveaux donjons
@@ -66,7 +66,7 @@ nourriture et de boisson, et assurez-vous que le tank a fait réparer son équip
 **Blackrock Depths, Lower et Upper Blackrock Spire, les trois ailes de Dire Maul (East, North, West), Scholomance, les
 deux portes de Stratholme (Main Gate et Service Gate), Blackmaw Hold et Shaper's Terrace.**
 
-Au niveau 60, les donjons sont l’endroit où vous vous équipez pour les [raids qui ouvrent le 9 décembre](/articles/forever-raids/).
+Au niveau 60, les donjons sont l’endroit où vous vous équipez pour les [premiers raids, ouverts depuis le 9 décembre](/articles/forever-raids/).
 Blackmaw Hold est aussi l’une des entrées du raid Barrow Deeps. Upper Blackrock Spire est un donjon plus grand;
 vérifiez la taille de groupe que le jeu permet avant d’inviter.
 
@@ -86,7 +86,7 @@ finira plus vite qu’un groupe qui se précipite.
 ## Scores de donjon et saisons
 
 Les [classements](/leaderboards/) de Guilded classent les donjons par saison. La saison 1 classait les tranches de
-niveaux de montée; la **saison 2 commence le 9 décembre 2026** et ajoute les donjons de niveaux 45 à 59 et de niveau 60.
+niveaux de montée; la **saison 2 a commencé le 9 décembre 2026** et a ajouté les donjons de niveaux 45 à 59 et de niveau 60.
 Les parcours sont enregistrés par l’addon Guilded en jeu. La façon dont ils sont chronométrés et notés est expliquée dans
 le [guide des donjons et des scores](/guide/dungeons/) et sur la [page de pointage](/leaderboards/scoring/).
 

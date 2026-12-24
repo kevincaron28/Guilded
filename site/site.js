@@ -355,6 +355,8 @@ for (const box of document.querySelectorAll('[data-trashpull-friend]')) {
   const code = (new URLSearchParams(document.location.search).get('c') || '').toUpperCase();
   if (!/^[A-Z]{6}$/.test(code)) continue;
   for (const node of box.querySelectorAll('[data-friend-code]')) node.textContent = code;
+  for (const node of box.querySelectorAll('[data-friend-line]')) node.hidden = false;
+  for (const node of box.querySelectorAll('[data-friend-none]')) node.hidden = true;
   const play = 'https://play.google.com/store/apps/details?id=top.kcaron.trashpull';
   const open = box.querySelector('[data-friend-open]');
   if (open && /android/i.test(navigator.userAgent)) open.href = `intent://f/${code}#Intent;scheme=trashpull;package=top.kcaron.trashpull;S.browser_fallback_url=${encodeURIComponent(play)};end`;

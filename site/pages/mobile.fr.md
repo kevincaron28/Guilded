@@ -1,8 +1,16 @@
-<p class="eyebrow">GRATUIT · ANDROID</p>
+<p class="eyebrow">GRATUIT · ANDROID ET IPHONE</p>
 <h1>Guilded sur votre téléphone</h1>
 <p class="lead">L’application mobile de Guilded : les raids, les outils et les classements de votre guilde, loin du jeu.</p>
 
 <p>Connectez-vous avec Discord pour voir votre guilde. Les classements fonctionnent sans connexion. L’application est en français et en anglais, et elle lit les mêmes données que le site, l’addon et le bot Discord : rien à configurer deux fois.</p>
+{{PLAY_BADGE}}
+<div class="phone-gallery">
+<figure><a href="/images/phone/app-guild-raids-fr.webp"><img src="/images/phone/app-guild-raids-fr.webp" alt="Prochain raid et appels à l’aide (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Prochain raid et appels à l’aide</figcaption></figure>
+<figure><a href="/images/phone/app-raid-answer-fr.webp"><img src="/images/phone/app-raid-answer-fr.webp" alt="Répondre à un raid en un toucher (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Répondre à un raid en un toucher</figcaption></figure>
+<figure><a href="/images/phone/app-group-finder-fr.webp"><img src="/images/phone/app-group-finder-fr.webp" alt="Groupes de donjon et de PvP (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Groupes de donjon et de PvP</figcaption></figure>
+<figure><a href="/images/phone/app-raid-record-fr.webp"><img src="/images/phone/app-raid-record-fr.webp" alt="Votre historique de raid (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Votre historique de raid</figcaption></figure>
+</div>
+<p class="small">Images d’exemple avec des données fictives. <a href="/features/">Plus d’images du téléphone</a></p>
 
 <h2>Raids</h2>
 <ul>
@@ -28,7 +36,7 @@
 <h2>Classements</h2>
 <ul>
 <li><strong>Donjons</strong> : les meilleurs personnages et guildes par tranche de niveaux, des filtres de classe et de rôle, une recherche, et les essais les plus rapides de chaque donjon.</li>
-<li><strong>Duels, PvP et raids</strong> : taux de victoire et séries, ratio éliminations/morts, la progression en raid de chaque guilde, les dernières victoires sur les boss et les premières mondiales.</li>
+<li><strong>Duels, PvP et raids</strong> : taux de victoire et séries, ratio éliminations/morts, la progression en raid de chaque guilde, les dernières victoires sur les boss et les premières enregistrées sur Guilded.</li>
 <li><strong>Joueurs</strong> : suivez des joueurs, comparez-en deux côte à côte, et voyez la course au niveau 60. Les joueurs que vous suivez et votre guilde ressortent sur chaque classement.</li>
 </ul>
 
@@ -44,6 +52,8 @@
 
 <h2>L’obtenir</h2>
 {{PLAY_BADGE}}
-<p>L’application est gratuite. L’iPhone n’est pas encore pris en charge.</p>
+<p>L’application est gratuite.</p>
+<h3>Sur iPhone</h3>
+<p>Ouvrez <a href="/webapp/">guildedwow.com/webapp/</a> dans Safari, touchez <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>. C’est la même application, sans les notifications.</p>
 
 <p class="small">Guilded est un projet gratuit et indépendant. Sans affiliation avec Blizzard Entertainment.</p>

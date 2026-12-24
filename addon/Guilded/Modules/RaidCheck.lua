@@ -77,6 +77,8 @@ local function itemIcon(id, kind)
   return (type(icon) == "number" or type(icon) == "string") and icon or KIND_ICON[kind]
 end
 
+M.itemIcon = itemIcon
+
 -- What the page shows, or nil when no raid is known:
 -- { title, at, total, checked, ready, missing, unchecked = { names }, scanAt, pricesAt, house,
 --   items = { { id, kind, name, price, last, crafters, raiders = { names } }, ... } }

@@ -27,6 +27,7 @@ import { createSelfCharacter } from "./character-pairing.js";
 import { excludeHistoryBeforeReset } from "./import-reset.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
 import { planSignupAnswers } from "./signup-answers.js";
+import { planSupplyAnswers } from "./raid-supplies.js";
 import { enqueueGroupPosts, planGroupAnswers, planGroupPosts } from "./finder-addon.js";
 import { queueCharacterDisplayRefresh } from "./character-display-refresh.js";
 import { assertSnapshotEdition, gameEditionOf } from "./game-edition.js";
@@ -510,6 +511,10 @@ export function createAddonImportService(database: PrismaClient) {
         const groupPostJobs = planGroupPosts((snapshot.groupPosts ?? []).filter(post => findCharacter(own, post.character, post.realm)),
           characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
 
+        // (24 Dec 2026) Raid supplies promised in game (Modules/RaidSupplies.lua): own characters only, applied after this commits.
+        const supplyJobs = planSupplyAnswers((snapshot.supplyAnswers ?? []).filter(answer => findCharacter(own, answer.character, answer.realm)),
+          characters.map((character) => ({ name: character.name, realm: character.realm, memberId: character.memberId })));
+
         // In-game raid presence -> Discord raid attendance (best effort, like
         // readiness: an unmatched raid or character doesn't block the import).
         const raids = await applyRaidAttendance(tx, guildId, snapshot.raids, characters, appliedBy);
@@ -578,6 +583,7 @@ export function createAddonImportService(database: PrismaClient) {
         }
         if (signupJobs.length) await enqueueDiscordJob(tx, guildId, `signup-answers:${imported.id}`, "SIGNUP_ANSWERS", { answers: JSON.parse(JSON.stringify(signupJobs)) });
         if (groupJobs.length) await enqueueDiscordJob(tx, guildId, `group-answers:${imported.id}`, "GROUP_ANSWERS", { answers: JSON.parse(JSON.stringify(groupJobs)) });
+        if (supplyJobs.length) await enqueueDiscordJob(tx, guildId, `supply-answers:${imported.id}`, "SUPPLY_ANSWERS", { answers: JSON.parse(JSON.stringify(supplyJobs)) });
         if (groupPostJobs.length) await enqueueGroupPosts(tx, guildId, groupPostJobs);
         if (calendarPlan.matches.length) await enqueueDiscordJob(tx, guildId, `calendar:${imported.id}`, "CALENDAR", { plan: JSON.parse(JSON.stringify(calendarPlan)) });
         if (Date.now() - applyStarted > 3_000) { sec("enqueue"); console.info(`import-apply-sections import=${imported.id.slice(-8)} total=${Date.now() - applyStarted} ${sections.join(",") || "-"}`); }

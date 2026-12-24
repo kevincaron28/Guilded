@@ -484,7 +484,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       ),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         button("raid-classrole", settings.raidClassRole !== false ? T("Class & role button: on") : T("Class & role button: off"), settings.raidClassRole !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
-        button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
+        button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
+        button("raid-supplies", settings.raidSupplies !== false ? T("Supplies button: on") : T("Supplies button: off"), settings.raidSupplies !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("setup:tz")
         .setPlaceholder(T("🕗 Pick your timezone"))
@@ -1729,6 +1730,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           note = classRole
             ? (on ? T("Class & role button off: new and refreshed raid posts no longer show it.") : T("Class & role button on: members pick their class and raid role on the raid post."))
             : (on ? T("Remind me button off: no reminder is sent by private message.") : T("Remind me button on: members get one private message before the raid starts."));
+        } else if (action === "raid-supplies") {
+          const on = (await guildService.getSettings(guildId))?.raidSupplies !== false;
+          await guildService.updateSettings(guildId, { raidSupplies: !on });
+          note = on ? T("Supplies button off: no flask and food list on raid posts or in game.") : T("Supplies button on: members see the flasks and food a raid needs, and say what they bring.");
         } else if (action === "raid-nudge") {
           const settings = await guildService.getSettings(guildId);
           const on = settings?.raidNudge !== false;

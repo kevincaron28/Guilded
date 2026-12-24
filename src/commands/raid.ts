@@ -43,6 +43,7 @@ import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-a
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
 import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
+import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
 import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
 import { allianceSignupRows } from "../services/raid-alliance.js";
@@ -186,15 +187,18 @@ async function readRaidTime(guildId: string, value: string): Promise<Date> {
 // shown while the raid is still planned.
 export const RAID_SIGNUP_PREFIX = "raidsignup:";
 // Class & role and Remind me (4 December 2026) are on unless officers turned them off (/setup start, raid step).
-type SignupExtras = { classRole: boolean; remindMe: boolean; lead?: boolean };
-export const signupExtrasOf = (settings: { raidClassRole?: boolean | null; raidRemindMe?: boolean | null } | null | undefined): SignupExtras =>
-  ({ classRole: settings?.raidClassRole !== false, remindMe: settings?.raidRemindMe !== false });
+type SignupExtras = { classRole: boolean; remindMe: boolean; supplies?: boolean; lead?: boolean };
+export const signupExtrasOf = (settings: { raidClassRole?: boolean | null; raidRemindMe?: boolean | null; raidSupplies?: boolean | null } | null | undefined): SignupExtras =>
+  ({ classRole: settings?.raidClassRole !== false, remindMe: settings?.raidRemindMe !== false, supplies: settings?.raidSupplies !== false });
 export function signupButtons(raidId: string, status: string, lang: Lang, extras: SignupExtras = { classRole: true, remindMe: true }) {
   // A cancelled raid keeps one Officer button so an officer can reopen it.
   if (status === "CANCELLED") return [new ActionRowBuilder<ButtonBuilder>().addComponents(officerEntryButton("raid", raidId, lang))];
   if (status !== "PLANNED") return [];
   const b = (action: string, label: string, style: ButtonStyle) =>
     new ButtonBuilder().setCustomId(`${RAID_SIGNUP_PREFIX}${raidId}:${action}`).setLabel(label).setStyle(style);
+  // Raid supplies (commands/raid-supplies.ts). A row holds five buttons: on an open raid with every button on it gets its own row.
+  const supplies = extras.supplies ? [new ButtonBuilder().setCustomId(`${RAID_SUPPLY_PREFIX}${raidId}:open`).setLabel(t(lang, "button.supplies")).setStyle(ButtonStyle.Secondary)] : [];
+  const ownRow = supplies.length > 0 && extras.classRole && extras.remindMe && !!extras.lead;
   return [new ActionRowBuilder<ButtonBuilder>().addComponents(
     b("TANK", t(lang, "button.tank"), ButtonStyle.Primary),
     b("HEALER", t(lang, "button.healer"), ButtonStyle.Success),
@@ -207,7 +211,9 @@ export function signupButtons(raidId: string, status: string, lang: Lang, extras
     ...(extras.remindMe ? [b("REMIND", t(lang, "button.remindMe"), ButtonStyle.Secondary)] : []),
     // Open raids: volunteer as the leader, or open the Leader panel (commands/raid-open.ts).
     ...(extras.lead ? [b("LEAD", t(lang, "button.lead"), ButtonStyle.Primary)] : []),
-    officerEntryButton("raid", raidId, lang))];
+    ...(ownRow ? [] : supplies),
+    officerEntryButton("raid", raidId, lang)),
+  ...(ownRow ? [new ActionRowBuilder<ButtonBuilder>().addComponents(supplies)] : [])];
 }
 
 // "Playing a different spec for this raid?": shown under a signup reply when the player's class

@@ -9,6 +9,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Les flacons et la nourriture dont le prochain raid a besoin, et qui les apporte.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
   -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
   ["Your raid night on one card: bosses, tries, loot, who came."] = "Ta soir\195\169e de raid sur une carte : boss, essais, butin, joueurs pr\195\169sents.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
@@ -324,6 +326,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Die Fl\195\164schchen und das Essen f\195\188r den n\195\164chsten Raid und wer sie mitbringt.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
   -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
   ["Your raid night on one card: bosses, tries, loot, who came."] = "Dein Raidabend auf einer Karte: Bosse, Versuche, Beute, wer dabei war.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).
@@ -949,6 +953,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  ["The flasks and food the next raid needs, and who brings them."] = "Los frascos y la comida que necesita la pr\195\179xima banda, y qui\195\169n los trae.",
+  -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
   -- 24 Dec 2026: the raid recap card (Modules/RaidRecap.lua).
   ["Your raid night on one card: bosses, tries, loot, who came."] = "Tu noche de banda en una tarjeta: jefes, intentos, bot\195\173n, qui\195\169n vino.",
   -- 23 Dec 2026: the Guild groups page (Modules/GroupFinder.lua).

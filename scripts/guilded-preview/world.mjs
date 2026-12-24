@@ -41,6 +41,15 @@ const raids = [
   { id: "r2", title: "Onyxia's Lair", startsAt: iso(3, 1), at: iso(3, 1), core: "", note: "", signups: [signup(1, "T", "S", 20), signup(2, "H", "S", 12), signup(6, "D", "S", 5)] },
   { id: "r3", title: "Molten Core", startsAt: iso(6, 0.5), at: iso(6, 0.5), core: "Pull Before Ready", note: "", signups: [signup(1, "T", "S", 2)] },
 ];
+// The next raid's flasks and food: made-up prices and promises.
+const supply = (id, kind, name, need, price, bank, mine, others, crafters) => ({ id, kind, name, need, price, last: price, bank, mine, others: others.map(([i, quantity]) => ({ name: ROSTER[i][0], quantity })),
+  offered: mine + others.reduce((sum, [, quantity]) => sum + quantity, 0), crafters: crafters.map((i) => ROSTER[i][0]) });
+const raidSupplies = { id: "r1", title: "Chillhowl 10", at: iso(1, 0.5), raiders: 9, pricesAt: NOW - 2400, house: "US · PvP · Horde", items: [
+  supply(13510, "flask", "Flask of the Titans", 4, 1_850_000, 2, 1, [[1, 3]], [13, 5]),
+  supply(13512, "flask", "Flask of Supreme Power", 3, 1_625_000, 1, 0, [[4, 1]], [13]),
+  supply(13511, "flask", "Flask of Distilled Wisdom", 2, 1_240_000, 0, 0, [], []),
+  supply(20452, "food", "Smoked Desert Dumplings", 20, 2350, 12, 0, [[3, 10], [6, 5]], [17]),
+  supply(18254, "food", "Runn Tum Tuber Surprise", 15, 1800, 0, 0, [], [17, 9]) ] };
 const groupMember = (i, role, waiting = false) => ({ name: ROSTER[i][0], role, class: ROSTER[i][1], level: ROSTER[i][2], waiting });
 const groups = [
   { id: "g1", kind: "DUNGEON", activity: "", title: "Blackrock Depths - 20:00", dungeon: "Blackrock Depths", minLevel: 52, maxLevel: 60, size: 5, status: "OPEN", leader: ROSTER[2][0], at: iso(0, -0.5), needs: ["TANK", "DPS"],
@@ -56,7 +65,7 @@ const roleBoards = { tank: [grade(1, 91.4, 98, 9), grade(8, 84.2, 93, 7), grade(
 
 export function worldLua() {
   const standings = ROSTER.slice(0, 18).map(([character], i) => ({ character, ep: 1840 - i * 83, gp: 210 + i * 27 }));
-  return standingsToLua({ updatedAt: iso(0, -1.4), baseGp: 100, standings, dungeonBoard: board, raids, groups, roleBoards,
+  return standingsToLua({ updatedAt: iso(0, -1.4), baseGp: 100, standings, dungeonBoard: board, raids, groups, roleBoards, raidSupplies,
     loot: { default: "EPGP", coreOnly: false, minimumBid: 10, values: [], cores: [core] } });
 }
 export const rosterLua = `NOW = ${NOW}\nROSTER = { ${ROSTER.map(([n, c, l, o], i) => `{ ${JSON.stringify(n)}, "${c}", ${l}, ${o === 1}, ${i < 3 ? 1 : i < 6 ? 2 : i < 14 ? 3 : 4} }`).join(", ")} }`;

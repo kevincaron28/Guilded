@@ -534,6 +534,7 @@ model Member {
   hardcoreCharacters HardcoreCharacter[]
   recurringRecap RecurringRecap?
   supplyPledges RaidSupplyPledge[]
+  supplyOffers RaidSupplyOffer[]
   targetedAlertAttempts TargetedAlertAttempt[]
   webAvailability WebAvailability?
   activityCoreSpots   ActivityCoreMember[]
@@ -1009,6 +1010,8 @@ model GuildSettings {
   raidNudge                Boolean   @default(true)
   // The Remind me button on raid sign-up posts (a private message before the start). Officers turn it off.
   raidRemindMe             Boolean   @default(true)
+  // Raid supplies (services/raid-supplies.ts): the Supplies button on raid sign-up posts and the list in game. Officers turn it off.
+  raidSupplies             Boolean   @default(true)
   // Temporary Discord role for the players signed up to a raid, removed when it ends. Officers: /raidtemplate roles.
   raidTempRoles            Boolean   @default(true)
   // The Class & role button on raid sign-up posts. Officers turn it off.
@@ -1385,6 +1388,7 @@ model ReadinessFinding {
 
 model Raid {
   planningRevisions RaidPlanRevision[]
+  supplyOffers RaidSupplyOffer[]
   // Explicit opt-in for this occurrence only; weekly successors start private.
   publicPug       Boolean          @default(false)
   pugRealm        String?
@@ -1767,6 +1771,21 @@ model RaidSupplyPledge {
   revision RaidPlanRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
   member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
   @@id([revisionId, memberId, itemIndex])
+}
+
+/// Raid supplies (services/raid-supplies.ts): "I'll bring it", from Discord or the game. The latest change per raid, member and item
+/// wins (`changedAt`); quantity 0 is a withdrawn offer, kept so an older upload cannot bring it back.
+model RaidSupplyOffer {
+  raidId    String
+  memberId  String
+  itemId    Int
+  quantity  Int
+  changedAt DateTime
+  raid      Raid     @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([raidId, memberId, itemId])
+  @@index([memberId])
 }
 
 enum BankRequestStatus {

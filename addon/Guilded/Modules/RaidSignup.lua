@@ -463,6 +463,13 @@ function M.buildPage(page, ui)
     block.no = at(newButton(page, "Can't", 90, function() if block.entry then M.answer(block.entry, "DECLINED") end end), page, 192, block.top - 66)
     block.lead = at(newButton(page, "Lead", 70, function() if block.entry then M.lead(block.entry) end end), page, 288, block.top - 66)
     block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 364, block.top - 71)
+    -- Raid supplies (Modules/RaidSupplies.lua), under the answers of the raid the list is for.
+    if ns.raidSupplies then
+      block.supplies = at(newButton(page, "Supplies", 90, function() ns.raidSupplies.open() end), page, 0, block.top - 94)
+      block.suppliesText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 102, block.top - 98)
+      under(block.supplies, block.yes, "BOTTOMLEFT", 0, -6)
+      under(block.suppliesText, block.supplies, "RIGHT", 12, 0)
+    end
     under(block.yes, block.text, "BOTTOMLEFT", 0, -6)
     under(block.maybe, block.yes, "RIGHT", 6, 0)
     under(block.no, block.maybe, "RIGHT", 6, 0)
@@ -484,6 +491,11 @@ function M.buildPage(page, ui)
     for i, block in ipairs(view.blocks) do
       local entry = events[view.offset + i]
       block.entry = entry
+      local supplies = entry and ns.raidSupplies and ns.raidSupplies.lineFor(entry.raidId)
+      if block.supplies then
+        block.suppliesText:SetText(supplies or "")
+        if supplies then block.supplies:Show(); block.suppliesText:Show() else block.supplies:Hide(); block.suppliesText:Hide() end
+      end
       if entry then
         block.text:SetText(lineFor(entry, view.offset + i))
         -- What this player said, from their row or the calendar: that button is lit and the line beside it says it in words.

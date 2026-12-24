@@ -45,10 +45,13 @@ type Db = Pick<PrismaClient, "raid" | "consumableCheck" | "recipeKnown" | "guild
 const ROLE: Record<AddonCheckRow["role"], RaidRole> = { T: "TANK", H: "HEALER", D: "DPS" };
 
 /** The next raid's check for the addon, or null when no raid is planned (or it could not be read). Never throws. */
-export async function raidCheckForAddon(db: Db, data: GoldCandleData, guildId: string, now = new Date(), edition: string = currentEdition(), priceWaitMs = PRICE_WAIT_MS): Promise<AddonRaidCheck | null> {
+export async function raidCheckForAddon(db: Db, data: GoldCandleData, guildId: string, now = new Date(), edition: string = currentEdition(), priceWaitMs = PRICE_WAIT_MS,
+  /** One raid by its id instead of the next one (raid-supplies.ts). */
+  raidId?: string): Promise<AddonRaidCheck | null> {
   try {
     const raid = await db.raid.findFirst({
-      where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - WINDOW_BEFORE_MS), lte: new Date(now.getTime() + WINDOW_AFTER_MS) } },
+      where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] },
+        ...(raidId ? { id: raidId } : { scheduledAt: { gte: new Date(now.getTime() - WINDOW_BEFORE_MS), lte: new Date(now.getTime() + WINDOW_AFTER_MS) } }) },
       orderBy: { scheduledAt: "asc" },
       select: {
         id: true, title: true, scheduledAt: true, calendarUnlinked: true,

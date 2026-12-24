@@ -111,6 +111,11 @@ end))
 scene("window-game-options", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show() end))
 scene("popup-duel-card", popup(function() NS.duels.showCard(NS.duels.sampleCard(), true) end))
 scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.runs); NS.runResults.show(r) end))
+scene("popup-raid-supplies", popup(function() NS.raidSupplies.open() end))
+scene("popup-raid-supplies-covered", popup(function()
+  for _, item in ipairs(NS.raidSupplies.view().items) do NS.raidSupplies.offer("r1", item.id, item.mine + item.left) end
+  NS.raidSupplies.open(); NS.getDb().supplyAnswers = nil
+end))
 scene("popup-raid-recap", popup(function() NS.raidRecap.show(NS.raidRecap.sample()) end))
 -- Two real nights through the game's events, so the arrows and the "last time" line show too.
 scene("popup-raid-recap-close", popup(function()

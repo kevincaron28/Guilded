@@ -47,6 +47,7 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   WowGuildChannel: ["discordId", "channelId"],
   RaidDmReminder: ["raidId", "memberId"],
   RaidSupplyPledge: ["revisionId", "memberId", "itemIndex"],
+  RaidSupplyOffer: ["raidId", "memberId", "itemId"],
   ReserveList: ["guildId"],
   PublicProfileHidden: ["discordUserId"],
   BankDonationHidden: ["discordUserId"],

@@ -2035,7 +2035,8 @@ function bossAct(run: RunState, m: Monster): void {
     run.effects.push({ k: "warn", x: leaps ? m.tx : m.x, y: leaps ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
     return;
   }
-  const attack = list[(m.act - 1) % list.length]!;
+  // TEST BRANCH ONLY: the breath, the shared blow and the shield in turn
+  const attack = run.blitz ? list[(m.act - 1) % list.length]! : (["shield", "safe", "soak"] as const)[idiv(run.tick, 150) % 3]!;
   m.act = 0;
   m.actAt = run.tick + (run.blitz ? 60 : 120); // a one-minute fight's boss never stands idle
   const fx = { s: run.fx };

@@ -98,6 +98,19 @@ def texts():
     return found
 
 
+def brightness():
+    """How light the middle of the screen is (0 to 255); the level-up cards lie on a much darker screen than the fight."""
+    try:
+        from PIL import Image
+        raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+        img = Image.open(io.BytesIO(raw)).convert("L")
+        w, h = img.size
+        band = img.crop((0, int(h * 0.1), int(w * 0.08), int(h * 0.75))).resize((8, 64))
+        return sum(band.getdata()) / (8 * 64)
+    except Exception:  # no Pillow, or a broken frame: no card picture, nothing else
+        return None
+
+
 def tap_text(want, w, h, tries=4):
     """Taps the first button with this label that is clear of the bottom edge, scrolling down a little until there is one."""
     for _ in range(tries):
@@ -153,6 +166,15 @@ def main():
         shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.3)} 400")
         time.sleep(2)
         shot(out, f"cal-{day}-hub2", width=max(300, full if full > 420 else 0))
+        if day == "2027-01-12":
+            # the class page behind the hero on the hub
+            shell(f"input swipe {w // 2} {int(h * 0.3)} {w // 2} {int(h * 0.85)} 400")
+            time.sleep(2)
+            shell(f"input tap {int(w * 0.3)} {int(h * 0.36)}")
+            time.sleep(4)
+            shot(out, f"cal-{day}-classes", width=full)
+            shell("input keyevent KEYCODE_BACK")
+            time.sleep(2)
         if event:
             shell(f"am start -a android.intent.action.VIEW -d trashpull://event {pkg}")
             time.sleep(6)
@@ -169,9 +191,16 @@ def main():
                 if started and not in_fight():
                     problems.append(f"{day}: the fight did not start")
                 # a slow circle with one thumb, so the hero kites the horde, with a tap on the middle card at each level-up
+                lit, cards = brightness() if full > 420 else None, False
                 for turn in range(22):
                     dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][turn % 4]
                     shell(f"input swipe {w // 2} {int(h * 0.7)} {w // 2 + dx} {int(h * 0.7) + dy} 2200")
+                    if lit and not cards:
+                        now = brightness()
+                        if now is not None and now < lit * 0.6:
+                            cards = True
+                            time.sleep(1)
+                            shot(out, f"cal-{day}-cards", width=full)
                     shell(f"input tap {w // 2} {int(h * 0.5)}")
                     if turn in (4, 10, 16, 21):
                         shot(out, f"cal-{day}-fight{turn}", width=full)

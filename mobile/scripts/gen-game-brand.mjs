@@ -64,8 +64,6 @@ async function png(svg, file, w, h) {
   console.log("wrote", file);
 }
 
-const portrait = (name) => `data:image/png;base64,${readFileSync(join(here, "..", "assets", "play", "portraits", `${name}.png`)).toString("base64")}`;
-
 // App icon (Expo icon and Play's 512 icon), adaptive layers, monochrome, splash image.
 // Since 10 Dec 2026 the app icon is the painted goblin brute (assets/game/source/icon-painted.png, made with ChatGPT,
 // all original, Kevin's pick): the Expo icon, Play's 512 icon and the adaptive background come from it. The painting fills
@@ -99,14 +97,4 @@ const logo = (lang) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" hei
 await png(logo("en"), join(out, "logo-en.png"), 1200, 420);
 await png(logo("fr"), join(out, "logo-fr.png"), 1200, 420);
 
-// Play feature graphic (1024 x 500): the logo with a party of heroes facing the pack.
-const party = ["warrior", "priest", "mage", "rogue", "druid"];
-const feature = (lang) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="500" viewBox="0 0 1024 500">${defs}
-  <rect width="1024" height="500" fill="url(#bg)"/>
-  <g transform="translate(860 250) scale(.55)">${lantern()}</g>
-  ${eyes(700, 120, .8)}${eyes(980, 90, .7, "#ffb347")}${eyes(960, 430, .8, "#b78cff")}
-  ${title(60, 210, 170, "start")}${tagline(66, 280, 34, lang === "fr" ? "TUER LE TEMPS AVANT LE RAID" : "RAID TIME KILLER", "start")}
-  ${party.map((name, i) => `<image href="${portrait(name)}" x="${60 + i * 110}" y="330" width="100" height="100"/>`).join("")}
-</svg>`;
-await png(feature("en"), join(store, "feature-en.png"), 1024, 500);
-await png(feature("fr"), join(store, "feature-fr.png"), 1024, 500);
+// Play's feature graphic comes from the painted art: scripts/gen-store-feature.py.

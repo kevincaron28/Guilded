@@ -3,7 +3,7 @@
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
 import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
@@ -13,6 +13,9 @@ import { reviewMoment } from "../review";
 import { BOSSES, HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE } from "../play/font";
+import { Outlined } from "../play/Outlined";
+import { crowdThin, loadPrefs } from "../play/save";
+import { quickPick } from "./quickPick";
 import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
@@ -55,11 +58,14 @@ export interface Finished { stageId: string; heroic: boolean; result: StageResul
   /** Trash Pull 1.4: a keyed run's key change and bests (keys.ts). */
   key?: KeyOutcome;
   /** 1.3: season points and codex finds (game/seasonRun.ts). */
-  season?: SeasonGain }
+  season?: SeasonGain;
+  /** Solo: the minute in numbers, for the result's big figures. */
+  fight?: { kills: number; pull: number; combo: number } }
 
-export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () => void;
-  /** From the hub's Play button: "first" = a new player's warrior on the first stage's briefing; "continue" = the last hero's next stage briefing. */
-  start?: "first" | "continue" | "hall" | "heroes" }) {
+export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; onExit: () => void; /** "go": the hero chosen on the home. */ startHero?: HeroId;
+  /** "go" = the home's PULL! button: straight into the hero's next fight, and back home after it; "first" = a new player's warrior on
+   * the first stage's briefing; "continue" = the last hero's next stage briefing; "road", "hall", "heroes" = those pages. */
+  start?: "go" | "first" | "continue" | "road" | "hall" | "heroes" }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
@@ -74,10 +80,21 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [tutorial, setTutorial] = useState(false);
+  // the home's PULL!: the fight starts as soon as the save, the account and the game are in
+  const goNow = useRef(start === "go"), startRef = useRef<(() => void) | null>(null);
+  useEffect(() => { void loadPrefs(); }, []);
+  useEffect(() => { if (goNow.current && save && account && Game && startRef.current) { goNow.current = false; startRef.current(); } }, [save, account, Game]);
 
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
   useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => {
     if (!live) return;
+    if (start === "go") {
+      s.hero = startHero ?? s.hero; heroSave(s, s.hero); void writeCampaign(s);
+      setSave(s); setPage("map");
+      return;
+    }
+    // the hero shown on the home is the one its pages open with
+    if (startHero && s.heroes[startHero]) s.hero = startHero;
     if (start === "first" && Object.keys(s.heroes).length === 0) {
       const first = ZONES[0]!;
       s.hero = "warrior"; heroSave(s, "warrior"); void writeCampaign(s);
@@ -90,7 +107,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     if (next && z) { setSave(s); setZoneId(z.id); setPage("zone"); setStageCard(next.id); return; }
     setSave(s);
     if (start === "hall" && last) setPage("hall");
-    else if (start !== "heroes" && last && (start === "continue" || Object.keys(s.heroes).length < 2)) setPage("map");
+    else if (start !== "heroes" && last && (start === "continue" || start === "road" || Object.keys(s.heroes).length < 2)) setPage("map");
   }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 
@@ -117,7 +134,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // now, under this week's twists
     const keyLevel = keyed ? (save.keys ?? newKeys()).level : undefined;
     const run = stageRun(hero, hs, stageId, seed, hard || keyed, account,
-      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) } } : { quick: !hard && firstFightOf(save, stageId) });
+      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) }, thin: crowdThin() } : { quick: !hard && firstFightOf(save, stageId), thin: crowdThin() });
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     const look = shownLook(account);
@@ -131,6 +148,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     setGame({ key: Date.now(), day: gameDay(), stageId, heroic: hard || keyed, ...(keyLevel ? { keyLevel } : {}), title: keyLevel ? `${found.stage.name[lang]} · ${c(lang, "keyLevel", { n: keyLevel })}` : found.stage.name[lang],
       init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
   };
+
+  startRef.current = () => { const p = quickPick(heroSave(save, hero)); startStage(p.stageId, p.heroic); };
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
     if (!game) return;
@@ -159,7 +178,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, ...(keyOut ? { key: keyOut } : {}) });
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
@@ -167,7 +186,9 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const closeGame = () => { setGame(null); setFinished(null); };
 
   let body;
-  if (page === "heroes" || !h) {
+  // from the home straight into the fight: nothing of the campaign's pages shows behind it
+  if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
+  else if (page === "heroes" || !h) {
     body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
       onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }} onExit={onExit} />;
   } else if (page === "hall") {
@@ -192,9 +213,10 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
       {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }}
         extra={finished.key ? <KeyResult lang={lang} outcome={finished.key} /> : undefined}
         retryLabel={finished.key ? c(lang, "keyStart", { n: finished.key.after }) : undefined}
-        onRetry={() => { const id = finished.stageId, hard = finished.heroic, keyed = !!finished.key; closeGame(); setTimeout(() => startStage(id, hard, undefined, keyed), 60); }}
-        onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
-        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
+        backLabel={start === "go" ? c(lang, "toHome") : undefined}
+        onRetry={() => startStage(finished.stageId, finished.heroic, undefined, !!finished.key)}
+        onNext={(id) => startStage(id, finished.heroic)}
+        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
   </View>;
 }
@@ -526,7 +548,7 @@ function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   </>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, renown, retryLabel }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra, renown, retryLabel, backLabel }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
@@ -538,6 +560,8 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   renown?: number;
   /** A keyed run: the retry button runs the key held now (no Next: the ladder picks the dungeon). */
   retryLabel?: string;
+  /** The way out's own words (the home, after a fight started there). */
+  backLabel?: string;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
@@ -562,64 +586,94 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
     if ((finished.account?.levelAfter ?? 0) > (finished.account?.levelBefore ?? 0)) cue("chest", 1500);
     if (result.won) r.items.forEach((_, i) => cue("latch", 1700 + i * 350));
   }, [cue, result, r, finished]);
+  const goNext = result.won ? nextId : null;
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
-    <ScrollView contentContainerStyle={styles.resultPage}>
-      <Animated.Text entering={ZoomIn.springify().damping(9)} style={[styles.resultTitle, { color: tone }]}>{title}</Animated.Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.resultPage}>
+      <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={gaveUp && !result.won ? 44 : 62} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={styles.resultStage}>{found.stage.name[lang]}</Text>
       {result.won ? <View style={styles.starRow}>
-        {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(250 + n * 260).springify().damping(7)} style={[styles.bigStar, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
+        {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={[styles.bigStar, n === 2 && styles.bigStarMid, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
       </View> : null}
-      {r.firstClear ? <Animated.Text entering={FadeInUp.delay(1100)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
-      <Animated.View entering={FadeInUp.delay(900)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><CountUp style={styles.rewardXp} to={r.xp} delay={900} prefix="+" /></View>
+      {finished.fight ? <Animated.View entering={ZoomIn.delay(120)} style={styles.figures}>
+        <Figure n={finished.fight.kills} word={c(lang, "figKills")} color="#ffd23c" />
+        {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
+        {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
+      </Animated.View> : null}
+      {r.firstClear ? <Animated.Text entering={FadeInUp.delay(418)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
+      <Animated.View entering={FadeInUp.delay(342)} style={styles.rewardBox}>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><CountUp style={styles.rewardXp} to={r.xp} delay={340} prefix="+" /></View>
         <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "gold")}</Text><Money copper={r.gold} /></View>
-        {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(1300).springify().damping(8)} style={styles.levelBadge}>
+        {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
           <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
           {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
         </Animated.View> : null}
       </Animated.View>
       {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
-      {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
+      {finished.account ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
         <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
           <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
         <SeasonLine lang={lang} gain={finished.season} />
-        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
+        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(570).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
-        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(1600 + i * 250).springify().damping(12)} style={styles.rewardRow}>
+        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(608 + i * 250).springify().damping(12)} style={styles.rewardRow}>
           <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Embers n={b.embers} prefix="+" style={styles.renownGain} />
         </Animated.View>)}
-        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(1700 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
+        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(646 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
-        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(1700 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
+        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(646 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
       </Animated.View> : null}
-      {result.won ? <Animated.View entering={FadeInUp.delay(1500)} style={styles.rewardBox}>
+      {result.won ? <Animated.View entering={FadeInUp.delay(570)} style={styles.rewardBox}>
         <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
-        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={FadeInDown.delay(1700 + i * 350).duration(260)}
+        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={FadeInDown.delay(646 + i * 350).duration(260)}
           style={it.quality >= 3 || it.set !== undefined || it.unique ? [styles.lootGlow, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality], backgroundColor: `${QUALITY_COLOR[it.quality]}1f` }] : undefined}>
           {it.unique || it.set !== undefined || it.quality === 4 ? <Text style={[styles.lootTag, { color: QUALITY_COLOR[it.quality] }]}>{c(lang, it.unique ? "bossItem" : it.set !== undefined ? "setPiece" : "epicDrop").toUpperCase()}</Text> : null}
           <ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
           : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
         {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
-      {goal && goalStage ? <Animated.View entering={FadeInUp.delay(1800)} style={[styles.rewardBox, styles.goalBox]}>
+      {goal && goalStage ? <Animated.View entering={FadeInUp.delay(684)} style={[styles.rewardBox, styles.goalBox]}>
         <Text style={styles.goalKicker}>{c(lang, "nextGoal").toUpperCase()}</Text>
         <Text style={styles.goalName}>▶ {goalStage.name[lang]}</Text>
         <Text style={styles.small}>{goalStage.story[lang]}</Text>
         {goal.unlock ? <Text style={[styles.small, { marginTop: 4, color: "#c9a8ff" }]}>{c(lang, "nextGoalUnlock", { n: goal.renownLeft, name: unlockName(lang, goal.unlock) })}</Text> : null}
       </Animated.View> : null}
       {extra}
-      {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
-        <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
-      </View> : <View style={{ gap: 10, marginTop: 18 }}>
-        {result.won && nextId ? <Pressable onPress={() => onNext(nextId)} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{c(lang, "next")}</Text></Pressable> : null}
-        <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{retryLabel ?? c(lang, "retry")}</Text></Pressable>
-        <Pressable onPress={onDone} style={styles.ghostBtn} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "toMap")}</Text></Pressable>
-      </View>}
     </ScrollView>
+    <View style={styles.resultBar}>
+      <BigButton label={doneOnly ?? (goNext ? c(lang, "nextPull") : retryLabel ?? (result.won ? c(lang, "againPull") : c(lang, "revenge")))}
+        onPress={() => { if (doneOnly) onDone(); else if (goNext) onNext(goNext); else onRetry(); }} />
+      {doneOnly ? null : <View style={styles.resultLinks}>
+        {goNext ? <Pressable onPress={onRetry} style={styles.ghostSmall} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "againPull")}</Text></Pressable> : null}
+        <Pressable onPress={onDone} style={styles.ghostSmall} accessibilityRole="button"><Text style={styles.ghostText}>{backLabel ?? c(lang, "toMap")}</Text></Pressable>
+      </View>}
+    </View>
   </Animated.View>;
 }
 
+
+function Figure({ n, word, color, prefix = "" }: { n: number; word: string; color: string; prefix?: string }) {
+  return <View style={{ alignItems: "center", flex: 1 }}>
+    <Outlined size={34} color={color} edge="#160a10">{`${prefix}${n}`}</Outlined>
+    <Text style={styles.figureWord} numberOfLines={1} adjustsFontSizeToFit>{word}</Text>
+  </View>;
+}
+
+/** The result's one big button. It waits half a second, so a thumb still steering can't press it by accident. */
+function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const born = useRef(Date.now());
+  return <Pressable onPress={() => { if (Date.now() - born.current > 500) onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.bigBtn, pressed && { transform: [{ scale: 0.96 }, { translateY: 3 }] }]}>
+    <Outlined size={label.length > 14 ? 26 : 36} edge="#7a2c04" width={3}>{label}</Outlined>
+  </Pressable>;
+}
+
 export const styles = StyleSheet.create({
+  figures: { flexDirection: "row", alignSelf: "stretch", marginTop: 6, marginBottom: 2 },
+  figureWord: { color: "#e8dcc8", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, ...TITLE },
+  bigStarMid: { fontSize: 74, marginTop: -14 },
+  resultBar: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 26, backgroundColor: "rgba(10,5,16,0.92)", borderTopWidth: 2, borderTopColor: "#ffb52e" },
+  bigBtn: { backgroundColor: "#ffa62a", borderRadius: 20, borderWidth: 3, borderColor: "#ffe08a", borderBottomWidth: 9, borderBottomColor: "#9a4208", minHeight: 74, alignItems: "center", justifyContent: "center" },
+  resultLinks: { flexDirection: "row", gap: 10, marginTop: 10 },
+  ghostSmall: { flex: 1, minHeight: 44, borderRadius: 14, borderWidth: 2, borderColor: "#6b5326", backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   goalBox: { borderColor: colors.gold, borderWidth: 1.5 },
   goalKicker: { color: colors.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
   goalName: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginTop: 2 },
@@ -701,9 +755,9 @@ export const styles = StyleSheet.create({
   startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   startText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
   ghostBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15 },
-  resultWrap: { backgroundColor: "rgba(6,4,10,0.88)" },
-  resultPage: { padding: 22, paddingTop: 70, paddingBottom: 60 },
+  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15, ...TITLE },
+  resultWrap: { backgroundColor: "rgba(8,4,14,0.8)" },
+  resultPage: { padding: 22, paddingTop: 58, paddingBottom: 24 },
   resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
   starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },

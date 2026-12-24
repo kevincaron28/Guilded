@@ -5,6 +5,8 @@ import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import { crowdThin } from "../play/save";
+import { paidKills } from "../campaign/blitz";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
@@ -77,7 +79,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     const p = heroPower(hero, h);
     setDone(null);
-    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, crowdThin()) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     if (!run || !hero || settled.current === run.key) return;
@@ -91,7 +93,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
       const gain = grantRun(a, r, headlinerStage(def, stage, before), won, 0);
       const hall = hallBonus(a.hall), p = heroPower(hero, me);
       const xp = gaveUp ? 0 : Math.round((headlinerXp(before, won, first) * (100 + hall.xp + p.xp)) / 100);
-      const gold = gaveUp ? 0 : Math.round((headlinerGold(before, won, r.kills) * (100 + hall.gold + p.gold)) / 100);
+      const gold = gaveUp ? 0 : Math.round((headlinerGold(before, won, paidKills(r)) * (100 + hall.gold + p.gold)) / 100);
       gainXp(me, xp); s.gold += gold;
       const season = afterRun(a, r, "event", won, run.day, { event: won ? { headliner: stage } : {} });
       await Promise.all([writeAccount(a), writeCampaign(s)]);

@@ -131,7 +131,7 @@ function Card({ lang, offer, owned, index, middle, onPick }: { lang: Lang; offer
   const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
   const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
   return <Animated.View entering={FadeInDown.springify().damping(15).stiffness(260).delay(index * 45)} style={{ flex: 1 }}>
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
+    <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
       style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, pressed && { transform: [{ scale: 0.95 }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />

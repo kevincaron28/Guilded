@@ -1,10 +1,10 @@
 name: Trash Pull screens
 # Pictures of every Trash Pull screen, English and French, small and large phone (mobile/scripts/trash-pull-screens.mjs), from
-# the game exported for the web. Run by hand, or by pushing a trash-pull-polish branch. Builds nothing for a store.
+# the game exported for the web. Run by hand, or by pushing a trash-pull-polish or trash-pull-redesign branch. Builds nothing for a store.
 on:
   workflow_dispatch:
   push:
-    branches: ["trash-pull-polish*"]
+    branches: ["trash-pull-polish*", "trash-pull-redesign*"]
     paths: ["mobile/**", ".github/workflows/trash-pull-screens.yml"]
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
   screens:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix: { part: [1, 2, 3, 4] }

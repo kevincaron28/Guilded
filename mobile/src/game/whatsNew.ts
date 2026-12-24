@@ -21,6 +21,18 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       { en: "Streak gifts, a 7-day return calendar and daily crypt reminders if you want them.", fr: "Des cadeaux de série, un calendrier de retour sur 7 jours et des rappels de la crypte si tu le veux." },
       { en: "Anonymous play counts help improve the game; turn them off in Settings.", fr: "Des statistiques anonymes aident à améliorer le jeu ; désactive-les dans les Réglages." }
     ]
+  },
+  {
+    // the redesign (24 December 2026)
+    version: "1.3",
+    title: { en: "One-minute fights", fr: "Des combats d'une minute" },
+    lines: [
+      { en: "A crowd from the first second, and the boss lands in the middle of it at 0:42.", fr: "Une foule dès la première seconde, et le boss débarque en plein milieu à 0:42." },
+      { en: "PULL! Tap to drag them all in and blow them up.", fr: "PULL ! Touche l'écran pour tous les attirer et les faire exploser." },
+      { en: "Level-up cards come in slow motion, without stopping the fight. Want more time? It's in Settings.", fr: "Les cartes de niveau arrivent au ralenti, sans arrêter le combat. Tu veux plus de temps ? C'est dans les Réglages." },
+      { en: "A new home: one big button, and the next fight is one tap away.", fr: "Un nouvel accueil : un gros bouton, et le prochain combat à une touche." },
+      { en: "Anonymous play counts help improve the game; turn them off in Settings.", fr: "Des statistiques anonymes aident à améliorer le jeu ; désactive-les dans les Réglages." }
+    ]
   }
 ];
 

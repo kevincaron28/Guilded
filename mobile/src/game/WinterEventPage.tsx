@@ -4,6 +4,7 @@
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { crowdThin } from "../play/save";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
@@ -68,7 +69,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def) });
+    setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def, crowdThin()) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     void (async () => {

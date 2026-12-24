@@ -69,7 +69,7 @@ class Music {
 export const music = new Music();
 
 export class Sound {
-  private pools = new Map<string, { players: AudioPlayer[]; rates: number[]; next: number }>();
+  private pools = new Map<string, { players: AudioPlayer[]; rates: number[]; /** Started before, and never paused since. */ live: boolean[]; next: number }>();
   private lastCue = new Map<string, number>();
   private lastCrowd = 0;
   private turn = 0;
@@ -87,7 +87,7 @@ export class Sound {
       for (const [name, file] of Object.entries(FILES)) {
         const players: AudioPlayer[] = [];
         for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
-        this.pools.set(name, { players, rates: players.map(() => 1), next: 0 });
+        this.pools.set(name, { players, rates: players.map(() => 1), live: players.map(() => false), next: 0 });
       }
       this.ready = true;
     } catch { this.ready = false; }
@@ -101,6 +101,8 @@ export class Sound {
   /** The fight's music: the dungeon loop, or the boss theme once the boss is up. */
   music(play: boolean): void {
     if (!this.ready) return;
+    // the phone pauses every player when the app leaves the screen: each one is started afresh after a break
+    for (const pool of this.pools.values()) pool.live.fill(false);
     if (play && this.on) music.play(this.fight); else music.pause();
   }
 
@@ -142,7 +144,11 @@ export class Sound {
       // (the speed it already has is remembered here: asking the player waits for the phone's main thread)
       if (Math.abs(rate - pool.rates[at]!) > 0.02) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); pool.rates[at] = rate; }
     } catch { /* a player that cannot change speed plays at its own */ }
-    try { void player.seekTo(0); player.play(); } catch { /* a busy audio device skips one */ }
+    try {
+      void player.seekTo(0);
+      // Android: a player once started plays again from a rewind alone, and play() would hold the game until the phone's main thread is free
+      if (Platform.OS !== "android" || !pool.live[at]) { player.play(); pool.live[at] = true; }
+    } catch { /* a busy audio device skips one */ }
   }
 
   private haptic(cue: string): void {

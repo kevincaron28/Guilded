@@ -54,7 +54,7 @@ import { SeasonPage } from "./SeasonPage";
 import { CodexPage, codexCount } from "./CodexPage";
 import { WinterEventPage } from "./WinterEventPage";
 import { GRACE_DAYS, addDays, claimable, currentSeason, daysBetween, seasonState, tierProgress } from "./season";
-import { FROSTFALL, eventPhase } from "./winterEvent";
+import { eventById, liveEvents } from "./winterEvent";
 import { seasonPreview } from "./seasonRun";
 import { shortDate, sw } from "./seasonWords";
 
@@ -62,7 +62,7 @@ import { shortDate, sw } from "./seasonWords";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "event";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | `event:${string}`;
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -197,7 +197,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
-  else if (page === "event") body = <WinterEventPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page.startsWith("event:") && eventById(page.slice(6))) body = <WinterEventPage key={page} lang={lang} def={eventById(page.slice(6))!} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} />;
@@ -209,7 +209,7 @@ export function GameApp({ origin }: { origin: string }) {
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && page !== "event" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && !page.startsWith("event:") ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
@@ -273,7 +273,7 @@ function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank:
   </View>;
 }
 
-/** 1.3: the season track's and the codex's tiles, and the Frostfall event's while it runs. */
+/** 1.3: the season track's and the codex's tiles, and a tile for each limited event while it runs (Frostfall, the Frost Crypt). */
 function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page) => void) {
   const today = localDay(new Date()), preview = seasonPreview();
   const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
@@ -286,7 +286,11 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
         : open ? sw(lang, "seasonTileLive", { n: tier, open }) : sw(lang, "seasonTileLiveNone", { n: tier, days: Math.max(0, daysBetween(today, cur.def.end) + 1) });
     tiles.push({ key: "season", title: cur.def.name[lang], sub, art: MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
   }
-  if (eventPhase(FROSTFALL, today, preview) === "live") tiles.push({ key: "event", title: sw(lang, "eventTile"), sub: sw(lang, "eventTileSub", { date: shortDate(lang, FROSTFALL.end) }), art: MENU_ART.event, badge: "❄", onPress: () => go("event") });
+  for (const ev of liveEvents(today, preview)) {
+    const crypt = ev.kind === "crypt";
+    tiles.push({ key: `event:${ev.id}`, title: sw(lang, crypt ? "cryptTile" : "eventTile"), sub: sw(lang, crypt ? "cryptTileSub" : "eventTileSub", { date: shortDate(lang, ev.end) }),
+      art: MENU_ART.event, badge: "❄", onPress: () => go(`event:${ev.id}`) });
+  }
   const count = codexCount(account);
   tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });
   return tiles;

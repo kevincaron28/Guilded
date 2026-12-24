@@ -16,7 +16,8 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "icebreaker", name: t("Icebreaker", "Brise-glace") },
   { id: "blizzard_tank", name: t("Blizzard Tank", "Tank du blizzard") },
   { id: "frost_monarch", name: t("Frost Monarch", "Monarque du givre") },
-  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") }
+  { id: "frostfall_legend", name: t("Frostfall Legend", "Légende de la Tombée du givre") },
+  { id: "warden_breaker", name: t("Warden Breaker", "Briseur du Gardien") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */

@@ -30,11 +30,12 @@ export function frostCryptStage(level: number): StageDef {
  * The Frost Crypt's run for a hero: Frosthollow's monsters scaled to the hero's level (no level gap), its dungeon's waves and
  * map, the Warden at the end, the hero's gear, talents and class feats, and with an account its Hall, unlocked cards and Heat.
  */
-export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, account?: Pick<Account, "hall" | "renown" | "heat">, level?: number): RunState {
   ensureCampaignContent();
   const zone = frostZone();
   const vault = zone.stages.find((s) => s.kind === "dungeon")!;
-  const stage = frostCryptStage(heroSave.level);
+  // `level`: the monsters' level when it isn't the hero's own (the Frost Crypt event meets the hero from its lowest level)
+  const stage = frostCryptStage(level ?? heroSave.level);
   const heat = account?.heat ?? {};
   const base = { ...stageMods(hero, heroSave, stage, false, undefined, { zoneIndex: ZONES.indexOf(zone) }), arsenal: true };
   const run = createStageRun(seed, hero, {

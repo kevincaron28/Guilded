@@ -1357,7 +1357,7 @@ local function gearClip(line, limit)
   return color and (color .. body .. "|r") or body
 end
 ui.gearClip = gearClip
-local GEAR_LIMIT = { name = 24, level = 4, itemLevel = 6, problems = 40, seen = 12 }
+local GEAR_LIMIT = { name = 24, level = 4, itemLevel = 6, problems = 36, seen = 12 }
 local function buildGearPage(page)
   local intro = at(newLabel(page, "Each member's last gear check, shared by their own Guilded. Members without Guilded are not listed.", "GameFontHighlightSmall"), page, 0, 0)
   intro:SetWidth(PAGE_WIDTH)

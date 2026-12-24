@@ -37,7 +37,7 @@ type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
-import { friendCodeFromUrl } from "../online/friendLink";
+import { friendCodeFromUrl, isEventLink } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
@@ -54,12 +54,15 @@ import { SeasonPage } from "./SeasonPage";
 import { CodexPage, codexCount } from "./CodexPage";
 import { WinterEventPage } from "./WinterEventPage";
 import { GRACE_DAYS, addDays, claimable, currentSeason, daysBetween, seasonState, tierProgress } from "./season";
-import { FROSTFALL, eventPhase } from "./winterEvent";
+import { eventById, liveEvents } from "./winterEvent";
+import { KEY_CUP, TIDEBREAK, cupBest, cupPhase, tideCleared, tidePhase } from "./springEvents";
 import { seasonPreview } from "./seasonRun";
 import { shortDate, sw } from "./seasonWords";
 import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
-import { EventBanner } from "./EventBanner";
+import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
+import { EVENT_ART } from "./eventArt";
+import { titleName } from "./cosmetics";
 import { hubFestival } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
 import { gameDay, justOpened, unlocked, type UnlockDef } from "./unlocks";
@@ -71,7 +74,7 @@ import { StyleSetting } from "./StylePicker";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "event" | "festival";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | `event:${string}` | "festival";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -85,8 +88,7 @@ const MENU_ART = {
   settings: require("../../assets/play/banners/cinderdeep.jpg"),
   // 1.3: reused banners (proper tile art could come later)
   season: require("../../assets/play/banners/frosthollow.jpg"),
-  codex: require("../../assets/play/banners/page-armory.jpg"),
-  event: require("../../assets/play/banners/obsidraroost.jpg")
+  codex: require("../../assets/play/banners/page-armory.jpg")
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -166,8 +168,8 @@ export function GameApp({ origin }: { origin: string }) {
   // a friend link or QR (trashpull://f/CODE) opens Friends with the code filled in
   const [friendCode, setFriendCode] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } };
-    void Linking.getInitialURL().then(open).catch(() => {});
+    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } if (isEventLink(url)) { const ev = hubFestival(gameDay(), null); const limited = liveEvents(gameDay())[0]; if (ev) { setFestival(ev.def.id); setPage("festival"); } else if (limited) setPage(`event:${limited.id}`); } };
+    void Promise.all([Linking.getInitialURL(), loadCalendar()]).then(([url]) => open(url)).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => open(url));
     return () => sub.remove();
   }, []);
@@ -216,7 +218,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "festival") body = <EventPage key={festival ?? "event"} lang={lang} id={festival ?? ""} onExit={() => setPage("home")}
     onPlay={(where) => { if (where === "campaign") openCampaign(save && Object.keys(save.heroes).length ? "continue" : "first"); else setPage(where); }} />;
-  else if (page === "event") body = <WinterEventPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page.startsWith("event:") && eventById(page.slice(6))) body = <WinterEventPage key={page} lang={lang} def={eventById(page.slice(6))!} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} />;
@@ -228,7 +230,7 @@ export function GameApp({ origin }: { origin: string }) {
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && page !== "event" && page !== "festival" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && !page.startsWith("event:") && page !== "festival" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
@@ -255,7 +257,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
   const left = useCountdown(today, world?.nextDayAt);
   const leader = world?.rows[0];
   const fresh = !!save && Object.keys(save.heroes).length === 0;
-  const day = gameDay(), festival = hubFestival(day, account);
+  const banners = hubBanners(lang, account, go, openFestival);
   return <Screen onRefresh={reload}>
     {gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
       <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
@@ -269,7 +271,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onClai
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
-      banner={festival ? <EventBanner lang={lang} def={festival.def} phase={festival.phase} account={account} today={day} onPress={() => openFestival(festival.def.id)} /> : null}
+      banner={banners.map((b) => <EventBanner key={b.key} view={b} />)}
       crypt={{ arena: arena.name[lang], boss: boss.name[lang], omen: omen?.name[lang], portrait: PORTRAITS[boss.id], left, onPress: () => go("daily") }}
       tiles={[
         { key: "campaign", title: g(lang, "campaign"), sub: g(lang, "campaignSub"), art: MENU_ART.campaign, onPress: () => openCampaign(fresh ? "first" : "heroes") },
@@ -299,9 +301,26 @@ function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank:
   </View>;
 }
 
+/** The hub's banners: The Great Pull and Horde Weeks (game/events.ts), Frostfall and the Frost Crypt (game/winterEvent.ts), and
+ * Tidebreak (co-op, the Sunken Court) and the Key Cup (keyed dungeons, game/springEvents.ts). Usually one; two on a day where
+ * one ends as the next begins. */
+function hubBanners(lang: "en" | "fr", account: Account | null, go: (page: Page) => void, openFestival: (id: string) => void): BannerView[] {
+  const today = gameDay(), preview = seasonPreview(), out: BannerView[] = [];
+  const left = (end: string) => daysBetween(today, end) + 1;
+  const festival = hubFestival(today, account);
+  if (festival) out.push(festivalView(lang, festival.def, festival.phase, account, today, () => openFestival(festival.def.id)));
+  for (const ev of liveEvents(today, preview)) out.push({ key: ev.id, name: ev.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.frost, color: "#8fd0ee", faces: [ev.kind === "crypt" ? "hoarfrost_warden" : "trapper_hrolf"],
+    line: ew(lang, "titleToWin", { name: titleName(lang, ev.title) ?? "" }), when: liveLine(lang, left(ev.end)), live: true, onPress: () => go(`event:${ev.id}`) });
+  if (tidePhase(today, preview) === "live") out.push({ key: TIDEBREAK.id, name: TIDEBREAK.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.fen, color: "#2ab8c8", faces: ["queen_velassa", "gorrlo_tidecaller", "the_twice_drowned"],
+    line: ew(lang, "tideLine", { n: account ? tideCleared(account) : 0 }), when: liveLine(lang, left(TIDEBREAK.end)), live: true, onPress: () => go("coop") });
+  if (cupPhase(today, preview) === "live") out.push({ key: KEY_CUP.id, name: KEY_CUP.name[lang], tag: ew(lang, "tag"), art: EVENT_ART.armory, color: "#d8b45a", faces: ["archlich_morvane", "forgemaster_kragg"],
+    line: ew(lang, "cupLine", { n: account ? cupBest(account) : 0, goal: KEY_CUP.goal }), when: liveLine(lang, left(KEY_CUP.end)), live: true, onPress: () => go("campaign") });
+  return out;
+}
+
 /** Days before its start that a season's tile appears. */
 const SEASON_TEASE_DAYS = 14;
-/** 1.3: the season track's and the codex's tiles, and the Frostfall event's while it runs. */
+/** 1.3: the season track's and the codex's tiles. The dated events have the banner (hubBanner). */
 function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page) => void) {
   const today = gameDay(), preview = seasonPreview();
   const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
@@ -315,7 +334,6 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
         : open ? sw(lang, "seasonTileLive", { n: tier, open }) : sw(lang, "seasonTileLiveNone", { n: tier, days: Math.max(0, daysBetween(today, cur.def.end) + 1) });
     tiles.push({ key: "season", title: cur.def.name[lang], sub, art: MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
   }
-  if (eventPhase(FROSTFALL, today, preview) === "live") tiles.push({ key: "event", title: sw(lang, "eventTile"), sub: sw(lang, "eventTileSub", { date: shortDate(lang, FROSTFALL.end) }), art: MENU_ART.event, badge: "❄", onPress: () => go("event") });
   const count = codexCount(account);
   if (unlocked("codex", today)) tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });
   return tiles;

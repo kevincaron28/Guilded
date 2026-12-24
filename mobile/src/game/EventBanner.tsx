@@ -29,34 +29,43 @@ export function Confetti({ count = 14, height }: { count?: number; height: numbe
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>{Array.from({ length: count }, (_, i) => <Piece key={i} i={i} height={height} />)}</View>;
 }
 
-export function EventBanner({ lang, def, phase, account, today, onPress }: { lang: Lang; def: FestivalDef; phase: FestivalPhase; account: Account | null; today: string; onPress: () => void }) {
-  const faces = useMemo(() => {
-    ensureCampaignContent(); ensureCampaignVisuals();
-    // today's headliner in front, the ones before it behind; before the event, the first three to come
-    const ids = phase === "live" ? openHeadliners(def, today).slice(-3).reverse() : (def.parade ?? []).slice(0, 3);
-    return ids.map((id) => portraitOf(stageById(id)?.stage.boss ?? "")).filter((x) => x !== undefined);
-  }, [def, phase, today]);
-  const open = account ? claimableGoals(account, def, today).length : 0;
+/** What the banner shows, whichever kind of event it is for. */
+export interface BannerView { key: string; name: string; tag: string; art: number; color: string; /** Boss ids, the front one first. */ faces: string[]; line?: string; when: string; badge?: string; live: boolean; onPress: () => void }
+
+/** A dated event (game/events.ts) as the banner shows it. */
+export function festivalView(lang: Lang, def: FestivalDef, phase: FestivalPhase, account: Account | null, today: string, onPress: () => void): BannerView {
+  ensureCampaignContent();
+  // today's headliner in front, the ones before it behind; before the event, the first three to come
+  const ids = phase === "live" ? openHeadliners(def, today).slice(-3).reverse() : (def.parade ?? []).slice(0, 3);
   const head = phase === "live" ? todaysHeadliner(def, today) : null;
-  const boss = head ? BOSSES.find((b) => b.id === stageById(head)?.stage.boss) : undefined;
-  const left = daysLeft(def, today);
-  const when = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : phase === "claim" ? ew(lang, "claimPhase", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) })
-    : `${ew(lang, "live")} · ${left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })}`;
+  const bossId = (stage: string) => stageById(stage)?.stage.boss ?? "";
+  const boss = head ? BOSSES.find((b) => b.id === bossId(head)) : undefined;
+  const open = account ? claimableGoals(account, def, today).length : 0;
+  const when = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : phase === "claim" ? ew(lang, "claimPhase", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) }) : liveLine(lang, daysLeft(def, today));
+  return { key: def.id, name: def.name[lang], tag: def.tag[lang], art: EVENT_ART[def.art], color: def.color, faces: ids.map(bossId), ...(boss ? { line: ew(lang, "today", { name: boss.name[lang] }) } : {}), when,
+    ...(open ? { badge: ew(lang, "toClaim", { n: open }) } : {}), live: phase === "live", onPress };
+}
+export const liveLine = (lang: Lang, left: number): string => `${ew(lang, "live")} · ${left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })}`;
+
+export function EventBanner({ view }: { view: BannerView }) {
+  const { color } = view;
+  const ids = view.faces.join();
+  const faces = useMemo(() => { ensureCampaignVisuals(); return ids.split(",").map((id) => portraitOf(id)).filter((x) => x !== undefined); }, [ids]);
   return <Animated.View entering={FadeInDown.delay(90).springify().damping(16)}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${def.name[lang]}. ${when}`} style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
-      <ImageBackground source={EVENT_ART[def.art]} resizeMode="cover" style={[st.box, { borderColor: def.color, shadowColor: def.color }]} imageStyle={st.img}>
+    <Pressable onPress={view.onPress} accessibilityRole="button" accessibilityLabel={`${view.name}. ${view.when}`} style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
+      <ImageBackground source={view.art} resizeMode="cover" style={[st.box, { borderColor: color, shadowColor: color }]} imageStyle={st.img}>
         <View style={st.shade} />
-        {phase === "live" ? <Confetti height={HEIGHT} /> : null}
+        {view.live ? <Confetti height={HEIGHT} /> : null}
         <View style={st.faces} pointerEvents="none">
-          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: def.color, right: i * 46, zIndex: 3 - i, opacity: 1 - i * 0.18, width: 84 - i * 14, height: 84 - i * 14, borderRadius: 42 }]} />)}
+          {faces.map((src, i) => <Image key={i} source={src} style={[st.face, { borderColor: color, right: i * 46, zIndex: 3 - i, opacity: 1 - i * 0.18, width: 84 - i * 14, height: 84 - i * 14, borderRadius: 42 }]} />)}
         </View>
         <View style={st.text}>
-          <Text style={[st.tag, { color: def.color }]}>{def.tag[lang].toUpperCase()}</Text>
-          <Text style={st.name} numberOfLines={1} adjustsFontSizeToFit>{def.name[lang]}</Text>
-          {boss ? <Text style={st.line} numberOfLines={1}>{ew(lang, "today", { name: boss.name[lang] })}</Text> : null}
-          <Text style={st.when} numberOfLines={1}>{when}</Text>
+          <Text style={[st.tag, { color }]}>{view.tag.toUpperCase()}</Text>
+          <Text style={st.name} numberOfLines={1} adjustsFontSizeToFit>{view.name}</Text>
+          {view.line ? <Text style={st.line} numberOfLines={1}>{view.line}</Text> : null}
+          <Text style={st.when} numberOfLines={1}>{view.when}</Text>
         </View>
-        {open ? <View style={st.badge}><Text style={st.badgeText}>{ew(lang, "toClaim", { n: open })}</Text></View> : null}
+        {view.badge ? <View style={st.badge}><Text style={st.badgeText}>{view.badge}</Text></View> : null}
       </ImageBackground>
     </Pressable>
   </Animated.View>;

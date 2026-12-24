@@ -5,7 +5,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CALENDAR_PATH, applyCalendar, loadCalendar, resetCalendar, syncCalendar, validDay } from "./calendarSync";
+import { CALENDAR_PATH, SPANS, applyCalendar, loadCalendar, resetCalendar, syncCalendar, validDay } from "./calendarSync";
 import { UNLOCKS, gameDay, gameNow, justOpened, previewUnlocks, raidGate, raidVeteran, trustClock, unlockDef, unlocked } from "./unlocks";
 import { EVENTS } from "./events";
 import { SEASON_OF_FROST } from "./season";
@@ -116,6 +116,8 @@ describe("moving a date from the website", () => {
     applyCalendar(file);
     expect(Object.fromEntries(UNLOCKS.map((u) => [u.id, u.day]))).toEqual(file.unlocks);
     expect(Object.fromEntries(EVENTS.map((e) => [e.id, { start: e.start, days: e.days }]))).toEqual(file.events);
-    expect({ "frost-2027": { start: SEASON_OF_FROST.start, end: SEASON_OF_FROST.end }, "frostfall-2027": { start: FROSTFALL.start, end: FROSTFALL.end } }).toEqual(file.seasons);
+    expect(Object.fromEntries(SPANS.map((s) => [s.id, { start: s.start, end: s.end }]))).toEqual(file.seasons);
+    // the file moves nothing by itself: it holds the game's own days
+    expect(applyCalendar(null)).toBe(false);
   });
 });

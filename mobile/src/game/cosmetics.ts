@@ -24,7 +24,9 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "sweeper", name: t("Street Sweeper", "Balayeur de rues") },
   { id: "last_standing", name: t("Last One Standing", "Dernier debout") },
   { id: "crypt_regular", name: t("Crypt Regular", "Habitué de la crypte") },
-  { id: "horde_breaker", name: t("Horde Breaker", "Briseur de horde") }
+  { id: "horde_breaker", name: t("Horde Breaker", "Briseur de horde") },
+  { id: "warden_breaker", name: t("Warden Breaker", "Briseur du Gardien") },
+  { id: "tidebreaker", name: t("Tidebreaker", "Brise-marée") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
@@ -36,7 +38,9 @@ export const FRAMES: FrameDef[] = [
   { id: "frostfire", name: t("Frostfire frame", "Cadre de feu-givre"), color: "#ff8a5a", glow: "#ff6a3a", inner: "#8fd0ee" },
   { id: "confetti", name: t("Confetti frame", "Cadre confettis"), color: "#ff5fa2", glow: "#ffc94a", inner: "#5fd0ff" },
   { id: "grand_opening", name: t("Grand Opening frame", "Cadre de la grande ouverture"), color: "#ffc94a", glow: "#ffdf7a", inner: "#d0304a" },
-  { id: "horde_iron", name: t("Horde Iron frame", "Cadre en fer de la Horde"), color: "#8a8f98", glow: "#ff7a4a", inner: "#ff7a4a" }
+  { id: "horde_iron", name: t("Horde Iron frame", "Cadre en fer de la Horde"), color: "#8a8f98", glow: "#ff7a4a", inner: "#ff7a4a" },
+  // the Key Cup's prize (game/springEvents.ts): a key 10 won during the cup
+  { id: "keycup", name: t("Key Cup frame", "Cadre de la Coupe des clés"), color: "#d8b45a", glow: "#ffd36a", inner: "#3fa7a0" }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */

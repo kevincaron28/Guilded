@@ -13,6 +13,10 @@ const E = {
   lastDay: { en: "Last day", fr: "Dernier jour" },
   toClaim: { en: "{n} to claim", fr: "{n} à réclamer" },
   today: { en: "Today: {name}", fr: "Aujourd'hui : {name}" },
+  tag: { en: "Event", fr: "Événement" },
+  titleToWin: { en: "Win the title {name}", fr: "Gagne le titre {name}" },
+  tideLine: { en: "Sunken Court bosses {n}/4", fr: "Boss de la Cour engloutie {n}/4" },
+  cupLine: { en: "Best key {n} · win a {goal} for the frame", fr: "Meilleure clé {n} · gagne une {goal} pour le cadre" },
   // the page
   runs: { en: "{from} to {to}", fr: "Du {from} au {to}" },
   headlinerToday: { en: "Today's headliner", fr: "Tête d'affiche du jour" },

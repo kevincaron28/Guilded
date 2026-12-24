@@ -11,8 +11,6 @@ const S = {
   seasonTileGrace: { en: "Season over: claim by {date}", fr: "Saison finie : réclame avant le {date}" },
   codexTile: { en: "Codex", fr: "Codex" },
   codexTileSub: { en: "{n} of {total} found", fr: "{n} sur {total} trouvés" },
-  eventTile: { en: "Frostfall event", fr: "Événement Tombée du givre" },
-  eventTileSub: { en: "Icy ground, a title to win · until {date}", fr: "Sol glacé, un titre à gagner · jusqu'au {date}" },
   // season page
   seasonAbout: { en: "A free track earned by playing. Every finished run pays season points; every 100 points opens a tier. Nothing here makes you stronger: titles, frames, hero looks and embers.", fr: "Un parcours gratuit, gagné en jouant. Chaque partie finie donne des points de saison ; chaque 100 points ouvre un palier. Rien ici ne te rend plus fort : des titres, des cadres, des allures et des braises." },
   seasonSoon: { en: "Starts {date}, in {days} days. Come back then: everything you play from that day counts.", fr: "Commence le {date}, dans {days} jours. Reviens à ce moment-là : tout ce que tu joues à partir de ce jour compte." },
@@ -81,6 +79,13 @@ const S = {
   eventGain: { en: "+{p} season points · +{e} embers · +{r} renown", fr: "+{p} points de saison · +{e} braises · +{r} renommée" },
   eventFirstWin: { en: "New title: {name}", fr: "Nouveau titre : {name}" },
   again: { en: "Again", fr: "Encore" },
+  // the Frost Crypt event (23 Feb to 8 Mar): the same page as Frostfall, with its own words where Frostfall's speak of frost
+  cryptOver: { en: "The Frost Crypt has closed. See you next winter.", fr: "La crypte de givre est fermée. À l'hiver prochain." },
+  cryptHeroLevel: { en: "Level {n} · the crypt meets you at level {at}", fr: "Niveau {n} · la crypte t'attend au niveau {at}" },
+  cryptNoHero: { en: "Play the campaign first: the Frost Crypt takes your campaign hero.", fr: "Joue d'abord la campagne : la crypte de givre prend ton héros de campagne." },
+  cryptStart: { en: "Enter the crypt", fr: "Entrer dans la crypte" },
+  cryptWon: { en: "The Warden falls!", fr: "Le Gardien tombe !" },
+  cryptLost: { en: "The Warden holds the crypt this time", fr: "Le Gardien garde la crypte cette fois" },
   // run results
   gainSeason: { en: "Season of Frost: +{n} points", fr: "Saison du Givre : +{n} points" },
   gainCodex: { en: "Codex: {n} new (+{e} embers)", fr: "Codex : {n} nouveaux (+{e} braises)" }

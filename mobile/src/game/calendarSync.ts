@@ -6,15 +6,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { UNLOCKS, trustClock } from "./unlocks";
 import { EVENTS } from "./events";
 import { SEASONS } from "./season";
-import { FROSTFALL } from "./winterEvent";
+import { EVENTS as LIMITED } from "./winterEvent";
+import { KEY_CUP, TIDEBREAK } from "./springEvents";
 
 export const CALENDAR_PATH = "/trash-pull-calendar.json";
 const KEY = "trashpull.calendar.v1";
+/** Everything dated by a first and a last day: the seasons and the events with a page or a rule of their own. */
+export const SPANS: { id: string; start: string; end: string }[] = [...SEASONS, ...LIMITED, TIDEBREAK, KEY_CUP];
 
 const builtIn = {
   unlocks: new Map(UNLOCKS.map((u) => [u.id, u.day])),
   events: new Map(EVENTS.map((e) => [e.id, { start: e.start, days: e.days }])),
-  spans: new Map([...SEASONS, FROSTFALL].map((s) => [s.id, { start: s.start, end: s.end }]))
+  spans: new Map(SPANS.map((s) => [s.id, { start: s.start, end: s.end }]))
 };
 
 /** A real calendar day of these years (never "2027-02-31"). */
@@ -38,14 +41,14 @@ export function applyCalendar(raw: unknown): boolean {
     e.start = validDay(r["start"]) ? r["start"] : was.start;
     e.days = Number.isInteger(r["days"]) && (r["days"] as number) >= 1 && (r["days"] as number) <= 60 ? r["days"] as number : was.days;
   }
-  for (const s of [...SEASONS, FROSTFALL]) {
+  for (const s of SPANS) {
     const was = builtIn.spans.get(s.id)!, r = section(spans, s.id);
     const ok = validDay(r["start"]) && validDay(r["end"]) && r["start"] <= r["end"];
     s.start = ok ? r["start"] as string : was.start; s.end = ok ? r["end"] as string : was.end;
   }
   return snapshot() !== before;
 }
-const snapshot = (): string => JSON.stringify([UNLOCKS.map((u) => u.day), EVENTS.map((e) => [e.start, e.days]), [...SEASONS, FROSTFALL].map((s) => [s.start, s.end])]);
+const snapshot = (): string => JSON.stringify([UNLOCKS.map((u) => u.day), EVENTS.map((e) => [e.start, e.days]), SPANS.map((s) => [s.start, s.end])]);
 
 /** The dates this phone last read (offline starts). */
 export async function loadCalendar(): Promise<boolean> {

@@ -1,5 +1,6 @@
-// Trash Pull 1.3: the Frostfall event page, from the hub's event tile (game/winterEvent.ts). The campaign hero, the event's
-// twist, one Start; the run is the game screen with the event's frost fight (game/winterRun.ts) and a small result card.
+// Trash Pull 1.3: a limited event's page (Frostfall or the Frost Crypt), from the hub's event tile (game/winterEvent.ts). The
+// campaign hero, the event's twist (Frostfall's frost), one Start; the run is the game screen with the event's fight
+// (game/winterRun.ts) and a small result card.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Lang } from "../i18n";
@@ -17,17 +18,23 @@ import { readCampaign } from "../campaign/save";
 import { heroSave, judge, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
 import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
-import { ensureCampaignContent, stageById } from "../campaign/content";
+import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
-import { FROSTFALL, eventLevel, eventPhase, finishEvent } from "./winterEvent";
-import { eventStage, winterRun } from "./winterRun";
+import { eventLevel, eventPhase, finishEvent, type EventDef } from "./winterEvent";
+import { eventFight, eventStage, winterRun } from "./winterRun";
 import { shownLook, titleName } from "./cosmetics";
 import { afterRun, seasonPreview } from "./seasonRun";
-import { shortDate, sw } from "./seasonWords";
+import { shortDate, sw, type SeasonWord } from "./seasonWords";
 import { gameDay } from "./unlocks";
 
-export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+/** The Frost Crypt's own words where Frostfall's speak of frost. */
+const CRYPT_WORDS: Partial<Record<SeasonWord, SeasonWord>> = {
+  eventOver: "cryptOver", eventHeroLevel: "cryptHeroLevel", eventNoHero: "cryptNoHero", eventStart: "cryptStart", eventWon: "cryptWon", eventLost: "cryptLost"
+};
+
+export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventDef; onExit: () => void }) {
+  const ew = (key: SeasonWord, vars?: Record<string, string | number>) => sw(lang, def.kind === "crypt" ? CRYPT_WORDS[key] ?? key : key, vars);
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
@@ -43,14 +50,14 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
   }, []);
 
   if (!save || !account) return <View style={st.center}><ActivityIndicator color={colors.gold} /></View>;
-  const def = FROSTFALL, today = gameDay(), preview = seasonPreview();
+  const today = gameDay(), preview = seasonPreview();
   const phase = eventPhase(def, today, preview);
   const hero = save.heroes[save.hero] ? save.hero : null;
   const h = hero ? heroSave(save, hero) : null;
   const heroDef = hero ? HEROES.find((d) => d.id === hero)! : null;
   const record = account.events?.[def.id] ?? { runs: 0, wins: 0 };
   const titleOwned = account.cosmetics?.titles.includes(def.title) ?? false;
-  const twist = twistDef("frost");
+  const twist = def.kind === "crypt" ? null : twistDef("frost");
   const tooLow = !!h && h.level < def.minLevel;
   const canStart = phase === "live" && !!hero && !!h && !tooLow && !!Game;
 
@@ -60,12 +67,12 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
     const look = shownLook(account);
     HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
     setDone(null);
-    setRun({ key: Date.now(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account) });
+    setRun({ key: Date.now(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def) });
   };
   const finish = (r: RunState, gaveUp: boolean) => {
     void (async () => {
-      const found = stageById(def.stage);
-      const won = !gaveUp && !!found && judge(r, found.stage).won;
+      const fight = eventFight(def, h?.level ?? def.minLevel);
+      const won = !gaveUp && !!fight && judge(r, fight).won;
       const a = await readAccount();
       const level = h?.level ?? def.minLevel;
       const gain = grantRun(a, r, eventStage(def, level), won, 0);
@@ -77,7 +84,7 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
     })();
   };
 
-  const dates = phase === "soon" ? sw(lang, "eventSoon", { date: shortDate(lang, def.start) }) : phase === "live" ? sw(lang, "eventLive", { date: shortDate(lang, def.end) }) : sw(lang, "eventOver");
+  const dates = phase === "soon" ? sw(lang, "eventSoon", { date: shortDate(lang, def.start) }) : phase === "live" ? sw(lang, "eventLive", { date: shortDate(lang, def.end) }) : ew("eventOver");
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={st.page}>
       <PageBanner source={ZONE_BANNER.frosthollow!}>
@@ -95,22 +102,22 @@ export function WinterEventPage({ lang, onExit }: { lang: Lang; onExit: () => vo
         <Image source={PORTRAITS[hero]} style={st.portrait} />
         <View style={{ flex: 1 }}>
           <Text style={[st.heroName, { color: heroDef.color }]}>{heroDef.name[lang]}</Text>
-          <Text style={st.muted}>{tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : sw(lang, "eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) })}</Text>
+          <Text style={st.muted}>{tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : ew("eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) })}</Text>
         </View>
-      </View> : <Text style={st.muted}>{sw(lang, "eventNoHero")}</Text>}
+      </View> : <Text style={st.muted}>{ew("eventNoHero")}</Text>}
       <View style={st.box}>
         <Text style={st.boxLine}>{sw(lang, "eventRecord", { runs: record.runs, wins: record.wins })}</Text>
         <Text style={[st.boxLine, titleOwned && { color: "#7fd67f" }]}>{titleOwned ? sw(lang, "eventTitleGot", { name: titleName(lang, def.title) ?? "" }) : sw(lang, "eventTitleToWin", { name: titleName(lang, def.title) ?? "" })}</Text>
       </View>
       <Pressable onPress={start} disabled={!canStart} style={[st.cta, !canStart && { opacity: 0.45 }]} accessibilityRole="button">
-        <Text style={st.ctaText}>{sw(lang, "eventStart")}</Text>
+        <Text style={st.ctaText}>{ew("eventStart")}</Text>
       </Pressable>
     </ScrollView>
     <Modal visible={!!run} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {run && Game && !done ? <Game.screen key={run.key} lang={lang} init={{ mode: "campaign", seed: run.run.seed, day: null, hero: run.run.hero, run: run.run }} guild={null} submit={null} practiceBest={0}
         onExit={() => setRun(null)} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={finish} heroLevel={h?.level} title={def.name[lang]} /> : null}
       {run && done ? <View style={st.result}>
-        <Text style={[st.title, { color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? sw(lang, "eventWon") : sw(lang, "eventLost")}</Text>
+        <Text style={[st.title, { color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? ew("eventWon") : ew("eventLost")}</Text>
         {done.firstWin ? <Text style={st.firstWin}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text> : null}
         <Text style={st.muted}>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Text>
         {phase === "live" ? <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{sw(lang, "again")}</Text></Pressable> : null}

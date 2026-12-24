@@ -292,7 +292,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // camera, clamped so a little wall shows at the edges
   const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
   // (a one-minute fight has panels at the top and cards at the bottom: the view goes further out there, so the hero never stands behind them)
-  const beyond = run.blitz ? Math.max(0, halfH - 215) : 0, under = run.blitz ? Math.max(0, halfH - 175) : 0;
+  const beyond = run.blitz ? Math.max(0, halfH - 300) : 0, under = run.blitz ? Math.max(0, halfH - 265) : 0;
   const camY = Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
   const [sx, sy] = fx.shake(now);
   const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;

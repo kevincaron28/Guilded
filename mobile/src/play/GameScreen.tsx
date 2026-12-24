@@ -756,7 +756,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
           <Text style={[styles.kills, hud.blitz.bossIn !== null && { color: "#ff8a6a" }]}>{hud.blitz.bossIn !== null ? w(lang, "bossIn", { n: hud.blitz.bossIn }) : ""}</Text>
         </> : <>
           <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
-          <Text style={styles.kills}><Glyph k="skull" size={14} /> {hud.kills}</Text>
+          <View style={styles.markRow}><Glyph k="skull" size={14} /><Text style={styles.kills}>{hud.kills}</Text></View>
         </>}
       </View>
       <View style={[styles.topSide, { alignItems: "flex-end" }]}>
@@ -841,7 +841,7 @@ function PartyFrame({ member }: { member: Hud["party"][number] }) {
   return <View style={[styles.partyRow, !member.alive && { opacity: 0.5 }]}>
     <Image source={PORTRAITS[member.hero]} style={styles.partyImg} />
     <View style={{ flex: 1 }}>
-      <Text style={[styles.partyName, { color: def.color }]} numberOfLines={1}>{member.alive ? null : <><Glyph k="skull" size={12} /> </>}{member.name}</Text>
+      <View style={styles.markRow}>{member.alive ? null : <Glyph k="skull" size={12} />}<Text style={[styles.partyName, { color: def.color, flexShrink: 1 }]} numberOfLines={1}>{member.name}</Text></View>
       <View style={styles.partyBar}><View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: "#3fbf3f" }]} /></View>
     </View>
   </View>;
@@ -872,7 +872,7 @@ function ActionBar({ bar, bottom, small }: { bar: Hud["bar"]; bottom: number; sm
     {bar.map((x) => <View key={x.id} style={[styles.action, small && styles.actionSmall, x.awake && styles.actionAwake]}>
       <Image source={ICONS[x.id]} style={small ? styles.actionIconSmall : styles.actionIcon} />
       <View style={[styles.actionCd, { height: `${x.cd * 100}%` }]} />
-      <Text style={styles.actionLevel}>{x.awake ? <Glyph k="star" size={11} /> : x.level}</Text>
+      {x.awake ? <Glyph k="star" size={13} style={styles.awakeStar} /> : <Text style={styles.actionLevel}>{x.level}</Text>}
     </View>)}
   </View>;
 }
@@ -884,7 +884,7 @@ function Loadout({ run }: { run: { weapons: { id: string; level: number; awake: 
   return <View style={styles.loadout}>
     {slots.map((x) => <View key={x.id} style={[styles.slot, x.weapon ? styles.slotWeapon : null, x.awake && styles.slotAwake]}>
       <Image source={ICONS[x.id]} style={styles.slotIcon} />
-      <Text style={styles.slotLevel}>{x.awake ? <Glyph k="star" size={10} /> : x.level}</Text>
+      {x.awake ? <Glyph k="star" size={12} style={styles.awakeStar} /> : <Text style={styles.slotLevel}>{x.level}</Text>}
     </View>)}
   </View>;
 }
@@ -1103,6 +1103,8 @@ const styles = StyleSheet.create({
   slotIcon: { width: 28, height: 28 },
   slotLevel: { position: "absolute", right: 2, bottom: 0, color: colors.gold, fontSize: 10, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
   chest: { position: "absolute", alignSelf: "center", alignItems: "center", backgroundColor: "rgba(20,14,4,0.82)", borderColor: "#ffcf5a", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  awakeStar: { position: "absolute", right: 1, bottom: 1 },
+  markRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   chestArt: { width: 72, height: 72, marginTop: -6 },
   chestTitle: { color: "#ffcf5a", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase" },
   chestRow: { flexDirection: "row", gap: 12, marginTop: 4 },

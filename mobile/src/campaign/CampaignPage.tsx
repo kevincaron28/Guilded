@@ -53,7 +53,7 @@ import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
 import { FallCard, LootReveal, fallOf, type Fall } from "./ResultParts";
 import { Glyph } from "../play/Glyph";
-import { SeasonGainLine } from "../game/SeasonGainLine";
+import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
@@ -547,8 +547,8 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
 function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   if (!gain || (!gain.points && !gain.codex.found.length)) return null;
   return <>
-    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}><SeasonGainLine lang={lang} n={gain.points} /></Text> : null}
-    {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}><Glyph k="codex" size={15} /> {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
+    {gain.points ? <SeasonGainLine lang={lang} n={gain.points} style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]} /> : null}
+    {gain.codex.found.length ? <MarkLine k="codex" size={15} style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>{sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</MarkLine> : null}
   </>;
 }
 

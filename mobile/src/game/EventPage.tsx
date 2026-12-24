@@ -222,7 +222,7 @@ function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; 
     {done.level !== null ? <Text style={st.levelUp}>{ew(lang, "levelUp", { n: done.level })}</Text> : null}
     <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Text>
     {done.gold ? <Money copper={done.gold} /> : null}
-    {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}><SeasonGainLine lang={lang} n={done.points} /></Text> : null}
+    {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
     {canGo ? <Pressable onPress={onAgain} style={[st.cta, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "again")}</Text></Pressable> : null}
     <Pressable onPress={onBack} style={st.ghost} accessibilityRole="button"><Text style={st.back}>{ew(lang, "back")}</Text></Pressable>
   </View>;

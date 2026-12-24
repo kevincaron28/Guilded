@@ -22,7 +22,7 @@ import { panel } from "../ui/panel";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
 import { Glyph } from "./Glyph";
-import { SeasonGainLine } from "../game/SeasonGainLine";
+import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
 
 
 export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number;
@@ -95,9 +95,9 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       </Animated.View>
       {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
         <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
-        {streak > 0 ? <Text style={styles.streak}><Glyph k="streak" size={16} /> {w(lang, "playStreak", { n: streak })}</Text> : null}
-        {season?.points ? <Text style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]}><SeasonGainLine lang={lang} n={season.points} /></Text> : null}
-        {season?.codex.found.length ? <Text style={[styles.streak, { color: "#ffcf8a" }]}><Glyph k="codex" size={16} /> {sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</Text> : null}
+        {streak > 0 ? <MarkLine k="streak" size={16} style={styles.streak}>{w(lang, "playStreak", { n: streak })}</MarkLine> : null}
+        {season?.points ? <SeasonGainLine lang={lang} n={season.points} style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]} /> : null}
+        {season?.codex.found.length ? <MarkLine k="codex" size={16} style={[styles.streak, { color: "#ffcf8a" }]}>{sw(lang, "gainCodex", { n: season.codex.found.length, e: season.codex.embers })}</MarkLine> : null}
         <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
       </Animated.View> : null}
       <View style={styles.grid}>

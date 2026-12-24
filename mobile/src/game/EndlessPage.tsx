@@ -104,7 +104,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <Text style={st.title}>{done.newBest ? g(lang, "endlessNewBest") : g(lang, "endlessOver")}</Text>
         <Text style={st.bigTime}>{clock(done.seconds)}</Text>
         <Text style={st.muted}>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Text>
-        {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}><SeasonGainLine lang={lang} n={done.points} /></Text> : null}
+        {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
         <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{g(lang, "endlessAgain")}</Text></Pressable>
         <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{g(lang, "back")}</Text></Pressable>
       </View> : null}

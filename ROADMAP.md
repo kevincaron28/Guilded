@@ -71,7 +71,7 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 
 | # | Item | Where | Effort | State |
 | --- | --- | --- | --- | --- |
-| AN1 | Raid night check in game: before a planned raid, the addon's Raid page lists signed-up raiders missing a flask or food (from the `/guilded consumes` scan), the flask and food that fit their role, today's lowest auction house price and up to three guild crafters. The bot already works this out for `/readiness` (`src/services/raid-shopping-list.ts`); it reaches the addon in the standings file the companion downloads. Read only: nothing is bought or sent. Helps get Pull Before Ready raid-ready | Addon, companion, bot | Medium | Not started |
+| AN1 | Raid night check in game: before a planned raid, the addon's Raid page lists signed-up raiders missing a flask or food (from the `/guilded consumes` scan), the flask and food that fit their role, today's lowest auction house price and up to three guild crafters. The bot already works this out for `/readiness` (`src/services/raid-shopping-list.ts`); it reaches the addon in the standings file the companion downloads. Read only: nothing is bought or sent. Helps get Pull Before Ready raid-ready | Addon, companion, bot | Medium | Built 24 Dec, PR open: merge, then a bot redeploy and the next companion and addon release, wait for Kevin |
 | AN2 | More group types from the addon: post PvP and other groups from the Guild groups page and `/guilded groups post`, not only dungeons (#1896 posts dungeons only; Discord and the phone already have PvP and other groups, #1872) | Addon, bot | Small | Not started |
 | AN3 | Boards and cards for the other WoW versions (stage S2c in [docs/plans/OTHER_WOW_VERSIONS.md](docs/plans/OTHER_WOW_VERSIONS.md)): the guild boards and cards that still read WoW Forever data only use the guild's own version, so Classic Era, TBC Anniversary, Mists Classic and Retail guilds see their own boards. Public sections stay WoW Forever only unless Kevin decides otherwise | Bot, website | Medium to large | Not started |
 | AN4 | Mists Classic in the companion: a Mists Classic install in `_classic_` gets addon installs and updates from the companion (today it is left unjudged because the live Forever client can also save there) | Companion | Small to medium | Not started |
@@ -80,12 +80,12 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Discord sync for every version, merged 22 December); close it on Kevin's yes.
 
 **What a 10.4.0 release from main would hold (checked 23 December 2026 against main b3479ee; v10.3.0 is 73c1c03):**
-- Addon (Guilded): post a group from the Guild groups page, `/guilded groups post DUNGEON [role]` (#1896).
+- Addon (Guilded): post a group from the Guild groups page, `/guilded groups post DUNGEON [role]` (#1896); once merged, the raid night check on the officers' Raid page, `/guilded raidcheck` (AN1; needs the bot redeploy and the new companion too).
 - Companion: shares your fresh GoldCandle auction scans with your guild and fills in guildmates' prices (GP8, #1907); streamer mode hides the Discord name, WoW account names and folder path in the companion window (SM7, #1907). A new installer and Store build are needed.
 - Bot: a redeploy for #1904, #1906 and #1907 (the group post answers from #1896 need the bot too).
 - GoldCandle (its own CurseForge project): guild prices in its window, `***` for your own gold and profit under streamer mode, a lone listing far under the rest left out when posting, and "sells fast / slowly" in tooltips (#1907) go in its next version after 0.7.0.
 
-Still needs Kevin in game or Discord (unchanged): G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
+Still needs Kevin in game or Discord: once AN1 is out, the Raid page's raid night check on a real raid night (item icons and French item names, the scroll, Scan group with the raid gathered); and, unchanged: G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
 
 ## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
 

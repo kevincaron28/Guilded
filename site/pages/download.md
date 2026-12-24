@@ -15,10 +15,10 @@
 <p class="small">Store first: it is listed there as <strong>Guild Sync Companion</strong>. In-game standings need the Discord sign-in in the companion. Windows may warn the first time you open the direct download. The Store can be a release behind while Microsoft certifies a new version; the direct .exe is always the newest. SHA-256: <code>{{COMPANION_DIRECT_SHA256}}</code></p>
 <p>On a Mac, Linux or a phone there is no companion button to press. Use the addon above: you still appear on the leaderboards when another player’s companion sends your runs and duels.</p>
 
-<h2 id="discord" class="step">3. Discord bot</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
+<h2 id="discord" class="step">3. Discord bot (optional)</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
 <p>For the person who runs the Discord server. Guilded Lite works right away.</p>
 <div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2270826941508694">Add to Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">What officers set up →</a></div>
 
-<h2 id="phone">Phone</h2>
+<h2 id="phone" class="step">4. Phone app (optional)</h2>
 <p>Guilded for Android: your guild, the leaderboards and raid reminders. On iPhone, open <a href="/webapp/">guildedwow.com/webapp/</a> in Safari and tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> (everything except notifications).</p>
 {{PLAY_BADGE}}

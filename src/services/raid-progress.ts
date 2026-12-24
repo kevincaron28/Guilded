@@ -4,10 +4,11 @@ import { escapeHtml, link, utcDateTime } from "./web-layout.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
+import { breadcrumbs } from "./site-header.js";
 import { localizedHref } from "../../site/nav.mjs";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
-import { SECTION_ART_CSS, boardMatch, boardQueryField, boardQueryNote, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
+import { HUB_CSS, boardMatch, boardQueryField, boardQueryNote, hubTabs, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
@@ -15,7 +16,7 @@ import { guildEdition } from "./game-edition.js";
 
 // Raid progress (9 December 2026, WoW Forever's first raids). Members' addons record boss kills inside raid instances
 // (addon Modules/RaidProgress.lua); companions upload them; this file stores them and ranks guilds on a public board:
-// most bosses killed first, then the earlier last kill. World firsts are the earliest kill of each boss among the guilds on the board.
+// most bosses killed first, then the earlier last kill. "First kills" (worldFirsts in the JSON, kept for the phone app) are the earliest kill of each boss among the guilds on this board: never the game's real world firsts.
 //
 // Trust follows the dungeon runs (docs/plans/RUN_TRUST_2026-11-10.md and docs/PUBLIC_SCORE_INTEGRITY*.md): a signed-in member's upload
 // counts; an unsigned companion's counts only when its own reported character is one of the kill's guild members; a kill needs a real
@@ -712,7 +713,8 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
   const wanted = (guild: BoardGuild) => boardMatch(q, guild.name);
   const guildRows = board.rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => wanted(row.guild));
   const date = (d: Date) => utcDateTime(d, lang);
-  let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
+  let body = HUB_CSS + hubTabs(t, lang, "raids") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Raids", "Raids"), null]], escapeHtml)
+    + `${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
     + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`
     + joinStrip(ctx);
   if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
@@ -720,10 +722,10 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
     + boardQueryNote(t, q, guildRows.length, link("/leaderboards/raids/", lang));
   if (!q) body += newestKillsPart(board, ctx);
   body += perRaidSummaries(board, ctx, wanted);
-  body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("World firsts", "Premières mondiales")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
+  body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("First kills", "Premières victoires")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
     + guildRows.slice(0, 100).map(({ row, rank }) => `<tr><td>${rank}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
     + `</tbody></table></div>`;
-  body += `<h2>${t("World firsts", "Premières mondiales")}</h2>` + firstsByRaid(board.firsts.slice(0, 200)).map((group) => {
+  body += `<h2>${t("First kills on Guilded", "Premières victoires sur Guilded")}</h2><p class="muted">${t("The first guild on this board to kill each boss. Guilds that do not use Guilded may have killed it earlier.", "La première guilde de ce classement à tuer chaque boss. Des guildes sans Guilded ont pu le tuer avant.")}</p>` + firstsByRaid(board.firsts.slice(0, 200)).map((group) => {
     const raidName = names(group.instanceId, 0, lang, { instance: group.instanceName, boss: "" }).instance;
     return `<h3>${escapeHtml(raidName)} <span class="muted">· ${t(`${group.firsts.length} first${group.firsts.length === 1 ? "" : "s"}`, `${group.firsts.length} première${group.firsts.length === 1 ? "" : "s"}`)}</span></h3>`
       + `<div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("First guild", "Première guilde")}</th><th>${t("When", "Quand")}</th></tr></thead><tbody>`
@@ -734,7 +736,7 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
       }).join("")
       + `</tbody></table></div>`;
   }).join("");
-  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). A new boss shows once Guilded has confirmed it. WoW Forever has no regions, so firsts are worldwide.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). Un nouveau boss apparaît une fois confirmé par Guilded. WoW Forever n'a pas de régions : les premières sont mondiales.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
+  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). A new boss shows once Guilded has confirmed it. First kills compare the guilds on this board, not every guild in the game.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). Un nouveau boss apparaît une fois confirmé par Guilded. Les premières victoires comparent les guildes de ce classement, pas toutes celles du jeu.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
     + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
 }
 
@@ -762,7 +764,7 @@ export function newestKills(board: Pick<RaidBoard, "raids">, limit = 5): NewestK
     .slice(0, limit);
 }
 
-/** World firsts grouped by raid, in the board's order (the raid with the most recent first on top), each raid's firsts oldest first. */
+/** First kills on Guilded grouped by raid, in the board's order (the raid with the most recent first on top), each raid's firsts oldest first. */
 export function firstsByRaid(firsts: readonly RaidFirst[]): { instanceId: number; instanceName: string; firsts: RaidFirst[] }[] {
   const groups = new Map<number, { instanceId: number; instanceName: string; firsts: RaidFirst[] }>();
   for (const first of firsts) {
@@ -794,7 +796,8 @@ function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | 
 /** One raid's board: every guild ranked, then each guild's bosses with the kill time, the fight length and the raid group. */
 export function singleRaidBody(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang" | "now">): string {
   const name = escapeHtml(raidTitle(raid, lang));
-  let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow"><a href="${escapeHtml(link("/leaderboards/raids/", lang))}">${t("Raid progress", "Progression en raid")}</a></p><h1>${name}</h1>`
+  let body = HUB_CSS + hubTabs(t, lang, "raids") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Raids", "Raids"), link("/leaderboards/raids/", lang)], [raidTitle(raid, lang), null]], escapeHtml)
+    + `${sectionArt("raids")}<p class="eyebrow">${t("Raid progress", "Progression en raid")}</p><h1>${name}</h1>`
     + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>` + joinStrip({ t, lang })
     + `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th><th>${t("Speed", "Vitesse")}</th></tr></thead><tbody>`
     + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${bossProgress(row.bosses, raid.knownBosses, t)}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td><td>${row.speed ?? "—"}</td></tr>`).join("")
@@ -838,8 +841,8 @@ export function createRaidProgressWeb(db: PrismaClient): { route: WebRoute } {
     }
     return kit.page(200, ctx.t("Raid progress", "Progression en raid"), raidBoardBody(board, ctx, readBoardQuery(ctx.request.query)), {
       shareImage: "/images/social/og-raids.jpg",
-      documentTitle: ctx.t("WoW Forever raid progress: world firsts from 9 December | Guilded", "Progression en raid de WoW Forever : premières mondiales dès le 9 décembre | Guilded"),
-      description: ctx.t("WoW Forever raid progress: guilds ranked by bosses killed, and the world first on every boss.", "Progression en raid de WoW Forever : les guildes classées par boss tués, et la première mondiale sur chaque boss.") });
+      documentTitle: ctx.t("WoW Forever raid progress: guilds by bosses killed | Guilded", "Progression en raid de WoW Forever : les guildes par boss tués | Guilded"),
+      description: ctx.t("WoW Forever raid progress: guilds ranked by bosses killed in Barrow Deeps, Hyjal Summit and Onyxia's Lair, with kill times and full clears.", "Progression en raid de WoW Forever : les guildes classées par boss tués dans Barrow Deeps, Hyjal Summit et Onyxia's Lair, avec les heures et les raids terminés.") });
   };
   return { route };
 }

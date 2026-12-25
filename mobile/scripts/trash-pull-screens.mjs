@@ -18,9 +18,9 @@ const { chromium } = require("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
 const [exportDir, outDir, ...rest] = process.argv.slice(2);
 const opt = (name) => { const i = rest.indexOf(`--${name}`); return i < 0 ? null : (rest[i + 1] ?? "").split(",").filter(Boolean); };
-const only = opt("only"), langs = opt("lang") ?? ["en", "fr"], sizes = opt("size") ?? ["small", "large"], toLog = rest.includes("--log");
+const only = opt("only"), langs = opt("lang") ?? ["en", "fr"], sizes = opt("size") ?? ["small"], toLog = rest.includes("--log");
 const [part, parts] = (opt("part")?.[0] ?? "1/1").split("/").map(Number);
-const SIZE = { small: { width: 360, height: 640 }, medium: { width: 411, height: 731 }, large: { width: 430, height: 932 } };
+const SIZE = { small: { width: 320, height: 640 }, medium: { width: 411, height: 731 }, large: { width: 430, height: 932 } };
 // pages made to fit one screen: also on a 1080 x 1920 phone, between the two
 const ONE_SCREEN = ["hub", "hub-veteran", "heroes", "heroes-first", "heroes-veteran", "event-pull", "crypt", "endless", "gifts", "character", "road"];
 const WALK = JSON.parse(readFileSync(resolve(here, "../../scripts/trash-pull-walk-save.json"), "utf8"));

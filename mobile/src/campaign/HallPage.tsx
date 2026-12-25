@@ -2,7 +2,7 @@
 // upgrades bought with embers (refundable for free), and the Heat pacts.
 import { Embers } from "./bits";
 import { useState } from "react";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Pressable, Text, View, StyleSheet, useWindowDimensions } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { ICONS } from "../play/art";
@@ -23,6 +23,7 @@ import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Bar, GamePage, GameTabs, GoldButton, Panel, Pill, Purse, Ring } from "../game/gameKit";
 import { PAGE_SCENE } from "../game/eventScenes";
+import { fitWords } from "../game/textFit";
 
 type Tab = "hall" | "heat" | "unlocks";
 
@@ -52,12 +53,13 @@ export function BountyBoard({ lang, account }: { lang: Lang; account: Account })
 export function HallPage({ lang, account, changed, onBack }: { lang: Lang; account: Account; changed: () => void; onBack: () => void }) {
   const [tab, setTab] = useState<Tab>("hall");
   const r = renownLevel(account.renown), title = titleName(lang, shownTitle(account));
-  const heat = heatOf(account.heat);
+  const heat = heatOf(account.heat), { width } = useWindowDimensions();
+  const rank = `${hw(lang, "renownLevel", { n: r.level })}${r.level >= MAX_RENOWN ? ` · ${hw(lang, "max")}` : title ? ` · ${title}` : ""}`;
   return <GamePage scene={PAGE_SCENE.hall} title={hw(lang, "hallTitle")} back={hw(lang, "back")} onBack={onBack} hold={0.16} right={<Purse icon={UPGRADE_ICON["heat"]!} n={account.embers} label={hw(lang, "embersWord")} />}>
     <View style={st.rank0}>
       <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={st.renown} numberOfLines={1}>{hw(lang, "renownLevel", { n: r.level })}{r.level >= MAX_RENOWN ? ` · ${hw(lang, "max")}` : title ? ` · ${title}` : ""}</Text>
+        <Text style={[st.renown, { fontSize: fitWords(rank, 18, Math.min(width, 560) - 128) }]} numberOfLines={1}>{rank}</Text>
         <Bar part={r.need ? r.into / r.need : 1} color="#a06bff" text={r.need ? `${r.into.toLocaleString()} / ${r.need.toLocaleString()}` : hw(lang, "max")} />
       </View>
     </View>
@@ -138,7 +140,7 @@ const st = StyleSheet.create({
   gem: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#4a2f7e", borderWidth: 3, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   gemText: { color: "#fff", fontSize: 24, fontWeight: "900", ...TITLE },
   renown: { color: "#ffedc8", fontSize: 18, fontWeight: "800", ...TITLE },
-  say: { color: "#f3e6c4", fontSize: 14, lineHeight: 19, fontWeight: "600", textAlign: "center", textShadowColor: "#000", textShadowRadius: 5 },
+  say: { backgroundColor: "rgba(18,8,24,0.55)", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, overflow: "hidden", color: "#f3e6c4", fontSize: 14, lineHeight: 19, fontWeight: "600", textAlign: "center", textShadowColor: "#000", textShadowRadius: 5 },
   bountyHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   bountyRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   bountyText: { color: "#fff3d0", fontWeight: "800", fontSize: 16, ...TITLE },

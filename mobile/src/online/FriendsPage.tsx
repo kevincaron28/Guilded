@@ -126,7 +126,7 @@ function NotOnline({ lang, link }: { lang: Lang; link: CoopLink }) {
 function Row({ f, sub, children }: { f: Friend; sub: string | null; children: React.ReactNode }) {
   return <View style={st.friend}>
     <View style={[st.dot, { backgroundColor: dot(f) }]} />
-    <View style={{ flex: 1 }}>
+    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
       <Text style={st.name} numberOfLines={1}>{f.name}<Text style={st.tag}> #{f.tag}</Text></Text>
       {sub ? <Text style={cs.small} numberOfLines={1}>{sub}</Text> : null}
     </View>
@@ -162,7 +162,7 @@ const st = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, alignItems: "center" },
   input: { flex: 1, minWidth: 0, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: 2, borderColor: "#7a5a24", borderRadius: 14, paddingHorizontal: 12, minHeight: 48, color: "#fff3d0", fontSize: 20, letterSpacing: 4, fontWeight: "800", textAlign: "center" },
   btn: { paddingHorizontal: 18, minHeight: 48 },
-  friend: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", paddingVertical: 9, paddingHorizontal: 12 },
+  friend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", paddingVertical: 9, paddingHorizontal: 12 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: "rgba(255,255,255,0.55)" },
   name: { color: "#fff3d0", fontWeight: "800", fontSize: 18, ...TITLE },
   rowText: { fontSize: 16 },

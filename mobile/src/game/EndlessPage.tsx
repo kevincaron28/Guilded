@@ -33,7 +33,7 @@ import { Outlined } from "../play/Outlined";
 import { Confetti } from "./EventBanner";
 import { PAGE_SCENE } from "./eventScenes";
 import { GoldButton, NIGHT, Pill, PlateButton, RoundBack } from "./gameKit";
-import { fitSize, twoLines } from "./textFit";
+import { fitSize, fitWords, twoLines } from "./textFit";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
@@ -94,7 +94,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <View style={{ alignItems: "center", marginBottom: 12 }}>
           <Text style={st.label}>{g(lang, "endlessBest").toUpperCase()}</Text>
           {best ? <><Outlined size={small ? 44 : 56} color="#ffd23c" edge="#6a2a00" width={4}>{clock(best.seconds)}</Outlined><Text style={st.label}>{g(lang, "endlessKills", { n: best.kills.toLocaleString() })}</Text></>
-            : <Outlined size={small ? 22 : 26}>{g(lang, "endlessNoBest")}</Outlined>}
+            : <Outlined size={fitWords(g(lang, "endlessNoBest"), small ? 22 : 26, room - 20)}>{g(lang, "endlessNoBest")}</Outlined>}
         </View>
         {hero && def && h ? <PlateButton label={g(lang, "endlessStart").toUpperCase()} base={small ? 32 : 38} sub={`${def.name[lang]} · ${g(lang, "endlessLevel", { n: h.level })}`} art={PORTRAITS[hero]!} ring={readable(def.color)} small={small} disabled={!Game} onPress={start} /> : null}
       </View>
@@ -127,7 +127,7 @@ const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: NIGHT, overflow: "hidden" },
   top: { flexDirection: "row", paddingHorizontal: 10 },
   foot: { paddingHorizontal: 18, width: "100%", maxWidth: 560, alignSelf: "center" },
-  say: { color: "#f3e6c4", fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center", marginBottom: 12, textShadowColor: "#000", textShadowRadius: 6 },
+  say: { backgroundColor: "rgba(18,8,24,0.62)", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7, overflow: "hidden", color: "#f3e6c4", fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center", marginBottom: 12, textShadowColor: "#000", textShadowRadius: 6 },
   label: { color: "#ffedc8", fontSize: 15, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6, ...TITLE },
   result: { flex: 1, alignItems: "center", paddingHorizontal: 18, width: "100%", maxWidth: 560, alignSelf: "center" }
 });

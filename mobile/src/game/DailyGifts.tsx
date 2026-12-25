@@ -1,6 +1,6 @@
 // The sign-in gifts on the hub (rules: game/dailyGifts.ts): a sheet that opens by itself the first time the hub shows on a day
 // with something to claim, and a row on the hub to open it again. One button claims everything; then the sheet says what came.
-import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { Account } from "../campaign/account";
@@ -25,7 +25,7 @@ const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakN
 /** One day of a row of gifts: taken, today's (lit) or still to come. */
 function Day({ n, gift, state, hero, caption }: { n: number; gift: Gift; state: "done" | "now" | "later"; hero: number; caption?: string }) {
   return <View style={[st.day, state === "done" && st.dayDone, state === "now" && st.dayNow]}>
-    <Text style={[st.dayNum, state === "now" && { color: colors.gold }]}>{n}</Text>
+    <Text style={[st.dayNum, state === "now" && { color: "#fff3d0" }]}>{n}</Text>
     <RewardIcon r={gift} hero={hero} size={30} />
     <Text style={st.dayText} numberOfLines={1}>{caption ?? ""}</Text>
     {state === "done" ? <View style={st.tick}><Text style={st.tickText}>✓</Text></View> : null}
@@ -38,7 +38,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
   given: Given | null;
   onClaim: () => void; onClose: () => void;
 }) {
-  const cue = useCues(["coins", "chest"]);
+  const cue = useCues(["coins", "chest"]), room = Math.min(useWindowDimensions().width - 28, 440) - 54;
   const open = giftsOpen(account, today);
   const event = eventGift(account, today);
   const cal = calendarToday(account.calendar, today);
@@ -73,7 +73,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
           </> : <>
             {event ? <View style={[st.block, { borderColor: event.def.color }]}>
               <View style={st.rowHead}>
-                <Text style={[st.label, { color: event.def.color }]} numberOfLines={1}>{dg(lang, "launch", { event: event.def.name[lang] }).toUpperCase()}</Text>
+                <Text style={[st.label, { color: event.def.color, fontSize: fitSize(dg(lang, "launch", { event: event.def.name[lang] }), 18, room - 60) }]} numberOfLines={1}>{dg(lang, "launch", { event: event.def.name[lang] }).toUpperCase()}</Text>
                 <Text style={st.count}>{dg(lang, "launchCount", { n: event.index, total: event.def.gifts!.length })}</Text>
               </View>
               <View style={st.days}>
@@ -92,7 +92,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
 
           <View style={st.block}>
             <View style={st.rowHead}>
-              <Text style={st.label}>{dg(lang, "streak").toUpperCase()}</Text>
+              <Text style={[st.label, { fontSize: fitSize(dg(lang, "streak"), 18, room - 90) }]} numberOfLines={1}>{dg(lang, "streak").toUpperCase()}</Text>
               <Text style={st.flame}><Glyph k="streak" size={16} /> {daysText(lang, streak)}</Text>
             </View>
             {next ? <View style={st.next}>
@@ -138,17 +138,17 @@ const st = StyleSheet.create({
   block: { borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "rgba(0,0,0,0.35)", padding: 10, gap: 8 },
   rowHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   label: { color: "#ffd98a", fontSize: 18, fontWeight: "800", flexShrink: 1, ...TITLE },
-  count: { color: "#fff3d0", fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"], ...TITLE },
+  count: { flexShrink: 0, color: "#fff3d0", fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"], ...TITLE },
   days: { flexDirection: "row", gap: 4 },
   day: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 6, borderRadius: 11, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "#24163a" },
   dayDone: { borderColor: "#5f9a5f", backgroundColor: "#16281a" },
   dayNow: { borderColor: "#fff3d0", backgroundColor: "#c8641a", transform: [{ scale: 1.08 }], shadowColor: "#ffc94a", shadowOpacity: 0.9, shadowRadius: 8, elevation: 6 },
   dayNum: { color: "#cbbfe0", fontSize: 12, fontWeight: "800", ...TITLE },
   dayText: { color: "#ffe2a8", fontSize: 14, lineHeight: 17, fontWeight: "800", ...TITLE },
-  tick: { position: "absolute", bottom: -7, width: 20, height: 20, borderRadius: 10, backgroundColor: "#3fa04a", borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
+  tick: { position: "absolute", top: -7, right: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: "#3fa04a", borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   tickText: { color: "#fff", fontSize: 11, lineHeight: 14, fontWeight: "900" },
   small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
-  flame: { color: "#ffcf8a", fontWeight: "900", fontSize: 17, ...TITLE },
+  flame: { flexShrink: 0, color: "#ffcf8a", fontWeight: "900", fontSize: 17, ...TITLE },
   next: { flexDirection: "row", alignItems: "center", gap: 12 },
   track: { height: 14, borderRadius: 7, backgroundColor: "rgba(0,0,0,0.6)", borderWidth: 1, borderColor: "rgba(255,226,140,0.45)", overflow: "hidden" },
   fill: { height: 14, backgroundColor: "#ff9a4a" },

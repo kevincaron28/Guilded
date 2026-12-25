@@ -250,7 +250,7 @@ function AllyFights({ lang, level, veteran, disabled, onGo }: { lang: Lang; leve
     {open.map((f) => <View key={f.stage.id} style={st.allyRow}>
       <Ring art={portraitOf(f.stage.boss ?? "")} size={56} color={f.stage.kind === "raid" ? "#c06bff" : "#ffc94a"} />
       <View style={{ flex: 1 }}>
-        <Text style={st.allyName} numberOfLines={1}>{f.stage.name[lang]}</Text>
+        <Text style={st.allyName} numberOfLines={2}>{f.stage.name[lang]}</Text>
         <Text style={cs.small}>{cw(lang, "alliesRow", { level: f.stage.level, n: (f.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon) - 1 })}</Text>
       </View>
       <GoldButton label={cw(lang, "alliesGo")} onPress={() => onGo(f.stage.id)} disabled={disabled} style={st.allyGo} />
@@ -485,7 +485,7 @@ const st = StyleSheet.create({
   raidTab: { paddingHorizontal: 12, minHeight: 38, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: "#7a5a24", backgroundColor: "rgba(18,8,24,0.86)" },
   raidTabOn: { borderColor: "#ffe08a", backgroundColor: "#ffa62a" },
   raidTabText: { color: "#ffd98a", fontWeight: "800", fontSize: 15, ...TITLE },
-  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, alignSelf: "center", backgroundColor: "rgba(18,8,24,0.72)", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold, color: colors.ink, textAlign: "center", fontWeight: "900", lineHeight: 20 },
   boxOn: { backgroundColor: colors.gold },
   queue: { alignItems: "center", gap: 4, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#ffb52e", padding: 14 },

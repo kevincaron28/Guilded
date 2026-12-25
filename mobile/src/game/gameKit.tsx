@@ -8,7 +8,7 @@ import type { HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
-import { fitSize } from "./textFit";
+import { fitSize, fitWords } from "./textFit";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 export const HERO_ART: Record<HeroId, number> = {
@@ -76,10 +76,11 @@ export function Bar({ part, color = "#ff9a3c", text, style }: { /** 0 to 1. */ p
 
 /** The tabs of a page: one lit plate, the others dark. */
 export function GameTabs<T extends string>({ value, options, onChange, style }: { value: T; options: { value: T; label: string; locked?: boolean }[]; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
+  const { width } = useWindowDimensions(), room = (Math.min(width, 560) - 28 - 8 * (options.length - 1)) / options.length - 18;
   return <View style={[st.tabs, style]}>
     {options.map((o) => <Pressable key={o.value} onPress={() => { if (!o.locked) onChange(o.value); }} accessibilityRole="tab" accessibilityLabel={o.label} accessibilityState={{ selected: o.value === value, disabled: !!o.locked }}
       style={({ pressed }) => [st.tab, o.value === value && st.tabOn, o.locked && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <Text style={[st.tabText, o.value === value && { color: "#4a1802" }]} numberOfLines={1} adjustsFontSizeToFit>{o.label}</Text>
+      <Text style={[st.tabText, { fontSize: fitWords(o.label, 17, room - (o.locked ? 20 : 0)) }, o.value === value && { color: "#4a1802" }]} numberOfLines={1} adjustsFontSizeToFit>{o.label}</Text>
       {o.locked ? <Glyph k="lock" size={15} /> : null}
     </Pressable>)}
   </View>;
@@ -98,14 +99,14 @@ export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, smal
   const beat = useSharedValue(0);
   useEffect(() => { beat.value = withRepeat(withSequence(withTiming(1, { duration: 420, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 520 }), withTiming(0, { duration: 500 })), -1); }, [beat]);
   const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.035 * beat.value }] }));
-  const size = fitSize(label, base ?? (small ? 44 : 54), Math.min(width, 560) - 36 - 32 - (art ? 78 : 0) - 10);
+  const room = Math.min(width, 560) - 36 - 32 - (art ? 78 : 0) - 10, size = fitSize(label, base ?? (small ? 44 : 54), room);
   return <Animated.View style={beatStyle}>
     <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={says ?? label} style={({ pressed }) => [disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }, { translateY: 4 }] }]}>
       <ImageBackground source={PLATE} resizeMode="stretch" style={[st.plate, { height: small ? 92 : 112 }]}>
         {art ? <View style={[st.face, { borderColor: ring }]}><Image source={art} style={icon ? st.faceIcon : st.faceImg} /></View> : null}
         <View style={st.plateText}>
           <Outlined size={size} edge="#7a2c04" width={size < 30 ? 3 : 4}>{label}</Outlined>
-          {sub ? <Text style={[st.plateSub, size < 40 && { marginTop: -3 }]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text> : null}
+          {sub ? <Text style={[st.plateSub, { fontSize: fitWords(sub, 15, room) }, size < 40 && { marginTop: -3 }]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text> : null}
         </View>
         {tag ? <Text style={st.tag}>{tag}</Text> : null}
       </ImageBackground>
@@ -114,9 +115,9 @@ export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, smal
 }
 
 /** A smaller button in the plate's colours (claim a prize, a second way in). */
-export function GoldButton({ label, onPress, quiet, disabled, sub, style, children }: { label: string; onPress: () => void; /** Dark with a gold edge: beside a brighter one. */ quiet?: boolean; disabled?: boolean; /** A line of plain words under the label. */ sub?: string; style?: StyleProp<ViewStyle>; /** Instead of the label's words (a price with its coin). */ children?: ReactNode }) {
+export function GoldButton({ label, onPress, quiet, disabled, sub, room, style, children }: { label: string; onPress: () => void; /** How wide its words may be, where it shares a row. */ room?: number; /** Dark with a gold edge: beside a brighter one. */ quiet?: boolean; disabled?: boolean; /** A line of plain words under the label. */ sub?: string; style?: StyleProp<ViewStyle>; /** Instead of the label's words (a price with its coin). */ children?: ReactNode }) {
   return <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} style={({ pressed }) => [st.gold, quiet && st.goldQuiet, disabled && { opacity: 0.45 }, style, pressed && { transform: [{ scale: 0.95 }, { translateY: 2 }] }]}>
-    {children ?? <Text style={[st.goldText, quiet && { color: "#ffd98a" }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>}
+    {children ?? <Text style={[st.goldText, room ? { fontSize: fitWords(label, 18, room) } : null, quiet && { color: "#ffd98a" }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>}
     {sub ? <Text style={[st.goldSub, quiet && { color: "#e8dcc8" }]}>{sub}</Text> : null}
   </Pressable>;
 }
@@ -145,8 +146,9 @@ export function Medal({ m, small }: { m: Medallion; small: boolean }) {
 
 /** A section's name on a painted page: outlined letters between two gold lines, and a line of plain words under it. */
 export function SectionTitle({ children, sub }: { children: string; sub?: string }) {
+  const { width } = useWindowDimensions();
   return <View style={st.section}>
-    <View style={st.sectionRow}><View style={st.rule} /><Outlined size={24} color="#ffd98a">{children.toUpperCase()}</Outlined><View style={st.rule} /></View>
+    <View style={st.sectionRow}><View style={st.rule} /><Outlined size={fitSize(children, 24, Math.min(width, 560) - 28 - 56)} color="#ffd98a">{children.toUpperCase()}</Outlined><View style={st.rule} /></View>
     {sub ? <Text style={st.sectionSub}>{sub}</Text> : null}
   </View>;
 }

@@ -159,7 +159,7 @@ function Briefing({ zone, stage, tag, title, big, onClose, start, startSub, onSt
         <View style={[st.cardArt, { height: tall }]}>
           <Image source={ZONE_BANNER[zone.id]} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(10,5,18,0.35)" }]} />
-          {art ? <Image source={art} style={{ width: tall - 14, height: tall - 14 }} resizeMode="contain" /> : <View style={{ marginBottom: 12 }}><Ring art={portrait ?? badgeOf(stage)} size={tall - 44} color="#ffc94a" icon={!portrait} /></View>}
+          {art ? <Image source={art} style={{ width: tall - 14, height: tall - 14 }} resizeMode="contain" /> : <View style={{ marginBottom: 12 }}><Ring art={portrait ?? badgeOf(stage)} size={tall - 44} color="#ffc94a" /></View>}
           <View style={st.cardBack}><RoundBack label={g(lang, "back")} onPress={onClose} /></View>
           <Text style={st.cardTime}>{minutes(lang, stage)}</Text>
           {big ? <View style={st.cardBig}><Outlined size={34} color="#ffd23c" edge="#6a2a00">{big}</Outlined></View> : null}

@@ -82,7 +82,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
         {h.gear[item.slot] ? <View style={st.now}><Text style={st.slot}>{c(lang, "equipped")}</Text><ItemLine lang={lang} item={h.gear[item.slot]!} compare={h.gear[item.slot]!} level={h.level} /></View> : null}
         <View style={{ flexDirection: "row", gap: 8 }}>
           <GoldButton label={c(lang, "equip")} onPress={() => act(() => equip(save, hero, item.uid))} style={{ flex: 1 }} />
-          <GoldButton quiet label={`${c(lang, "sell")} · ${priceText(sellPrice(item))}`} onPress={() => act(() => sell(save, item.uid))} style={{ flex: 1 }} />
+          <GoldButton quiet room={(Math.min(width, 560) - 60) / 2 - 32} label={`${c(lang, "sell")} · ${priceText(sellPrice(item))}`} onPress={() => act(() => sell(save, item.uid))} style={{ flex: 1 }} />
         </View>
         <Forge lang={lang} save={save} item={item} onForge={() => act(() => forge(save, hero, item.uid))} />
       </Panel></Animated.View> : null}

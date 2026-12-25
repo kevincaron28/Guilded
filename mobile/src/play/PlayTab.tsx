@@ -218,7 +218,7 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
   // the game's own door: the same rules, on a painted page
   if (Door && onExit) {
     const played = door?.kind === "start" || door?.kind === "resume";
-    const practice = { key: "practice", label: w(lang, "practice"), sub: best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceNote"), onPress: startPractice };
+    const practice = { key: "practice", label: w(lang, "practice"), sub: best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceShort"), onPress: startPractice };
     return <View style={{ flex: 1 }}>
       <Door lang={lang} onExit={onExit} onRefresh={load} arena={{ id: arena.id, name: arena.name[lang] }} boss={{ id: boss.id, name: boss.name[lang] }} omen={omen ? { name: omen.name[lang], text: omen.text[lang] } : undefined} left={leftText} loading={loading}
         streak={view && view.member && view.streak.current > 0 ? w(lang, "streak", { n: view.streak.current }) : localStreak > 0 ? w(lang, "playStreak", { n: localStreak }) : null}

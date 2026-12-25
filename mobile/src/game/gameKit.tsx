@@ -117,7 +117,7 @@ export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, smal
 /** A smaller button in the plate's colours (claim a prize, a second way in). */
 export function GoldButton({ label, onPress, quiet, disabled, sub, room, style, children }: { label: string; onPress: () => void; /** How wide its words may be, where it shares a row. */ room?: number; /** Dark with a gold edge: beside a brighter one. */ quiet?: boolean; disabled?: boolean; /** A line of plain words under the label. */ sub?: string; style?: StyleProp<ViewStyle>; /** Instead of the label's words (a price with its coin). */ children?: ReactNode }) {
   return <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} style={({ pressed }) => [st.gold, quiet && st.goldQuiet, disabled && { opacity: 0.45 }, style, pressed && { transform: [{ scale: 0.95 }, { translateY: 2 }] }]}>
-    {children ?? <Text style={[st.goldText, room ? { fontSize: fitWords(label, 18, room) } : null, quiet && { color: "#ffd98a" }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>}
+    {children ?? <Text style={[st.goldText, room ? { textAlign: "center", fontSize: fitWords(label, 18, room) } : null, quiet && { color: "#ffd98a" }]} numberOfLines={room ? 2 : 1} adjustsFontSizeToFit>{label}</Text>}
     {sub ? <Text style={[st.goldSub, quiet && { color: "#e8dcc8" }]}>{sub}</Text> : null}
   </Pressable>;
 }

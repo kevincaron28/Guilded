@@ -10,6 +10,7 @@ import { ICONS, PORTRAITS } from "./art";
 import { cardChanges } from "./cards";
 import { TITLE } from "./font";
 import { w } from "./words";
+import { Glyph } from "./Glyph";
 
 /** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
 export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
@@ -50,7 +51,7 @@ export const Fuse = memo(function Fuse({ view, top }: { view: BlitzView; top: nu
       <View style={[st.fuseLeft, { width: left }, (view.over || view.left <= 10) && { backgroundColor: "#ff5a3a" }]} />
     </View>
     {view.over ? null : <View style={[st.spark, { right: `${(view.along) * 100}%` as const }]} />}
-    {view.bossAt !== null ? <View style={[st.skull, { right: `${view.bossAt * 100}%` as const }, view.along >= view.bossAt && { opacity: 0.35 }]}><Text style={st.skullText}>☠</Text></View> : null}
+    {view.bossAt !== null ? <View style={[st.skull, { right: `${view.bossAt * 100}%` as const }, view.along >= view.bossAt && { opacity: 0.35 }]}><Glyph k="skull" size={16} /></View> : null}
   </View>;
 });
 
@@ -158,7 +159,6 @@ const st = StyleSheet.create({
   fuseLeft: { height: 8, borderRadius: 4, backgroundColor: "#ffb52e" },
   spark: { position: "absolute", width: 12, height: 12, marginRight: -6, borderRadius: 6, backgroundColor: "#fff3c8", shadowColor: "#ff8000", shadowOpacity: 1, shadowRadius: 8, elevation: 4 },
   skull: { position: "absolute", width: 22, height: 22, marginRight: -11, borderRadius: 11, backgroundColor: "#b4231a", borderWidth: 1.5, borderColor: "#ffd9a8", alignItems: "center", justifyContent: "center" },
-  skullText: { color: "#fff", fontSize: 12, lineHeight: 15 },
   combo: { position: "absolute", right: 14, alignItems: "flex-end" },
   comboN: { ...TITLE, textShadowColor: "#000", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   comboWord: { color: "#ffe9c4", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginTop: -4, textShadowColor: "#000", textShadowRadius: 5 },

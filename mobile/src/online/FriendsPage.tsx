@@ -47,7 +47,7 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
   const inLobby = link.room?.phase === "lobby";
   const add = () => { if (code.trim().length >= 6) { link.addFriend(code); setCode(""); } };
   return <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
-    <PageBanner source={PAGE_BANNER.coop}>
+    <PageBanner source={PAGE_BANNER.friends}>
       <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>‹ Trash Pull</Text></Pressable>
       <Text style={[cs.title, { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{ow(lang, "friends")}</Text>
     </PageBanner>

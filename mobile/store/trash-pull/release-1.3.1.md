@@ -1,8 +1,9 @@
-# Trash Pull 1.3.0: the public launch (drafts)
+# Trash Pull 1.3.1: the public launch (drafts)
 
 Prepared 23 December 2026 for the launch update (owner, 23 December 2026: "We have to do a major update for release .huge
 event etc"). Launch day: 7 January 2027 at the latest, earlier if everything is ready (owner, same day).
-1.3.0 is 1.2.0 (built, never uploaded) with the redesign: one-minute fights, the PULL, the new home and result (#1943).
+1.3.0 (build 26, sent to closed testing on 24 December 2026) is 1.2.0 with the redesign: one-minute fights, the PULL, the new home
+and result (#1943). 1.3.1 adds the painted art (#1952) and shows every fight's result on phones with animations off (#1953).
 **Nothing here has been typed into Play Console.** The owner reads it and says yes before it is saved, uploaded or released.
 
 ## Release notes (Play allows 500 characters per language)
@@ -38,26 +39,24 @@ D'autres raids, une saison gratuite et des événements ouvrent à leur date d'i
 ### en-US
 
 ```
-Trash Pull 1.3.0: fights now last about a minute!
+Trash Pull 1.3.1: new art, and fights that last about a minute!
+• New art: shrines, chests, raid grounds, menus and 15 repainted characters
 • PULL! One tap drags the horde in and blows it up
 • A crowd from the first second, and a boss that lands in the middle of it
 • Level-up cards in slow motion, without a pause
-• New home and result screens: the next fight is one tap away
-• Endless Horde, a harder weekly crypt, AI allies in co-op
-• Daily gifts and prizes for a sign-in streak
+• Fixed: the result of a fight could stay invisible with your phone's animations off
 Tell us what feels too easy, too hard or slow on your phone.
 ```
 
 ### fr-FR, fr-CA
 
 ```
-Trash Pull 1.3.0 : les combats durent maintenant environ une minute !
+Trash Pull 1.3.1 : nouvelles images et combats d'une minute environ !
+• Nouveaux sanctuaires, coffres, décors de raid, menus et 15 personnages repeints
 • PULL ! Une touche attire la horde et la fait exploser
 • Une foule dès la première seconde, et un boss qui atterrit en plein milieu
 • Cartes de niveau au ralenti, sans pause
-• Nouvel accueil et nouveau résultat : le prochain combat à une touche
-• Horde sans fin, crypte de la semaine plus dure, alliés IA en coop
-• Cadeaux du jour et prix pour ta série
+• Corrigé : le résultat d'un combat pouvait rester invisible sans les animations du téléphone
 Dis-nous ce qui est trop facile, trop dur ou lent sur ton téléphone.
 ```
 
@@ -79,15 +78,15 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 
 ## Pictures
 
-Real captures of the 1.3.0 release build on the test emulator (24 December 2026, 1080 wide, the phone's status bar cut off), in the
+Real captures of the 1.3.1 release build on the test emulator (24 December 2026, 1080 wide, the phone's status bar cut off), in the
 order to upload them, from `screens/launch/`: `1-home.jpg`, `2-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-level-up.jpg`,
 `6-great-pull.jpg`, `7-classes.jpg`. The first shows the launch event's days left and the sixth its dates: retake both if launch day
 moves, and when The Great Pull ends. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 
-1. Pull requests #1914, #1928 and #1943 merged (owner's yes: done 24 December 2026).
-2. Build 1.3.0 with the **Trash Pull store build** workflow, upload it to closed testing (owner's yes: 24 December 2026).
+1. Pull requests #1914, #1928, #1943, #1953 and #1952 merged (owner's yes: done 24 December 2026).
+2. Build 1.3.1 with the **Trash Pull store build** workflow, upload it to closed testing (owner's yes: 24 December 2026).
 3. The owner tries Play Games sign-in and Remove ads on a real phone with that build.
 4. Save the store text in [listing.md](listing.md) and the new screenshots (owner's yes).
 5. Promote the same build to production; Google reviews it; the owner's yes for the final release.

@@ -20,7 +20,11 @@ export function ensureCampaignVisuals(): void {
     cinder: { dark: 0.52, decals: ["embers", "crack", "ash", "embers", "rubble"], night: [0.1, 0.02, 0.01] },
     blight: { dark: 0.5, decals: ["blight", "bones", "skull", "crack", "blight"], night: [0.05, 0.07, 0.02] },
     // Trash Pull 1.3's Frost Crypt: Frosthollow's ice underground, darker and colder, with its pillars and graves
-    frost_crypt: { dark: 0.6, decals: ["ice", "snow", "bones", "ice", "skull"], night: [0.01, 0.04, 0.1], props: "frost" }
+    frost_crypt: { dark: 0.6, decals: ["ice", "snow", "bones", "ice", "skull"], night: [0.01, 0.04, 0.1], props: "frost" },
+    // the raids' own ground; `props` is only for a sheet without their pillars and graves
+    sunken_court: { dark: 0.42, decals: ["puddle", "crack", "stones", "puddle", "moss"], night: [0.01, 0.06, 0.07], props: "fen" },
+    roost: { dark: 0.4, decals: ["embers", "bones", "rubble", "ash", "skull"], night: [0.08, 0.03, 0.02], props: "ossuary" },
+    hollow_crown: { dark: 0.46, decals: ["crack", "rubble", "candles", "skull", "crack"], night: [0.05, 0.02, 0.08], props: "blight" }
   });
   const y = (arrive: [string, string], half: [string, string], enrage: [string, string], fall: [string, string]) => ({
     arrive: { en: arrive[0], fr: arrive[1] }, half: { en: half[0], fr: half[1] }, enrage: { en: enrage[0], fr: enrage[1] }, fall: { en: fall[0], fr: fall[1] }

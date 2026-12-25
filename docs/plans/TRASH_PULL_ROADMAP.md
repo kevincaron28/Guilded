@@ -18,7 +18,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
-without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.0.md`.
+without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.1.md`.
 
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 

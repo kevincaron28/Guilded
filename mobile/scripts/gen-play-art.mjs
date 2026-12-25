@@ -73,6 +73,8 @@ async function paintedTile(name, size, out) {
   await sharp(file).resize(size, size).jpeg({ quality: 84, mozjpeg: true }).toFile(out);
   return true;
 }
+/** The raids fought on their own painted ground; their pillars and graves sit on the raid sheet. */
+const RAID_GROUNDS = ["sunken_court", "roost", "hollow_crown"];
 const flipX = (body, on) => (on ? `<g transform="translate(100 0) scale(-1 1)">${body}</g>` : body);
 /** Little eye: white with a pupil, or a glowing slit. */
 const eye = (x, y, r, glow) =>
@@ -796,6 +798,9 @@ for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) 
   const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
 }
 for (const k of ["small", "medium", "large"]) add(`shard:${k}`, paintedStill(`shard-${k}`) ?? shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
+// chests and shrines (24 Dec 2026), painted only: render.ts keeps its light and circle when a picture is missing
+for (const k of ["fury", "storm", "greed", "blood", "chance", "spent"]) { const p = paintedStill(`obj-shrine-${k}`, 1.2, true); if (p) add(`obj:shrine_${k}`, p, 84, 1.2); }
+for (const [k, file] of [["chest", "obj-chest"], ["chest_opening", "obj-chest-opening"], ["chest_open", "obj-chest-open"]]) { const p = paintedStill(file); if (p) add(`obj:${k}`, p, 60); }
 for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, paintedStill(`fx-shot-${id}`) ?? fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
 // the 1.3 arsenal, painted only (render.ts still has its code-drawn stand-ins): the glaive from above, the totem standing, and the
 // spirit wolf in two steps, mirrored for the way left
@@ -805,20 +810,23 @@ for (const [f, file] of ["fx-shot-hunting_spirits", "fx-shot-hunting_spirits2"].
   if (p) for (const side of ["r", "l"]) add(`shot:hunting_spirits:${side}${f}`, [p[0], flipX(p[1], side === "l")], 48);
 }
 for (const [id, fn] of Object.entries(HAZARDS)) add(`hz:${id}`, paintedStill(`fx-hz-${id}`) ?? fn(), ["web", "puddle", "slam"].includes(id) ? 128 : 40);
+// the breath and the shared blow as they land, and the circles, the nova, the shield, the hit, the level-up and the arrow, painted only
+for (const [key, file, units] of [["hz:breath", "fx-hz-breath", 128], ["hz:soak", "fx-hz-soak", 128], ["fx:warn", "fx-warn", 128], ["fx:safe", "fx-safe", 128], ["fx:soak", "fx-soak", 128],
+  ["fx:frost", "fx-frost", 128], ["fx:bubble", "fx-bubble", 128], ["fx:levelup", "fx-levelup", 112], ["fx:hit", "fx-hit", 48], ["fx:arrow", "fx-arrow", 32]]) { const p = paintedStill(file); if (p) add(key, p, units); }
 add("fx:shadow", shadow(), 32);
 add("fx:dot", softDot(), 32);
 add("fx:spark", spark(), 24);
 add("fx:star", star(), 24);
-add("fx:puff", puff(), 40);
-add("fx:ring", ringFx(), 64);
-add("fx:arc", arc(), 96);
+add("fx:puff", paintedStill("fx-puff") ?? puff(), 40);
+add("fx:ring", paintedStill("fx-ring") ?? ringFx(), 64);
+add("fx:arc", paintedStill("fx-arc") ?? arc(), 96);
 add("fx:bolt", bolt(), 64);
 for (const a of ARENA_IDS) { add(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? pillar(a), 128, 1.4); add(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? grave(a), 64, 1.4); }
 // the Frost Crypt's pieces (campaign/frostCrypt.ts), painted only: they sit on this sheet because the campaign's is at the 4096 pixels
 // many phones stop at
 for (const [k, units] of [["pillar", 128], ["grave", 64]]) { const p = paintedStill(`env-${k}-frost_crypt`, 1.4, true); if (p) add(`env:${k}:frost_crypt`, p, units, 1.4); }
-add("env:sconce", sconce(), 32);
-for (let f = 0; f < 4; f++) add(`env:flame${f}`, flame(f), 32);
+add("env:sconce", paintedStill("env-sconce") ?? sconce(), 32);
+for (let f = 0; f < 4; f++) add(`env:flame${f}`, paintedStill(`env-flame${f}`) ?? flame(f), 32);
 for (const k of ["bones", "skull", "crack", "moss", "candles", "puddle", "rubble"]) add(`decal:${k}`, paintedStill(`decal-${k}`) ?? decal(k), k === "crack" || k === "moss" || k === "puddle" ? 72 : 36);
 for (const ch of "0123456789") add(`digit:${ch}`, digit(ch), 16);
 
@@ -840,8 +848,11 @@ for (const a of ARENA_IDS) {
   if (!(await paintedTile(`floor-${a}`, 512, join(OUT, `floor-${a}.jpg`)))) await sharp(Buffer.from(floorTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `floor-${a}.jpg`));
   if (!(await paintedTile(`wall-${a}`, 256, join(OUT, `wall-${a}.jpg`)))) await sharp(Buffer.from(wallTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `wall-${a}.jpg`));
 }
-await paintedTile("floor-frost_crypt", 512, join(OUT, "floor-frost_crypt.jpg"));
-await paintedTile("wall-frost_crypt", 256, join(OUT, "wall-frost_crypt.jpg"));
+// the Frost Crypt and the three raids with their own ground (campaign/content.ts)
+for (const a of ["frost_crypt", ...RAID_GROUNDS]) {
+  await paintedTile(`floor-${a}`, 512, join(OUT, `floor-${a}.jpg`));
+  await paintedTile(`wall-${a}`, 256, join(OUT, `wall-${a}.jpg`));
+}
 for (const [id, fn] of Object.entries(ICONS)) {
   const pic = join(PAINTED_DIR, `icon-${id}.png`);
   if (existsSync(pic)) {
@@ -950,7 +961,7 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   const RPX = 1.5;
   const SRC3 = join(here, "..", "src", "play", "atlas-raid.ts");
   const list = [];
-  const put = (name, [defs, body], units) => { const w = Math.round(units * RPX), h = w; list.push({ name, svg: svg(w, h, defs, body), w, h }); };
+  const put = (name, [defs, body], units, aspect = 1) => { const w = Math.round(units * RPX), h = Math.round(w * aspect); list.push({ name, svg: svg(w, h, defs, body, `0 0 100 ${100 * aspect}`), w, h }); };
   for (const [id, r] of Object.entries(RAID_R)) {
     if (!existsSync(join(PAINTED_DIR, `raid-${id}.png`))) continue;
     const units = Math.round(r * 3.4);
@@ -966,6 +977,9 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     const [d2, plate] = rad([[0, "#3a3020"], [0.7, "#17130c"], [1, "#0b0a08"]], 0.5, 0.45, 0.6);
     await sharp(Buffer.from(svg(256, 256, d + d2, `<circle cx="50" cy="50" r="48" fill="${plate}" stroke="#d5ad57" stroke-width="2.4"/><g transform="translate(8 6) scale(0.84)">${b}</g>`))).png().toFile(join(OUT, "portraits", `${id}.png`));
   }
+  for (const a of RAID_GROUNDS) for (const [k, units] of [["pillar", 128], ["grave", 64]]) { const p = paintedStill(`env-${k}-${a}`, 1.4, true); if (p) put(`env:${k}:${a}`, p, units, 1.4); }
+  // Queen Velassa's pearls stand in for the ward crystals in her fight (render.ts)
+  { const p = paintedStill("m-ward_pearl"); if (p) put("env:ward_pearl", p, Math.round(18 * 4.2)); }
   list.sort((a, b) => b.h - a.h || b.w - a.w);
   const W3 = 4096;
   let px = 0, py = 0, sh = 0;
@@ -987,7 +1001,7 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     Object.entries(map3).map(([k, v]) => `  ${JSON.stringify(k)}: [${v.join(", ")}]`).join(",\n"),
     "};",
     "/** Bosses drawn from the raid sheet. */",
-    `export const RAID_ART = new Set<string>(${JSON.stringify([...new Set(list.map((s) => s.name.split(":")[1]))])});`,
+    `export const RAID_ART = new Set<string>(${JSON.stringify([...new Set(list.filter((s) => s.name.startsWith("boss:")).map((s) => s.name.split(":")[1]))])});`,
     ""
   ].join("\n"));
   console.log(`raid atlas ${W3}x${H3}, ${list.length} sprites`);

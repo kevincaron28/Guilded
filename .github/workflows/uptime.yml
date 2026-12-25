@@ -57,10 +57,12 @@ jobs:
           done
           failed=()
           while (( ${#who[@]} )); do
-            done_pid=""; wait -n -p done_pid "${!who[@]}"; code=$?
+            # GitHub runs this with "bash -e": a command that may fail needs its own "||", or the script stops right here.
+            done_pid=""; code=0; wait -n -p done_pid "${!who[@]}" || code=$?
             [[ -n "$done_pid" && -n "${who[$done_pid]:-}" ]] || break
             target=${who[$done_pid]}; unset "who[$done_pid]"
-            why=$(sed -n 's/^failed=//p' "$RUNNER_TEMP/out-$target" 2>/dev/null)
+            # No output file means nothing was down (the check writes it only when something is).
+            why=$(sed -n 's/^failed=//p' "$RUNNER_TEMP/out-$target" 2>/dev/null || true)
             if [[ -z "$why" && $code -ne 0 ]]; then why="$target: the check itself"; fi
             if [[ -n "$why" ]]; then failed+=("$why"); alert "$why"; fi
           done

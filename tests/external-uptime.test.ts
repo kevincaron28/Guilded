@@ -68,4 +68,37 @@ describe("external uptime check", () => {
     expect(failed).toEqual([]);
     expect(visits).toBe(1);
   });
+
+  /** Watches Goblin Ledger for an hour; `answer` gets the round (0, 1, 2...). */
+  async function goblinHour(answer: (round: number) => Response) {
+    let clock = now;
+    const lines: string[] = [];
+    const failed = await watch(TARGETS.goblin, {
+      watchMinutes: 60, now: () => clock, log: (line: string) => { lines.push(line); },
+      fetch: async () => answer(Math.floor((clock - now) / 600_000)),
+      sleep: async (ms: number) => { clock += ms; }
+    });
+    return { failed, lines };
+  }
+  const fine = () => new Response(status(hoursAgo(1)));
+  const github503 = () => new Response("", { status: 503 });
+
+  it("gives GitHub one more round when it does not serve status.json (25 December 2026)", async () => {
+    const blip = await goblinHour((round) => (round === 1 ? github503() : fine()));
+    expect(blip.failed).toEqual([]);
+    expect(blip.lines.filter((line) => line.includes("HTTP 503, checked again next round"))).toHaveLength(1);
+    expect(blip.lines.some((line) => line.includes("DOWN"))).toBe(false);
+
+    const twice = await goblinHour((round) => (round === 1 || round === 4 ? github503() : fine()));
+    expect(twice.failed).toEqual([]);
+    expect((await goblinHour((round) => (round >= 1 ? github503() : fine()))).failed).toEqual(["Goblin Ledger: HTTP 503"]);
+  });
+
+  it("does not wait when the prices themselves are stale, or for a single check", async () => {
+    const stale = await goblinHour(() => new Response(status(hoursAgo(13))));
+    expect(stale.failed).toEqual(["Goblin Ledger: prices are 13 hours old"]);
+    expect(stale.lines).toHaveLength(1);
+    expect(await watch(TARGETS.goblin, { fetch: async () => github503(), now: () => now, log: () => {}, sleep: async () => {} }))
+      .toEqual(["Goblin Ledger: HTTP 503"]);
+  });
 });

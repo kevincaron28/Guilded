@@ -88,7 +88,7 @@ export const TARGETS = {
     { name: "leaderboards", url: `${SITE}/leaderboards/?lang=en`, problem: contains("WoW Forever leaderboards"), repeat: true },
     { name: "guild directory", url: `${SITE}/recruitment/guilds/?lang=en`, problem: contains("Find a guild") }
   ],
-  goblin: [{ name: "Goblin Ledger", url: GOBLIN, bust: true, problem: goblinProblem }]
+  goblin: [{ name: "Goblin Ledger", url: GOBLIN, bust: true, patient: true, problem: goblinProblem }]
 };
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -124,16 +124,29 @@ export async function unreliable(check, io) {
   return bad > 1 ? `${bad} of 10 visits failed` : null;
 }
 
+/** GitHub itself serves status.json, and now and then it answers 5xx for a minute: that says nothing about the prices. */
+const hostTrouble = (problem) => problem === "no answer" || /^HTTP 5\d\d$/.test(problem);
+
+/** A `patient` check whose host does not answer gets one more round before it counts as down (a single check does not wait). */
 export async function watch(checks, { watchMinutes = 0, fetch = globalThis.fetch, sleep = pause, now = Date.now, log = console.log } = {}) {
   const io = { fetch, sleep, now };
   const end = now() + watchMinutes * 60_000;
+  const unanswered = new Set();
   for (let round = 1; ; round++) {
     const failed = [];
     for (const check of checks) {
       const problem = (await runCheck(check, io)) ?? (round === 1 && check.repeat ? await unreliable(check, io) : null);
+      if (problem && check.patient && watchMinutes > 0 && hostTrouble(problem) && !unanswered.has(check.name)) {
+        unanswered.add(check.name);
+        log(`${new Date(now()).toISOString()} ${check.name}: ${problem}, checked again next round`);
+        continue;
+      }
       if (problem) failed.push(`${check.name}: ${problem}`);
+      else unanswered.delete(check.name);
     }
-    log(`${new Date(now()).toISOString()} ${failed.length ? `DOWN: ${failed.join("; ")}` : `ok: ${checks.map((c) => c.name).join(", ")}`}`);
+    const up = checks.filter((c) => !unanswered.has(c.name)).map((c) => c.name);
+    if (failed.length) log(`${new Date(now()).toISOString()} DOWN: ${failed.join("; ")}`);
+    else if (up.length) log(`${new Date(now()).toISOString()} ok: ${up.join(", ")}`);
     if (failed.length || now() + ROUND_MINUTES * 60_000 > end) return failed;
     await sleep(ROUND_MINUTES * 60_000);
   }

@@ -24,6 +24,13 @@ that ends with everything up starts the next 5.5-hour watch itself (the workflow
 restarts the chain when it breaks. A run stops at the first failure that survives three tries, and a failed run does
 not chain, so an outage is reported again when the schedule next starts a run, not every few minutes.
 
+GitHub serves Goblin Ledger's `status.json` and sometimes answers 5xx for a minute, so when it does not answer, that
+check gets one more round (10 minutes) before it counts as down. Stale prices still alert at once.
+
+From 23 to 25 December 2026 every watch ended red with everything up, sent a false email and did not start the next one,
+and a real failure would have sent no Discord alert: GitHub runs the step with `bash -e`, which stopped it at the first
+command that answered non-zero. `tests/uptime-workflow.test.ts` runs the step's own script the same way.
+
 **Alerts.** GitHub emails a failed run (to whoever last changed the schedule; check **Settings > Notifications >
 Actions**). For Discord, the owner adds a repository secret named **`UPTIME_DISCORD_WEBHOOK`** (Settings > Secrets and
 variables > Actions) holding a webhook address from a private channel in the owner's K Caron Projects server (every failure and ops alert

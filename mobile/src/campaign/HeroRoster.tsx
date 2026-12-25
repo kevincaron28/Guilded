@@ -1,8 +1,8 @@
 // "Your characters": one screen in the home's look. The chosen hero stands in the zone their road has reached; the nine classes
 // wait in two rows under them, and the big button plays (or starts) the one who stands there.
 import { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
@@ -11,10 +11,11 @@ import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { readable } from "../play/readable";
-import { GLASS, HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
-import { fitSize } from "../game/textFit";
+import { HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
+import { SHORT_PHONE, fitSize } from "../game/textFit";
 import { portraitOf } from "./art";
-import { Money } from "./bits";
+import { ClassStrip } from "./ClassStrip";
+import { GoldPill } from "./bits";
 import { stageById } from "./content";
 import { effectiveIlvl } from "./gear";
 import { MAX_HERO_LEVEL, nextStage, xpToLevel, type CampaignSave } from "./progress";
@@ -32,7 +33,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
   const worn = h ? Object.values(h.gear).filter((it): it is NonNullable<typeof it> => !!it) : [];
   const ilvl = worn.length ? Math.round(worn.reduce((n, it) => n + effectiveIlvl(it), 0) / worn.length) : 0;
   const stars = h ? Object.values(h.stars).reduce((n, v) => n + v, 0) : 0;
-  const small = tall < 700, size = Math.min(width * 0.8, tall * (small ? 0.34 : 0.4), 380);
+  const small = tall < SHORT_PHONE, size = Math.min(width * 0.8, tall * (small ? 0.34 : 0.4), 380);
   const cell = small ? 48 : 60;
   const title = c(lang, any ? "myCharacters" : "chooseHero").toUpperCase();
   const face = next?.boss ? portraitOf(next.boss) : undefined;
@@ -44,7 +45,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
       <View style={st.top}>
         <RoundBack label="Trash Pull" onPress={onExit} />
         <View style={{ flex: 1, alignItems: "center" }}><Outlined size={fitSize(title, small ? 24 : 28, width - 180)} color="#ffd23c" edge="#6a2a00">{title}</Outlined></View>
-        <View style={st.gold} accessible accessibilityLabel={c(lang, "gold")}><Money copper={save.gold} small /></View>
+        <GoldPill copper={save.gold} label={c(lang, "gold")} />
       </View>
 
       <View style={st.stage}>
@@ -76,20 +77,8 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
         </>}
       </View>
 
-      <View style={st.roster}>
-        {HEROES.map((d, i) => {
-          const mine = save.heroes[d.id], on = d.id === id;
-          return <Animated.View key={d.id} entering={FadeInDown.delay(i * 25)} style={st.cell}>
-            <Pressable onPress={() => setId(d.id)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${d.name[lang]}. ${mine ? c(lang, "level", { n: mine.level }) : c(lang, "notStarted")}`} style={({ pressed }) => [{ alignItems: "center" }, pressed && { transform: [{ scale: 0.92 }] }]}>
-              <View style={[st.ring, { width: cell, height: cell, borderRadius: cell / 2, borderColor: on ? "#fff3d0" : mine ? d.color : d.color + "88" }, on && { shadowColor: d.color, shadowOpacity: 1, shadowRadius: 12, elevation: 8, backgroundColor: d.color + "66" }]}>
-                <Image source={PORTRAITS[d.id]} style={[{ width: cell - 6, height: cell - 6 }, !mine && !on && { opacity: 0.8 }]} />
-              </View>
-              {mine ? <View style={st.badge}><Text style={st.badgeText}>{mine.level}</Text></View> : null}
-              {!any && d.id === "warrior" ? <Text style={st.here} numberOfLines={1}>{c(lang, "startHereTag")}</Text>
-                : <Text style={[st.name, on && { color: "#ffd23c" }]} numberOfLines={1} adjustsFontSizeToFit>{d.name[lang]}</Text>}
-            </Pressable>
-          </Animated.View>;
-        })}
+      <View style={{ marginTop: 10 }}>
+        <ClassStrip lang={lang} value={id} onPick={setId} cell={cell} levels={Object.fromEntries(HEROES.flatMap((d) => (save.heroes[d.id] ? [[d.id, save.heroes[d.id]!.level]] : [])))} {...(any ? {} : { start: "warrior" as const })} />
       </View>
 
       <View style={st.pull}>
@@ -103,7 +92,6 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: NIGHT, overflow: "hidden" },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10, gap: 6 },
-  gold: { minWidth: 60, minHeight: 34, borderRadius: 17, paddingHorizontal: 10, backgroundColor: GLASS, borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   stage: { flex: 1, minHeight: 150, alignItems: "center", justifyContent: "flex-end" },
   side: { position: "absolute", top: 10, zIndex: 2 },
   shadow: { position: "absolute", bottom: 0, width: 210, height: 24, borderRadius: 105, backgroundColor: "rgba(0,0,0,0.5)" },
@@ -113,12 +101,5 @@ const st = StyleSheet.create({
   xp: { width: 130, height: 10, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,226,140,0.5)" },
   xpFill: { height: 8, backgroundColor: "#7fc4ff" },
   hint: { color: "#e8dcc8", fontSize: 13, lineHeight: 17, textAlign: "center", marginTop: 6, maxWidth: 340, textShadowColor: "#000", textShadowRadius: 5 },
-  roster: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", rowGap: 6, marginTop: 10, paddingHorizontal: 6, width: "100%", maxWidth: 560, alignSelf: "center" },
-  cell: { width: "20%", alignItems: "center" },
-  ring: { borderWidth: 3, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#160c1e" },
-  badge: { position: "absolute", top: -4, right: -6, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 4, backgroundColor: "#4a2f7e", borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
-  badgeText: { color: "#fff", fontSize: 12, lineHeight: 15, fontWeight: "900", ...TITLE },
-  name: { color: "#fff3d0", fontSize: 12, lineHeight: 15, fontWeight: "800", marginTop: 1, textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
-  here: { color: "#4a1802", backgroundColor: "#ffd23c", borderRadius: 7, overflow: "hidden", paddingHorizontal: 4, marginHorizontal: -12, fontSize: 10, lineHeight: 15, fontWeight: "900", marginTop: 1, ...TITLE },
   pull: { marginHorizontal: 18, marginTop: 12 }
 });

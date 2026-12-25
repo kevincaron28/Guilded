@@ -34,6 +34,7 @@ import { BOARD_ROWS, doorShareText, dw, pinMine, playedToday } from "./doorView"
 import { bw, nameKey } from "../game/boards";
 import { gameNow } from "../game/unlocks";
 import { Glyph } from "./Glyph";
+import type { CryptDoor } from "../game/CryptDoor";
 
 /** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
 const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
@@ -45,7 +46,7 @@ const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildState;
+export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: Lang; guild?: GuildState; /** Trash Pull: its own painted door (handed in, so the Guilded app does not carry its pictures) and the way back to the home. */ door?: typeof CryptDoor; onExit?: () => void;
   /** Trash Pull 1.4: my friends' names (game/boards.ts friendNames): their rows show first on the guild board. */
   friends?: Set<string> }) {
   const session = guild?.session ?? null;
@@ -193,6 +194,45 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
   const friendRows = boardTab === "today" ? friendsToday.map((x) => todayRow(x.r, x.i)) : friendsWeek.map((x) => weekRow(x.r, x.i));
   const pinned = (rows: ReactElement | null) => rows ? <><Text style={[common.muted, styles.pinLabel]}>{dw(lang, "yourPlace").toUpperCase()}</Text>{rows}</> : null;
 
+  const boards = view?.member ? <View style={{ marginTop: 18 }}>
+        <SegmentedTabs value={boardTab} onChange={setBoardTab} options={[{ value: "today", label: w(lang, "boardToday") }, { value: "week", label: w(lang, "boardWeek") }]} />
+        <Card style={{ marginTop: 10 }}>
+          {boardTab === "today" && GUILDED && played ? <Text style={[common.muted, styles.played]}>{played}</Text> : null}
+          {friendRows.length ? <><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "friends").toUpperCase()}</Text><View>{friendRows}</View><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "guild").toUpperCase()}</Text></> : null}
+          {boardTab === "today"
+            ? (view.board.length ? <>{(GUILDED ? todayPin.top : view.board.slice(0, BOARD_ROWS)).map(todayRow)}{GUILDED && todayPin.mine ? pinned(todayRow(todayPin.mine.row, todayPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>)
+            : view.week.length ? <>{(GUILDED ? weekPin.top : view.week.slice(0, BOARD_ROWS)).map(weekRow)}{GUILDED && weekPin.mine ? pinned(weekRow(weekPin.mine.row, weekPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>}
+        </Card>
+      </View> : null;
+  const fight = <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
+      {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
+        practiceBest={game.weekly ? (weekly?.best ?? 0) : best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()}
+        onPracticeAgain={() => { const again = game.weekly ? startWeekly : startPractice; setGame(null); setTimeout(again, 50); }}
+        onScore={(score) => {
+          if (game.weekly) { finishWeekly(game.weekly, score); return; }
+          if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); }
+          void playGamesCrypt(score, game.init.mode === "daily");
+        }} /> : null}
+    </Modal>;
+
+  // the game's own door: the same rules, on a painted page
+  if (Door && onExit) {
+    const played = door?.kind === "start" || door?.kind === "resume";
+    const practice = { key: "practice", label: w(lang, "practice"), sub: best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceShort"), onPress: startPractice };
+    return <View style={{ flex: 1 }}>
+      <Door lang={lang} onExit={onExit} onRefresh={load} arena={{ id: arena.id, name: arena.name[lang] }} boss={{ id: boss.id, name: boss.name[lang] }} omen={omen ? { name: omen.name[lang], text: omen.text[lang] } : undefined} left={leftText} loading={loading}
+        streak={view && view.member && view.streak.current > 0 ? w(lang, "streak", { n: view.streak.current }) : localStreak > 0 ? w(lang, "playStreak", { n: localStreak }) : null}
+        hero={hero} onHero={(id) => { setHero(id); setPlayAs(null); }} locked={door?.kind === "resume"} chars={chars} playAs={playAs} onPlayAs={(ch) => { setPlayAs(ch); setHero(ch.hero); }}
+        main={door?.kind === "resume" ? { label: w(lang, "resume"), sub: w(lang, "resumeAt", { time: clock(resumeSeconds) }), onPress: startDaily } : door?.kind === "start" ? { label: w(lang, "start"), sub: w(lang, "oneRun"), onPress: startDaily } : practice}
+        second={[...(played ? [practice] : []), ...(weekly ? [{ key: "weekly", label: w(lang, "weekly"), onPress: startWeekly, sub: weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST }) }] : [])]}
+        note={why ? w(lang, why) : null} error={error}
+        done={door?.kind === "done" ? <Card><Text style={common.heroTitle}>{w(lang, "doneToday")}</Text><Text style={styles.big}>{w(lang, "yourScore", { score: door.mine.score.toLocaleString() })}</Text>
+          <Text style={common.muted}>{clock(door.mine.seconds)} · {door.mine.kills} {w(lang, "kills").toLowerCase()}{door.mine.won ? ` · ${w(lang, "bossDown")}` : ""}</Text></Card> : null}
+        board={boards} />
+      {fight}
+    </View>;
+  }
+
   return <Screen onRefresh={load}>
     <Animated.View entering={FadeIn.duration(300)}>
       <ImageBackground source={FLOORS[arena.id]} imageStyle={styles.headImage} style={styles.head} resizeMode="repeat">
@@ -295,28 +335,10 @@ export function PlayTab({ lang, guild, friends }: { lang: Lang; guild?: GuildSta
         <Text style={styles.practiceSub}>{weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
       </Pressable> : null}
 
-      {view?.member ? <View style={{ marginTop: 18 }}>
-        <SegmentedTabs value={boardTab} onChange={setBoardTab} options={[{ value: "today", label: w(lang, "boardToday") }, { value: "week", label: w(lang, "boardWeek") }]} />
-        <Card style={{ marginTop: 10 }}>
-          {boardTab === "today" && GUILDED && played ? <Text style={[common.muted, styles.played]}>{played}</Text> : null}
-          {friendRows.length ? <><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "friends").toUpperCase()}</Text><View>{friendRows}</View><Text style={[common.muted, styles.pinLabel]}>{bw(lang, "guild").toUpperCase()}</Text></> : null}
-          {boardTab === "today"
-            ? (view.board.length ? <>{(GUILDED ? todayPin.top : view.board.slice(0, BOARD_ROWS)).map(todayRow)}{GUILDED && todayPin.mine ? pinned(todayRow(todayPin.mine.row, todayPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>)
-            : view.week.length ? <>{(GUILDED ? weekPin.top : view.week.slice(0, BOARD_ROWS)).map(weekRow)}{GUILDED && weekPin.mine ? pinned(weekRow(weekPin.mine.row, weekPin.mine.rank - 1)) : null}</> : <Text style={common.muted}>{w(lang, "boardEmpty")}</Text>}
-        </Card>
-      </View> : null}
+      {boards}
     </>}
 
-    <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
-      {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
-        practiceBest={game.weekly ? (weekly?.best ?? 0) : best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()}
-        onPracticeAgain={() => { const again = game.weekly ? startWeekly : startPractice; setGame(null); setTimeout(again, 50); }}
-        onScore={(score) => {
-          if (game.weekly) { finishWeekly(game.weekly, score); return; }
-          if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); }
-          void playGamesCrypt(score, game.init.mode === "daily");
-        }} /> : null}
-    </Modal>
+    {fight}
   </Screen>;
 }
 

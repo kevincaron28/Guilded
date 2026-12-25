@@ -150,9 +150,9 @@ def start_headliner(pkg, w, h):
 # every page of the game: the link that opens it and words that are on it (any one of them). A page with a running clock cannot be
 # read (uiautomator waits for it to stand still), so it only counts as broken when the error screen, which is still, is there.
 PAGES = [
-    ("campaign", ["Brightvale", "Harrowfields", "Cinderdeep", "Blightmarch", "YOUR CHARACTERS"]),
+    ("campaign", ["The road", "Brightvale", "Harrowfields", "Cinderdeep", "Blightmarch", "Your characters"]),
     ("coop", ["Play with AI allies", "PLAY WITH AI ALLIES"]),
-    ("daily", ["Daily run", "DAILY DUNGEON RUN", "CHOOSE YOUR CLASS", "Practice"]),
+    ("daily", ["Today's crypt", "Practice", "Weekly crypt"]),
     ("endless", ["Endless Horde"]),
     ("season", ["Season of Frost"]),
     ("codex", ["Codex"]),
@@ -173,7 +173,7 @@ def open_every_page(pkg, out, problems):
         print(f"  page {page}: " + (" | ".join(seen[:25]) or "(not readable)"))
         if any(BROKEN in t for t in seen):
             problems.append(f"page {page}: it stops with \"{BROKEN}\"")
-        elif (seen or page == "coop") and not any(w in t for w in words for t in seen):
+        elif (seen or page == "coop") and not any(w.lower() in t.lower() for w in words for t in seen):
             problems.append(f"page {page}: none of {words} is on the screen")
         if not smoke.alive(pkg):
             problems.append(f"page {page}: the game is not running any more")
@@ -189,7 +189,7 @@ def claim_gifts(day, out, problems, width):
         shell(f"input tap {button[0]} {button[1]}")
         time.sleep(3)
         shot(out, f"cal-{day}-gifts", width=width)
-    elif any(t == "Daily gifts" for t, _, _ in seen):
+    elif any(t.lower() == "daily gifts" for t, _, _ in seen):
         problems.append(f"{day}: the daily gifts have no button")
     else:
         print("  gifts: not readable, closed")

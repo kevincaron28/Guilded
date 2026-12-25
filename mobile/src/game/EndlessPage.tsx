@@ -2,7 +2,9 @@
 // screen with the endless run (game/endless.ts) and a small result card of its own.
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
@@ -13,7 +15,6 @@ import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import { clock } from "../play/words";
-import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { readCampaign } from "../campaign/save";
 import { heroSave, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
@@ -28,6 +29,11 @@ import { afterRun } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { seasonGainLine } from "./seasonWords";
 import { SeasonGainLine } from "./SeasonGainLine";
+import { Outlined } from "../play/Outlined";
+import { Confetti } from "./EventBanner";
+import { PAGE_SCENE } from "./eventScenes";
+import { GoldButton, NIGHT, Pill, PlateButton, RoundBack } from "./gameKit";
+import { SHORT_PHONE, fitSize, fitWords, twoLines } from "./textFit";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
@@ -39,6 +45,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
   const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; points: number } | null>(null);
+  const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), small = tall < SHORT_PHONE;
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
@@ -75,59 +82,52 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
     })();
   };
 
-  return <View style={{ flex: 1 }}>
-    <View style={st.page}>
-      <PageBanner source={PAGE_BANNER.endless}>
-        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {g(lang, "back")}</Text></Pressable>
-        <Text style={st.title}>{g(lang, "endless")}</Text>
-      </PageBanner>
-      <Text style={st.muted}>{g(lang, "endlessAbout")}</Text>
-      {hero && def && h ? <View style={st.heroRow}>
-        <Image source={PORTRAITS[hero]} style={st.portrait} />
-        <View style={{ flex: 1 }}>
-          <Text style={[st.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
-          <Text style={st.muted}>{g(lang, "endlessLevel", { n: h.level })}</Text>
+  const title = g(lang, "endless").toUpperCase(), room = Math.min(width, 560) - 40;
+  return <View style={st.root} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
+    <Image source={PAGE_SCENE.endless} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
+    <ScrollView contentContainerStyle={{ minHeight: tall, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
+      <View style={st.top}><RoundBack label={g(lang, "back")} onPress={onExit} /></View>
+      <Animated.View entering={ZoomIn.springify().damping(13)} style={{ alignItems: "center" }}><Outlined size={fitSize(title, small ? 40 : 50, room)} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{title}</Outlined></Animated.View>
+      <View style={{ flex: 1, minHeight: 170 }} />
+      <View style={st.foot}>
+        <Text style={st.say}>{g(lang, hero ? "endlessAbout" : "endlessNoHero")}</Text>
+        <View style={{ alignItems: "center", marginBottom: 12 }}>
+          <Text style={st.label}>{g(lang, "endlessBest").toUpperCase()}</Text>
+          {best ? <><Outlined size={small ? 44 : 56} color="#ffd23c" edge="#6a2a00" width={4}>{clock(best.seconds)}</Outlined><Text style={st.label}>{g(lang, "endlessKills", { n: best.kills.toLocaleString() })}</Text></>
+            : <Outlined size={fitWords(g(lang, "endlessNoBest"), small ? 22 : 26, room - 20)}>{g(lang, "endlessNoBest")}</Outlined>}
         </View>
-      </View> : <Text style={st.muted}>{g(lang, "endlessNoHero")}</Text>}
-      <View style={st.bestBox}>
-        <Text style={st.bestLabel}>{g(lang, "endlessBest").toUpperCase()}</Text>
-        <Text style={st.bestValue}>{best ? `${clock(best.seconds)} · ${g(lang, "endlessKills", { n: best.kills.toLocaleString() })}` : g(lang, "endlessNoBest")}</Text>
+        {hero && def && h ? <PlateButton label={g(lang, "endlessStart").toUpperCase()} base={small ? 32 : 38} sub={`${def.name[lang]} · ${g(lang, "endlessLevel", { n: h.level })}`} art={PORTRAITS[hero]!} ring={readable(def.color)} small={small} disabled={!Game} onPress={start} /> : null}
       </View>
-      <Pressable onPress={start} disabled={!hero || !Game} style={[st.cta, (!hero || !Game) && { opacity: 0.45 }]} accessibilityRole="button">
-        <Text style={st.ctaText}>{g(lang, "endlessStart")}</Text>
-      </Pressable>
-    </View>
+    </ScrollView>
     <Modal visible={!!run} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {run && Game && !done ? <Game.screen key={run.key} lang={lang} init={{ mode: "campaign", seed: run.run.seed, day: null, hero: run.run.hero, run: run.run }} guild={null} submit={null} practiceBest={0}
         onExit={() => setRun(null)} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={(r) => finish(r)} heroLevel={h?.level} title={g(lang, "endless")} /> : null}
-      {run && done ? <View style={st.result}>
-        <Text style={st.title}>{done.newBest ? g(lang, "endlessNewBest") : g(lang, "endlessOver")}</Text>
-        <Text style={st.bigTime}>{clock(done.seconds)}</Text>
-        <Text style={st.muted}>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Text>
-        {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
-        <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{g(lang, "endlessAgain")}</Text></Pressable>
-        <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{g(lang, "back")}</Text></Pressable>
+      {run && done ? <View style={st.root}>
+        <Image source={PAGE_SCENE.endless} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: 0.4 }]} resizeMode="cover" />
+        {done.newBest ? <Confetti count={30} height={760} /> : null}
+        <View style={[st.result, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 14 }]}>
+          <Animated.View entering={ZoomIn.springify().damping(9)}>{twoLines(g(lang, done.newBest ? "endlessNewBest" : "endlessOver").toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 36 : 46, room)} color={done.newBest ? "#ffd23c" : "#fff"} edge="#6a2a00" width={4}>{line}</Outlined>)}</Animated.View>
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+            <Outlined size={small ? 80 : 104} color="#ffd23c" edge="#6a2a00" width={5}>{clock(done.seconds)}</Outlined>
+            <Pill>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Pill>
+            {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.say, { marginTop: 8, color: seasonGainLine(lang, done.points).color }]} /> : null}
+          </View>
+          <View style={{ alignSelf: "stretch", gap: 8 }}>
+            <PlateButton label={g(lang, "endlessAgain").toUpperCase()} small={small} onPress={start} />
+            <GoldButton quiet label={g(lang, "back")} onPress={() => { setRun(null); setDone(null); }} />
+          </View>
+        </View>
       </View> : null}
     </Modal>
   </View>;
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  page: { padding: 16, gap: 12 },
-  back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
-  muted: { color: colors.muted },
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  portrait: { width: 56, height: 56 },
-  heroName: { fontWeight: "800", fontSize: 18 },
-  bestBox: { padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  bestLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" },
-  bestValue: { color: "#ffcf8a", fontSize: 18, fontWeight: "800", marginTop: 4 },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8, alignSelf: "stretch" },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  ghost: { paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: colors.gold, fontWeight: "700" },
-  result: { flex: 1, backgroundColor: "#0d0814", alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
-  bigTime: { color: "#ffcf8a", fontSize: 48, fontWeight: "900", fontVariant: ["tabular-nums"] }
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NIGHT },
+  root: { flex: 1, backgroundColor: NIGHT, overflow: "hidden" },
+  top: { flexDirection: "row", paddingHorizontal: 10 },
+  foot: { paddingHorizontal: 18, width: "100%", maxWidth: 560, alignSelf: "center" },
+  say: { backgroundColor: "rgba(18,8,24,0.62)", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7, overflow: "hidden", color: "#f3e6c4", fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center", marginBottom: 12, textShadowColor: "#000", textShadowRadius: 6 },
+  label: { color: "#ffedc8", fontSize: 15, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6, ...TITLE },
+  result: { flex: 1, alignItems: "center", paddingHorizontal: 18, width: "100%", maxWidth: 560, alignSelf: "center" }
 });

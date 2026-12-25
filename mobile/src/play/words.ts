@@ -25,6 +25,7 @@ const W = {
   weeklyNote: { en: "Harder, the same for everyone all week. First run pays {embers} embers.", fr: "Plus dure, la même pour tous toute la semaine. La première partie rapporte {embers} braises." },
   weeklyBest: { en: "This week's best: {score}. A new crypt every Monday.", fr: "Meilleur score de la semaine : {score}. Une nouvelle crypte chaque lundi." },
   weeklyGift: { en: "Weekly chest: +{embers} embers. A new crypt every Monday.", fr: "Coffre de la semaine : +{embers} braises. Une nouvelle crypte chaque lundi." },
+  practiceShort: { en: "Random crypt, not scored", fr: "Crypte au hasard, non comptée" },
   practiceNote: { en: "A random crypt. Not scored, not shown to the guild.", fr: "Une crypte au hasard. Ni comptée ni montrée à la guilde." },
   practiceBest: { en: "Best practice score: {score}", fr: "Meilleur score d'entraînement : {score}" },
   oneRun: { en: "One scored run a day. It counts from the moment you enter.", fr: "Une partie comptée par jour. Elle compte dès que tu entres." },

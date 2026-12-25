@@ -41,7 +41,7 @@ import { UNLOCKS, gameDay, unlocked } from "./unlocks";
 import { GLYPHS, Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
 import { GLASS, GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
-import { fitSize, twoLines } from "./textFit";
+import { SHORT_PHONE, fitSize, twoLines } from "./textFit";
 import { SeasonGainLine } from "./SeasonGainLine";
 
 interface Done { won: boolean; first: boolean; boss: string; art: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
@@ -57,7 +57,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const [done, setDone] = useState<Done | null>(null);
   const settled = useRef(0), scroller = useRef<ScrollViewInstance>(null), prizesAt = useRef(0);
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), breath = useBreath();
-  const bossSize = Math.min(width * 0.78, tall * (tall < 700 ? 0.38 : 0.4), 380);
+  const bossSize = Math.min(width * 0.78, tall * (tall < SHORT_PHONE ? 0.38 : 0.4), 380);
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
@@ -120,7 +120,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const star = live ? head ?? missed ?? open[open.length - 1] : phase === "soon" ? def.parade?.[0] : undefined;
   const starBoss = star ? bossOf(star) : undefined, beaten = !!star && state.stamps.includes(star);
   const starTag = phase === "soon" ? null : head ? ew(lang, "headlinerToday") : missed ? ew(lang, "stillToBeat") : ew(lang, "allBeaten");
-  const small = tall < 700, room = Math.min(width, 560) - 28;
+  const small = tall < SHORT_PHONE, room = Math.min(width, 560) - 28;
   // the page's first screen is one picture with one button at its foot, and the top of the parade peeks out under it
   const fold = phase === "claim" ? undefined : tall - insets.bottom - (small ? 44 : 64);
   const coming = live && def.parade ? def.parade[open.length] : undefined, comingBoss = coming ? bossOf(coming) : undefined;
@@ -251,7 +251,7 @@ function GoalRow({ lang, goal, portrait, value, state, canClaim, delay, color, o
 
 /** The end of a headliner fight, in the same letters and plate as the one-minute fight's result. */
 function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; def: FestivalDef; done: Done; canGo: boolean; onAgain: () => void; onBack: () => void }) {
-  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), small = height < 700, size = Math.min(width * 0.62, height * 0.3);
+  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), small = height < SHORT_PHONE, size = Math.min(width * 0.62, height * 0.3);
   const lines = twoLines(ew(lang, done.won ? "won" : "lost").toUpperCase(), 14), room = Math.min(width, 560) - 40;
   return <View style={st.root}>
     <Image source={eventScene(def.id)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: done.won ? 1 : 0.45 }]} resizeMode="cover" />

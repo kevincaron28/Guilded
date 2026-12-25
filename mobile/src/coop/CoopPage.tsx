@@ -4,7 +4,7 @@
 import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Lang } from "../i18n";
@@ -24,7 +24,9 @@ import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSa
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
 import { dayKey as localDay } from "../campaign/bounties";
 import { hw } from "../campaign/hallWords";
-import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
+import { ClassStrip } from "../campaign/ClassStrip";
+import { PAGE_SCENE } from "../game/eventScenes";
+import { GamePage, GoldButton, Ring, SectionTitle } from "../game/gameKit";
 import { readCampaign, writeCampaign } from "../campaign/save";
 import { DUNGEONS, MAX_PARTY, RAID_BOSSES, type Seat } from "./party";
 import type { CoopLink, LobbyEntry, RoomView } from "./relay";
@@ -178,30 +180,21 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
 
   let body;
   if (!heroes.length || !hero) {
-    body = <View style={cs.page}>
-      <PageBanner source={PAGE_BANNER.coop}>
-        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
-        <Text style={[cs.title, shadow]}>{cw(lang, "title")}</Text>
-      </PageBanner>
+    body = <GamePage scene={PAGE_SCENE.coop} title={cw(lang, "title")} back={cw(lang, "back")} onBack={onExit}>
       <Text style={[cs.muted, { marginTop: 12 }]}>{cw(lang, "noHero")}</Text>
-    </View>;
+    </GamePage>;
   } else if (!room) {
-    body = <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
-      <PageBanner source={PAGE_BANNER.coop}>
-        <Pressable onPress={() => { link.stopFinding(); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
-        <Text style={[cs.title, shadow]}>{cw(lang, "title")}</Text>
-      </PageBanner>
-      <Text style={cs.muted}>{cw(lang, "sub")}</Text>
-      <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
+    body = <GamePage scene={PAGE_SCENE.coop} title={cw(lang, "title")} back={cw(lang, "back")} onBack={() => { link.stopFinding(); onExit(); }} hold={0.2}>
+      <Text style={st.say}>{cw(lang, "sub")}</Text>
       <HeroPicker lang={lang} save={save} hero={hero} onPick={(id) => { if (!link.queue) pickHero(id); }} />
-      <Text style={cs.section}>{cw(lang, "alliesTitle").toUpperCase()}</Text>
+      <SectionTitle>{cw(lang, "alliesTitle")}</SectionTitle>
       <Text style={cs.small}>{cw(lang, "alliesSub")}</Text>
       <AllyFights lang={lang} level={save.heroes[hero]!.level} veteran={raidVeteran(account)} disabled={!!link.queue} onGo={startAllies} />
-      <Text style={cs.section}>{ow(lang, "quick").toUpperCase()}</Text>
+      <SectionTitle>{ow(lang, "quick")}</SectionTitle>
       <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} veteran={raidVeteran(account)} hero={hero} onFind={find} onAllies={searchFights.length ? alliesFromSearch : undefined} />
       <Status lang={lang} link={link} />
       {!link.queue ? <OpenParties lang={lang} link={link} level={save.heroes[hero]!.level} onJoin={(c) => join(c)} /> : null}
-      <Text style={cs.section}>{cw(lang, "create").toUpperCase()}</Text>
+      <SectionTitle>{cw(lang, "create")}</SectionTitle>
       <Text style={cs.small}>{cw(lang, "yourName")}</Text>
       <TextInput value={name} onChangeText={(t) => setName(t.slice(0, 24))} placeholder={link.me?.name ?? HEROES.find((h) => h.id === hero)!.name[lang]} placeholderTextColor="#6d6380" style={st.input} maxLength={24} />
       <Pressable onPress={() => setListed(!listed)} style={st.toggle} accessibilityRole="switch" accessibilityState={{ checked: listed }}>
@@ -209,13 +202,13 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
         <Text style={cs.small}>{ow(lang, "listed")}</Text>
       </Pressable>
       <Pressable onPress={create} disabled={!!link.queue} style={[cs.startBtn, !!link.queue && { opacity: 0.45 }]} accessibilityRole="button"><Text style={cs.startText}>{cw(lang, "create")}</Text></Pressable>
-      <Text style={cs.section}>{cw(lang, "joinTitle").toUpperCase()}</Text>
+      <SectionTitle>{cw(lang, "joinTitle")}</SectionTitle>
       <View style={st.joinRow}>
         <TextInput value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5))} placeholder={cw(lang, "codeHint")} placeholderTextColor="#6d6380"
           autoCapitalize="characters" autoCorrect={false} style={[st.input, st.codeInput]} maxLength={5} onSubmitEditing={() => join()} />
         <Pressable onPress={() => join()} disabled={code.length !== 5} style={[cs.ghostBtn, st.joinBtn, code.length !== 5 && { opacity: 0.4 }]} accessibilityRole="button"><Text style={cs.ghostText}>{cw(lang, "join")}</Text></Pressable>
       </View>
-    </ScrollView>;
+    </GamePage>;
   } else {
     body = <Lobby lang={lang} link={link} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} veteran={raidVeteran(account)} />;
   }
@@ -252,16 +245,15 @@ function AllyFights({ lang, level, veteran, disabled, onGo }: { lang: Lang; leve
   if (!open.length) return <Text style={cs.muted}>{cw(lang, "alliesNone")}</Text>;
   return <View style={{ gap: 8, marginTop: 8 }}>
     {zones.length > 1 ? <View style={st.raidTabs}>{zones.map((z) => <Pressable key={z.id} onPress={() => setPicked(z.id)} style={[st.raidTab, z === zone && st.raidTabOn]} accessibilityRole="button" accessibilityState={{ selected: z === zone }}>
-      <Text style={[st.raidTabText, z === zone && { color: colors.gold }]} numberOfLines={1}>{z.name[lang]}</Text>
+      <Text style={[st.raidTabText, z === zone && { color: "#4a1802" }]} numberOfLines={1}>{z.name[lang]}</Text>
     </Pressable>)}</View> : null}
     {open.map((f) => <View key={f.stage.id} style={st.allyRow}>
+      <Ring art={portraitOf(f.stage.boss ?? "")} size={56} color={f.stage.kind === "raid" ? "#c06bff" : "#ffc94a"} />
       <View style={{ flex: 1 }}>
-        <Text style={st.allyName} numberOfLines={1}>{f.stage.name[lang]}</Text>
+        <Text style={st.allyName} numberOfLines={2}>{f.stage.name[lang]}</Text>
         <Text style={cs.small}>{cw(lang, "alliesRow", { level: f.stage.level, n: (f.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon) - 1 })}</Text>
       </View>
-      <Pressable onPress={() => onGo(f.stage.id)} disabled={disabled} style={[cs.ghostBtn, st.allyGo, disabled && { opacity: 0.45 }]} accessibilityRole="button">
-        <Text style={cs.ghostText}>{cw(lang, "alliesGo")}</Text>
-      </Pressable>
+      <GoldButton label={cw(lang, "alliesGo")} onPress={() => onGo(f.stage.id)} disabled={disabled} style={st.allyGo} />
     </View>)}
   </View>;
 }
@@ -281,14 +273,8 @@ function Status({ lang, link }: { lang: Lang; link: CoopLink | null }) {
 }
 
 function HeroPicker({ lang, save, hero, onPick }: { lang: Lang; save: CampaignSave; hero: HeroId; onPick: (id: HeroId) => void }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-    {HEROES.filter((d) => save.heroes[d.id]).map((d) => <Pressable key={d.id} onPress={() => onPick(d.id)} accessibilityRole="button"
-      style={[st.heroChip, { borderColor: d.id === hero ? d.color : "#33284a" }]}>
-      <Image source={PORTRAITS[d.id]} style={st.chipImg} />
-      <Text style={[st.chipName, { color: readable(d.color) }]}>{d.name[lang]}</Text>
-      <Text style={cs.small}>{cw(lang, "level", { n: save.heroes[d.id]!.level })}</Text>
-    </Pressable>)}
-  </ScrollView>;
+  const mine = HEROES.filter((d) => save.heroes[d.id]);
+  return <ClassStrip lang={lang} value={hero} onPick={onPick} cell={62} only={mine.map((d) => d.id)} levels={Object.fromEntries(mine.map((d) => [d.id, save.heroes[d.id]!.level]))} />;
 }
 
 function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { veteran: boolean; lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void; heat: Record<string, number> }) {
@@ -304,8 +290,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
   const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew && !mismatch && !checking;
   const open = (level: number) => dungeonOpenFor(level, members);
   const lowest = members.reduce((a, b) => (b.save.level < a.save.level ? b : a), members[0]!);
-  return <ScrollView contentContainerStyle={cs.page}>
-    <Pressable onPress={() => link.leave()} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>‹ {cw(lang, "leave")}</Text></Pressable>
+  return <GamePage scene={PAGE_SCENE.coop} title={cw(lang, "party")} back={cw(lang, "leave")} onBack={() => link.leave()} hold={0.12}>
     <Animated.View entering={FadeIn} style={st.codeBox}>
       <Text style={cs.small}>{cw(lang, "code").toUpperCase()}</Text>
       <Text style={st.code} selectable>{room.code}</Text>
@@ -319,7 +304,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       <Text style={[st.box, room.public && st.boxOn]}>{room.public ? "✓" : ""}</Text>
       <Text style={cs.small}>{room.public ? ow(lang, "listed") : ow(lang, "unlisted")}</Text>
     </Pressable> : null}
-    <Text style={cs.section}>{`${cw(lang, "party").toUpperCase()} ${room.members.length}/${MAX_PARTY}`}</Text>
+    <SectionTitle>{`${cw(lang, "party")} ${room.members.length}/${MAX_PARTY}`}</SectionTitle>
     {members.map((m, i) => {
       const def = HEROES.find((h) => h.id === m.hero)!;
       // 1.3: each member's nameplate frame and title, as their phone sent them (none from an older phone)
@@ -340,10 +325,10 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
     })}
     {room.members.length < MAX_PARTY && !checking ? <InviteFriends lang={lang} link={link} room={room} /> : null}
     {checking ? null : <>
-      <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
+      <SectionTitle>{cw(lang, "yourHero")}</SectionTitle>
       <HeroPicker lang={lang} save={save} hero={hero} onPick={onPickHero} />
     </>}
-    <Text style={cs.section}>{cw(lang, "dungeon").toUpperCase()}</Text>
+    <SectionTitle>{cw(lang, "dungeon")}</SectionTitle>
     {host ? <View style={cs.modeRow}>
       <Pressable onPress={() => link.set(room.dungeon, false, heat)} style={[cs.modeBtn, !room.heroic && cs.modeOn]} accessibilityRole="button"><Text style={[cs.modeText, !room.heroic && { color: colors.ink }]}>{cw(lang, "normal")}</Text></Pressable>
       <Pressable onPress={() => everyoneHeroic && link.set(room.dungeon, true, heat)} disabled={!everyoneHeroic} style={[cs.modeBtn, room.heroic && cs.modeOn, !everyoneHeroic && { opacity: 0.4 }]} accessibilityRole="button">
@@ -357,7 +342,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       if (gate && room.dungeon !== stage.id) return zone.stages[0] === stage ? <OpensOn key={stage.id} lang={lang} def={gate} /> : null;
       const ok = open(stage.level), on = room.dungeon === stage.id;
       return <View key={stage.id}>{stage.kind === "raid" && zone.stages[0] === stage ? <>
-        <Text style={cs.section}>{cw(lang, "raid").toUpperCase()} · {zone.name[lang]}</Text>
+        <SectionTitle>{`${cw(lang, "raid")} · ${zone.name[lang]}`}</SectionTitle>
         {ZONE_BANNER[zone.id] ? <Image source={ZONE_BANNER[zone.id]!} style={st.raidBanner} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
         <Text style={cs.small}>{zone.blurb[lang]}</Text>
         <Text style={[cs.small, { color: "#c06bff", marginTop: 4 }]}>{cw(lang, "raidRule", { n: RAID_MIN })}</Text>
@@ -383,10 +368,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       </Pressable>
       <Text style={[cs.small, { marginTop: 8, textAlign: "center" }]}>{cw(lang, "hostPicks")}</Text>
     </>}
-  </ScrollView>;
+  </GamePage>;
 }
 
-const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 /** Quick match: two buttons (dungeon, raid), or the search with its wait and what role is needed. */
 function QuickMatch({ lang, link, level, veteran, hero, onFind, onAllies }: { lang: Lang; link: CoopLink; level: number; veteran: boolean; hero: HeroId; onFind: (raid: boolean) => void;
   /** Start the searched fight with AI allies instead (none: no fallback). */
@@ -443,8 +427,8 @@ function OpenParties({ lang, link, level, onJoin }: { lang: Lang; link: CoopLink
   const list: LobbyEntry[] = link.lobbies ?? [];
   return <View>
     <View style={st.headRow}>
-      <Text style={cs.section}>{ow(lang, "open").toUpperCase()}</Text>
-      <Pressable onPress={() => link.listLobbies(COOP_RULES)} hitSlop={8} accessibilityRole="button"><Text style={[cs.small, { color: colors.gold, marginBottom: 6 }]}>{ow(lang, "refresh")}</Text></Pressable>
+      <SectionTitle>{ow(lang, "open")}</SectionTitle>
+      <Pressable onPress={() => link.listLobbies(COOP_RULES)} hitSlop={8} accessibilityRole="button"><Text style={[cs.small, { color: colors.gold, textAlign: "center", marginBottom: 4 }]}>{ow(lang, "refresh")}</Text></Pressable>
     </View>
     {!list.length ? <Text style={cs.small}>{ow(lang, "openNone")}</Text> : list.map((l) => {
       const stage = FIGHTS.find((d) => d.stage.id === l.fight)?.stage;
@@ -482,7 +466,7 @@ function InviteFriends({ lang, link, room }: { lang: Lang; link: CoopLink; room:
   const friends = sortFriends(link.friends.filter((f) => f.state === "friend" && (f.st === "on" || (f.st === "lobby" && !!f.room && f.room !== room.code)) && !here.has(f.name)));
   if (!friends.length) return null;
   return <View>
-    <Text style={cs.section}>{ow(lang, "inviteFriends").toUpperCase()}</Text>
+    <SectionTitle>{ow(lang, "inviteFriends")}</SectionTitle>
     {friends.slice(0, 8).map((f) => <View key={f.id} style={st.lobby}>
       <Text style={[st.lobbyName, { flex: 1 }]} numberOfLines={1}>{f.name}<Text style={cs.small}> #{f.tag}</Text></Text>
       <InviteBtn lang={lang} link={link} id={f.id} />
@@ -491,43 +475,41 @@ function InviteFriends({ lang, link, room }: { lang: Lang; link: CoopLink; room:
 }
 
 const st = StyleSheet.create({
+  say: { color: "#f3e6c4", fontSize: 14, lineHeight: 19, fontWeight: "600", textAlign: "center", textShadowColor: "#000", textShadowRadius: 5 },
   fallback: { alignSelf: "stretch", marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.gold, backgroundColor: "rgba(255,211,106,0.08)" },
   fallbackText: { color: "#ffd36a", fontWeight: "800", textAlign: "center" },
-  allyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  allyName: { color: "#fff6e0", fontWeight: "800" },
+  allyRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#5a4070" },
+  allyName: { color: "#fff3d0", fontWeight: "800", fontSize: 17, ...TITLE },
   allyGo: { paddingHorizontal: 18 },
   raidTabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  raidTab: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: "rgba(0,0,0,0.35)" },
-  raidTabOn: { borderColor: colors.gold },
-  raidTabText: { color: colors.text, fontWeight: "800", fontSize: 12 },
-  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  raidTab: { paddingHorizontal: 12, minHeight: 38, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: "#7a5a24", backgroundColor: "rgba(18,8,24,0.86)" },
+  raidTabOn: { borderColor: "#ffe08a", backgroundColor: "#ffa62a" },
+  raidTabText: { color: "#ffd98a", fontWeight: "800", fontSize: 15, ...TITLE },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, alignSelf: "center", backgroundColor: "rgba(18,8,24,0.72)", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold, color: colors.ink, textAlign: "center", fontWeight: "900", lineHeight: 20 },
   boxOn: { backgroundColor: colors.gold },
-  queue: { alignItems: "center", gap: 4, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#6b5326", padding: 14 },
-  queueTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 17, marginTop: 6, fontVariant: ["tabular-nums"] },
-  headRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  lobby: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 10, marginTop: 6 },
-  lobbyName: { color: "#fff6e0", fontWeight: "800", fontSize: 15 },
+  queue: { alignItems: "center", gap: 4, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#ffb52e", padding: 14 },
+  queueTitle: { color: "#fff3d0", fontWeight: "800", fontSize: 20, marginTop: 6, fontVariant: ["tabular-nums"], ...TITLE },
+  headRow: { gap: 2 },
+  lobby: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", padding: 10, marginTop: 6 },
+  lobbyName: { color: "#fff3d0", fontWeight: "800", fontSize: 17, ...TITLE },
   friendTag: { color: "#5fd45f", fontSize: 12, fontWeight: "800" },
-  seats: { color: colors.gold, fontWeight: "900", fontSize: 16 },
-  checkBox: { alignItems: "center", backgroundColor: "#1f2a12", borderRadius: 14, borderWidth: 1.5, borderColor: "#7fd67f", padding: 14, marginTop: 10 },
-  checkTitle: { color: "#c8f5b0", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
-  raidBanner: { width: "100%", aspectRatio: 16 / 9, borderRadius: 14, marginVertical: 8, borderWidth: 1, borderColor: "#5a2030" },
-  input: { minWidth: 0, marginTop: 4, backgroundColor: "#170f20", borderWidth: 1, borderColor: "#3a2c4c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: "#fff6e0", fontSize: 16 },
+  seats: { color: "#ffd23c", fontWeight: "900", fontSize: 20, ...TITLE },
+  checkBox: { alignItems: "center", backgroundColor: "#1f3a16", borderRadius: 16, borderWidth: 2, borderColor: "#7fd67f", padding: 14 },
+  checkTitle: { color: "#c8f5b0", fontWeight: "900", fontSize: 24, fontVariant: ["tabular-nums"], ...TITLE },
+  raidBanner: { width: "100%", aspectRatio: 16 / 9, borderRadius: 20, marginVertical: 8, borderWidth: 3, borderColor: "#ffb52e" },
+  input: { minWidth: 0, minHeight: 48, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: 2, borderColor: "#7a5a24", borderRadius: 14, paddingHorizontal: 12, color: "#fff3d0", fontSize: 18 },
   joinRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   codeInput: { flex: 1, letterSpacing: 6, fontWeight: "900", fontSize: 20, textAlign: "center" },
-  joinBtn: { paddingHorizontal: 18, marginTop: 4 },
+  joinBtn: { paddingHorizontal: 18, minHeight: 48 },
   error: { color: "#e0624f", marginTop: 10, fontSize: 13 },
-  heroChip: { alignItems: "center", borderWidth: 1.5, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: "#170f20", minWidth: 84 },
-  chipImg: { width: 44, height: 44 },
-  chipName: { fontWeight: "800", fontSize: 12 },
-  codeBox: { alignItems: "center", backgroundColor: "#170f20", borderRadius: 16, borderWidth: 1.5, borderColor: colors.gold, padding: 14, marginTop: 4 },
+  codeBox: { alignItems: "center", backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 18, borderWidth: 3, borderColor: "#ffb52e", padding: 12 },
   code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, ...TITLE },
-  share: { marginTop: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
-  member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
-  memberName: { fontWeight: "800", fontSize: 15 },
+  share: { marginTop: 6, minHeight: 44, justifyContent: "center", borderWidth: 2, borderColor: "#ffb52e", borderBottomWidth: 4, borderBottomColor: "#7a4a10", borderRadius: 14, paddingHorizontal: 18 },
+  member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", padding: 8 },
+  memberName: { fontWeight: "800", fontSize: 18, ...TITLE },
   memberTitle: { color: "#f3e6c4", fontSize: 11, fontWeight: "700" },
-  readyMark: { fontWeight: "800", fontSize: 12 },
+  readyMark: { fontWeight: "800", fontSize: 15, ...TITLE },
   heat: { color: "#ff9a6a", fontWeight: "800", marginTop: 6 },
   check: { color: colors.gold, fontSize: 22, fontWeight: "900" }
 });

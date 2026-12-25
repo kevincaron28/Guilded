@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, ImageBackground, Linking, Platform, Pressable
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
+import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
 import { loadPrefs, playPrefs, readSoundOn, savePrefs, writeSoundOn, type PlayPrefs } from "../play/save";
 import { w } from "../play/words";
@@ -82,6 +83,8 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
 type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | `event:${string}` | "festival";
+/** The pages painted from edge to edge, with their own way back: they keep clear of the phone's bars themselves. */
+const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends"]);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -236,7 +239,7 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => { if (page === "home") void loadWorld(); }, [page, loadWorld]);
 
   let body;
-  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} />;
+  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} door={CryptDoor} onExit={() => setPage("home")} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
@@ -255,11 +258,11 @@ export function GameApp({ origin }: { origin: string }) {
   // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
   if (!fontIn && !fontError) return <View style={styles.frame} />;
   // the painted screens reach the edges of the phone and keep clear of its bars themselves
-  const full = page === "home" || page === "festival" || page === "campaign";
+  const full = PAINTED.has(page);
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, full ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" && page !== "endless" && page !== "season" && page !== "codex" && !page.startsWith("event:") && page !== "festival" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {!PAINTED.has(page) && page !== "season" && page !== "codex" && !page.startsWith("event:") ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>

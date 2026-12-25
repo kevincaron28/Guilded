@@ -1,18 +1,16 @@
 // Trash Pull's campaign: the hero roster (one hero per class), the road of eight zones, a zone's nine stages, the stage card,
 // the run itself (the same game screen as the daily crypt) with the campaign's own result (stars, experience, gold, loot), and
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
-import { readable } from "../play/readable";
 import { countPlay } from "../game/playCounter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { reviewMoment } from "../review";
-import { BOSSES, HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
-import { PORTRAITS } from "../play/art";
+import { STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { crowdThin, loadPrefs } from "../play/save";
@@ -20,16 +18,14 @@ import { quickPick } from "./quickPick";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
-import { clock } from "../play/words";
-import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
+import { ZONES, stageById } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
 import { HeroRoster } from "./HeroRoster";
+import { KeyCard, RoadPage, StageCard, ZonePage } from "./RoadPages";
 import { Embers, Money } from "./bits";
-import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
-import { KIND_ICON } from "./uiArt";
 import {
-  HEROIC_LEVEL, MAX_HERO_LEVEL, equip, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  equip, gainXp, heroPower, heroSave, judge, nextStage, reward, stageOpen, stageRun, 
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
@@ -39,16 +35,15 @@ import { shownLook } from "../game/cosmetics";
 import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
 import { finishKeyCup } from "../game/springEvents";
 import { seasonGainLine, sw } from "../game/seasonWords";
-import { gameDay, gameNow, unlockDef, unlocked } from "../game/unlocks";
-import { OpensOn } from "../game/OpensOn";
+import { gameDay, gameNow } from "../game/unlocks";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
-import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallPage";
+import { HallPage, UnlockRow, unlockName } from "./HallPage";
 import { bountyText } from "./bounties";
 import { hw } from "./hallWords";
 import { c } from "./words";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
-import { stageTwist, twistDef, type TwistId } from "./twists";
-import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, keyTwists, newKeys, settleKey, weekBestOf, weeklyTwists, type KeyOutcome } from "./keys";
+import { stageTwist } from "./twists";
+import { keyTwists, newKeys, settleKey, type KeyOutcome } from "./keys";
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
@@ -210,8 +205,8 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
       onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} onKey={setKeyCard} />;
   }
 
-  // the characters are a painted screen from edge to edge; the other pages keep clear of the phone's own bars
-  return <View style={[{ flex: 1 }, start !== "go" && (page === "heroes" || !h) ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+  // every page is painted from edge to edge and keeps clear of the phone's own bars itself; the wait for a fight does not
+  return <View style={[{ flex: 1 }, start !== "go" ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
     {body}
     {keyCard ? <KeyCard lang={lang} save={save} stageId={keyCard} onClose={() => setKeyCard(null)} onStart={() => startStage(keyCard, true, undefined, true)} /> : null}
     {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} twist={stageById(stageCard) ? stageTwist(stageById(stageCard)!.stage, cardSeed) : undefined} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic, cardSeed)} /> : null}
@@ -227,239 +222,6 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
         onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
   </View>;
-}
-
-// ---- the road: every zone ----
-
-function HeroBar({ lang, save, hero, onCharacter, onHeroes }: { lang: Lang; save: CampaignSave; hero: HeroId; onCharacter: () => void; onHeroes: () => void }) {
-  const h = heroSave(save, hero);
-  const def = HEROES.find((x) => x.id === hero)!;
-  const need = xpToLevel(h.level);
-  return <View style={styles.heroBar}>
-    <Pressable onPress={onHeroes} accessibilityRole="button" accessibilityLabel={c(lang, "chooseHero")}>
-      <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.ringImg} /></View>
-    </Pressable>
-    <Pressable onPress={onCharacter} style={{ flex: 1 }} accessibilityRole="button">
-      <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}</Text>
-      <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
-      <Text style={styles.xpText}>{h.level >= MAX_HERO_LEVEL ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</Text>
-    </Pressable>
-    <Pressable onPress={onCharacter} style={styles.sheetBtn} accessibilityRole="button"><Text style={styles.sheetBtnText}>{c(lang, "character")}</Text><Money copper={save.gold} small /></Pressable>
-  </View>;
-}
-
-function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage, onKey }: {
-  lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
-  onKey: (stageId: string) => void;
-}) {
-  const h = heroSave(save, hero);
-  const next = nextStage(h, heroic);
-  const canHeroic = heroicOpen(h);
-  return <ScrollView contentContainerStyle={styles.page}>
-    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
-    <HeroBar lang={lang} save={save} hero={hero} onCharacter={onCharacter} onHeroes={onHeroes} />
-    <Pressable onPress={onHeroes} hitSlop={6} accessibilityRole="button" style={styles.switchRow}><Text style={styles.switchText}>{c(lang, "switchCharacter")} ›</Text></Pressable>
-    <RenownBar lang={lang} account={account} onOpen={onHall} />
-    <BountyBoard lang={lang} account={account} />
-    <View style={styles.modeRow}>
-      {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
-        style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
-        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? c(lang, "heroic") : c(lang, "normal")}{hard && !canHeroic ? <> <Glyph k="lock" size={14} /></> : null}</Text>
-      </Pressable>)}
-    </View>
-    {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
-    {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
-    {heroic && canHeroic ? (unlocked("keys") ? <KeyLadder lang={lang} save={save} hero={hero} onKey={onKey} /> : <OpensOn lang={lang} def={unlockDef("keys")} />) : null}
-    {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
-      <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
-        <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>
-      </Pressable>
-    </Animated.View> : <Text style={[styles.muted, { marginTop: 10 }]}>{c(lang, "allClear")}</Text>}
-    <Text style={styles.section}>{c(lang, "map").toUpperCase()}</Text>
-    {ZONES.map((zone, i) => {
-      const open = zoneOpen(h, zone, heroic);
-      const stars = zoneStars(h, zone, heroic);
-      const banner = ZONE_BANNER[zone.id], art = banner ?? ZONE_ART[zone.id];
-      const prev = ZONES[i - 1];
-      return <Animated.View key={zone.id} entering={FadeInDown.duration(200).delay(Math.min(i, 6) * 30)}>
-        {i > 0 ? <View style={[styles.road, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
-        <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
-          style={({ pressed }) => [styles.zoneCard, banner ? styles.zoneCardBanner : null, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
-          {art ? <Image source={art} style={[StyleSheet.absoluteFill, banner ? styles.zoneBanner : styles.zoneArt, !open && { opacity: 0.4 }]} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
-          <View style={[styles.zoneShade, banner && open ? styles.zoneShadeLight : null]} />
-          <View style={styles.zoneRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.zoneLevels, { color: zone.color }]}>{c(lang, "levels", { a: heroic ? HEROIC_LEVEL - 2 : zone.levels[0], b: heroic ? HEROIC_LEVEL : zone.levels[1] })}</Text>
-              <Text style={styles.zoneName}>{zone.name[lang]}</Text>
-              <Text style={styles.zoneBlurb} numberOfLines={2}>{open ? zone.blurb[lang] : c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}</Text>
-            </View>
-            <View style={{ alignItems: "flex-end", gap: 4 }}>
-              {open ? <Text style={styles.zoneStars}><Glyph k="star" size={14} /> {stars}/27</Text> : <Glyph k="lock" size={24} />}
-              {open ? <View style={styles.zoneBar}><View style={[styles.zoneBarFill, { width: `${Math.round((100 * zone.stages.filter((s) => (heroic ? h.heroic : h.stars)[s.id]).length) / 9)}%`, backgroundColor: zone.color }]} /></View> : null}
-            </View>
-          </View>
-        </Pressable>
-      </Animated.View>;
-    })}
-  </ScrollView>;
-}
-
-// ---- a zone's stages ----
-
-const KIND_BADGE: Record<StageDef["kind"], string> = { hunt: "hunt", hold: "hold", elite: "elite", zone: "boss", dungeon: "boss", raid: "boss" };
-const badgeOf = (stage: StageDef): number => KIND_ICON[goalOf(stage) ?? KIND_BADGE[stage.kind]]!;
-
-function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: Lang; save: CampaignSave; hero: HeroId; zone: ZoneDef; heroic: boolean; onBack: () => void; onStage: (id: string) => void }) {
-  const h = heroSave(save, hero);
-  const stars = heroic ? h.heroic : h.stars;
-  const banner = ZONE_BANNER[zone.id], art = banner ?? ZONE_ART[zone.id];
-  return <ScrollView contentContainerStyle={[styles.page, { paddingTop: 0, paddingHorizontal: 0 }]}>
-    <View style={styles.zoneHead}>
-      {art ? <Image source={art} style={StyleSheet.absoluteFill} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.25 }]} />}
-      <View style={styles.zoneHeadShade} />
-      <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" style={{ padding: 16 }}><Text style={styles.back}>‹ {c(lang, "map")}</Text></Pressable>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
-        <Text style={[styles.zoneLevels, { color: zone.color }]}>{heroic ? c(lang, "heroic") : c(lang, "levels", { a: zone.levels[0], b: zone.levels[1] })}</Text>
-        <Text style={[styles.title, { marginTop: 2 }]}>{zone.name[lang]}</Text>
-        <Text style={styles.zoneBlurb}>{zone.blurb[lang]}</Text>
-      </View>
-    </View>
-    <View style={{ paddingHorizontal: 16 }}>
-      {zone.stages.map((stage, i) => {
-        const open = stageOpen(h, stage.id, heroic);
-        const got = stars[stage.id] ?? 0;
-        const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : null;
-        const big = stage.kind === "zone" || stage.kind === "dungeon";
-        const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
-        return <Animated.View key={stage.id} entering={FadeInDown.duration(200).delay(Math.min(i, 6) * 30)}>
-          {i > 0 ? <View style={[styles.path, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
-          <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
-            style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
-            <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]} accessibilityLabel={c(lang, `kind_${stage.kind}`)}>
-              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Glyph k="lock" size={24} />}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
-              <Text style={[styles.stageName, big && { fontSize: 18 }]}>{stage.name[lang]}</Text>
-              {boss && boss.name[lang] !== stage.name[lang] ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
-            </View>
-            {portrait ? <Image source={portrait} style={big ? styles.stageBossBig : styles.stageBoss} /> : null}
-            <View style={styles.stageStars} accessible accessibilityLabel={`${got}/3`}>{[1, 2, 3].map((n) => <Glyph key={n} k={n <= got ? "star" : "starEmpty"} size={15} />)}</View>
-          </Pressable>
-        </Animated.View>;
-      })}
-    </View>
-  </ScrollView>;
-}
-
-// ---- the stage card (before a run) ----
-
-function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart }: { lang: Lang; save: CampaignSave; hero: HeroId; stageId: string; heroic: boolean; twist?: TwistId; onClose: () => void; onStart: () => void }) {
-  const tw = twistDef(twist);
-  const found = stageById(stageId)!;
-  const { zone, stage } = found;
-  const h = heroSave(save, hero);
-  const level = heroic ? HEROIC_LEVEL : stage.level;
-  const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : null;
-  const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
-  const gap = level - h.level;
-  const goal = stage.kind === "hold" ? c(lang, "goal_hold", { time: clock(stage.length) })
-    : stage.kind === "hunt" ? c(lang, "goal_hunt", { boss: boss?.name[lang] ?? "", time: clock(stage.bossAt) })
-      : c(lang, "goal_boss", { boss: boss?.name[lang] ?? "", time: clock(stage.bossAt), end: clock(stage.length) });
-  return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.scrim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <Animated.View entering={FadeIn.duration(200)} style={[styles.card, { borderColor: zone.color }]}>
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, `kind_${stage.kind}`)}{heroic ? ` · ${c(lang, "heroic")}` : ""}</Text>
-          <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
-          {portrait ? <Animated.Image entering={FadeIn.duration(200)} source={portrait} style={styles.cardBoss} /> : null}
-          <Text style={styles.story}>{stage.story[lang]}</Text>
-          <View style={styles.goal}><Text style={styles.goalText}>{goal}</Text></View>
-          {tw ? <Animated.View entering={FadeIn.delay(250).duration(300)} style={[styles.twist, { borderColor: tw.color }]}>
-            <Text style={[styles.twistLabel, { color: tw.color }]}>{c(lang, "twist")} · {tw.name[lang]}</Text>
-            <Text style={styles.twistText}>{tw.text[lang]}</Text>
-          </Animated.View> : null}
-          <Text style={styles.rules}>{c(lang, "starRules")}</Text>
-          <Text style={[styles.small, { marginTop: 8 }]}>{c(lang, "recommended", { n: level })}</Text>
-          {gap >= 3 ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "tooLow", { n: gap })}</Text> : null}
-          <Pressable onPress={onStart} style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]} accessibilityRole="button">
-            <Text style={styles.startText}>{c(lang, "start")}</Text>
-          </Pressable>
-        </ScrollView>
-      </Animated.View>
-    </View>
-  </Modal>;
-}
-
-// ---- keyed dungeons (Trash Pull 1.4, keys.ts) ----
-
-/** The ladder on the Heroic road: the key held, the week's twists, and each dungeon's best key (tap one to run the key there). */
-function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave; hero: HeroId; onKey: (stageId: string) => void }) {
-  const h = heroSave(save, hero);
-  const keys = save.keys ?? newKeys();
-  const week = weekKey(gameNow());
-  const tw = weeklyTwists(week);
-  const first = twistDef(tw.first)!, second = twistDef(tw.second)!;
-  const weekBest = weekBestOf(keys, week);
-  return <View style={styles.keyBox}>
-    <View style={styles.rewardRow}>
-      <Text style={styles.keyTitle}>{c(lang, "keysTitle").toUpperCase()}</Text>
-      <Text style={styles.keyHeld}>{c(lang, "keyHeld", { n: keys.level })}</Text>
-    </View>
-    <Text style={styles.small}>{c(lang, "keysSub")}</Text>
-    <Text style={[styles.keyTwist, { color: first.color }]}>{c(lang, "keyWeek", { twist: first.name[lang] })}</Text>
-    <Text style={[styles.small, { color: second.color }]}>{c(lang, "keySecond", { n: SECOND_TWIST_AT, twist: second.name[lang] })}</Text>
-    <Text style={styles.small}>{weekBest ? c(lang, "keyWeekBest", { n: weekBest }) : ""}{weekBest && keys.runs ? " · " : ""}{keys.runs ? c(lang, "keyRecord", { wins: keys.wins, runs: keys.runs }) : ""}</Text>
-    {keyDungeons().map((stage) => {
-      const zone = stageById(stage.id)!.zone;
-      const ready = (h.heroic[stage.id] ?? 0) > 0;
-      const best = keys.best[stage.id];
-      return <Pressable key={stage.id} onPress={() => ready && onKey(stage.id)} disabled={!ready} accessibilityRole="button" accessibilityState={{ disabled: !ready }}
-        style={({ pressed }) => [styles.keyRow, { borderColor: ready ? zone.color : "#3a3446" }, !ready && { opacity: 0.45 }, pressed && styles.pressed]}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.stageName} numberOfLines={1}>{stage.name[lang]}</Text>
-          <Text style={styles.small} numberOfLines={1}>{zone.name[lang]} · {ready ? (best ? c(lang, "keyBest", { n: best }) : c(lang, "keyNoBest")) : c(lang, "keyLocked")}</Text>
-        </View>
-        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Glyph k="lock" size={24} />}
-      </Pressable>;
-    })}
-  </View>;
-}
-
-/** The briefing of a keyed run: the key, how much tougher, the twists, the rules and the rewards. */
-function KeyCard({ lang, save, stageId, onClose, onStart }: { lang: Lang; save: CampaignSave; stageId: string; onClose: () => void; onStart: () => void }) {
-  const { zone, stage } = stageById(stageId)!;
-  const keys = save.keys ?? newKeys();
-  const level = keys.level;
-  const twists = keyTwists(weekKey(gameNow()), level).map((id) => twistDef(id)!);
-  const k = keyScale(level);
-  const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
-  const best = keys.best[stageId] ?? 0;
-  return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.scrim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <Animated.View entering={FadeIn.duration(200)} style={[styles.card, { borderColor: zone.color }]}>
-        <ScrollView onStartShouldSetResponder={() => true} style={{ maxHeight: 620 }}>
-          <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, "heroic")} · {c(lang, "keysTitle")}</Text>
-          <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
-          <Text style={styles.keyBig}>{c(lang, "keyLevel", { n: level })}</Text>
-          {portrait ? <Image source={portrait} style={[styles.cardBoss, { width: 96, height: 96 }]} /> : null}
-          <View style={styles.goal}><Text style={styles.goalText}>{c(lang, "keyHarder", { hp: k.foeHp, dmg: k.foeDmg, boss: k.bossHp })}</Text></View>
-          {twists.map((tw) => <View key={tw.id} style={[styles.twist, { borderColor: tw.color }]}>
-            <Text style={[styles.twistLabel, { color: tw.color }]}>{c(lang, "twist")} · {tw.name[lang]}</Text>
-            <Text style={styles.twistText}>{tw.text[lang]}</Text>
-          </View>)}
-          <Text style={[styles.rules, { marginTop: 10 }]}>{c(lang, "keyRules", { time: clock(stage.length) })}</Text>
-          <Text style={[styles.small, { marginTop: 6 }]}>{c(lang, "keyLoot", { gold: Math.round((keyGoldMult(level) - 1) * 100), embers: keyBestEmbers(level) })}</Text>
-          {best ? <Text style={[styles.small, { marginTop: 4 }]}>{c(lang, "keyBest", { n: best })}</Text> : null}
-          <Pressable onPress={onStart} style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]} accessibilityRole="button">
-            <Text style={styles.startText}>{c(lang, "keyStart", { n: level })}</Text>
-          </Pressable>
-        </ScrollView>
-      </Animated.View>
-    </View>
-  </Modal>;
 }
 
 /** A keyed run's result: the key up or down, a fast clear, new bests and their embers. */
@@ -637,8 +399,8 @@ export const styles = StyleSheet.create({
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },
   title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", ...TITLE },
-  muted: { color: colors.muted, fontSize: 13, marginTop: 4 },
-  small: { color: colors.muted, fontSize: 12 },
+  muted: { color: "#d8cbb4", fontSize: 14, lineHeight: 19, marginTop: 4 },
+  small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
   pressed: { transform: [{ scale: 0.98 }] },
   switchRow: { alignSelf: "flex-end", marginTop: 6 },
   switchText: { color: colors.gold, fontSize: 13, fontWeight: "700" },
@@ -652,12 +414,12 @@ export const styles = StyleSheet.create({
   sheetBtn: { alignItems: "center", borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 8, gap: 2 },
   sheetBtnText: { color: colors.gold, fontWeight: "800", fontSize: 12 },
   modeRow: { flexDirection: "row", gap: 8, marginTop: 12 },
-  modeBtn: { flex: 1, borderWidth: 1, borderColor: "#5a4a28", borderRadius: 10, paddingVertical: 8, alignItems: "center" },
-  modeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  modeText: { color: colors.gold, fontWeight: "800" },
+  modeBtn: { flex: 1, minHeight: 44, borderWidth: 2, borderColor: "#7a5a24", borderBottomWidth: 4, borderBottomColor: "#4a3210", borderRadius: 14, backgroundColor: "rgba(18,8,24,0.86)", alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  modeOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a", borderBottomColor: "#9a4208" },
+  modeText: { color: "#ffd98a", fontWeight: "900", fontSize: 17, ...TITLE },
   continue: { marginTop: 12, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 14, shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
   continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, ...TITLE },
-  section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
+  section: { color: "#ffd98a", fontSize: 20, fontWeight: "800", marginTop: 18, marginBottom: 6, textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
   road: { width: 4, height: 16, alignSelf: "center", borderRadius: 2 },
   zoneCard: { borderRadius: 16, borderWidth: 1.5, overflow: "hidden", padding: 14, backgroundColor: "#120c1a", minHeight: 96 },
   zoneArt: { opacity: 0.55 },
@@ -675,11 +437,11 @@ export const styles = StyleSheet.create({
   zoneHead: { minHeight: 200, justifyContent: "space-between", overflow: "hidden", marginBottom: 12 },
   zoneHeadShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.5)" },
   path: { width: 3, height: 12, marginLeft: 31, borderRadius: 2 },
-  stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: "#33284a", backgroundColor: "#160f1f", padding: 10 },
+  stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "rgba(28,14,38,0.94)", padding: 10 },
   node: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0e0914" },
   nodeImg: { width: 36, height: 36, borderRadius: 18 },
-  stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", marginTop: 1, ...TITLE },
+  stageKind: { color: "#ffd98a", fontSize: 12, fontWeight: "800", letterSpacing: 0.5 },
+  stageName: { color: "#fff3d0", fontSize: 17, fontWeight: "800", marginTop: 1, ...TITLE },
   stageBoss: { width: 40, height: 40 },
   stageBossBig: { width: 56, height: 56 },
   stageStars: { flexDirection: "row", gap: 1 },
@@ -694,10 +456,10 @@ export const styles = StyleSheet.create({
   twistLabel: { fontWeight: "900", fontSize: 13, letterSpacing: 0.4, textTransform: "uppercase" },
   twistText: { color: "#e8dcc8", fontSize: 13, marginTop: 3 },
   rules: { color: "#ffd36a", fontSize: 11, marginTop: 8 },
-  startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
-  ghostBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15, ...TITLE },
+  startBtn: { marginTop: 12, minHeight: 54, backgroundColor: "#ffa62a", borderRadius: 16, borderWidth: 2, borderColor: "#ffe08a", borderBottomWidth: 6, borderBottomColor: "#9a4208", paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
+  startText: { color: "#4a1802", fontWeight: "900", fontSize: 21, ...TITLE },
+  ghostBtn: { minHeight: 46, borderWidth: 2, borderColor: "#ffb52e", borderBottomWidth: 4, borderBottomColor: "#7a4a10", borderRadius: 14, backgroundColor: "rgba(18,8,24,0.86)", paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
+  ghostText: { color: "#ffd98a", fontWeight: "800", fontSize: 17, ...TITLE },
   resultWrap: { backgroundColor: "rgba(8,4,14,0.93)" },
   resultPage: { padding: 22, paddingTop: 48, paddingBottom: 18 },
   resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },

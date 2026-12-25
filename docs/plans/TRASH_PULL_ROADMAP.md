@@ -32,11 +32,11 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 
 ## The redesign: what is left for after the launch
 
-Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 stays for after the launch.
+Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 (the other pages) came forward on 25 December 2026, but for six.
 After playing it, "Build all six" (24 December 2026): twice the horde, a PULL from the first second, shorter cards, the boss's moment,
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
-- **The Road** as a painted path to scroll instead of a list of zone cards; **Heroes**, **Hall** and **Friends** pages in the home's style (outlined letters, big pictures, fewer boxes).
+- **The last six pages in the home's look** (Kevin, 25 December 2026: "Add both, redo the 8"; the event, the characters and the eight pages were done before the launch): the world board (1), the settings (2), the guild sign-in (3), the season (4), the codex (5) and the Frostfall and Frost Crypt event pages (6; Frostfall opens 9 February). The Fights page and the small "Now open" card on the home keep some of the old look too. They are put together from `mobile/src/game/gameKit.tsx`, as the others are.
 - **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
 - **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
 - **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.

@@ -85,7 +85,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
                 <Image source={PORTRAITS[d.id]} style={[{ width: cell - 6, height: cell - 6 }, !mine && !on && { opacity: 0.8 }]} />
               </View>
               {mine ? <View style={st.badge}><Text style={st.badgeText}>{mine.level}</Text></View> : null}
-              {!any && d.id === "warrior" ? <Text style={st.here}>{c(lang, "startHereTag")}</Text>
+              {!any && d.id === "warrior" ? <Text style={st.here} numberOfLines={1}>{c(lang, "startHereTag")}</Text>
                 : <Text style={[st.name, on && { color: "#ffd23c" }]} numberOfLines={1} adjustsFontSizeToFit>{d.name[lang]}</Text>}
             </Pressable>
           </Animated.View>;
@@ -119,6 +119,6 @@ const st = StyleSheet.create({
   badge: { position: "absolute", top: -4, right: -6, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 4, backgroundColor: "#4a2f7e", borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#fff", fontSize: 12, lineHeight: 15, fontWeight: "900", ...TITLE },
   name: { color: "#fff3d0", fontSize: 12, lineHeight: 15, fontWeight: "800", marginTop: 1, textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
-  here: { color: "#4a1802", backgroundColor: "#ffd23c", borderRadius: 7, overflow: "hidden", paddingHorizontal: 5, fontSize: 11, lineHeight: 15, fontWeight: "900", marginTop: 1, ...TITLE },
+  here: { color: "#4a1802", backgroundColor: "#ffd23c", borderRadius: 7, overflow: "hidden", paddingHorizontal: 4, marginHorizontal: -12, fontSize: 10, lineHeight: 15, fontWeight: "900", marginTop: 1, ...TITLE },
   pull: { marginHorizontal: 18, marginTop: 12 }
 });

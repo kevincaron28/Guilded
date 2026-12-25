@@ -22,7 +22,7 @@ const only = opt("only"), langs = opt("lang") ?? ["en", "fr"], sizes = opt("size
 const [part, parts] = (opt("part")?.[0] ?? "1/1").split("/").map(Number);
 const SIZE = { small: { width: 360, height: 640 }, medium: { width: 411, height: 731 }, large: { width: 430, height: 932 } };
 // pages made to fit one screen: also on a 1080 x 1920 phone, between the two
-const ONE_SCREEN = ["hub", "hub-veteran", "heroes", "heroes-first", "heroes-veteran", "event-great-pull", "crypt", "endless", "gifts", "character", "road"];
+const ONE_SCREEN = ["hub", "hub-veteran", "heroes", "heroes-first", "heroes-veteran", "event-pull", "crypt", "endless", "gifts", "character", "road"];
 const WALK = JSON.parse(readFileSync(resolve(here, "../../scripts/trash-pull-walk-save.json"), "utf8"));
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
 const clone = (v) => JSON.parse(JSON.stringify(v));

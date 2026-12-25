@@ -35,5 +35,5 @@ const st = StyleSheet.create({
   badge: { position: "absolute", top: -4, right: -6, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 4, backgroundColor: "#4a2f7e", borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#fff", fontSize: 12, lineHeight: 15, fontWeight: "900", ...TITLE },
   name: { color: "#fff3d0", fontSize: 12, lineHeight: 15, fontWeight: "800", marginTop: 1, textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
-  here: { color: "#4a1802", backgroundColor: "#ffd23c", borderRadius: 7, overflow: "hidden", paddingHorizontal: 4, marginHorizontal: -12, fontSize: 10, lineHeight: 15, fontWeight: "900", marginTop: 1, ...TITLE }
+  here: { color: "#4a1802", backgroundColor: "#ffd23c", borderRadius: 7, overflow: "hidden", paddingHorizontal: 4, marginHorizontal: -14, fontSize: 9.5, lineHeight: 15, fontWeight: "900", marginTop: 1, ...TITLE }
 });

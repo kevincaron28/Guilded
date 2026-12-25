@@ -1,6 +1,6 @@
 // The character sheet in the home's look: the hero stands in the armory with their eight pieces around them; the bags are a chest of
 // tiles; the talents are two boards. A tap on a piece says what it is and what can be done with it (wear, sell, forge).
-import { SHORT_PHONE } from "../game/textFit";
+import { SHORT_PHONE, fitWords } from "../game/textFit";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
@@ -71,7 +71,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
         const d = SETS[set]!, on = { ...(n >= 2 ? d.two : {}), ...(n >= 4 ? d.four : {}) };
         return n >= 2 ? <Panel key={`set${set}`} color="#4fd1c5"><Text style={[st.small, { color: "#8fe8dd" }]}>{c(lang, "setBonus", { name: d.name[lang], n, bonus: effectsText(on, lang) })}</Text></Panel> : null;
       })}
-      <View style={st.stats}>{stats.map(([k, v]) => <View key={k} style={st.stat}><Text style={st.statVal}>{v}</Text><Text style={st.statKey} numberOfLines={1} adjustsFontSizeToFit>{k}</Text></View>)}</View>
+      <View style={st.stats}>{stats.map(([k, v]) => <View key={k} style={st.stat}><Text style={st.statVal}>{v}</Text><Text style={[st.statKey, { fontSize: fitWords(k, 12, 74) }]} numberOfLines={2}>{k}</Text></View>)}</View>
     </> : null}
 
     {tab === "bag" ? <>
@@ -160,7 +160,7 @@ const st = StyleSheet.create({
   stats: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   stat: { width: "22.5%", alignItems: "center", backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 14, borderWidth: 2, borderColor: "#5a4070", paddingVertical: 6, paddingHorizontal: 4 },
   statVal: { color: "#9be08a", fontSize: 19, fontWeight: "900", ...TITLE },
-  statKey: { color: "#d8cbb4", fontSize: 12 },
+  statKey: { color: "#d8cbb4", fontSize: 12, textAlign: "center" },
   now: { backgroundColor: "rgba(0,0,0,0.35)", borderRadius: 12, padding: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   talent: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },

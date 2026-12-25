@@ -78,10 +78,10 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 
 ## Pictures
 
-Real captures of the 1.3.1 release build on the test emulator (24 December 2026, 1080 wide, the phone's status bar cut off), in the
+Real captures of the release build on the test emulator (24 and 25 December 2026, 1080 wide, the phone's status bar cut off), in the
 order to upload them, from `screens/launch/`: `1-home.jpg`, `2-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-level-up.jpg`,
-`6-great-pull.jpg`, `7-classes.jpg`. The first shows the launch event's days left and the sixth its dates: retake both if launch day
-moves, and when The Great Pull ends. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
+`6-great-pull.jpg`, `7-classes.jpg`. The first and the sixth show the launch event's days left: retake both when The Great Pull
+ends. The sixth and seventh show the redone pages of #1955, which came after build 27: the public release needs a later build. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 

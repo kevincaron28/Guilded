@@ -173,7 +173,8 @@ const st = StyleSheet.create({
   tabOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a", borderBottomColor: "#9a4208" },
   tabText: { color: "#ffd98a", fontSize: 17, fontWeight: "900", flexShrink: 1, ...TITLE },
   ring: { borderWidth: 3, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#160c1e" },
-  plate: { width: "100%", flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
+  // no width here: ImageBackground hands a width of 100% to its picture, and on a phone that leaves out the padding
+  plate: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
   face: { width: 70, height: 70, borderRadius: 35, borderWidth: 4, backgroundColor: "#1c0f18", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   faceImg: { width: 74, height: 74 },
   faceIcon: { width: 62, height: 62 },

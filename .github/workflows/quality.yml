@@ -27,7 +27,8 @@ jobs:
       - run: npx --no-install expo export --platform android --output-dir "${{ runner.temp }}/guilded-android"
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A normal run takes 10 to 15 minutes; on 25 December 2026 a slow machine hit the old limit of 15 with every test passed.
+    timeout-minutes: 25
     env:
       DISCORD_TOKEN: placeholder
       DISCORD_CLIENT_ID: '123'

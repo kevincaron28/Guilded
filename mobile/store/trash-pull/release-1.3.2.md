@@ -40,7 +40,7 @@ D'autres raids, une saison gratuite et des événements ouvrent à leur date d'i
 ### en-US
 
 ```
-Trash Pull 1.3.2: a new look on every main page, and fights that last about a minute!
+Trash Pull 1.3.2: a new look, and fights that last about a minute!
 • Ten pages redone to match the home: road, gear, Hall, co-op, friends and more
 • New art: shrines, chests, raid grounds and 15 repainted characters
 • PULL! One tap drags the horde in and blows it up

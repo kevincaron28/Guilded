@@ -57,7 +57,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
         <ImageBackground source={PAGE_BANNER.gifts} style={st.head} resizeMode="cover">
           <View style={st.headShade} />
           {given ? <Confetti height={150} /> : null}
-          <View style={{ alignItems: "center" }}><Outlined size={fitSize((given ? dg(lang, "got") : dg(lang, "title")).toUpperCase(), 38, 300)} color="#ffd23c" edge="#6a2a00">{(given ? dg(lang, "got") : dg(lang, "title")).toUpperCase()}</Outlined></View>
+          <View style={{ alignItems: "center" }}><Outlined size={fitSize((given ? dg(lang, "got") : dg(lang, "title")).toUpperCase(), 38, room - 4)} color="#ffd23c" edge="#6a2a00">{(given ? dg(lang, "got") : dg(lang, "title")).toUpperCase()}</Outlined></View>
           <Text style={st.sub}>{given ? (given.rested ? dg(lang, "rested") : dg(lang, "more")) : dg(lang, "sub")}</Text>
         </ImageBackground>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={st.body}>
@@ -106,7 +106,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
           </View>
         </ScrollView>
         <View style={st.foot}>
-          <PlateButton key={given ? "go" : "claim"} label={dg(lang, open && !given ? "claimShort" : "go").toUpperCase()} says={dg(lang, open && !given ? "claim" : "go")} small base={36} onPress={open && !given ? () => { cue("coins", 0); cue("chest", 250); onClaim(); } : onClose} />
+          <PlateButton key={given ? "go" : "claim"} label={dg(lang, open && !given ? "claimShort" : "go").toUpperCase()} says={dg(lang, open && !given ? "claim" : "go")} small base={fitSize(dg(lang, open && !given ? "claimShort" : "go"), 36, room - 40)} onPress={open && !given ? () => { cue("coins", 0); cue("chest", 250); onClaim(); } : onClose} />
         </View>
       </Animated.View>
     </View>

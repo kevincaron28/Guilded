@@ -38,7 +38,7 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
   lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
   onKey: (stageId: string) => void;
 }) {
-  const { height } = useWindowDimensions(), small = height < SHORT_PHONE;
+  const { width, height } = useWindowDimensions(), small = height < SHORT_PHONE;
   const h = heroSave(save, hero), def = HEROES.find((x) => x.id === hero)!;
   const next = nextStage(h, heroic), at = next ? stageById(next.id) : null;
   const canHeroic = heroicOpen(h), max = h.level >= MAX_HERO_LEVEL, need = xpToLevel(h.level);
@@ -78,7 +78,7 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
               {open ? <Pill><Glyph k="star" size={14} /> {stars}/27</Pill> : <View style={st.lock}><Glyph k="lock" size={24} /></View>}
             </View>
             <View>
-              <View style={{ alignSelf: "flex-start" }}><Outlined size={fitSize(zone.name[lang], 30, 300)} color={open ? "#fff" : "#b8a9cc"}>{zone.name[lang]}</Outlined></View>
+              <View style={{ alignSelf: "flex-start" }}><Outlined size={fitSize(zone.name[lang], 30, Math.min(width, 560) - 64)} color={open ? "#fff" : "#b8a9cc"}>{zone.name[lang]}</Outlined></View>
               {open ? <Bar part={cleared / 9} color={cleared === 9 ? "#5fbf5f" : "#ffa62a"} text={`${cleared} / 9`} />
                 : <Text style={st.gateText} numberOfLines={2}>{c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}</Text>}
             </View>

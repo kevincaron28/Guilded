@@ -103,10 +103,12 @@ export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, smal
   return <Animated.View style={beatStyle}>
     <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={says ?? label} style={({ pressed }) => [disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }, { translateY: 4 }] }]}>
       <ImageBackground source={PLATE} resizeMode="stretch" style={[st.plate, { height: small ? 92 : 112 }]}>
-        {art ? <View style={[st.face, { borderColor: ring }]}><Image source={art} style={icon ? st.faceIcon : st.faceImg} /></View> : null}
-        <View style={st.plateText}>
-          <Outlined size={size} edge="#7a2c04" width={size < 30 ? 3 : 4}>{label}</Outlined>
-          {sub ? <Text style={[st.plateSub, { fontSize: fitWords(sub, 15, room) }, size < 40 && { marginTop: -3 }]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text> : null}
+        <View style={st.plateRow}>
+          {art ? <View style={[st.face, { borderColor: ring }]}><Image source={art} style={icon ? st.faceIcon : st.faceImg} /></View> : null}
+          <View style={st.plateText}>
+            <Outlined size={size} edge="#7a2c04" width={size < 30 ? 3 : 4}>{label}</Outlined>
+            {sub ? <Text style={[st.plateSub, { fontSize: fitWords(sub, 15, room) }, size < 40 && { marginTop: -3 }]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text> : null}
+          </View>
         </View>
         {tag ? <Text style={st.tag}>{tag}</Text> : null}
       </ImageBackground>
@@ -173,8 +175,9 @@ const st = StyleSheet.create({
   tabOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a", borderBottomColor: "#9a4208" },
   tabText: { color: "#ffd98a", fontSize: 17, fontWeight: "900", flexShrink: 1, ...TITLE },
   ring: { borderWidth: 3, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#160c1e" },
-  // no width here: ImageBackground hands a width of 100% to its picture, and on a phone that leaves out the padding
-  plate: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
+  // ImageBackground hands its width to its picture: 100% is the whole plate only while the padding is on a box of its own
+  plate: { width: "100%" },
+  plateRow: { flex: 1, flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
   face: { width: 70, height: 70, borderRadius: 35, borderWidth: 4, backgroundColor: "#1c0f18", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   faceImg: { width: 74, height: 74 },
   faceIcon: { width: 62, height: 62 },

@@ -4,7 +4,7 @@ The launch event's paragraph comes out on 25 January 2027, when The Great Pull e
 
 Art: `icon-512.png` (made by `mobile/scripts/gen-game-brand.mjs`), `feature-en.png`, `feature-fr.png` (the painted heroes, made by
 `mobile/scripts/gen-store-feature.py`). Screenshots: `screens/launch/`
-(real captures from the emulator test, see release-1.3.1.md). Privacy: https://guildedwow.com/trash-pull-privacy/
+(real captures from the emulator test, see release-1.3.2.md). Privacy: https://guildedwow.com/trash-pull-privacy/
 Category: Game > Action. Contact: the Guilded support community. Optional reward ads (bonus buttons only, never forced) and
 one in-app purchase (Remove ads); no account needed. If a build ships with `GAME_ADMOB_APP_ID` emptied, replace the
 "Ads, only if you want them" paragraph with "No ads".

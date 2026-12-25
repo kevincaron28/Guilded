@@ -35,7 +35,7 @@ function run(down: Record<string, string>, crashed: string[] = []) {
     encoding: "utf8",
     timeout: 20_000,
     env: {
-      ...process.env, PATH: `${folder}${delimiter}${process.env.PATH}`, RUNNER_TEMP: folder, GITHUB_OUTPUT: join(folder, "output"),
+      ...process.env, PATH: `${folder}${delimiter}${process.env["PATH"]}`, RUNNER_TEMP: folder, GITHUB_OUTPUT: join(folder, "output"),
       GITHUB_REPOSITORY: "owner/repo", GITHUB_RUN_ID: "1", MINUTES: "0", WEBHOOK: "https://example.invalid/hook"
     }
   });

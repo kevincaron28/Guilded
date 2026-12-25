@@ -6,6 +6,7 @@ import { countPlay } from "../game/playCounter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
@@ -23,6 +24,7 @@ import { clock } from "../play/words";
 import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
+import { HeroRoster } from "./HeroRoster";
 import { Embers, Money } from "./bits";
 import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
 import { KIND_ICON } from "./uiArt";
@@ -31,7 +33,7 @@ import {
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
-import { effectiveIlvl, gearTier, itemScore } from "./gear";
+import { gearTier, itemScore } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { shownLook } from "../game/cosmetics";
 import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
@@ -44,7 +46,6 @@ import { BountyBoard, HallPage, RenownBar, UnlockRow, unlockName } from "./HallP
 import { bountyText } from "./bounties";
 import { hw } from "./hallWords";
 import { c } from "./words";
-import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
 import { stageTwist, twistDef, type TwistId } from "./twists";
 import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, keyTwists, newKeys, settleKey, weekBestOf, weeklyTwists, type KeyOutcome } from "./keys";
@@ -73,6 +74,7 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
+  const insets = useSafeAreaInsets();
   const [page, setPage] = useState<Page>("heroes");
   const [zoneId, setZoneId] = useState<string>(ZONES[0]!.id);
   const [heroic, setHeroic] = useState(false);
@@ -194,7 +196,8 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
   if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   else if (page === "heroes" || !h) {
     body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
-      onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }} onExit={onExit} />;
+      onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }}
+      onGear={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("character"); }} onExit={onExit} />;
   } else if (page === "hall") {
     body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={() => setPage("map")} />;
   } else if (page === "character") {
@@ -207,7 +210,8 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
       onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} onKey={setKeyCard} />;
   }
 
-  return <View style={{ flex: 1 }}>
+  // the characters are a painted screen from edge to edge; the other pages keep clear of the phone's own bars
+  return <View style={[{ flex: 1 }, start !== "go" && (page === "heroes" || !h) ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
     {body}
     {keyCard ? <KeyCard lang={lang} save={save} stageId={keyCard} onClose={() => setKeyCard(null)} onStart={() => startStage(keyCard, true, undefined, true)} /> : null}
     {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} twist={stageById(stageCard) ? stageTwist(stageById(stageCard)!.stage, cardSeed) : undefined} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic, cardSeed)} /> : null}
@@ -223,57 +227,6 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
         onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
   </View>;
-}
-
-// ---- the hero roster ----
-
-function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onExit: () => void }) {
-  // started characters first (the one last played on top), then the classes not started yet
-  const started = HEROES.filter((d) => save.heroes[d.id]).sort((x, y) => (x.id === save.hero ? -1 : y.id === save.hero ? 1 : save.heroes[y.id]!.level - save.heroes[x.id]!.level));
-  const fresh = HEROES.filter((d) => !save.heroes[d.id]);
-  return <ScrollView contentContainerStyle={styles.page}>
-    <PageBanner source={PAGE_BANNER.armory}>
-      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[styles.back, { marginBottom: 0 }]}>‹ Trash Pull</Text></Pressable>
-      <Text style={[styles.title, { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{started.length ? c(lang, "myCharacters") : c(lang, "chooseHero")}</Text>
-    </PageBanner>
-    <Text style={styles.muted}>{c(lang, "chooseHeroSub")}</Text>
-    {started.map((def, i) => {
-      const h = save.heroes[def.id]!;
-      const next = nextStage(h);
-      const at = next ? stageById(next.id) : null;
-      const need = xpToLevel(h.level);
-      const worn = Object.values(h.gear).filter((it): it is NonNullable<typeof it> => !!it);
-      const ilvl = worn.length ? Math.round(worn.reduce((n, it) => n + effectiveIlvl(it), 0) / worn.length) : 0;
-      const stars = Object.values(h.stars).reduce((n, v) => n + v, 0);
-      const last = def.id === save.hero;
-      return <Animated.View key={def.id} entering={FadeInDown.delay(i * 50).springify().damping(16)}>
-        <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.charRow, { borderColor: last ? def.color : def.color + "66" }, pressed && styles.pressed]}>
-          <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[def.id]} style={styles.ringImg} /></View>
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
-            <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
-            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · <Glyph k="star" size={12} /> {stars}</Text>
-          </View>
-        </Pressable>
-        <Pressable onPress={() => onContinue(def.id, next ? next.id : null)} accessibilityRole="button" style={({ pressed }) => [styles.continue, { marginTop: 6 }, pressed && styles.pressed]}>
-          <Text style={styles.continueText} numberOfLines={1}>{next ? c(lang, "continueStage", { name: next.name[lang] }) : c(lang, "openRoad")}</Text>
-        </Pressable>
-      </Animated.View>;
-    })}
-    {fresh.length ? <Text style={[styles.section, { marginTop: started.length ? 18 : 10 }]}>{started.length ? c(lang, "newCharacter") : c(lang, "pickClass")}</Text> : null}
-    <View style={styles.grid}>
-      {fresh.map((def, i) => <Animated.View key={def.id} entering={FadeInDown.delay(i * 40).springify().damping(16)} style={styles.gridCell}>
-        <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, pressed && styles.pressed]}>
-          <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
-          <Text style={[styles.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
-          <Glyph k={def.role} size={18} />
-          <Text style={styles.small}>{c(lang, "notStarted")}</Text>
-          {!started.length && def.id === "warrior" ? <View style={styles.ribbon}><Text style={styles.ribbonText}>{c(lang, "startHereTag")}</Text></View> : null}
-        </Pressable>
-      </Animated.View>)}
-    </View>
-    <View style={styles.goldRow}><Money copper={save.gold} /></View>
-  </ScrollView>;
 }
 
 // ---- the road: every zone ----
@@ -687,17 +640,8 @@ export const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, marginTop: 4 },
   small: { color: colors.muted, fontSize: 12 },
   pressed: { transform: [{ scale: 0.98 }] },
-  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, marginHorizontal: -5 },
-  gridCell: { width: "33.33%", padding: 5 },
   switchRow: { alignSelf: "flex-end", marginTop: 6 },
   switchText: { color: colors.gold, fontSize: 13, fontWeight: "700" },
-  charRow: { flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderRadius: 14, padding: 10, marginTop: 12, backgroundColor: "#170f20" },
-  heroCard: { alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, backgroundColor: "#170f20" },
-  ribbon: { position: "absolute", top: -8, right: -6, backgroundColor: colors.gold, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
-  ribbonText: { color: "#1a1206", fontWeight: "800", fontSize: 10 },
-  heroImg: { width: 64, height: 64 },
-  heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },
-  goldRow: { alignItems: "center", marginTop: 16 },
   heroBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 10 },
   ring: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, overflow: "hidden", backgroundColor: "#0b0810" },
   ringImg: { width: 52, height: 52 },

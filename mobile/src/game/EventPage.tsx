@@ -1,10 +1,11 @@
-// The page of any dated event (game/events.ts), from the hub's banner: the dates, today's headliner with one big Fight, the
-// parade so far, the prizes with their progress, what the calendar opens next, and the player's style. A headliner fight is
+// The page of any dated event (game/events.ts), from the home's medallion: like the home, one painted screen with today's headliner
+// standing on it over one big button; under it the parade so far, the prizes, what the calendar opens next and the player's style. A headliner fight is
 // the game screen with the event's run (game/eventRun.ts) and a result card of its own.
 import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { crowdThin } from "../play/save";
 import { paidKills } from "../campaign/blitz";
 import type { Lang } from "../i18n";
@@ -16,7 +17,6 @@ import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
-import { PageBanner } from "../campaign/PageBanner";
 import { portraitOf } from "../campaign/art";
 import { Money } from "../campaign/bits";
 import { readCampaign, writeCampaign } from "../campaign/save";
@@ -28,21 +28,23 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
 import { CLAIM_DAYS, EVENTS, claimGoal, claimableGoals, daysLeft, festivalPhase, festivalState, goalState, lastDay, metricValue, openHeadliners, todaysHeadliner, type FestivalDef, type Goal } from "./events";
 import { headlinerGold, headlinerRun, headlinerStage, headlinerXp } from "./eventRun";
-import { eventArt } from "./eventArt";
+import { HEADLINER_ART, eventScene } from "./eventScenes";
 import { Confetti } from "./EventBanner";
 import { ew, goalText } from "./eventWords";
 import { frameDef, lookDef, rgb, shownLook, titleName } from "./cosmetics";
 import { Nameplate } from "./Nameplate";
 import { StylePicker } from "./StylePicker";
-import { OpensOn } from "./OpensOn";
 import { addDays } from "./season";
 import { afterRun, lockAccount } from "./seasonRun";
 import { shortDate, seasonGainLine, sw } from "./seasonWords";
 import { UNLOCKS, gameDay, unlocked } from "./unlocks";
-import { Glyph } from "../play/Glyph";
+import { GLYPHS, Glyph } from "../play/Glyph";
+import { Outlined } from "../play/Outlined";
+import { GLASS, GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
+import { fitSize, twoLines } from "./textFit";
 import { SeasonGainLine } from "./SeasonGainLine";
 
-interface Done { won: boolean; first: boolean; boss: string; portrait: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
+interface Done { won: boolean; first: boolean; boss: string; art: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
 
 export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string; onExit: () => void;
   /** Where a goal is played: the Endless Horde, the crypt page (the weekly crypt), the campaign (a new player's first fight) or co-op. */
@@ -53,7 +55,9 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; /** The day it started: one that runs past midnight on the last day still counts. */ day: string; run: RunState; stage: string; secondWind: boolean; chestHeal: boolean } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
-  const settled = useRef(0);
+  const settled = useRef(0), scroller = useRef<ScrollViewInstance>(null), prizesAt = useRef(0);
+  const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), breath = useBreath();
+  const bossSize = Math.min(width * 0.78, tall * (tall < 700 ? 0.38 : 0.4), 380);
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
@@ -101,86 +105,117 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
       await Promise.all([writeAccount(a), writeCampaign(s)]);
       setAccount(a); setSave(s);
       const boss = bossOf(stage);
-      setDone({ won, first, boss: boss?.name[lang] ?? "", portrait: boss ? portraitOf(boss.id) : undefined, kills: r.kills, xp, gold, embers: gain.embers + season.codex.embers, renown: gain.renown, level: me.level > before ? me.level : null, points: season.points });
+      setDone({ won, first, boss: boss?.name[lang] ?? "", art: boss ? HEADLINER_ART[boss.id] ?? portraitOf(boss.id) : undefined, kills: r.kills, xp, gold, embers: gain.embers + season.codex.embers, renown: gain.renown, level: me.level > before ? me.level : null, points: season.points });
     });
   };
 
   const left = daysLeft(def, today);
-  const when = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : phase === "live" ? `${ew(lang, "runs", { from: shortDate(lang, def.start), to: shortDate(lang, lastDay(def)) })} · ${left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })}`
-    : ew(lang, "over", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) });
   const next = UNLOCKS.filter((u) => !unlocked(u.id, today)).slice(0, 3);
   const portrait = hero ? PORTRAITS[hero]! : PORTRAITS["warrior"]!;
   const claims = claimableGoals(account, def, today);
   const metrics = new Set(def.goals.map((x) => x.metric));
 
-  // with a fight to start, the fight comes first and the story under it: the button shows without scrolling on a small phone
-  const fighting = phase === "live" && !!def.parade && !!hero, about = <Text style={st.muted}>{def.about[lang]}</Text>;
+  // who stands on the scene: today's headliner; after the last one has come, the first still to beat; before the event, the first to come
+  const live = phase === "live", missed = open.find((stage) => !state.stamps.includes(stage));
+  const star = live ? head ?? missed ?? open[open.length - 1] : phase === "soon" ? def.parade?.[0] : undefined;
+  const starBoss = star ? bossOf(star) : undefined, beaten = !!star && state.stamps.includes(star);
+  const starTag = phase === "soon" ? null : head ? ew(lang, "headlinerToday") : missed ? ew(lang, "stillToBeat") : ew(lang, "allBeaten");
+  const small = tall < 700, room = Math.min(width, 560) - 28;
+  // the page's first screen is one picture with one button at its foot, and the top of the parade peeks out under it
+  const fold = phase === "claim" ? undefined : tall - insets.bottom - (small ? 44 : 64);
+  const coming = live && def.parade ? def.parade[open.length] : undefined, comingBoss = coming ? bossOf(coming) : undefined;
+  const goalAt = claims[0] ?? def.goals.findIndex((_, i) => goalState(state, def, i) === "open"), goal = def.goals[goalAt];
+  const toPrizes = () => scroller.current?.scrollTo({ y: Math.max(0, prizesAt.current - insets.top - 12), animated: true });
+  const name = def.name[lang].toUpperCase(), titleSize = fitSize(name, small ? 40 : 50, room - 12);
+  const badge = live ? (left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })) : null;
 
-  return <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={st.page}>
-      <PageBanner source={eventArt(def.id)}>
-        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {ew(lang, "back")}</Text></Pressable>
-        <View><Text style={[st.tag, { color: def.color }]}>{def.tag[lang].toUpperCase()}</Text><Text style={st.title}>{def.name[lang]}</Text></View>
-      </PageBanner>
-      <Text style={[st.when, { color: def.color }]}>{when}</Text>
-      {fighting ? null : about}
-      {phase === "soon" ? <Text style={st.body}>{ew(lang, "starts", { date: shortDate(lang, def.start) })}</Text> : null}
+  return <View style={st.root} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
+    <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <Image source={eventScene(def.id)} style={[st.scene, { height: Math.max((width * 1560) / 720, tall) }, phase === "claim" && { opacity: 0.35 }]} resizeMode="cover" />
+      {live ? <Confetti count={small ? 10 : 16} height={tall * 0.7} /> : null}
 
-      {phase === "live" && !hero ? <View style={st.box}>
-        <Text style={st.body}>{ew(lang, "noHero")}</Text>
-        <Pressable onPress={() => onPlay("campaign")} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "play")}</Text></Pressable>
-      </View> : null}
+      <View style={{ paddingTop: insets.top + 8, ...(fold ? { minHeight: fold } : {}) }}>
+        <View style={st.top}>
+          <RoundBack label={ew(lang, "back")} onPress={onExit} />
+          <View style={{ flex: 1 }} />
+          {badge ? <Pill>{badge}</Pill> : null}
+        </View>
+        <View style={st.head}>
+          <Text style={st.tag}>{def.tag[lang].toUpperCase()}</Text>
+          <Animated.View entering={ZoomIn.springify().damping(13)}><Outlined size={titleSize} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{name}</Outlined></Animated.View>
+          {live && twist ? <Text style={st.twist}>{twist.text[lang]}</Text> : null}
+        </View>
 
-      {phase === "live" && def.parade && hero && h && heroDef ? <Animated.View entering={ZoomIn.springify().damping(15)} style={[st.headliner, { borderColor: def.color }]}>
-        {head ? <>
-          <Text style={[st.tag, { color: def.color }]}>{ew(lang, "headlinerToday").toUpperCase()}</Text>
-          <Image source={portraitOf(bossOf(head)?.id ?? "")} style={[st.headImg, { borderColor: def.color }]} />
-          <Text style={st.headName}>{bossOf(head)?.name[lang]}{state.stamps.includes(head) ? "  ✓" : ""}</Text>
-        </> : <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "paradeDone")}</Text>}
-        {head ? <Pressable onPress={() => start(head)} disabled={!Game} style={[st.cta, { alignSelf: "stretch" }, !Game && { opacity: 0.45 }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, state.stamps.includes(head) ? "again" : "fight")}</Text></Pressable> : null}
-        {twist ? <Text style={[st.small, { textAlign: "center" }]}><Text style={{ color: twist.color, fontWeight: "900" }}>{twist.name[lang]}: </Text>{twist.text[lang]}</Text> : null}
-        <View style={st.heroRow}>
-          <Image source={portrait} style={st.heroImg} />
-          <View style={{ flex: 1 }}>
-            <Text style={[st.heroName, { color: readable(heroDef.color) }]}>{heroDef.name[lang]}</Text>
-            <Text style={st.small}>{ew(lang, "yourLevel", { n: h.level })}</Text>
+        {/* the headliner, with tomorrow's in the dark on one side and the next prize on the other */}
+        {fold ? <View style={st.stage}>
+          {comingBoss ? <View style={[st.side, { left: 6 }]}><Medal small={small} m={{ key: "next", label: ew(lang, "tomorrow"), sub: comingBoss.name[lang].length > 14 ? undefined : comingBoss.name[lang], art: portraitOf(comingBoss.id) ?? 0, color: "#8a7aa8", dim: true, onPress: () => scroller.current?.scrollTo({ y: fold - 20, animated: true }) } as Medallion} /></View> : null}
+          {live && goal ? <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "prize", label: ew(lang, claims.length ? "claim" : "nextPrize"), sub: `${short(Math.min(metricValue(state, goal.metric), goal.need))}/${short(goal.need)}`, art: GLYPHS.gift, color: "#ffc94a", hot: claims.length > 0, onPress: toPrizes }} /></View> : null}
+          {starBoss ? <>
+            <View style={st.shadow} />
+            <Animated.View entering={ZoomIn.springify().damping(12)} style={{ width: bossSize, height: bossSize }} pointerEvents="none">
+              <Animated.Image source={HEADLINER_ART[starBoss.id] ?? portraitOf(starBoss.id)} style={[{ width: bossSize, height: bossSize }, breath, phase === "soon" && { tintColor: "#1a0c24" }]} resizeMode="contain" />
+            </Animated.View>
+            {beaten ? <Animated.View entering={ZoomIn.delay(200).springify().damping(9)} style={st.stampBig}><Outlined size={small ? 26 : 32} color="#9be08a" edge="#12330c">{`✓ ${ew(lang, "beaten").toUpperCase()}`}</Outlined></Animated.View> : null}
+          </> : null}
+        </View> : <View style={{ height: 40 }} />}
+
+        {starBoss ? <View style={st.who}>
+          {starTag ? <Text style={st.tag}>{starTag.toUpperCase()}</Text> : null}
+          {phase === "soon" ? null : twoLines(starBoss.name[lang], 20).map((line) => <View key={line} style={{ marginBottom: -4 }}><Outlined size={fitSize(line, small ? 26 : 32, room * 1.2)} edge="#120818">{line}</Outlined></View>)}
+        </View> : null}
+
+        <View style={st.act}>
+          {phase === "soon" ? <>
+            <Text style={st.say}>{ew(lang, "starts", { date: shortDate(lang, def.start) })}</Text>
+            <PlateButton label={ew(lang, "play").toUpperCase()} sub={ew(lang, "getReady")} art={portrait} {...(heroDef ? { ring: readable(heroDef.color) } : {})} small={small} onPress={() => onPlay("campaign")} />
+          </> : null}
+          {live && !hero ? <>
+            <Text style={st.say}>{ew(lang, "noHero")}</Text>
+            <PlateButton label={ew(lang, "play").toUpperCase()} sub={ew(lang, "firstFight")} art={portrait} small={small} onPress={() => onPlay("campaign")} />
+          </> : null}
+          {live && hero && h && heroDef && star ? <PlateButton label={ew(lang, beaten ? "again" : "fight").toUpperCase()} says={`${ew(lang, beaten ? "again" : "fight")}. ${starBoss?.name[lang] ?? ""}`} sub={ew(lang, "heroAt", { name: heroDef.name[lang], n: h.level })}
+            art={portrait} ring={readable(heroDef.color)} small={small} disabled={!Game} onPress={() => start(star)} /> : null}
+          {live && hero && !def.parade ? <>
+            <Text style={[st.say, st.glass]}>{def.about[lang]}</Text>
+            {metrics.has("endless") ? <PlateButton label={ew(lang, "goEndless").toUpperCase()} {...(h && heroDef ? { sub: ew(lang, "heroAt", { name: heroDef.name[lang], n: h.level }) } : {})} art={portrait} {...(heroDef ? { ring: readable(heroDef.color) } : {})} small={small} base={small ? 30 : 36} onPress={() => onPlay("endless")} /> : null}
+            {metrics.has("weekly") ? <GoldButton quiet label={ew(lang, "goWeekly")} onPress={() => onPlay("daily")} style={{ marginTop: 8 }} /> : null}
+          </> : null}
+          {phase === "claim" ? <Text style={st.say}>{ew(lang, "over", { date: shortDate(lang, addDays(lastDay(def), CLAIM_DAYS)) })}</Text> : null}
+        </View>
+      </View>
+
+      <View style={st.page}>
+        {def.parade && phase !== "soon" ? <>
+          <SectionTitle sub={ew(lang, "paradeSub", { n: state.stamps.length, total: def.parade.length })}>{ew(lang, "parade")}</SectionTitle>
+          <View style={st.poster}>
+            {def.parade.map((stage, i) => {
+              const isOpen = open.includes(stage), won = state.stamps.includes(stage), boss = bossOf(stage), date = shortDate(lang, addDays(def.start, i));
+              return <Pressable key={stage} onPress={() => start(stage)} disabled={!isOpen || !hero || !Game} accessibilityRole="button" accessibilityLabel={isOpen || won ? `${boss?.name[lang]}${won ? `. ${ew(lang, "beaten")}` : ""}` : ew(lang, "opensOn", { date })}
+                style={({ pressed }) => [st.cell, pressed && { transform: [{ scale: 0.93 }] }]}>
+                <View style={[st.ring, { borderColor: won ? "#7fd67f" : isOpen ? (stage === head ? "#ff6a3a" : "#ffc94a") : "#4a3a62" }]}><Image source={portraitOf(boss?.id ?? "")} style={[st.ringImg, !isOpen && !won && { opacity: 0.22 }]} /></View>
+                {won ? <View style={[st.mark, { backgroundColor: "#3fa04a" }]}><Text style={st.markText}>✓</Text></View> : !isOpen && live ? <View style={st.mark}><Glyph k="lock" size={15} /></View> : null}
+                <Text style={[st.cellText, won ? { color: "#9be08a" } : isOpen ? null : { color: "#a99bc0" }]} numberOfLines={1} adjustsFontSizeToFit>{won ? ew(lang, "beaten") : isOpen ? ew(lang, "fight") : live ? date : " "}</Text>
+              </Pressable>;
+            })}
           </View>
-        </View>
-      </Animated.View> : null}
+        </> : null}
 
-      {fighting ? about : null}
+        <View onLayout={(e) => { prizesAt.current = e.nativeEvent.layout.y + (fold ?? 200); }}><SectionTitle sub={ew(lang, "goalsSub")}>{ew(lang, "goals")}</SectionTitle></View>
+        {def.goals.map((goal, i) => <GoalRow key={i} lang={lang} goal={goal} portrait={portrait} value={metricValue(state, goal.metric)} state={goalState(state, def, i)} canClaim={claims.includes(i)} delay={Math.min(i, 8) * 40}
+          color={def.color} onClaim={() => change((a) => { claimGoal(a, def, i, gameDay()); })} />)}
 
-      {def.parade && phase !== "soon" ? <>
-        <Text style={st.section}>{ew(lang, "parade").toUpperCase()}</Text>
-        <Text style={st.small}>{ew(lang, "paradeSub", { n: state.stamps.length, total: def.parade.length })}</Text>
-        <View style={st.poster}>
-          {def.parade.map((stage, i) => {
-            const isOpen = open.includes(stage), beaten = state.stamps.includes(stage), boss = bossOf(stage);
-            return <Pressable key={stage} onPress={() => start(stage)} disabled={!isOpen || !hero || !Game} accessibilityRole="button" accessibilityLabel={isOpen || beaten ? boss?.name[lang] : ew(lang, "opensOn", { date: shortDate(lang, addDays(def.start, i)) })}
-              style={[st.stamp, { borderColor: beaten ? def.color : isOpen ? "#8a7440" : "#33284a" }]}>
-              <Image source={portraitOf(boss?.id ?? "")} style={[st.stampImg, !isOpen && !beaten && { opacity: 0.12 }]} />
-              <Text style={[st.stampText, beaten && { color: def.color }]} numberOfLines={1}>{beaten ? "✓" : isOpen ? ew(lang, "fight") : shortDate(lang, addDays(def.start, i))}</Text>
-            </Pressable>;
-          })}
-        </View>
-      </> : null}
+        {def.parade || !live ? <Text style={[st.say, { marginTop: 18, marginBottom: 0 }]}>{def.about[lang]}</Text> : null}
 
-      {phase === "live" && !def.parade ? <View style={st.ctaRow}>
-        {metrics.has("endless") ? <Pressable onPress={() => onPlay(hero ? "endless" : "campaign")} style={[st.cta, { flex: 1 }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "goEndless")}</Text></Pressable> : null}
-        {metrics.has("weekly") ? <Pressable onPress={() => onPlay("daily")} style={[st.cta, st.ctaSecond, { flex: 1 }]} accessibilityRole="button"><Text style={[st.ctaText, { color: colors.gold }]}>{ew(lang, "goWeekly")}</Text></Pressable> : null}
-      </View> : null}
+        {next.length ? <>
+          <SectionTitle>{ew(lang, "coming")}</SectionTitle>
+          {next.map((u) => <View key={u.id} style={st.goal} accessible accessibilityLabel={`${u.name[lang]}. ${ew(lang, "opensOn", { date: shortDate(lang, u.day) })}`}>
+            <View style={st.date}>{shortDate(lang, u.day).toUpperCase().split(" ").map((bit) => <Text key={bit} style={[st.dateText, bit.length > 3 && { fontSize: 13 }]} numberOfLines={1}>{bit}</Text>)}</View>
+            <View style={{ flex: 1 }}><Text style={st.goalName}>{u.name[lang]}</Text><Text style={st.small}>{u.text[lang]}</Text></View>
+          </View>)}
+        </> : null}
 
-      <Text style={st.section}>{ew(lang, "goals").toUpperCase()}</Text>
-      <Text style={st.small}>{ew(lang, "goalsSub")}</Text>
-      {def.goals.map((goal, i) => <GoalRow key={i} lang={lang} goal={goal} portrait={portrait} value={metricValue(state, goal.metric)} state={goalState(state, def, i)} canClaim={claims.includes(i)} delay={Math.min(i, 8) * 40}
-        color={def.color} onClaim={() => change((a) => { claimGoal(a, def, i, gameDay()); })} />)}
-
-      {next.length ? <>
-        <Text style={st.section}>{ew(lang, "coming").toUpperCase()}</Text>
-        {next.map((u) => <OpensOn key={u.id} lang={lang} def={u} />)}
-      </> : null}
-
-      <StylePicker lang={lang} account={account} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} />
+        <StylePicker lang={lang} account={account} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
+      </View>
     </ScrollView>
 
     <Modal visible={!!run} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
@@ -196,77 +231,91 @@ function GoalRow({ lang, goal, portrait, value, state, canClaim, delay, color, o
   const name = k === "title" ? titleName(lang, id) : k === "frame" ? frameDef(id)?.name[lang] : lookDef(id)?.name[lang];
   const kind = sw(lang, k === "frame" ? "kindFrame" : k === "look" ? "kindLook" : "kindTitle");
   const look = k === "look" ? lookDef(id) : null;
-  return <Animated.View entering={FadeInDown.delay(delay)} style={[st.goal, canClaim && { borderColor: color, backgroundColor: "rgba(255,201,74,0.12)" }, state === "claimed" && { opacity: 0.6 }]}>
-    {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} style={st.goalPlate}><View /></Nameplate>
-      : look ? <View style={st.goalIcon}><Image source={portrait} style={st.goalIcon} /><Image source={portrait} style={[st.goalIcon, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /></View>
-        : <Glyph k="title" size={34} />}
-    <View style={{ flex: 1 }}>
-      <Text style={st.goalName} numberOfLines={1}>{name}</Text>
-      <Text style={st.small}>{kind} · {goalText(lang, goal.metric, goal.need)}</Text>
-      {state === "open" ? <View style={st.track}><View style={[st.fill, { backgroundColor: color, width: `${Math.min(100, Math.floor((100 * value) / goal.need))}%` }]} /></View> : null}
+  return <Animated.View entering={FadeInDown.delay(delay)} style={[st.goal, canClaim && st.goalReady, state === "claimed" && { borderColor: "#3f7a44" }]}>
+    <View style={[st.prize, { borderColor: canClaim ? "#ffe08a" : state === "claimed" ? "#7fd67f" : color }]}>
+      {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} style={st.goalPlate}><View /></Nameplate>
+        : look ? <View style={st.prizeImg}><Image source={portrait} style={st.prizeImg} /><Image source={portrait} style={[st.prizeImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /></View>
+          : <Glyph k="title" size={38} />}
     </View>
-    {state === "claimed" ? <Text style={st.claimed}>✓ {ew(lang, "claimed")}</Text>
-      : canClaim ? <Pressable onPress={onClaim} style={st.claimBtn} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "claim")}</Text></Pressable>
-        : <Text style={st.count}>{Math.min(value, goal.need).toLocaleString()}/{goal.need.toLocaleString()}</Text>}
+    <View style={{ flex: 1 }}>
+      <Text style={st.goalName} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
+      <Text style={st.small}>{kind} · {goalText(lang, goal.metric, goal.need)}</Text>
+      {state === "open" ? <View style={st.track}>
+        <View style={[st.fill, { backgroundColor: color, width: `${Math.min(100, Math.floor((100 * value) / goal.need))}%` }]} />
+        <Text style={st.count}>{Math.min(value, goal.need).toLocaleString()} / {goal.need.toLocaleString()}</Text>
+      </View> : null}
+    </View>
+    {state === "claimed" ? <Text style={st.claimed}>✓ {ew(lang, "claimed")}</Text> : canClaim ? <GoldButton label={ew(lang, "claim")} onPress={onClaim} /> : null}
   </Animated.View>;
 }
 
+/** The end of a headliner fight, in the same letters and plate as the one-minute fight's result. */
 function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; def: FestivalDef; done: Done; canGo: boolean; onAgain: () => void; onBack: () => void }) {
-  return <View style={st.result}>
+  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), small = height < 700, size = Math.min(width * 0.62, height * 0.3);
+  const lines = twoLines(ew(lang, done.won ? "won" : "lost").toUpperCase(), 14), room = Math.min(width, 560) - 40;
+  return <View style={st.root}>
+    <Image source={eventScene(def.id)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: done.won ? 1 : 0.45 }]} resizeMode="cover" />
     {done.won ? <Confetti count={30} height={760} /> : null}
-    {done.portrait !== undefined ? <Animated.Image entering={ZoomIn.springify().damping(11)} source={done.portrait} style={[st.resultImg, { borderColor: done.won ? def.color : "#5a2030", opacity: done.won ? 1 : 0.6 }]} /> : null}
-    <Text style={[st.title, { textAlign: "center", color: done.won ? def.color : "#e0624f" }]}>{ew(lang, done.won ? "won" : "lost")}</Text>
-    {done.first ? <Text style={st.firstWin}>{ew(lang, "firstWin", { name: done.boss })}</Text> : null}
-    <Text style={st.bigKills}>{done.kills.toLocaleString()}</Text>
-    <Text style={st.muted}>{ew(lang, "cleared")}</Text>
-    {done.level !== null ? <Text style={st.levelUp}>{ew(lang, "levelUp", { n: done.level })}</Text> : null}
-    <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Text>
-    {done.gold ? <Money copper={done.gold} /> : null}
-    {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
-    {canGo ? <Pressable onPress={onAgain} style={[st.cta, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "again")}</Text></Pressable> : null}
-    <Pressable onPress={onBack} style={st.ghost} accessibilityRole="button"><Text style={st.back}>{ew(lang, "back")}</Text></Pressable>
+    <View style={[st.result, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 14 }]}>
+      <Animated.View entering={ZoomIn.springify().damping(9)}>{lines.map((line) => <View key={line} style={{ marginBottom: -6 }}><Outlined size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#ffd23c" : "#ff7a6a"} edge={done.won ? "#6a2a00" : "#2a0808"} width={4}>{line}</Outlined></View>)}</Animated.View>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        {done.art !== undefined ? <Animated.Image entering={ZoomIn.springify().damping(11)} source={done.art} style={{ width: size, height: size, opacity: done.won ? 1 : 0.75 }} resizeMode="contain" /> : null}
+        {done.first ? <Text style={st.firstWin}>{ew(lang, "firstWin", { name: done.boss })}</Text> : null}
+      </View>
+      <Outlined size={small ? 48 : 60} color="#ffd23c" edge="#6a2a00" width={4}>{done.kills.toLocaleString()}</Outlined>
+      <Text style={[st.goalName, { marginTop: -8 }]}>{ew(lang, "cleared")}</Text>
+      {done.level !== null ? <Animated.View entering={ZoomIn.delay(200).springify().damping(8)}><Outlined size={28} color="#9be08a" edge="#12330c">{ew(lang, "levelUp", { n: done.level })}</Outlined></Animated.View> : null}
+      <Pill style={{ marginTop: 8 }}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Pill>
+      {done.gold ? <Money copper={done.gold} /> : null}
+      {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.small, { color: seasonGainLine(lang, done.points).color }]} /> : null}
+      <View style={{ alignSelf: "stretch", marginTop: 14, gap: 8 }}>
+        {canGo ? <PlateButton label={ew(lang, "again").toUpperCase()} small={small} onPress={onAgain} /> : null}
+        <GoldButton quiet label={ew(lang, "back")} onPress={onBack} />
+      </View>
+    </View>
   </View>;
 }
 
+/** 22,000 as "22k": the medallion's line is short. */
+const short = (n: number): string => (n >= 10_000 ? `${Math.floor(n / 1000)}k` : String(n));
+
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  page: { padding: 16, gap: 8, paddingBottom: 48 },
-  back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  tag: { fontSize: 11, fontWeight: "900", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  title: { color: "#fff6e0", fontSize: 28, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
-  when: { fontWeight: "900", fontSize: 14 },
-  muted: { color: colors.muted, lineHeight: 19 },
-  body: { color: "#f3e6c4", fontWeight: "700", fontSize: 14 },
-  small: { color: colors.muted, fontSize: 12 },
-  section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 14 },
-  box: { padding: 14, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.4)", borderWidth: 1, borderColor: colors.line },
-  headliner: { padding: 14, borderRadius: 16, borderWidth: 2, backgroundColor: "rgba(20,10,30,0.88)", alignItems: "center", gap: 8 },
-  headImg: { width: 120, height: 120, borderRadius: 60, borderWidth: 3, backgroundColor: "#140c22" },
-  headName: { color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center", ...TITLE },
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch" },
-  heroImg: { width: 44, height: 44 },
-  heroName: { fontWeight: "800", fontSize: 16 },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", marginTop: 6 },
-  ctaSecond: { backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1.5, borderColor: colors.gold },
-  ctaRow: { flexDirection: "row", gap: 8 },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  poster: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  stamp: { width: "22.8%", alignItems: "center", paddingVertical: 6, borderRadius: 12, borderWidth: 1.5, backgroundColor: "rgba(0,0,0,0.4)" },
-  stampImg: { width: 52, height: 52, borderRadius: 26 },
-  stampText: { color: "#cbbfa8", fontSize: 11, fontWeight: "800", marginTop: 3 },
-  goal: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  goalIcon: { width: 36, height: 36 },
-  goalPlate: { width: 36, height: 26 },
-  goalName: { color: colors.text, fontWeight: "800", fontSize: 15 },
-  track: { height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", marginTop: 6, overflow: "hidden" },
-  fill: { height: 6 },
-  count: { color: colors.muted, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  claimBtn: { backgroundColor: colors.gold, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  claimed: { color: "#7fd67f", fontWeight: "800", fontSize: 12 },
-  ghost: { paddingVertical: 12, alignItems: "center" },
-  result: { flex: 1, backgroundColor: "#0d0814", alignItems: "center", justifyContent: "center", padding: 24, gap: 8, overflow: "hidden" },
-  resultImg: { width: 130, height: 130, borderRadius: 65, borderWidth: 3 },
-  firstWin: { color: "#ffd36a", fontWeight: "900", fontSize: 16, textAlign: "center" },
-  bigKills: { color: "#ffcf8a", fontSize: 52, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  levelUp: { color: "#9be08a", fontWeight: "900", fontSize: 20 }
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NIGHT },
+  root: { flex: 1, backgroundColor: NIGHT, overflow: "hidden" },
+  scene: { position: "absolute", top: 0, left: 0, right: 0, width: "100%" },
+  top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 10 },
+  head: { alignItems: "center", paddingHorizontal: 14, marginTop: 2 },
+  tag: { color: "#ffedc8", fontSize: 14, letterSpacing: 1, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6, ...TITLE },
+  twist: { color: "#fff", fontSize: 14, lineHeight: 18, fontWeight: "700", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6, maxWidth: 330 },
+  stage: { flex: 1, minHeight: 150, alignItems: "center", justifyContent: "flex-end" },
+  side: { position: "absolute", top: 8, zIndex: 2 },
+  shadow: { position: "absolute", bottom: -4, width: 230, height: 26, borderRadius: 115, backgroundColor: "rgba(0,0,0,0.5)" },
+  stampBig: { position: "absolute", bottom: 26, transform: [{ rotate: "-9deg" }] },
+  who: { alignItems: "center", marginTop: 6, paddingHorizontal: 8 },
+  act: { paddingHorizontal: 18, marginTop: 14, width: "100%", maxWidth: 560, alignSelf: "center" },
+  say: { color: "#f3e6c4", fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center", marginBottom: 12, textShadowColor: "#000", textShadowRadius: 5 },
+  glass: { backgroundColor: GLASS, borderRadius: 14, overflow: "hidden", paddingHorizontal: 12, paddingVertical: 8 },
+  page: { paddingHorizontal: 14, gap: 8, width: "100%", maxWidth: 560, alignSelf: "center" },
+  small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
+  poster: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, marginTop: 6 },
+  cell: { width: "25%", alignItems: "center" },
+  ring: { width: 70, height: 70, borderRadius: 35, borderWidth: 4, overflow: "hidden", backgroundColor: "#160c1e", alignItems: "center", justifyContent: "center" },
+  ringImg: { width: 70, height: 70 },
+  mark: { position: "absolute", top: 46, right: "14%", width: 26, height: 26, borderRadius: 13, backgroundColor: "#2a1c3c", borderWidth: 2, borderColor: "#fff3d0", alignItems: "center", justifyContent: "center" },
+  markText: { color: "#fff", fontSize: 14, lineHeight: 18, fontWeight: "900" },
+  cellText: { color: "#ffd98a", fontSize: 14, fontWeight: "800", marginTop: 3, ...TITLE },
+  goal: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 16, backgroundColor: "rgba(28,14,38,0.94)", borderWidth: 2, borderColor: "#5a4070" },
+  goalReady: { borderColor: "#ffb52e", backgroundColor: "#4a2410" },
+  prize: { width: 56, height: 56, borderRadius: 28, borderWidth: 3, backgroundColor: "#160c1e", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  prizeImg: { width: 52, height: 52 },
+  goalPlate: { width: 36, height: 24 },
+  goalName: { color: "#fff3d0", fontWeight: "800", fontSize: 17, ...TITLE },
+  track: { height: 18, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.6)", borderWidth: 1, borderColor: "rgba(255,226,140,0.45)", marginTop: 6, overflow: "hidden", justifyContent: "center" },
+  fill: { position: "absolute", left: 0, top: 0, bottom: 0 },
+  count: { color: "#fff", fontSize: 12, lineHeight: 15, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 3, ...TITLE },
+  claimed: { color: "#9be08a", fontWeight: "800", fontSize: 14, ...TITLE },
+  date: { width: 56, height: 56, borderRadius: 14, borderWidth: 3, borderColor: "#ffc94a", backgroundColor: "#3a1c4e", alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  dateText: { color: "#ffd23c", fontSize: 15, lineHeight: 18, textAlign: "center", fontWeight: "900", ...TITLE },
+  result: { flex: 1, alignItems: "center", paddingHorizontal: 18, gap: 4, width: "100%", maxWidth: 560, alignSelf: "center" },
+  firstWin: { color: "#ffd98a", fontWeight: "900", fontSize: 17, textAlign: "center", textShadowColor: "#000", textShadowRadius: 5, ...TITLE }
 });

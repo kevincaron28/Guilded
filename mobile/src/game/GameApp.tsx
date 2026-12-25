@@ -28,7 +28,8 @@ import { payStreak } from "./streakRewards";
 import { claimDaily, giftsOpen, type Given } from "./dailyGifts";
 import { DailyRow, DailySheet } from "./DailyGifts";
 import { lockAccount } from "./seasonRun";
-import { HomeScreen, type Medallion } from "./HomeScreen";
+import { HomeScreen } from "./HomeScreen";
+import type { Medallion } from "./gameKit";
 import { FightsPage } from "./FightsPage";
 import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
@@ -253,7 +254,8 @@ export function GameApp({ origin }: { origin: string }) {
 
   // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
   if (!fontIn && !fontError) return <View style={styles.frame} />;
-  const full = page === "home";
+  // the painted screens reach the edges of the phone and keep clear of its bars themselves
+  const full = page === "home" || page === "festival" || page === "campaign";
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, full ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />

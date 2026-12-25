@@ -1,12 +1,13 @@
 // The player's style: title, nameplate frame and hero look, picked among those owned (game/cosmetics.ts), with a preview of the
 // hub's plate on top. On the season page, on every event's page and in Settings.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
+import { TITLE } from "../play/font";
 import { hw } from "../campaign/hallWords";
 import { readAccount, renownLevel, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
@@ -15,14 +16,14 @@ import { Nameplate } from "./Nameplate";
 import { lockAccount } from "./seasonRun";
 import { sw } from "./seasonWords";
 
-export function StylePicker({ lang, account, portrait, heroColor, change }: { lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
+export function StylePicker({ lang, account, portrait, heroColor, change, heading }: { /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
   const title = shownTitle(account), frame = shownFrame(account), look = shownLook(account);
   const titles = titleChoices(account), frames = frameChoices(account), looks = lookChoices(account);
   const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
     <Text style={[st.chipText, on && { color: colors.ink }]} numberOfLines={1}>{label}</Text>
   </Pressable>;
   return <>
-    <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>
+    {heading ?? <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>}
     <Animated.View entering={ZoomIn.springify().damping(14)}>
       <Nameplate frame={frame} style={st.preview}>
         <View style={st.previewRow}>
@@ -80,12 +81,12 @@ const st = StyleSheet.create({
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
   small: { color: colors.muted, fontSize: 12, marginTop: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  chip: { borderWidth: 1, borderColor: "#5a4a2a", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: "rgba(0,0,0,0.35)" },
-  chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  chipText: { color: colors.text, fontWeight: "700", fontSize: 12 },
-  preview: { backgroundColor: "rgba(0,0,0,0.45)", padding: 10, marginVertical: 8 },
+  chip: { borderWidth: 2, borderColor: "#7a5a24", borderRadius: 16, paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
+  chipOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a" },
+  chipText: { color: colors.text, fontWeight: "700", fontSize: 14, ...TITLE },
+  preview: { backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 14, padding: 10, marginVertical: 8 },
   previewRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   previewImg: { width: 48, height: 48 },
-  previewTitle: { color: "#f3e6c4", fontWeight: "800", fontSize: 15 },
+  previewTitle: { color: "#fff3d0", fontWeight: "800", fontSize: 17, ...TITLE },
   rewardName: { color: colors.text, fontWeight: "700" }
 });

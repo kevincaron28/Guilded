@@ -103,7 +103,8 @@ export function Pill({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 const st = StyleSheet.create({
-  plate: { width: "100%", flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
+  // no width here: ImageBackground hands a width of 100% to its picture, and on a phone that leaves out the padding
+  plate: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 16, paddingBottom: 14 },
   face: { width: 70, height: 70, borderRadius: 35, borderWidth: 4, backgroundColor: "#1c0f18", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   faceImg: { width: 74, height: 74 },
   faceIcon: { width: 62, height: 62 },

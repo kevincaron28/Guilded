@@ -16,6 +16,9 @@ import { CALENDAR_EMBERS, calendarToday } from "./returnCalendar";
 import { RewardIcon, rewardFull, rewardLabel } from "./RewardIcon";
 import { shortDate } from "./seasonWords";
 import { Glyph } from "../play/Glyph";
+import { Outlined } from "../play/Outlined";
+import { PlateButton } from "./gameKit";
+import { fitSize } from "./textFit";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
 
@@ -23,8 +26,9 @@ const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakN
 function Day({ n, gift, state, hero, caption }: { n: number; gift: Gift; state: "done" | "now" | "later"; hero: number; caption?: string }) {
   return <View style={[st.day, state === "done" && st.dayDone, state === "now" && st.dayNow]}>
     <Text style={[st.dayNum, state === "now" && { color: colors.gold }]}>{n}</Text>
-    <RewardIcon r={gift} hero={hero} size={26} />
-    <Text style={st.dayText} numberOfLines={1}>{state === "done" ? "✓" : caption ?? ""}</Text>
+    <RewardIcon r={gift} hero={hero} size={30} />
+    <Text style={st.dayText} numberOfLines={1}>{caption ?? ""}</Text>
+    {state === "done" ? <View style={st.tick}><Text style={st.tickText}>✓</Text></View> : null}
   </View>;
 }
 
@@ -52,8 +56,8 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
       <Animated.View entering={ZoomIn.springify().damping(16)} style={st.card}>
         <ImageBackground source={PAGE_BANNER.gifts} style={st.head} resizeMode="cover">
           <View style={st.headShade} />
-          {given ? <Confetti height={92} /> : null}
-          <Text style={st.title}>{given ? dg(lang, "got") : dg(lang, "title")}</Text>
+          {given ? <Confetti height={150} /> : null}
+          <View style={{ alignItems: "center" }}><Outlined size={fitSize((given ? dg(lang, "got") : dg(lang, "title")).toUpperCase(), 38, 300)} color="#ffd23c" edge="#6a2a00">{(given ? dg(lang, "got") : dg(lang, "title")).toUpperCase()}</Outlined></View>
           <Text style={st.sub}>{given ? (given.rested ? dg(lang, "rested") : dg(lang, "more")) : dg(lang, "sub")}</Text>
         </ImageBackground>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={st.body}>
@@ -102,9 +106,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
           </View>
         </ScrollView>
         <View style={st.foot}>
-          <Pressable onPress={open && !given ? () => { cue("coins", 0); cue("chest", 250); onClaim(); } : onClose} accessibilityRole="button" style={({ pressed }) => [st.cta, pressed && { transform: [{ scale: 0.98 }] }]}>
-            <Text style={st.ctaText}>{dg(lang, open && !given ? "claim" : "go")}</Text>
-          </Pressable>
+          <PlateButton key={given ? "go" : "claim"} label={dg(lang, open && !given ? "claimShort" : "go").toUpperCase()} says={dg(lang, open && !given ? "claim" : "go")} small base={36} onPress={open && !given ? () => { cue("coins", 0); cue("chest", 250); onClaim(); } : onClose} />
         </View>
       </Animated.View>
     </View>
@@ -127,36 +129,35 @@ export function DailyRow({ lang, account, today, onOpen }: { lang: Lang; account
 }
 
 const st = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "center", alignItems: "center", padding: 16 },
-  card: { width: "100%", maxWidth: 440, maxHeight: "94%", backgroundColor: "#150e1d", borderRadius: 20, borderWidth: 2, borderColor: colors.gold, overflow: "hidden" },
-  head: { height: 92, justifyContent: "flex-end", paddingHorizontal: 16, paddingBottom: 10 },
-  headShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(12,7,18,0.5)" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
-  sub: { color: "#f3e6c4", fontSize: 13, fontWeight: "600", textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
+  scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.76)", justifyContent: "center", alignItems: "center", padding: 14 },
+  card: { width: "100%", maxWidth: 440, maxHeight: "96%", backgroundColor: "#1a0d26", borderRadius: 22, borderWidth: 3, borderColor: "#ffb52e", overflow: "hidden" },
+  head: { height: 150, justifyContent: "flex-end", paddingHorizontal: 14, paddingBottom: 8 },
+  headShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(12,7,18,0.22)" },
+  sub: { color: "#fff3d0", fontSize: 15, fontWeight: "800", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6, ...TITLE },
   body: { padding: 12, gap: 10 },
-  block: { borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", backgroundColor: "rgba(0,0,0,0.35)", padding: 10, gap: 8 },
+  block: { borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "rgba(0,0,0,0.35)", padding: 10, gap: 8 },
   rowHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  label: { color: colors.gold, fontSize: 12, fontWeight: "800", letterSpacing: 1.2, flexShrink: 1 },
-  count: { color: "#f3e6c4", fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  label: { color: "#ffd98a", fontSize: 18, fontWeight: "800", flexShrink: 1, ...TITLE },
+  count: { color: "#fff3d0", fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"], ...TITLE },
   days: { flexDirection: "row", gap: 4 },
-  day: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 5, borderRadius: 9, borderWidth: 1, borderColor: "#3a2c4c", backgroundColor: "#1c1428" },
-  dayDone: { opacity: 0.5 },
-  dayNow: { borderColor: colors.gold, borderWidth: 2, backgroundColor: "#33260f" },
-  dayNum: { color: "#b9adc9", fontSize: 11, fontWeight: "800" },
-  dayText: { color: "#ffcf8a", fontSize: 12, fontWeight: "800" },
-  small: { color: "#bdb3a4", fontSize: 12, lineHeight: 17 },
-  flame: { color: "#ffcf8a", fontWeight: "900", fontSize: 14 },
+  day: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 6, borderRadius: 11, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "#24163a" },
+  dayDone: { borderColor: "#5f9a5f", backgroundColor: "#16281a" },
+  dayNow: { borderColor: "#fff3d0", backgroundColor: "#c8641a", transform: [{ scale: 1.08 }], shadowColor: "#ffc94a", shadowOpacity: 0.9, shadowRadius: 8, elevation: 6 },
+  dayNum: { color: "#cbbfe0", fontSize: 12, fontWeight: "800", ...TITLE },
+  dayText: { color: "#ffe2a8", fontSize: 14, lineHeight: 17, fontWeight: "800", ...TITLE },
+  tick: { position: "absolute", bottom: -7, width: 20, height: 20, borderRadius: 10, backgroundColor: "#3fa04a", borderWidth: 2, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
+  tickText: { color: "#fff", fontSize: 11, lineHeight: 14, fontWeight: "900" },
+  small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
+  flame: { color: "#ffcf8a", fontWeight: "900", fontSize: 17, ...TITLE },
   next: { flexDirection: "row", alignItems: "center", gap: 12 },
-  track: { height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.12)", overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: "#ff9a4a" },
-  got: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14, borderWidth: 1.5, borderColor: colors.gold, backgroundColor: "#2a1f08" },
-  gotName: { color: "#fff6e0", fontWeight: "800", fontSize: 17 },
-  foot: { padding: 12, paddingTop: 2 },
-  cta: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 50, alignItems: "center", justifyContent: "center", borderBottomWidth: 4, borderBottomColor: "#7a5414" },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 17, ...TITLE },
+  track: { height: 14, borderRadius: 7, backgroundColor: "rgba(0,0,0,0.6)", borderWidth: 1, borderColor: "rgba(255,226,140,0.45)", overflow: "hidden" },
+  fill: { height: 14, backgroundColor: "#ff9a4a" },
+  got: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 16, borderWidth: 2, borderColor: "#ffb52e", backgroundColor: "#4a2410" },
+  gotName: { color: "#fff3d0", fontWeight: "800", fontSize: 20, ...TITLE },
+  foot: { paddingHorizontal: 14, paddingBottom: 8, paddingTop: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
   rowOpen: { borderColor: colors.gold, backgroundColor: "#33260f" },
-  rowTitle: { color: "#fff6e0", fontSize: 16, fontWeight: "800" },
+  rowTitle: { color: "#fff3d0", fontSize: 18, fontWeight: "800", ...TITLE },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#3fbf5f" },
   chev: { color: colors.gold, fontSize: 28 }
 });

@@ -20,6 +20,7 @@ const C = {
   pickClass: { en: "PICK A CLASS", fr: "CHOISIS UNE CLASSE" },
   play: { en: "Play", fr: "Jouer" },
   map: { en: "The road", fr: "La route" },
+  zones: { en: "Zones", fr: "Zones" },
   heroic: { en: "Heroic", fr: "Héroïque" },
   normal: { en: "Normal", fr: "Normal" },
   heroicLocked: { en: "Heroic opens at level 60 once the Ashen Necropolis falls.", fr: "L'héroïque s'ouvre au niveau 60 quand la nécropole cendrée tombe." },

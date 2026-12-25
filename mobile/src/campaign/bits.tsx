@@ -22,6 +22,11 @@ export function Money({ copper, small }: { copper: number; small?: boolean }) {
 }
 
 /** An amount of embers with their painted icon, the same everywhere (the hub, the Hall, bounties, results). */
+/** The purse on a dark pill with a gold edge, for a page's top row. */
+export function GoldPill({ copper, label }: { copper: number; label: string }) {
+  return <View style={styles.goldPill} accessible accessibilityLabel={label}><Money copper={copper} small /></View>;
+}
+
 export function Embers({ n, prefix = "", style, size = 16 }: { n: number; prefix?: string; style?: StyleProp<TextStyle>; size?: number }) {
   return <View style={styles.embers}>
     <Image source={UPGRADE_ICON.heat} style={{ width: size, height: size, borderRadius: 3 }} />
@@ -52,6 +57,7 @@ export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Ite
 }
 
 const styles = StyleSheet.create({
+  goldPill: { minWidth: 60, minHeight: 34, borderRadius: 17, paddingHorizontal: 10, backgroundColor: "rgba(18,8,24,0.72)", borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   embers: { flexDirection: "row", alignItems: "center", gap: 4 },
   money: { flexDirection: "row", alignItems: "center", gap: 6 },
   coinPart: { flexDirection: "row", alignItems: "center", gap: 2 },

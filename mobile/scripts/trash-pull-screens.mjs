@@ -44,6 +44,9 @@ const online = (at, off) => (ws) => {
       say({ t: "friends", list: [
         { id: "f1", name: "Tessaline", tag: "1180", state: "friend", st: "on", at }, { id: "f2", name: "Brix", tag: "7731", state: "friend", st: "run", fight: "brightvale-9", heroic: false, seats: 3, at },
         { id: "f3", name: "Oakhollow", tag: "2054", state: "friend", st: "off", at: at - 7_200_000 }, { id: "f4", name: "Quillfeather", tag: "9032", state: "in" }, { id: "f5", name: "Pim", tag: "3309", state: "played" }] });
+    } else if (m.t === "create") {
+      say({ t: "room", code: "QWERT", seat: 0, token: "x", host: 0, phase: "lobby", dungeon: m.dungeon, heroic: false, heat: {}, public: true,
+        members: [{ name: m.name, hero: m.hero, save: m.save, ready: false, online: true }, { name: "Tessaline", hero: "priest", save: m.save, ready: true, online: true }] });
     } else if (m.t === "save") say({ t: "saved", at });
     else if (m.t === "lobbies") say({ t: "lobbies", list: [{ room: "ABCD", fight: "brightvale-9", heroic: false, seats: 2, lo: 5, hi: 9, roles: { tank: 1, healer: 0, damage: 1 }, host: "Tessaline", friend: true }] });
   });
@@ -56,9 +59,9 @@ const PULLED = (n, kills, claimed) => ({ "great-pull-2027": { stamps: ["brightva
 const SCENES = {
   "new-player": { day: "2027-01-07", store: () => ({}), run: async (s) => { await s.shot("hub-new", { fold: true }); await s.home("Fights", "Combats"); await s.shot("fights-new"); } },
   gifts: { day: "2027-01-12", gifts: true, store: () => ({ ...save("young", (_c, a) => { a.calendar = { claimed: 3, last: "2027-01-11" }; a.signIn = { last: "2027-01-11", streak: 6, best: 6, paid: [3] }; a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: "2027-01-11" } } }; }), ...CLOSED }), run: async (s) => {
-    await s.shot("gifts"); await s.tap("Claim today's gifts", "Prendre les cadeaux du jour"); await s.page.waitForTimeout(1200); await s.shot("gifts-claimed"); } },
+    await s.shot("gifts"); await s.page.getByRole("button", { name: /^(Claim today's gifts|Prendre les cadeaux du jour)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("gifts-claimed"); } },
   "gifts-late": { day: "2027-03-12", gifts: true, store: () => ({ ...save("veteran", (_c, a) => { a.calendar = { claimed: 30, last: "2027-03-10" }; a.signIn = { last: "2027-03-10", streak: 29, best: 29, paid: [3, 7, 14, 21] }; }), ...CLOSED }), run: async (s) => {
-    await s.shot("gifts-late"); await s.tap("Claim today's gifts", "Prendre les cadeaux du jour"); await s.page.waitForTimeout(1200); await s.shot("gifts-late-claimed"); } },
+    await s.shot("gifts-late"); await s.page.getByRole("button", { name: /^(Claim today's gifts|Prendre les cadeaux du jour)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("gifts-late-claimed"); } },
   hub: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.shot("hub", { fold: true }); await s.page.getByRole("button", { name: /^(Next hero|Héros suivant)/ }).click(); await s.page.waitForTimeout(900); await s.shot("hub-hero", { fold: true }); await s.home("Fights", "Combats"); await s.shot("fights"); } },
   "hub-news": { day: "2027-01-03", store: () => ({ ...save("young"), "trashpull.whatsnew.v1": "1.0.0" }), run: async (s) => { await s.shot("hub-news", { fold: true }); } },
   "hub-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED, "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "keys"] }), run: async (s) => { await s.shot("hub-veteran", { fold: true }); await s.home("Fights", "Combats"); await s.shot("fights-veteran"); } },
@@ -78,14 +81,15 @@ const SCENES = {
     await s.tap("Brightvale", "Clairval", { last: true }); await s.shot("zone"); await s.tap(/LV 2$/i, /NIV 2$/i); await s.shot("briefing", { fold: true }); } },
   "road-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.home("Road", "Route"); await s.shot("road-veteran");
-    await s.tap("Heroic", "Héroïque"); await s.shot("road-heroic"); await s.tap(/^Key \+\d+ ›/, /^Clé \+\d+ ›/); await s.shot("key-briefing", { fold: true }); } },
-  character: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
+    await s.tap("Heroic", "Héroïque"); await s.shot("road-heroic"); await s.tap(/^Key \+\d+$/, /^Clé \+\d+$/); await s.shot("key-briefing", { fold: true }); } },
+  character: { day: "2027-01-12", store: () => ({ ...save("veteran", (c) => { const worn = Object.values(c.heroes.warrior.gear); c.bag = [...worn, ...worn.slice(2, 7)].map((it, i) => ({ ...it, uid: 9000 + i, quality: [4, 3, 2, 1, 0][i % 5], ilvl: it.ilvl + (i % 4) - 1 })); }), ...CLOSED }), run: async (s) => {
     await s.home("Heroes", "Héros"); await s.tap("Character", "Personnage"); await s.shot("character-gear");
-    await s.tap(/^Bags|^BAGS/, /^Sacs|^SACS/); await s.shot("character-bags"); await s.tap(/^Talents|^TALENTS/, /^Talents|^TALENTS/); await s.shot("character-talents"); } },
+    await s.tap(/^Bags|^BAGS/, /^Sacs|^SACS/); await s.shot("character-bags"); await s.page.getByRole("button", { name: /^(Weapon|Arme)$/ }).last().click(); await s.page.waitForTimeout(500); await s.shot("character-item", { fold: true }); await s.tap(/^Talents|^TALENTS/, /^Talents|^TALENTS/); await s.shot("character-talents"); } },
   hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.home("Hall", "Hall"); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
   coop: { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop"); } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
+  party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Create a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
   "season-embers": { day: "2027-04-10", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.shot("hub-embers", { fold: true }); await s.home("Fights", "Combats"); await s.tap("Season of Embers", "Saison des Braises"); await s.shot("season-embers"); } },
   codex: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.codex = { m: ["crypt_rat", "bat", "meadow_wolf", "bristle_boar"], b: ["greymane"], w: ["ember_bolt", "cleave"], day: "2027-02-20", paid: 60, owed: 25 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Codex", "Codex"); await s.shot("codex"); } },

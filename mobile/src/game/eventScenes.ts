@@ -1,9 +1,18 @@
-// The dated events' tall backdrops and the headliners cut out to stand on them (mobile/scripts/gen-event-art.py).
+// The tall backdrops of the dated events and of the game's pages, and the headliners cut out to stand on them (mobile/scripts/gen-event-art.py).
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const SCENES: Record<string, number> = {
   "great-pull-2027": require("../../assets/game/home/event-great-pull-2027.webp"),
   "horde-weeks-2027": require("../../assets/game/home/event-horde-weeks-2027.webp"),
   "ember-night-2027": require("../../assets/game/home/event-ember-night-2027.webp")
+};
+export const PAGE_SCENE = {
+  hall: require("../../assets/game/home/page-hall.webp") as number, friends: require("../../assets/game/home/page-friends.webp") as number,
+  coop: require("../../assets/game/home/page-coop.webp") as number, armory: require("../../assets/game/home/page-armory.webp") as number,
+  endless: require("../../assets/game/home/page-endless.webp") as number
+};
+/** One hall per arena of the daily crypt. */
+export const CRYPT_SCENE: Record<string, number> = {
+  crypt: require("../../assets/game/home/crypt-crypt.webp"), ossuary: require("../../assets/game/home/crypt-ossuary.webp"), flooded: require("../../assets/game/home/crypt-flooded.webp")
 };
 export const HEADLINER_ART: Record<string, number> = {
   old_bristleback: require("../../assets/game/bosses/old_bristleback.webp"),

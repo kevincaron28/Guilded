@@ -128,10 +128,29 @@ def in_fight():
     return not any(t in ("‹ Back", "PRIZES", "Fight", "Enter the crypt", "Go", BROKEN) for t, _, _ in texts())
 
 
+def windows(pkg):
+    """How many windows the game has open: a fight is one of its own over the page that started it."""
+    return len(re.findall(r"Window #\d+ Window\{[^}]*" + re.escape(pkg), shell("dumpsys window windows")))
+
+
+def start_headliner(pkg, w, h):
+    """The event page's one big button ("Fight. <headliner>"), at the foot of its first screen. The page breathes, so it cannot always
+    be read: then the button's own place. Returns whether a fight opened over the page."""
+    before = windows(pkg)
+    spot = next(((x, y) for t, x, y in texts() if t.startswith(("Fight. ", "Again. "))), None)
+    # twice at most: the button waits for the game's own files the first time
+    for x, y in [spot or (w // 2, int(h * 0.83)), (w // 2, int(h * 0.86))]:
+        shell(f"input tap {x} {y}")
+        time.sleep(6)
+        if windows(pkg) > before:
+            return True
+    return False
+
+
 # every page of the game: the link that opens it and words that are on it (any one of them). A page with a running clock cannot be
 # read (uiautomator waits for it to stand still), so it only counts as broken when the error screen, which is still, is there.
 PAGES = [
-    ("campaign", ["Brightvale", "Harrowfields", "Cinderdeep", "Blightmarch", "Your characters"]),
+    ("campaign", ["Brightvale", "Harrowfields", "Cinderdeep", "Blightmarch", "YOUR CHARACTERS"]),
     ("coop", ["Play with AI allies", "PLAY WITH AI ALLIES"]),
     ("daily", ["Daily run", "DAILY DUNGEON RUN", "CHOOSE YOUR CLASS", "Practice"]),
     ("endless", ["Endless Horde"]),
@@ -341,10 +360,10 @@ def main():
             print("  on screen: " + " | ".join(seen[:70]))
             if any(BROKEN in t for t in seen):
                 problems.append(f"{day}: the event page stops with \"{BROKEN}\"")
-            if not any(event in t for t in seen):
+            if seen and not any(event.lower() in t.lower() for t in seen):
                 problems.append(f"{day}: the event page does not say {event}")
             if fight:
-                started = tap_text("Enter the crypt" if "Crypt" in event else "Fight", w, h)
+                started = tap_text("Enter the crypt", w, h) if "Crypt" in event else start_headliner(pkg, w, h)
                 if not started:
                     problems.append(f"{day}: no Fight button")
                 time.sleep(8)

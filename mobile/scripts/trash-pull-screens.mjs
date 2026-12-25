@@ -49,6 +49,9 @@ const online = (at, off) => (ws) => {
   });
 };
 
+/** The Great Pull with the first `n` headliners beaten, this many monsters cleared and these prizes taken. */
+const PULLED = (n, kills, claimed) => ({ "great-pull-2027": { stamps: ["brightvale", "harrowfields", "gloamwood", "mirefen", "sunscar", "frosthollow", "cinderdeep", "blightmarch"].flatMap((z) => [`${z}-8`, `${z}-9`]).slice(0, n), n: { kills }, claimed } });
+
 /** Each scenario: the save, the day, and the steps to its screens. `s` has tap (by its English and French label), shot and page. */
 const SCENES = {
   "new-player": { day: "2027-01-07", store: () => ({}), run: async (s) => { await s.shot("hub-new", { fold: true }); await s.home("Fights", "Combats"); await s.shot("fights-new"); } },
@@ -66,15 +69,18 @@ const SCENES = {
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
-  heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes"); } },
+  heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
+    await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },
+  "heroes-first": { day: "2027-01-07", store: () => ({ ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes-first"); } },
+  "heroes-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran", (c) => { const w = c.heroes.warrior; c.heroes.rogue = { ...clone(w), level: 34, xp: 900 }; c.heroes.priest = { ...clone(w), level: 12, xp: 100 }; }), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes-veteran"); } },
   road: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.home("Road", "Route"); await s.shot("road");
     await s.tap("Brightvale", "Clairval", { last: true }); await s.shot("zone"); await s.tap(/LV 2$/i, /NIV 2$/i); await s.shot("briefing", { fold: true }); } },
   "road-veteran": { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.home("Heroes", "Héros"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.shot("road-veteran");
+    await s.home("Road", "Route"); await s.shot("road-veteran");
     await s.tap("Heroic", "Héroïque"); await s.shot("road-heroic"); await s.tap(/^Key \+\d+ ›/, /^Clé \+\d+ ›/); await s.shot("key-briefing", { fold: true }); } },
   character: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.home("Heroes", "Héros"); await s.tap(/^Warrior · /, /^Guerrier · /); await s.tap("Character", "Personnage"); await s.shot("character-gear");
+    await s.home("Heroes", "Héros"); await s.tap("Character", "Personnage"); await s.shot("character-gear");
     await s.tap(/^Bags|^BAGS/, /^Sacs|^SACS/); await s.shot("character-bags"); await s.tap(/^Talents|^TALENTS/, /^Talents|^TALENTS/); await s.shot("character-talents"); } },
   hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.home("Hall", "Hall"); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
@@ -84,6 +90,15 @@ const SCENES = {
   "season-embers": { day: "2027-04-10", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.shot("hub-embers", { fold: true }); await s.home("Fights", "Combats"); await s.tap("Season of Embers", "Saison des Braises"); await s.shot("season-embers"); } },
   codex: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.codex = { m: ["crypt_rat", "bat", "meadow_wolf", "bristle_boar"], b: ["greymane"], w: ["ember_bolt", "cleave"], day: "2027-02-20", paid: 60, owed: 25 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Codex", "Codex"); await s.shot("codex"); } },
   "event-pull": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-great-pull"); } },
+  "event-pull-soon": { day: "2027-01-03", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-pull-soon"); } },
+  // today's headliner beaten and prizes to claim, then the last days with every headliner out, then the days after the end
+  "event-pull-won": { day: "2027-01-14", store: () => ({ ...save("veteran", (_c, a) => { a.festivals = PULLED(8, 23000, [0]); }), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-pull-won"); } },
+  "event-pull-over": { day: "2027-01-26", store: () => ({ ...save("veteran", (_c, a) => { a.festivals = PULLED(8, 23000, [0]); }), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-pull-over"); } },
+  "event-ember": { day: "2027-04-22", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Ember Night", "Nuit des Braises"); await s.shot("event-ember"); } },
+  // a whole headliner fight from the event's big button to its own result
+  "event-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+    await s.tap("The Great Pull", "Le Grand Ménage"); await s.page.getByRole("button", { name: /^(Fight|Combattre)\. / }).click({ timeout: 15000 }); await s.page.waitForTimeout(3000);
+    await s.play(300000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
   "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
   "event-frost": { day: "2027-02-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Frostfall", "Tombée du givre"); await s.shot("event-frostfall"); } },
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one

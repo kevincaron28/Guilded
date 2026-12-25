@@ -1,6 +1,6 @@
 // The player's style: title, nameplate frame and hero look, picked among those owned (game/cosmetics.ts), with a preview of the
 // hub's plate on top. On the season page, on every event's page and in Settings.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
@@ -15,14 +15,14 @@ import { Nameplate } from "./Nameplate";
 import { lockAccount } from "./seasonRun";
 import { sw } from "./seasonWords";
 
-export function StylePicker({ lang, account, portrait, heroColor, change }: { lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
+export function StylePicker({ lang, account, portrait, heroColor, change, heading }: { /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
   const title = shownTitle(account), frame = shownFrame(account), look = shownLook(account);
   const titles = titleChoices(account), frames = frameChoices(account), looks = lookChoices(account);
   const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
     <Text style={[st.chipText, on && { color: colors.ink }]} numberOfLines={1}>{label}</Text>
   </Pressable>;
   return <>
-    <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>
+    {heading ?? <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>}
     <Animated.View entering={ZoomIn.springify().damping(14)}>
       <Nameplate frame={frame} style={st.preview}>
         <View style={st.previewRow}>

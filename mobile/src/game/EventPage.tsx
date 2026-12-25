@@ -3,7 +3,7 @@
 // the game screen with the event's run (game/eventRun.ts) and a result card of its own.
 import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { crowdThin } from "../play/save";
@@ -40,7 +40,7 @@ import { shortDate, seasonGainLine, sw } from "./seasonWords";
 import { UNLOCKS, gameDay, unlocked } from "./unlocks";
 import { GLYPHS, Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
-import { GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
+import { GLASS, GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
 import { fitSize, twoLines } from "./textFit";
 import { SeasonGainLine } from "./SeasonGainLine";
 
@@ -55,7 +55,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; /** The day it started: one that runs past midnight on the last day still counts. */ day: string; run: RunState; stage: string; secondWind: boolean; chestHeal: boolean } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
-  const settled = useRef(0), scroller = useRef<ScrollView>(null), prizesAt = useRef(0);
+  const settled = useRef(0), scroller = useRef<ScrollViewInstance>(null), prizesAt = useRef(0);
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), breath = useBreath();
   const bossSize = Math.min(width * 0.78, tall * (tall < 700 ? 0.38 : 0.4), 380);
   useBack(true, onExit);
@@ -119,7 +119,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const live = phase === "live", missed = open.find((stage) => !state.stamps.includes(stage));
   const star = live ? head ?? missed ?? open[open.length - 1] : phase === "soon" ? def.parade?.[0] : undefined;
   const starBoss = star ? bossOf(star) : undefined, beaten = !!star && state.stamps.includes(star);
-  const starTag = phase === "soon" ? ew(lang, "soon", { date: shortDate(lang, def.start) }) : head ? ew(lang, "headlinerToday") : missed ? ew(lang, "stillToBeat") : ew(lang, "allBeaten");
+  const starTag = phase === "soon" ? null : head ? ew(lang, "headlinerToday") : missed ? ew(lang, "stillToBeat") : ew(lang, "allBeaten");
   const small = tall < 700, room = Math.min(width, 560) - 28;
   // the page's first screen is one picture with one button at its foot, and the top of the parade peeks out under it
   const fold = phase === "claim" ? undefined : tall - insets.bottom - (small ? 44 : 64);
@@ -131,7 +131,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
 
   return <View style={st.root} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
     <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
-      <Image source={eventScene(def.id)} style={[st.scene, { height: Math.max((width * 1560) / 720, tall) }]} resizeMode="cover" />
+      <Image source={eventScene(def.id)} style={[st.scene, { height: Math.max((width * 1560) / 720, tall) }, phase === "claim" && { opacity: 0.35 }]} resizeMode="cover" />
       {live ? <Confetti count={small ? 10 : 16} height={tall * 0.7} /> : null}
 
       <View style={{ paddingTop: insets.top + 8, ...(fold ? { minHeight: fold } : {}) }}>
@@ -148,7 +148,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
 
         {/* the headliner, with tomorrow's in the dark on one side and the next prize on the other */}
         {fold ? <View style={st.stage}>
-          {comingBoss ? <View style={[st.side, { left: 6 }]}><Medal small={small} m={{ key: "next", label: ew(lang, "tomorrow"), sub: comingBoss.name[lang].split(" ").length > 3 ? undefined : comingBoss.name[lang], art: portraitOf(comingBoss.id) ?? 0, color: "#8a7aa8", dim: true, onPress: () => scroller.current?.scrollTo({ y: fold - 20, animated: true }) } as Medallion} /></View> : null}
+          {comingBoss ? <View style={[st.side, { left: 6 }]}><Medal small={small} m={{ key: "next", label: ew(lang, "tomorrow"), sub: comingBoss.name[lang].length > 14 ? undefined : comingBoss.name[lang], art: portraitOf(comingBoss.id) ?? 0, color: "#8a7aa8", dim: true, onPress: () => scroller.current?.scrollTo({ y: fold - 20, animated: true }) } as Medallion} /></View> : null}
           {live && goal ? <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "prize", label: ew(lang, claims.length ? "claim" : "nextPrize"), sub: `${short(Math.min(metricValue(state, goal.metric), goal.need))}/${short(goal.need)}`, art: GLYPHS.gift, color: "#ffc94a", hot: claims.length > 0, onPress: toPrizes }} /></View> : null}
           {starBoss ? <>
             <View style={st.shadow} />
@@ -160,7 +160,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         </View> : <View style={{ height: 40 }} />}
 
         {starBoss ? <View style={st.who}>
-          <Text style={st.tag}>{starTag.toUpperCase()}</Text>
+          {starTag ? <Text style={st.tag}>{starTag.toUpperCase()}</Text> : null}
           {phase === "soon" ? null : twoLines(starBoss.name[lang], 20).map((line) => <View key={line} style={{ marginBottom: -4 }}><Outlined size={fitSize(line, small ? 26 : 32, room * 1.2)} edge="#120818">{line}</Outlined></View>)}
         </View> : null}
 
@@ -176,7 +176,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           {live && hero && h && heroDef && star ? <PlateButton label={ew(lang, beaten ? "again" : "fight").toUpperCase()} says={`${ew(lang, beaten ? "again" : "fight")}. ${starBoss?.name[lang] ?? ""}`} sub={ew(lang, "heroAt", { name: heroDef.name[lang], n: h.level })}
             art={portrait} ring={readable(heroDef.color)} small={small} disabled={!Game} onPress={() => start(star)} /> : null}
           {live && hero && !def.parade ? <>
-            <Text style={st.say}>{def.about[lang]}</Text>
+            <Text style={[st.say, st.glass]}>{def.about[lang]}</Text>
             {metrics.has("endless") ? <PlateButton label={ew(lang, "goEndless").toUpperCase()} {...(h && heroDef ? { sub: ew(lang, "heroAt", { name: heroDef.name[lang], n: h.level }) } : {})} art={portrait} {...(heroDef ? { ring: readable(heroDef.color) } : {})} small={small} base={small ? 30 : 36} onPress={() => onPlay("endless")} /> : null}
             {metrics.has("weekly") ? <GoldButton quiet label={ew(lang, "goWeekly")} onPress={() => onPlay("daily")} style={{ marginTop: 8 }} /> : null}
           </> : null}
@@ -193,8 +193,8 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
               return <Pressable key={stage} onPress={() => start(stage)} disabled={!isOpen || !hero || !Game} accessibilityRole="button" accessibilityLabel={isOpen || won ? `${boss?.name[lang]}${won ? `. ${ew(lang, "beaten")}` : ""}` : ew(lang, "opensOn", { date })}
                 style={({ pressed }) => [st.cell, pressed && { transform: [{ scale: 0.93 }] }]}>
                 <View style={[st.ring, { borderColor: won ? "#7fd67f" : isOpen ? (stage === head ? "#ff6a3a" : "#ffc94a") : "#4a3a62" }]}><Image source={portraitOf(boss?.id ?? "")} style={[st.ringImg, !isOpen && !won && { opacity: 0.22 }]} /></View>
-                {won ? <View style={[st.mark, { backgroundColor: "#3fa04a" }]}><Text style={st.markText}>✓</Text></View> : !isOpen ? <View style={st.mark}><Glyph k="lock" size={15} /></View> : null}
-                <Text style={[st.cellText, won ? { color: "#9be08a" } : isOpen ? null : { color: "#a99bc0" }]} numberOfLines={1} adjustsFontSizeToFit>{won ? ew(lang, "beaten") : isOpen ? ew(lang, "fight") : date}</Text>
+                {won ? <View style={[st.mark, { backgroundColor: "#3fa04a" }]}><Text style={st.markText}>✓</Text></View> : !isOpen && live ? <View style={st.mark}><Glyph k="lock" size={15} /></View> : null}
+                <Text style={[st.cellText, won ? { color: "#9be08a" } : isOpen ? null : { color: "#a99bc0" }]} numberOfLines={1} adjustsFontSizeToFit>{won ? ew(lang, "beaten") : isOpen ? ew(lang, "fight") : live ? date : " "}</Text>
               </Pressable>;
             })}
           </View>
@@ -209,7 +209,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         {next.length ? <>
           <SectionTitle>{ew(lang, "coming")}</SectionTitle>
           {next.map((u) => <View key={u.id} style={st.goal} accessible accessibilityLabel={`${u.name[lang]}. ${ew(lang, "opensOn", { date: shortDate(lang, u.day) })}`}>
-            <View style={st.date}><Text style={st.dateText} numberOfLines={2} adjustsFontSizeToFit>{shortDate(lang, u.day).toUpperCase()}</Text></View>
+            <View style={st.date}>{shortDate(lang, u.day).toUpperCase().split(" ").map((bit) => <Text key={bit} style={[st.dateText, bit.length > 3 && { fontSize: 13 }]} numberOfLines={1}>{bit}</Text>)}</View>
             <View style={{ flex: 1 }}><Text style={st.goalName}>{u.name[lang]}</Text><Text style={st.small}>{u.text[lang]}</Text></View>
           </View>)}
         </> : null}
@@ -294,6 +294,7 @@ const st = StyleSheet.create({
   who: { alignItems: "center", marginTop: 6, paddingHorizontal: 8 },
   act: { paddingHorizontal: 18, marginTop: 14, width: "100%", maxWidth: 560, alignSelf: "center" },
   say: { color: "#f3e6c4", fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center", marginBottom: 12, textShadowColor: "#000", textShadowRadius: 5 },
+  glass: { backgroundColor: GLASS, borderRadius: 14, overflow: "hidden", paddingHorizontal: 12, paddingVertical: 8 },
   page: { paddingHorizontal: 14, gap: 8, width: "100%", maxWidth: 560, alignSelf: "center" },
   small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
   poster: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, marginTop: 6 },

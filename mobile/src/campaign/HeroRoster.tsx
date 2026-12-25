@@ -82,7 +82,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
           return <Animated.View key={d.id} entering={FadeInDown.delay(i * 25)} style={st.cell}>
             <Pressable onPress={() => setId(d.id)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${d.name[lang]}. ${mine ? c(lang, "level", { n: mine.level }) : c(lang, "notStarted")}`} style={({ pressed }) => [{ alignItems: "center" }, pressed && { transform: [{ scale: 0.92 }] }]}>
               <View style={[st.ring, { width: cell, height: cell, borderRadius: cell / 2, borderColor: on ? "#fff3d0" : mine ? d.color : d.color + "88" }, on && { shadowColor: d.color, shadowOpacity: 1, shadowRadius: 12, elevation: 8, backgroundColor: d.color + "66" }]}>
-                <Image source={PORTRAITS[d.id]} style={[{ width: cell - 6, height: cell - 6 }, !mine && !on && { opacity: 0.6 }]} />
+                <Image source={PORTRAITS[d.id]} style={[{ width: cell - 6, height: cell - 6 }, !mine && !on && { opacity: 0.8 }]} />
               </View>
               {mine ? <View style={st.badge}><Text style={st.badgeText}>{mine.level}</Text></View> : null}
               {!any && d.id === "warrior" ? <Text style={st.here}>{c(lang, "startHereTag")}</Text>

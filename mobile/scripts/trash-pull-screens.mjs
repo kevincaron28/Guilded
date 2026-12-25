@@ -50,7 +50,7 @@ const online = (at, off) => (ws) => {
 };
 
 /** The Great Pull with the first `n` headliners beaten, this many monsters cleared and these prizes taken. */
-const PULLED = (n, kills, claimed) => ({ "great-pull-2027": { stamps: ["brightvale", "harrowfields", "gloamwood", "mirefen", "sunscar", "frosthollow", "cinderdeep", "blightmarch"].flatMap((z) => [`${z}-8`, `${z}-9`]).slice(0, n), n: { kills }, claimed } });
+const PULLED = (n, kills, claimed) => ({ "great-pull-2027": { stamps: ["brightvale", "harrowfields", "gloamwood", "mirefen", "sunscar", "frosthollow", "cinderdeep", "blightmarch"].flatMap((z) => [`${z}-8`, `${z}-9`]).slice(0, n), n: { kills }, claimed, gifts: { n: 7, last: "2027-01-14" } } });
 
 /** Each scenario: the save, the day, and the steps to its screens. `s` has tap (by its English and French label), shot and page. */
 const SCENES = {
@@ -96,7 +96,7 @@ const SCENES = {
   "event-pull-over": { day: "2027-01-26", store: () => ({ ...save("veteran", (_c, a) => { a.festivals = PULLED(8, 23000, [0]); }), ...CLOSED }), run: async (s) => { await s.tap("The Great Pull", "Le Grand Ménage"); await s.shot("event-pull-over"); } },
   "event-ember": { day: "2027-04-22", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Ember Night", "Nuit des Braises"); await s.shot("event-ember"); } },
   // a whole headliner fight from the event's big button to its own result
-  "event-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
+  "event-fight": { day: "2027-01-12", slow: true, sizes: ["large"], store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap("The Great Pull", "Le Grand Ménage"); await s.page.getByRole("button", { name: /^(Fight|Combattre)\. / }).click({ timeout: 15000 }); await s.page.waitForTimeout(3000);
     await s.play(300000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
   "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
@@ -214,7 +214,7 @@ async function scene(name, lang, size) {
 }
 
 const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
-  .flatMap((n) => langs.flatMap((l) => sizes.map((z) => [n, l, z]))).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+  .flatMap((n) => langs.flatMap((l) => sizes.map((z) => [n, l, z]))).filter(([n, , z]) => !SCENES[n].sizes || SCENES[n].sizes.includes(z)).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
 // one of several machines: every n-th picture, the slow fights spread over them
 jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % parts === part - 1));
 const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };

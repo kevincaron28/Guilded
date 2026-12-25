@@ -82,7 +82,7 @@ export interface Medallion { key: string; label: string; sub?: string; art: Imag
 export function Medal({ m, small }: { m: Medallion; small: boolean }) {
   const size = small ? 52 : 62;
   return <Pressable onPress={m.onPress} accessibilityRole="button" accessibilityLabel={`${m.label}${m.sub ? `. ${m.sub}` : ""}`} hitSlop={6} style={({ pressed }) => [st.medal, pressed && { transform: [{ scale: 0.93 }] }]}>
-    <View style={[st.medalRing, { width: size, height: size, borderRadius: size / 2, borderColor: m.color, shadowColor: m.color }]}><Image source={m.art} style={[{ width: size, height: size }, m.dim && { opacity: 0.4 }]} resizeMode="cover" /></View>
+    <View style={[st.medalRing, { width: size, height: size, borderRadius: size / 2, borderColor: m.color, shadowColor: m.color }]}><Image source={m.art} style={[{ width: size, height: size }, m.dim && { opacity: 0.6 }]} resizeMode="cover" /></View>
     {m.hot ? <View style={st.hot}><Text style={st.hotText}>!</Text></View> : null}
     <Text style={st.medalText} numberOfLines={2}>{m.label}</Text>
     {m.sub ? <Text style={st.medalSub} numberOfLines={1}>{m.sub}</Text> : null}

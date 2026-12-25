@@ -1,9 +1,10 @@
-# Trash Pull 1.3.1: the public launch (drafts)
+# Trash Pull 1.3.2: the public launch (drafts)
 
 Prepared 23 December 2026 for the launch update (owner, 23 December 2026: "We have to do a major update for release .huge
 event etc"). Launch day: 7 January 2027 at the latest, earlier if everything is ready (owner, same day).
 1.3.0 (build 26, sent to closed testing on 24 December 2026) is 1.2.0 with the redesign: one-minute fights, the PULL, the new home
-and result (#1943). 1.3.1 adds the painted art (#1952) and shows every fight's result on phones with animations off (#1953).
+and result (#1943). 1.3.1 adds the painted art (#1952) and shows every fight's result on phones with animations off (#1953); it was built
+(build 27) and never uploaded. 1.3.2 takes its place, with ten pages in the home's look (#1955, #1957) and the big button centred (#1956).
 **Nothing here has been typed into Play Console.** The owner reads it and says yes before it is saved, uploaded or released.
 
 ## Release notes (Play allows 500 characters per language)
@@ -39,24 +40,24 @@ D'autres raids, une saison gratuite et des événements ouvrent à leur date d'i
 ### en-US
 
 ```
-Trash Pull 1.3.1: new art, and fights that last about a minute!
-• New art: shrines, chests, raid grounds, menus and 15 repainted characters
+Trash Pull 1.3.2: a new look on every main page, and fights that last about a minute!
+• Ten pages redone to match the home: road, gear, Hall, co-op, friends and more
+• New art: shrines, chests, raid grounds and 15 repainted characters
 • PULL! One tap drags the horde in and blows it up
-• A crowd from the first second, and a boss that lands in the middle of it
 • Level-up cards in slow motion, without a pause
-• Fixed: the result of a fight could stay invisible with your phone's animations off
+• Fixed: buttons off centre, and fight results that could stay invisible
 Tell us what feels too easy, too hard or slow on your phone.
 ```
 
 ### fr-FR, fr-CA
 
 ```
-Trash Pull 1.3.1 : nouvelles images et combats d'une minute environ !
-• Nouveaux sanctuaires, coffres, décors de raid, menus et 15 personnages repeints
+Trash Pull 1.3.2 : un nouveau look et des combats d'environ une minute !
+• Dix pages refaites comme l'accueil : route, équipement, coop, amis et plus
+• Nouveaux sanctuaires, coffres, décors de raid et 15 personnages repeints
 • PULL ! Une touche attire la horde et la fait exploser
-• Une foule dès la première seconde, et un boss qui atterrit en plein milieu
 • Cartes de niveau au ralenti, sans pause
-• Corrigé : le résultat d'un combat pouvait rester invisible sans les animations du téléphone
+• Corrigé : des boutons décentrés et des résultats de combat parfois invisibles
 Dis-nous ce qui est trop facile, trop dur ou lent sur ton téléphone.
 ```
 
@@ -81,12 +82,13 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 Real captures of the release build on the test emulator (24 and 25 December 2026, 1080 wide, the phone's status bar cut off), in the
 order to upload them, from `screens/launch/`: `1-home.jpg`, `2-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-level-up.jpg`,
 `6-great-pull.jpg`, `7-classes.jpg`. The first and the sixth show the launch event's days left: retake both when The Great Pull
-ends. The sixth and seventh show the redone pages of #1955, which came after build 27: the public release needs a later build. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
+ends. The sixth and seventh show the redone pages of #1955, so the public release is 1.3.2 or later. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 
-1. Pull requests #1914, #1928, #1943, #1953 and #1952 merged (owner's yes: done 24 December 2026).
-2. Build 1.3.1 with the **Trash Pull store build** workflow, upload it to closed testing (owner's yes: 24 December 2026).
+1. Pull requests #1914, #1928, #1943, #1953, #1952 and #1955 to #1957 merged (owner's yes: 24 and 25 December 2026).
+2. Build 1.3.2 with the **Trash Pull store build** workflow (owner's yes: 25 December 2026), upload it to closed testing once the owner
+   has read the words above.
 3. The owner tries Play Games sign-in and Remove ads on a real phone with that build.
 4. Save the store text in [listing.md](listing.md) and the new screenshots (owner's yes).
 5. Promote the same build to production; Google reviews it; the owner's yes for the final release.

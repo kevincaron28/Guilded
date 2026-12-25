@@ -130,7 +130,7 @@ function Row({ f, sub, children }: { f: Friend; sub: string | null; children: Re
       <Text style={st.name} numberOfLines={1}>{f.name}<Text style={st.tag}> #{f.tag}</Text></Text>
       {sub ? <Text style={cs.small} numberOfLines={1}>{sub}</Text> : null}
     </View>
-    {children}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>{children}</View>
   </View>;
 }
 

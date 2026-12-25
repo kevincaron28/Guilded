@@ -12,7 +12,7 @@ import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { readable } from "../play/readable";
 import { HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
-import { fitSize } from "../game/textFit";
+import { SHORT_PHONE, fitSize } from "../game/textFit";
 import { portraitOf } from "./art";
 import { ClassStrip } from "./ClassStrip";
 import { GoldPill } from "./bits";
@@ -33,7 +33,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
   const worn = h ? Object.values(h.gear).filter((it): it is NonNullable<typeof it> => !!it) : [];
   const ilvl = worn.length ? Math.round(worn.reduce((n, it) => n + effectiveIlvl(it), 0) / worn.length) : 0;
   const stars = h ? Object.values(h.stars).reduce((n, v) => n + v, 0) : 0;
-  const small = tall < 700, size = Math.min(width * 0.8, tall * (small ? 0.34 : 0.4), 380);
+  const small = tall < SHORT_PHONE, size = Math.min(width * 0.8, tall * (small ? 0.34 : 0.4), 380);
   const cell = small ? 48 : 60;
   const title = c(lang, any ? "myCharacters" : "chooseHero").toUpperCase();
   const face = next?.boss ? portraitOf(next.boss) : undefined;

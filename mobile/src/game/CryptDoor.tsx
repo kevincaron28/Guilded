@@ -17,7 +17,7 @@ import { w } from "../play/words";
 import { ClassStrip } from "../campaign/ClassStrip";
 import { CRYPT_SCENE, HEADLINER_ART } from "./eventScenes";
 import { GamePage, GoldButton, Panel, Pill, PlateButton, useBreath } from "./gameKit";
-import { fitSize } from "./textFit";
+import { SHORT_PHONE, fitSize } from "./textFit";
 import { g } from "./words";
 
 export function CryptDoor({ lang, onExit, onRefresh, arena, boss, omen, left, streak, loading, hero, onHero, locked, chars, playAs, onPlayAs, main, second, note, error, done, board }: {
@@ -25,7 +25,7 @@ export function CryptDoor({ lang, onExit, onRefresh, arena, boss, omen, left, st
   hero: HeroId; onHero: (id: HeroId) => void; /** A run under way keeps its class. */ locked: boolean; /** My own characters (signed in with a guild): their name goes on the frame. */ chars: PlayAs[]; playAs: PlayAs | null; onPlayAs: (c: PlayAs) => void;
   main: { label: string; sub: string; onPress: () => void }; second: { key: string; label: string; sub: string; onPress: () => void }[]; note: string | null; error: string | null; done?: ReactNode; board?: ReactNode;
 }) {
-  const { width, height } = useWindowDimensions(), small = height < 700, breath = useBreath(), size = Math.min(width * 0.7, height * (small ? 0.28 : 0.33));
+  const { width, height } = useWindowDimensions(), small = height < SHORT_PHONE, breath = useBreath(), size = Math.min(width * 0.7, height * (height < 700 ? 0.2 : small ? 0.25 : 0.33));
   const def = HEROES.find((h) => h.id === hero)!, refresh = usePullToRefresh(onRefresh);
   return <GamePage scene={CRYPT_SCENE[arena.id] ?? CRYPT_SCENE["crypt"]!} title={g(lang, "medalCrypt")} back={g(lang, "back")} onBack={onExit} right={<Pill>{left}</Pill>} {...(refresh ? { refreshControl: refresh } : {})}
     stage={<View style={{ height: size + (small ? 8 : 34), alignItems: "center", justifyContent: "flex-end" }}>

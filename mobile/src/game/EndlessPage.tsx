@@ -33,7 +33,7 @@ import { Outlined } from "../play/Outlined";
 import { Confetti } from "./EventBanner";
 import { PAGE_SCENE } from "./eventScenes";
 import { GoldButton, NIGHT, Pill, PlateButton, RoundBack } from "./gameKit";
-import { fitSize, fitWords, twoLines } from "./textFit";
+import { SHORT_PHONE, fitSize, fitWords, twoLines } from "./textFit";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
@@ -45,7 +45,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
   const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; points: number } | null>(null);
-  const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), small = tall < 700;
+  const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), small = tall < SHORT_PHONE;
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();

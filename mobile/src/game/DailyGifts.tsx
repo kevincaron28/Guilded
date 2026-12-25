@@ -25,7 +25,7 @@ const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakN
 /** One day of a row of gifts: taken, today's (lit) or still to come. */
 function Day({ n, gift, state, hero, caption }: { n: number; gift: Gift; state: "done" | "now" | "later"; hero: number; caption?: string }) {
   return <View style={[st.day, state === "done" && st.dayDone, state === "now" && st.dayNow]}>
-    <Text style={[st.dayNum, state === "now" && { color: "#fff3d0" }]}>{n}</Text>
+    <Text style={[st.dayNum, state === "now" && { color: "#fff3d0" }, state === "done" && { marginRight: 12 }]}>{n}</Text>
     <RewardIcon r={gift} hero={hero} size={30} />
     <Text style={st.dayText} numberOfLines={1}>{caption ?? ""}</Text>
     {state === "done" ? <View style={st.tick}><Text style={st.tickText}>✓</Text></View> : null}

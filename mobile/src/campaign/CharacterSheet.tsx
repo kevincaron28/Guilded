@@ -1,5 +1,6 @@
 // The character sheet in the home's look: the hero stands in the armory with their eight pieces around them; the bags are a chest of
 // tiles; the talents are two boards. A tap on a piece says what it is and what can be done with it (wear, sell, forge).
+import { SHORT_PHONE } from "../game/textFit";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
@@ -21,7 +22,7 @@ import { c } from "./words";
 type Tab = "gear" | "bag" | "talents";
 
 export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: Lang; save: CampaignSave; hero: HeroId; changed: () => void; onBack: () => void }) {
-  const { width, height } = useWindowDimensions(), small = height < 700, wide = Math.min(width, 560) - 28, breath = useBreath();
+  const { width, height } = useWindowDimensions(), small = height < SHORT_PHONE, wide = Math.min(width, 560) - 28, breath = useBreath();
   const [tab, setTab] = useState<Tab>("gear");
   const [slot, setSlot] = useState<Slot>("weapon");
   const [picked, setPicked] = useState<number | null>(null);

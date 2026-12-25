@@ -13,7 +13,7 @@ import { readable } from "../play/readable";
 import { clock } from "../play/words";
 import { GLASS, GamePage, GameTabs, Medal, Panel, Bar, Pill, PlateButton, Ring, RoundBack, SectionTitle, sceneOf } from "../game/gameKit";
 import { HEADLINER_ART } from "../game/eventScenes";
-import { fitSize } from "../game/textFit";
+import { SHORT_PHONE, fitSize } from "../game/textFit";
 import { OpensOn } from "../game/OpensOn";
 import { g } from "../game/words";
 import { gameNow, unlockDef, unlocked } from "../game/unlocks";
@@ -38,7 +38,7 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
   lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
   onKey: (stageId: string) => void;
 }) {
-  const { height } = useWindowDimensions(), small = height < 700;
+  const { height } = useWindowDimensions(), small = height < SHORT_PHONE;
   const h = heroSave(save, hero), def = HEROES.find((x) => x.id === hero)!;
   const next = nextStage(h, heroic), at = next ? stageById(next.id) : null;
   const canHeroic = heroicOpen(h), max = h.level >= MAX_HERO_LEVEL, need = xpToLevel(h.level);
@@ -150,7 +150,7 @@ function Pulse({ on, children }: { on: boolean; children: ReactNode }) {
 
 /** The card a fight's briefing is written on: the boss on its zone's own ground, the name, what to do, and the big button at its foot. */
 function Briefing({ zone, stage, tag, title, big, onClose, start, startSub, onStart, children, lang }: { lang: Lang; zone: ZoneDef; stage: StageDef; tag: string; title: string; /** Over the boss: the key's level. */ big?: string; onClose: () => void; start: string; startSub: string; onStart: () => void; children: ReactNode }) {
-  const { width, height } = useWindowDimensions(), small = height < 700, wide = Math.min(width - 28, 440);
+  const { width, height } = useWindowDimensions(), small = height < SHORT_PHONE, wide = Math.min(width - 28, 440);
   const art = stage.boss ? HEADLINER_ART[stage.boss] : undefined, portrait = stage.boss ? portraitOf(stage.boss) : undefined, tall = small ? 150 : 210;
   return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={st.scrim}>

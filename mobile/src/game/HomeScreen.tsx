@@ -47,6 +47,9 @@ const NAV = {
 
 export interface Medallion { key: string; label: string; sub?: string; art: ImageSourcePropType; color: string; /** A red mark: something to claim or new today. */ hot?: boolean; onPress: () => void }
 
+/** How much of the logo's height is the title (assets/game/logo-*.png); the line under it takes the rest. */
+const LOGO_TITLE = 512 / 552;
+
 export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, onSettings, onHall, go, left, right, notice, friendsOnline }: {
   lang: Lang; logo: number; save: CampaignSave | null; account: Account | null; heroId: HeroId; onHero: (hero: HeroId) => void;
   onPull: () => void; onSettings: () => void; onHall: () => void; go: (where: "heroes" | "road" | "fights" | "hall" | "friends") => void;
@@ -97,7 +100,10 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={g(lang, "settings")} hitSlop={8} style={st.gear}><Glyph k="settings" size={28} /></Pressable>
     </View>
 
-    <Animated.Image entering={ZoomIn.duration(300)} source={logo} style={[st.logo, { height: small ? 74 : 112 }]} resizeMode="contain" accessibilityLabel="Trash Pull" />
+    {/* below 800 points of height the hero's head reaches the small line under the title: the title alone there, the whole logo on the others */}
+    <Animated.View entering={ZoomIn.duration(300)} style={[st.logo, { height: small ? 74 : height < 800 ? Math.round(112 * LOGO_TITLE) : 112 }]}>
+      <Image source={logo} style={{ width: "100%", height: small ? Math.round(74 / LOGO_TITLE) : 112 }} resizeMode="contain" accessibilityLabel="Trash Pull" />
+    </Animated.View>
 
     {/* the hero in front of the horde, the medallions at the sides */}
     <View style={st.stage}>
@@ -175,7 +181,7 @@ const st = StyleSheet.create({
   purseIcon: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "#ffc94a" },
   purseText: { color: "#fff3d0", fontSize: 15, fontWeight: "900", fontVariant: ["tabular-nums"], ...TITLE },
   gear: { width: 38, height: 38, borderRadius: 19, backgroundColor: GLASS, alignItems: "center", justifyContent: "center" },
-  logo: { width: "74%", alignSelf: "center", marginTop: 4 },
+  logo: { width: "74%", alignSelf: "center", marginTop: 4, overflow: "hidden" },
   stage: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   side: { position: "absolute", top: 4, zIndex: 2, gap: 10 },
   shadow: { position: "absolute", bottom: 0, width: 210, height: 24, borderRadius: 105, backgroundColor: "rgba(0,0,0,0.5)" },

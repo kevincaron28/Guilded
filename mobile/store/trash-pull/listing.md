@@ -1,10 +1,10 @@
-# Trash Pull: Raid Time Killer — Play listing (keyword pass 13 December 2026, launch text 23 December 2026)
+# Trash Pull: Raid Time Killer — Play listing (keyword pass 13 December 2026, launch text 23 December 2026, one-minute fights 24 December 2026)
 
 The launch event's paragraph comes out on 25 January 2027, when The Great Pull ends.
 
 Art: `icon-512.png` (made by `mobile/scripts/gen-game-brand.mjs`), `feature-en.png`, `feature-fr.png` (the painted heroes, made by
 `mobile/scripts/gen-store-feature.py`). Screenshots: `screens/launch/`
-(real captures from the emulator test, see release-1.2.0.md). Privacy: https://guildedwow.com/trash-pull-privacy/
+(real captures from the emulator test, see release-1.3.1.md). Privacy: https://guildedwow.com/trash-pull-privacy/
 Category: Game > Action. Contact: the Guilded support community. Optional reward ads (bonus buttons only, never forced) and
 one in-app purchase (Remove ads); no account needed. If a build ships with `GAME_ADMOB_APP_ID` emptied, replace the
 "Ads, only if you want them" paragraph with "No ads".
@@ -19,11 +19,11 @@ name another game or company. Tester feedback (13 December 2026) asked for this 
 
 Roguelite dungeon crawler RPG: pull the trash, drop the boss, raid with friends.
 
-**Full description (4000 max, 3,367 used):**
+**Full description (4000 max, 3,502 used):**
 
 Waiting for the raid to form? Kill the time in a dungeon. Trash Pull is a fast action RPG and roguelite dungeon crawler made for raid nights, lunch breaks and the bus ride home.
 
-Steer your hero with one thumb while your weapons attack on their own. Pull the trash, level up between waves, pick one card from three, then face the boss. A run takes one to five minutes, and every run moves your heroes forward.
+A fight lasts about a minute. The horde is on you from the first second: steer with one thumb while your weapons attack on their own, then tap PULL to drag the whole crowd in and blow it up. Pick your level-up cards in slow motion, and beat the boss that lands in the middle of it all. One more tap starts the next fight, and every fight moves your heroes forward.
 
 THE DAILY CRYPT
 One new crypt every day, the same for every player in the world. One minute, one omen that changes the rules, one Crypt Lord at the end. Chain kills for combo points, climb the daily leaderboard, then share your result as a spoiler-free strip of coloured squares.
@@ -56,7 +56,7 @@ PLAY YOUR WAY
 • Play offline any time: practice on a random crypt, no connection needed
 • Online co-op and raids with friends: friend codes, QR codes and invites
 • 35 Google Play Games achievements and cloud save
-• Short sessions: one to five minutes a run
+• Short sessions: most fights last about a minute
 • English and French
 
 FOR GUILDS
@@ -75,11 +75,11 @@ Trash Pull is an original game by the maker of Guilded. It is not affiliated wit
 
 Donjon rogue-lite : pull les trash, tombe le boss, fais des raids entre amis.
 
-**Description complète (4000 max, 3,706 utilisés) :**
+**Description complète (4000 max, 3,874 utilisés) :**
 
 Le raid tarde à se former ? Tue le temps dans un donjon. Trash Pull est un RPG d'action et un jeu de donjon rogue-lite, rapide, fait pour les soirs de raid, la pause du midi et le trajet en bus.
 
-Dirige ton héros d'un pouce pendant que tes armes frappent toutes seules. Pull les trash, monte de niveau entre deux vagues, choisis une carte parmi trois, puis affronte le boss. Une partie dure d'une à cinq minutes, et chaque partie fait progresser tes héros.
+Un combat dure environ une minute. La horde est sur toi dès la première seconde : dirige ton héros d'un pouce pendant que tes armes frappent toutes seules, puis touche PULL pour attirer toute la foule et la faire exploser. Choisis tes cartes de niveau au ralenti, et bats le boss qui atterrit au milieu de tout ça. Une touche de plus lance le combat suivant, et chaque combat fait progresser tes héros.
 
 LA CRYPTE DU JOUR
 Une nouvelle crypte chaque jour, la même pour tous les joueurs du monde. Une minute, un présage qui change les règles, un Seigneur de la crypte au bout. Enchaîne les victimes pour le combo, grimpe au classement du jour, puis partage ton résultat en petits carrés de couleur, sans rien divulgâcher.
@@ -112,7 +112,7 @@ JOUE COMME TU VEUX
 • Entraînement hors ligne à tout moment sur une crypte au hasard
 • Coop et raids en ligne entre amis : codes amis, codes QR et invitations
 • 35 succès Google Play Jeux et sauvegarde dans le nuage
-• Des parties courtes : d'une à cinq minutes
+• Des parties courtes : la plupart des combats durent environ une minute
 • Français et anglais
 
 POUR LES GUILDES

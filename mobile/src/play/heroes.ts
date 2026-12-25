@@ -23,7 +23,6 @@ export function heroOfClass(className: string): HeroId | null {
 }
 
 /** A small role mark drawn in text: a shield, a cross, a sword. */
-export const ROLE_MARK: Record<Role, string> = { tank: "🛡", healer: "✚", damage: "⚔" };
 export const ROLE_COLOR: Record<Role, string> = { tank: "#6fa8ff", healer: "#7de07d", damage: "#ff7a6a" };
 
 /** Item quality colours, the MMO way: common, uncommon, rare, epic, legendary. */

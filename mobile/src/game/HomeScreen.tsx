@@ -22,6 +22,7 @@ import { quickPick } from "../campaign/quickPick";
 import { g } from "./words";
 import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
 import { Nameplate } from "./Nameplate";
+import { Glyph } from "../play/Glyph";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const HERO_ART: Record<HeroId, number> = {
@@ -93,7 +94,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={{ flex: 1 }} />
       <Purse icon={UPGRADE_ICON.greed!} n={Math.floor((save?.gold ?? 0) / 10000)} label={g(lang, "gold")} />
       <Purse icon={UPGRADE_ICON.heat!} n={account?.embers ?? 0} label={g(lang, "embers")} />
-      <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={g(lang, "settings")} hitSlop={8} style={st.gear}><Text style={st.gearText}>⚙</Text></Pressable>
+      <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={g(lang, "settings")} hitSlop={8} style={st.gear}><Glyph k="settings" size={28} /></Pressable>
     </View>
 
     <Animated.Image entering={ZoomIn.duration(300)} source={logo} style={[st.logo, { height: small ? 74 : 112 }]} resizeMode="contain" accessibilityLabel="Trash Pull" />
@@ -174,7 +175,6 @@ const st = StyleSheet.create({
   purseIcon: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "#ffc94a" },
   purseText: { color: "#fff3d0", fontSize: 15, fontWeight: "900", fontVariant: ["tabular-nums"], ...TITLE },
   gear: { width: 38, height: 38, borderRadius: 19, backgroundColor: GLASS, alignItems: "center", justifyContent: "center" },
-  gearText: { color: "#ffe9b8", fontSize: 22 },
   logo: { width: "74%", alignSelf: "center", marginTop: 4 },
   stage: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   side: { position: "absolute", top: 4, zIndex: 2, gap: 10 },

@@ -16,7 +16,6 @@ import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { crowdThin, loadPrefs } from "../play/save";
 import { quickPick } from "./quickPick";
-import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
@@ -53,6 +52,8 @@ import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
 import { FallCard, LootReveal, fallOf, type Fall } from "./ResultParts";
+import { Glyph } from "../play/Glyph";
+import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
@@ -251,7 +252,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={[styles.heroBarName, { color: readable(def.color) }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
             <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
-            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · ★ {stars}</Text>
+            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · <Glyph k="star" size={12} /> {stars}</Text>
           </View>
         </Pressable>
         <Pressable onPress={() => onContinue(def.id, next ? next.id : null)} accessibilityRole="button" style={({ pressed }) => [styles.continue, { marginTop: 6 }, pressed && styles.pressed]}>
@@ -265,7 +266,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
         <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, pressed && styles.pressed]}>
           <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
           <Text style={[styles.heroName, { color: readable(def.color) }]}>{def.name[lang]}</Text>
-          <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
+          <Glyph k={def.role} size={18} />
           <Text style={styles.small}>{c(lang, "notStarted")}</Text>
           {!started.length && def.id === "warrior" ? <View style={styles.ribbon}><Text style={styles.ribbonText}>{c(lang, "startHereTag")}</Text></View> : null}
         </Pressable>
@@ -310,7 +311,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     <View style={styles.modeRow}>
       {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
         style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
-        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? `${c(lang, "heroic")}${canHeroic ? "" : " 🔒"}` : c(lang, "normal")}</Text>
+        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? c(lang, "heroic") : c(lang, "normal")}{hard && !canHeroic ? <> <Glyph k="lock" size={14} /></> : null}</Text>
       </Pressable>)}
     </View>
     {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
@@ -340,7 +341,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
               <Text style={styles.zoneBlurb} numberOfLines={2}>{open ? zone.blurb[lang] : c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}</Text>
             </View>
             <View style={{ alignItems: "flex-end", gap: 4 }}>
-              {open ? <Text style={styles.zoneStars}>★ {stars}/27</Text> : <Text style={styles.lock}>🔒</Text>}
+              {open ? <Text style={styles.zoneStars}><Glyph k="star" size={14} /> {stars}/27</Text> : <Glyph k="lock" size={24} />}
               {open ? <View style={styles.zoneBar}><View style={[styles.zoneBarFill, { width: `${Math.round((100 * zone.stages.filter((s) => (heroic ? h.heroic : h.stars)[s.id]).length) / 9)}%`, backgroundColor: zone.color }]} /></View> : null}
             </View>
           </View>
@@ -382,7 +383,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
           <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
             style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
             <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]} accessibilityLabel={c(lang, `kind_${stage.kind}`)}>
-              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Text style={styles.nodeText}>🔒</Text>}
+              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Glyph k="lock" size={24} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
@@ -390,7 +391,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
               {boss && boss.name[lang] !== stage.name[lang] ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
             </View>
             {portrait ? <Image source={portrait} style={big ? styles.stageBossBig : styles.stageBoss} /> : null}
-            <Text style={styles.stageStars}>{"★".repeat(got)}<Text style={{ color: "#4a4256" }}>{"★".repeat(3 - got)}</Text></Text>
+            <View style={styles.stageStars} accessible accessibilityLabel={`${got}/3`}>{[1, 2, 3].map((n) => <Glyph key={n} k={n <= got ? "star" : "starEmpty"} size={15} />)}</View>
           </Pressable>
         </Animated.View>;
       })}
@@ -467,7 +468,7 @@ function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave
           <Text style={styles.stageName} numberOfLines={1}>{stage.name[lang]}</Text>
           <Text style={styles.small} numberOfLines={1}>{zone.name[lang]} · {ready ? (best ? c(lang, "keyBest", { n: best }) : c(lang, "keyNoBest")) : c(lang, "keyLocked")}</Text>
         </View>
-        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Text style={styles.lock}>🔒</Text>}
+        {ready ? <Text style={styles.keyGo}>{c(lang, "keyLevel", { n: keys.level })} ›</Text> : <Glyph k="lock" size={24} />}
       </Pressable>;
     })}
   </View>;
@@ -546,8 +547,8 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
 function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   if (!gain || (!gain.points && !gain.codex.found.length)) return null;
   return <>
-    {gain.points ? <Text style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]}>{seasonGainLine(lang, gain.points).text}</Text> : null}
-    {gain.codex.found.length ? <Text style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>📖 {sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</Text> : null}
+    {gain.points ? <SeasonGainLine lang={lang} n={gain.points} style={[styles.small, { color: seasonGainLine(lang, gain.points).color, marginTop: 4 }]} /> : null}
+    {gain.codex.found.length ? <MarkLine k="codex" size={15} style={[styles.small, { color: "#ffcf8a", marginTop: 2 }]}>{sw(lang, "gainCodex", { n: gain.codex.found.length, e: gain.codex.embers })}</MarkLine> : null}
   </>;
 }
 
@@ -603,7 +604,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
       <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={styles.resultStage}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
       {result.won ? <View style={styles.starRow}>
-        {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={[styles.bigStar, n === 2 && styles.bigStarMid, short && { fontSize: n === 2 ? 48 : 36, marginTop: n === 2 ? -6 : 0 }, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
+        {[1, 2, 3].map((n) => { const size = (short ? 44 : 56) + (n === 2 ? (short ? 10 : 14) : 0); return <Animated.View key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={n === 2 ? { marginTop: -6 } : undefined}><Glyph k={n <= result.stars ? "star" : "starEmpty"} size={size} /></Animated.View>; })}
       </View> : null}
       {finished.fight ? <Animated.View entering={ZoomIn.delay(120)} style={styles.figures}>
         <Figure n={finished.fight.kills} word={c(lang, "figKills")} color="#ffd23c" />
@@ -672,7 +673,6 @@ function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
 export const styles = StyleSheet.create({
   figures: { flexDirection: "row", alignSelf: "stretch", marginTop: 6, marginBottom: 2 },
   figureWord: { color: "#e8dcc8", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, ...TITLE },
-  bigStarMid: { fontSize: 74, marginTop: -14 },
   resultBar: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 22, backgroundColor: "rgba(10,5,16,0.92)", borderTopWidth: 2, borderTopColor: "#ffb52e" },
   bigBtn: { backgroundColor: "#ffa62a", borderRadius: 20, borderWidth: 3, borderColor: "#ffe08a", borderBottomWidth: 9, borderBottomColor: "#9a4208", minHeight: 74, alignItems: "center", justifyContent: "center" },
   resultLinks: { flexDirection: "row", gap: 10, marginTop: 10 },
@@ -697,7 +697,6 @@ export const styles = StyleSheet.create({
   ribbonText: { color: "#1a1206", fontWeight: "800", fontSize: 10 },
   heroImg: { width: 64, height: 64 },
   heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },
-  role: { fontSize: 12 },
   goldRow: { alignItems: "center", marginTop: 16 },
   heroBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 10 },
   ring: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, overflow: "hidden", backgroundColor: "#0b0810" },
@@ -729,19 +728,17 @@ export const styles = StyleSheet.create({
   zoneStars: { color: "#ffd36a", fontWeight: "800" },
   zoneBar: { width: 70, height: 5, borderRadius: 3, backgroundColor: "#2a2236", overflow: "hidden" },
   zoneBarFill: { height: 5 },
-  lock: { fontSize: 22 },
   zoneHead: { minHeight: 200, justifyContent: "space-between", overflow: "hidden", marginBottom: 12 },
   zoneHeadShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.5)" },
   path: { width: 3, height: 12, marginLeft: 31, borderRadius: 2 },
   stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: "#33284a", backgroundColor: "#160f1f", padding: 10 },
   node: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0e0914" },
   nodeImg: { width: 36, height: 36, borderRadius: 18 },
-  nodeText: { color: "#fff6e0", fontSize: 16, fontWeight: "900" },
   stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
   stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", marginTop: 1, ...TITLE },
   stageBoss: { width: 40, height: 40 },
   stageBossBig: { width: 56, height: 56 },
-  stageStars: { color: "#ffd36a", fontSize: 13, letterSpacing: 1 },
+  stageStars: { flexDirection: "row", gap: 1 },
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 },
   card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18, width: "100%", maxWidth: 440, maxHeight: "92%", alignSelf: "center" },
   cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginTop: 4, ...TITLE },
@@ -762,7 +759,6 @@ export const styles = StyleSheet.create({
   resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
   starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 4 },
-  bigStar: { color: "#ffd36a", fontSize: 54, textShadowColor: "#ffb400", textShadowRadius: 18 },
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
   spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 8, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
   spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },

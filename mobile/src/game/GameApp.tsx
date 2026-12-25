@@ -73,8 +73,8 @@ import { loadCalendar, syncCalendar } from "./calendarSync";
 import { gameDay, gameNow, justOpened, unlocked, type UnlockDef } from "./unlocks";
 import { readOpenedSeen, seeOpened } from "./openedSeen";
 import { ew } from "./eventWords";
-import { UPGRADE_ICON } from "../campaign/uiArt";
 import { StyleSetting } from "./StylePicker";
+import { GLYPHS, Glyph } from "../play/Glyph";
 
 // Trash Pull, the standalone Daily Dungeon Run game (APP_VARIANT=game in app.config.js, docs/plans/DAILY_DUNGEON_RUN.md
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
@@ -312,14 +312,14 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   ];
   const right1: Medallion[] = [
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
-    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: UPGRADE_ICON.greed!, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
+    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
   ];
   // one notice at a time, over the scene: a streak's gift, what is new, what just opened, the reminder's question
   const notice = gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
-    <Text style={styles.giftText}>🔥 {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
+    <Text style={styles.giftText}><Glyph k="streak" size={16} /> {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
   </Pressable> : whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} />
     : opened ? <Card style={styles.whatsNew}>
-      <Text style={styles.askTitle}>🔓 {ew(lang, "opened")} · {opened.name[lang]}</Text>
+      <Text style={styles.askTitle}><Glyph k="unlock" size={18} /> {ew(lang, "opened")} · {opened.name[lang]}</Text>
       <Text style={styles.whatsNewLine}>{opened.text[lang]}</Text>
       <Pressable onPress={dropOpened} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{ew(lang, "gotIt")}</Text></Pressable>
     </Card> : <ReminderAsk lang={lang} />;
@@ -336,7 +336,7 @@ function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank:
     <Text style={[styles.rank, rank <= 3 && { color: colors.gold }]}>{rank}</Text>
     {def ? <Image source={PORTRAITS[def.id]} style={styles.rowHero} /> : null}
     <View style={{ flex: 1 }}>
-      <Text style={[styles.name, def && { color: readable(def.color) }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <Text style={{ color: colors.gold }}> ♛</Text> : null}</Text>
+      <Text style={[styles.name, def && { color: readable(def.color) }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <> <Glyph k="crown" size={15} /></> : null}</Text>
       <Text style={styles.small} numberOfLines={1}>{sub}</Text>
     </View>
     {tag ? <Text style={styles.band}>{tag}</Text> : null}
@@ -392,7 +392,7 @@ function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang:
   const meAt = myWorldIndex(worldRows, mine);
   const standing = worldStanding(worldRows, mine);
   return <Screen onRefresh={reload}>
-    <PageBanner source={PAGE_BANNER.victory} bleed={24} inset={24}>
+    <PageBanner source={PAGE_BANNER.world} bleed={24} inset={24}>
       <View />
       <Text style={[styles.pageTitle, styles.onBanner]}>{g(lang, "world")}</Text>
     </PageBanner>
@@ -553,7 +553,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "support").toUpperCase()}</Text>
     <Card>
       <Text style={common.muted}>{g(lang, "rateSub")}</Text>
-      <Pressable onPress={() => void openRating("game")} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>★ {g(lang, "rate")}</Text></Pressable>
+      <Pressable onPress={() => void openRating("game")} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}><Glyph k="star" size={16} /> {g(lang, "rate")}</Text></Pressable>
       <Pressable onPress={() => void shareApp(lang, "game")} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "share")}</Text></Pressable>
     </Card>
     <Pressable onPress={() => void Linking.openURL(TRASH_PULL_PRIVACY_URL).catch(() => {})} accessibilityRole="link" style={[common.textButton, { marginTop: 18 }]}>

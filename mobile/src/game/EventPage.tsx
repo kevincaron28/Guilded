@@ -39,6 +39,8 @@ import { addDays } from "./season";
 import { afterRun, lockAccount } from "./seasonRun";
 import { shortDate, seasonGainLine, sw } from "./seasonWords";
 import { UNLOCKS, gameDay, unlocked } from "./unlocks";
+import { Glyph } from "../play/Glyph";
+import { SeasonGainLine } from "./SeasonGainLine";
 
 interface Done { won: boolean; first: boolean; boss: string; portrait: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
 
@@ -197,7 +199,7 @@ function GoalRow({ lang, goal, portrait, value, state, canClaim, delay, color, o
   return <Animated.View entering={FadeInDown.delay(delay)} style={[st.goal, canClaim && { borderColor: color, backgroundColor: "rgba(255,201,74,0.12)" }, state === "claimed" && { opacity: 0.6 }]}>
     {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} style={st.goalPlate}><View /></Nameplate>
       : look ? <View style={st.goalIcon}><Image source={portrait} style={st.goalIcon} /><Image source={portrait} style={[st.goalIcon, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /></View>
-        : <Text style={st.goalScroll}>📜</Text>}
+        : <Glyph k="title" size={34} />}
     <View style={{ flex: 1 }}>
       <Text style={st.goalName} numberOfLines={1}>{name}</Text>
       <Text style={st.small}>{kind} · {goalText(lang, goal.metric, goal.need)}</Text>
@@ -220,7 +222,7 @@ function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; 
     {done.level !== null ? <Text style={st.levelUp}>{ew(lang, "levelUp", { n: done.level })}</Text> : null}
     <Text style={[st.body, { textAlign: "center" }]}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Text>
     {done.gold ? <Money copper={done.gold} /> : null}
-    {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}>{seasonGainLine(lang, done.points).text}</Text> : null}
+    {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
     {canGo ? <Pressable onPress={onAgain} style={[st.cta, { alignSelf: "stretch" }]} accessibilityRole="button"><Text style={st.ctaText}>{ew(lang, "again")}</Text></Pressable> : null}
     <Pressable onPress={onBack} style={st.ghost} accessibilityRole="button"><Text style={st.back}>{ew(lang, "back")}</Text></Pressable>
   </View>;
@@ -255,7 +257,6 @@ const st = StyleSheet.create({
   goal: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
   goalIcon: { width: 36, height: 36 },
   goalPlate: { width: 36, height: 26 },
-  goalScroll: { width: 36, fontSize: 24, textAlign: "center" },
   goalName: { color: colors.text, fontWeight: "800", fontSize: 15 },
   track: { height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", marginTop: 6, overflow: "hidden" },
   fill: { height: 6 },

@@ -27,6 +27,7 @@ import { shownLook } from "./cosmetics";
 import { afterRun } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { seasonGainLine } from "./seasonWords";
+import { SeasonGainLine } from "./SeasonGainLine";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
@@ -76,7 +77,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
 
   return <View style={{ flex: 1 }}>
     <View style={st.page}>
-      <PageBanner source={PAGE_BANNER.defeat}>
+      <PageBanner source={PAGE_BANNER.endless}>
         <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {g(lang, "back")}</Text></Pressable>
         <Text style={st.title}>{g(lang, "endless")}</Text>
       </PageBanner>
@@ -103,7 +104,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <Text style={st.title}>{done.newBest ? g(lang, "endlessNewBest") : g(lang, "endlessOver")}</Text>
         <Text style={st.bigTime}>{clock(done.seconds)}</Text>
         <Text style={st.muted}>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Text>
-        {done.points ? <Text style={[st.muted, { color: seasonGainLine(lang, done.points).color }]}>{seasonGainLine(lang, done.points).text}</Text> : null}
+        {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.muted, { color: seasonGainLine(lang, done.points).color }]} /> : null}
         <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{g(lang, "endlessAgain")}</Text></Pressable>
         <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{g(lang, "back")}</Text></Pressable>
       </View> : null}

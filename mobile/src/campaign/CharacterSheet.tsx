@@ -14,6 +14,7 @@ import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPo
 import { ItemLine, Money, effectsText } from "./bits";
 import { SLOT_ICON, itemIcon } from "./uiArt";
 import { c } from "./words";
+import { Glyph } from "../play/Glyph";
 
 type Tab = "gear" | "bag" | "talents";
 
@@ -125,7 +126,7 @@ function ForgeButton({ lang, save, item, onForge }: { lang: Lang; save: Campaign
   const price = forgePrice(item);
   const can = save.gold >= price;
   return <Pressable onPress={onForge} disabled={!can} style={[styles.smallBtn, !can && { opacity: 0.45 }]} accessibilityRole="button">
-    <Text style={styles.smallBtnText}>⚒ {c(lang, "forge", { price: priceText(price) })}</Text>
+    <Text style={styles.smallBtnText}><Glyph k="forge" size={15} /> {c(lang, "forge", { price: priceText(price) })}</Text>
     {!can ? <Text style={styles.small}>{c(lang, "notEnoughGold")}</Text> : null}
   </Pressable>;
 }

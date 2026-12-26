@@ -760,10 +760,11 @@ const fullClears = (raid: PerRaidBoard<BoardGuild>) => raid.rows.filter((row) =>
 
 /** Every boss of a raid: how many guilds killed it and how often, the first guild and the fastest kill. A boss nobody killed yet closes the list. */
 function bossList(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang">): string {
+  const day = new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { dateStyle: "medium", timeZone: "UTC" });
   const waiting = Object.entries(RAID_CATALOG[raid.instanceId]?.bosses ?? {}).filter(([id]) => !raid.bossCounts.some((boss) => boss.encounterId === Number(id)));
-  return `<h2 id="bosses">${t("Bosses", "Boss")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("Guilds", "Guildes")}</th><th>${t("Kills", "Victoires")}</th><th>${t("First kill on Guilded", "Première victoire sur Guilded")}</th><th>${t("Fastest", "Plus rapide")}</th></tr></thead><tbody>`
-    + raid.bossCounts.map((boss) => `<tr><td>${escapeHtml(bossTitle(raid.instanceId, boss.encounterId, boss.bossName, lang))}</td><td>${boss.guilds}</td><td>${boss.kills}</td><td>${guildCell(boss.first.guild, lang)}<br><span class="muted">${utcDateTime(boss.first.killedAt, lang)}</span></td><td>${fightLength(boss.bestSec) ?? "—"}</td></tr>`).join("")
-    + waiting.map(([, boss]) => `<tr><td>${escapeHtml(boss[lang])}</td><td>0</td><td>0</td><td class="muted">${t("Not killed yet", "Pas encore tué")}</td><td>—</td></tr>`).join("")
+  return `<h2 id="bosses">${t("Bosses", "Boss")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("Guilds", "Guildes")}</th><th>${t("Kills", "Victoires")}</th><th>${t("Fastest", "Plus rapide")}</th><th>${t("First kill", "Première victoire")}</th></tr></thead><tbody>`
+    + raid.bossCounts.map((boss) => `<tr><td>${escapeHtml(bossTitle(raid.instanceId, boss.encounterId, boss.bossName, lang))}</td><td>${boss.guilds}</td><td>${boss.kills}</td><td>${fightLength(boss.bestSec) ?? "—"}</td><td>${guildCell(boss.first.guild, lang)}<br><span class="muted">${day.format(boss.first.killedAt)}</span></td></tr>`).join("")
+    + waiting.map(([, boss]) => `<tr><td>${escapeHtml(boss[lang])}</td><td>0</td><td>0</td><td>—</td><td class="muted">${t("Not killed yet", "Pas encore tué")}</td></tr>`).join("")
     + `</tbody></table></div>`;
 }
 

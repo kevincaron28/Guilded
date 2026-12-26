@@ -85,4 +85,4 @@ A player without a profile, or whose sign-in failed, sees nothing outside Settin
 asking once at a natural moment, such as after the first fight.
 
 - [ ] Confirm the sign-in on a real phone, from a Google Play install (an emulator has no Play Games account).
-- [ ] A small "Sign in to Play Games" card on the home, once, after the first won fight, only when the player is not signed in. Waits for Kevin's yes.
+- Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small "Sign in to Play Games" card on the home, once, after the first won fight, only when the player is not signed in.

@@ -32,7 +32,7 @@ Kevin: "we should add this and use play games to login by default?" Details in [
 - [x] The automatic sign-in starts with the app itself, as Google asks (same branch).
 - [ ] Turn Sidekick on in Play Console with the next version, after 1.3.2 is approved. Waits for Kevin's yes.
 - [ ] Confirm the Play Games sign-in on a real phone, from a Google Play install.
-- [ ] A small card after the first won fight for players who are not signed in. Waits for Kevin's yes.
+- Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small sign-in card after the first won fight for players who are not signed in.
 
 ## Art still to paint (updated 24 December 2026)
 

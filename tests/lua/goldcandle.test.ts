@@ -1377,7 +1377,76 @@ describe("GoldCandle", () => {
     run(`GEAR[15012] = { {4000, 41}, {3000, 42}, {4500, 43}, {9000, 44} }
       SlashCmdList.GOLDCANDLE("list bis add Lupine Cuffs 5g 2"); fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list bis"); serve()`);
     expect(run(`local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.price .. ":" .. r.state .. (r.reason and ("/" .. r.reason) or "") end; table.sort(out); return table.concat(out, " ")`))
-      .toBe("3000:todo 4000:todo 4500:skip/enough 9000:skip/enough");
+      .toBe("3000:todo 4000:todo 4500:skip/listfull 9000:skip/listfull");
+  });
+
+  describe("a shopping list buys the exact amount (GL2)", () => {
+    const states = `local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.id .. "x" .. r.qty .. ":" .. r.state .. (r.reason and ("/" .. r.reason) or "") end; table.sort(out); return table.concat(out, " ")`;
+
+    it("counts what it bought at once, so a second scan buys only what is still missing", () => {
+      setup();
+      run(`NS.recordScan(2589, {{price=400,qty=100}}); LISTINGS[2589] = { {400, 12, 1} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startShop({ [2589] = { max = 500, qty = 20, value = 400 } }); serve()`);
+      expect(run(states)).toBe("2589x12:todo");
+      run(`NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 400, 4800); NS.nextAction(); fire_event("COMMODITY_PURCHASE_SUCCEEDED")`);
+      // Held at once, before the mailbox is opened.
+      expect(run(`return NS.holdings(2589, "house") .. "," .. NS.shopList[2589].qty`)).toBe("12,8");
+      run(`LISTINGS[2589] = { {420, 50, 2} }; NS.startShop(); serve()`);
+      expect(run(states)).toBe("2589x8:todo");
+      run(`NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 420, 3360); NS.nextAction(); fire_event("COMMODITY_PURCHASE_SUCCEEDED"); NS.startShop(); serve()`);
+      // All 20 bought: nothing left to search.
+      expect(run(`return #rows() .. "," .. NS.scan.total .. "," .. tostring(NS.scan.finished) .. "," .. NS.holdings(2589, "house")`)).toBe("0,0,true,20");
+    });
+
+    it("the mailbox's own count replaces it, and the craft queue stops asking for what is on its way", () => {
+      setup();
+      run(`NS.boughtToMail(4306, 24)
+        GetInboxNumItems = function() return 1, 1 end; ATTACHMENTS_MAX_RECEIVE = 1
+        GetInboxItem = function() return "Silk Cloth", 4306, 1, 20 end`);
+      expect(run(`return NS.holdings(4306, "house")`)).toBe("24");
+      run(`NS.scanMail()`);
+      expect(run(`return NS.holdings(4306, "house")`)).toBe("20");
+    });
+
+    it("a gear listing that is gone hands its place to the next cheapest; a skipped one does not", () => {
+      setup();
+      run(`GEAR[15012] = { {3000, 42}, {4000, 41}, {4500, 43}, {4800, 44} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startShop({ [15012] = { max = 5000, qty = 1, value = 5000 } }); serve()`);
+      expect(run(`local n = 0; for _, r in ipairs(rows()) do if r.state == "todo" then n = n + 1 end end; return n .. "," .. NS.currentRow().price`)).toBe("1,3000");
+      // Someone bought it first: the house says so, buying goes on and nothing is recorded.
+      run(`Enum.AuctionHouseError = { IsBusy = 7, ItemNotFound = 4 }; NS.nextAction(); fire_event("AUCTION_HOUSE_SHOW_ERROR", 7)`);
+      expect(run(`return NS.currentRow().state`)).toBe("busy");
+      run(`fire_event("AUCTION_HOUSE_SHOW_ERROR", 4)`);
+      expect(run(`return NS.currentRow().price .. "," .. tostring(NS.outcomeLocked()) .. "," .. #GoldCandleDB.ledger.buys`)).toBe("4000,false,0");
+      run(`NS.skipRow()`);
+      expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+    });
+
+    it("says before the first click when the list is over the spend limits", () => {
+      setup();
+      run(`NS.recordScan(2589, {{price=400,qty=1000}}); NS.recordScan(2592, {{price=300,qty=1000}}); LISTINGS[2589] = { {400, 5000, 1} }; LISTINGS[2592] = {}
+        GoldCandleDB.settings.buyBudget = 50000; GOLD_NOW = 10000000
+        fire_event("AUCTION_HOUSE_SHOW"); NS.toggleWindow(); NS.selectView("shop")
+        NS.startShop({ [2589] = { max = 500, qty = 340, value = 400 }, [2592] = { max = 300, qty = 10, value = 300 } })`);
+      // Before the house answers: market prices. After: what is listed, and an item nobody sells costs nothing.
+      expect(run(`local o = NS.shopOverLimits(); return o.cost .. "," .. o.budget .. "," .. o.items .. "," .. o.units`)).toBe("139000,50000,1,200");
+      run(`serve()`);
+      expect(run(`return NS.shopOverLimits().cost`)).toBe("136000");
+      run(`NS.redraw()`);
+      const list = run(`local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = (d.name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end; return table.concat(out, "\\n")`);
+      expect(list).toMatch(/This list costs about 13g 60s and your limit is 5g a scan/);
+      expect(list).toMatch(/1 items want more than the 200 units your limit allows/);
+      expect(run(`local d = NS.listRows()[3]; return d.hint`)).toMatch(/125 of the 340 you want/);
+      expect(run(`return type(NS.listRows()[1].onClick) .. "," .. #NS.debugLog`)).toBe("function,0");
+      // One listing that costs more than the whole limit is no row to buy, so the warning is the only word about it.
+      run(`GEAR[15012] = { {60000, 51} }; NS.startShop({ [15012] = { max = 70000, qty = 1, value = 70000 } }); serve()`);
+      expect(run(`return #rows() .. "," .. NS.shopOverLimits().cost`)).toBe("0,60000");
+      // Inside the limits, or a deal search ("as many as there are"): no warning.
+      run(`GoldCandleDB.settings.buyBudget = 1000000; NS.startShop({ [2589] = { max = 500, qty = 100, value = 400 } }); serve()`);
+      expect(run(`return tostring(NS.shopOverLimits())`)).toBe("nil");
+      run(`NS.startShop({ [2589] = { max = 500, qty = 1000, value = 900, deal = true } }); serve()`);
+      expect(run(`return tostring(NS.shopOverLimits())`)).toBe("nil");
+    });
   });
 
   it("the sniper shows a listing once, again when it is cheaper, and stays out of the daily run", () => {

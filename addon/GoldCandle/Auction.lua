@@ -646,7 +646,9 @@ function ns.startShop(list)
   local scan = newScan("shop")
   ns.shopList = list or ns.shopList or {}
   local ids = {}
-  for id, t in pairs(ns.shopList) do if type(t) == "table" and integer(t.max, 1, MAX_PRICE) then ids[#ids + 1] = id end end
+  for id, t in pairs(ns.shopList) do
+    if type(t) == "table" and integer(t.max, 1, MAX_PRICE) and (t.qty or 1) >= 1 then ids[#ids + 1] = id end
+  end
   table.sort(ids)
   searchAll(scan, ids, function(id, rows)
     local t = ns.shopList[id]
@@ -658,11 +660,57 @@ function ns.startShop(list)
     table.sort(found, function(a, b) return (a.price or 0) < (b.price or 0) end)
     local left = limit
     for _, row in ipairs(found) do
-      if row.qty > left then row.state, row.reason = "skip", "enough" else left = left - row.qty end
-      row.kind, row.deal, row.list = "shop", t.deal, t.list
+      if row.qty > left then row.state, row.reason = "skip", "listfull" else left = left - row.qty end
+      row.kind, row.deal, row.list, row.wanted = "shop", t.deal, t.list, not t.deal and t.qty or nil
       scan.rows[#scan.rows + 1] = row
     end
   end)
+end
+
+-- A purchase came through: the list wants that many fewer, so Scan again (or the sniper) stops at the number wanted.
+local function shopBought(row)
+  local t = row.kind == "shop" and ns.shopList and ns.shopList[row.id]
+  if t and t.qty then t.qty = math.max(0, t.qty - row.qty) end
+end
+
+-- A gear or recipe listing that was gone: the next cheapest one kept back takes its place in the list.
+local function shopNext(scan, lost)
+  if lost.kind ~= "shop" or lost.commodity or not scan then return end
+  for _, row in ipairs(scan.rows) do
+    if row.id == lost.id and row.state == "skip" and row.reason == "listfull" and row.qty <= lost.qty then
+      row.state, row.reason = "todo", nil
+      return
+    end
+  end
+end
+
+-- What a shopping list asks for against the spend limits, before the first click: cost (about, or as listed once the
+-- search is done), the budget and units per item of one scan, and how many items want more units than that.
+-- nil when it all fits. Deals are "as many as there are", so they never count as over.
+function ns.shopOverLimits()
+  local scan = ns.scan
+  if not scan or scan.kind ~= "shop" or type(ns.shopList) ~= "table" then return nil end
+  local out = { cost = scan.spent or 0, budget = scan.budget, units = scan.buyQuantity, items = 0 }
+  local listed = {}
+  for _, row in ipairs(scan.rows) do
+    if row.state == "todo" or row.state == "busy" or row.state == "confirm" then
+      local l = listed[row.id] or { cost = 0, qty = 0 }
+      l.cost, l.qty = l.cost + (row.confirmTotal or row.total or 0), l.qty + row.qty
+      listed[row.id] = l
+    end
+  end
+  for id, t in pairs(ns.shopList) do
+    if type(t) == "table" and not t.deal and integer(t.max, 1, MAX_PRICE) and (t.qty or 0) >= 1 then
+      if t.qty > out.units then out.items = out.items + 1 end
+      local l = listed[id]
+      local each = l and l.cost / l.qty or math.min(t.max, ns.market(id) or t.max)
+      -- Once the house has answered, an item it does not list under your price costs nothing.
+      if l or not scan.finished then out.cost = out.cost + each * t.qty end
+    end
+  end
+  out.cost = math.floor(out.cost + 0.5)
+  if out.cost <= out.budget and out.items == 0 then return nil end
+  return out
 end
 
 local function cancelQuote()
@@ -732,7 +780,7 @@ function ns.pickRow(row)
     if r.state == "busy" or r.state == "confirm" then return end
   end
   -- A row you skipped, or one a lesson held back (you decide), comes back on a click.
-  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough") then row.state, row.reason = "todo", nil end
+  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough" or row.reason == "listfull") then row.state, row.reason = "todo", nil end
   if row.state ~= "todo" then return end
   scan.picked = row
   changed()
@@ -761,6 +809,7 @@ local function done(row, state, reason, scan)
   if reason then row.reason = reason end
   row.busySince = nil
   scan = scan or ns.scan
+  if state == "failed" and row.reason ~= "unknownoutcome" then shopNext(scan, row) end
   if scan then sortRows(scan); summarize(scan) end
   changed()
 end
@@ -913,6 +962,8 @@ local function savePurchase(t, total)
   row.actualProfit = (row.profit or 0) + (row.total - total)
   scan.spent = scan.spent + total
   scan.boughtByID[row.id] = (scan.boughtByID[row.id] or 0) + row.qty
+  shopBought(row)
+  ns.boughtToMail(row.id, row.qty)
   if ns.sniper then ns.sniper.shown[row.id] = nil end -- another one at that price is news again
   ns.recordBuy(row.id, row.qty, math.floor(total / row.qty + 0.5), nil, "Auction", nil, total)
   complete(t, "done")
@@ -1243,6 +1294,7 @@ ns.on("COMMODITY_PURCHASE_SUCCEEDED", function()
     savePurchase(t, t.total)
   elseif purchase and purchase.confirmed and integer(purchase.qty, 1, MAX_PRICE)
     and integer(purchase.total, 1, MAX_PRICE) and clock() - purchase.at <= QUOTE_FRESH then
+    ns.boughtToMail(purchase.id, purchase.qty)
     ns.recordBuy(purchase.id, purchase.qty, math.floor(purchase.total / purchase.qty + 0.5), nil, "Auction", nil, purchase.total)
   end
   purchase = nil
@@ -1260,6 +1312,7 @@ ns.on("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
   elseif bid and bid.auctionID == auctionID then
     local info = ns.auctionIndex[auctionID]
     if info and integer(bid.amount, 1, MAX_PRICE) and clock() - bid.at <= ACTION_TIMEOUT then
+      ns.boughtToMail(info.id, info.qty)
       ns.recordBuy(info.id, info.qty, math.floor(bid.amount / info.qty + 0.5), nil, "Auction", nil, bid.amount)
     end
     bid = nil

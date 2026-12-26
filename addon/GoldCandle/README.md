@@ -281,7 +281,8 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 - Every buy is checked against the final price the house quotes: a quote above your buy price, or
   older than a few seconds, is not bought. Each scan has a spending limit and a per-item quantity
-  limit (**Spend limits** on the Buy and Vendor tabs).
+  limit (**Spend limits** on the Buy and Vendor tabs). A shopping list over those limits says so, with what it
+  costs, above its first row. Purchases count as held at once, so a second scan never buys them twice.
 - Gear is compared by its random suffix and bonus ids, so "of the Bear" is never priced from
   "of the Monkey", and a bag item is checked again just before it is posted.
 - A scan the house stops answering can be retried; a post or buy whose outcome is unknown stops the

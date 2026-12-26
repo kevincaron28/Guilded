@@ -6,6 +6,7 @@ import { STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from "../play/engi
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
 import type { CoopLink } from "./relay";
+import { CardPace } from "./cardPace";
 import { partyRun, type Seat } from "./party";
 
 /** Steps kept in hand before playing them. */
@@ -19,6 +20,7 @@ export class CoopSession extends Session {
   readonly party: PartyRun;
   readonly me: number;
   private readonly link: CoopLink;
+  private readonly pace: CardPace;
   private used = 0;
   private sentStick = -1;
   private sentAt = 0;
@@ -30,7 +32,7 @@ export class CoopSession extends Session {
     const start = link.start!;
     const party = partyRun(start.dungeon, seats, start.seed, start.heroic, start.heat ?? {});
     super({ mode: "coop", seed: start.seed, day: null, hero: seats[me]!.hero, run: viewAs(party, me) });
-    this.party = party; this.me = me; this.link = link;
+    this.party = party; this.me = me; this.link = link; this.pace = new CardPace(party, seats.every((s) => s.account?.cards === true));
     this.refreshPartners();
   }
 
@@ -70,12 +72,14 @@ export class CoopSession extends Session {
   private get over(): boolean { return (this.party.run.phase as string) === "done"; }
 
   private stepOnce(out: Advance | null): void {
+    const inputs = this.pace.next(this.party, decodeInputs(this.link.frames[this.used++]!));
+    if (!inputs) return;
     const run = viewAs(this.party, this.me);
     this.remember();
     this.prevPartners.clear();
     this.party.members.forEach((m, i) => { if (i !== this.me) this.prevPartners.set(i, [m.x, m.y]); });
     const before = out ? snapshot(run) : null;
-    stepParty(this.party, decodeInputs(this.link.frames[this.used++]!));
+    stepParty(this.party, inputs);
     viewAs(this.party, this.me);
     if (out && before) for (const e of eventsOf(before, this.run)) out.events.push(e);
   }
@@ -97,7 +101,11 @@ export class CoopSession extends Session {
     });
   }
 
-  /** My cards on screen (co-op never pauses for them), or none. */
+  override get alpha(): number { return this.playing ? this.pace.alpha(this.acc / STEP_MS) : 1; }
+  /** The world slows down for the cards (every phone in the party knows how). */
+  get slowCards(): boolean { return this.pace.on; }
+
+  /** My cards on screen, or none. */
   get offers() { const me = this.party.members[this.me]!; return me.alive ? me.offers : []; }
   /** A key for the offers on screen: the same cards keep the same key. */
   get offersKey(): string { const me = this.party.members[this.me]!; return me.offers.length ? `${me.level - me.pending}:${me.picks}` : ""; }

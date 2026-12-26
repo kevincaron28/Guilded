@@ -1,9 +1,14 @@
 package top.kcaron.playgames
 
+import android.content.Context
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 // The Guilded app's side of the module (modules/play-games/android/build.gradle): same names, nothing behind them.
+object PlayGamesStart {
+  fun run(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = false
+}
+
 class PlayGamesModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PlayGames")

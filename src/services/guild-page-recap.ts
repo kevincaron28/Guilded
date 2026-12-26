@@ -24,7 +24,7 @@ export interface GuildPageRecap {
     duels: number; battlegrounds: number; battlegroundsWon: number;
   };
   raids: { name: string; size: number | null; total: number | null; killed: number; kills: { boss: string; first: boolean; durationSec: number | null }[]; tries: { boss: string; wipes: number; bestPct: number | null }[] }[];
-  /** Fastest completed run per dungeon. `players` is empty when the guild does not publish its runs; hidden members are left out. */
+  /** Fastest full clear per dungeon and wing (recap-dungeons.ts). `players` is empty when the guild does not publish its runs; hidden members are left out. */
   fastest: { dungeon: string; durationSec: number; players: string[] }[];
   records: { kind: HighlightKind; dungeon: string; boss: string | null; valueSec: number | null; previousSec: number | null }[];
   /** New level 60s by character name (only when the guild publishes its runs; hidden members left out). */
@@ -62,7 +62,7 @@ export function publicRecap(report: WeeklyReport, hidden: HiddenIdentity, names:
     fastest: [...report.dungeons.fastest].sort((a, b) => a.dungeon.localeCompare(b.dungeon)).slice(0, ROWS_SHOWN)
       .map((row) => ({ dungeon: row.dungeon, durationSec: row.durationSec, players: row.players.filter(visible) })),
     records: [...recordItems].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).slice(0, ROWS_SHOWN).map((item) => ({
-      kind: item.kind, dungeon: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId }, "en"),
+      kind: item.kind, dungeon: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId, routeKey: item.routeKey }, "en"),
       boss: item.kind === "boss" ? item.label ?? null : null, valueSec: item.valueSec ?? null, previousSec: item.previousSec ?? null
     })),
     sixties: (x?.newSixties ?? []).filter((row) => visible(row.name)).slice(0, ROWS_SHOWN * 2)

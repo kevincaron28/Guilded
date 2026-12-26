@@ -3,7 +3,9 @@ import { guildStats, type GuildStats } from "./guild-stats.js";
 import { weekStart } from "./dungeon-rules.js";
 import { worldPvpWeekLine, type WorldPvpWeekLine } from "./world-pvp.js";
 import { dailyRunInReports, dailyRunWeekWinner } from "./daily-run.js";
-import { dungeonDisplayName } from "./dungeon-card.js";
+import { loadOfficialWindows } from "./official-seasons.js";
+import { publicRules, publicSeasons, rulesAt } from "./public-score.js";
+import { recapDungeonName, recapTime } from "./recap-dungeons.js";
 import { EMPTY_EXTRAS, weeklyRecapExtras, type RecapExtrasDb, type WeeklyRecapExtras } from "./weekly-recap-data.js";
 
 // The weekly report (posted right after the weekly reset, Tuesday 15:00 UTC, the same week the
@@ -25,7 +27,7 @@ export interface CoreWeek {
 export interface DungeonWeek {
   runs: number;
   completed: number;
-  // Fastest completed run per dungeon this week.
+  // Fastest full clear per dungeon (and wing) this week, by the rule the records use (recap-dungeons.ts).
   fastest: { dungeon: string; durationSec: number; players: string[] }[];
   firsts: string[];
   records: string[];
@@ -151,10 +153,13 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
   // The dungeon week.
   const completed = runs.filter((run) => run.state === "COMPLETED" && run.durationSec);
   const fastest = new Map<string, { dungeon: string; durationSec: number; players: string[] }>();
-  // One row per dungeon under its English name (owner rule), grouped by the game's map id: clients in French and English used to
-  // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first.
+  // One row per dungeon under its English name (owner rule), grouped by the game's map id and wing: clients in French and English used to
+  // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first. Only a run that could hold a record
+  // gives its time here (WS7: Dire Maul in 4:01 had skipped a boss); the others still count as clears above.
+  const seasons = database.officialSeason ? await loadOfficialWindows(database as never).then((windows) => publicSeasons(now, windows)).catch(() => null) : null;
   for (const run of completed) {
-    const name = dungeonDisplayName({ dungeonName: run.dungeonName, instanceId: (run as { instanceId?: number }).instanceId }, "en");
+    if (!recapTime(run, seasons && run.endedAt ? rulesAt(seasons, run.endedAt) : publicRules())) continue;
+    const name = recapDungeonName(run);
     const best = fastest.get(name);
     if (!best || (run.durationSec ?? 0) < best.durationSec) {
       const ordered = [...run.players].sort((a, b) => Number(Boolean(b.memberId) || b.inGuild === true) - Number(Boolean(a.memberId) || a.inGuild === true) || a.character.localeCompare(b.character));

@@ -24,6 +24,16 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
+
+Kevin: "we should add this and use play games to login by default?" Details in [TRASH_PULL_PLAY_GAMES.md](TRASH_PULL_PLAY_GAMES.md).
+
+- [x] Sidekick prepared: Google's button starts on the right edge, clear of the game's own buttons, and stays away for a new player's first 15 minutes (branch `trash-pull-sidekick`).
+- [x] The automatic sign-in starts with the app itself, as Google asks (same branch).
+- [ ] Turn Sidekick on in Play Console with the next version, after 1.3.2 is approved. Waits for Kevin's yes.
+- [ ] Confirm the Play Games sign-in on a real phone, from a Google Play install.
+- [ ] A small card after the first won fight for players who are not signed in. Waits for Kevin's yes.
+
 ## Screen polish, left over from 24 December 2026
 
 - White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.

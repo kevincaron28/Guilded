@@ -33,7 +33,7 @@ minute.
 | 6 | The same item from the Supplies button in Discord, then `/reload` | The game shows the new number (NV1) |
 | 7 | `/guilded groups`, Post a group, type Battleground, Warsong Gulch, 10 players | After a `/reload` the group is in Discord with its English name and 10 places (AN2). Members see this post: use the test server, or cancel it after |
 | 8 | The same with World PvP | Same; there is no Arena choice on WoW Forever (AN2) |
-| 9 | Out of any group: `/guilded sim start`. On the EPGP page pick a guildmate with a first and last name and press Award EP with 5. Then `/guilded bid start 10 Lionheart Helm`, bid 10 yourself in the popup and press Award. Last, `/guilded sim clear` **before any `/reload`** | The EP lands on the full name; the Loot page shows Lionheart Helm for your full name with 10 GP charged; the clear takes both back, so nothing reaches Discord (#1981) |
+| 9 | Out of any group: `/guilded sim start`. On the EPGP page pick a guildmate with a first and last name and press Award EP with 5. Then `/guilded bid start 10 Lionheart Helm`, whisper yourself `10` and type `/guilded bid award`. Last, `/guilded sim clear` **before any `/reload`** | The EP lands on the full name; the Loot page shows Lionheart Helm for your full name with 10 GP charged; the clear takes both back, so nothing reaches Discord (#1981) |
 
 ## 3. With a raid or a group
 

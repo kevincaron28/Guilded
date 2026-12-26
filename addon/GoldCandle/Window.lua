@@ -1217,6 +1217,10 @@ local function drawShopping()
   drawLists()
 end
 
+local RECIPE_FROM_TEXT = {
+  cheapest = "Recipes from a merchant or the auction house, whichever is cheaper",
+  vendor = "Recipes from merchants only", auction = "Recipes from the auction house only",
+}
 local SOURCE_TAG = { trainer = "|cff40c0ff", vendor = "|cffffd100", auction = "|cffd4b038" }
 -- Level up shows the profession whose window is open (once each time one opens; the button below
 -- still switches), and otherwise the one last shown.
@@ -1244,22 +1248,42 @@ local function drawLevel()
   end
   local segments, totals = ns.levelRoute(craftProf)
   if footer.craftRoute then footer.craftRoute:SetLabel(string.format(L("Queue the whole route: %d steps"), #segments)) end
+  data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L(RECIPE_FROM_TEXT[ns.recipeFrom()]) .. "|r",
+    hint = L("Click to change where the route buys recipes. What a trainer teaches is always learned there."),
+    onClick = function() ns.cycleRecipeFrom(); craftPick = nil; ns.redraw() end }
+  local picked = craftPick ~= nil and craftPick.view == "level" and craftPick or nil
+  local function recipeTag(buy) return buy and ("  " .. (SOURCE_TAG[buy.how] or "") .. L(buy.how == "trainer" and "learn" or "buy recipe") .. "|r") or "" end
   for _, seg in ipairs(segments) do
     local key = seg.key
-    local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"
+    local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r" .. recipeTag(seg.buy)
     local hint = {}
-    if seg.buy then
-      name = name .. "  " .. (SOURCE_TAG[seg.buy.how] or "") .. L(seg.buy.how == "trainer" and "learn" or "buy recipe") .. "|r"
-      hint[#hint + 1] = ns.sourceText(seg.buy)
-    end
+    if seg.buy then hint[#hint + 1] = ns.sourceText(seg.buy) end
     hint[#hint + 1] = table.concat(ns.craftBreakdown(key), "\n")
+    if seg.swapped then name = name .. "  |cff9d9d9d" .. L("your choice") .. "|r"; hint[#hint + 1] = L("You swapped this craft in. Right-click: back to the cheapest.") end
     hint[#hint + 1] = "|cff9d9d9d" .. L("Cost: materials less what a merchant pays for the result, plus the recipe. Click to pick it, then Queue this step below.") .. "|r"
     local from = seg.from
+    local selected = picked ~= nil and picked.key == key and picked.from == from
+    if selected then picked.n, picked.seg = seg.crafts, seg end
     data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = name,
       a = seg.from .. "-" .. seg.to, b = "~" .. seg.crafts, c = ns.money(seg.cost + (seg.buy and seg.buy.price or 0)),
-      hint = table.concat(hint, "\n"), mark = seg.buy ~= nil,
-      selected = craftPick ~= nil and craftPick.view == "level" and craftPick.key == key and craftPick.from == from,
-      onClick = function() craftPick = { view = "level", key = key, n = seg.crafts, from = from }; ns.redraw() end }
+      hint = table.concat(hint, "\n"), mark = seg.buy ~= nil, selected = selected,
+      onClick = function() craftPick = { view = "level", key = key, n = seg.crafts, from = from, seg = seg }; ns.redraw() end,
+      onRightClick = seg.swapped and function() ns.swapCraft(craftProf, seg, nil); craftPick = nil; ns.redraw() end or nil }
+    -- The picked step opens its two next cheapest crafts: a click swaps one in and the route is worked out again.
+    for _, other in ipairs(selected and ns.levelBackups(craftProf, seg) or {}) do
+      local more = other.extra > 0 and ("+" .. ns.money(other.extra)) or other.extra < 0 and ns.money(other.extra) or L("same cost")
+      local lines = { other.buy and ns.sourceText(other.buy) or nil }
+      lines[#lines + 1] = table.concat(ns.craftBreakdown(other.key), "\n")
+      if other.to < seg.to then lines[#lines + 1] = string.format(L("It stops giving points at %d: the cheapest craft takes over there."), other.to) end
+      lines[#lines + 1] = "|cff9d9d9d" .. L("Click to use it for this step. The last column is what the whole route costs more.") .. "|r"
+      data[#data + 1] = { noIcon = true, indent = 40, name = L("or") .. " " .. ns.recipeName(other.key) .. recipeTag(other.buy),
+        b = "~" .. other.crafts, c = more, hint = table.concat(lines, "\n"),
+        onClick = function()
+          ns.swapCraft(craftProf, seg, other.key)
+          craftPick = { view = "level", key = other.key, n = other.crafts, from = from }
+          ns.redraw()
+        end }
+    end
   end
   if totals and totals.points > 0 then
     footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials (%s after selling what you make) and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.spend), ns.money(totals.materials), ns.money(totals.recipes)))
@@ -1459,7 +1483,7 @@ function ns.queuePicked(n)
   local pick = craftPick
   if not pick or pick.view ~= craftView then ns.tell(L("Click a recipe first, then press Queue.")); return nil end
   local count = pick.view == "level" and pick.n or n or 1
-  ns.queueCraft(pick.key, count)
+  if pick.view == "level" and pick.seg then ns.queueRouteSegment(pick.seg) else ns.queueCraft(pick.key, count) end
   ns.tell(string.format(L("Queued %d %s."), count, ns.recipeName(pick.key)))
   return count
 end

@@ -2,6 +2,7 @@
 // guild's board and the world board, each in its own panel.
 import { ActivityIndicator, Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { usePullToRefresh } from "../ui/Screen";
@@ -30,11 +31,15 @@ const STEPS = [{ x: 360, y: 642, tall: 250 }, { x: 108, y: 704, tall: 205 }, { x
 
 /** The world's best three of the day on their steps, the score under each. */
 function Podium({ lang, rows }: { lang: Lang; rows: WorldView["rows"] }) {
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions(), breath = useBreath();
   // the page draws its scene to cover the screen from the top (GamePage): the same scale puts the heroes on the steps
   const scale = Math.max((width * 1560) / 720, Math.min(height, width * 2.4)) / 1560, shift = (720 * scale - width) / 2;
   const at = (x: number) => x * scale - shift, room = Math.min(width / 3 - 6, 150);
-  return <View style={{ height: 860 * scale }} pointerEvents="none">
+  const title = bw(lang, "podium");
+  // the scene starts at the very top of the page, this view under the title bar (GamePage: 8 + the round back button)
+  return <View style={{ height: 860 * scale, marginTop: -(insets.top + 50) }} pointerEvents="none">
+    <View style={{ position: "absolute", left: at(80), width: 560 * scale, top: 272 * scale, alignItems: "center" }}><Outlined size={fitWords(title, 30, 520 * scale)} color="#ffe2a0" edge="#5a2c10">{title}</Outlined></View>
     {[1, 2, 0].map((i) => {
       const r = rows[i], step = STEPS[i]!;
       if (!r) return null;

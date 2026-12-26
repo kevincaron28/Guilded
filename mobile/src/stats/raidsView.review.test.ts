@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstsByRaid, lastKillText, newestKills, searchRaidGuilds } from "./raidsView";
+import { firstKillsText, firstsByRaid, lastKillText, newestKills, searchRaidGuilds } from "./raidsView";
 import type { RaidBoard } from "../publicApi";
 
 const board: RaidBoard = { opensAt: null, open: true, totalKills: 4, guilds: [], firsts: [], raids: [
@@ -22,9 +22,13 @@ describe("Raids board (page review 20)", () => {
     expect(lastKillText("2026-12-19T02:00:00Z", now, "fr")).toBe("Dernière victoire il y a 3 jours");
     expect(lastKillText(null, now, "en")).toBeNull();
   });
-  it("groups world firsts by raid and searches guilds", () => {
+  it("groups first kills by raid and searches guilds", () => {
     const groups = firstsByRaid([{ instance: "MC", boss: "a" }, { instance: "Ony", boss: "b" }, { instance: "MC", boss: "c" }]);
     expect(groups.map((g) => [g.instance, g.firsts.length])).toEqual([["MC", 2], ["Ony", 1]]);
     expect(searchRaidGuilds([{ name: "Quebec Gold" }, { name: "Night Owls" }], "OWL")).toEqual([{ name: "Night Owls" }]);
+  });
+  it("counts first kills on Guilded, never world firsts", () => {
+    expect([0, 1, 3].map((n) => firstKillsText(n, "en"))).toEqual(["0 first kills", "1 first kill", "3 first kills"]);
+    expect([0, 1, 3].map((n) => firstKillsText(n, "fr"))).toEqual(["0 première victoire", "1 première victoire", "3 premières victoires"]);
   });
 });

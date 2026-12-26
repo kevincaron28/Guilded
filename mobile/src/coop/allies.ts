@@ -5,6 +5,7 @@
 import { HEROES, SUB, STEPS_PER_SECOND, dirOf, isqrt, stepParty, viewAs, type HeroId, type Offer, type PartyInput, type PartyRun, type Role } from "../play/engine";
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
+import { CardPace } from "./cardPace";
 import { partyRun, type Seat } from "./party";
 
 /** Seats a party of this many heroes (me included) for a dungeon or a raid. */
@@ -95,13 +96,16 @@ export class AllySession extends Session {
   readonly party: PartyRun;
   readonly me = 0;
   private myPick = -1;
+  private readonly pace: CardPace;
+  /** The world slows down for the cards: everyone here is on this phone. */
+  readonly slowCards = true;
   private pickedFrom: string | null = null;
   private prevPartners = new Map<number, [number, number]>();
 
   constructor(fight: string, seats: Seat[], seed: number, heroic: boolean, heat: Record<string, number>) {
     const party = partyRun(fight, seats, seed, heroic, heat);
     super({ mode: "coop", seed, day: null, hero: seats[0]!.hero, run: viewAs(party, 0) });
-    this.party = party;
+    this.party = party; this.pace = new CardPace(party, true);
     this.refreshPartners();
   }
 
@@ -124,8 +128,10 @@ export class AllySession extends Session {
   }
 
   private stepOnce(stick: number, out: Advance): void {
-    const inputs = this.party.members.map((m, i): PartyInput => (i === 0 ? { stick: m.alive ? stick : 0, pick: this.myPick } : allyInput(this.party, i)));
+    const asked = this.party.members.map((m, i): PartyInput => (i === 0 ? { stick: m.alive ? stick : 0, pick: this.myPick } : allyInput(this.party, i)));
     this.myPick = -1;
+    const inputs = this.pace.next(this.party, asked);
+    if (!inputs) return;
     const run = viewAs(this.party, 0);
     this.remember();
     this.prevPartners.clear();
@@ -145,7 +151,9 @@ export class AllySession extends Session {
     });
   }
 
-  /** My cards on screen (the party never pauses for them), or none. */
+  override get alpha(): number { return this.playing ? this.pace.alpha(this.acc / STEP_MS) : 1; }
+
+  /** My cards on screen, or none. */
   get offers() { const me = this.party.members[0]!; return me.alive ? me.offers : []; }
   get offersKey(): string { const me = this.party.members[0]!; return me.offers.length ? `${me.level - me.pending}:${me.picks}` : ""; }
   get waitingPick(): boolean { return this.pickedFrom !== null && this.pickedFrom === this.offersKey; }

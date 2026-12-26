@@ -51,7 +51,7 @@ more danger (the ring) and loot that bursts out. The first three below are what 
 - ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
 - ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.
 - **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
-- **Co-op with the live cards**: co-op keeps its own card screen today, because the phones in a party must stop on the same step.
+- ~~**Co-op with the live cards**~~ Built 26 December 2026 (branch `trash-pull-polish-coop-cards`): a party levels on the same step, so every phone slows the fight together while the cards are up (`mobile/src/coop/cardPace.ts`), with AI allies too. A party with a phone on an older version keeps full speed, with the new cards. The bot needs no change.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 
 Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):

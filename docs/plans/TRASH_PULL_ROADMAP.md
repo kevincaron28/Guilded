@@ -34,6 +34,16 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
 5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
 
+## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
+
+Kevin: "we should add this and use play games to login by default?" Details in [TRASH_PULL_PLAY_GAMES.md](TRASH_PULL_PLAY_GAMES.md).
+
+- [x] Sidekick prepared: Google's button starts on the right edge, clear of the game's own buttons, and stays away for a new player's first 15 minutes (branch `trash-pull-sidekick`).
+- [x] The automatic sign-in starts with the app itself, as Google asks (same branch).
+- [ ] Turn Sidekick on in Play Console with the next version, after 1.3.2 is approved. Waits for Kevin's yes.
+- [ ] Confirm the Play Games sign-in on a real phone, from a Google Play install.
+- Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small sign-in card after the first won fight for players who are not signed in.
+
 ## Art still to paint (updated 24 December 2026)
 
 The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost Warden and his face, the Frost Crypt's floor, wall, pillar and grave, both season tiles, the codex tile, the seven event pictures and the three new weapons in the fight were painted and wired in on 24 December 2026 (#1930). What is left from that list:

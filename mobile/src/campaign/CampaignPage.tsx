@@ -31,7 +31,7 @@ import {
 import { readCampaign, writeCampaign } from "./save";
 import { gearTier, itemScore } from "./gear";
 import { HERO_LOOK } from "../play/looks";
-import { shownLook } from "../game/cosmetics";
+import { dressHero } from "../game/cosmetics";
 import { afterRun, seasonPreview, type SeasonGain } from "../game/seasonRun";
 import { finishKeyCup } from "../game/springEvents";
 import { seasonGainLine, sw } from "../game/seasonWords";
@@ -138,8 +138,7 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
       keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) }, thin: crowdThin() } : { quick: !hard && firstFightOf(save, stageId), thin: crowdThin() });
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
-    const look = shownLook(account);
-    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    dressHero(account);
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
     setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);

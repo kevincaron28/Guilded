@@ -55,6 +55,58 @@ function ns.charByName(name)
   if count == 1 then return byFirst end
 end
 
+-- Who a sender is to you, for gold that arrives by mail: "own", "guild", "friend", "traded" (someone you mailed, sold to
+-- or bought from), or nil for a stranger. A realm on both names must match; a name without one is this realm's.
+local function sameName(a, b)
+  a, b = text(a), text(b)
+  if not a or not b then return false end
+  if ns.mailName(a):lower() == ns.mailName(b):lower() then return true end -- Forever's last name, after a dash or a space
+  local nameA, realmA = a:lower():match("^([^%-]+)%-?(.*)$")
+  local nameB, realmB = b:lower():match("^([^%-]+)%-?(.*)$")
+  if not nameA or not nameB or nameA:gsub("%s+$", "") ~= nameB:gsub("%s+$", "") then return false end
+  return realmA == "" or realmB == "" or realmA:gsub("%s", "") == realmB:gsub("%s", "")
+end
+local function inGuild(sender)
+  if not (GetNumGuildMembers and GetGuildRosterInfo) then return false end
+  local ok, n = pcall(GetNumGuildMembers)
+  for i = 1, ok and number(n) and n or 0 do
+    local read, name = pcall(GetGuildRosterInfo, i)
+    if read and sameName(name, sender) then return true end
+  end
+  return false
+end
+local function isFriend(sender)
+  local list = C_FriendList
+  if list and list.GetNumFriends and list.GetFriendInfoByIndex then
+    local ok, n = pcall(list.GetNumFriends)
+    for i = 1, ok and number(n) and n or 0 do
+      local read, info = pcall(list.GetFriendInfoByIndex, i)
+      if read and type(info) == "table" and sameName(info.name, sender) then return true end
+    end
+  end
+  return false
+end
+function ns.senderIs(sender)
+  if not text(sender) then return nil end
+  if ns.charByName(sender) then return "own" end
+  for key in pairs(ns.db().chars) do if sameName(key:match("^(.-) %- ") or key, sender) then return "own" end end
+  if inGuild(sender) then return "guild" end
+  if isFriend(sender) then return "friend" end
+  for _, sent in ipairs(store().sent) do if type(sent) == "table" and sameName(sent.to, sender) then return "traded" end end
+  local ledger = ns.db().ledger
+  for _, kind in ipairs({ "sales", "buys" }) do
+    for _, row in ipairs(ledger[kind] or {}) do
+      if type(row) == "table" and row.s ~= "Vendor" and sameName(row.o, sender) then return "traded" end
+    end
+  end
+  return nil
+end
+-- The guild list is asked for when the mailbox opens, so it is there when Open all needs it.
+ns.on("MAIL_SHOW", function()
+  local ask = C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster
+  if ask and IsInGuild and IsInGuild() then pcall(ask) end
+end)
+
 -- What kind of mail it is, from its subject (the game's own subject formats) and sender.
 function ns.mailKind(sender, subject, cod)
   if number(cod, 1) then return "cod" end

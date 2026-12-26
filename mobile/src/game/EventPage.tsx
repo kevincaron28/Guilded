@@ -31,7 +31,7 @@ import { headlinerGold, headlinerRun, headlinerStage, headlinerXp } from "./even
 import { HEADLINER_ART, eventScene } from "./eventScenes";
 import { Confetti } from "./EventBanner";
 import { ew, goalText } from "./eventWords";
-import { frameDef, lookDef, rgb, shownLook, titleName } from "./cosmetics";
+import { frameDef, lookDef, rgb, dressHero, titleName } from "./cosmetics";
 import { Nameplate } from "./Nameplate";
 import { StylePicker } from "./StylePicker";
 import { addDays } from "./season";
@@ -81,8 +81,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const start = (stage: string) => {
     if (!hero || !h || !Game || !openHeadliners(def, gameDay()).includes(stage)) return;
     HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
-    const look = shownLook(account);
-    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    dressHero(account);
     const p = heroPower(hero, h);
     setDone(null);
     setRun({ key: Date.now(), stage, secondWind: p.secondWind, chestHeal: p.chestHeal, day: gameDay(), run: headlinerRun(def, stage, hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, crowdThin()) });

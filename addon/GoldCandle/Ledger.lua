@@ -259,11 +259,14 @@ local function plainNumber(value)
 end
 local function readMail(index)
   if not GetInboxHeaderInfo then return end
-  local _, _, sender, subject, money, cod, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
+  local _, _, sender, subject, money, cod, _, _, _, returned, _, canReply, isGM = GetInboxHeaderInfo(index)
   if ns.secret(subject) or ns.secret(sender) or ns.secret(cod) or ns.secret(isGM)
     or type(subject)~="string" then return end
   local mail = { money=plainNumber(money) or 0, blocked=(plainNumber(cod) or 0)>0 or isGM==true, items={} }
   mail.key = tostring(sender) .. "\n" .. subject
+  -- Written by a player (the game lets you reply to it) and not your own mail coming back: Open all may ask first.
+  mail.sender = type(sender)=="string" and sender or nil
+  mail.player = not ns.secret(canReply) and canReply==true and (ns.secret(returned) or returned~=true)
   if mail.money>0 and GetInboxInvoiceInfo then
     local kind, name, buyer, bid, buyout, deposit, fee, _, _, _, quantity = GetInboxInvoiceInfo(index)
     if not ns.secret(kind) and kind=="seller" and not ns.secret(name) and type(name)=="string" then
@@ -421,10 +424,37 @@ if hooksecurefunc then
   if TakeInboxItem then hooksecurefunc("TakeInboxItem",function(i,j) beginMail(i,false,j) end) end
 end
 
-function ns.openAll()
+-- Gold from someone you don't know (F8): Open all leaves that mail closed, collects the rest, then asks. Blizzard can put
+-- a hold on an account that received gold it thinks was bought, and some players send it on purpose. It only asks:
+-- nothing is blocked, and mail you open yourself is never touched. Off with the switch in Settings.
+local function strangerGold(mail)
+  if not (mail.player and mail.money>0) or not ns.switchOn("mailAskGold",true) then return false end
+  local who=mail.sender or ""
+  if opening.allowed[who] then return false end
+  if opening.known[who]==nil then opening.known[who]=ns.senderIs(mail.sender)~=nil end
+  return not opening.known[who]
+end
+
+-- Who still waits for your answer: { { sender ("" when the game gives no name), money, mails } }.
+local function strangers()
+  local out, by = {}, {}
+  for i=1,(GetInboxNumItems and GetInboxNumItems() or 0) do
+    local mail=mailbox[i]
+    local who=mail and mail.sender or ""
+    if mail and not mail.blocked and opening.allowed[who]==nil and strangerGold(mail) then
+      if not by[who] then by[who]={sender=who, money=0, mails=0}; out[#out+1]=by[who] end
+      by[who].money, by[who].mails = by[who].money+mail.money, by[who].mails+1
+    end
+  end
+  return out
+end
+
+-- allowed: your answers so far, by sender: true takes that gold, false leaves it without asking again this time.
+function ns.openAll(allowed)
   if opening or pending then return end
+  if ns.hideMailQuestion then ns.hideMailQuestion() end
   mailbox=scanMailbox()
-  opening={skip={},failed=0}
+  opening={skip={},failed=0,allowed=type(allowed)=="table" and allowed or {},known={}}
   ns.mailSummary={money=0,sales=0,expired=0,items=0,since=ns.now()}
   ns.openStep()
   if ns.refreshMail then ns.refreshMail() end
@@ -434,7 +464,7 @@ function ns.openStep()
   if not opening or pending then return end
   for i=(GetInboxNumItems and GetInboxNumItems() or 0),1,-1 do
     local mail=mailbox[i]
-    if mail and not mail.blocked and not opening.skip[mail.key] then
+    if mail and not mail.blocked and not opening.skip[mail.key] and not strangerGold(mail) then
       if mail.money>0 and TakeInboxMoney and beginMail(i,true) then
         TakeInboxMoney(i)
         return
@@ -450,7 +480,9 @@ function ns.openStep()
       end
     end
   end
+  local ask=strangers()
   finish(opening.reason)
+  if #ask>0 and ns.askMailGold then ns.askMailGold(ask) end
 end
 
 function ns.isOpeningMail() return opening~=nil end
@@ -459,6 +491,7 @@ ns.on("MAIL_SHOW",reconcile)
 ns.on("MAIL_INBOX_UPDATE",reconcile)
 ns.on("MAIL_CLOSED",function()
   if opening then finish() end
+  if ns.hideMailQuestion then ns.hideMailQuestion() end
   mailbox,pending={},nil
 end)
 

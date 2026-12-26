@@ -399,6 +399,100 @@ describe("GoldCandle", () => {
     expect(run(`return NS.realmName()`)).toBe("Forever");
   });
 
+  it("the mailbox button stands beside the window's tabs, clear of the inbox's Prev, Next and Open All", () => {
+    setup();
+    run(`MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); OpenAllMail = CreateFrame("Button"); MailFrameTab2 = CreateFrame("Button")
+      local create = CreateFrame
+      POINTS = {}
+      function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
+      fire_event("MAIL_SHOW"); CreateFrame = create`);
+    expect(run(`local tab, all = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == OpenAllMail then all = all + 1 end end; return tab .. "," .. all`)).toBe("1,0");
+  });
+
+  describe("characters filed under their last name (the Forever client gives it where the realm goes)", () => {
+    const FOREVER = `function UnitGUID() return "Player-1-0000000A" end
+      function UnitName() return "Lebowski", "Holyroller" end; function UnitFullName() return "Lebowski", "Holyroller" end
+      function GetRealmName() return "" end; function GetNormalizedRealmName() return nil end`;
+    const SAVED = `${FOREVER}
+      BAGS[0][1] = { 2589, 8 }
+      GoldCandleDB = { version = 2, settings = { realmByCharacter = { ["Player-1-0000000A"] = "Holyroller", ["Player-1-0000000B"] = "Banker" } },
+        chars = {
+          ["Lebowski Holyroller - PvP"] = { name = "Lebowski Holyroller", realm = "PvP", faction = "Horde", seen = 100, money = 5, bags = { [2589] = 17 }, bank = { [2592] = 3 }, prof = { Mining = { rank = 1 } } },
+          ["Lebowski Holyroller - Holyroller"] = { name = "Lebowski Holyroller", realm = "Holyroller", faction = "Horde", guid = "Player-1-0000000A", seen = 200, bagsAt = 200, money = 9, bags = { [2589] = 8 }, bank = {}, prof = { Cooking = { rank = 2 } } },
+          ["Lebowski Banker - PvP"] = { name = "Lebowski Banker", realm = "PvP", faction = "Horde", seen = 90, bags = { [2589] = 99 }, bank = { [2592] = 6 } },
+          ["Lebowski Banker - Banker"] = { name = "Lebowski Banker", realm = "Banker", faction = "Horde", guid = "Player-1-0000000B", seen = 150, bags = { [2589] = 40 } },
+          ["Lebowski Budhunter - Holyroller"] = { other = true, placeholder = true } },
+        realms = { ["PvP - Horde"] = { lastFullScan = 50, prices = { [2589] = { m = 100, seen = 50, min = 90, qty = 5 }, [2592] = { m = 7, seen = 300, min = 7, qty = 1 } } },
+          ["Holyroller - Horde"] = { prices = { [2589] = { m = 1, seen = 60, min = 80, qty = 2 }, [2592] = { m = 1, seen = 60, min = 1, qty = 1 } } },
+          ["Banker - Horde"] = { prices = { [4306] = { m = 3, seen = 60, min = 3, qty = 1 } } } },
+        gold = { ["Lebowski Holyroller - PvP"] = { { 1, 10 }, { 2, 20 } }, ["Lebowski Holyroller - Holyroller"] = { { 2, 21 }, { 3, 30 } } },
+        ledger = { sales = { { i = 2589, q = 1, p = 5, t = 1, c = "Lebowski Holyroller - PvP" }, { i = 2589, q = 1, p = 5, t = 2, c = "Lebowski Banker - Banker" } } },
+        mail = { sent = { { t = 1, c = "Lebowski Holyroller - Holyroller", to = "Lebowski Banker" } }, to = {}, roles = { ["Lebowski Banker - Banker"] = "banker" } } }`;
+
+    it("puts them back under their realm once, with stock, gold, prices, ledger and mail", () => {
+      setup(SAVED);
+      expect(run(`return NS.charKey() .. "|" .. NS.houseKey()`)).toBe("Lebowski Holyroller - PvP|PvP - Horde");
+      expect(run(`local k = {}; for key in pairs(GoldCandleDB.chars) do k[#k + 1] = key end; table.sort(k); return table.concat(k, ",")`))
+        .toBe("Lebowski Banker - PvP,Lebowski Budhunter - PvP,Lebowski Holyroller - PvP");
+      // The newest look at the bags counts, not both; the bank nobody looked at since is kept.
+      expect(run(`local c = NS.char(); return c.bags[2589] .. "," .. c.bank[2592] .. "," .. c.realm .. "," .. c.prof.Mining.rank .. "," .. c.prof.Cooking.rank`)).toBe("8,3,PvP,1,2");
+      expect(run(`local c = GoldCandleDB.chars["Lebowski Banker - PvP"]; return c.bags[2589] .. "," .. c.bank[2592] .. "," .. c.guid`)).toBe("40,6,Player-1-0000000B");
+      expect(run(`return (NS.holdings(2589, "house"))`)).toBe("48");
+      expect(run(`local t = {}; for _, p in ipairs(GoldCandleDB.gold["Lebowski Holyroller - PvP"]) do if p[1] < 10 then t[#t + 1] = p[1] .. ":" .. p[2] end end; return table.concat(t, " ")`)).toBe("1:10 2:21 3:30");
+      expect(run(`return tostring(GoldCandleDB.gold["Lebowski Holyroller - Holyroller"])`)).toBe("nil");
+      // Averages stay, a newer search says what is listed; an older one changes nothing.
+      expect(run(`local p = GoldCandleDB.realms["PvP - Horde"].prices; return p[2589].m .. "," .. p[2589].min .. "," .. p[2592].min .. "," .. p[4306].m`)).toBe("100,80,7,3");
+      expect(run(`local n = 0; for _ in pairs(GoldCandleDB.realms) do n = n + 1 end; return n`)).toBe("1");
+      expect(run(`local s = GoldCandleDB.ledger.sales; return #s .. "," .. s[1].c .. "," .. s[2].c`)).toBe("2,Lebowski Holyroller - PvP,Lebowski Banker - PvP");
+      expect(run(`local m = GoldCandleDB.mail; return m.sent[1].c .. "," .. m.roles["Lebowski Banker - PvP"]`)).toBe("Lebowski Holyroller - PvP,banker");
+      expect(run(`return GoldCandleDB.settings.realmByCharacter["Player-1-0000000A"] .. "," .. GoldCandleDB.settings.realmByCharacter["Player-1-0000000B"]`)).toBe("PvP,PvP");
+      // Nothing left to do at the next login.
+      expect(run(`return NS.fixNameRealms()`)).toBe("0");
+    });
+
+    it("gives a new Forever player one realm for every character, never the last name", () => {
+      setup(FOREVER);
+      expect(run(`return NS.charKey() .. "|" .. NS.realmName() .. "|" .. tostring(NS.realmVerified())`)).toBe("Lebowski Holyroller - Forever|Forever|true");
+      run(`function UnitGUID() return "Player-1-0000000B" end; function UnitName() return "Lebowski", "Banker" end; function UnitFullName() return "Lebowski", "Banker" end; fire_event("PLAYER_LOGIN")`);
+      expect(run(`local out = {}; for _, c in ipairs(NS.myCharacters()) do out[#out + 1] = c.key end; return table.concat(out, ",")`)).toBe("Lebowski Banker - Forever,Lebowski Holyroller - Forever");
+    });
+
+    it("leaves other clients' realms alone", () => {
+      setup(`function UnitFullName() return "Tester", "Whitemane" end; GoldCandleDB = { version = 2, chars = { ["Amy - Whitemane"] = { realm = "Whitemane", faction = "Horde" } } }`);
+      expect(run(`return NS.fixNameRealms() .. "," .. tostring(GoldCandleDB.chars["Amy - Whitemane"] ~= nil)`)).toBe("0,true");
+      run(`function GetRealmName() return "" end; GoldCandleDB.settings.realmByCharacter = {}`);
+      expect(run(`return NS.realmName()`)).toBe("Whitemane");
+    });
+
+    it("reads another account's characters filed the same way", () => {
+      setup(SAVED);
+      run(`GoldCandleOtherAccounts = { names = {}, chars = { ["Highpriest Cheech - Cheech"] = { account = "TWO", realm = "Cheech", faction = "Horde", seen = 5, bags = { [2589] = 2 } } } }; NS.mergeOtherAccounts()`);
+      expect(run(`local c = GoldCandleDB.chars["Highpriest Cheech - PvP"]; return c.other .. "," .. c.realm .. "," .. tostring(GoldCandleDB.chars["Highpriest Cheech - Cheech"])`)).toBe("TWO,PvP,nil");
+      run(`NS.mergeOtherAccounts()`);
+      expect(run(`return (NS.holdings(2589, "house"))`)).toBe("50");
+    });
+
+    it("says who mail is from: your alt, a guildmate, or just mail", () => {
+      setup(SAVED);
+      run(`ROSTER = {}; function IsInGuild() return true end
+        function GetNumGuildMembers() return #ROSTER end; function GetGuildRosterInfo(i) return ROSTER[i] end
+        MAILS = { { "Lebowski Banker", "bars" }, { "Holyshammy Xaldin", "elixirs" }, { "Some One", "hi" } }
+        function GetInboxNumItems() return #MAILS, #MAILS end
+        function GetInboxHeaderInfo(i) return nil, nil, MAILS[i][1], MAILS[i][2], 0, 0, 30 end
+        function GetInboxItem() return nil end
+        function kinds() local out = {}; for _, m in ipairs(NS.char().inbox.mails) do out[#out + 1] = m.k end; return table.concat(out, ",") end
+        fire_event("MAIL_SHOW"); fire_event("MAIL_INBOX_UPDATE"); NS.runTimers()`);
+      expect(run(`return kinds()`)).toBe("alt,other,other");
+      // The guild list arrives after the inbox was read.
+      run(`ROSTER = { "Holyshammy Xaldin" }; fire_event("GUILD_ROSTER_UPDATE"); NS.runTimers()`);
+      expect(run(`return kinds()`)).toBe("alt,guild,other");
+      // Mail saved as plain mail before the sender was known shows as an alt's.
+      expect(run(`return NS.shownMailKind({ s = "Lebowski Banker", k = "other" }) .. "," .. NS.shownMailKind({ s = "Lebowski Banker", k = "sale" })`)).toBe("alt,sale");
+      run(`NS.toggleWindow(); NS.selectView("mail"); NS.redraw()`);
+      expect(run(`local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = d.name end; return table.concat(out, " ")`)).toMatch(/From an alt.*From a guildmate/);
+    });
+  });
+
   it("uses Auctionator's price until the house is scanned", () => {
     setup();
     run(`Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) assert(caller == "GoldCandle"); return id == 2589 and 120 or nil end } } }`);
@@ -586,6 +680,32 @@ describe("GoldCandle", () => {
       // Enter applies it.
       run(`type_in(editor().price, "1s 5c"); editor().price.scripts.OnEnterPressed(editor().price); NS.redraw()`);
       expect(run(`return row(2589).price .. "," .. editor().price.text`)).toBe("105,1s 5c");
+    });
+
+    it("clicking elsewhere keeps a half-typed price waiting; another row forgets it", () => {
+      setup();
+      run(BOXES);
+      run(POST);
+      // The game ends the box's focus on the mouse press, before the row's own click.
+      run(`open_edit(2589); type_in(editor().price, "5s"); editor().price:ClearFocus(); NS.redraw()`);
+      expect(run(`return row(2589).price .. "," .. editor().price.text`)).toBe("95,5s");
+      run(`for _, d in ipairs(NS.listRows()) do if d.id == 2592 then d.onClick(d) end end; NS.redraw()`);
+      expect(run(`return row(2589).price .. "," .. tostring(row(2589).edited) .. "," .. tostring(row(2592).price)`)).toBe("95,nil,nil");
+      run(`NS.openPostEdit(row(2589)); NS.redraw()`);
+      expect(run(`return editor().price.text`)).toBe("95c");
+      // The big button still applies it first.
+      run(`type_in(editor().price, "1s 10c"); editor().price:ClearFocus(); NS.nextAction()`);
+      expect(run(`return #CALLS .. "," .. row(2589).price`)).toBe("0,110");
+    });
+
+    it("the big button follows the post whose editor is open", () => {
+      setup();
+      run(POST);
+      run(`GoldCandleDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}}); BAGS[0][5] = {4306, 10}; LISTINGS[4306] = { {1000, 5, 41} }
+        NS.startPost(); NS.runTimers(); serve(); NS.toggleWindow(); NS.selectView("post"); NS.redraw(); NS.pickRow(row(2589)); NS.redraw()`);
+      expect(run(`return NS.currentRow().id .. "," .. row(4306).state`)).toBe("2589,todo");
+      run(`for _, d in ipairs(NS.listRows()) do if d.id == 4306 then d.onRightClick(d) end end`);
+      expect(run(`return NS.currentRow().id .. "," .. tostring(NS.detailEditing()) .. "," .. tostring(NS.detailRow == row(4306))`)).toBe("4306,true,true");
     });
 
     it("the big button applies a price still being typed first and posts on the next press", () => {

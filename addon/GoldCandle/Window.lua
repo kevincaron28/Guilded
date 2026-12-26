@@ -978,7 +978,7 @@ end
 local MAIL_KIND = {
   sale = { "|cff40c040", "Sale" }, expired = { "|cffe0a040", "Expired" }, cancelled = { "|cffe0a040", "Cancelled" },
   won = { "|cff40c0ff", "Won" }, outbid = { "|cff9d9d9d", "Outbid" }, cod = { "|cffe05050", "Cash on delivery" },
-  alt = { "|cffd4b038", "From an alt" }, other = { "|cffb0b0b0", "Mail" },
+  alt = { "|cffd4b038", "From an alt" }, guild = { "|cff40ff40", "From a guildmate" }, other = { "|cffb0b0b0", "Mail" },
 }
 local function kindTag(kind) local k = MAIL_KIND[kind] or MAIL_KIND.other; return k[1] .. L(k[2]) .. "|r" end
 
@@ -1006,7 +1006,7 @@ local function drawInbox()
       data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. shortChar(row.key) .. "|r  |cff9d9d9d" .. string.format(L("seen %s"), ns.ago(row.seen)) .. "|r" }
     end
     local first = m.items and m.items[1]
-    local label = kindTag(m.k) .. "  " .. (m.transit and ("|cff9d9d9d" .. L("on its way") .. "|r ") or "") .. (m.s or "")
+    local label = kindTag(ns.shownMailKind(m)) .. "  " .. (m.transit and ("|cff9d9d9d" .. L("on its way") .. "|r ") or "") .. (m.s or "")
     local count = 0
     for _, item in ipairs(m.items or {}) do count = count + (item[2] or 1) end
     local soon = m.exp and (m.m or 0) + count > 0 and not ns.mailGone(m) and m.exp - ns.now() < 3 * 86400
@@ -1028,7 +1028,7 @@ local function drawSent()
       for _, item in ipairs(e.items or {}) do count = count + (item[2] or 1) end
       local first = e.items and e.items[1]
       data[#data + 1] = { id = first and first[1] or nil, icon = not first and "Interface\\Icons\\INV_Letter_15" or nil,
-        name = string.format(L("%s to %s"), shortChar(e.c), e.to or "?") .. (e.alt and ("  |cffd4b038" .. L("alt") .. "|r") or ""),
+        name = string.format(L("%s to %s"), shortChar(e.c), e.to or "?") .. ((e.alt or ns.charByName(e.to)) and ("  |cffd4b038" .. L("alt") .. "|r") or ""),
         a = count > 0 and tostring(count) or "", b = (e.m or 0) > 0 and ns.money(e.m) or (e.cod and ("|cffe05050" .. ns.money(e.cod) .. "|r") or ""),
         c = ns.ago(e.t), hint = (e.j and (e.j .. "\n") or "") .. (count > 0 and itemsText(e.items) or L("No items.")) }
     end
@@ -2623,7 +2623,10 @@ ns.on("MAIL_SHOW", function()
     ns.refreshMail()
   end)
   setBackdrop(mailButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
-  if OpenAllMail then mailButton:SetPoint("RIGHT", OpenAllMail, "LEFT", -6, 0)
+  -- Beside the window's own tabs: left of the game's Open All it covered the Prev button.
+  local tabs = MailFrame.numTabs or 2
+  local lastTab = _G["MailFrameTab" .. tabs] or MailFrameTab2
+  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", 8, 0)
   elseif InboxFrame then mailButton:SetPoint("BOTTOM", InboxFrame, "BOTTOM", 0, 92)
   else mailButton:SetPoint("TOP", MailFrame, "BOTTOM", 0, -4) end
   mailButton:SetScript("OnEnter", function(self)

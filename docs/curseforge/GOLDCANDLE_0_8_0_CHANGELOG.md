@@ -30,6 +30,10 @@ This file covers what changed since 0.7.0.
 - **Flip grades** count only units whose cost is known, so farmed items no longer hide a loss.
 - **Your own cheaper listing** no longer shows as an undercut.
 - **The craft queue** no longer covers the profession window's tabs.
+- **Your characters are recognised again on WoW Forever**: GoldCandle took a character's last name for its realm, so each one looked like it was on a realm of its own. Mail from your alts says so, Send to lists all of them, and their stock and prices count together. Characters saved twice are joined at your next login; sales, gold history and prices are kept.
+- **Mail from a guildmate** says "From a guildmate".
+- **GoldCandle's Open all button** stands beside the mailbox tabs and no longer covers Prev.
+- **Edit post**: right-clicking a post also makes it the one the big button posts, and a price you were still typing is forgotten when you click another row.
 
 ## Ready for the next Guilded companion update
 

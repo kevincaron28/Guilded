@@ -102,10 +102,17 @@ const SCENES = {
     await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
     await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 8000 });
     await s.page.waitForTimeout(6000); await s.shot("coop-fight", { fold: true });
-    const cards = s.page.getByTestId("live-card"), end = Date.now() + 90000;
-    await cards.first().waitFor({ timeout: 90000 }).catch(() => {}); await s.shot("coop-cards", { fold: true });
-    if (await cards.count() > 1) { await cards.nth(1).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
-    await s.page.waitForTimeout(Math.max(0, Math.min(20000, end - Date.now()))); await s.shot("coop-later", { fold: true }); } },
+    // the browser draws a dungeon at a fraction of its speed: walk through the experience until the first level
+    const cards = s.page.getByTestId("live-card"), end = Date.now() + 200000, { width: w, height: h } = s.page.viewportSize();
+    for (let turn = 0; Date.now() < end && !await cards.count(); turn++) {
+      const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [-70, 0], [0, -70], [0, -70], [70, 0], [70, 0], [0, 70]][turn % 9];
+      await s.page.mouse.move(w / 2, h * 0.55); await s.page.mouse.down(); await s.page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 });
+      await cards.first().waitFor({ timeout: 4000 }).catch(() => {}); await s.page.mouse.up();
+    }
+    await s.shot("coop-cards", { fold: true });
+    if (await cards.count() > 1) { await cards.nth(0).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
+    else await s.shot("coop-no-cards", { fold: true });
+    await s.page.waitForTimeout(6000); await s.shot("coop-later", { fold: true }); } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },

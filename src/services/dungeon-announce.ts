@@ -119,10 +119,11 @@ export function dungeonCardOnly(run: DungeonImportResult, lang: Lang): { content
     });
     lines.push(`🌐 ${fr ? "Hors guilde" : "Outside the guild"} (${outsiders.length})${fr ? " :" : ":"} ${shown.join(", ")}${outsiders.length > 8 ? ` ${t(lang, "dungeon.post.more", { count: outsiders.length - 8 })}` : ""}`);
   }
-  const others = (run.highlights ?? []).filter(item => item.kind !== "clear" && item.kind !== "first");
+  const others = (run.highlights ?? []).filter(item => item.kind !== "clear" && item.kind !== "quick" && item.kind !== "first");
   for (const item of others.slice(0, 6)) lines.push(highlightText(item, lang));
   if (!recordCardFollows && run.guildRecord && run.previousGuildBest !== null) {
-    lines.push(recordLine(lang, "guildRecord", run, { before: formatDuration(run.previousGuildBest), now: formatDuration(run.durationSec as number) }));
+    lines.push(run.quickRun ? highlightText({ kind: "quick", dungeonName: run.dungeonName, valueSec: run.durationSec as number, previousSec: run.previousGuildBest }, lang)
+      : recordLine(lang, "guildRecord", run, { before: formatDuration(run.previousGuildBest), now: formatDuration(run.durationSec as number) }));
   }
   const personal = run.personalRecords.filter((record) => members.has(record.character));
   if (personal.length) lines.push(recordLine(lang, "personalBest", run, { names: personal.map((record) => run.fullNames?.[record.character] ?? record.character).join(", ") }));
@@ -186,9 +187,10 @@ function dungeonEmbed(run: DungeonImportResult, lang: Lang): EmbedBuilder {
     lines.push(`🌐 ${fr ? "Hors guilde" : "Outside the guild"} (${outsiders.length})${fr ? " :" : ":"} ${shown.join(", ")}${outsiders.length > 8 ? ` ${t(lang, "dungeon.post.more", { count: outsiders.length - 8 })}` : ""}`);
   }
   // 9.1 records and challenges: the clear record keeps its own line below; boss records and challenges are listed here.
-  for (const item of (run.highlights ?? []).filter(item => item.kind !== "clear").slice(0, 6)) lines.push(highlightText(item, lang));
+  for (const item of (run.highlights ?? []).filter(item => item.kind !== "clear" && item.kind !== "quick").slice(0, 6)) lines.push(highlightText(item, lang));
   if (run.guildRecord && run.previousGuildBest !== null) {
-    lines.push(recordLine(lang, "guildRecord", run, { before: formatDuration(run.previousGuildBest), now: formatDuration(run.durationSec as number) }));
+    lines.push(run.quickRun ? highlightText({ kind: "quick", dungeonName: run.dungeonName, valueSec: run.durationSec as number, previousSec: run.previousGuildBest }, lang)
+      : recordLine(lang, "guildRecord", run, { before: formatDuration(run.previousGuildBest), now: formatDuration(run.durationSec as number) }));
   }
   const personal = run.personalRecords.filter((record) => members.has(record.character));
   if (personal.length) lines.push(recordLine(lang, "personalBest", run, { names: personal.map((record) => run.fullNames?.[record.character] ?? record.character).join(", ") }));

@@ -5,7 +5,7 @@ import { hasDungeonRating, dungeonRating, seasonDungeonCatalog, type LevelBand }
 import { routeTargetAt, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
 import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
 import { weekSeason, weekWindow } from "./dungeon-periods.js";
-import { participationDungeonKey, participationMode, participationRecordEligible, type ParticipationRun } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, participationRecordEligible, recordLane, type ParticipationRun } from "./dungeon-participation.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 
@@ -18,7 +18,8 @@ type Db = Pick<PrismaClient, "dungeonPointTransaction" | "dungeonRun" | "dungeon
 export type Period = "week" | "season" | "all";
 
 export interface LeaderRow { memberId: string; name: string; points: number }
-export interface RecordRow { instanceId: number; dungeonName: string; difficultyId: number; durationSec: number; endedAt: Date | null; players: string[] }
+export interface RecordRow { instanceId: number; dungeonName: string; difficultyId: number; durationSec: number; endedAt: Date | null; players: string[];
+  /** Season 3 on: the fastest run that skipped a boss, listed beside the full clear record. */ quick?: true }
 export interface RunRow {
   id: string; runRef: string; dungeonName: string; difficultyId: number; state: string; valid: boolean; invalidReason: string | null;
   durationSec: number | null; endedAt: Date | null; players: { character: string; deaths: number | null }[]
@@ -74,12 +75,14 @@ const recordSelect = {
   players: { select: { character: true, memberId: true, presentSec: true } }
 } as const;
 
-async function recordBands(database: Db, guildId: string): Promise<Record<string, LevelBand>> {
+/** The active season's level bands, and its rules when they split full clear and quick run records (recordLane). */
+async function recordRules(database: Db, guildId: string): Promise<{ bands: Record<string, LevelBand>; rules?: { bossScoring?: { version: number } } }> {
   const season = await activeSeasonOrNull(database, guildId);
   if (hasDungeonRating(season?.ratingRules) && (season!.ratingRules as { version: number }).version >= 3) {
-    return (season!.ratingRules as unknown as { levelBands: Record<string, LevelBand> }).levelBands;
+    const rules = season!.ratingRules as unknown as { levelBands: Record<string, LevelBand>; bossScoring?: { version: number } };
+    return { bands: rules.levelBands, rules };
   }
-  return sharedDungeonConfig().levelBands;
+  return { bands: sharedDungeonConfig().levelBands };
 }
 
 function recordName(row: ParticipationRun & { dungeonName: string }): string {
@@ -89,7 +92,7 @@ function recordName(row: ParticipationRun & { dungeonName: string }): string {
 
 // Fastest eligible clear per wing + difficulty, or the top eligible times of one instance.
 export async function records(database: Db, guildId: string, instanceId: number | null, limit = 5): Promise<RecordRow[]> {
-  const bands = await recordBands(database, guildId);
+  const { bands, rules } = await recordRules(database, guildId);
   const rows = await database.dungeonRun.findMany({
     where: { guildId, valid: true, state: "COMPLETED", durationSec: { not: null }, ...(instanceId !== null ? { instanceId } : {}) },
     orderBy: [{ durationSec: "asc" }, { endedAt: "asc" }],
@@ -98,15 +101,16 @@ export async function records(database: Db, guildId: string, instanceId: number 
   const eligible = rows.filter(row => participationRecordEligible(row, bands[participationDungeonKey(row)]));
   const toRow = (row: typeof rows[number]): RecordRow => ({
     instanceId: row.instanceId, dungeonName: recordName(row), difficultyId: row.difficultyId,
-    durationSec: row.durationSec as number, endedAt: row.endedAt, players: row.players.map((player) => player.character)
+    durationSec: row.durationSec as number, endedAt: row.endedAt, players: row.players.map((player) => player.character),
+    ...(recordLane(row, rules) === "quick" ? { quick: true as const } : {})
   });
   if (instanceId !== null) return eligible.slice(0, limit).map(toRow);
   const best = new Map<string, RecordRow>();
   for (const row of eligible) {
-    const key = `${participationDungeonKey(row)}:${row.difficultyId}`;
+    const key = `${participationDungeonKey(row)}:${row.difficultyId}:${recordLane(row, rules)}`;
     if (!best.has(key)) best.set(key, toRow(row));
   }
-  return [...best.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName) || a.difficultyId - b.difficultyId);
+  return [...best.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName) || a.difficultyId - b.difficultyId || Number(!!a.quick) - Number(!!b.quick));
 }
 
 const runSelect = {
@@ -132,7 +136,7 @@ export interface PlayerSummary {
 }
 
 export async function playerSummary(database: Db, guildId: string, memberId: string, now = new Date()): Promise<PlayerSummary> {
-  const bands = await recordBands(database, guildId);
+  const { bands, rules } = await recordRules(database, guildId);
   const sum = async (period: Period) => {
     const where = await pointsFilter(database, guildId, period, now);
     const total = await database.dungeonPointTransaction.aggregate({ where: { ...where, memberId }, _sum: { amount: true } });
@@ -152,11 +156,12 @@ export async function playerSummary(database: Db, guildId: string, memberId: str
     const band = bands[dungeonKey];
     if (!participationRecordEligible(row, band) || !row.players.some(player => player.memberId === memberId
       && participationMode(row, player.character, band) === "full")) continue;
-    const key = `${dungeonKey}:${row.difficultyId}`;
+    const lane = recordLane(row, rules), key = `${dungeonKey}:${row.difficultyId}:${lane}`;
     if (!bests.has(key)) {
       bests.set(key, {
         instanceId: row.instanceId, dungeonName: recordName(row), difficultyId: row.difficultyId,
-        durationSec: row.durationSec as number, endedAt: row.endedAt, players: row.players.map((player) => player.character)
+        durationSec: row.durationSec as number, endedAt: row.endedAt, players: row.players.map((player) => player.character),
+        ...(lane === "quick" ? { quick: true as const } : {})
       });
     }
   }

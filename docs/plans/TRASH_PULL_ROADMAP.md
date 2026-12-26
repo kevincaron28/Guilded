@@ -24,11 +24,51 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+## Purchases and rewards (plan of 25 December 2026)
+
+The rule: sell looks and thanks, never strength. Embers, gold and gear are never for sale, nothing paid is random, and no ad or offer pops up by itself.
+
+1. **The price beside the bonuses** (Kevin, 26 December 2026: "Build both"): one line under "Double the gold" and the "Ember cache", CA$3.99 once (`mobile/src/ads/RewardOffers.tsx`). Before the launch if a build fits, else with the 2 February update. Owed: a test purchase on a real phone, and the `remove_ads` product active for Trash Pull in Play Console.
+2. **Supporter pack** (the same "Build both"): looks only, CA$4.99 once, for the 2 February update. A title, a nameplate frame that breathes violet and gold, and a violet starburst for the PULL (the usual blast is already gold). Product `supporter_pack` (`mobile/src/ads/supporterPack.ts`), offered in Settings and on the season page, never on an event's page. It shows nothing until that product is active in Play Console, which waits for Kevin's yes, as does the store text's line on purchases (draft in `mobile/store/trash-pull/listing.md`).
+3. **Style shop**, free: frames, titles and looks for embers, so embers keep a use once the Hall is full. After the launch, not picked yet.
+4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
+5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
+
+## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
+
+Kevin: "we should add this and use play games to login by default?" Details in [TRASH_PULL_PLAY_GAMES.md](TRASH_PULL_PLAY_GAMES.md).
+
+- [x] Sidekick prepared: Google's button starts on the right edge, clear of the game's own buttons, and stays away for a new player's first 15 minutes (branch `trash-pull-sidekick`).
+- [x] The automatic sign-in starts with the app itself, as Google asks (same branch).
+- [ ] Turn Sidekick on in Play Console with the next version, after 1.3.2 is approved. Waits for Kevin's yes.
+- [ ] Confirm the Play Games sign-in on a real phone, from a Google Play install.
+- Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small sign-in card after the first won fight for players who are not signed in.
+
+## Art still to paint (updated 24 December 2026)
+
+The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost Warden and his face, the Frost Crypt's floor, wall, pillar and grave, both season tiles, the codex tile, the seven event pictures and the three new weapons in the fight were painted and wired in on 24 December 2026 (#1930). What is left from that list:
+
+| What it should show | File | Size and kind | Today it borrows | Wired in already? |
+| --- | --- | --- | --- | --- |
+| Painted hero looks: each class wearing each look (Frostbite, Aurora, Snowblind, Golden, Embercoat, Cinder, Magma, Phoenix) | `mobile/assets/play/painted/hero-<class>-look-<look id>.png` (9 classes x 8 looks) | 256 x 256 PNG, clear background, the same pose as `hero-<class>.png` | a colour wash over the plain hero | No: looks are colour washes in `mobile/src/game/cosmetics.ts` and `mobile/src/play/looks.ts`; using pictures needs a code change |
+
+Original art only, in the game's own hand-painted style, with no text in the picture; a clear background means real transparency, with no white or checkerboard patches. The chests, shrines, circles, raid arenas, icons and banners were painted the same day (#1952).
+
 ## Screen polish, left over from 24 December 2026
 
-- White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
-- The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
+- [x] White patches inside painted monsters and heroes: cleared on 26 December 2026 by `mobile/scripts/clean-paper-pockets.py` (the ten on the list and 25 more with the same fault), the warrior's blown-out blades and the paladin's grey swing by hand; then `mobile/scripts/gen-play-art.mjs`, `gen-home-art.py` and the boss pictures of the events. New painted monsters: run the script on them first. Snow, ice and crystal monsters are white on purpose.
+- ~~The gift box, streak flame and title scroll are emoji~~ Done 24 December 2026: painted icons (`mobile/src/play/Glyph.tsx`).
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
+
+## Launch numbers
+
+Kevin, 25 December 2026: "Start all five" (new players and how many come back, on his dashboard). The counts of #1795 already
+answer it, because each phone reports its own first day, "back the day after" and "back a week after"; 1.3.2 needs no change.
+
+- [x] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Connected and live since 26 December 2026, 4:36 AM; the numbers fill in from the launch.
+- [x] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`), merged 26 December 2026 (#1963). A branch made before it still reaches the live game when its tests run: merge main into it first.
+- [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
+- [ ] **Where players lose**: built 26 December 2026 (branch `trash-pull-loss-zones`, dashboard branch `claude/trash-pull-loss-zones`). One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win. Order: deploy the dashboard, then the bot, then release a game version that sends them (after 1.3.2).
 
 ## The redesign: what is left for after the launch
 
@@ -36,12 +76,12 @@ Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; 
 After playing it, "Build all six" (24 December 2026): twice the horde, a PULL from the first second, shorter cards, the boss's moment,
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
-- **The last six pages in the home's look** (Kevin, 25 December 2026: "Add both, redo the 8"; the event, the characters and the eight pages were done before the launch): the world board (1), the settings (2), the guild sign-in (3), the season (4), the codex (5) and the Frostfall and Frost Crypt event pages (6; Frostfall opens 9 February). The Fights page and the small "Now open" card on the home keep some of the old look too. They are put together from `mobile/src/game/gameKit.tsx`, as the others are.
-- **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
-- **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
-- **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.
+- ~~**The last six pages in the home's look**~~ Built 26 December 2026 (branch `trash-pull-polish-last-pages`; Kevin, 25 December: "Add both, redo the 8"): the world board (the day's best three stand on a podium), the settings, the guild sign-in, the season, the codex, Frostfall and Frost Crypt, and with them the Fights page and the "Now open" and news cards on the home. Their pictures come from `mobile/scripts/gen-event-art.py`. The Remove ads line and the supporter pack in the settings keep their own look.
+- ~~**A clip-worthy win screen**~~ Built 26 December 2026 (branch `trash-pull-polish-fight-feel`): the hero large in its strike pose over the zone it won in, with light, coins, stars and the loot in one line. A painted victory pose per class (Kevin's ChatGPT) would only replace a file in `mobile/assets/game/win`.
+- ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
+- ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.
 - **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
-- **Co-op with the live cards**: co-op keeps its own card screen today, because the phones in a party must stop on the same step.
+- ~~**Co-op with the live cards**~~ Built 26 December 2026 (branch `trash-pull-polish-coop-cards`): a party levels on the same step, so every phone slows the fight together while the cards are up (`mobile/src/coop/cardPace.ts`), with AI allies too. A party with a phone on an older version keeps full speed, with the new cards. The bot needs no change.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 
 Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):
@@ -60,9 +100,9 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 Kevin, 25 December 2026: "Automate next uploads". How it works and the setup: [TRASH_PULL_PLAY_UPLOAD.md](TRASH_PULL_PLAY_UPLOAD.md).
 
 - [x] The workflow "Trash Pull to Google Play", its script and tests against a stand-in for Google.
-- [ ] Merge it (Kevin's yes). Merging starts nothing.
-- [ ] The one-time Google setup, two parts (Kevin's yes; a PC session can do both in his Chrome).
-- [ ] First run in `check` mode, which changes nothing on Google Play. This is the first real contact with Google.
-- [ ] First real send to the closed testers, on Kevin's yes to that version.
+- [x] Merged 25 December 2026 (#1962), on Kevin's "Merge and set it up".
+- [x] The one-time Google setup, done by a PC session the same night. Google's new permission worked at once.
+- [x] First run in `check` mode, 26 December 2026: Google accepted 1.3.2 (29), 194 MB in about 75 seconds.
+- [x] First real send, 26 December 2026: 1.3.2 (29) to Alpha, on Kevin's "Send 1.3.2 to testers". In Google's review that day.
 - Later, only if Kevin asks: the same for the Guilded app (this repository), GoldCandle (Trading-Wow) and Cardstead (pokeflip-studio). Each needs its own workflow and its own line in Google's trust rule, and the upload account invited to that app.
 - Not planned: automatic production releases. Promoting a tested version to everyone needs no file, only a click in Play Console after Kevin's yes.

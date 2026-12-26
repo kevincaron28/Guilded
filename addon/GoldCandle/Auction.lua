@@ -646,24 +646,84 @@ function ns.startShop(list)
   local scan = newScan("shop")
   ns.shopList = list or ns.shopList or {}
   local ids = {}
-  for id, t in pairs(ns.shopList) do if type(t) == "table" and integer(t.max, 1, MAX_PRICE) then ids[#ids + 1] = id end end
+  for id, t in pairs(ns.shopList) do
+    if type(t) == "table" and integer(t.max, 1, MAX_PRICE) and (t.qty or 1) >= 1 then ids[#ids + 1] = id end
+  end
   table.sort(ids)
   searchAll(scan, ids, function(id, rows)
     local t = ns.shopList[id]
     if not t then return end
     local value = t.value or t.max
     local limit = math.min(t.qty or scan.buyQuantity, scan.buyQuantity)
-    for _, row in ipairs(ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)) do
-      row.kind, row.deal, row.list = "shop", t.deal, t.list
+    local found = ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)
+    -- Gear and recipes come one listing at a time: the cheapest up to the quantity you want, the rest wait for a click.
+    table.sort(found, function(a, b) return (a.price or 0) < (b.price or 0) end)
+    local left = limit
+    for _, row in ipairs(found) do
+      if row.qty > left then row.state, row.reason = "skip", "listfull" else left = left - row.qty end
+      row.kind, row.deal, row.list, row.wanted = "shop", t.deal, t.list, not t.deal and t.qty or nil
       scan.rows[#scan.rows + 1] = row
     end
   end)
+end
+
+-- A purchase came through: the list wants that many fewer, so Scan again (or the sniper) stops at the number wanted.
+local function shopBought(row)
+  local t = row.kind == "shop" and ns.shopList and ns.shopList[row.id]
+  if t and t.qty then t.qty = math.max(0, t.qty - row.qty) end
+  if row.list then ns.listBought(row.list, row.id, row.qty) end
+end
+
+-- A gear or recipe listing that was gone: the next cheapest one kept back takes its place in the list.
+local function shopNext(scan, lost)
+  if lost.kind ~= "shop" or lost.commodity or not scan then return end
+  for _, row in ipairs(scan.rows) do
+    if row.id == lost.id and row.state == "skip" and row.reason == "listfull" and row.qty <= lost.qty then
+      row.state, row.reason = "todo", nil
+      return
+    end
+  end
+end
+
+-- What a shopping list asks for against the spend limits, before the first click: cost (about, or as listed once the
+-- search is done), the budget and units per item of one scan, and how many items want more units than that.
+-- nil when it all fits. Deals are "as many as there are", so they never count as over.
+function ns.shopOverLimits()
+  local scan = ns.scan
+  if not scan or scan.kind ~= "shop" or type(ns.shopList) ~= "table" then return nil end
+  local out = { cost = scan.spent or 0, budget = scan.budget, units = scan.buyQuantity, items = 0 }
+  local listed = {}
+  for _, row in ipairs(scan.rows) do
+    if row.state == "todo" or row.state == "busy" or row.state == "confirm" then
+      local l = listed[row.id] or { cost = 0, qty = 0 }
+      l.cost, l.qty = l.cost + (row.confirmTotal or row.total or 0), l.qty + row.qty
+      listed[row.id] = l
+    end
+  end
+  for id, t in pairs(ns.shopList) do
+    if type(t) == "table" and not t.deal and integer(t.max, 1, MAX_PRICE) and (t.qty or 0) >= 1 then
+      if t.qty > out.units then out.items = out.items + 1 end
+      local l, each = listed[id], nil
+      if l then each = l.cost / l.qty
+      elseif not scan.finished then each = math.min(t.max, ns.market(id) or t.max)
+      else
+        -- Listed under your price but not in the rows: one alone is over the limit. Not listed: it costs nothing.
+        local low = ns.lowestOther(scan.listings and scan.listings[id])
+        each = low and low <= t.max and low > out.budget and low or nil
+      end
+      if each then out.cost = out.cost + each * t.qty end
+    end
+  end
+  out.cost = math.floor(out.cost + 0.5)
+  if out.cost <= out.budget and out.items == 0 then return nil end
+  return out
 end
 
 local function cancelQuote()
   if request and (request.stage == "quote" or request.stage == "confirm") then
     local row = request.row
     local commodity = row.commodity and row.kind ~= "post"
+    if row.kind == "post" then ns.forgetPost() end
     request = nil
     row.state, row.reason = "skip", "stale"
     if commodity and AH and AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
@@ -726,7 +786,7 @@ function ns.pickRow(row)
     if r.state == "busy" or r.state == "confirm" then return end
   end
   -- A row you skipped, or one a lesson held back (you decide), comes back on a click.
-  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough") then row.state, row.reason = "todo", nil end
+  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough" or row.reason == "listfull") then row.state, row.reason = "todo", nil end
   if row.state ~= "todo" then return end
   scan.picked = row
   changed()
@@ -755,6 +815,7 @@ local function done(row, state, reason, scan)
   if reason then row.reason = reason end
   row.busySince = nil
   scan = scan or ns.scan
+  if state == "failed" and row.reason ~= "unknownoutcome" then shopNext(scan, row) end
   if scan then sortRows(scan); summarize(scan) end
   changed()
 end
@@ -907,6 +968,9 @@ local function savePurchase(t, total)
   row.actualProfit = (row.profit or 0) + (row.total - total)
   scan.spent = scan.spent + total
   scan.boughtByID[row.id] = (scan.boughtByID[row.id] or 0) + row.qty
+  shopBought(row)
+  ns.boughtToMail(row.id, row.qty)
+  if ns.sniper then ns.sniper.shown[row.id] = nil end -- another one at that price is news again
   ns.recordBuy(row.id, row.qty, math.floor(total / row.qty + 0.5), nil, "Auction", nil, total)
   complete(t, "done")
 end
@@ -943,16 +1007,29 @@ function ns.canEditPost(row)
   return row.state == "todo" or (row.state == "skip" and EDITABLE_SKIP[row.reason or ""] == true) or (row.state == "skip" and row.edited == true)
 end
 
+-- The price an edit starts from: the row's own, or for a row kept back (no price of its own) the lowest listing, never
+-- under your floor; your usual price when nobody lists it. nil when neither is known.
+function ns.editStartPrice(row)
+  if row.price then return row.price end
+  local rule = ns.ruleOf(row.id)
+  local p = rule and ns.rulePrices(row.id, rule)
+  local price = math.max(row.lowest or p and p.normal or 0, p and p.floor or 0)
+  return price > 0 and price or nil
+end
+
 -- Returns true, or nil and why ("locked", "price", "qty", "duration"). Out-of-range numbers are clamped, not refused.
+-- Without a price the row keeps its own (ns.editStartPrice).
 function ns.editPost(row, price, qty, duration)
   if not ns.canEditPost(row) then return nil, "locked" end
+  if price == nil then price = ns.editStartPrice(row) end
   if type(price) ~= "number" or ns.secret(price) then return nil, "price" end
   local commodity = row.commodity
   if commodity == nil then commodity = ns.isCommodity(row.id) end
   local rule, ruleName = ns.ruleOf(row.id)
   if not rule then return nil, "locked" end
-  row.suggest = row.suggest or { state = row.state, reason = row.reason, price = row.price, qty = row.qty, duration = row.duration, commodity = row.commodity }
+  row.suggest = row.suggest or { state = row.state, reason = row.reason, price = row.price, qty = row.qty, duration = row.duration, commodity = row.commodity, observedAt = row.observedAt }
   row.commodity = commodity
+  row.observedAt = clock() -- your own price does not go out of date while you type it
   local limits = ns.postEditLimits(row)
   price = math.floor(price + 0.5)
   row.price = math.max(limits.minPrice, math.min(limits.maxPrice, price))
@@ -978,6 +1055,7 @@ function ns.resetPost(row)
   if not row or not row.suggest or not ns.canEditPost(row) then return false end
   local s = row.suggest
   row.state, row.reason, row.price, row.qty, row.duration, row.commodity = s.state, s.reason, s.price, s.qty, s.duration, s.commodity
+  row.observedAt = s.observedAt
   row.suggest, row.edited, row.deposit, row.depositKey = nil, nil, nil, nil
   if ns.scan and ns.scan.picked == row and row.state ~= "todo" then ns.scan.picked = nil end
   changed()
@@ -1008,6 +1086,8 @@ end
 
 -- Each protected action and confirmation is initiated from a separate click.
 function ns.nextAction()
+  -- A number still in Edit post's box is applied first; the next press posts it.
+  if ns.commitPostEdit and ns.commitPostEdit() then changed(); return end
   local scan, row = ns.scan, current()
   if not row or not ns.ahOpen or not AH or outcomeUnknown or full or row.state == "busy" then return end
   if not row.observedAt or clock() - row.observedAt > ROW_FRESH then
@@ -1065,6 +1145,7 @@ function ns.skipRow()
   if not row or row.state == "busy" then return end
   if request and request.row == row then
     if request.kind == "commodity" then return abortCommodity(request, "skipped") end
+    if request.kind == "post" then ns.forgetPost() end
     request = nil
   end
   done(row, "skip", "skipped")
@@ -1105,6 +1186,8 @@ end)
 -- Posts: whoever posts (this window or the game's own Sell frame), the listing and its deposit are
 -- recorded in the ledger once the house creates it. The hook reads the item before the bags update.
 local pendingPosts = {}
+-- The last post was called off at its warning: its details are not kept for the next one.
+function ns.forgetPost() table.remove(pendingPosts) end
 local function locationSlot(loc)
   if type(loc) ~= "table" then return nil end
   if loc.GetBagAndSlot then
@@ -1217,9 +1300,17 @@ ns.on("COMMODITY_PURCHASE_SUCCEEDED", function()
     savePurchase(t, t.total)
   elseif purchase and purchase.confirmed and integer(purchase.qty, 1, MAX_PRICE)
     and integer(purchase.total, 1, MAX_PRICE) and clock() - purchase.at <= QUOTE_FRESH then
+    ns.boughtToMail(purchase.id, purchase.qty)
     ns.recordBuy(purchase.id, purchase.qty, math.floor(purchase.total / purchase.qty + 0.5), nil, "Auction", nil, purchase.total)
   end
   purchase = nil
+end)
+-- The listing you clicked was bought or taken down first: nothing was paid, so buying goes on. Any other error leaves the
+-- purchase to its time limit, as it may still have gone through.
+ns.on("AUCTION_HOUSE_SHOW_ERROR", function(code)
+  local t = activeRequest("listing", "submit")
+  local E = Enum and Enum.AuctionHouseError
+  if t and E and E.ItemNotFound ~= nil and code == E.ItemNotFound then complete(t, "failed", "listinggone") end
 end)
 ns.on("COMMODITY_PURCHASE_FAILED", function()
   purchase = nil
@@ -1234,6 +1325,7 @@ ns.on("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
   elseif bid and bid.auctionID == auctionID then
     local info = ns.auctionIndex[auctionID]
     if info and integer(bid.amount, 1, MAX_PRICE) and clock() - bid.at <= ACTION_TIMEOUT then
+      ns.boughtToMail(info.id, info.qty)
       ns.recordBuy(info.id, info.qty, math.floor(bid.amount / info.qty + 0.5), nil, "Auction", nil, bid.amount)
     end
     bid = nil

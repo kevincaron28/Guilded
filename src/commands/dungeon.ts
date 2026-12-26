@@ -1,3 +1,7 @@
+import { keystoneCard, keystoneEmbed, keystoneLine, loadKeystoneBoard } from "../services/keystone-board.js";
+import { guildEdition } from "../services/game-edition.js";
+import { cardAttachment } from "../services/card-alt.js";
+import { scoreCardPng } from "../services/score-card.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import { EmbedBuilder, SlashCommandBuilder, escapeMarkdown, type ChatInputCommandInteraction, MessageFlags } from "discord.js";
 import { prisma } from "../database.js";
@@ -86,9 +90,10 @@ const bracketChoice = (interaction: ChatInputCommandInteraction, rows: RatingRow
   interaction.options.getString("bracket") ?? defaultBracket(rows, memberId);
 const when = (date: Date | null) => (date ? ` · <t:${Math.floor(date.getTime() / 1000)}:d>` : "");
 
-export function recordLine(row: RecordRow, index?: number): string {
+const quickMark = (row: RecordRow, lang: Lang) => row.quick ? (lang === "fr" ? " · run rapide" : " · quick run") : "";
+export function recordLine(row: RecordRow, index?: number, lang: Lang = "en"): string {
   const prefix = index === undefined ? "•" : `${index + 1}.`;
-  return `${prefix} **${label(row)}** — ${formatDuration(row.durationSec)} — ${row.players.join(", ")}${when(row.endedAt)}`;
+  return `${prefix} **${label(row)}**${quickMark(row, lang)} — ${formatDuration(row.durationSec)} — ${row.players.join(", ")}${when(row.endedAt)}`;
 }
 
 export function runLine(run: RunRow, lang: Lang): string {
@@ -96,6 +101,8 @@ export function runLine(run: RunRow, lang: Lang): string {
   const time = run.durationSec !== null && run.state === "COMPLETED" ? ` ${formatDuration(run.durationSec)}` : "";
   const tracked = run.players.filter((player) => player.deaths !== null);
   const deaths = tracked.length ? ` · ${t(lang, "dungeon.deaths", { count: tracked.reduce((sum, player) => sum + (player.deaths ?? 0), 0) })}` : "";
+  const key = run.valid ? null : keystoneLine(run.competitionData, lang === "fr" ? "fr" : "en");
+  if (key) return `• **${label(run)}** ${key}${deaths}${when(run.endedAt)}\n  ${run.players.map((player) => cleanCharacterName(player.character)).join(", ")}`;
   const invalid = run.valid ? "" : ` · ❌ ${t(lang, "dungeon.notCounted")}${run.invalidReason ? ` (${run.invalidReason})` : ""}`;
   return `• **${label(run)}** — ${state ?? run.state}${time}${deaths}${invalid}${when(run.endedAt)}\n  ${run.players.map((player) => cleanCharacterName(player.character)).join(", ")}`;
 }
@@ -190,6 +197,16 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
   }
   const embed = new EmbedBuilder().setColor(0xd4af37);
 
+  // A Retail guild's rankings and records are its Mythic+ keys: the dungeon seasons rate WoW Forever only.
+  if ((subcommand === "leaderboard" || subcommand === "records" || subcommand === "season") && await guildEdition(prisma, context.guildId) === "retail") {
+    await interaction.deferReply();
+    const period = subcommand === "leaderboard" && interaction.options.getString("period") === "week" ? "week" : "season";
+    const board = await loadKeystoneBoard(prisma, context.guildId, period), words = lang === "fr" ? "fr" : "en";
+    const png = board.rows.length ? await scoreCardPng(keystoneCard(board, words, period, new Date(), (await guildService.getSettings(context.guildId))?.timezone)).catch(() => null) : null;
+    await interaction.editReply({ embeds: [keystoneEmbed(board, words, period, Boolean(png))], files: png ? [cardAttachment(png, "mythic-plus.png")] : [], allowedMentions: { parse: [] } });
+    return;
+  }
+
   if (subcommand === "leaderboard") {
     const seasonId = interaction.options.getString("season") ?? undefined;
     // Seasons are monthly: "month" is the season (dungeon-periods.ts).
@@ -257,7 +274,7 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
     const rows = await records(prisma, context.guildId, instanceId);
     embed.setTitle(instanceId !== null && rows[0] ? t(lang, "dungeon.records.one", { dungeon: rows[0].dungeonName }) : t(lang, "dungeon.records.title"));
     embed.setDescription(rows.length
-      ? rows.map((row, index) => recordLine(row, instanceId !== null ? index : undefined)).join("\n").slice(0, 4000)
+      ? rows.map((row, index) => recordLine(row, instanceId !== null ? index : undefined, lang)).join("\n").slice(0, 4000)
       : t(lang, "dungeon.records.empty"));
     // 9.1: the fastest boss kills, all time (only on the every-dungeon view, or the chosen dungeon's bosses).
     const bosses = (await guildBossRecords(prisma, context.guildId)).filter(row => instanceId === null || rows.some(record => record.dungeonName === row.dungeonName));
@@ -282,7 +299,7 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
           value: ratings.length ? ratings.map(row => `${escapeMarkdown(row.name)}${row.bracket ? ` (${row.bracket})` : ""} · ${row.points} · ${row.dungeons} ${lang === "fr" ? "donjon(s)" : "dungeon(s)"}`).join("\n").slice(0, 1024) : "0" });
       }
       if (summary.bests.length) {
-        embed.addFields({ name: t(lang, "dungeon.player.bests"), value: summary.bests.map((row) => `• ${label(row)} — ${formatDuration(row.durationSec)}`).join("\n").slice(0, 1024) });
+        embed.addFields({ name: t(lang, "dungeon.player.bests"), value: summary.bests.map((row) => `• ${label(row)}${quickMark(row, lang)} — ${formatDuration(row.durationSec)}`).join("\n").slice(0, 1024) });
       }
       if (summary.achievements.length) {
         embed.addFields({ name: t(lang, "dungeon.player.achievements"), value: summary.achievements.map((row) => achievementName(row.key, lang, row.seasonName)).join(" · ").slice(0, 1024) });

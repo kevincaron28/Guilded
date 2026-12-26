@@ -16,7 +16,7 @@ import { siw, timeLeft } from "./signInView";
 
 // 0.12.0: on Android the sign-in page sends the browser back to this app (guilded://sign-in?proof=...) and the poll carries
 // that proof, so there is no code to type. The web build and servers older than appReturn keep the typed code.
-const APP_RETURN = Platform.OS === "android";
+export const APP_RETURN = Platform.OS === "android";
 type StepKey = "signInStep1" | "signInStep2" | "signInStep3" | "signInStep2App" | "signInStep3App";
 export const SIGN_IN_STEPS: readonly StepKey[] = APP_RETURN ? ["signInStep1", "signInStep2App", "signInStep3App"] : ["signInStep1", "signInStep2", "signInStep3"];
 
@@ -26,16 +26,17 @@ export function Language({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) 
   </View>;
 }
 
-export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrigin, onSession, onPreview }: {
-  lang: Lang; setLang: (lang: Lang) => void; originDraft: string; setOriginDraft: (value: string) => void; defaultOrigin: string;
+export interface SignInProps {
+  lang: Lang; originDraft: string; setOriginDraft: (value: string) => void; defaultOrigin: string;
   onSession: (session: Session) => void; onPreview: () => void;
-}) {
+}
+
+/** The sign-in itself, whatever screen shows it (this one, or Trash Pull's painted page, game/GameSignIn.tsx). */
+export function useSignIn({ lang, originDraft, defaultOrigin, onSession }: SignInProps) {
   const [pending, setPending] = useState<{ requestId: string; confirm: string; expiresAt: string; url: string; origin: string; appReturn: boolean } | null>(null);
   const [code, setCode] = useState("");
   const serverRef = useRef<TextInputInstance>(null);
   const [serverId, setServerId] = useState("");
-  const [advanced, setAdvanced] = useState(false);
-  const [pairOpen, setPairOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The last polls failed: say so under the code while the phone keeps trying.
@@ -45,7 +46,6 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
   // Page review 32: the code's time left, "Get a new code" after it runs out, and the common fixes.
   const [now, setNow] = useState(Date.now());
   const [expired, setExpired] = useState(false);
-  const [trouble, setTrouble] = useState(false);
   useEffect(() => { if (!pending) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [pending]);
 
   useEffect(() => {
@@ -129,6 +129,16 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
 
   // Android Back while the code is showing returns to the form instead of leaving the app.
   useBack(pending !== null, () => setPending(null));
+
+  return { pending, setPending, code, setCode, serverRef, serverId, setServerId, error, setError, busy, unreachable, keyboard, now, expired, start, pair };
+}
+
+export function SignIn(props: SignInProps & { setLang: (lang: Lang) => void }) {
+  const { lang, setLang, originDraft, setOriginDraft, defaultOrigin, onPreview } = props;
+  const { pending, setPending, code, setCode, serverRef, serverId, setServerId, error, setError, busy, unreachable, keyboard, now, expired, start, pair } = useSignIn(props);
+  const [advanced, setAdvanced] = useState(false);
+  const [pairOpen, setPairOpen] = useState(false);
+  const [trouble, setTrouble] = useState(false);
 
   return <ScrollView ref={keyboard.scroll} contentContainerStyle={[common.content, { paddingBottom: 24 + keyboard.height }]} keyboardShouldPersistTaps="handled"
     keyboardDismissMode="on-drag" onScroll={keyboard.onScroll} scrollEventThrottle={16}>

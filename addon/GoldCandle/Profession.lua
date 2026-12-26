@@ -12,6 +12,7 @@ local LINE_H, HEAD_H, FOOT_H, PAD = 14, 22, 15, 6
 local MAX_LINES = 9
 local SIDE = 22          -- in from the recipe panel's left and right edges
 local GAP = 8            -- kept free under the reagents and over the Track Recipe box
+local OUT = 4            -- between the window's edge and the panel, when it has to go outside
 local TICK = 1           -- seconds between two looks while the window is open
 local GREEN, RED, GREY, AMBER = "|cff40c040", "|cffe05050", "|cff9d9d9d", "|cffe0a040"
 local HOW_LABEL = { auction = "Sells for, after the 5% cut", vendor = "A merchant pays", disenchant = "Disenchanted, after the 5% cut" }
@@ -46,7 +47,10 @@ local function signed(copper, old)
   if copper == 0 then return mark .. ns.money(0) end
   return mark .. (copper > 0 and GREEN .. "+" or RED .. "-") .. ns.money(math.abs(copper), true) .. "|r"
 end
-local function percent(v) return string.format("%s%d%%", v >= 0 and "+" or "-", math.floor(math.abs(v) * 100 + 0.5)) end
+local function percent(v)
+  local whole = math.floor(math.abs(v) * 100 + 0.5)
+  return (whole == 0 and "" or v > 0 and "+" or "-") .. whole .. "%"
+end
 
 -- What the panel says ----------------------------------------------------------------------------
 
@@ -98,6 +102,7 @@ function ns.professionSource(s)
     if n.oldAge then return AMBER .. string.format(L("Old price: %s, %s"), name, ns.ago(ns.now() - n.oldAge)) .. "|r" end
     return AMBER .. string.format(L("Price of unknown age: %s"), name) .. "|r"
   end
+  if s.bound and s.worth then return GREY .. L("Binds to you: it cannot be auctioned") .. "|r" end
   if s.noAuction and s.worth then return AMBER .. L("No auction price for it yet") .. "|r" end
   if n.n == 0 then return s.cost and GREY .. L("Merchant prices") .. "|r" or "" end
   local names = {}
@@ -148,6 +153,17 @@ function ns.professionRoom(f)
     end
   end
   return floor - bottom + GAP, math.max(0, lowest - floor - 2 * GAP)
+end
+
+-- Outside the window: "under" or "over" it, whichever has more of the screen left, and how much (in the window's own
+-- units). nil when the game does not say.
+function ns.professionOutside(window)
+  local top, bottom, scale = ask(window, "GetTop"), ask(window, "GetBottom"), ask(window, "GetEffectiveScale")
+  local high, uiScale = ask(UIParent, "GetHeight"), ask(UIParent, "GetEffectiveScale")
+  if not (number(top) and number(bottom) and number(scale) and scale > 0 and number(high) and number(uiScale)) then return nil end
+  local over = high * uiScale / scale - top
+  if over > bottom then return "over", over - OUT end
+  return "under", bottom - OUT
 end
 
 local function text(parent, font, justify)
@@ -231,15 +247,24 @@ local function draw()
   local up, room = ns.professionRoom(f)
   local lines = ns.professionLines(s, can)
   local fit = math.min(#lines, MAX_LINES)
+  if not (up and room >= HEAD_H + FOOT_H) then
+    -- A recipe that fills its panel: outside the window, under or over it, wherever the screen has more room.
+    local side, free = ns.professionOutside(ProfessionsFrame)
+    if side and free < HEAD_H + FOOT_H then return hide() end
+    if side then fit = math.min(fit, math.floor((free - HEAD_H - FOOT_H) / LINE_H)) end
+    up = nil
+    panel.over = side == "over"
+  end
   panel:ClearAllPoints()
   if up and room >= HEAD_H + FOOT_H then
     fit = math.min(fit, math.floor((room - HEAD_H - FOOT_H) / LINE_H))
     panel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", SIDE, up)
     panel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -SIDE, up)
   else
-    -- A recipe that fills its panel: under the window's left side, clear of the buttons other addons put on the right.
+    -- On its left side, clear of the buttons other addons put on the right.
     local width = ask(f, "GetWidth")
-    panel:SetPoint("TOPLEFT", ProfessionsFrame, "BOTTOMLEFT", 4, -4)
+    if panel.over then panel:SetPoint("BOTTOMLEFT", ProfessionsFrame, "TOPLEFT", 4, OUT)
+    else panel:SetPoint("TOPLEFT", ProfessionsFrame, "BOTTOMLEFT", 4, -OUT) end
     panel:SetWidth((number(width) and width > 100 and width or 360) - 2 * SIDE)
   end
   panel:SetHeight(HEAD_H + fit * LINE_H + FOOT_H)
@@ -340,13 +365,15 @@ function ns.refreshProfessionStats()
     hooked[f] = true
     -- The game fills the panel for another recipe: ours follows once it is laid out.
     pcall(hooksecurefunc, f, "Init", drawSoon)
-    local wait = 0
+    local wait, seen = 0, ns.priceTick
     local follow = CreateFrame("Frame", nil, f)
     follow:SetScript("OnUpdate", function(_, elapsed)
       wait = wait + (number(elapsed) and elapsed or 0)
       if wait < TICK then return end
       wait = 0
       drawSafe()
+      -- A scan or a merchant taught new prices while the window is open: the list follows the panel.
+      if seen ~= ns.priceTick then seen = ns.priceTick; rowCache = {}; drawList() end
     end)
   end
   rowCache = {}

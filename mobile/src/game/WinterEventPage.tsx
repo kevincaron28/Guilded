@@ -3,7 +3,9 @@
 // (game/winterRun.ts) and a small result card.
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { crowdThin } from "../play/save";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -14,8 +16,14 @@ import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
-import { PageBanner } from "../campaign/PageBanner";
-import { eventArt } from "./eventArt";
+import { Glyph } from "../play/Glyph";
+import { Outlined } from "../play/Outlined";
+import { Confetti } from "./EventBanner";
+import { eventScene } from "./eventScenes";
+import { ew as fw } from "./eventWords";
+import { GamePage, GoldButton, NIGHT, Panel, Pill, PlateButton, SectionTitle, say } from "./gameKit";
+import { daysBetween } from "./season";
+import { SHORT_PHONE, fitSize, twoLines } from "./textFit";
 import { readCampaign } from "../campaign/save";
 import { heroSave, judge, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
@@ -25,7 +33,7 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
 import { eventLevel, eventPhase, finishEvent, type EventDef } from "./winterEvent";
 import { eventFight, eventStage, winterRun } from "./winterRun";
-import { shownLook, titleName } from "./cosmetics";
+import { dressHero, titleName } from "./cosmetics";
 import { afterRun, seasonPreview } from "./seasonRun";
 import { shortDate, sw, type SeasonWord } from "./seasonWords";
 import { gameDay } from "./unlocks";
@@ -42,6 +50,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
   const [done, setDone] = useState<{ won: boolean; points: number; embers: number; renown: number; firstWin: boolean } | null>(null);
+  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), small = height < SHORT_PHONE;
   useBack(true, onExit);
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
@@ -66,8 +75,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const start = () => {
     if (!hero || !h || !canStart) return;
     HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
-    const look = shownLook(account);
-    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    dressHero(account);
     setDone(null);
     setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def, crowdThin()) });
   };
@@ -88,66 +96,49 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   };
 
   const dates = phase === "soon" ? sw(lang, "eventSoon", { date: shortDate(lang, def.start) }) : phase === "live" ? sw(lang, "eventLive", { date: shortDate(lang, def.end) }) : ew("eventOver");
-  return <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={st.page}>
-      <PageBanner source={eventArt(def.id)}>
-        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
-        <Text style={st.title}>{def.name[lang]}</Text>
-      </PageBanner>
-      <Text style={st.phase}>{preview ? sw(lang, "seasonPreview") : dates}</Text>
-      <Text style={st.muted}>{def.about[lang]}</Text>
-      {twist ? <View style={[st.twist, { borderColor: twist.color }]}>
-        <Text style={[st.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
-        <Text style={st.muted}>{twist.text[lang]}</Text>
-      </View> : null}
-      <Text style={st.muted}>{sw(lang, "eventLevel", { n: def.minLevel })}</Text>
-      {hero && heroDef && h ? <View style={st.heroRow}>
-        <Image source={PORTRAITS[hero]} style={st.portrait} />
-        <View style={{ flex: 1 }}>
-          <Text style={[st.heroName, { color: readable(heroDef.color) }]}>{heroDef.name[lang]}</Text>
-          <Text style={st.muted}>{tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : ew("eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) })}</Text>
-        </View>
-      </View> : <Text style={st.muted}>{ew("eventNoHero")}</Text>}
-      <View style={st.box}>
-        <Text style={st.boxLine}>{sw(lang, "eventRecord", { runs: record.runs, wins: record.wins })}</Text>
-        <Text style={[st.boxLine, titleOwned && { color: "#7fd67f" }]}>{titleOwned ? sw(lang, "eventTitleGot", { name: titleName(lang, def.title) ?? "" }) : sw(lang, "eventTitleToWin", { name: titleName(lang, def.title) ?? "" })}</Text>
+  const left = daysBetween(today, def.end) + 1, room = Math.min(width, 560) - 28;
+  const levelLine = !hero || !h ? ew("eventNoHero") : tooLow ? sw(lang, "eventNeedLevel", { n: def.minLevel }) : ew("eventHeroLevel", { n: h.level, at: eventLevel(def, h.level) });
+  return <View style={st.root}>
+    <GamePage scene={eventScene(def.id)} title={def.name[lang]} back={sw(lang, "back")} onBack={onExit} hold={small ? 0.34 : 0.42}
+      {...(phase === "live" ? { right: <Pill>{left <= 1 ? fw(lang, "lastDay") : fw(lang, "daysLeft", { n: left })}</Pill> } : {})}>
+      <View style={[say.glass, { gap: 4 }]}>
+        <Text style={say.over}>{def.about[lang]}</Text>
+        {twist ? <Text style={[say.over, { color: twist.color }]}>{twist.name[lang]} · {twist.text[lang]}</Text> : null}
+        <Text style={st.dates}>{preview ? sw(lang, "seasonPreview") : dates}</Text>
       </View>
-      <Pressable onPress={start} disabled={!canStart} style={[st.cta, !canStart && { opacity: 0.45 }]} accessibilityRole="button">
-        <Text style={st.ctaText}>{ew("eventStart")}</Text>
-      </Pressable>
-    </ScrollView>
+      <PlateButton label={ew("eventStart")} base={small ? 28 : 34} {...(heroDef && h ? { sub: fw(lang, "heroAt", { name: heroDef.name[lang], n: h.level }), ring: readable(heroDef.color), art: PORTRAITS[heroDef.id] } : {})} small={small} disabled={!canStart} onPress={start} />
+      <Text style={say.over}>{levelLine}</Text>
+      <SectionTitle sub={sw(lang, "eventRecord", { runs: record.runs, wins: record.wins })}>{fw(lang, "goals")}</SectionTitle>
+      <Panel lit={titleOwned} color="#8fd0ee" style={st.prize}>
+        <Glyph k="title" size={40} />
+        <Text style={[say.name, { flex: 1 }, titleOwned && { color: "#9be08a" }]}>{titleOwned ? sw(lang, "eventTitleGot", { name: titleName(lang, def.title) ?? "" }) : sw(lang, "eventTitleToWin", { name: titleName(lang, def.title) ?? "" })}</Text>
+      </Panel>
+    </GamePage>
     <Modal visible={!!run} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {run && Game && !done ? <Game.screen key={run.key} lang={lang} init={{ mode: "campaign", seed: run.run.seed, day: null, hero: run.run.hero, run: run.run }} guild={null} submit={null} practiceBest={0}
         onExit={() => setRun(null)} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={finish} heroLevel={h?.level} title={def.name[lang]} /> : null}
-      {run && done ? <View style={st.result}>
-        <Text style={[st.title, { textAlign: "center", color: done.won ? "#9fd8ff" : "#e0624f" }]}>{done.won ? ew("eventWon") : ew("eventLost")}</Text>
-        {done.firstWin ? <Text style={st.firstWin}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text> : null}
-        <Text style={st.muted}>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Text>
-        {phase === "live" ? <Pressable onPress={start} style={st.cta} accessibilityRole="button"><Text style={st.ctaText}>{sw(lang, "again")}</Text></Pressable> : null}
-        <Pressable onPress={() => { setRun(null); setDone(null); }} style={st.ghost} accessibilityRole="button"><Text style={st.ghostText}>{sw(lang, "back")}</Text></Pressable>
+      {run && done ? <View style={st.root}>
+        <Image source={eventScene(def.id)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: done.won ? 1 : 0.45 }]} resizeMode="cover" />
+        {done.won ? <Confetti count={26} height={760} /> : null}
+        <View style={[st.result, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 16 }]}>
+          <Animated.View entering={ZoomIn.springify().damping(9)}>{twoLines((done.won ? ew("eventWon") : ew("eventLost")).toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#bfe9ff" : "#ff7a6a"} edge={done.won ? "#0c3a5a" : "#2a0808"} width={4}>{line}</Outlined>)}</Animated.View>
+          <View style={{ flex: 1 }} />
+          {done.firstWin ? <Panel lit><Text style={[say.name, { textAlign: "center" }]}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text></Panel> : null}
+          <Pill>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Pill>
+          <View style={{ alignSelf: "stretch", gap: 8, marginTop: 8 }}>
+            {phase === "live" ? <PlateButton label={sw(lang, "again").toUpperCase()} small={small} onPress={start} /> : null}
+            <GoldButton quiet label={sw(lang, "back")} onPress={() => { setRun(null); setDone(null); }} />
+          </View>
+        </View>
       </View> : null}
     </Modal>
   </View>;
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  page: { padding: 16, gap: 10, paddingBottom: 48 },
-  back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
-  phase: { color: "#9fd8ff", fontWeight: "800" },
-  muted: { color: colors.muted },
-  twist: { padding: 12, borderRadius: 12, borderWidth: 1, backgroundColor: "rgba(10,20,36,0.6)" },
-  twistName: { fontWeight: "900", fontSize: 16, ...TITLE },
-  heroRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  portrait: { width: 56, height: 56 },
-  heroName: { fontWeight: "800", fontSize: 18 },
-  box: { padding: 12, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line, gap: 4 },
-  boxLine: { color: "#f3e6c4", fontWeight: "700" },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8, alignSelf: "stretch" },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  ghost: { paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: colors.gold, fontWeight: "700" },
-  result: { flex: 1, backgroundColor: "#0d0814", alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
-  firstWin: { color: "#ffd36a", fontWeight: "900", fontSize: 18 }
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NIGHT },
+  root: { flex: 1, backgroundColor: NIGHT },
+  dates: { ...TITLE, color: "#bfe9ff", fontSize: 15, textAlign: "center" },
+  prize: { flexDirection: "row", alignItems: "center", gap: 12 },
+  result: { flex: 1, alignItems: "center", paddingHorizontal: 18, gap: 8, width: "100%", maxWidth: 560, alignSelf: "center" }
 });

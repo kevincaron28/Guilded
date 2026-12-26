@@ -145,7 +145,7 @@ function ns.mailWaitingLine()
   local money, items, chars = 0, 0, {}
   for _, row in ipairs(ns.allMail and ns.allMail() or {}) do
     local m = row.mail
-    if type(m) == "table" and not m.transit then
+    if type(m) == "table" and not m.transit and not ns.mailGone(m) then
       local gold = (m.m or 0)
       local n = 0
       for _, it in ipairs(type(m.items) == "table" and m.items or {}) do n = n + ((type(it) == "table" and it[2]) or 1) end
@@ -159,7 +159,7 @@ function ns.mailWaitingLine()
   local names = {}
   for key in pairs(chars) do names[#names + 1] = ns.shortChar and ns.shortChar(key) or key end
   table.sort(names)
-  return string.format(L("Waiting in mail: %s and %d items on %s. Open all at a mailbox."), ns.money(money), items, table.concat(names, ", "))
+  return string.format(L("Waiting in mail: %s and %d items on %s. Open all at a mailbox."), ns.ownMoney(money), items, table.concat(names, ", "))
 end
 ns.on("PLAYER_LOGIN", function()
   ns.after(16, function()

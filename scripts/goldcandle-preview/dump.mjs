@@ -49,6 +49,9 @@ exec(`fire_event("ADDON_LOADED", "GoldCandle"); fire_event("PLAYER_LOGIN"); NS.r
 lua.lua_pushstring(L, to_luastring(readFileSync(join(here, "scenes", "setup_post.lua"), "utf8")));
 lua.lua_setglobal(L, to_luastring("SETUP_SRC"));
 exec(`function dofile_setup() assert(load(SETUP_SRC, "=setup_post.lua"))() end`, "setup");
+lua.lua_pushstring(L, to_luastring(readFileSync(join(here, "scenes", "setup_lists.lua"), "utf8")));
+lua.lua_setglobal(L, to_luastring("LISTS_SRC"));
+exec(`function dofile_lists() assert(load(LISTS_SRC, "=setup_lists.lua"))() end`, "setup");
 exec(`BACKDROP = ${process.argv.includes("--backdrop")}`, "options");
 exec(readFileSync(join(here, "scenes", `${scene}.lua`), "utf8"), `${scene}.lua`);
 writeFileSync(out, exec("return DUMP()", "dump"));

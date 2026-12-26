@@ -58,7 +58,7 @@ export class Session {
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
     // only a campaign stage dresses the hero in its gear (the campaign sets HERO_LOOK just before)
-    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; }
+    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.pull = null; }
     this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
     if (init.run) this.run = init.run;
     else if (init.log) {

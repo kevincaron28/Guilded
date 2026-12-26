@@ -73,6 +73,13 @@ const SCENES = {
   "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.page.waitForTimeout(7000); await s.shot("friends-none"); } },
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
+  // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
+  "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");
+    await s.tap("Wear the whole set", "Porter tout l'ensemble"); await s.shot("supporter-worn");
+    await s.page.goto(new URL("/", s.page.url()).href); await s.page.waitForTimeout(3500); await s.shot("supporter-hub", { fold: true }); } },
+  "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.blasts("supporter-pull", 3); } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
   heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
     await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },
@@ -90,6 +97,22 @@ const SCENES = {
   hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.home("Hall", "Hall"); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
   coop: { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop"); } },
+  // a dungeon with AI allies: the fight, and the level-up cards over it
+  "coop-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED, "guilded.play.prefs": { cardTime: true } }), run: async (s) => {
+    await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
+    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true });
+    await s.page.waitForTimeout(6000); await s.shot("coop-fight", { fold: true });
+    // the browser draws a dungeon at a fraction of its speed: walk through the experience until the first level
+    const cards = s.page.getByTestId("live-card"), end = Date.now() + 200000, { width: w, height: h } = s.page.viewportSize();
+    for (let turn = 0; Date.now() < end && !await cards.count(); turn++) {
+      const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [-70, 0], [0, -70], [0, -70], [70, 0], [70, 0], [0, 70]][turn % 9];
+      await s.page.mouse.move(w / 2, h * 0.55); await s.page.mouse.down(); await s.page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 });
+      await cards.first().waitFor({ timeout: 4000 }).catch(() => {}); await s.page.mouse.up();
+    }
+    await s.shot("coop-cards", { fold: true });
+    if (await cards.count() > 1) { await cards.nth(0).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
+    else await s.shot("coop-no-cards", { fold: true });
+    await s.page.waitForTimeout(6000); await s.shot("coop-later", { fold: true }); } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
@@ -110,7 +133,7 @@ const SCENES = {
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one
   fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(2500); await s.shot("fight-start", { fold: true });
-    await s.play(300000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
+    await s.play(420000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
     await s.page.waitForTimeout(3500); await s.shot("result-young", { fold: true });
     await s.page.getByRole("button", { name: /PULL|AGAIN|ENCORE|REVENGE|REVANCHE/ }).last().click(); await s.page.waitForTimeout(6000); await s.shot("fight-again", { fold: true }); } },
   "fight-left": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
@@ -121,7 +144,11 @@ const SCENES = {
     await s.pull(); await s.page.waitForTimeout(3500); await s.shot("first-fight", { fold: true });
     await s.play(300000, { cards: "first-cards", every: ["first-1", "first-2", "first-3"], until: s.over }); await s.page.waitForTimeout(4000); await s.shot("result", { fold: true }); } },
   "fight-boss": { day: "2027-03-12", slow: true, store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.pull(); await s.play(300000, { every: ["veteran-1", "veteran-2", "veteran-3", "veteran-4", "veteran-5", "veteran-6"], until: s.over }); await s.page.waitForTimeout(3500); await s.shot("result-veteran", { fold: true }); } }
+    await s.pull(); await s.play(300000, { every: ["veteran-1", "veteran-2", "veteran-3", "veteran-4", "veteran-5", "veteran-6"], until: s.over }); await s.page.waitForTimeout(3500); await s.shot("result-veteran", { fold: true }); } },
+  // each hero's own weapon striking (heft.ts): a few pictures in a row, in English on one phone
+  ...Object.fromEntries(HEROES.filter((h) => h !== "mage").map((hero) => [`hits-${hero}`, { day: "2027-01-12", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; }), ...CLOSED }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000);
+    for (let i = 0; i < 7; i++) { if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.shot(`hits-${hero}-${i}`, { fold: true }); await s.page.waitForTimeout(120); } } }]))
 };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav" };
@@ -189,6 +216,23 @@ async function scene(name, lang, size) {
     async pull() { await page.getByRole("button", { name: /^PULL!/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(1500); },
     /** The result is up: its big button is there. */
     over: () => page.getByRole("button", { name: /^(NEXT PULL!|PULL SUIVANT !|AGAIN|ENCORE|REVENGE!|REVANCHE !)$/ }).filter({ visible: true }).count(),
+    /** Plays until the PULL is charged, presses it and takes pictures as fast as they come (the blast lasts half a second), `times` over. */
+    async blasts(label, times) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 240000, button = page.getByRole("button", { name: /^PULL ?: / });
+      for (let done = 0, turn = 0; done < times && Date.now() < end; turn++) {
+        if (await s.over()) break;
+        if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
+        if (await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+          // the button beats while it waits, so Playwright's own click would never find it still
+          const at = await button.first().boundingBox(); if (!at) continue;
+          await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); done++;
+          for (let i = 0; i < 14; i++) await s.shot(`${label}-${done}-${String(i).padStart(2, "0")}`, { fold: true });
+          continue;
+        }
+        const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
+        await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
+      }
+    },
     /** Plays the fight: slow circles with one thumb and a tap (the PULL) after each, a picture of the first cards, some on the way, until `until` says so. */
     async play(ms, { cards, every = [], until }) {
       const { width: w, height: h } = SIZE[size], end = Date.now() + ms;
@@ -220,7 +264,7 @@ async function scene(name, lang, size) {
 }
 
 const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
-  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, , z]) => !SCENES[n].sizes || SCENES[n].sizes.includes(z)).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, l, z]) => (!SCENES[n].sizes || SCENES[n].sizes.includes(z)) && (!SCENES[n].langs || SCENES[n].langs.includes(l))).filter(([n, l, z]) => !SCENES[n].slow || SCENES[n].langs || (l === "en") === (z === "small"));
 // one of several machines: every n-th picture, the slow fights spread over them
 jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % parts === part - 1));
 const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };

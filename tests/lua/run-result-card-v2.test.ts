@@ -102,9 +102,59 @@ describe("result card v2 party table", () => {
 describe("role grade on the result card (10.0)", () => {
   it("colours the grade beside the name like the website, and shows nothing without one", () => {
     session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[1]')).toBe("|cffffd36aKev|r |cffa335ee87|r");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[1]')).toBe("|cffffd36aKev|r |cffe5cc80100|r");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[1]')).toBe("|cffffd36aKev|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[6]')).toBe("|cffa335ee87|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[6]')).toBe("|cffe5cc80100|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[6]')).toBe("");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", e = 62 })[6]')).toBe("~|cff0070ff62|r");
     expect(session.run('return tostring(NS.runResults.gradeText(140))')).toBe("nil");
+  });
+  it("gives the grade its own column, so a long name cannot push it off the card, and none without a grade", () => {
+    session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua"); session.run(RUN);
+    session.run('GuildedDungeonCards = { ["QG-1"] = { { n = "Lebowski Holyroller", l = 57, e = 62 }, { n = "Bob", l = 57, r = 81 } } }; NS.runResults.show(RUN)');
+    expect(shownText()).toContain("Grade");
+    expect(shownText().split("|cffffd36aLebowski Holyroller|r")).toHaveLength(2);
+    expect(shownText()).toContain("~|cff0070ff62|r");
+    session.run('GuildedDungeonCards = { ["QG-1"] = { { n = "Lebowski Holyroller", l = 57 } } }; NS.runResults.show(RUN)');
+    expect(shownText()).not.toContain("Grade");
+  });
+});
+
+// 26 December 2026: a run without a role grade says why, instead of nothing.
+describe("why a run has no role grade", () => {
+  const ME = String.raw`NS.playerName = function() return "Holy Roller" end; NS.normalizeName = function(n) return n end
+    RUN = { id = "QG-9", name = "Sunken Temple", state = "COMPLETED", durationSec = 4800, encounters = {}, gameEdition = "forever", meterSec = 900, integrity = { observer = "Holy Roller" },
+      players = { ["Holy Roller"] = { class = "PALADIN", role = "HEALER", deaths = 0 } } }`;
+  const load = () => { session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua"); session.run(ME); };
+  const note = (rows = "nil", run = "RUN") => session!.run(`return tostring(NS.runResults.gradeNote(${run}, ${rows}))`);
+  it("tells how many more runs of the role are needed, from the bot's row", () => {
+    load();
+    expect(note('{ { n = "Holy Roller", w = 6 } }')).toBe("No role grade yet (Healer): this dungeon needs 6 more runs of that role this season, all guilds counted.");
+    expect(note('{ { n = "Someone Else", w = 6 } }')).toBe("nil"); // another player's row says nothing about you
+    expect(note('{ { n = "Holy Roller", r = 71 } }')).toBe("nil");
+    // An early grade, yours or a groupmate's beside your full one: the line says what the ~ means. Your own missing grade comes first.
+    expect(note('{ { n = "Holy Roller", e = 62 } }')).toContain("~ Early grade: fewer than 20 runs");
+    expect(note('{ { n = "Holy Roller", r = 71 }, { n = "Tank", e = 40 } }')).toContain("~ Early grade");
+    expect(note('{ { n = "Holy Roller", w = 6 }, { n = "Dps", e = 40 } }')).toContain("6 more runs");
+    expect(note()).toBe("nil"); // the meter was read and the bot has not answered yet
+  });
+  it("says when the game's meter gave no numbers, before the bot answers too, and only for a run this PC recorded", () => {
+    load();
+    expect(note('{ { n = "Holy Roller", w = 0 } }')).toContain("gave no numbers");
+    session!.run("RUN.meterSec = nil");
+    expect(note()).toContain("gave no numbers");
+    session!.run('RUN.integrity.observer = "Friend"');
+    expect(note()).toBe("nil");
+    session!.run('RUN.integrity.observer = "Holy Roller"; RUN.state = "ABANDONED"');
+    expect(note()).toBe("nil");
+    session!.run('RUN.state = "COMPLETED"; RUN.gameEdition = "retail"');
+    expect(note()).toBe("nil");
+  });
+  it("makes room for the line on the card and takes it away with the grade", () => {
+    load();
+    session!.run('GuildedDungeonCards = { ["QG-9"] = { { n = "Holy Roller", l = 57, w = 6 } } }; NS.runResults.show(RUN)');
+    expect(session!.run("return HEIGHTS[#HEIGHTS]")).toBe("402");
+    expect(session!.run('local out = "" for _, l in ipairs(LABELS) do if l.text and string.find(l.text, "6 more runs", 1, true) then out = "yes" end end return out')).toBe("yes");
+    session!.run('GuildedDungeonCards["QG-9"][1] = { n = "Holy Roller", l = 57, r = 71 }; NS.runResults.checkCards()');
+    expect(session!.run("return HEIGHTS[#HEIGHTS]")).toBe("372");
   });
 });

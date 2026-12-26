@@ -26,6 +26,11 @@ describe("run cards for the in-game result card (9.3.5)", () => {
     expect(parseRunCards(`x = 1\n${text}\ny = 2`)).toEqual(cleanRunCards(cards));
     expect(parseRunCards("nothing")).toEqual({});
   });
+  it("carries why a player has no role grade yet (w), and drops it beside a grade or out of range", () => {
+    const waiting = { "QG-1": [{ n: "Aldric", l: 24, w: 6 }, { n: "Brenna", w: 0 }, { n: "Cedric", r: 71, w: 3 }, { n: "Dara", w: 400 }] };
+    expect(cleanRunCards(waiting)["QG-1"]).toEqual([{ n: "Aldric", l: 24, w: 6 }, { n: "Brenna", w: 0 }, { n: "Cedric", r: 71 }, { n: "Dara" }]);
+    expect(parseRunCards(runCardsToLua(waiting).join("\n"))).toEqual(cleanRunCards(waiting));
+  });
   it("adds to an existing table in Guilded Dungeons' file", () => {
     const lua = runCardsToAddLua(cards).join("\n");
     expect(lua).toMatch(/^GuildedDungeonCards = type\(GuildedDungeonCards\) == "table" and GuildedDungeonCards or \{\}/);
@@ -77,5 +82,9 @@ describe("run cards carry the role grade (10.0)", () => {
     const lua = runCardsToLua(cards).join("\n");
     expect(lua).toContain("r = 87");
     expect(parseRunCards(lua)).toEqual(cards);
+    // An early grade travels as e; a full one wins over it.
+    const early = cleanRunCards({ a: [{ n: "Kev", l: 52, e: 62, w: 3 }, { n: "Bob", r: 70, e: 10 }, { n: "Zed", e: 101 }] });
+    expect(early).toEqual({ a: [{ n: "Kev", l: 52, e: 62 }, { n: "Bob", r: 70 }, { n: "Zed" }] });
+    expect(parseRunCards(runCardsToLua(early).join("\n"))).toEqual(early);
   });
 });

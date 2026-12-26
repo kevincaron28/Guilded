@@ -25,6 +25,8 @@ const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site");
 const APP_PORT = 8767;
 const ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 
+/** The applications to a guild show to its officers only: the site pictures switch this on for that one. */
+let officerView = false;
 // ---- Made-up data. Names, guild, server, places and items are invented. Raids, bosses and dungeons keep one English name in the
 // French pictures too, as the app shows them. ----
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -43,7 +45,7 @@ const character = (id, name, className, spec, level, isMain, rank, role) => ({
 });
 const api = {
   "/api/v1/hub": () => ({
-    me: { officer: siteShots, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
+    me: { officer: officerView, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
     characters: [character("char-aelira", "Aelira Dawnmere", "Priest", say("Holy", "Sacré"), 60, true, "Raider", "HEALER"), character("char-borin", "Borin Ashguard", "Warrior", say("Protection", "Protection"), 58, false, "Raider", "TANK")],
     reserves: { writable: false, list: null, items: [], mineCount: 0, cores: [] }
   }),
@@ -94,6 +96,12 @@ const api = {
     { id: "char-aelira", name: "Aelira Dawnmere", isMain: true, trust: "confirmed", level: 60, className: "Priest", serverName: "Northwind", inGuild: true, guildRank: "Raider" },
     { id: "char-borin", name: "Borin Ashguard", isMain: false, trust: "confirmed", level: 58, className: "Warrior", serverName: "Northwind", inGuild: true, guildRank: "Raider" }
   ] }),
+  "/api/v1/mobile/raid-roster": () => ({
+    raid: { id: RAID_1, title: "Barrow Deeps", at: evening(1), core: say("Thursday", "Jeudi"), closesAt: evening(1), limits: { TANK: 2, HEALER: 2, DPS: 6 } },
+    signedUp: { TANK: [{ name: "Borin", role: "TANK", className: "WARRIOR", lead: true }, { name: "Mira", role: "TANK", className: "PALADIN" }],
+      HEALER: [{ name: "Aelira", role: "HEALER", className: "PRIEST" }, { name: "Elsa", role: "HEALER", className: "DRUID" }],
+      DPS: [{ name: "Doran", role: "DPS", className: "ROGUE", kind: "MELEE" }, { name: "Fenn", role: "DPS", className: "HUNTER", kind: "RANGED" }] },
+    maybe: [{ name: "Cindra", role: "DPS", className: "MAGE" }], waitlist: [], cantCome: [], unanswered: [], expected: "core", reachable: 0, officer: false, leader: "Borin", open: true }),
   "/api/v1/me/raid-prep": () => ({
     attunements: ["Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"],
     characters: [{ name: "Aelira Dawnmere", className: "Priest", isMain: true, done: ["Barrow Deeps", "Onyxia's Lair"], missing: ["Hyjal Summit"] },
@@ -193,7 +201,7 @@ try {
     const point = await run(`(() => {
       const wanted = ${JSON.stringify(text)};
       const el = [...document.querySelectorAll("[role=tab],[role=button],div,span,input")].find((node) => node.getBoundingClientRect().height > 0 &&
-        (node.getAttribute("aria-label") === wanted || (node.children.length === 0 && node.textContent.trim() === wanted)));
+        (node.getAttribute("aria-label") === wanted || (node.children.length === 0 && node.textContent.trim().replace(/^[^\\p{L}\\d]+/u, "") === wanted)));
       if (!el) return null;
       el.scrollIntoView({ block: "center" });
       const r = el.getBoundingClientRect();
@@ -222,22 +230,22 @@ try {
     localStorage.setItem("guilded.mobile.reminders", "1");
     localStorage.setItem("guilded.mobile.intro.v1", "1");` });
   await send("Page.navigate", { url: ORIGIN + "/" });
-  await until("Aelira Dawnmere");
+  await until(siteShots ? "Barrow Deeps" : "Aelira Dawnmere");
 
   if (siteShots) {
     // The website's pictures that name a raid: the next raid, the attunements and an application.
-    await tap(say("Raids", "Raids"));
-    await scrollTo("Barrow Deeps");
+    await until("Doran");
     await shot("app-guild-raids.png");
     await tap(say("Raid prep", "Préparer le raid"));
     await until(say("MY ATTUNEMENTS", "MES ACCÈS"));
     await tap("Aelira Dawnmere · Priest");
-    await scrollTo(say("MY ATTUNEMENTS", "MES ACCÈS"));
     await shot("app-raid-prep.png");
+    officerView = true;
+    await send("Page.navigate", { url: ORIGIN + "/" });
+    await until("Barrow Deeps");
     await tap(say("Tools", "Outils"));
     await tap(say("Applications", "Candidatures"));
     await until("Lysa Brightwater");
-    await scrollTo(say("WAITING", "EN ATTENTE"));
     await shot("app-applications.png");
     ws.close();
     if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));

@@ -670,7 +670,10 @@ end
 local function classColored(display, classFile)
   local colors = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)
   local c = classFile and type(colors) == "table" and colors[classFile]
-  if type(c) == "table" and c.r then return string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, display) end
+  if type(c) == "table" and c.r then
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, display)
+  end
   return display
 end
 module.classColored = classColored

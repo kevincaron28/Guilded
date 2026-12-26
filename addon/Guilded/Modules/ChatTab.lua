@@ -207,7 +207,8 @@ local function coloured(name, class)
   local shown = ns.displayName and ns.displayName(name) or name
   local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
   if color and color.r then
-    return string.format("|cff%02x%02x%02x%s|r", math.floor(color.r * 255 + 0.5), math.floor(color.g * 255 + 0.5), math.floor(color.b * 255 + 0.5), shown)
+    local r, g, b = ns.util.textRGB(color.r, color.g, color.b)
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), shown)
   end
   return shown
 end

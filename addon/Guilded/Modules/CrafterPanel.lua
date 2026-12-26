@@ -246,7 +246,8 @@ local function classColour(class)
   local colours = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)
   local c = class and colours and colours[class]
   if type(c) == "table" and type(c.r) == "number" then
-    return string.format("|cff%02x%02x%02x", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255))
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
   end
   return "|cffffffff"
 end

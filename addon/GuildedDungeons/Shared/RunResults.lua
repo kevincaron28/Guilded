@@ -416,7 +416,7 @@ local function plain(text) return (string.gsub(tostring(text), "|", "")) end
 -- 25 green, else grey. The grade (0-100) compares the player with the same role in the same dungeon this season; the bot sends it
 -- as `r` on the card row once enough runs compare (src/services/role-grades.ts). `e` instead is an early grade (10 to 19 runs
 -- compare): it reads "~62", and the line under the table says what the ~ means.
-results.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
+results.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "4da3ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
 function results.gradeText(grade)
   grade = tonumber(grade)
   if not grade or grade < 0 or grade > 100 then return nil end

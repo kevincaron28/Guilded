@@ -22,10 +22,11 @@ end
 
 -- Score colours: the game's item-quality ladder, by share of the best possible (or of the top
 -- score on a board). Colours are a hint only; every value is also written as a number.
+-- `hex` colours text (the blue is ns.util.TEXT_BLUE, readable on navy); `rgb` colours bars.
 stats.TIERS = {
   { min = 0.9, hex = "ff8000", rgb = { 1, 0.5, 0 } },
   { min = 0.75, hex = "a335ee", rgb = { 0.64, 0.21, 0.93 } },
-  { min = 0.5, hex = "0070dd", rgb = { 0, 0.44, 0.87 } },
+  { min = 0.5, hex = "4da3ff", rgb = { 0, 0.44, 0.87 } },
   { min = 0.25, hex = "1eff00", rgb = { 0.12, 1, 0 } },
   { min = 0, hex = "9d9d9d", rgb = { 0.62, 0.62, 0.62 } },
 }
@@ -416,7 +417,7 @@ end
 -- (10.0) Role grades: the guild's best tanks, healers and DPS this season, from the bot (GuildedRoleBoards in Standings.lua, written
 -- by the companion). A grade (0-100) compares a player's run with the same role in the same dungeon this season, from the game's
 -- damage meter; the board averages each member's best grade per dungeon. It never changes the dungeon rating.
-stats.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
+stats.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "4da3ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
 function stats.gradeText(grade)
   grade = tonumber(grade)
   if not grade or grade < 0 or grade > 100 then return "" end
@@ -461,7 +462,7 @@ function stats.buildRolePage(page, ui)
     at(b, page, (i - 1) * 96, -46) -- under three lines of intro (French)
     buttons[role] = b
   end
-  local heads = { "#", L("Player"), L("Grade"), L("Best"), L("Dungeons") }
+  local heads = { "#", "Player", "Grade", "Best", "Dungeons" } -- newLabel translates them: twice turned German "Note" (grade) into "Notiz"
   for i, col in ipairs(ROLE_COLUMNS) do
     local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -78)
     if fs.SetWidth then fs:SetWidth(col[2]) end

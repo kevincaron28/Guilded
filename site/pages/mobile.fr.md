@@ -5,7 +5,7 @@
 <p>Connectez-vous avec Discord pour voir votre guilde. Les classements fonctionnent sans connexion. L’application est en français et en anglais, et elle lit les mêmes données que le site, l’addon et le bot Discord : rien à configurer deux fois.</p>
 {{PLAY_BADGE}}
 <div class="phone-gallery">
-<figure><a href="/images/phone/app-guild-raids-fr.webp"><img src="/images/phone/app-guild-raids-fr.webp" alt="Prochain raid et appels à l’aide (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Prochain raid et appels à l’aide</figcaption></figure>
+<figure><a href="/images/phone/app-guild-raids-fr.webp"><img src="/images/phone/app-guild-raids-fr.webp" alt="Prochain raid, inscrits et votre réponse (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Prochain raid, inscrits et votre réponse</figcaption></figure>
 <figure><a href="/images/phone/app-raid-answer-fr.webp"><img src="/images/phone/app-raid-answer-fr.webp" alt="Répondre à un raid en un toucher (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Répondre à un raid en un toucher</figcaption></figure>
 <figure><a href="/images/phone/app-group-finder-fr.webp"><img src="/images/phone/app-group-finder-fr.webp" alt="Groupes de donjon et de PvP (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Groupes de donjon et de PvP</figcaption></figure>
 <figure><a href="/images/phone/app-raid-record-fr.webp"><img src="/images/phone/app-raid-record-fr.webp" alt="Votre historique de raid (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption>Votre historique de raid</figcaption></figure>

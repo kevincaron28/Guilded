@@ -179,7 +179,7 @@ try {
       if (await run(`Boolean(document.body) && (document.body.innerText.includes(${JSON.stringify(text)}) || [...document.querySelectorAll("[aria-label]")].some((node) => node.getAttribute("aria-label") === ${JSON.stringify(text)}))`)) return;
       await sleep(200);
     }
-    throw new Error(`never showed: ${text}`);
+    throw new Error(`never showed: ${text}. The page says: ${String(await run("document.body?.innerText ?? ''")).slice(0, 600)}. Not answered: ${[...unanswered].join(" ")}`);
   };
   const shot = async (name) => {
     await sleep(1500);

@@ -34,6 +34,7 @@ This file covers what changed since 0.7.0.
 - **Mail from a guildmate** says "From a guildmate".
 - **GoldCandle's Open all button** stands beside the mailbox tabs and no longer covers Prev.
 - **Edit post**: right-clicking a post also makes it the one the big button posts, and a price you were still typing is forgotten when you click another row.
+- **Hover text** follows the line under the mouse while a list scrolls.
 
 ## Ready for the next Guilded companion update
 

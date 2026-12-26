@@ -493,6 +493,71 @@ describe("GoldCandle", () => {
     });
   });
 
+  describe("a Forever character's last name is not its realm (game test, 26 December)", () => {
+    // What the game answers on WoW Forever: no realm, and UnitFullName gives the last name where a realm would be.
+    const FOREVER = `LAST = "Highspirits"
+      function UnitGUID() return "Player-1-" .. LAST end
+      function UnitName() return "Lebowski", LAST end
+      function UnitFullName() return "Lebowski", LAST end
+      function GetRealmName() return "" end
+      function GetNormalizedRealmName() return "" end
+      GoldCandleDB.settings.realm = nil; GoldCandleDB.settings.realmByCharacter = {}; GoldCandleDB.chars = {}; GoldCandleDB.realms = {}; GoldCandleDB.gold = {}`;
+
+    it("moves what was saved under a last name to the real realm, once, and keeps the newest of two copies", () => {
+      setup();
+      run(FOREVER);
+      run(`GoldCandleDB.settings.realmByCharacter = { ["Player-1-Highspirits"] = "Highspirits", ["Player-1-Assets"] = "Assets" }
+        GoldCandleDB.chars = {
+          ["Lebowski Highspirits - PvP"] = { name = "Lebowski Highspirits", realm = "PvP", faction = "Horde", money = 5, bags = { [2589] = 40 }, bank = { [2592] = 7 } },
+          ["Lebowski Highspirits - Highspirits"] = { name = "Lebowski Highspirits", realm = "Highspirits", faction = "Horde", money = 900, seen = 500, bags = { [2589] = 3 }, bagsAt = 500, bank = {}, prof = { Enchanting = { rank = 5 } } },
+          ["Lebowski Assets - Assets"] = { name = "Lebowski Assets", realm = "Assets", faction = "Horde", seen = 400, mail = { [4306] = 26 }, mailAt = 400 },
+          ["Lebowski Budhunter - Banker"] = { other = true, placeholder = true },
+          ["Lebowski Banker - Banker"] = { name = "Lebowski Banker", realm = "Banker", faction = "Horde", seen = 300 } }
+        GoldCandleDB.gold = { ["Lebowski Highspirits - PvP"] = { { 10, 1 }, { 44, 2 } }, ["Lebowski Highspirits - Highspirits"] = { { 44, 22 }, { 54, 33 } }, ["Lebowski Assets - Assets"] = { { 30, 7 } } }
+        GoldCandleDB.realms = {
+          ["PvP - Horde"] = { prices = { [2589] = { m = 100, seen = 50 }, [4306] = { m = 9, seen = 900 } }, lastFullScan = 50 },
+          ["Highspirits - Horde"] = { prices = { [2589] = { m = 120, seen = 500 }, [4306] = { m = 8, seen = 10 } }, lastFullScan = 480 },
+          ["Assets - Horde"] = { prices = { [2592] = { m = 60, seen = 400 } } } }
+        GoldCandleDB.ledger.sales = { { i = 2589, q = 1, p = 5, c = "Lebowski Assets - Assets", t = 1 }, { i = 2589, q = 1, p = 5, c = "Lebowski Banker - PvP", t = 2 } }
+        GoldCandleDB.mail = { roles = { banker = "Lebowski Banker - Banker" }, sent = { { c = "Lebowski Highspirits - Highspirits", to = "Lebowski Assets" } }, to = {} }`);
+      expect(run(`return NS.realmName()`)).toBe("PvP");
+      run(`fire_event("PLAYER_LOGIN")`);
+      expect(run(`local out = {}; for k in pairs(GoldCandleDB.chars) do out[#out + 1] = k end; table.sort(out); return table.concat(out, ",")`))
+        .toBe("Lebowski Assets - PvP,Lebowski Banker - PvP,Lebowski Budhunter - PvP,Lebowski Highspirits - PvP");
+      // The live copy wins; what only the older one held (the bank) stays; nothing counts twice.
+      expect(run(`local c = GoldCandleDB.chars["Lebowski Highspirits - PvP"]; return c.realm .. "," .. c.bags[2589] .. "," .. c.bank[2592] .. "," .. c.prof.Enchanting.rank`)).toBe("PvP,3,7,5");
+      expect(run(`return (NS.holdings(2589)) .. "," .. (NS.holdings(4306, "house"))`)).toBe("3,26");
+      expect(run(`local out = {}; for _, p in ipairs(GoldCandleDB.gold["Lebowski Highspirits - PvP"]) do out[#out + 1] = p[2] end; return table.concat(out, ",")`)).toMatch(/^1,22,33/);
+      expect(run(`local out = {}; for k in pairs(GoldCandleDB.realms) do out[#out + 1] = k end; return table.concat(out, ",")`)).toBe("PvP - Horde");
+      expect(run(`local h = NS.house(); return h.prices[2589].m .. "," .. h.prices[4306].m .. "," .. h.prices[2592].m .. "," .. h.lastFullScan`)).toBe("120,9,60,480");
+      expect(run(`return GoldCandleDB.ledger.sales[1].c .. "|" .. GoldCandleDB.ledger.sales[2].c .. "|" .. GoldCandleDB.mail.roles.banker .. "|" .. GoldCandleDB.mail.sent[1].c`))
+        .toBe("Lebowski Assets - PvP|Lebowski Banker - PvP|Lebowski Banker - PvP|Lebowski Highspirits - PvP");
+      // That character's last name is no longer kept as its realm either: it finds PvP when it logs in.
+      expect(run(`return tostring(GoldCandleDB.settings.realmByCharacter["Player-1-Assets"])`)).not.toBe("Assets");
+      expect(run(`LAST = "Assets"; local realm = NS.realmName(); LAST = "Highspirits"; return realm`)).toBe("PvP");
+      // Your own characters are yours again at the mailbox.
+      expect(run(`return tostring(NS.senderIs("Lebowski Assets")) .. "," .. #NS.myCharacters()`)).toBe("own,4");
+      expect(run(`return NS.fixNameRealms()`)).toBe("0");
+    });
+  });
+
+  it("the hover text follows the line under the mouse when the list scrolls", () => {
+    setup();
+    run(`TIPS, FRAMES = {}, {}; local create = CreateFrame
+      GameTooltip = setmetatable({ AddLine = function(_, t) TIPS[#TIPS + 1] = t end }, { __index = function() return function() end end })
+      function CreateFrame(...) local f = create(...); FRAMES[#FRAMES + 1] = f; return f end
+      NS.toggleWindow(); NS.openView("settings")
+      for _, f in ipairs(FRAMES) do if f.scripts.OnMouseWheel then LIST = LIST or f end end
+      for _, f in ipairs(FRAMES) do if f.scripts.OnReceiveDrag and f.scripts.OnEnter and type(f.data) == "table" and f.data.hint and not f.data.id then ROW = f; break end end
+      ROW.scripts.OnEnter(ROW); before, shown = #TIPS, ROW.data.hint`);
+    // Drawn again with nothing moved: the tooltip is left alone.
+    expect(run(`NS.drawList(); return #TIPS - before`)).toBe("0");
+    expect(run(`for i = 1, 20 do
+        LIST.scripts.OnMouseWheel(LIST, -1)
+        if type(ROW.data) == "table" and ROW.data.hint and ROW.data.hint ~= shown then return tostring(TIPS[#TIPS] == ROW.data.hint or TIPS[#TIPS]:find(ROW.data.hint, 1, true) ~= nil) end
+      end return "no other hint"`)).toBe("true");
+  });
+
   it("uses Auctionator's price until the house is scanned", () => {
     setup();
     run(`Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) assert(caller == "GoldCandle"); return id == 2589 and 120 or nil end } } }`);
@@ -2234,6 +2299,21 @@ describe("GoldCandle", () => {
         expect(run(`return plain(LONG.fs.text) .. "|" .. plain(SHORT.fs.text)`)).toBe("|+4s 25c");
       });
 
+      it("the panel's hover text follows when another recipe is selected under the mouse", () => {
+        setup();
+        run(WINDOW);
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}}); open()
+          TIPS = 0; GameTooltip = setmetatable({ SetOwner = function() TIPS = TIPS + 1 end }, { __index = function() return function() end end })
+          local s, p = NS.professionStats(); PANEL = p; first = s.recipe.key; NS.refreshProfessionStats()`);
+        expect(run(`return TIPS`)).toBe("0");
+        run(`PANEL.scripts.OnEnter(PANEL); NS.refreshProfessionStats()`);
+        expect(run(`return TIPS`)).toBe("1");
+        run(`local real = NS.windowRecipe; NS.windowRecipe = function(id) local r = NS.copy(real(id)); r.key = 2842; return r end; NS.refreshProfessionStats()`);
+        expect(run(`return TIPS`)).toBe("2");
+        run(`PANEL.scripts.OnLeave(PANEL); NS.windowRecipe = function() return nil end; NS.refreshProfessionStats()`);
+        expect(run(`return TIPS`)).toBe("2");
+      });
+
       it("outside the window it keeps to the screen: under or over it, as many lines as fit, or nothing", () => {
         setup();
         run(WINDOW);
@@ -2431,6 +2511,9 @@ describe("GoldCandle", () => {
         run(LEVEL);
         run(`text, before, segs = route(); backs = NS.levelBackups("Tailoring", segs[2])`);
         expect(run(`local out = {}; for _, b in ipairs(backs) do out[#out + 1] = b.key end; table.sort(out); return table.concat(out, " ")`)).toBe("4321 4322");
+        // A backup that is also the craft of the step before counts its crafts for this step only.
+        expect(run(`local n = 0; for at = 143, 149 do local c = NS.skillChance(NS.recipe(4321), at); n = n + (c > 0 and 1 / c or 0) end
+          for _, b in ipairs(backs) do if b.key == 4321 then return tostring(b.crafts == math.ceil(n - 0.01)) .. "," .. tostring(b.to <= segs[2].to) end end`)).toBe("true,true");
         expect(run(`for _, b in ipairs(backs) do if b.key == 4322 then NS.swapCraft("Tailoring", segs[2], 4322); extra = b.extra end end; return (route())`)).toBe("4321:140-143 4322:143-150:auction*");
         // The figure shown is the real difference of the whole route, and the rest is worked out again.
         expect(run(`local _, after = route(); return tostring(after.materials + after.recipes - before.materials - before.recipes == extra) .. "," .. tostring(extra > 0) .. "," .. after.points`)).toBe("true,true,10");

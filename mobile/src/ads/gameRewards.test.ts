@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { aw } from "./gameWords";
+import { DEMO_STORE } from "./demoStore";
 import {
   DOUBLE_GOLD_PER_DAY, REWARDS_FROM_RENOWN, TEST_REWARDED_UNIT, doubleGoldBonus, emberCacheSize, gameAdsRemoteOn, localDay, offerFor, parseRewardLog,
   rewardedUnitFor, rewardsLeft, takeReward, type OfferState
@@ -50,5 +53,13 @@ describe("Trash Pull's rewarded offers", () => {
   });
   it("names the phone's local day", () => {
     expect(localDay(new Date(2026, 11, 8, 23, 59))).toBe("2026-12-08");
+  });
+  it("says the price beside a bonus in both languages, and that it is paid once", () => {
+    expect(aw("en", "adFreeLine", { price: "CA$3.99" })).toBe("Get every bonus without ads · CA$3.99, once");
+    expect(aw("fr", "adFreeLine", { price: "3,99 $" })).toBe("Tous les bonus sans pub · 3,99 $, une seule fois");
+  });
+  it("keeps the pretend shop of the screen pictures out of every phone build", () => {
+    expect(DEMO_STORE).toBe(false);
+    for (const file of ["billing.android.ts", "rewarded.android.ts", "native.android.ts"]) expect(readFileSync(new URL(file, import.meta.url), "utf8")).not.toMatch(/demoStore/);
   });
 });

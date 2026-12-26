@@ -2,10 +2,13 @@
 // titles the account has reached, plus titles earned in a season or an event), a nameplate frame (a coloured frame around the
 // player's name and portrait on the hub and in party lists) and a hero look (a colour wash over the hero in a run and on the
 // hub, campaign, Endless Horde and event runs only: the crypts and co-op show the plain hero). Saved in the account (campaign/account.ts).
+// The supporter pack (ads/supporterPack.ts) adds one of each of SUPPORTER, worn only while Google Play says it is owned.
 import type { Text } from "../play/engine";
 import { TITLES, renownLevel, type Account } from "../campaign/account";
 import { hw } from "../campaign/hallWords";
+import { ownsSupporterPack } from "../ads/supporterPack";
 import type { Lang } from "../i18n";
+import { HERO_LOOK } from "../play/looks";
 
 const t = (en: string, fr: string): Text => ({ en, fr });
 
@@ -40,11 +43,13 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "ember_monarch", name: t("Ember Monarch", "Monarque des braises") },
   // Ember Night, the Season of Embers' event (game/events.ts)
   { id: "kindled", name: t("Kindled", "Attisé") },
-  { id: "night_burner", name: t("Night Burner", "Brûleur de nuit") }
+  { id: "night_burner", name: t("Night Burner", "Brûleur de nuit") },
+  // the supporter pack
+  { id: "supporter", name: t("Supporter", "Mécène") }
 ];
 
-/** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. */
-export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string }
+/** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. `pulse`: its border breathes between its two colours. */
+export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string; pulse?: boolean }
 export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
@@ -65,7 +70,9 @@ export const FRAMES: FrameDef[] = [
   { id: "magma", name: t("Magma frame", "Cadre de magma"), color: "#ff4a2a", glow: "#ff2a0a", inner: "#ffb02a" },
   { id: "phoenix", name: t("Phoenix frame", "Cadre du phénix"), color: "#ffcf4a", glow: "#ff8a2a", inner: "#ff3a3a" },
   // Ember Night's prize (game/events.ts)
-  { id: "cinderstorm", name: t("Cinderstorm frame", "Cadre de tempête de cendres"), color: "#d0304a", glow: "#ff7a2a", inner: "#3a3030" }
+  { id: "cinderstorm", name: t("Cinderstorm frame", "Cadre de tempête de cendres"), color: "#d0304a", glow: "#ff7a2a", inner: "#3a3030" },
+  // the supporter pack
+  { id: "supporter", name: t("Supporter frame", "Cadre de mécène"), color: "#8f5cff", glow: "#ffe08a", inner: "#e9d8ff", pulse: true }
 ];
 
 /** Hero looks: a colour wash (red, green, blue 0 to 1, and how strong) laid over the hero's own picture. */
@@ -85,21 +92,32 @@ export const LOOKS: LookDef[] = [
   { id: "phoenix", name: t("Phoenix look", "Allure du phénix"), tint: [1, 0.78, 0.3], strength: 0.42 }
 ];
 
-export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string }
+/** PULL blasts: how the one-minute fights' PULL looks (play/render.ts and play/fx.ts draw it). The usual one is gold and orange. */
+export interface PullDef { id: string; name: Text; style: "star" }
+export const PULLS: PullDef[] = [
+  { id: "supporter", name: t("Starburst PULL", "PULL étoilé"), style: "star" }
+];
+
+/** The supporter pack: its title, frame and PULL blast all go by this id. Never kept in the account's lists. */
+export const SUPPORTER = "supporter";
+export type CosmeticKind = "title" | "frame" | "look" | "pull";
+
+export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string; pull?: string }
 export const newCosmetics = (): Cosmetics => ({ titles: [], frames: [], looks: [] });
 
 const known = (ids: readonly { id: string }[]) => new Set(ids.map((x) => x.id));
-const TITLE_IDS = known(EARNED_TITLES), FRAME_IDS = known(FRAMES), LOOK_IDS = known(LOOKS);
+const TITLE_IDS = known(EARNED_TITLES), FRAME_IDS = known(FRAMES), LOOK_IDS = known(LOOKS), PULL_IDS = known(PULLS);
 
 export function parseCosmetics(raw: unknown): Cosmetics | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const list = (v: unknown, ok: Set<string>) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && ok.has(x)))] : []);
+  const list = (v: unknown, ok: Set<string>) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x !== SUPPORTER && ok.has(x)))] : []);
   const out: Cosmetics = { titles: list(r["titles"], TITLE_IDS), frames: list(r["frames"], FRAME_IDS), looks: list(r["looks"], LOOK_IDS) };
   const renownIds = new Set(TITLES.map(([, id]) => id));
   if (typeof r["title"] === "string" && (TITLE_IDS.has(r["title"]) || renownIds.has(r["title"]))) out.title = r["title"];
   if (typeof r["frame"] === "string" && FRAME_IDS.has(r["frame"])) out.frame = r["frame"];
   if (typeof r["look"] === "string" && LOOK_IDS.has(r["look"])) out.look = r["look"];
+  if (typeof r["pull"] === "string" && PULL_IDS.has(r["pull"])) out.pull = r["pull"];
   return out;
 }
 
@@ -114,14 +132,17 @@ export function grantCosmetic(a: Account, kind: "title" | "frame" | "look", id: 
 /** Every title the account may show: the renown titles reached, then the earned ones. */
 export function titleChoices(a: Account): string[] {
   const level = renownLevel(a.renown).level;
-  return [...TITLES.filter(([at]) => at <= level).map(([, id]) => id), ...(a.cosmetics?.titles ?? [])];
+  return [...TITLES.filter(([at]) => at <= level).map(([, id]) => id), ...(a.cosmetics?.titles ?? []), ...bought()];
 }
-export const frameChoices = (a: Account): string[] => a.cosmetics?.frames ?? [];
-export const lookChoices = (a: Account): string[] => a.cosmetics?.looks ?? [];
+type Wearer = { cosmetics?: Cosmetics };
+const bought = (): string[] => (ownsSupporterPack() ? [SUPPORTER] : []);
+export const frameChoices = (a: Wearer): string[] => [...(a.cosmetics?.frames ?? []), ...bought()];
+export const lookChoices = (a: Wearer): string[] => a.cosmetics?.looks ?? [];
+export const pullChoices = (): string[] => bought();
 
 /** Picks what to show (null: back to the default). Only an owned cosmetic can be picked. Returns whether it changed. */
-export function chooseCosmetic(a: Account, kind: "title" | "frame" | "look", id: string | null): boolean {
-  const owned = kind === "title" ? titleChoices(a) : kind === "frame" ? frameChoices(a) : lookChoices(a);
+export function chooseCosmetic(a: Account, kind: CosmeticKind, id: string | null): boolean {
+  const owned = kind === "title" ? titleChoices(a) : kind === "frame" ? frameChoices(a) : kind === "look" ? lookChoices(a) : pullChoices();
   if (id !== null && !owned.includes(id)) return false;
   const c = a.cosmetics ?? newCosmetics();
   if (id === null) delete c[kind]; else c[kind] = id;
@@ -137,14 +158,30 @@ export function shownTitle(a: Account | null): string | null {
   const level = renownLevel(a.renown).level;
   return [...TITLES].reverse().find(([at]) => at <= level)?.[1] ?? null;
 }
-export const shownFrame = (a: { cosmetics?: Cosmetics } | null): FrameDef | null => {
+export const shownFrame = (a: Wearer | null): FrameDef | null => {
   const id = a?.cosmetics?.frame;
-  return id && a?.cosmetics?.frames.includes(id) ? FRAMES.find((f) => f.id === id) ?? null : null;
+  return a && id && frameChoices(a).includes(id) ? FRAMES.find((f) => f.id === id) ?? null : null;
 };
-export const shownLook = (a: { cosmetics?: Cosmetics } | null): LookDef | null => {
+export const shownLook = (a: Wearer | null): LookDef | null => {
   const id = a?.cosmetics?.look;
   return id && a?.cosmetics?.looks.includes(id) ? LOOKS.find((l) => l.id === id) ?? null : null;
 };
+export const shownPull = (a: Wearer | null): PullDef | null => {
+  const id = a?.cosmetics?.pull;
+  return id && pullChoices().includes(id) ? PULLS.find((p) => p.id === id) ?? null : null;
+};
+
+/** The supporter pack: whether all of it is worn, and putting it all on. */
+const SUPPORTER_KINDS = ["title", "frame", "pull"] as const;
+export const wearsSupporter = (a: Wearer): boolean => SUPPORTER_KINDS.every((kind) => a.cosmetics?.[kind] === SUPPORTER);
+export const wearSupporter = (a: Account): void => { for (const kind of SUPPORTER_KINDS) chooseCosmetic(a, kind, SUPPORTER); };
+
+/** What the hero wears into a fight that shows it (campaign, Endless Horde, events), set just before the fight starts. */
+export function dressHero(a: Account | null): void {
+  const look = shownLook(a);
+  HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+  HERO_LOOK.pull = shownPull(a)?.style ?? null;
+}
 
 /** A title's name (renown or earned); null for an unknown id (a partner on a newer version). */
 export function titleName(lang: Lang, id: string | null | undefined): string | null {

@@ -169,6 +169,10 @@ and advice. A line at login says when you have dead stock (once a day).
   Send page gets its name and what is ready for it. Right-click gives a role: the **AH flipper** gets your
   grouped trade goods, the **asset manager** gear and recipes, the **banker** the rest; a profession alt
   gets the reagents of queued crafts only it knows. `/gc role <name> flipper|assets|banker|none`.
+- **Gold from someone you don't know**: Open all collects the rest first, then asks before it takes that
+  gold (Blizzard can put a hold on an account that receives gold it thinks was bought). Your characters,
+  guildmates, your character's friends list and people you mailed or traded with are never asked about. Nothing is blocked: you can
+  open any mail yourself, and a switch in Settings turns the question off.
 - **Summary card** after Open all: gold, sales and their profit, items, expired items and mails left, with
   GoldCandle's own chime.
 - **Banker**: click a row to pick where grouped items go (one banker for everything, or a character per
@@ -277,7 +281,8 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 - Every buy is checked against the final price the house quotes: a quote above your buy price, or
   older than a few seconds, is not bought. Each scan has a spending limit and a per-item quantity
-  limit (**Spend limits** on the Buy and Vendor tabs).
+  limit (**Spend limits** on the Buy and Vendor tabs). A shopping list over those limits says so, with what it
+  costs, above its first row. Purchases count as held at once, so a second scan never buys them twice.
 - Gear is compared by its random suffix and bonus ids, so "of the Bear" is never priced from
   "of the Monkey", and a bag item is checked again just before it is posted.
 - A scan the house stops answering can be retried; a post or buy whose outcome is unknown stops the

@@ -31,10 +31,10 @@ local REASONS = {
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
-  avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", lessoncap = "Capped to what you sell",
+  avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", listfull = "More than you asked for (click to buy anyway)", lessoncap = "Capped to what you sell",
   stale = "Refresh the market price", budget = "Spending limit reached", priceunavailable = "Price unavailable",
   postwarning = "Confirm the post", unknownoutcome = "Outcome unknown \194\183 check the auction house",
-  changeditem = "Item changed \194\183 scan again", edited = "Your edit",
+  listinggone = "Someone took this listing first", changeditem = "Item changed \194\183 scan again", edited = "Your edit",
 }
 ns.REASONS = REASONS
 
@@ -322,6 +322,7 @@ local function rowFor(r)
       d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
     end
     if r.maxPrice then d.hint = d.hint .. "\n" .. string.format(L("Limit per unit %s"), ns.money(r.maxPrice)) end
+    if r.commodity and r.wanted and r.qty < r.wanted then d.hint = d.hint .. "\n" .. string.format(L("%d of the %d you want: the rest costs more or is over your spend limits."), r.qty, r.wanted) end
   end
   if reason ~= "" and not d.hint then d.hint = reason end
   if r.floor or r.deposit or r.cancelCost then
@@ -382,6 +383,17 @@ local function drawScan(kindOverride)
       end
     end
   else
+    -- A list your spend limits would cut short says so before the first click.
+    local over = kind == "shop" and ns.shopOverLimits()
+    if over then
+      local function warn(text)
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffe0a040" .. text .. "|r",
+          hint = L("GoldCandle stops at your limits, so part of the list would be left. Click to change them, then Scan again."),
+          onClick = function() ns.openBudget() end }
+      end
+      if over.cost > over.budget then warn(string.format(L("This list costs about %s and your limit is %s a scan."), ns.money(over.cost), ns.money(over.budget))) end
+      if over.items > 0 then warn(string.format(L("%d items want more than the %d units your limit allows."), over.items, over.units)) end
+    end
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
     list.emptyText = scan.finished and L("Nothing to do.") or L("Searching...")
     local todo, doneN, skip, failed, value, cost = scanSummary(scan)
@@ -2142,6 +2154,7 @@ local function modalButton(frame, label, width, height, onClick)
   button.text:SetWidth(width - 12)
   button:SetLabel(label)
   button:SetScript("OnClick", onClick)
+  button:SetEnabled(true) -- the dialogs share their buttons
   button:Show()
   return button
 end
@@ -2659,6 +2672,56 @@ function ns.showMailSummary(sum)
   summaryCard.shownAt = shownAt
   ns.after(20, function() if summaryCard.shownAt == shownAt then summaryCard:Hide() end end)
 end
+
+-- Gold from someone you don't know, after Open all (Ledger.lua): one question per sender. Take opens their mail with
+-- the next Open all pass, Leave keeps it in the mailbox.
+local question
+function ns.hideMailQuestion() if question then question:Hide() end end
+function ns.askMailGold(list)
+  local allowed, at, any = {}, 0, false
+  local function ask()
+    at = at + 1
+    local who = list[at]
+    if not who then
+      question:Hide()
+      if any then ns.openAll(allowed); if ns.refreshMail then ns.refreshMail() end end
+      return
+    end
+    local name = who.sender ~= "" and who.sender or L("an unknown sender")
+    question.body:SetText(string.format(who.mails > 1 and L("%s sent you %s in %d mails.") or L("%s sent you %s."), "|cffffffff" .. name .. "|r", ns.ownMoney(who.money), who.mails)
+      .. "\n" .. L("Not one of your characters, a guildmate, a friend or someone you traded with. Gold you did not expect can get an account held by Blizzard."))
+    question.who = who
+  end
+  if not question then
+    question = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    question:SetSize(330, 136)
+    question:SetFrameStrata("DIALOG")
+    question:EnableMouse(true)
+    setBackdrop(question, nil, GOLD)
+    question.title = question:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    question.title:SetPoint("TOPLEFT", 12, -10)
+    question.title:SetText("GoldCandle \194\183 " .. L("Take this gold?"))
+    question.body = question:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    question.body:SetPoint("TOPLEFT", 12, -30)
+    question.body:SetWidth(306)
+    question.body:SetJustifyH("LEFT")
+    question.take = flatButton(question, L("Take it"), 120, 22, function() question.answer(true) end)
+    question.take:SetPoint("BOTTOMLEFT", 12, 10)
+    question.leave = flatButton(question, L("Leave it in the mailbox"), 178, 22, function() question.answer(false) end)
+    question.leave:SetPoint("BOTTOMRIGHT", -12, 10)
+  end
+  question.answer = function(yes)
+    allowed[question.who.sender] = yes
+    any = any or yes
+    ask()
+  end
+  question:ClearAllPoints()
+  if MailFrame and MailFrame:IsShown() then question:SetPoint("CENTER", MailFrame, "CENTER", 0, 0)
+  else question:SetPoint("TOP", UIParent, "TOP", 0, -60) end
+  question:Show()
+  ask()
+end
+function ns.mailQuestion() return question end
 
 -- The card after the daily run: what it did and the profit it expects, with the sale sound.
 function ns.showRunCard(run)

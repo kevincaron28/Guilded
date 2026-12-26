@@ -1,6 +1,6 @@
 import { bossTally } from "./dungeon-boss-scoring.js";
 import { currentIntegrityPolicy } from "./dungeon-integrity.js";
-import { validBracketedRules, type BracketedRules, type NovemberRules } from "./dungeon-november-rules.js";
+import type { BracketedRules, NovemberRules } from "./dungeon-november-rules.js";
 import { participationRecordEligible, type ParticipationRun } from "./dungeon-participation.js";
 import { bracketedVerdict, type LevelBand } from "./dungeon-rating.js";
 
@@ -26,7 +26,8 @@ const wholeRun = (run: GuildRecordRun): boolean => {
  * every required boss. Under boss rule 3 (Season 3 on) a run that skipped one qualifies too: it only competes with other quick runs (recordLane).
  */
 export function guildRecordRun(run: GuildRecordRun, band: LevelBand | undefined, rules?: BracketedRules | NovemberRules): boolean {
-  const bracketed = validBracketedRules(rules) ? rules : undefined;
+  // Callers pass validated rules: this runs once per stored run, so it only reads the version.
+  const bracketed = rules?.version === 6 ? rules : undefined;
   if (bracketed?.bossScoring?.version !== 3 && !wholeRun(run)) return false;
   const ofGuild = { ...run, players: run.players.map((p) => ({ ...p, memberId: p.memberId ?? (p.inGuild ? "guild" : null) })) };
   if (!bracketed || currentIntegrityPolicy(bracketed)) return participationRecordEligible(ofGuild, band, rules);

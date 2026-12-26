@@ -27,7 +27,8 @@ const run = (runRef: string, instanceId: number, dungeonName: string, durationSe
 });
 
 const none = async () => [];
-const report = (runs: unknown[], highlights: RecapHighlightRow[] = []) => weeklyReport({
+const report = (runs: unknown[], highlights: RecapHighlightRow[] = [], gameEdition = "forever") => weeklyReport({
+  guild: { findUnique: async () => ({ gameEdition }) },
   raid: { findMany: none, findFirst: async () => null }, lootAward: { findMany: none }, epgpTransaction: { aggregate: async () => ({ _sum: { epAmount: 0 } }), findMany: none },
   member: { count: async () => 0, findFirst: async () => null }, application: { count: async () => 0 }, dungeonPointTransaction: { findMany: none },
   dungeonRun: { findMany: async () => runs }, dungeonHighlight: { findMany: async () => highlights },
@@ -60,8 +61,11 @@ describe("weekly recap: fastest clears are full clears", () => {
   });
 
   it("leaves out a level 60 carry through a low dungeon the season rates, like the record beside it", async () => {
-    const week = await report([run("rfc-carry", 389, "Ragefire Chasm", 420, RAGEFIRE, ["Big", "Small"]), run("rfc", 389, "Ragefire Chasm", 1300, RAGEFIRE, ["Kev", "Amy"], { level: 16 })]);
-    expect(week.dungeons.fastest.map((row) => [row.dungeon, row.durationSec])).toEqual([["Ragefire Chasm", 1300]]);
+    const runs = [run("rfc-carry", 389, "Ragefire Chasm", 420, RAGEFIRE, ["Big", "Small"]), run("rfc", 389, "Ragefire Chasm", 1300, RAGEFIRE, ["Kev", "Amy"], { level: 16 })];
+    const times = async (edition: string) => (await report(runs, [], edition)).dungeons.fastest.map((row) => [row.dungeon, row.durationSec]);
+    expect(await times("forever")).toEqual([["Ragefire Chasm", 1300]]);
+    // The seasons rate WoW Forever only.
+    expect(await times("classic-era")).toEqual([["Ragefire Chasm", 420]]);
   });
 
   it("tells a whole run from a skip, names the wing, and lets a run it cannot judge pass", () => {

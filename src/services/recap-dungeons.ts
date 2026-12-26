@@ -40,11 +40,12 @@ export function wholeRun(run: Evidence): boolean {
 
 /**
  * Whether a run's time may stand under "Fastest clears": a whole run and, in a dungeon the season rates, one the season ranks. Without the
- * second part a level 60 carry through a low dungeon would still beat the record beside it. A dungeon with no target yet needs the whole run only.
+ * second part a level 60 carry through a low dungeon would still beat the record beside it. A dungeon with no target yet, or a
+ * WoW version without seasons (`rules` null), needs the whole run only.
  */
-export function recapTime(run: RecapRun, rules: BracketedRules): boolean {
+export function recapTime(run: RecapRun, rules: BracketedRules | null): boolean {
   if (!run.durationSec || run.durationSec <= 0 || !wholeRun(run)) return false;
-  if (!run.instanceId || !rules.routes.some((route) => route.instanceId === run.instanceId)) return true;
+  if (!run.instanceId || !rules || !rules.routes.some((route) => route.instanceId === run.instanceId)) return true;
   const verdict = bracketedVerdict({
     instanceId: run.instanceId, durationSec: run.durationSec, competitionData: run.competitionData, completedBy: run.completedBy ?? null,
     startedAt: run.startedAt ?? null, endedAt: run.endedAt ?? null, createdAt: run.createdAt ?? null, reviewedAt: run.reviewedAt ?? null,

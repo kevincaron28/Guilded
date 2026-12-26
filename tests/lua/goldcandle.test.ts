@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 
@@ -6,7 +7,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Profession.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua", "Detail.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Favor.lua", "Profession.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Lists.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua", "Detail.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -1377,7 +1378,158 @@ describe("GoldCandle", () => {
     run(`GEAR[15012] = { {4000, 41}, {3000, 42}, {4500, 43}, {9000, 44} }
       SlashCmdList.GOLDCANDLE("list bis add Lupine Cuffs 5g 2"); fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list bis"); serve()`);
     expect(run(`local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.price .. ":" .. r.state .. (r.reason and ("/" .. r.reason) or "") end; table.sort(out); return table.concat(out, " ")`))
-      .toBe("3000:todo 4000:todo 4500:skip/enough 9000:skip/enough");
+      .toBe("3000:todo 4000:todo 4500:skip/listfull 9000:skip/listfull");
+  });
+
+  describe("a shopping list buys the exact amount (GL2)", () => {
+    const states = `local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.id .. "x" .. r.qty .. ":" .. r.state .. (r.reason and ("/" .. r.reason) or "") end; table.sort(out); return table.concat(out, " ")`;
+
+    it("counts what it bought at once, so a second scan buys only what is still missing", () => {
+      setup();
+      run(`NS.recordScan(2589, {{price=400,qty=100}}); LISTINGS[2589] = { {400, 12, 1} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startShop({ [2589] = { max = 500, qty = 20, value = 400 } }); serve()`);
+      expect(run(states)).toBe("2589x12:todo");
+      run(`NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 400, 4800); NS.nextAction(); fire_event("COMMODITY_PURCHASE_SUCCEEDED")`);
+      // Held at once, before the mailbox is opened.
+      expect(run(`return NS.holdings(2589, "house") .. "," .. NS.shopList[2589].qty`)).toBe("12,8");
+      run(`LISTINGS[2589] = { {420, 50, 2} }; NS.startShop(); serve()`);
+      expect(run(states)).toBe("2589x8:todo");
+      run(`NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 420, 3360); NS.nextAction(); fire_event("COMMODITY_PURCHASE_SUCCEEDED"); NS.startShop(); serve()`);
+      // All 20 bought: nothing left to search.
+      expect(run(`return #rows() .. "," .. NS.scan.total .. "," .. tostring(NS.scan.finished) .. "," .. NS.holdings(2589, "house")`)).toBe("0,0,true,20");
+    });
+
+    it("the mailbox's own count replaces it, and the craft queue stops asking for what is on its way", () => {
+      setup();
+      run(`NS.boughtToMail(4306, 24)
+        GetInboxNumItems = function() return 1, 1 end; ATTACHMENTS_MAX_RECEIVE = 1
+        GetInboxItem = function() return "Silk Cloth", 4306, 1, 20 end`);
+      expect(run(`return NS.holdings(4306, "house")`)).toBe("24");
+      run(`NS.scanMail()`);
+      expect(run(`return NS.holdings(4306, "house")`)).toBe("20");
+    });
+
+    it("a gear listing that is gone hands its place to the next cheapest; a skipped one does not", () => {
+      setup();
+      run(`GEAR[15012] = { {3000, 42}, {4000, 41}, {4500, 43}, {4800, 44} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startShop({ [15012] = { max = 5000, qty = 1, value = 5000 } }); serve()`);
+      expect(run(`local n = 0; for _, r in ipairs(rows()) do if r.state == "todo" then n = n + 1 end end; return n .. "," .. NS.currentRow().price`)).toBe("1,3000");
+      // Someone bought it first: the house says so, buying goes on and nothing is recorded.
+      run(`Enum.AuctionHouseError = { IsBusy = 7, ItemNotFound = 4 }; NS.nextAction(); fire_event("AUCTION_HOUSE_SHOW_ERROR", 7)`);
+      expect(run(`return NS.currentRow().state`)).toBe("busy");
+      run(`fire_event("AUCTION_HOUSE_SHOW_ERROR", 4)`);
+      expect(run(`return NS.currentRow().price .. "," .. tostring(NS.outcomeLocked()) .. "," .. #GoldCandleDB.ledger.buys`)).toBe("4000,false,0");
+      run(`NS.skipRow()`);
+      expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+    });
+
+    it("says before the first click when the list is over the spend limits", () => {
+      setup();
+      run(`NS.recordScan(2589, {{price=400,qty=1000}}); NS.recordScan(2592, {{price=300,qty=1000}}); LISTINGS[2589] = { {400, 5000, 1} }; LISTINGS[2592] = {}
+        GoldCandleDB.settings.buyBudget = 50000; GOLD_NOW = 10000000
+        fire_event("AUCTION_HOUSE_SHOW"); NS.toggleWindow(); NS.selectView("shop")
+        NS.startShop({ [2589] = { max = 500, qty = 340, value = 400 }, [2592] = { max = 300, qty = 10, value = 300 } })`);
+      // Before the house answers: market prices. After: what is listed, and an item nobody sells costs nothing.
+      expect(run(`local o = NS.shopOverLimits(); return o.cost .. "," .. o.budget .. "," .. o.items .. "," .. o.units`)).toBe("139000,50000,1,200");
+      run(`serve()`);
+      expect(run(`return NS.shopOverLimits().cost`)).toBe("136000");
+      run(`NS.redraw()`);
+      const list = run(`local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = (d.name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end; return table.concat(out, "\\n")`);
+      expect(list).toMatch(/This list costs about 13g 60s and your limit is 5g a scan/);
+      expect(list).toMatch(/Items that want more than the 200 units your limit allows: 1/);
+      expect(run(`local d = NS.listRows()[3]; return d.hint`)).toMatch(/125 of the 340 you want/);
+      expect(run(`return type(NS.listRows()[1].onClick) .. "," .. #NS.debugLog`)).toBe("function,0");
+      // One listing that costs more than the whole limit is no row to buy, so the warning is the only word about it.
+      run(`GEAR[15012] = { {60000, 51} }; NS.startShop({ [15012] = { max = 70000, qty = 1, value = 70000 } }); serve()`);
+      expect(run(`return #rows() .. "," .. NS.shopOverLimits().cost`)).toBe("0,60000");
+      // Inside the limits, or a deal search ("as many as there are"): no warning.
+      run(`GoldCandleDB.settings.buyBudget = 1000000; NS.startShop({ [2589] = { max = 500, qty = 100, value = 400 } }); serve()`);
+      expect(run(`return tostring(NS.shopOverLimits())`)).toBe("nil");
+      run(`NS.startShop({ [2589] = { max = 500, qty = 1000, value = 900, deal = true } }); serve()`);
+      expect(run(`return tostring(NS.shopOverLimits())`)).toBe("nil");
+    });
+  });
+
+  describe("GC1 lists (GL1)", () => {
+    // A Lua string literal of the line, byte for byte.
+    const lua = (line: string) => `"${[...Buffer.from(line, "utf8")].map((b) => `\\${String(b).padStart(3, "0")}`).join("")}"`;
+    const read = (line: string) => run(`local l, why = NS.readList(${lua(line)}); if not l then return "no: " .. why end
+      local out = { l.name }; for _, i in ipairs(l.items) do out[#out + 1] = string.format("%d*%d@%d", i.id, i.qty, i.max) end; return table.concat(out, " ")`);
+    const LINE = "GC1;Tailoring 1 to 75;2589x120@35;2592x40@12;15012x1@5000;#3";
+
+    it("reads the format's own example, and writes back the same line", () => {
+      setup();
+      const doc = readFileSync(new URL("../../docs/GOLDCANDLE_LIST_FORMAT.md", import.meta.url), "utf8");
+      const example = doc.match(/^GC1;.*$/m)?.[0] ?? "";
+      expect(read(example)).toBe("Tailoring 1 to 75 2589*120@35 2320*40@12 30001*1@5000");
+      expect(run(`return NS.writeList(NS.readList(${lua(example)}))`)).toBe(example);
+      expect(read("GC1;Couture 1 \u00e0 75;2589x1@1;#1")).toBe("Couture 1 \u00e0 75 2589*1@1");
+      expect(read(`GC1;${"\u00e9".repeat(40)};2589x1@1;#1`)).toMatch(/2589\*1@1$/);
+    });
+
+    it("takes the spaces and line breaks that phones and browsers add", () => {
+      setup();
+      for (const line of [`  ${LINE}  `, `${LINE}\n`, `\r\n${LINE}\r\n`, `\ufeff${LINE}\u200b`, `\u00a0${LINE};`, LINE.replace(/;/g, " ;\n ")]) {
+        expect(read(line)).toBe("Tailoring 1 to 75 2589*120@35 2592*40@12 15012*1@5000");
+      }
+    });
+
+    it("refuses the whole line, with the reason, when anything does not fit", () => {
+      setup();
+      run(`C_Item.DoesItemExistByID = function(id) return id ~= 999999 end`);
+      const cases: [string, RegExp][] = [
+        ["", /Paste the line/], ["hello", /not a GoldCandle list/], ["GC2;A;2589x1@1;#1", /needs a newer/],
+        [LINE.slice(0, -3), /cut short/], [LINE.slice(0, -1), /cut short/], ["GC1;A;2589x1@1;#2", /cut short/], ["GC1;A", /cut short/],
+        ["GC1;A;2589x0@1;#1", /Can't read "2589x0@1"/], ["GC1;A;2589x10001@1;#1", /Can't read/], ["GC1;A;2589x1@0;#1", /Can't read/],
+        ["GC1;A;2589x1.5@3;#1", /Can't read/], ["GC1;A;2589x-1@3;#1", /Can't read/], ["GC1;A;Linen Clothx1@3;#1", /Can't read "Linen Clothx1@3"/],
+        ["GC1;A;2589x1@9999999999999;#1", /Can't read/], ["GC1;;2589x1@1;#1", /Can't read/], [`GC1;${"a".repeat(41)};2589x1@1;#1`, /Can't read/],
+        ["GC1;|cffff0000red;2589x1@1;#1", /Can't read "\?cffff0000red"/], ["GC1;A;2589x1@1;2589x2@1;#2", /Linen Cloth is in this list twice/],
+        ["GC1;A;999999x1@1;#1", /Item 999999 is not in this game/], ["GC1;A;#0", /empty/], [`GC1;A;${"2589x1@1;".repeat(1000)}#1000`, /too long/],
+      ];
+      for (const [line, why] of cases) expect(read(line)).toMatch(why);
+      expect(run(`return tostring(next(NS.shoppingLists()))`)).toBe("nil");
+    });
+
+    it("keeps the list less what you hold, runs it, and stops at the number wanted", () => {
+      setup();
+      run(`NS.char().bags[2589] = 30; NS.char().bank[2592] = 50; NS.recordScan(2589, {{price=30,qty=100}})
+        NS.saveList(NS.readList(${lua(LINE)}))`);
+      const left = `local out = {}; for id, t in pairs(NS.listShop("tailoring 1 to 75")) do out[#out + 1] = id .. "x" .. t.qty .. "@" .. t.max end; table.sort(out); return table.concat(out, " ")`;
+      expect(run(left)).toBe("15012x1@5000 2589x90@35");
+      run(`LISTINGS[2589] = { {30, 60, 1}, {36, 100, 2} }; GEAR[15012] = { {4000, 41}, {4500, 42} }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.runList("Tailoring 1 to 75"); serve()`);
+      // 60 at 30c are under the list's 35c; one cuff, not both listings.
+      expect(run(`local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.id .. "x" .. r.qty .. ":" .. r.state end; table.sort(out); return table.concat(out, " ")`)).toBe("15012x1:skip 15012x1:todo 2589x60:todo");
+      run(`for _, r in ipairs(rows()) do if r.id == 2589 then NS.pickRow(r) end end
+        NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 30, 1800); NS.nextAction(); fire_event("COMMODITY_PURCHASE_SUCCEEDED")
+        NS.nextAction(); fire_event("AUCTION_HOUSE_PURCHASE_COMPLETED", 41)`);
+      expect(run(left)).toBe("2589x30@35");
+      // Crafting with them does not make the list buy them again.
+      run(`NS.char().bags[2589], NS.char().mail[2589] = nil, nil`);
+      expect(run(left)).toBe("2589x30@35");
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("leaves out a recipe this character knows, and says when nothing is left", () => {
+      setup();
+      run(`ITEMS[30002] = { "Pattern: Small Silk Pack", 2, 1, 75 }; NS.char().prof = { Tailoring = { rank = 100, known = { [4245] = true } } }
+        NS.char().bags[2589] = 5; NS.saveList(NS.readList("GC1;Bags;30002x1@900;2589x5@9;#2")); fire_event("AUCTION_HOUSE_SHOW"); NS.runList("Bags")`);
+      expect(s.chat().join("\n")).toMatch(/Shopping list Bags: nothing left to buy/);
+      expect(run(`return tostring(NS.scan and NS.scan.kind)`)).not.toBe("shop");
+    });
+
+    it("shows the lists under the queue in Craft > Shopping; two right-clicks delete one", () => {
+      setup();
+      run(`NS.saveList(NS.readList(${lua(LINE)})); SlashCmdList.GOLDCANDLE("list mats add Silk Cloth 5s 20")
+        NS.toggleWindow(); NS.setCraftView("shopping"); NS.selectView("craft")`);
+      const names = `local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = ((d.name .. "=" .. d.c):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end; return table.concat(out, " / ")`;
+      expect(run(names)).toBe("Tailoring 1 to 75=3 to buy, up to 96s 80c / Lupine Cuffs=1  50s / Linen Cloth=120  42s / Wool Cloth=40  4s 80c / mats=1 to buy, up to 1g / Silk Cloth=20  1g");
+      run(`NS.listRows()[1].onRightClick()`);
+      expect(s.chat().join("\n")).toMatch(/Right-click Tailoring 1 to 75 again/);
+      run(`NS.listRows()[1].onRightClick()`);
+      expect(run(names)).toMatch(/^mats=/);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
   });
 
   it("the sniper shows a listing once, again when it is cheaper, and stays out of the daily run", () => {

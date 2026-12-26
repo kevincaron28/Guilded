@@ -112,6 +112,8 @@ export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number
 /** Where the cards sit, for the screen's own touch layer (a thumb on the stick, a second finger on a card). */
 export const CARDS_H = 184, CARDS_GAP = 8, CARDS_SIDE = 10;
 export const cardsBottom = (insetBottom: number): number => insetBottom + 128;
+/** A party has no PULL button and no other cards under them: they stand this much lower, clear of my hero on a short phone. */
+export const PARTY_CARDS_DOWN = 36;
 export function cardAt(x: number, y: number, width: number, height: number, insetBottom: number, count: number): number {
   const bottom = height - cardsBottom(insetBottom), top = bottom - CARDS_H;
   if (y < top || y > bottom || x < CARDS_SIDE || x > width - CARDS_SIDE || !count) return -1;

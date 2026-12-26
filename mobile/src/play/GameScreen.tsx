@@ -27,7 +27,7 @@ import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, featText, heldOf, raised } from "./cards";
 import { TITLE } from "./font";
-import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
+import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
@@ -514,7 +514,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     onResponderStart: (e: GestureResponderEvent) => {
       const n = e.nativeEvent, s = steer.current;
       if (String(n.identifier) === s.id || n.touches.length < 2) return;
-      if (coop && coopKey.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
+      if (coop && coopKey.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom - PARTY_CARDS_DOWN, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
       if (!blitz) return;
       if (liveRef.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }
       doPull();
@@ -680,7 +680,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
       <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
     </View> : null}
-    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom}
+    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
       picked={coopWaiting ? coopPicked.current : -1} onPick={(i) => coopPick(i)} onReroll={() => undefined} /> : null}
 
     {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}

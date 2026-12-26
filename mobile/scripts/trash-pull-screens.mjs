@@ -100,7 +100,7 @@ const SCENES = {
   // a dungeon with AI allies: the fight, and the level-up cards over it
   "coop-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED }), run: async (s) => {
     await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
-    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 8000 });
+    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true });
     await s.page.waitForTimeout(6000); await s.shot("coop-fight", { fold: true });
     // the browser draws a dungeon at a fraction of its speed: walk through the experience until the first level
     const cards = s.page.getByTestId("live-card"), end = Date.now() + 200000, { width: w, height: h } = s.page.viewportSize();

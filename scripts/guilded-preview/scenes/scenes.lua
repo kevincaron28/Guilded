@@ -81,6 +81,16 @@ for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board
   "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
   scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
 end
+-- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
+scene("page-standings-guild", page("Standings", function()
+  local db = NS.getDb()
+  local function iso(at) return date("!%Y-%m-%dT%H:%M:%SZ", at) end
+  local kept = { db.raids, db.attendance }
+  db.raids = { { id = "p1", title = "Barrow Deeps", startedAt = iso(NOW - 8 * DAY) }, { id = "p2", title = "Chillhowl 10", startedAt = iso(NOW - DAY) } }
+  db.attendance = { p1 = {}, p2 = {} }
+  for i = 1, 16 do db.attendance[i % 4 == 0 and "p1" or "p2"][ROSTER[i][1]] = { status = i == 6 and "LATE" or "PRESENT" } end
+  NS.windowState().standingsCoreId = ""; NS.openToolsPage("Standings"); db.raids, db.attendance = kept[1], kept[2]
+end))
 scene("page-crafting-mine", page("Crafting", function() press("My requests") end))
 scene("page-crafting-guild", page("Crafting", function() press("Craft for the guild") end))
 scene("page-crafting-advanced", page("Crafting", function() press("Advanced") end))

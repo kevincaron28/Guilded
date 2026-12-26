@@ -73,7 +73,7 @@ function openWindow(rank: number, extraLua = "", extraFiles: string[] = []): Lua
     function GetGuildInfo() return "Alpha", "Rank", ${rank} end
     ${extraLua}
   `);
-  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/NativeUI.lua", "Modules/Minimap.lua"]) session.load(file);
+  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/Minimap.lua"]) session.load(file);
   session.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD"); NS.commandHandlers["menu"]()`);
   return session;
 }
@@ -92,6 +92,8 @@ const DUNGEON_PANEL = String.raw`NS.dungeonScorePanel = { open = function(mode) 
   function GP() for _, f in ipairs(FRAMES) do if f.frameName == "GuildedPanel" then return f end end end`;
 
 const visibleTabs = (s: LuaSession) => s.run(`local n = {}; for _, t in ipairs(NS.windowState().tabs) do if t.visible then n[#n + 1] = t.name end end; return table.concat(n, ",")`);
+// The standings table's rows in view: "1|Kev|4.00|80|10|" (rank, name, PR, EP, GP, last raid).
+const standingsRows = (s: LuaSession) => s.run(`local out = {} for _, r in ipairs(NS.standingsTable.rows) do if r.shown ~= false then out[#out + 1] = table.concat({ r.rank.text, r.name.text, r.pr.text, r.ep.text, r.gp.text, r.last.text }, "|") end end return table.concat(out, "\\n")`);
 const homeText = (s: LuaSession, field: string) => s.run(`return NS.windowState().${field}.text`);
 
 describe("standalone games host window", () => {
@@ -435,24 +437,24 @@ describe("the tools window (sidebar and Home page)", () => {
     `);
     s.run(`NS.windowState().playerBox:SetText("Kev"); NS.windowState().selectTabByName("Standings")`);
     expect(homeText(s, "standingsView")).toBe("Core: Alpha");
-    expect(homeText(s, "standingsList")).toContain("Kev");
-    expect(homeText(s, "standingsList")).toContain("Backup");
-    expect(homeText(s, "standingsList")).not.toContain("Outsider");
+    expect(standingsRows(s)).toContain("Kev");
+    expect(standingsRows(s)).toContain("Backup");
+    expect(standingsRows(s)).not.toContain("Outsider");
     expect(homeText(s, "standingsPlayer")).toContain("EP 80   GP 10   PR 4.00");
     s.run(`NS.getSettings().activeCore = "a"; NS.windowState().standingsView.scripts.OnClick()`);
     expect(homeText(s, "standingsView")).toBe("Core: Beta");
-    expect(homeText(s, "standingsList")).toContain("Outsider");
-    expect(homeText(s, "standingsList")).not.toContain("Kev");
+    expect(standingsRows(s)).toContain("Outsider");
+    expect(standingsRows(s)).not.toContain("Kev");
     expect(homeText(s, "standingsScope")).toContain("shared guild");
     expect(homeText(s, "standingsPlayer")).toContain("not in this core");
     expect(s.run(`return NS.getSettings().activeCore`)).toBe("a");
     s.run(`NS.windowState().standingsView.scripts.OnClick()`);
     expect(homeText(s, "standingsView")).toBe("Guild-wide standings");
-    expect(homeText(s, "standingsList")).toContain("Outsider");
+    expect(standingsRows(s)).toContain("Outsider");
     expect(homeText(s, "standingsPlayer")).toContain("EP 100");
     s.run(`NS.windowState().standingsView.scripts.OnClick(); NS.getDb().lootRules.cores[1].roster = {}; NS.windowState().selectTabByName("Standings")`);
     expect(homeText(s, "standingsList")).toContain("No characters in this view.");
-    expect(homeText(s, "standingsList")).not.toContain("Outsider");
+    expect(standingsRows(s)).not.toContain("Outsider");
   });
 
   it("shows live priority answers on Loot as well as Council, with officer feedback", () => {
@@ -606,7 +608,7 @@ describe("the tools window (sidebar and Home page)", () => {
         MOCK_UNITS = { player = { name = "Kev", buffs = {} } }
         function GetGuildInfo() return "Alpha", "Rank", ${rank} end
       `);
-      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/NativeUI.lua", "Modules/Minimap.lua"]) s.load(file);
+      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/Minimap.lua"]) s.load(file);
       s.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD")`);
       if (lootMode) s.run(`NS.getSettings().lootMode = ${JSON.stringify(lootMode)}`);
       s.run(`NS.commandHandlers["menu"]()`);

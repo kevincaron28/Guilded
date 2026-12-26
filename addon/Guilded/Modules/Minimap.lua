@@ -1150,7 +1150,11 @@ local function buildStandingsPage(page)
   ui.standingsList:SetWidth(PAGE_WIDTH)
   local sheet = at(newButton(page, "Copy for Excel", 140, function() run("sheet standings") end), page, 0, -420)
   sheet:ClearAllPoints()
-  sheet:SetPoint("TOPLEFT", ui.standingsList, "BOTTOMLEFT", 0, -16)
+  local board = ns.standingsTable.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH,
+    resized = function() if ui.standingsResized then ui.standingsResized() end end })
+  board:ClearAllPoints()
+  board:SetPoint("TOPLEFT", ui.standingsList, "BOTTOMLEFT", 0, -8)
+  sheet:SetPoint("TOPLEFT", board, "BOTTOMLEFT", 0, -12)
   tip(sheet, "Shows the standings as a table to copy (Ctrl+C) and paste into Excel or Google Sheets. /guilded sheet loot||attendance||raids||dungeons for the others.")
   -- Standalone guilds (no Discord bot): the officer's own ledger becomes everyone's standings.
   local publish = officerOnly(at(newButton(page, "Share my ledger as standings", 230), page, 0, -420))
@@ -2518,6 +2522,7 @@ refresh = function()
   if not updatedAt and not localOnly then
     ui.standingsPlayer:SetText(L("No standings yet."))
     ui.standingsList:SetText(L(ns.isInGameOnly and ns.isInGameOnly() and "No shared standings yet. Officers can publish their local ledger on the Standings page." or "They come from the Discord bot through an officer's addon. Check back after the next raid."))
+    ns.standingsTable.set({}, name, core and core.id or "")
   else
     local rows = standingsRows(core)
     local row
@@ -2535,11 +2540,8 @@ refresh = function()
       if (tonumber(r.row.ep) or 0) ~= 0 or (tonumber(r.row.gp) or 0) ~= 0 or (tonumber(r.row.pr) or 0) ~= 0 then anyPoints = true; break end
     end
     if #rows > 0 and not anyPoints then table.insert(lines, L("No EP/GP recorded yet.")) end
-    for i = 1, anyPoints and math.min(15, #rows) or 0 do
-      local r = rows[i]
-      table.insert(lines, string.format("%2d. %-14s PR %.2f   EP %d / GP %d", i, ns.displayName(r.name), r.row.pr, r.row.ep, r.row.gp))
-    end
     ui.standingsList:SetText(table.concat(lines, "\n"))
+    ns.standingsTable.set(anyPoints and rows or {}, name, core and core.id or "")
   end
   if ui.gearColumns and ns.ready and ns.ready.gearColumns then
     local cols, count = ns.ready.gearColumns()
@@ -2578,7 +2580,7 @@ updateGuildScroll = function()
     return type(height) == "number" and height or 16
   end
   local height = 220
-  if tab.name == "Standings" then height = 80 + textHeight(ui.standingsList) + 52
+  if tab.name == "Standings" then height = 80 + textHeight(ui.standingsList) + 8 + (ns.standingsTable.height or 0) + 48
   elseif tab.name == "Local guild" then height = (ui.localGuildInfoTop or 220) + textHeight(ui.localGuildInfo) + 12
   elseif tab.name == "Crafting" then
     height = ui.craftHeight and ui.craftHeight() or 400
@@ -2635,6 +2637,7 @@ updateGuildScroll = function()
     if range > 1 then bar:Show() else bar:Hide() end
   end
 end
+ui.standingsResized = function() updateGuildScroll() end -- the standings table changed page
 
 ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() end end
 

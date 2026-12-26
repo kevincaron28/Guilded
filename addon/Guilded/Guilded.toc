@@ -107,6 +107,7 @@ Modules\PasteBox.lua
 Modules\LootImports.lua
 Modules\SettingsPage.lua
 Modules\NativeUI.lua
+Modules\StandingsTable.lua
 Modules\Minimap.lua
 Modules\Options.lua
 Modules\FirstRunSetup.lua

@@ -821,7 +821,6 @@ local DE = {
   ["Public season rules. Legacy results may lack full evidence. Role totals are separate."] = "\195\150ffentliche Saisonregeln. \195\132lteren Ergebnissen k\195\182nnen vollst\195\164ndige Nachweise fehlen. Rollensummen werden getrennt gef\195\188hrt.",
   ["Public season score: %d"] = "\195\150ffentliche Saisonwertung: %d",
   ["PvP"] = "PvP",
-  ["Raid night"] = "Raidabend",
   ["Raid target icon on your target"] = "Raid-Zielsymbol auf deinem Ziel",
   ["Ready: press Enter in the chat box to apply the guild message."] = "Bereit: Dr\195\188cke Enter im Chatfenster, um die Gildennachricht zu \195\188bernehmen.",
   ["Received by Discord. See Season for official points."] = "Von Discord empfangen. Offizielle Punkte findest du unter Saison.",
@@ -1622,7 +1621,6 @@ local ES = {
   ["Public season rules. Legacy results may lack full evidence. Role totals are separate."] = "Reglas de temporada p\195\186blicas. Los resultados antiguos pueden carecer de pruebas completas. Los totales por funci\195\179n se calculan por separado.",
   ["Public season score: %d"] = "Puntuaci\195\179n p\195\186blica de temporada: %d",
   ["PvP"] = "JcJ",
-  ["Raid night"] = "Noche de banda",
   ["Raid target icon on your target"] = "Icono de objetivo de banda en tu objetivo",
   ["Ready: press Enter in the chat box to apply the guild message."] = "Listo: pulsa Intro en el cuadro de chat para aplicar el mensaje de hermandad.",
   ["Received by Discord. See Season for official points."] = "Recibido por Discord. Consulta Temporada para ver los puntos oficiales.",
@@ -2161,7 +2159,6 @@ FR["Group above the level range: -%d%%"] = "Groupe au-dessus de la plage de nive
 
 -- Sidebar sections, bidding status and backup (6.3: these showed in English in French clients).
 FR["Overview"] = "Vue d'ensemble"
-FR["Raid night"] = "Soir de raid"
 FR["Fun and runs"] = "Jeux et donjons"
 FR["Guild"] = "Guilde"
 

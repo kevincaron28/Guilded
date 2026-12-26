@@ -259,6 +259,9 @@ Open each profession window once on each character: GoldCandle then knows its re
   characters opens them (who, where, price, limited stock); recipe items on the house come from your
   scans and are matched to their recipe by name; the skill a recipe needs comes from the trainer or the
   recipe item's tooltip (else it is estimated 15 points under yellow). Click a step to pick it, then **Queue this step**, or **Queue the whole route**.
+  A picked step opens its two next cheapest crafts, with what the whole route costs more: click one to use it
+  there, right-click the step to go back. The first line chooses where recipes are bought: a merchant, the
+  auction house, or whichever is cheaper. Recipes from the auction house join the shopping list when queued.
 - **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
   breaks the next one, and gear on the house listed under its disenchant value (results follow the
   classic disenchant table, valued at today's market).

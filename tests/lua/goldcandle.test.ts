@@ -2274,6 +2274,101 @@ describe("GoldCandle", () => {
       expect(run(`return #NS.debugLog`)).toBe("0");
     });
 
+    describe("Level up choices (GL3)", () => {
+      // Tailoring 140 to 150: slippers known, Small Silk Pack from a merchant (3s), Enchanter's Cowl on the house (5s).
+      const LEVEL = `ITEMS[30001] = { "Pattern: Enchanter's Cowl", 2, 1, 100 }
+        ITEMS[30002] = { "Pattern: Small Silk Pack", 2, 1, 75 }
+        NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(4337, {{price=200,qty=20}}); NS.recordScan(4234, {{price=100,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}})
+        GoldCandleDB.craft.merchant[2321] = 50
+        GoldCandleDB.craft.sources = { [4245] = { vendor = { price = 300, npc = "Mae Silk", item = 30002 }, req = 130 }, [4322] = { req = 135 } }
+        GoldCandleDB.craft.recipeItems = { [30001] = 4322, [30002] = 4245 }
+        NS.recordScan(30001, {{price=500,qty=1}})
+        function route() local segs, t = NS.levelRoute("Tailoring"); local out = {}
+          for _, s in ipairs(segs) do out[#out + 1] = s.key .. ":" .. s.from .. "-" .. s.to .. (s.buy and (":" .. s.buy.how) or "") .. (s.swapped and "*" or "") end
+          return table.concat(out, " "), t, segs end`;
+      const route = () => run(`return (route())`);
+
+      it("buys recipes from a merchant, the auction house, or whichever is cheaper", () => {
+        setup();
+        run(PROFESSION);
+        run(LEVEL);
+        expect(route()).toBe("4321:140-143 4245:143-150:vendor");
+        expect(run(`return NS.cycleRecipeFrom()`)).toBe("vendor");
+        expect(route()).toBe("4321:140-143 4245:143-150:vendor");
+        expect(run(`return NS.cycleRecipeFrom()`)).toBe("auction");
+        expect(route()).not.toMatch(/4245/);
+        expect(route()).toMatch(/4322:\d+-\d+:auction/);
+        // A trainer's recipe counts whatever the choice.
+        run(`GoldCandleDB.craft.sources[4245].trainer = { price = 10 }`);
+        expect(route()).toMatch(/4245:\d+-\d+:trainer/);
+        expect(run(`return NS.cycleRecipeFrom()`)).toBe("cheapest");
+      });
+
+      it("offers the next two crafts of a step with what the route costs more, and swaps one in and back", () => {
+        setup();
+        run(PROFESSION);
+        run(LEVEL);
+        run(`text, before, segs = route(); backs = NS.levelBackups("Tailoring", segs[2])`);
+        expect(run(`local out = {}; for _, b in ipairs(backs) do out[#out + 1] = b.key end; table.sort(out); return table.concat(out, " ")`)).toBe("4321 4322");
+        expect(run(`for _, b in ipairs(backs) do if b.key == 4322 then NS.swapCraft("Tailoring", segs[2], 4322); extra = b.extra end end; return (route())`)).toBe("4321:140-143 4322:143-150:auction*");
+        // The figure shown is the real difference of the whole route, and the rest is worked out again.
+        expect(run(`local _, after = route(); return tostring(after.materials + after.recipes - before.materials - before.recipes == extra) .. "," .. tostring(extra > 0) .. "," .. after.points`)).toBe("true,true,10");
+        // Kept while the skill is inside the step, forgotten after it.
+        run(`NS.char().prof.Tailoring.rank = 145`);
+        expect(route()).toBe("4322:145-150:auction*");
+        run(`NS.char().prof.Tailoring.rank = 140; local _, _, now = route(); NS.swapCraft("Tailoring", now[2], nil)`);
+        expect(route()).toBe("4321:140-143 4245:143-150:vendor");
+        run(`NS.swapCraft("Tailoring", { from = 143, to = 145 }, 4322); NS.char().prof.Tailoring.rank = 145`);
+        expect(route()).toBe("4245:145-150:vendor");
+        expect(run(`return #NS.char().levelSwaps.Tailoring`)).toBe("0");
+      });
+
+      it("never offers a craft with an unpriced material", () => {
+        setup();
+        run(PROFESSION);
+        run(LEVEL);
+        run(`GoldCandleDB.realms[NS.houseKey()].prices[4337] = nil; NS.pricesChanged(); local _, _, segs = route()
+          for _, seg in ipairs(segs) do for _, b in ipairs(NS.levelBackups("Tailoring", seg)) do
+            for _, m in ipairs(NS.recipe(b.key).mats) do if not NS.unitCost(m[1]) then BAD = true end end end end`);
+        expect(run(`return tostring(BAD)`)).toBe("nil");
+      });
+
+      it("puts a recipe from the auction house on the shopping list until this character knows it", () => {
+        setup();
+        run(PROFESSION);
+        run(LEVEL);
+        run(`GoldCandleDB.settings.recipeFrom = "auction"; NS.queueRoute("Tailoring")`);
+        const recipe = `for _, r in ipairs(NS.shoppingList()) do if r.id == 30001 then return r.need .. "," .. r.buy .. "," .. r.cost .. "," .. NS.shoppingScanList()[30001].max end end return "none"`;
+        expect(run(recipe)).toBe("1,1,500,550");
+        run(`NS.boughtToMail(30001, 1)`);
+        expect(run(`for _, r in ipairs(NS.shoppingList()) do if r.id == 30001 then return tostring(r.buy) end end`)).toBe("0");
+        run(`NS.char().prof.Tailoring.known[4322] = true`);
+        expect(run(recipe)).toBe("none");
+      });
+
+      it("the page opens a picked step's two backups, and a click on one swaps it in", () => {
+        setup();
+        run(PROFESSION);
+        run(LEVEL);
+        run(`NS.toggleWindow(); NS.setCraftView("level"); NS.selectView("craft")
+          function names() local out = {}; for _, d in ipairs(NS.listRows()) do out[#out + 1] = ((d.name .. (d.selected and "<" or "")):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end; return table.concat(out, " / ") end`);
+        expect(run(`return names()`)).toMatch(/^Recipes from a merchant or the auction house, whichever is cheaper \/ Spider Silk Slippers \/ [^/]+buy recipe$/);
+        run(`NS.listRows()[3].onClick()`);
+        expect(run(`return #NS.listRows() .. "," .. tostring(NS.listRows()[3].selected)`)).toBe("5,true");
+        expect(run(`return names()`)).toMatch(/\/ or /);
+        run(`NS.listRows()[4].onClick()`);
+        expect(run(`return names()`)).toMatch(/your choice/);
+        // The swapped step stays picked, so Queue this step queues it.
+        expect(run(`return tostring(NS.queuePicked() ~= nil) .. "," .. #GoldCandleDB.craft.queue`)).toMatch(/^true,[1-9]/);
+        run(`for _, d in ipairs(NS.listRows()) do if d.onRightClick then d.onRightClick(); break end end`);
+        expect(run(`return names()`)).not.toMatch(/your choice/);
+        run(`NS.listRows()[1].onClick()`);
+        expect(run(`return names()`)).toMatch(/^Recipes from merchants only/);
+        expect(run(`return #NS.debugLog`)).toBe("0");
+      });
+    });
+
     it("disenchant: values gear by the classic table, in bags and on the house, and builds the macro", () => {
       setup();
       run(`ITEMS[4321] = { "Spider Silk Slippers", 2, 1, 500 }

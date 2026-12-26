@@ -21,11 +21,11 @@ export const SEASON3_DATE = { date: "2027-01-27", hour: 15, timeZone: "America/L
 export const PLANNED_SEASONS = [{ number: 2, ...SEASON2_DATE }, { number: 3, ...SEASON3_DATE }] as const;
 
 export const TARGET_POLICY = {
-  /** Independent crew/day samples needed before a new target is blended in at all. */
-  minBlendSamples: 8,
-  /** Prior weight, in samples, of the Season 1 estimate when blending (a target seen 12 times counts as much as the estimate). */
-  priorWeight: 12,
-  /** A new target stays within this multiple of the Season 1 one (a thin or farmed sample cannot move it further). */
+  /** From this many full clears (one time per group and day) by this many groups, the target is their median (Season 3, 26 December 2026). */
+  minSamples: 8, minCrews: 3,
+  /** Below that the old target stays an estimate, pulled toward the clears there are: it weighs as much as this many of them. */
+  priorWeight: 8,
+  /** A new target stays within this multiple of the old one (a thin or farmed sample cannot move it further). */
   floor: 0.5, ceiling: 2,
   roundSec: 60, minSec: 300, maxSec: 7200
 } as const;
@@ -36,23 +36,23 @@ export interface TargetProposal { targetSec: number; basis: TargetBasis; samples
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /**
- * One route's Season 2 target (the time that earns 200 points).
- * - measured: the crew/day median of Season 1 once the review policy is met (20 samples, 5 crews, 3 days),
- * - blended: with 8-19 samples, the median weighted by sample count against the Season 1 estimate (12 samples' worth),
- * - carried: fewer samples; the Season 1 target stays, still marked as an estimate.
- * Always within 0.5x-2x of the Season 1 target and rounded to a whole minute.
+ * One route's target for the next season (the time that earns 200 points).
+ * - measured: the median full clear, one time per group and day, from 8 of them by 3 groups,
+ * - blended: fewer clears; the old target and those clears averaged (the old target weighs 8 clears), still marked as an estimate,
+ * - carried: no clear at all; the old target stays, still marked as an estimate.
+ * Always within 0.5x-2x of the old target and rounded to a whole minute.
  */
-export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "samples" | "independentMedian" | "ready"> | undefined): TargetProposal {
+export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "samples" | "independentMedian" | "crews"> | undefined): TargetProposal {
   const samples = obs?.samples ?? 0;
   const median = obs?.independentMedian ?? null;
-  if (median === null || samples < TARGET_POLICY.minBlendSamples) {
-    return { targetSec: priorSec, basis: "carried", samples, note: `only ${samples} independent sample(s); Season 1 estimate kept` };
-  }
-  const raw = obs!.ready ? median : (samples * median + TARGET_POLICY.priorWeight * priorSec) / (samples + TARGET_POLICY.priorWeight);
+  if (median === null || samples < 1) return { targetSec: priorSec, basis: "carried", samples, note: "no full clear yet; the old estimate is kept" };
+  const measured = samples >= TARGET_POLICY.minSamples && obs!.crews >= TARGET_POLICY.minCrews;
+  // Averaged on the ratio scale: half the time and twice the time are the same distance from the estimate.
+  const raw = measured ? median : priorSec * Math.pow(median / priorSec, samples / (samples + TARGET_POLICY.priorWeight));
   const bounded = clamp(raw, priorSec * TARGET_POLICY.floor, priorSec * TARGET_POLICY.ceiling);
   const targetSec = clamp(Math.round(bounded / TARGET_POLICY.roundSec) * TARGET_POLICY.roundSec, TARGET_POLICY.minSec, TARGET_POLICY.maxSec);
-  return { targetSec, basis: obs!.ready ? "measured" : "blended", samples,
-    note: obs!.ready ? "crew/day median" : `median blended with the Season 1 estimate (${samples} samples)` };
+  return { targetSec, basis: measured ? "measured" : "blended", samples,
+    note: measured ? "median full clear" : `estimate moved toward ${samples} full clear(s)` };
 }
 
 /** `added`: a route Season 1 never had (Season 2 endgame, dungeon-endgame-routes.ts): starts from its design target, moved by the clears Season 1 recorded on it. */
@@ -60,10 +60,10 @@ export interface Season2Row extends TargetProposal { key: string; name: string; 
 export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; counts: Record<TargetBasis, number>; added: number; waiting: readonly { id: string; reason: string }[] }
 
 /**
- * Season 2 rules: Season 1's routes, level bands, brackets and over-level penalty unchanged, targets from
- * `proposeTarget`, and the stricter `current-v2` evidence policy. Measured and blended routes are recorded as
- * recalibrations from the season start, so only carried routes stay flagged "provisional".
- * Throws when the result is not a valid rule set.
+ * The next season's rules: the running season's routes, level bands, brackets and over-level penalty unchanged and targets from
+ * `proposeTarget`. The boss rule, the softer curve and the review hold of the running season come along (26 December 2026: they
+ * were dropped here, so Season 3 would have lost the 12 December fixes). Measured routes are recorded as recalibrations from the
+ * season start; every other route stays flagged "provisional". Throws when the result is not a valid rule set.
  */
 export type Season2Policy = "current-v1" | "current-v2";
 /**
@@ -76,7 +76,9 @@ export type Season2Policy = "current-v1" | "current-v2";
 export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.02, minParty: 3, maxOver: 3 };
 /** Best-N per bracket that Season 2 sets whatever the base rules say (owner decision, 30 November 2026: 45-59 counts the best 3 of its 4 routes). */
 export const SEASON2_BEST_COUNT: Readonly<Record<string, number>> = { "45-59": 3 };
-export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring: BracketedRules["bossScoring"] | null = BOSS_SCORING_V1): Season2Proposal {
+export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring?: BracketedRules["bossScoring"] | null): Season2Proposal {
+  // `since` is the day a rule was switched on in a running season; a new season has it from its first run.
+  const bossRule = bossScoring === null ? null : { version: (bossScoring ?? base.bossScoring ?? BOSS_SCORING_V1).version };
   const byKey = new Map(observations.map(o => [o.key, o]));
   // Every Season 2 endgame route (levels 45-60, plus Drowned City) the base rules lack joins with zero observations: a current-v2
   // season cannot gain routes later. Their brackets join too, with best-N capped by the routes that exist.
@@ -93,18 +95,20 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     // the new routes; owner decision, 4 December 2026), by the same measured/blended rule and 0.5x-2x bound as every other route.
     const proposal = proposeTarget(previousSec, byKey.get(route.dungeonKey));
     return { key: route.dungeonKey, name: route.name, bracket, previousSec,
-      ...(isNew && proposal.basis === "carried" ? { ...proposal, note: `new route: ${proposal.samples} independent sample(s), provisional design target` } : proposal),
+      ...(isNew && proposal.basis === "carried" ? { ...proposal, note: "new route: no full clear yet, provisional design target" } : proposal),
       ...(isNew ? { added: true as const } : {}) };
   });
   const planIds = new Set(SEASON2_ENDGAME_ROUTES.map(r => r.planId));
   const waiting = [...(base.provisional?.waiting ?? []).filter(w => !planIds.has(w.id) && !SEASON2_WAITING.some(x => x.id === w.id)), ...SEASON2_WAITING];
   const target = new Map(rows.map(r => [r.key, r.targetSec]));
-  const changed = rows.filter(r => r.basis !== "carried");
+  const changed = rows.filter(r => r.basis === "measured");
   const rules = createBracketedDungeonRules({
     ...(base.gameEdition ? { gameEdition: base.gameEdition } : {}),
     // The route's own starting target is the Season 2 one; Season 1's recalibrations never carry over.
     routes: [...base.routes, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
-    brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossScoring ? { bossScoring } : {}),
+    brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
+    ...(base.curve ? { curve: { version: base.curve.version, exponent: base.curve.exponent } } : {}),
+    ...(base.fastReview ? { fastReview: { version: base.fastReview.version, share: base.fastReview.share } } : {}),
     // Season 1's leniency (50% presence, the wider level window) comes along on current-v1 (owner decision, 30 November 2026): "current-v1"
     // means Season 1's window. It never applies to current-v2 (leniencyOf).
     ...(policy === "current-v1" ? { leniency: 1 as const } : {}),

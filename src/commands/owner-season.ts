@@ -3,7 +3,6 @@ import { prisma } from "../database.js";
 import { withEdition } from "../services/edition-context.js";
 import { validTimeZone, zonedInstant } from "../services/dungeon-season-schedule.js";
 import { activateSeason2, observationsEmbed, loadSeasonObservations, reviewSeason2, season2Embed } from "../services/dungeon-season2-admin.js";
-import { BOSS_SCORING_V1 } from "../services/dungeon-boss-scoring.js";
 import { SCORING_V2, SEASON2_DATE } from "../services/dungeon-season2.js";
 import {
   cancelNextSeason, configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, scheduledNext, SeasonCalendarError, type OfficialWindow
@@ -82,7 +81,7 @@ function season2Start(interaction: ChatInputCommandInteraction): Date {
 }
 // Owner decisions, 30 November 2026: Season 2 uses Season 1's evidence rule (current-v1) and scoring model 2; both stay switchable.
 const season2Scoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("scoring_v2") === false ? undefined : SCORING_V2;
-const season2BossScoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("boss_scoring") === false ? null : BOSS_SCORING_V1;
+const season2BossScoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("boss_scoring") === false ? null : undefined; // undefined: the running season's own boss rule
 const season2Policy = (interaction: ChatInputCommandInteraction) => interaction.options.getString("evidence") === "current-v2" ? "current-v2" as const : "current-v1" as const;
 async function executeInEdition(interaction: ChatInputCommandInteraction): Promise<void> {
   const sub = interaction.options.getSubcommand();

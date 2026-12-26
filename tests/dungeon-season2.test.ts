@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validBracketedRules } from "../src/services/dungeon-november-rules.js";
+import { reviseRules, validBracketedRules } from "../src/services/dungeon-november-rules.js";
 import { observeSeason } from "../src/services/dungeon-season-observations.js";
 import { proposeTarget, season2Proposal, TARGET_POLICY } from "../src/services/dungeon-season2.js";
 import { addedRouteObservations } from "../src/services/dungeon-season2-admin.js";
@@ -45,28 +45,36 @@ describe("Season 1 observations", () => {
     const result = ragefire([run({ crew: 1, day: 1, durationSec: 1500, startTrigger: "manual" }), run({ crew: 2, day: 1, durationSec: 1500 })]);
     expect(result).toMatchObject({ count: 2, otherStart: 1, unverifiedStart: 1, samples: 1 });
   });
+  it("never times a dungeon from runs that skipped a boss", () => {
+    const kill = (id: number) => ({ id, success: true });
+    const full = run({ crew: 1, day: 1, durationSec: 1500 }), rush = run({ crew: 2, day: 1, durationSec: 400 });
+    full.evidence!.encounters = [430, 431, 433].map(kill);
+    rush.evidence!.encounters = [kill(433)]; // Bazzalan only
+    const result = observeSeason([full, rush], rules, FROM, null);
+    expect(result.routes.find(r => r.key === "389")).toMatchObject({ count: 1, samples: 1, median: 1500 });
+    expect(result).toMatchObject({ ratedRuns: 2, skipRuns: 1 });
+  });
   it("ignores runs outside the season window", () => {
     expect(ragefire([run({ crew: 1, day: -3, durationSec: 1500 })])).toMatchObject({ count: 0, median: null });
   });
 });
 
-describe("Season 2 target formula", () => {
-  const sample = (samples: number, independentMedian: number | null, ready = false) => ({ samples, independentMedian, ready });
-  it("keeps the Season 1 estimate below 8 independent samples", () => {
-    expect(proposeTarget(1200, sample(7, 2400))).toMatchObject({ targetSec: 1200, basis: "carried" });
+describe("target formula (Season 3, 26 December 2026)", () => {
+  const sample = (samples: number, independentMedian: number | null, crews = 3) => ({ samples, independentMedian, crews });
+  it("keeps the old estimate without a clear, and moves it toward fewer than 8 clears without calling it measured", () => {
     expect(proposeTarget(1200, undefined)).toMatchObject({ targetSec: 1200, basis: "carried" });
+    expect(proposeTarget(1200, sample(0, null, 0))).toMatchObject({ targetSec: 1200, basis: "carried" });
+    // 1200 x 2 ^ (4 / 12) = 1512 -> 1500: 4 clears against an estimate that weighs 8.
+    expect(proposeTarget(1200, sample(4, 2400))).toMatchObject({ targetSec: 1500, basis: "blended" });
   });
-  it("blends 8-19 samples with the estimate (12 samples' weight) and rounds to a minute", () => {
-    // (10 * 1800 + 12 * 1200) / 22 = 1472.7 -> 1500
-    expect(proposeTarget(1200, sample(10, 1800))).toMatchObject({ targetSec: 1500, basis: "blended" });
-  });
-  it("uses the crew/day median once the review policy is met", () => {
-    expect(proposeTarget(1200, sample(24, 1700, true))).toMatchObject({ targetSec: 1680, basis: "measured" });
+  it("uses the median from 8 full clears by 3 groups, not from one group's 8", () => {
+    expect(proposeTarget(1200, sample(8, 1700))).toMatchObject({ targetSec: 1680, basis: "measured" });
+    expect(proposeTarget(1200, sample(8, 1700, 2))).toMatchObject({ basis: "blended" });
   });
   it("never moves further than half or double, or outside 5 minutes to 2 hours", () => {
-    expect(proposeTarget(1200, sample(40, 9000, true)).targetSec).toBe(1200 * TARGET_POLICY.ceiling);
-    expect(proposeTarget(1200, sample(40, 100, true)).targetSec).toBe(1200 * TARGET_POLICY.floor);
-    expect(proposeTarget(400, sample(40, 100, true)).targetSec).toBe(300);
+    expect(proposeTarget(1200, sample(40, 9000)).targetSec).toBe(1200 * TARGET_POLICY.ceiling);
+    expect(proposeTarget(1200, sample(40, 100)).targetSec).toBe(1200 * TARGET_POLICY.floor);
+    expect(proposeTarget(400, sample(40, 100)).targetSec).toBe(300);
   });
 });
 
@@ -86,6 +94,23 @@ describe("Season 2 proposal", () => {
     expect(s2.overlevelPenalty).toEqual(rules.overlevelPenalty);
     expect(s2.catalog.find(d => d.dungeonKey === "389")).toMatchObject({ targetSec: 1500, provisional: false });
     expect(s2.catalog.find(d => d.dungeonKey === "36")).toMatchObject({ provisional: true });
+  });
+  it("keeps the running season's boss rule, softer curve and review hold (Season 3 would have lost them)", () => {
+    const since = "2026-12-12T18:00:00.000Z";
+    const running = reviseRules(rules, { bossScoring: { version: 2, since }, curve: { version: 1, exponent: 0.75, since }, fastReview: { version: 1, share: 0.4, since } });
+    const next = season2Proposal(running, [], start, "current-v1").rules;
+    expect(next).toMatchObject({ bossScoring: { version: 2 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+    expect(next.bossScoring).not.toHaveProperty("since");
+    expect(validBracketedRules(next)).toBe(true);
+    // An explicit choice still wins, and a season without the blocks gains none.
+    expect(season2Proposal(running, [], start, "current-v1", undefined, null).rules.bossScoring).toBeUndefined();
+    expect(season2Proposal(rules, [], start).rules.curve).toBeUndefined();
+  });
+  it("marks a target from fewer than 8 clears as an estimate", () => {
+    const few = Array.from({ length: 4 }, (_, i) => run({ crew: i, day: i, durationSec: 2400 }));
+    const { rules: next, rows } = season2Proposal(rules, observeSeason(few, rules, FROM, null).routes, start);
+    expect(rows.find(r => r.key === "389")).toMatchObject({ basis: "blended", samples: 4, targetSec: 1500 });
+    expect(next.catalog.find(d => d.dungeonKey === "389")).toMatchObject({ targetSec: 1500, provisional: true });
   });
   it("leaves Season 1's frozen rules untouched", () => {
     const before = JSON.stringify(rules);

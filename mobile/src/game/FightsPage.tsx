@@ -5,15 +5,16 @@ import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { TITLE } from "../play/font";
-import { Outlined } from "../play/Outlined";
+import { usePullToRefresh } from "../ui/Screen";
+import { GamePage } from "./gameKit";
 import { g } from "./words";
 
 export interface Tile { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }
 
-export function FightsPage({ lang, banner, crypt, tiles }: { lang: Lang; /** The dated events' banners (EventBanner.tsx). */ banner?: ReactNode;
+export function FightsPage({ lang, scene, onExit, reload, foot, banner, crypt, tiles }: { lang: Lang; /** The hall of today's crypt. */ scene: number; onExit: () => void; reload: () => Promise<void>; /** Under the tiles: the daily gifts. */ foot?: ReactNode; /** The dated events' banners (EventBanner.tsx). */ banner?: ReactNode;
   crypt: { arena: string; boss: string; omen?: string; portrait: number; left: string; onPress: () => void }; tiles: Tile[] }) {
-  return <View>
-    <Outlined size={36} color="#ffd23c" edge="#4a1a04">{g(lang, "navFights")}</Outlined>
+  const refreshControl = usePullToRefresh(reload);
+  return <GamePage scene={scene} title={g(lang, "navFights")} back={g(lang, "back")} onBack={onExit} hold={0.02} {...(refreshControl ? { refreshControl } : {})}>
     <Animated.View entering={FadeInDown.springify().damping(16)}>
       <Pressable onPress={crypt.onPress} accessibilityRole="button" style={({ pressed }) => [st.crypt, pressed && st.pressed]}>
         <Image source={crypt.portrait} style={st.cryptBoss} />
@@ -40,11 +41,12 @@ export function FightsPage({ lang, banner, crypt, tiles }: { lang: Lang; /** The
         </Pressable>
       </Animated.View>)}
     </View>
-  </View>;
+    {foot}
+  </GamePage>;
 }
 
 const st = StyleSheet.create({
-  crypt: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderRadius: 18, borderWidth: 3, borderColor: "#5fd0ff", backgroundColor: "rgba(16,10,34,0.92)" },
+  crypt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, borderWidth: 3, borderColor: "#5fd0ff", backgroundColor: "rgba(16,10,34,0.92)" },
   omen: { color: "#ffb48a", fontSize: 12, fontWeight: "800", marginTop: 1 },
   cryptBoss: { width: 66, height: 66, borderRadius: 33, borderWidth: 3, borderColor: "#5fd0ff" },
   cryptName: { color: "#fff", fontSize: 21, fontWeight: "800", ...TITLE },
@@ -52,7 +54,7 @@ const st = StyleSheet.create({
   small: { color: "#cbbfa8", fontSize: 12 },
   timer: { color: "#9fd0ff", fontSize: 11, fontWeight: "700", marginTop: 1 },
   chev: { color: "#5fd0ff", fontSize: 30 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginTop: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   cell: { width: "48.5%", marginBottom: 10 },
   // an odd last tile takes the whole row
   cellWide: { width: "100%" },

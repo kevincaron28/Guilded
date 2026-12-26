@@ -4,15 +4,8 @@ import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native"
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal paths */
 export const PAGE_BANNER = {
-  hall: require("../../assets/play/banners/page-hall.jpg"),
-  coop: require("../../assets/play/banners/page-coop.jpg"),
-  armory: require("../../assets/play/banners/page-armory.jpg"),
-  settings: require("../../assets/play/banners/page-settings.jpg"),
   victory: require("../../assets/play/banners/page-victory.jpg"),
   defeat: require("../../assets/play/banners/page-defeat.jpg"),
-  endless: require("../../assets/play/banners/page-endless.jpg"),
-  world: require("../../assets/play/banners/page-world.jpg"),
-  friends: require("../../assets/play/banners/page-friends.jpg"),
   gifts: require("../../assets/play/banners/page-gifts.jpg")
 } satisfies Record<string, ImageSourcePropType>;
 /** The dark scrim as one smooth fade (a small picture stretched over the banner; stacked strips showed as bands). */

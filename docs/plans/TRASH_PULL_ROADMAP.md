@@ -36,7 +36,7 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 
 ## Screen polish, left over from 24 December 2026
 
-- White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
+- [x] White patches inside painted monsters and heroes: cleared on 26 December 2026 by `mobile/scripts/clean-paper-pockets.py` (the ten on the list and 25 more with the same fault), the warrior's blown-out blades and the paladin's grey swing by hand; then `mobile/scripts/gen-play-art.mjs`, `gen-home-art.py` and the boss pictures of the events. New painted monsters: run the script on them first. Snow, ice and crystal monsters are white on purpose.
 - ~~The gift box, streak flame and title scroll are emoji~~ Done 24 December 2026: painted icons (`mobile/src/play/Glyph.tsx`).
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
 
@@ -56,7 +56,7 @@ Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; 
 After playing it, "Build all six" (24 December 2026): twice the horde, a PULL from the first second, shorter cards, the boss's moment,
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
-- **The last six pages in the home's look** (Kevin, 25 December 2026: "Add both, redo the 8"; the event, the characters and the eight pages were done before the launch): the world board (1), the settings (2), the guild sign-in (3), the season (4), the codex (5) and the Frostfall and Frost Crypt event pages (6; Frostfall opens 9 February). The Fights page and the small "Now open" card on the home keep some of the old look too. They are put together from `mobile/src/game/gameKit.tsx`, as the others are.
+- ~~**The last six pages in the home's look**~~ Built 26 December 2026 (branch `trash-pull-polish-last-pages`; Kevin, 25 December: "Add both, redo the 8"): the world board (the day's best three stand on a podium), the settings, the guild sign-in, the season, the codex, Frostfall and Frost Crypt, and with them the Fights page and the "Now open" and news cards on the home. Their pictures come from `mobile/scripts/gen-event-art.py`. The Remove ads line and the supporter pack in the settings keep their own look.
 - ~~**A clip-worthy win screen**~~ Built 26 December 2026 (branch `trash-pull-polish-fight-feel`): the hero large in its strike pose over the zone it won in, with light, coins, stars and the loot in one line. A painted victory pose per class (Kevin's ChatGPT) would only replace a file in `mobile/assets/game/win`.
 - ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
 - ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.

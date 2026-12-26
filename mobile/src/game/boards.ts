@@ -57,6 +57,7 @@ export function worldStanding<T extends ScoreRow>(world: T[], me: ScoreRow | nul
 }
 
 export const BOARD_WORDS = {
+  podium: { en: "Today's best", fr: "Les meilleurs du jour" },
   friends: { en: "Friends", fr: "Amis" },
   guild: { en: "Guild", fr: "Guilde" },
   world: { en: "World", fr: "Monde" },

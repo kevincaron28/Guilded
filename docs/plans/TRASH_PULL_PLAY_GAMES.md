@@ -58,3 +58,31 @@ extra scopes for Play Games v2 and is published (In production; no logo, so no v
    `GOOGLE_SERVICE_ACCOUNT_FILE` for Recall only).
 7. Data safety: Play Games sign-in is Google's own; the game sends no new data of its own (the Recall token holds only the
    sealed account id and key).
+
+## Sidekick (asked by Kevin, 26 December 2026)
+
+Google's own button over the game (screenshots, recording, achievements, streaks). Google Play adds it to the bundle, so the
+game carries no library for it ([Google's page](https://developer.android.com/games/pgs/play-games-sidekick)). It shows on
+Android 13 or newer with 3 GB of memory, for a player with a Play Games profile and the game installed from Google Play.
+
+- **Where it starts**: `mobile/plugins/with-play-games.js` writes `res/xml/play_games_sidekick.xml`: right edge, 51% down, and hidden
+  for a new player's first 15 minutes. Picked on the screen pictures: under the home's Gift button and over its arrow, over the
+  level-up cards and the PULL button, over "Wear it" on the win screen, clear of the top bar and the Remove ads line. The
+  player can drag it. The store build stops when the entry is missing.
+- **Not on yet.** With the next version, on Kevin's yes: Play Console > Test and release > Advanced settings > Play Games Sidekick,
+  switch it on for new bundles, then send the bundle with "Trash Pull to Google Play" as usual (Google supports it for uploads by the API).
+  Use its `draft` mode the first time: the script compares the file Google received with the one that was built, and nobody has yet seen
+  what Google answers for a bundle it adds Sidekick to. If it differs, the script stops before the release and changes nothing.
+- **To see it as a tester**: Play Store > Settings > About, tap the version seven times, then General > Developer options > Play Games
+  Sidekick. A fresh install waits 15 minutes.
+- Google's automatic text translation stays off: the game's words are not in Android's text files, and it has its own French.
+
+## Is the player signed in by default?
+
+Yes, by Play Games v2: it signs in at launch with no question, for a player who has a Play Games profile. On 26 December 2026 the start moved to
+`Application.onCreate` (`PlayGamesPackage.kt`), where Google asks for it; until 1.3.2 it started only once the game's code had loaded.
+A player without a profile, or whose sign-in failed, sees nothing outside Settings: the button is only there. Google advises
+asking once at a natural moment, such as after the first fight.
+
+- [ ] Confirm the sign-in on a real phone, from a Google Play install (an emulator has no Play Games account).
+- Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small "Sign in to Play Games" card on the home, once, after the first won fight, only when the player is not signed in.

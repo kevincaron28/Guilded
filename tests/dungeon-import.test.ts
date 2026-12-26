@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearGuildMembershipCache } from "../src/services/guild-participants.js";
-import { importDungeonRuns } from "../src/services/dungeon-import.js";
+import { importDungeonRuns, medianMeterSec } from "../src/services/dungeon-import.js";
 import * as ratingService from "../src/services/dungeon-rating.js";
 import { bestEightBetaRules } from "../src/services/dungeon-beta-preset.js";
 import { provisionalSeasonRules } from "../src/services/dungeon-bracket-season.js";
@@ -106,6 +106,19 @@ describe("importDungeonRuns", () => {
     const legacy = fakeTx();
     await importDungeonRuns(legacy.tx, "g1", [run("legacy")], characters, "officer", null, now);
     expect(legacy.runs[0]).toMatchObject({ competitionData: { gameBuild: null, startTrigger: null } });
+  });
+  it("keeps the meter's seconds when an unfinished run comes back completed, so its players can be graded", async () => {
+    const { tx, runs } = fakeTx();
+    const meter = { damage: 1000, healing: 90_000, taken: 500, interrupts: 0, dispels: 2 };
+    const players = run("x").players.map((player) => ({ ...player, meter }));
+    await importDungeonRuns(tx, "g1", [run("late-boss", { state: "ABANDONED", completedBy: undefined, endReason: "left the dungeon" })], characters, "officer", null, now);
+    expect((runs[0] as unknown as { meterSec: number | null }).meterSec).toBeNull();
+    await importDungeonRuns(tx, "g1", [run("late-boss", { meterSec: 900, players })], characters, "officer", null, now);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ state: "COMPLETED", meterSec: 900 });
+    expect(runs[0]!.players[0]).toMatchObject({ meterHealing: 90_000 });
+    expect(medianMeterSec([{ players: [{}] }, { meterSec: 900, players: [{ meter }] }, { meterSec: 1000, players: [{ meter }] }])).toBe(950);
+    expect(medianMeterSec([{ meterSec: 900, players: [{}] }])).toBeUndefined();
   });
   it("refuses malformed v5 rules instead of falling back to legacy participation awards", async () => {
     const { tx, points, runs } = fakeTx({ id: "invalid-november", ratingRules: { ...novemberRulesFixture(), competitionLevel: 30 } });

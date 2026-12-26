@@ -5,7 +5,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 
-export type PlayEvent = "new" | "open" | "d1" | "d7" | "camp_start" | "camp_win" | "camp_loss" | "camp_first_win" | "coop_start" | "coop_end" | "crypt_end" | "remind_on";
+/** The road's zones, 1 to 8: a normal fight won or lost there. */
+type ZoneNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type PlayEvent = "new" | "open" | "d1" | "d7" | "camp_start" | "camp_win" | "camp_loss" | "camp_first_win" | "coop_start" | "coop_end" | "crypt_end" | "remind_on"
+  | `camp_win_z${ZoneNumber}` | `camp_loss_z${ZoneNumber}`;
 
 const QUEUE = "trashpull.counter.queue";
 const OFF = "trashpull.counter.off";
@@ -35,6 +38,18 @@ export function addToQueue(queue: Record<string, number>, events: readonly PlayE
   const next = { ...queue };
   for (const e of events) next[e] = Math.min(200, (next[e] ?? 0) + 1);
   return next;
+}
+
+/**
+ * What a finished campaign fight counts: won or lost; for a normal fight (Heroic and keyed ones are played for more, not to go
+ * on) the zone it was in too, so we can see where players get stuck; and a phone's very first win in the first fight of all.
+ * `zone` is its place on the road, from 0. Leaving a fight counts as losing it.
+ */
+export function fightEvents(f: { won: boolean; zone: number; stage: number; hard: boolean; firstEver: boolean }): PlayEvent[] {
+  const out: PlayEvent[] = [f.won ? "camp_win" : "camp_loss"];
+  if (!f.hard && f.zone >= 0 && f.zone < 8) out.push(`camp_${f.won ? "win" : "loss"}_z${(f.zone + 1) as ZoneNumber}`);
+  if (f.won && f.firstEver && f.zone === 0 && f.stage === 0) out.push("camp_first_win");
+  return out;
 }
 
 async function readQueue(): Promise<Record<string, number>> {

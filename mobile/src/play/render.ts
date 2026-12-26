@@ -16,6 +16,7 @@ import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEP
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
 import { CHEST_MS, HIT_MS, LANDING_MS, SPENT_MS, type Fx } from "./fx";
+import { HEFT, MARK_MS, facesBlow, type Heft } from "./heft";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
@@ -301,10 +302,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
-  const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
+  const camX = fx.kickX + Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
   // (a one-minute fight has panels at the top and cards at the bottom: the view goes further out there, so the hero never stands behind them)
   const beyond = run.blitz ? Math.max(0, halfH - 300) : 0, under = run.blitz ? Math.max(0, halfH - 265) : 0;
-  const camY = Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
+  const camY = fx.kickY + Math.min(Math.max(fx.camY, halfH - 110 - beyond), ARENA_UNITS - halfH + 70 + under);
   const [sx, sy] = fx.shake(now);
   const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;
   const lantern = run.weapons.find((w) => w.id === "lantern");
@@ -536,6 +537,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   let warnLeft = -1;
   for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45), iceTint = c4(0.6, 0.88, 1, 0.6);
+  const heft = HEFT[run.hero];
   const items: Item[] = [];
   for (const o of run.obstacles) {
     const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
@@ -599,7 +601,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // hitF runs 1 -> 0 over the hit; kick rises and falls back (a smooth bump, not a jump out and a snap back)
     const hitF = hitNow ? (flashEnd - now) / HIT_MS : 0, kick = hitNow ? Math.sin(Math.PI * (1 - hitF)) : 0;
     const away = hitNow ? fx.recoil.get(m.id) : undefined;
-    const push = m.boss ? 1.5 : 4;
+    const push = heft.push * (m.boss ? 0.25 : m.elite ? 0.6 : 1);
     let ox = away ? away[0] * push * kick : 0;
     const oy = away ? away[1] * push * kick : 0;
     let a = (moving ? Math.sin(t * 9 + m.id) * (m.boss ? 0.035 : 0.06) : 0) + (away ? Math.sign(away[0] || 1) * 0.12 * kick : 0);
@@ -620,7 +622,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     items.push({ y, key: pearl ? "env:ward_pearl" : key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
   }
   {
-    const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    const age = now - fx.cast.at, strike = fx.cast.at && age >= 0 && age < heft.pose ? 1 - age / heft.pose : 0;
+    const side = Math.cos(strike > 0 && fx.cast.dir !== null && facesBlow(heft) ? fx.cast.dir : (run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     const fr = run.moving ? frameOf(t, 9, 4) : 0;
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
     // walking: a waddle and a lean into the step; attacking: a lunge toward the swing; struck: a jolt
@@ -633,10 +636,16 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       else ha += Math.sin(lunge * Math.PI * 2) * 0.3; // a spin attack whirls
     }
     if (fx.heroFlashUntil > now) { const f = (fx.heroFlashUntil - now) / 140; ha -= 0.15 * f * (side === "r" ? 1 : -1); hy += 2 * f; }
+    // the hero's own weapon striking: its pose, a step into the blow (or thrown back by the shot), a lean, a rise for a spell
+    if (strike > 0) {
+      const f = Math.sin(Math.sqrt(1 - strike) * Math.PI), ang = fx.cast.dir ?? (side === "r" ? 0 : Math.PI), cx = Math.cos(ang);
+      if (fx.cast.dir !== null) { hx = cx * heft.lunge * f; hy += Math.sin(ang) * heft.lunge * f; }
+      ha = (cx < 0 ? -1 : 1) * heft.lean * f; hy -= heft.rise * f;
+    }
     // co-op: my fallen hero lies faded until a partner raises them
     // a painted attack pose while the swing is strongest, and the gear tier's painted variant, when the sheet has them
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
-    const heroKey = lunge > 0.35 && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
+    const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
     const wash = HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
     if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: struck || !!wash,
@@ -799,6 +808,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       swings.fit("fx:dot", e.x / SUB, e.y / SUB, 80 + (30 - e.ttl) * 4, 0, c4(1, 0.85, 0.4, e.ttl / 30));
     }
   }
+  for (const m of fx.marks) drawMark(swings, heft, m, now);
   swings.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
   for (const e of run.effects) {
     if (e.k !== "chain" || !e.pts) continue;
@@ -956,24 +966,27 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const xp = run.xpNext > 0 ? Math.min(1, run.xp / run.xpNext) : 0;
   if (xp < fx.xpShown - 0.02) fx.xpShown = 0; // a level-up empties it
   fx.xpShown += (xp - fx.xpShown) * 0.2;
-  // a full-width framed bar under the status bar: the genre's main clock of progress, so it reads at a glance
-  const xpX = 8, xpY = view.top + 3, xpFull = view.width - 16, xpH = 11, xpW = xpFull * fx.xpShown;
-  k.fill.setColor(c4(0, 0, 0, 0.7));
-  canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX - 2, xpY - 2, xpFull + 4, xpH + 4), 7, 7), k.fill);
-  k.stroke.setColor(c4(0.84, 0.68, 0.34, 0.85)); k.stroke.setStrokeWidth(1.5);
-  canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX - 2, xpY - 2, xpFull + 4, xpH + 4), 7, 7), k.stroke);
-  if (xpW > 1) {
-    k.fill.setShader(once(k, `xp:${view.width}`, () => Skia.Shader.MakeLinearGradient(Skia.Point(xpX, 0), Skia.Point(xpX + xpFull, 0), [col("#2f7fe0"), col("#5cc8ff"), col("#b8f0ff")], null, TileMode.Clamp)));
-    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX, xpY, xpW, xpH), 5, 5), k.fill);
-    k.fill.setShader(null);
-    k.fill.setColor(c4(1, 1, 1, 0.28));
-    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX + 2, xpY + 1.5, Math.max(0, xpW - 4), 3), 1.5, 1.5), k.fill);
-    k.glow.setColor(c4(0.85, 0.97, 1, 0.9));
-    canvas.drawCircle(xpX + xpW, xpY + xpH / 2, 6, k.glow);
-  }
-  if (fx.xpShown > 0.85 && run.phase === "play") {
-    k.glow.setColor(c4(0.7, 0.92, 1, 0.18 + 0.16 * Math.sin(t * 9)));
-    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX, xpY, xpW, xpH), 5, 5), k.glow);
+  // (a one-minute fight shows it under my Health instead, to keep its top bar to two lines)
+  if (!run.blitz) {
+    // a full-width framed bar under the status bar: the genre's main clock of progress, so it reads at a glance
+    const xpX = 8, xpY = view.top + 3, xpFull = view.width - 16, xpH = 11, xpW = xpFull * fx.xpShown;
+    k.fill.setColor(c4(0, 0, 0, 0.7));
+    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX - 2, xpY - 2, xpFull + 4, xpH + 4), 7, 7), k.fill);
+    k.stroke.setColor(c4(0.84, 0.68, 0.34, 0.85)); k.stroke.setStrokeWidth(1.5);
+    canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX - 2, xpY - 2, xpFull + 4, xpH + 4), 7, 7), k.stroke);
+    if (xpW > 1) {
+      k.fill.setShader(once(k, `xp:${view.width}`, () => Skia.Shader.MakeLinearGradient(Skia.Point(xpX, 0), Skia.Point(xpX + xpFull, 0), [col("#2f7fe0"), col("#5cc8ff"), col("#b8f0ff")], null, TileMode.Clamp)));
+      canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX, xpY, xpW, xpH), 5, 5), k.fill);
+      k.fill.setShader(null);
+      k.fill.setColor(c4(1, 1, 1, 0.28));
+      canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX + 2, xpY + 1.5, Math.max(0, xpW - 4), 3), 1.5, 1.5), k.fill);
+      k.glow.setColor(c4(0.85, 0.97, 1, 0.9));
+      canvas.drawCircle(xpX + xpW, xpY + xpH / 2, 6, k.glow);
+    }
+    if (fx.xpShown > 0.85 && run.phase === "play") {
+      k.glow.setColor(c4(0.7, 0.92, 1, 0.18 + 0.16 * Math.sin(t * 9)));
+      canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(xpX, xpY, xpW, xpH), 5, 5), k.glow);
+    }
   }
   // the boss's Health is on the target frame (GameScreen), the MMO way
   // the stick where the finger is
@@ -985,6 +998,38 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const dx = stick.x - stick.baseX, dy = stick.y - stick.baseY, d = Math.hypot(dx, dy), m = Math.min(1, STICK_RADIUS / Math.max(1, d));
     k.fill.setColor(c4(0.84, 0.68, 0.34, 0.55));
     canvas.drawCircle(stick.baseX + dx * m, stick.baseY + dy * m, 24, k.fill);
+  }
+}
+
+/** The mark a hero's own weapon leaves where it strikes (heft.ts): each its own, gone in a fifth of a second. */
+function drawMark(out: Batch, h: Heft, m: Fx["marks"][number], now: number): void {
+  const p = (now - m.at) / MARK_MS;
+  if (p < 0 || p >= 1) return;
+  const [cr, cg, cb] = h.color, [er, eg, eb] = h.edge, fade = 1 - p * p, cx = Math.cos(m.dir), cy = Math.sin(m.dir);
+  const arc = (d: number, turn: number, units: number, bright: number, edge = false) => out.fit("fx:arc", m.x + cx * d, m.y + cy * d, units, m.dir + Math.PI / 2 + turn,
+    edge ? c4(er, eg, eb, bright * fade) : c4(cr, cg, cb, bright * fade));
+  switch (h.mark) {
+    case "cut": // a heavy cut that sweeps from one side to the other, each time the other way
+      { const way = m.turn % 2 ? 1 : -1, sweep = way * (0.9 - 1.5 * p); arc(h.size * 0.24, sweep, h.size, 0.85); arc(h.size * 0.2, sweep * 0.8, h.size * 0.78, 0.7, true); }
+      break;
+    case "cross": // two thin cuts, one after the other
+      if (p < 0.7) arc(16, 0.75, h.size * (0.8 + 0.3 * p), 0.9);
+      if (p > 0.25) arc(20, -0.75, h.size * (0.8 + 0.3 * p), 0.9, true);
+      break;
+    case "claws": // three marks side by side
+      for (let i = -1; i <= 1; i++) out.fit("fx:arc", m.x + cx * 30 - cy * i * 15, m.y + cy * 30 + cx * i * 15, h.size * (0.75 + 0.3 * p), m.dir + Math.PI / 2 + 0.5 - p, i ? c4(cr, cg, cb, 0.8 * fade) : c4(er, eg, eb, 0.9 * fade));
+      break;
+    case "flash": // light at the hand
+      out.fit("fx:dot", m.x + cx * 26, m.y + cy * 26, h.size * (0.7 + 0.8 * p), 0, c4(cr, cg, cb, 0.85 * fade));
+      out.fit("fx:dot", m.x + cx * 26, m.y + cy * 26, h.size * 0.4 * (1 - p), 0, c4(er, eg, eb, fade));
+      break;
+    case "ring": // a ring of light opening
+      out.fit("fx:ring", m.x, m.y + 8, h.size * (0.35 + 0.75 * p), 0, c4(cr, cg, cb, 0.8 * fade));
+      out.fit("fx:dot", m.x, m.y, h.size * 0.5, 0, c4(er, eg, eb, 0.4 * (1 - p)));
+      break;
+    case "curse": // a ring that closes in on the hand
+      out.fit("fx:ring", m.x, m.y + 8, h.size * (1.05 - 0.8 * p), 0, c4(er, eg, eb, 0.75 * Math.min(1, p * 3) * fade));
+      out.fit("fx:dot", m.x, m.y, h.size * 0.45 * p + 10, 0, c4(cr, cg, cb, 0.6 * fade));
   }
 }
 

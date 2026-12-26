@@ -2,10 +2,9 @@
 // opens the achievements and leaderboards; the world board opens Google's boards. Hidden wherever Play Games is not
 // available (the web preview, iPhone, a build without a Play Games project).
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Lang } from "../i18n";
-import { Card, colors } from "../ui";
-import { common } from "../ui/common";
+import { GoldButton, Panel, SectionTitle, say } from "./gameKit";
 import { checkPlayGames, playGamesAvailable, playGamesSignIn, playGamesSignedIn, showAchievements, showLeaderboards, watchPlayGames } from "./playGames";
 
 const W = {
@@ -31,16 +30,14 @@ export function PlayGamesCard({ lang }: { lang: Lang }) {
   if (!playGamesAvailable()) return null;
   const signIn = async () => { setBusy(true); await playGamesSignIn(); setBusy(false); };
   return <>
-    <Text style={[common.label, { marginTop: 18 }]}>{w(lang, "title").toUpperCase()}</Text>
-    <Card>
-      <Text style={common.muted}>{w(lang, signedIn ? "signedIn" : "signedOut")}</Text>
-      {signedIn
-        ? <View style={st.row}>
-          <Pressable onPress={() => void showAchievements()} accessibilityRole="button" style={st.button}><Text style={st.buttonText}>{w(lang, "achievements")}</Text></Pressable>
-          <Pressable onPress={() => void showLeaderboards()} accessibilityRole="button" style={st.button}><Text style={st.buttonText}>{w(lang, "leaderboards")}</Text></Pressable>
-        </View>
-        : <Pressable onPress={() => void signIn()} disabled={busy} accessibilityRole="button" style={[st.cta, busy && { opacity: 0.6 }]}><Text style={st.ctaText}>{w(lang, "signIn")}</Text></Pressable>}
-    </Card>
+    <SectionTitle>{w(lang, "title")}</SectionTitle>
+    <Panel style={{ gap: 10 }}>
+      <Text style={say.body}>{w(lang, signedIn ? "signedIn" : "signedOut")}</Text>
+      {signedIn ? <View style={{ flexDirection: "row", gap: 8 }}>
+        <GoldButton quiet label={w(lang, "achievements")} room={130} onPress={() => void showAchievements()} style={{ flex: 1 }} />
+        <GoldButton quiet label={w(lang, "leaderboards")} room={130} onPress={() => void showLeaderboards()} style={{ flex: 1 }} />
+      </View> : <GoldButton label={w(lang, "signIn")} disabled={busy} onPress={() => void signIn()} />}
+    </Panel>
   </>;
 }
 
@@ -48,16 +45,5 @@ export function PlayGamesCard({ lang }: { lang: Lang }) {
 export function PlayGamesBoardsButton({ lang }: { lang: Lang }) {
   const signedIn = useSignedIn();
   if (!playGamesAvailable() || !signedIn) return null;
-  return <Pressable onPress={() => void showLeaderboards()} accessibilityRole="button" style={[common.textButton, { marginTop: 8 }]}>
-    <Text style={st.link}>{w(lang, "boards")} ›</Text>
-  </Pressable>;
+  return <GoldButton quiet label={w(lang, "boards")} onPress={() => void showLeaderboards()} />;
 }
-
-const st = StyleSheet.create({
-  row: { flexDirection: "row", gap: 10, marginTop: 12 },
-  button: { flex: 1, borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
-  buttonText: { color: colors.gold, fontWeight: "800" },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 12 },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  link: { color: colors.gold, fontWeight: "700" }
-});

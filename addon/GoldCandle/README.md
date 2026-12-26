@@ -249,6 +249,9 @@ Open each profession window once on each character: GoldCandle then knows its re
   **Profit**. Two switches in Settings turn the panel and the list figures off.
 - **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
   which character to mail it from, and which queued crafts need it). **Buy at the house** runs a shopping scan under 110% of market.
+  Your shopping lists come below it: click one to search it at the house, right-click twice to delete it.
+  **Paste a list** (or `/gc paste`) takes the line the GoldCandle app copies, less what your characters
+  already hold, and stops at the number wanted however often you run it.
 - **Level up**: opens on the profession whose window is open (the button switches). The cheapest route from your rank to your profession's maximum. At each point it picks
   the recipe with the lowest expected cost for that point (materials less what a merchant pays for the
   result, by the skill-up chance), and it can buy a recipe where that pays: from a trainer, a merchant or
@@ -256,6 +259,9 @@ Open each profession window once on each character: GoldCandle then knows its re
   characters opens them (who, where, price, limited stock); recipe items on the house come from your
   scans and are matched to their recipe by name; the skill a recipe needs comes from the trainer or the
   recipe item's tooltip (else it is estimated 15 points under yellow). Click a step to pick it, then **Queue this step**, or **Queue the whole route**.
+  A picked step opens its two next cheapest crafts, with what the whole route costs more: click one to use it
+  there, right-click the step to go back. The first line chooses where recipes are bought: a merchant, the
+  auction house, or whichever is cheaper. Recipes from the auction house join the shopping list when queued.
 - **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
   breaks the next one, and gear on the house listed under its disenchant value (results follow the
   classic disenchant table, valued at today's market).
@@ -281,7 +287,8 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 - Every buy is checked against the final price the house quotes: a quote above your buy price, or
   older than a few seconds, is not bought. Each scan has a spending limit and a per-item quantity
-  limit (**Spend limits** on the Buy and Vendor tabs).
+  limit (**Spend limits** on the Buy and Vendor tabs). A shopping list over those limits says so, with what it
+  costs, above its first row. Purchases count as held at once, so a second scan never buys them twice.
 - Gear is compared by its random suffix and bonus ids, so "of the Bear" is never priced from
   "of the Monkey", and a bag item is checked again just before it is posted.
 - A scan the house stops answering can be retried; a post or buy whose outcome is unknown stops the

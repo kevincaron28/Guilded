@@ -130,7 +130,27 @@ const SOUNDS = {
       for (let i = 0; i < b.length; i++) bells[(s + i) % n] += b[i] * 0.12;
     }
     return mix(gain(drone, 0.5), gain(wind, 0.5), gain(pulse, 0.6), bells);
-  }
+  },
+  // ---- each hero's own weapon (Trash Pull, heft.ts): the heavy ones low and long, the light ones short and high ----
+  // a two-handed cut: a slow swish that ends in a deep, gritty blow
+  cast_warrior: () => mix(highpass(lowpass(render(0.16, (t) => noise() * Math.sin((Math.PI * t) / 0.16) ** 2), 1900), 220),
+    delay(mix(tone(78, 0.34, "sine", 0.002, 0.1, -1), gain(lowpass(noiseBurst(0.16, 0.001, 0.04), 1100), 0.9), gain(tone(210, 0.12, "square", 0.001, 0.025, -1), 0.3)), 0.07)),
+  // a hammer of light: a dull blow with a bell in it
+  cast_paladin: () => room(mix(gain(tone(110, 0.24, "sine", 0.002, 0.07, -0.8), 0.9), gain(tone(659, 0.42, "sine", 0.003, 0.14), 0.4), gain(tone(988, 0.36, "sine", 0.003, 0.1), 0.22)), 0.05, 0.3, 3),
+  // a big bow: the string's snap, the wood's knock, the shaft leaving
+  cast_hunter: () => mix(gain(tone(196, 0.2, "saw", 0.001, 0.045, -0.4), 0.55), gain(tone(98, 0.16, "sine", 0.001, 0.05), 0.8), delay(gain(highpass(lowpass(noiseBurst(0.14, 0.004, 0.04), 5200), 1200), 0.5), 0.02)),
+  // two quick thin cuts
+  cast_rogue: () => { const cut = () => highpass(lowpass(render(0.06, (t) => noise() * Math.sin((Math.PI * t) / 0.06) ** 2), 7500), 2200); return mix(cut(), delay(gain(cut(), 0.8), 0.06)); },
+  // a soft high chime
+  cast_priest: () => room(mix(gain(tone(1047, 0.3, "sine", 0.012, 0.1), 0.6), delay(gain(tone(1319, 0.28, "sine", 0.01, 0.1), 0.4), 0.04)), 0.05, 0.3, 3),
+  // a crack of lightning with a rumble under it
+  cast_shaman: () => mix(render(0.2, (t) => noise() * env(t, 0.001, 0.05) * (Math.sin(TAU * 57 * t + 3 * Math.sin(TAU * 23 * t)) > 0 ? 1 : 0.2)), gain(tone(70, 0.3, "sine", 0.004, 0.1, -0.5), 0.8)),
+  // a puff of fire: air catching light
+  cast_mage: () => mix(lowpass(render(0.24, (t) => noise() * env(t, 0.03, 0.06)), 1500), gain(tone(330, 0.16, "sine", 0.01, 0.05, 0.8), 0.35)),
+  // a curse: a low breath that sinks
+  cast_warlock: () => room(mix(gain(tone(165, 0.36, "triangle", 0.05, 0.12, -0.7), 0.7), gain(tone(174, 0.36, "triangle", 0.05, 0.12, -0.7), 0.5), gain(lowpass(render(0.3, (t) => noise() * env(t, 0.08, 0.08)), 700), 0.5)), 0.06, 0.35, 3),
+  // claws: three quick rips over a thump
+  cast_druid: () => mix(gain(tone(92, 0.2, "sine", 0.002, 0.06, -0.8), 0.9), ...[0, 0.028, 0.056].map((at) => delay(gain(highpass(lowpass(noiseBurst(0.07, 0.002, 0.018), 3600), 900), 0.6), at)))
 };
 
 mkdirSync(OUT, { recursive: true });

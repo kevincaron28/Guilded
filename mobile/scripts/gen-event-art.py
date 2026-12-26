@@ -127,6 +127,12 @@ scene("event-horde-weeks-2027", 0.44, 0)
 scene("event-ember-night-2027", 0.5, 2)
 # the pages: a list lies over most of these, so the picture keeps to the top and the dark comes sooner
 LIST = [(0, 150), (200, 60), (380, 10), (620, 60), (860, 190), (1040, 238), (H, 255)]
+scene("event-frostfall-2027", 0.62, 0, 940)
+scene("event-frostcrypt-2027", 0.5, 0, 940)
+scene("season-frost", 0.5, 0, 900, LIST)
+scene("season-embers", 0.53, 0, 900, LIST)
+scene("page-world", 0.5, 0, 900, LIST)
+scene("page-settings", 0.5, 0, 760, LIST)
 scene("page-hall", 0.36, 0, 900, LIST)
 scene("page-friends", 0.52, 0, 900, LIST)
 scene("page-coop", 0.42, 0, 900, LIST)

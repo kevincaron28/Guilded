@@ -8,8 +8,8 @@ afterEach(() => { session?.close(); session = undefined; });
 
 // WCAG contrast against the panels' navy: 4.5 is the least for small text.
 const channel = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const luminance = (hex: string) => [0, 2, 4].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const luminance = (hex: string) => [0, 2, 4].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
 describe("blue text on the navy panels (SP8)", () => {
   it("turns the game's Shaman blue into a readable one and leaves every other colour alone", () => {

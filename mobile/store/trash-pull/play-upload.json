@@ -1,0 +1,8 @@
+{
+  "package": "top.kcaron.trashpull",
+  "track": "alpha",
+  "projectNumber": "741995570686",
+  "serviceAccount": "trash-pull-upload@trash-pull.iam.gserviceaccount.com",
+  "pool": "github",
+  "provider": "guilded-play-upload"
+}

@@ -1,0 +1,70 @@
+name: Trash Pull to Google Play
+# Sends a bundle made by "Trash Pull store build" to Google Play's closed test, so nobody has to pick the file by hand
+# (docs/plans/TRASH_PULL_PLAY_UPLOAD.md). Manual only: a build never starts it, and "testers" needs Kevin's yes to that version.
+# It cannot reach production: the script has no such mode and the Google account has testing rights only.
+# No secret: Google trusts this one workflow file on main (workload identity federation, scripts/play-upload-setup.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Version code of the build (the last number in the store build's name, trash-pull-1.3.3-30 is 30)
+        type: string
+        required: true
+      mode:
+        description: check changes nothing on Play, draft waits in Play Console, testers goes to the closed test
+        type: choice
+        options:
+          - check
+          - draft
+          - testers
+        default: check
+      nothing_else_waiting:
+        description: For draft and testers, I looked at Publishing overview in Play Console and no other change waits there (Google would send it too)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: trash-pull-play-upload
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      VERSION_CODE: ${{ inputs.version_code }}
+      MODE: ${{ inputs.mode }}
+      NOTHING_ELSE_WAITING: ${{ inputs.nothing_else_waiting }}
+    steps:
+      - name: Check what was asked
+        run: |
+          if [ "$MODE" != "check" ] && [ "$NOTHING_ELSE_WAITING" != "true" ]; then
+            echo "::error::Look at Play Console > Publishing overview first. Google sends every waiting change with this release, store page included. Tick the box once nothing else waits."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Find the build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/play-upload.mjs find --code "$VERSION_CODE"
+      - name: Download the bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.build.outputs.run }}
+          ARTIFACT: ${{ steps.build.outputs.artifact }}
+        run: gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir "$RUNNER_TEMP/bundle"
+      - name: Send it to Google Play
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: node scripts/play-upload.mjs send --code "$VERSION_CODE" --version "$VERSION" --mode "$MODE" --file "$RUNNER_TEMP/bundle/trash-pull.aab"

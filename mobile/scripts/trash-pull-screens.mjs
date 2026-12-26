@@ -98,7 +98,7 @@ const SCENES = {
     await s.home("Hall", "Hall"); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
   coop: { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop"); } },
   // a dungeon with AI allies: the fight, and the level-up cards over it
-  "coop-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED }), run: async (s) => {
+  "coop-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED, "guilded.play.prefs": { cardTime: true } }), run: async (s) => {
     await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
     await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true });
     await s.page.waitForTimeout(6000); await s.shot("coop-fight", { fold: true });
@@ -133,7 +133,7 @@ const SCENES = {
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one
   fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(2500); await s.shot("fight-start", { fold: true });
-    await s.play(300000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
+    await s.play(420000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
     await s.page.waitForTimeout(3500); await s.shot("result-young", { fold: true });
     await s.page.getByRole("button", { name: /PULL|AGAIN|ENCORE|REVENGE|REVANCHE/ }).last().click(); await s.page.waitForTimeout(6000); await s.shot("fight-again", { fold: true }); } },
   "fight-left": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {

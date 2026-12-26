@@ -29,12 +29,12 @@ export const ownerSeasonCommand = new SlashCommandBuilder()
   .addSubcommand(sub => sub.setName("observations").setDescription("Real completion times per dungeon this season (observation only)"))
   .addSubcommand(sub => sub.setName("season2-review").setDescription("Preview Season 2's targets computed from observed times (nothing is scheduled)")
     .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v1, Season 1's rule)").addChoices({ name: "current-v1", value: "current-v1" }, { name: "current-v2", value: "current-v2" }))
-    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points (default on; false turns it off)")))
+    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skip runs get a shorter target that matches their bosses (default on; false turns it off)")))
   .addSubcommand(sub => sub.setName("season2-activate").setDescription("Schedule Season 2 (default 9 December) and store the computed targets")
     .addStringOption(o => o.setName("date").setDescription(`Start date (default ${SEASON2_DATE.date})`))
     .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v1, Season 1's rule)").addChoices({ name: "current-v1", value: "current-v1" }, { name: "current-v2", value: "current-v2" }))
     .addBooleanOption(o => o.setName("keep_rules").setDescription("Keep rules already uploaded for the next season"))
-    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points")))
+    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skip runs get a shorter target that matches their bosses")))
   .addSubcommand((sub) => sub.setName("cancel").setDescription("Cancel the next season (the current one keeps running)"));
 
 let ownerId: string | null = null;
@@ -81,7 +81,7 @@ function season2Start(interaction: ChatInputCommandInteraction): Date {
 }
 // Owner decisions, 30 November 2026: Season 2 uses Season 1's evidence rule (current-v1) and scoring model 2; both stay switchable.
 const season2Scoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("scoring_v2") === false ? undefined : SCORING_V2;
-const season2BossScoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("boss_scoring") === false ? null : undefined; // undefined: the running season's own boss rule
+const season2BossScoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("boss_scoring") === false ? null : undefined; // undefined: the matching target (boss rule 3)
 const season2Policy = (interaction: ChatInputCommandInteraction) => interaction.options.getString("evidence") === "current-v2" ? "current-v2" as const : "current-v1" as const;
 async function executeInEdition(interaction: ChatInputCommandInteraction): Promise<void> {
   const sub = interaction.options.getSubcommand();

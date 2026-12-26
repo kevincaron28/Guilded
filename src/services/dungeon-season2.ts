@@ -1,4 +1,4 @@
-import { BOSS_SCORING_V1 } from "./dungeon-boss-scoring.js";
+import { BOSS_SCORING_V3 } from "./dungeon-boss-scoring.js";
 import { createBracketedDungeonRules, type BracketedRules } from "./dungeon-november-rules.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
 import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
@@ -61,7 +61,7 @@ export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; co
 
 /**
  * The next season's rules: the running season's routes, level bands, brackets and over-level penalty unchanged and targets from
- * `proposeTarget`. The boss rule, the softer curve and the review hold of the running season come along (26 December 2026: they
+ * `proposeTarget`. The softer curve and the review hold of the running season come along, and skips count by boss rule 3 (26 December 2026: they
  * were dropped here, so Season 3 would have lost the 12 December fixes). Measured routes are recorded as recalibrations from the
  * season start; every other route stays flagged "provisional". Throws when the result is not a valid rule set.
  */
@@ -78,7 +78,9 @@ export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.02, minParty: 3
 export const SEASON2_BEST_COUNT: Readonly<Record<string, number>> = { "45-59": 3 };
 export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring?: BracketedRules["bossScoring"] | null): Season2Proposal {
   // `since` is the day a rule was switched on in a running season; a new season has it from its first run.
-  const bossRule = bossScoring === null ? null : { version: (bossScoring ?? base.bossScoring ?? BOSS_SCORING_V1).version };
+  // The next season scores skips against a target that matches the bosses killed (version 3; Kevin, 26 December 2026) unless told otherwise.
+  const picked = bossScoring === null ? null : bossScoring ?? (base.bossScoring?.version === 3 ? base.bossScoring : BOSS_SCORING_V3);
+  const bossRule = picked && (picked.version === 3 ? { version: picked.version, share: picked.share } : { version: picked.version });
   const byKey = new Map(observations.map(o => [o.key, o]));
   // Every Season 2 endgame route (levels 45-60, plus Drowned City) the base rules lack joins with zero observations: a current-v2
   // season cannot gain routes later. Their brackets join too, with best-N capped by the routes that exist.

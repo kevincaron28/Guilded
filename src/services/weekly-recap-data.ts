@@ -83,7 +83,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     quiet(db.battlegroundReport ? () => db.battlegroundReport!.findMany({ where: { guildId, endedAt: window, status: { notIn: ["WITHDRAWN", "CONFLICT"] }, member: { status: "ACTIVE", battlegroundConsent: { guildStats: true } } },
       select: { outcome: true }, take: 3000 }) : null, []),
     quiet(db.guildSettings ? () => db.guildSettings!.findUnique({ where: { guildId }, select: { weeklyRecordsEnabled: true } }) : null, null),
-    quiet(db.dungeonHighlight ? () => db.dungeonHighlight!.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first", "deathless"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
+    quiet(db.dungeonHighlight ? () => db.dungeonHighlight!.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "quick", "boss", "first", "deathless"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
       select: RECAP_HIGHLIGHT_SELECT }) : null, [])
   ]);
 

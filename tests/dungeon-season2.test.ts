@@ -95,13 +95,16 @@ describe("Season 2 proposal", () => {
     expect(s2.catalog.find(d => d.dungeonKey === "389")).toMatchObject({ targetSec: 1500, provisional: false });
     expect(s2.catalog.find(d => d.dungeonKey === "36")).toMatchObject({ provisional: true });
   });
-  it("keeps the running season's boss rule, softer curve and review hold (Season 3 would have lost them)", () => {
+  it("scores skips against a matching target and keeps the running season's softer curve and review hold (Season 3 would have lost them)", () => {
     const since = "2026-12-12T18:00:00.000Z";
     const running = reviseRules(rules, { bossScoring: { version: 2, since }, curve: { version: 1, exponent: 0.75, since }, fastReview: { version: 1, share: 0.4, since } });
     const next = season2Proposal(running, [], start, "current-v1").rules;
-    expect(next).toMatchObject({ bossScoring: { version: 2 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+    expect(next).toMatchObject({ bossScoring: { version: 3, share: 0.5 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
     expect(next.bossScoring).not.toHaveProperty("since");
     expect(validBracketedRules(next)).toBe(true);
+    // The season after keeps a share that was measured again.
+    const tuned = reviseRules(rules, { bossScoring: { version: 3, share: 0.6, since } });
+    expect(season2Proposal(tuned, [], start, "current-v1").rules.bossScoring).toEqual({ version: 3, share: 0.6 });
     // An explicit choice still wins, and a season without the blocks gains none.
     expect(season2Proposal(running, [], start, "current-v1", undefined, null).rules.bossScoring).toBeUndefined();
     expect(season2Proposal(rules, [], start).rules.curve).toBeUndefined();

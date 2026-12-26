@@ -20,6 +20,19 @@ export function skipAdjustedSeconds(seconds: number, target: number, tally: Boss
   if (!tally || tally.killed >= tally.total || tally.total <= 0) return seconds;
   return seconds + SKIP_TIME_FACTOR * target * (tally.total - tally.killed) / tally.total;
 }
+/**
+ * Version 3 (Season 3; Kevin, 26 December 2026: "not to penalise skips"): a run is rated against a target that matches the bosses it
+ * killed. Each missed required boss takes `share` of its part of the target away: target x (1 - share x missed / required bosses).
+ * No cap and no added time. The share is about how much time skipping a boss really saved on 334 ranked Season 2 runs (36 with a skip,
+ * docs/plans/SEASON3_SCORING_2026-12-26.md): with it, a skip run and a full clear of one dungeon each score higher about half the time.
+ */
+export const SKIP_TARGET_SHARE = 0.5;
+export const BOSS_SCORING_V3 = { version: 3 as const, share: SKIP_TARGET_SHARE };
+/** The target a run is rated on under boss scoring version 3 (the whole target for a full clear, or when the bosses cannot be counted). */
+export function skipTarget(target: number, tally: BossTally | null | undefined, share: number = SKIP_TARGET_SHARE): number {
+  if (!tally || tally.killed >= tally.total || tally.total <= 0) return target;
+  return Math.max(1, Math.round(target * (1 - share * (tally.total - tally.killed) / tally.total)));
+}
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
 export const ON_TARGET_POINTS = 200;
 
@@ -66,6 +79,10 @@ export const BOSS_RULE_TEXT_V2 = {
   en: "Bosses count: a run that kills every boss of the dungeon is rated on its time. Each boss a run skips adds time: twice the target divided by the number of bosses. So a skip run still rewards speed, but skipping never beats killing the boss.",
   fr: "Les boss comptent : un essai qui tue tous les boss du donjon est évalué sur son temps. Chaque boss sauté ajoute du temps : deux fois la cible divisée par le nombre de boss. Un essai qui saute des boss récompense donc la vitesse, mais sauter un boss ne bat jamais le tuer."
 } as const;
+export const BOSS_RULE_TEXT_V3 = {
+  en: "Skipping bosses is fine: every run is rated against a target that matches the bosses it killed. A run that kills every boss gets the full target; each boss a run skips makes its target a little shorter, because the run has less to do. Skip runs keep the same badges and weekly bonus, and have their own quick run record beside the full clear record.",
+  fr: "Sauter des boss est permis : chaque essai est évalué contre une cible qui correspond aux boss tués. Un essai qui tue tous les boss a la cible complète; chaque boss sauté raccourcit un peu la cible, car il y a moins à faire. Ces essais gardent les mêmes badges et le même bonus hebdomadaire, et ont leur propre record de run rapide à côté du record de donjon complet."
+} as const;
 /** The rule in plain words, for "How scores work" (public pages and the Discord guide). */
 export const BOSS_RULE_TEXT = {
   en: "Bosses count: a run that kills every boss of the dungeon keeps its full time score. A run that skips bosses is rated against the same target, but its time score is capped at the on-target score (200) and multiplied by the share of bosses killed, so skipping never beats a full clear.",
@@ -75,7 +92,7 @@ export const BOSS_RULE_TEXT = {
 /** The rule text, with the date it took effect when it was switched on in a running season. */
 export function bossRuleText(lang: "en" | "fr", rule: { version?: number; since?: string | undefined } | undefined): string {
   const day = rule?.since ? rule.since.slice(0, 10) : null;
-  return (rule?.version === 2 ? BOSS_RULE_TEXT_V2 : BOSS_RULE_TEXT)[lang] + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
+  return (rule?.version === 3 ? BOSS_RULE_TEXT_V3 : rule?.version === 2 ? BOSS_RULE_TEXT_V2 : BOSS_RULE_TEXT)[lang] + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
 }
 
 export function validTally(killed: unknown, total: unknown): boolean {

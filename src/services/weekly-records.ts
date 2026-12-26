@@ -34,7 +34,7 @@ export async function weeklyRecords(db: Db, guildId: string, now: Date): Promise
   const { start, end } = reportWeek(now);
   const window = { gte: start, lt: end };
   const [highlights, points, kills, earlier] = await Promise.all([
-    db.dungeonHighlight.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
+    db.dungeonHighlight.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "quick", "boss", "first"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
       select: RECAP_HIGHLIGHT_SELECT }),
     db.dungeonPointTransaction.groupBy({ by: ["memberId"], where: { guildId, createdAt: window, amount: { gt: 0 } }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } }, take: 5 }),
     db.raidKill.findMany({ where: { guildId, valid: true, killedAt: window }, orderBy: { killedAt: "asc" }, take: 200, select: { instanceId: true, instanceName: true, encounterId: true, difficultyId: true, bossName: true, killedAt: true } }),
@@ -91,7 +91,7 @@ export function weeklyRecordsCard(week: WeeklyRecords, lang: Lang, guildName: st
   if (week.raidKills.bosses) stats.push({ label: t("Raid bosses", "Boss de raid"), value: String(week.raidKills.bosses), accent: "red" });
   const sections: NonNullable<ScoreCard["recap"]>["sections"] = [];
   if (week.records.length) sections.push({ title: t("Dungeons · new records", "Donjons · nouveaux records"), rows: week.records.slice(0, 5).map(item => ({
-    name: item.kind === "clear" ? t("Guild record", "Record de guilde") : item.kind === "boss" ? item.label ?? t("Boss record", "Record de boss") : t("First guild clear", "Premier parcours"),
+    name: item.kind === "clear" ? t("Guild record", "Record de guilde") : item.kind === "quick" ? t("Quick run record", "Record de run rapide") : item.kind === "boss" ? item.label ?? t("Boss record", "Record de boss") : t("First guild clear", "Premier parcours"),
     sub: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId, routeKey: item.routeKey }, lang),
     ...(item.valueSec !== undefined && item.kind !== "first" ? { right: clock(item.valueSec), rightTone: "gold" as const } : {}) })) });
   if (week.climbers.length) sections.push({ title: t("Top climbers · dungeon score", "Plus grosses montées · score de donjon"), rows: week.climbers.slice(0, 5).map(row => ({ name: row.name, right: `+${row.points}`, rightTone: "green" as const })) });

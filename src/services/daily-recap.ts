@@ -119,10 +119,10 @@ export function dailyRecapCard(recap: DailyRecap, lang: Lang, guildName: string)
     ...recap.race.top.slice(0, 5 - Math.min(3, recap.race.new60.length)).map(row => ({ name: row.name, color: classColor(row.className), sub: `${localClassName(row.className, lang)} · ${t("level", "niveau")} ${row.level}`, right: `+${row.gain}`, rightTone: "green" as const }))
   ] });
   if (recap.dungeons) {
-    const order: HighlightKind[] = ["clear", "boss", "first", "deathless", "guild5"];
+    const order: HighlightKind[] = ["clear", "quick", "boss", "first", "deathless", "guild5"];
     const items = [...recap.dungeons.highlights].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
     sections.push({ title: t("Dungeons · records", "Donjons · records"), rows: [
-      ...items.slice(0, recap.dungeons.mostRuns ? 4 : 5).map(item => ({ name: plainHighlight(item, lang), sub: dungeonOf(item), right: item.valueSec !== undefined && (item.kind === "clear" || item.kind === "boss") ? clock(item.valueSec) : undefined, rightTone: "gold" as const })),
+      ...items.slice(0, recap.dungeons.mostRuns ? 4 : 5).map(item => ({ name: plainHighlight(item, lang), sub: dungeonOf(item), right: item.valueSec !== undefined && (item.kind === "clear" || item.kind === "quick" || item.kind === "boss") ? clock(item.valueSec) : undefined, rightTone: "gold" as const })),
       ...(recap.dungeons.mostRuns ? [{ name: recap.dungeons.mostRuns.name, sub: t("Most runs today", "Le plus de donjons aujourd'hui"), right: `×${recap.dungeons.mostRuns.runs}`, rightTone: "green" as const }] : []),
       ...(!items.length && !recap.dungeons.mostRuns ? [{ name: plural(lang, recap.dungeons.dungeons, ["different dungeon", "different dungeons"], ["donjon différent", "donjons différents"]) }] : [])
     ] });
@@ -152,6 +152,7 @@ function plainHighlight(item: RecapHighlight, lang: Lang): string {
   const fr = lang === "fr";
   switch (item.kind) {
     case "clear": return fr ? "Record de guilde" : "Guild record";
+    case "quick": return fr ? "Record de run rapide" : "Quick run record";
     case "boss": return item.label ?? (fr ? "Record de boss" : "Boss record");
     case "first": return fr ? "Premier parcours" : "First guild clear";
     case "deathless": return fr ? "Sans mort" : "Flawless clear";

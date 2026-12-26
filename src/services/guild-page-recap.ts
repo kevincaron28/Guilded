@@ -47,7 +47,7 @@ export function publicRecap(report: WeeklyReport, hidden: HiddenIdentity, names:
   const visible = (name: string) => names && !isHiddenPlayer(hidden, name, "");
   const raids = (x?.raids ?? []).filter((raid) => raid.killed || raid.tries.length).slice(0, RAIDS_SHOWN)
     .map((raid) => ({ name: raid.name, size: raid.size, total: raid.total, killed: raid.killed, kills: raid.kills.map((kill) => ({ ...kill })), tries: raid.tries.map((tri) => ({ ...tri })) }));
-  const order: HighlightKind[] = ["clear", "boss", "first", "deathless", "guild5"];
+  const order: HighlightKind[] = ["clear", "quick", "boss", "first", "deathless", "guild5"];
   return {
     weekStart: report.weekStart.toISOString(), weekEnd: report.weekEnd.toISOString(),
     figures: {
@@ -150,10 +150,10 @@ export function recapSection(recap: GuildPageRecap, lang: "en" | "fr", escape: (
   }
 
   if (recap.records.length) {
-    const label = (row: GuildPageRecap["records"][number]) => row.kind === "clear" ? t("Guild record", "Record de guilde") : row.kind === "boss" ? (row.boss ? t(`Fastest ${row.boss} kill`, `Kill le plus rapide de ${row.boss}`) : t("Boss record", "Record de boss"))
+    const label = (row: GuildPageRecap["records"][number]) => row.kind === "clear" ? t("Guild record", "Record de guilde") : row.kind === "quick" ? t("Quick run record", "Record de run rapide") : row.kind === "boss" ? (row.boss ? t(`Fastest ${row.boss} kill`, `Kill le plus rapide de ${row.boss}`) : t("Boss record", "Record de boss"))
       : row.kind === "first" ? t("First guild clear", "Premier clear de la guilde") : row.kind === "deathless" ? t("Flawless clear", "Sans aucune mort") : t("All-guild party", "Groupe 100 % guilde");
     parts.push(`<h3>${t("Records and firsts", "Records et premières")}</h3><ul class="recap-list">${recap.records.map((row) => {
-      const time = row.valueSec !== null && (row.kind === "clear" || row.kind === "boss") ? ` <strong>${clock(row.valueSec)}</strong>` : "";
+      const time = row.valueSec !== null && (row.kind === "clear" || row.kind === "quick" || row.kind === "boss") ? ` <strong>${clock(row.valueSec)}</strong>` : "";
       const before = row.previousSec !== null && time ? ` <span class="tag">(${t("was", "avant")} ${clock(row.previousSec)})</span>` : "";
       return `<li>${escape(label(row))} · ${escape(row.dungeon)}${time}${before}</li>`;
     }).join("")}</ul>`);

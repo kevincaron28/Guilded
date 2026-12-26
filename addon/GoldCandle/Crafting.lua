@@ -316,6 +316,7 @@ ns.on("MERCHANT_SHOW", function()
     local id = ns.itemID(GetMerchantItemLink(i))
     if id and number(price, 1) and number(quantity, 1) and available == -1 then c.merchant[id] = math.floor(price / quantity + 0.5) end
   end
+  ns.pricesChanged()
 end)
 
 -- Costs and values ------------------------------------------------------------------------------
@@ -431,11 +432,16 @@ function ns.craftStats(r, rank, brief)
     local value, how = ns.craftValue(r.key)
     if how and value > 0 then
       s.each, s.worth, s.how = value, value * made, how
-      if how == "auction" then notePrice(s.notes, r.key) end
+      if how == "auction" then notePrice(s.notes, r.key)
+      elseif how == "disenchant" then
+        -- Worth what it disenchants into: those prices' age counts too.
+        for _, d in ipairs(ns.disenchantResults(r.key) or {}) do notePrice(s.notes, d[1]) end
+      end
     else
       s.unsold = true
     end
     s.noAuction = not number(ns.market(r.key), 1)
+    s.bound = s.noAuction and ns.bindsOnPickup(r.key) or nil
   end
   if s.cost and s.worth then
     s.profit = s.worth - s.cost
@@ -443,7 +449,7 @@ function ns.craftStats(r, rank, brief)
   end
   if brief then return s end
   if r.key > 0 then
-    if s.cost then s.breakEven = math.ceil(s.cost / made / ns.CUT) end
+    if s.cost and not s.bound then s.breakEven = math.ceil(s.cost / made / ns.CUT) end
     -- Reagents that bring more sold as they are: only when the house has a price for every one of them.
     local raw = 0
     for _, m in ipairs(r.mats) do
@@ -732,6 +738,30 @@ function ns.professionFrame()
 end
 function ns.craftPane() return pane end
 
+-- Right of the window, past the profession tabs WoW Forever hangs on its right edge: they stay clickable.
+function ns.professionTabs()
+  local f, out = ProfessionsFrame, {}
+  if type(f) ~= "table" then return out end
+  out[1] = type(f.ProfessionsOverviewTab) == "table" and f.ProfessionsOverviewTab or nil
+  for _, tab in ipairs(type(f.rightProfessionTabs) == "table" and f.rightProfessionTabs or {}) do out[#out + 1] = tab end
+  return out
+end
+local function placePane(parent)
+  local wide = 0
+  if parent == ProfessionsFrame then
+    for _, tab in ipairs(ns.professionTabs()) do
+      if tab.IsShown and tab:IsShown() == true and tab.GetWidth then
+        local w = tab:GetWidth()
+        if number(w) and w < 200 then wide = math.max(wide, w) end
+      end
+    end
+  end
+  if pane.beside == parent and pane.past == wide then return end
+  pane.beside, pane.past = parent, wide
+  pane:ClearAllPoints()
+  pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2 + wide, -12)
+end
+
 local ROWS = 8
 function ns.refreshCraftPane()
   local idx = ns.professionIndex
@@ -740,7 +770,6 @@ function ns.refreshCraftPane()
   if not pane then
     pane = CreateFrame("Frame", "GoldCandleCraftPane", parent, "BackdropTemplate")
     pane:SetSize(230, 60 + ROWS * 24)
-    pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -12)
     if pane.SetBackdrop then
       pane:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
       pane:SetBackdropColor(0.05, 0.06, 0.09, 0.95)
@@ -763,11 +792,8 @@ function ns.refreshCraftPane()
     end
   end
   -- The pane was made beside one window; follow the other one (old or current profession window).
-  if pane:GetParent() ~= parent then
-    pane:SetParent(parent)
-    pane:ClearAllPoints()
-    pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -12)
-  end
+  if pane:GetParent() ~= parent then pane:SetParent(parent) end
+  placePane(parent)
   local shown = 0
   for _, e in ipairs(store().queue) do
     if idx.index[e.key] and shown < ROWS then

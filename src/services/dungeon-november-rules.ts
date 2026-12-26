@@ -148,7 +148,9 @@ const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number()
 // `since` (optional) is the date the rule took effect when it was switched on in a running season; it only labels the rules.
 // Version 1 caps a skip run at the on-target score times the boss share; version 2 (12 Dec 2026 scoring review) adds time instead:
 // each missed required boss counts as 2 x target / required bosses of extra time, with no cap (dungeon-boss-scoring.ts).
-const bossScoringSchema = z.object({ version: z.union([z.literal(1), z.literal(2)]), since: z.string().datetime().optional() });
+// Version 3 (Season 3, 26 Dec 2026) shortens the target instead: target x (1 - share x missed / required bosses).
+const bossScoringSchema = z.union([z.object({ version: z.union([z.literal(1), z.literal(2)]), since: z.string().datetime().optional() }),
+  z.object({ version: z.literal(3), share: z.number().min(0).max(1), since: z.string().datetime().optional() })]);
 // Softer score curve (12 Dec 2026 scoring review): points = 200 x (target / time) ^ exponent, still 50-400. Without it the exponent is 1.
 const curveSchema = z.object({ version: z.literal(1), exponent: z.number().min(0.5).max(1), since: z.string().datetime().optional() });
 // Review hold (12 Dec 2026 scoring review): a run faster than `share` of its target stays unranked ("Held for review") until an officer or
@@ -286,7 +288,7 @@ function bracketedInput(r: BracketedRules): Record<string, unknown> {
 }
 /** A scoring block to switch on (an object) or off (null). Only blocks that change how a run is scored can be revised. */
 export interface ScoringPatch {
-  bossScoring?: { version: 1 | 2; since?: string | undefined } | null;
+  bossScoring?: { version: 1 | 2; since?: string | undefined } | { version: 3; share: number; since?: string | undefined } | null;
   curve?: { version: 1; exponent: number; since?: string | undefined } | null;
   fastReview?: { version: 1; share: number; since?: string | undefined } | null;
   /** The whole recalibration list (a change appends to the current one; its inverse is the previous list). Null removes it. */

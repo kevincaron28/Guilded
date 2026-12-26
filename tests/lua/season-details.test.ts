@@ -71,6 +71,14 @@ function setup(officer = false) {
     NS.isOfficerName=function(n) return n=="Officer" or n=="Second" end`);
   return s;
 }
+it("accepts a run slower than its target under the softer curve, and still refuses more than any curve pays", () => {
+  const member = setup();
+  // 200 x (1800 / 3600) ^ 0.75 = 119; the straight ratio gives 100, which refused the whole answer.
+  const payload = (points: number) => `S;test;6;${points};1;1;45-59;3\nC;90001;East;1800;90001:east;45;50;45-59\nR;90001;East;${points};0;3600;1800;r;;90001:east;0`;
+  const parsed = (points: number) => member.run(`return tostring(NS.seasonDetails.parse(${JSON.stringify(payload(points))})~=nil)`);
+  expect(parsed(119)).toBe("true");
+  expect(parsed(150)).toBe("false");
+});
 describe("per-dungeon seasonal snapshot and independent relay", () => {
   it("keeps current alt scores and tooltips separate, including stale account aliases", () => {
     const s = setup();

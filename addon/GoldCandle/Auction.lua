@@ -653,7 +653,12 @@ function ns.startShop(list)
     if not t then return end
     local value = t.value or t.max
     local limit = math.min(t.qty or scan.buyQuantity, scan.buyQuantity)
-    for _, row in ipairs(ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)) do
+    local found = ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)
+    -- Gear and recipes come one listing at a time: the cheapest up to the quantity you want, the rest wait for a click.
+    table.sort(found, function(a, b) return (a.price or 0) < (b.price or 0) end)
+    local left = limit
+    for _, row in ipairs(found) do
+      if row.qty > left then row.state, row.reason = "skip", "enough" else left = left - row.qty end
       row.kind, row.deal, row.list = "shop", t.deal, t.list
       scan.rows[#scan.rows + 1] = row
     end
@@ -664,6 +669,7 @@ local function cancelQuote()
   if request and (request.stage == "quote" or request.stage == "confirm") then
     local row = request.row
     local commodity = row.commodity and row.kind ~= "post"
+    if row.kind == "post" then ns.forgetPost() end
     request = nil
     row.state, row.reason = "skip", "stale"
     if commodity and AH and AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
@@ -907,6 +913,7 @@ local function savePurchase(t, total)
   row.actualProfit = (row.profit or 0) + (row.total - total)
   scan.spent = scan.spent + total
   scan.boughtByID[row.id] = (scan.boughtByID[row.id] or 0) + row.qty
+  if ns.sniper then ns.sniper.shown[row.id] = nil end -- another one at that price is news again
   ns.recordBuy(row.id, row.qty, math.floor(total / row.qty + 0.5), nil, "Auction", nil, total)
   complete(t, "done")
 end
@@ -943,16 +950,29 @@ function ns.canEditPost(row)
   return row.state == "todo" or (row.state == "skip" and EDITABLE_SKIP[row.reason or ""] == true) or (row.state == "skip" and row.edited == true)
 end
 
+-- The price an edit starts from: the row's own, or for a row kept back (no price of its own) the lowest listing, never
+-- under your floor; your usual price when nobody lists it. nil when neither is known.
+function ns.editStartPrice(row)
+  if row.price then return row.price end
+  local rule = ns.ruleOf(row.id)
+  local p = rule and ns.rulePrices(row.id, rule)
+  local price = math.max(row.lowest or p and p.normal or 0, p and p.floor or 0)
+  return price > 0 and price or nil
+end
+
 -- Returns true, or nil and why ("locked", "price", "qty", "duration"). Out-of-range numbers are clamped, not refused.
+-- Without a price the row keeps its own (ns.editStartPrice).
 function ns.editPost(row, price, qty, duration)
   if not ns.canEditPost(row) then return nil, "locked" end
+  if price == nil then price = ns.editStartPrice(row) end
   if type(price) ~= "number" or ns.secret(price) then return nil, "price" end
   local commodity = row.commodity
   if commodity == nil then commodity = ns.isCommodity(row.id) end
   local rule, ruleName = ns.ruleOf(row.id)
   if not rule then return nil, "locked" end
-  row.suggest = row.suggest or { state = row.state, reason = row.reason, price = row.price, qty = row.qty, duration = row.duration, commodity = row.commodity }
+  row.suggest = row.suggest or { state = row.state, reason = row.reason, price = row.price, qty = row.qty, duration = row.duration, commodity = row.commodity, observedAt = row.observedAt }
   row.commodity = commodity
+  row.observedAt = clock() -- your own price does not go out of date while you type it
   local limits = ns.postEditLimits(row)
   price = math.floor(price + 0.5)
   row.price = math.max(limits.minPrice, math.min(limits.maxPrice, price))
@@ -978,6 +998,7 @@ function ns.resetPost(row)
   if not row or not row.suggest or not ns.canEditPost(row) then return false end
   local s = row.suggest
   row.state, row.reason, row.price, row.qty, row.duration, row.commodity = s.state, s.reason, s.price, s.qty, s.duration, s.commodity
+  row.observedAt = s.observedAt
   row.suggest, row.edited, row.deposit, row.depositKey = nil, nil, nil, nil
   if ns.scan and ns.scan.picked == row and row.state ~= "todo" then ns.scan.picked = nil end
   changed()
@@ -1008,6 +1029,8 @@ end
 
 -- Each protected action and confirmation is initiated from a separate click.
 function ns.nextAction()
+  -- A number still in Edit post's box is applied first; the next press posts it.
+  if ns.commitPostEdit and ns.commitPostEdit() then changed(); return end
   local scan, row = ns.scan, current()
   if not row or not ns.ahOpen or not AH or outcomeUnknown or full or row.state == "busy" then return end
   if not row.observedAt or clock() - row.observedAt > ROW_FRESH then
@@ -1065,6 +1088,7 @@ function ns.skipRow()
   if not row or row.state == "busy" then return end
   if request and request.row == row then
     if request.kind == "commodity" then return abortCommodity(request, "skipped") end
+    if request.kind == "post" then ns.forgetPost() end
     request = nil
   end
   done(row, "skip", "skipped")
@@ -1105,6 +1129,8 @@ end)
 -- Posts: whoever posts (this window or the game's own Sell frame), the listing and its deposit are
 -- recorded in the ledger once the house creates it. The hook reads the item before the bags update.
 local pendingPosts = {}
+-- The last post was called off at its warning: its details are not kept for the next one.
+function ns.forgetPost() table.remove(pendingPosts) end
 local function locationSlot(loc)
   if type(loc) ~= "table" then return nil end
   if loc.GetBagAndSlot then

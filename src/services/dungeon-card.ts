@@ -428,13 +428,15 @@ function scoreColumn(details: Detail[], t: (en: string, fr: string) => string): 
 function rankBadges(run: Run, t: (en: string, fr: string) => string, lang: Lang): NonNullable<ScoreCard["badges"]> {
   // 9.1: the records and challenges this run set (dungeon-records.ts), up to three, records first.
   if (run.highlights?.length) {
-    const order = ["clear", "boss", "first", "deathless", "guild5"];
+    const order = ["clear", "quick", "boss", "first", "deathless", "guild5"];
     return [...new Set([...run.highlights].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(item => highlightBadge(item, lang)))]
       .slice(0, 3).map(text => ({ text, tone: "ok" as const }));
   }
-  if (run.guildRecord) return [{ text: t("New guild record", "Nouveau record de guilde"), tone: "ok" }];
+  if (run.guildRecord) return [{ text: run.quickRun ? t("New quick run record", "Nouveau record de run rapide") : t("New guild record", "Nouveau record de guilde"), tone: "ok" }];
   const rank = run.guildRank;
   if (!rank) return [];
+  // A quick run (Season 3 on) is ranked among quick runs, and the first one is not the first clear of the dungeon.
+  if (run.quickRun) return [{ text: rank.of === 1 ? t("First quick run", "Première run rapide") : t(`Quick run ${rank.rank} of ${rank.of}`, `Run rapide ${rank.rank} sur ${rank.of}`), tone: rank.rank === 1 ? "ok" : rank.rank <= 3 ? "warn" : "muted" }];
   if (rank.of === 1) return [{ text: t("First guild clear", "Premier parcours de la guilde"), tone: "ok" }];
   return [{ text: t(`Guild rank ${rank.rank} of ${rank.of}`, `Rang ${rank.rank} sur ${rank.of} dans la guilde`), tone: rank.rank <= 3 ? "warn" : "muted" }];
 }

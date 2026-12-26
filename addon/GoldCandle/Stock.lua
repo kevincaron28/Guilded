@@ -52,15 +52,21 @@ function ns.lesson(id)
   if not r then return out end
   out.report = r
   out.daysToSell, out.sellThrough = r.heldDays, r.sellThrough
-  out.roi = (r.cost or 0) > 0 and r.profit / r.cost or nil
-  out.perUnit = r.soldQty > 0 and math.floor(r.profit / r.soldQty + 0.5) or nil
+  -- Units without a buy on record (farmed, crafted) would count as free: what the flips teach comes from the units
+  -- whose cost is known.
+  local profit, units = r.profit, r.soldQty
+  if (r.costQty or 0) > 0 and r.costQty < r.soldQty then
+    profit, units = r.net * r.costQty / r.soldQty - r.cost - (r.lostDeposits or 0), r.costQty
+  end
+  out.roi = (r.cost or 0) > 0 and profit / r.cost or nil
+  out.perUnit = units > 0 and math.floor(profit / units + 0.5) or nil
   local first = firstSale(id)
   if first and r.soldQty > 0 then out.perDay = r.soldQty / math.max(7, (ns.now() - first) / DAY) end
   local listed = r.soldQty + r.expired + r.cancelled
   if r.soldQty < 3 then
     -- Too few sales to judge, unless it plainly does not sell.
     if listed >= 10 and (r.sellThrough or 0) < 0.2 then out.grade = "avoid" end
-  elseif r.profit < 0 or (listed >= 10 and (r.sellThrough or 0) < 0.3) then out.grade = "avoid"
+  elseif profit < 0 or (listed >= 10 and (r.sellThrough or 0) < 0.3) then out.grade = "avoid"
   elseif (out.daysToSell and out.daysToSell > 14) or (r.sellThrough and r.sellThrough < 0.5) then out.grade = "slow"
   elseif (out.roi or 0) >= 0.2 and (r.sellThrough or 1) >= 0.6 and (out.daysToSell or 0) <= 7 then out.grade = "great"
   else out.grade = "ok" end

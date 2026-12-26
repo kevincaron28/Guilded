@@ -168,6 +168,10 @@ describe("GoldCandle", () => {
     expect(run(`return NS.parseMoney("1g 20s")`)).toBe("12000");
     expect(run(`return NS.parseMoney("45s3c")`)).toBe("4503");
     expect(run(`return tostring(NS.parseMoney("abc"))`)).toBe("nil");
+    // A comma before three digits is the thousands mark GoldCandle itself writes; any other comma is a decimal.
+    // (Amounts stay under 2^31 copper: the test runner's Lua counts in 32 bits, the game's does not.)
+    expect(run(`local out = {}; for _, t in ipairs({ "10,000g", "1,234,567c", "1,500g 20s", "1,5g", "0,500g", "2,25g" }) do out[#out + 1] = tostring(NS.parseMoney(t)) end; return table.concat(out, " ")`))
+      .toBe("100000000 1234567 15002000 15000 5000 22500");
     expect(run(`return tostring(SlashCmdList.GOLDCANDLE ~= nil)`)).toBe("true");
     run(`SlashCmdList.GOLDCANDLE("rule flip cap 30")`);
     expect(run(`return GoldCandleDB.rules.Flip.cap`)).toBe("30");
@@ -546,6 +550,81 @@ describe("GoldCandle", () => {
       run(`NS.selectView("ledger"); NS.redraw(); NS.selectView("cancel"); NS.redraw()`);
     });
 
+    // Edit boxes that keep focus and text as the game's do: hiding or leaving one ends its focus.
+    const BOXES = `local create = CreateFrame
+      function CreateFrame(kind, ...)
+        local f = create(kind, ...)
+        if kind ~= "EditBox" then return f end
+        f.text, f.focus = "", false
+        f.SetText = function(self, t) self.text = tostring(t) end
+        f.GetText = function(self) return self.text end
+        f.HasFocus = function(self) return self.focus end
+        f.IsVisible = function(self) return not HIDDEN end
+        f.ClearFocus = function(self) if self.focus then self.focus = false; self.scripts.OnEditFocusLost(self) end end
+        return f
+      end
+      function type_in(box, t) box.focus = true; box.text = t; box.scripts.OnTextChanged(box, true) end
+      function click(b) b.scripts.OnClick(b) end
+      function editor() return NS.detailPanel().editor end
+      function open_edit(id) NS.toggleWindow(); NS.selectView("post"); NS.redraw(); NS.openPostEdit(row(id)); NS.redraw() end`;
+
+    it("a price typed for one post never lands on another, and Escape leaves the post as it was", () => {
+      setup();
+      run(BOXES);
+      run(POST);
+      run(`open_edit(2589); type_in(editor().price, "5s")`);
+      // Another row is picked while the box still has the focus.
+      run(`NS.openPostEdit(row(2592)); NS.redraw()`);
+      expect(run(`return row(2589).price .. "," .. tostring(row(2592).price) .. "," .. row(2592).state`)).toBe("95,nil,skip");
+      expect(run(`return editor().price.text .. "," .. tostring(editor().price.focus)`)).toBe(",false");
+      run(`NS.openPostEdit(row(2589)); NS.redraw(); type_in(editor().price, "5s"); editor().price.scripts.OnEscapePressed(editor().price); NS.redraw()`);
+      expect(run(`return row(2589).price .. "," .. editor().price.text`)).toBe("95,95c");
+      // The window closes under it: nothing is applied.
+      run(`type_in(editor().price, "5s"); HIDDEN = true; editor().price:ClearFocus(); HIDDEN = false`);
+      expect(run(`return row(2589).price`)).toBe("95");
+      // Enter applies it.
+      run(`type_in(editor().price, "1s 5c"); editor().price.scripts.OnEnterPressed(editor().price); NS.redraw()`);
+      expect(run(`return row(2589).price .. "," .. editor().price.text`)).toBe("105,1s 5c");
+    });
+
+    it("the big button applies a price still being typed first and posts on the next press", () => {
+      setup();
+      run(BOXES);
+      run(POST);
+      run(`open_edit(2589); type_in(editor().price, "1s 10c"); NS.nextAction()`);
+      expect(run(`return #CALLS .. "," .. row(2589).price .. "," .. row(2589).state`)).toBe("0,110,todo");
+      run(`NS.nextAction()`);
+      expect(run(`local c = CALLS[1]; return c[1] .. "," .. c[6]`)).toBe("PostCommodity,110");
+    });
+
+    it("a button of the editor keeps what you typed before it", () => {
+      setup();
+      run(BOXES);
+      run(POST);
+      run(`open_edit(2589); type_in(editor().price, "2s"); click(editor().under)`);
+      expect(run(`return row(2589).price`)).toBe("199");
+      run(`type_in(editor().price, "3s"); click(editor().durations[3])`);
+      expect(run(`return row(2589).price .. "," .. row(2589).duration`)).toBe("300,3");
+      run(`type_in(editor().price, "4s"); click(editor().reset)`);
+      expect(run(`return row(2589).price .. "," .. tostring(row(2589).edited)`)).toBe("95,nil");
+    });
+
+    it("changing only the duration of a post kept back starts at your floor, never at the merchant's price", () => {
+      setup();
+      run(POST);
+      // Wool: lowest 700 under the floor of 850. Without a price of its own the edit starts at the floor.
+      run(`NS.editPost(row(2592), nil, nil, 3)`);
+      expect(run(`local r = row(2592); return r.price .. "," .. r.duration .. "," .. r.state`)).toBe("850,3,todo");
+    });
+
+    it("an edited post stays good for two minutes from the edit, not from the scan", () => {
+      setup();
+      run(`NOW_T = 100; GetTime = function() return NOW_T end`);
+      run(POST);
+      run(`NOW_T = 300; NS.editPost(row(2589), 110); NS.nextAction()`);
+      expect(run(`local c = CALLS[1]; return c[1] .. "," .. c[6]`)).toBe("PostCommodity,110");
+    });
+
     it("keeps a gear item's post at one", () => {
       setup();
       run(`GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=5000,qty=3}})
@@ -812,6 +891,26 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Mail collected: .* from 1 sales, 1 items, 1 expired/);
   });
 
+  it("Open all takes the gold of every mail with full bags, and goes on past a mail that cannot be taken", () => {
+    setup();
+    const mailbox = `function GetInboxNumItems() return #MAILS end
+      function GetInboxHeaderInfo(i) local m = MAILS[i]; return "", "", m.from, m.subject, m.money, 0, 20, #m.items > 0 and #m.items or nil end
+      function GetInboxInvoiceInfo() end
+      function GetInboxItem(i, j) local m = MAILS[i]; local it = m and m.items[j]; if it then return ITEMS[it[1]][1], it[1], 1, it[2] end end
+      function TakeInboxMoney(i) MAILS[i].money = 0 end
+      function TakeInboxItem(i, j) if not MAILS[i].stuck then table.remove(MAILS[i].items, j) end end
+      ATTACHMENTS_MAX_RECEIVE = 16`;
+    run(`FREE_SLOTS = 0; MAILS = { { from = "A", subject = "one", money = 500, items = {} }, { from = "B", subject = "two", money = 300, items = {} }, { from = "C", subject = "three", money = 0, items = { {2589, 5} } } }`);
+    run(mailbox);
+    run(`loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS)`);
+    run(`NS.openAll(); for _ = 1, 30 do fire_event("MAIL_INBOX_UPDATE"); NS.runTimers() end`);
+    expect(run(`return MAILS[1].money .. "," .. MAILS[2].money .. "," .. #MAILS[3].items`)).toBe("0,0,1");
+    expect(s.chat().join("\n")).toMatch(/Mail collected: .*8.*Your bags are full\./);
+    run(`FREE_SLOTS = 5; MAILS[3].stuck = true; MAILS[1].money = 700; NS.openAll(); for _ = 1, 30 do fire_event("MAIL_INBOX_UPDATE"); NS.runTimers() end`);
+    expect(run(`return MAILS[1].money .. "," .. #MAILS[3].items .. "," .. tostring(NS.isOpeningMail())`)).toBe("0,1,false");
+    expect(s.chat().join("\n")).toMatch(/could not be confirmed/);
+  });
+
   it("the whole house scan is read in slices and finds vendor deals", () => {
     setup();
     run(`REPLICATE = {}
@@ -1034,6 +1133,14 @@ describe("GoldCandle", () => {
     expect(run(`return #GoldCandleDB.mail.sent`)).toBe("1");
   });
 
+  it("a flip is graded on the units whose cost is known, not on farmed ones counted as free", () => {
+    setup();
+    run(`local l = GoldCandleDB.ledger; local t = NS.now() - 5 * 86400
+      l.buys[1] = { i = 2589, n = "Linen Cloth", q = 5, p = 1200, t = t, c = NS.charKey(), s = "Auction" }
+      l.sales[1] = { i = 2589, n = "Linen Cloth", q = 50, p = 1000, t = t + 86400, c = NS.charKey(), s = "Auction" }`);
+    expect(run(`local x = NS.lesson(2589); return x.grade .. "," .. tostring(x.roi < 0) .. "," .. x.report.costQty .. "/" .. x.report.soldQty`)).toBe("avoid,true,5/50");
+  });
+
   it("banker: groups choose where their items are mailed and Fill mail puts them on the Send page", () => {
     setup();
     run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
@@ -1053,6 +1160,49 @@ describe("GoldCandle", () => {
     expect(run(`local _, order = NS.mailPlan(); return #order`)).toBe("0");
     run(`SlashCmdList.GOLDCANDLE("mailto gear Amy")`);
     expect(run(`return NS.mailDestination(15012)`)).toBe("Amy");
+  });
+
+  it("the Mail tab's banker and the mailbox list's Banker role are one setting", () => {
+    setup();
+    run(`for _, n in ipairs({ "Amy Banker", "Bo Assets" }) do GoldCandleDB.chars[n .. " - TestRealm"] = { realm = "TestRealm", faction = "Horde" } end
+      NS.setMailTo(nil, "Amy")`);
+    expect(run(`return NS.mailRoleHolder("banker")`)).toBe("Amy Banker");
+    run(`NS.setMailTo(nil, "Bo")`);
+    expect(run(`return NS.mailRoleHolder("banker") .. "," .. tostring(NS.mailRoleOf("Amy"))`)).toBe("Bo Assets,nil");
+    run(`NS.setMailTo(nil, nil)`);
+    expect(run(`return tostring(NS.mailRoleHolder("banker")) .. "," .. tostring(NS.mailStore().banker)`)).toBe("nil,nil");
+    // Right-click on a group row in Banker: keep here, then back to the banker.
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; NS.toggleWindow(); NS.setMailView("banker"); NS.selectView("mail")
+      function flip() for _, d in ipairs(NS.listRows()) do if d.name == "Cloth" then d.onRightClick(d) end end NS.redraw() end flip()`);
+    expect(run(`return tostring(NS.mailStore().to.Cloth)`)).toBe("false");
+    run(`flip()`);
+    expect(run(`return tostring(NS.mailStore().to.Cloth)`)).toBe("nil");
+  });
+
+  it("never puts a second character's name over items attached for the first", () => {
+    setup();
+    run(`for _, n in ipairs({ "Amy Banker", "Bo Assets" }) do GoldCandleDB.chars[n .. " - TestRealm"] = { realm = "TestRealm", faction = "Horde" } end
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; NS.setMailTo("Cloth", "Amy")
+      BAGS[0][1] = { 2589, 20, false }
+      ATTACHED, TO = {}, ""
+      C_Container.UseContainerItem = function(bag, slot) ATTACHED[#ATTACHED + 1] = slot end
+      function GetSendMailItem(slot) return ATTACHED[slot] and "Linen Cloth" or nil end
+      SendMailNameEditBox = { SetText = function(_, t) TO = t end, GetText = function() return TO end }`);
+    expect(run(`return NS.fillMailFor("Amy") .. "," .. TO`)).toBe("1,Amy");
+    expect(run(`return tostring(NS.fillMailFor("Bo")) .. "," .. TO`)).toBe("nil,Amy");
+    expect(s.chat().join("\n")).toMatch(/Items are attached for Amy: send them or take them off first/);
+    // The same character again is fine, and so is another one once the page is empty.
+    expect(run(`return tostring(NS.fillMailFor("Amy")) .. "," .. TO`)).toBe("1,Amy");
+    expect(run(`ATTACHED = {}; NS.fillMailFor("Bo"); return TO`)).toBe("Bo");
+  });
+
+  it("mail past its last day is no longer announced or counted", () => {
+    setup();
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", inbox = { at = NS.now() - 40 * 86400, mails = {
+        { s = "Auction House", m = 50000, items = {}, exp = NS.now() - 10 * 86400 }, { s = "Bo", m = 200, items = {}, exp = NS.now() + 86400 } } } }`);
+    expect(run(`local t = NS.mailTotals(); return #NS.expiringMail() .. "," .. t.mails .. "," .. t.money`)).toBe("1,1,200");
+    expect(run(`return NS.mailWaitingLine()`)).toMatch(/2.*s/);
+    expect(run(`return NS.mailWaitingLine()`)).not.toMatch(/5.*g/);
   });
 
   it("mailbox alt list: roles send gear to the asset manager, goods to the AH flipper, reagents to the crafter", () => {
@@ -1151,6 +1301,83 @@ describe("GoldCandle", () => {
     expect(run(`return NS.sniperStatus()`)).toMatch(/round 1, 3 of 3 items, 1 found/);
     run(`fire_event("AUCTION_HOUSE_CLOSED")`);
     expect(run(`return tostring(NS.sniper)`)).toBe("nil");
+  });
+
+  it("a shopping list buys gear up to the quantity you want, cheapest first", () => {
+    setup();
+    run(`GEAR[15012] = { {4000, 41}, {3000, 42}, {4500, 43}, {9000, 44} }
+      SlashCmdList.GOLDCANDLE("list bis add Lupine Cuffs 5g 2"); fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list bis"); serve()`);
+    expect(run(`local out = {}; for _, r in ipairs(rows()) do out[#out + 1] = r.price .. ":" .. r.state .. (r.reason and ("/" .. r.reason) or "") end; table.sort(out); return table.concat(out, " ")`))
+      .toBe("3000:todo 4000:todo 4500:skip/enough 9000:skip/enough");
+  });
+
+  it("the sniper shows a listing once, again when it is cheaper, and stays out of the daily run", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}})
+      NOW_T = 100; GetTime = function() return NOW_T end
+      LISTINGS[4306] = { {700, 5, 3} }; CHIMES = 0; PlaySoundFile = function() CHIMES = CHIMES + 1 end
+      function round() for _ = 1, 6 do NOW_T = NOW_T + 5; NS.sniperTick(); serve() end end
+      fire_event("AUCTION_HOUSE_SHOW"); NS.startSniper(); round()`);
+    expect(run(`return CHIMES .. "," .. rows()[1].price`)).toBe("1,700");
+    run(`NS.skipRow(); round()`);
+    expect(run(`return CHIMES`)).toBe("1");
+    run(`LISTINGS[4306] = { {600, 5, 4} }; round()`);
+    expect(run(`return CHIMES .. "," .. NS.currentRow().price`)).toBe("2,600");
+    // Gone, then back at the first price: news again.
+    run(`NS.skipRow(); LISTINGS[4306] = {}; round(); LISTINGS[4306] = { {700, 5, 5} }; round()`);
+    expect(run(`return CHIMES`)).toBe("3");
+    run(`NS.skipRow(); LISTINGS[4306] = { {500, 5, 6} }; NS.startRoutine(); local r = NS.routine; round(); SAME = NS.routine == r and NS.scan == r.scan`);
+    expect(run(`return CHIMES .. "," .. tostring(SAME)`)).toBe("3,true");
+  });
+
+  it("Start the daily run starts it, even with a buy left over in another tab or after an empty scan tab", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}})
+      LISTINGS[4306] = { {600, 5, 3} }
+      BUTTONS = {}; local make = NS.flatButton
+      local create = CreateFrame
+      function CreateFrame(kind, ...)
+        local f = create(kind, ...)
+        f.SetEnabled = function(self, on) self.enabled = on end
+        if kind == "Button" then BUTTONS[#BUTTONS + 1] = f end
+        return f
+      end
+      function labelled(t) for _, b in ipairs(BUTTONS) do if b.label == t then return b end end end
+      fire_event("AUCTION_HOUSE_SHOW"); NS.toggleWindow()
+      for _, b in ipairs(BUTTONS) do local set = b.SetLabel; b.SetLabel = function(self, t) self.label = t; set(self, t) end end
+      NS.selectView("post"); NS.redraw(); NS.selectView("today"); NS.redraw()`);
+    expect(run(`return tostring(labelled("Start the daily run").enabled)`)).toBe("true");
+    run(`NS.startBuy(); serve(); NS.selectView("today"); NS.redraw(); CALLS = {}
+      local b = labelled("Start the daily run"); b.scripts.OnClick(b)`);
+    expect(run(`return #CALLS .. "," .. tostring(NS.routineActive())`)).toBe("0,true");
+    // The whole house scan's cooldown does not hold back Stop the run.
+    run(`GoldCandleDB.settings.lastReplicate = NS.now(); NS.redraw()`);
+    expect(run(`return tostring(labelled("Stop the run").enabled)`)).toBe("true");
+  });
+
+  it("a renamed custom price keeps the old one until the new name is good; links of both kinds are read", () => {
+    setup();
+    run(`NS.recordScan(2589, {{price=100,qty=10}})`);
+    expect(run(`return tostring(NS.priceCommand("|cffffffff|Hitem:2589::::::::60:::::|h[Linen Cloth]|h|r floor 2s"))`)).toBe("true");
+    expect(run(`return tostring(NS.priceCommand("|cnIQ1:|Hitem:2589::::::::60:::::|h[Linen Cloth]|h|r floor 3s")) .. "," .. NS.override(2589).floor`)).toBe("true,300");
+    // An item dropped on Settings shows its preview.
+    run(`function CursorHasItem() return true end; function GetCursorInfo() return "item", 2589 end; function ClearCursor() end
+      NS.toggleWindow(); NS.selectView("settings"); NS.dropItemOnSettings()`);
+    expect(run(`return NS.previewItem()`)).toBe("2589");
+    // Nothing to import: said in words.
+    expect(run(`return NS.importProblem("missing") .. NS.importProblem("empty")`)).toMatch(/not loaded.*No TradeSkillMaster groups/);
+  });
+
+  it("your own cheaper listing is no undercut, and another suffix's price says nothing", () => {
+    setup();
+    run(`NS.recordScan(2589, {{price=90,qty=10}}); NS.recordScan(15012, {{price=5000,qty=1}})
+      GoldCandleDB.chars[NS.charKey()].listings = { at = NS.now(), list = {
+        { id = 2589, q = 5, p = 100, exp = NS.now() + 3600 }, { id = 2589, q = 5, p = 90, exp = NS.now() + 3600 },
+        { id = 15012, q = 1, p = 9000, link = "|Hitem:15012:0:0:0:0:0:1201:0:60|h", exp = NS.now() + 3600 } } }
+      function states() local out = {}; for _, r in ipairs(NS.allListings()) do out[#out + 1] = r.p .. ":" .. r.state end; table.sort(out); return table.concat(out, " ") end`);
+    expect(run(`return states()`)).toBe("100:lowest 9000:unknown 90:lowest");
+    run(`NS.recordScan(2589, {{price=80,qty=10}})`);
+    expect(run(`return states()`)).toBe("100:under 9000:unknown 90:under");
   });
 
   it("shopping lists: names in chat, the list away from the house, own wording on rows, Stop does not restart", () => {
@@ -1666,6 +1893,45 @@ describe("GoldCandle", () => {
         expect(run(`return plain(LONG.fs.text) .. "|" .. plain(SHORT.fs.text)`)).toBe("|+4s 25c");
       });
 
+      it("outside the window it keeps to the screen: under or over it, as many lines as fit, or nothing", () => {
+        setup();
+        run(WINDOW);
+        run(`NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}})
+          SLOTS[2] = { IsVisible = function() return true end, GetBottom = function() return 80 end }
+          UIParent.GetEffectiveScale = function() return 1 end
+          function window(top, bottom) ProfessionsFrame.GetTop = function() return top end; ProfessionsFrame.GetBottom = function() return bottom end end
+          ProfessionsFrame.GetEffectiveScale = function() return 1 end
+          function where() local s, p = NS.professionStats(); return s and (p.at[1] .. "," .. p.at[3] .. "," .. p.high) or "nothing" end
+          window(964, 370); open()`);
+        // 1080 high: plenty of room under the window, so all six lines show.
+        expect(run(`return where()`)).toBe("TOPLEFT,BOTTOMLEFT,121");
+        // Low on the screen: over it, cut to what fits (76 less the title and the source line is two lines).
+        run(`window(1000, 40); NS.refreshProfessionStats()`);
+        expect(run(`return where()`)).toBe("BOTTOMLEFT,TOPLEFT,65");
+        run(`window(1060, 10); NS.refreshProfessionStats()`);
+        expect(run(`return where()`)).toBe("nothing");
+      });
+
+      it("new prices reach the recipe list while the window is open, and a bound item says it cannot be auctioned", () => {
+        setup();
+        run(WINDOW);
+        run(`TICKS = {}; local create = CreateFrame
+          function CreateFrame(...) local f = create(...); TICKS[#TICKS + 1] = f; return f end
+          function tick() for _, f in ipairs(TICKS) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 1.1) end end end
+          NS.recordScan(2842, {{price=1000,qty=50}}); NS.recordScan(4404, {{price=300,qty=40}}); open()`);
+        expect(run(`return rows()`)).toBe("+4s 25c||");
+        run(`NS.recordScan(4404, {{price=400,qty=40}}); tick()`);
+        expect(run(`return rows()`)).toBe("+9s||");
+        // Silver Contact as a bind-on-pickup item: a merchant's price, no auction advice.
+        run(`GoldCandleDB.houses = nil; local get = C_Item.GetItemInfo
+          C_Item.GetItemInfo = function(id) if id ~= 4404 then return get(id) end
+            local i = ITEMS[id]; return i[1], "link", i[2], 1, 1, "Trade Goods", "Parts", i[3], "", 1, i[4], 7, 0, 1 end
+          NS.house().prices[4404] = nil; NS.recordScan(2842, {{price=100,qty=50}}); NS.refreshProfessionStats()`);
+        expect(run(`return panelText()`)).toMatch(/A merchant pays=1s 25c.*Binds to you: it cannot be auctioned$/);
+        expect(run(`return panelText()`)).not.toMatch(/Break-even/);
+        expect(run(`return #NS.debugLog`)).toBe("0");
+      });
+
       it("hides in combat, on someone else's recipes and with its switches off", () => {
         setup();
         run(WINDOW);
@@ -1687,6 +1953,21 @@ describe("GoldCandle", () => {
         run(`ProfessionsFrame = nil; NS.refreshProfessionStats()`);
         expect(run(`return #NS.debugLog`)).toBe("0");
       });
+    });
+
+    it("the queue pane starts past the profession tabs on the window's right edge", () => {
+      setup();
+      run(PROFESSION);
+      run(`local function tab(shown, w) return { IsShown = function() return shown end, GetWidth = function() return w end } end
+        ProfessionsFrame = CreateFrame("Frame")
+        ProfessionsFrame.IsShown = function() return true end
+        ProfessionsFrame.ProfessionsOverviewTab = tab(true, 44)
+        ProfessionsFrame.rightProfessionTabs = { tab(true, 46), tab(false, 90) }
+        TradeSkillFrame = nil
+        local create = CreateFrame
+        function CreateFrame(...) local f = create(...); f.SetPoint = function(self, ...) self.at = { ... } end; return f end
+        NS.refreshCraftPane()`);
+      expect(run(`local p = NS.craftPane(); return p.at[1] .. "," .. tostring(p.at[2] == ProfessionsFrame) .. "," .. p.at[4]`)).toBe("TOPLEFT,true,48");
     });
 
     it("level route takes trainer and merchant recipes the profession window lists as not known yet", () => {

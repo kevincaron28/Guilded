@@ -407,15 +407,21 @@ function ns.commitTSM(plan,replace)
   return result
 end
 
+-- Why there is nothing to import, in words.
+function ns.importProblem(reason)
+  if reason=="missing" then
+    return L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it.")
+  end
+  return L("No TradeSkillMaster groups found.")
+end
+
 function ns.importTSM(profileName,tsm)
   local plan,reason=ns.previewTSM(profileName,tsm)
   ns.pendingTSM=plan
   if plan and ns.openImportPreview then
     ns.openImportPreview(plan)
   elseif not plan then
-    if reason=="missing" then
-      ns.tell(L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it."))
-    else ns.tell(L("No TradeSkillMaster groups found.")) end
+    ns.tell(ns.importProblem(reason))
   end
   return plan,reason
 end

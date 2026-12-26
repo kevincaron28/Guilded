@@ -16,9 +16,21 @@ Prices shared with your guild, and other ideas from Blackthornes Tradeskills:
 A detail panel beside the window, and Edit post (like TSM's Auctioning page):
 
 - **Detail panel**: in Post, Cancel, Buy, Vendor and Shopping scans, and on the Daily run's steps, a panel docks beside GoldCandle's window for the row you click (or the next one the big button does): its rule, buyout, total, deposit cost, duration and why GoldCandle picked that price, the rule's floor, usual and highest prices, the market price and where it comes from, the merchant price, your last 30 days of posts and sales, and every listing the house showed for it, cheapest first, with your floor, usual price and your post marked among them and your own listings in gold. It opens on whichever side of the window has room on screen; its X hides it and **Details** brings it back.
-- **Edit post**: change a post's price per unit, quantity and duration before it goes up (Edit post in the panel, or right-click the row). Quick buttons set the lowest listing, your floor, usual or highest price, or 1c under; a click on a listing posts at that price (shift-click: 1c under). The edit lasts for this scan; **Reset to GoldCandle's price** puts the suggestion back. A row GoldCandle kept back (under your floor, post limit) can be posted this way too. Limits: never under what a merchant pays after the house's cut, at most what your bags hold, gear stays one per post; the panel warns when you go under your floor, over your highest price or over your post limit.
+- **Edit post**: change a post's price per unit, quantity and duration before it goes up (Edit post in the panel, or right-click the row). Quick buttons set the lowest listing, your floor, usual or highest price, or 1c under; a click on a listing posts at that price (shift-click: 1c under). The edit lasts for this scan; **Reset to GoldCandle's price** puts the suggestion back. A row GoldCandle kept back (under your floor, post limit) can be posted this way too. A number still being typed belongs to its own post, and the big button applies it before it posts. Limits: never under what a merchant pays after the house's cut, at most what your bags hold, gear stays one per post; the panel warns when you go under your floor, over your highest price or over your post limit.
 
-Streamer mode: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***` in GoldCandle's window, minimap tooltip and cards. Auction prices stay.
+Streamer mode: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***` in GoldCandle's window, minimap tooltip, cards and chat lines. Auction prices stay.
+
+Fixes from a full review of the addon before this release:
+
+- **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first; it says so instead. **Open all** still takes the gold of every mail when your bags are full, and goes on past a mail that cannot be taken. Mail past its last day is no longer announced or counted. The Mail tab's Banker and the mailbox list's Banker role change together, and a second right-click on a group undoes **keep here**.
+- **Shopping lists** buy gear and recipes up to the quantity you asked for, cheapest first; the rest wait for a click.
+- **Sniper**: a listing you skipped, or your own, is shown once, and again only when it is cheaper or comes back. It stays out of the daily run.
+- **Daily run**: **Start the daily run** always starts it, never a buy or post left over in another tab, and works after an empty scan tab. **Stop the run** works during the whole house scan's 15 minutes.
+- **Amounts with a thousands comma** (`10,000g`, as GoldCandle writes them) are read as thousands, not as 10g.
+- **What flips teach**: an item is graded on the units whose cost is known; farmed ones no longer count as free and turn a losing flip into a great one.
+- **Auctions tab**: your own cheaper listing is no undercut, and another suffix's price is not compared with yours.
+- **Craft queue** beside the profession window opens past the game's profession tabs, and GoldCandle's window keeps off them too.
+- **Settings**: an item dropped there shows its price preview; renaming a custom price keeps the old one until the new name is good; Import from TSM says what is missing; `/gc price` reads both kinds of item link. A post you call off at the game's warning no longer lends its details to the next one in the Ledger.
 
 # GoldCandle 0.7.0 beta (23 December 2026)
 

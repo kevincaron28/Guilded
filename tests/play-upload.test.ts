@@ -153,9 +153,9 @@ describe("Trash Pull to Google Play", () => {
   });
 
   it("reads the testers' words from the release file, in each language, within Play's 500 characters", () => {
-    const real = testerNotes(readFileSync("mobile/store/trash-pull/release-1.3.2.md", "utf8"));
+    const real = testerNotes(readFileSync("mobile/store/trash-pull/release-1.3.3.md", "utf8"));
     expect(real.map((note) => note.language)).toEqual(["en-US", "fr-FR", "fr-CA"]);
-    expect(real[0]?.text).toMatch(/^Trash Pull 1\.3\.2: a new look/);
+    expect(real[0]?.text).toMatch(/^Trash Pull 1\.3\.3: hits you can feel/);
     expect(real[1]?.text).toBe(real[2]?.text);
     const release = (text: string, language = "en-US") => `# X\n\n## What's new for closed testing\n\n### ${language}\n\n\`\`\`\n${text}\n\`\`\`\n\n## Later\n\n### de-DE\n\n\`\`\`\nno\n\`\`\`\n`;
     expect(testerNotes(release("Hello"))).toEqual([{ language: "en-US", text: "Hello" }]);

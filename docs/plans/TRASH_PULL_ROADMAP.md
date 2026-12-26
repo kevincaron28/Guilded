@@ -60,9 +60,9 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 Kevin, 25 December 2026: "Automate next uploads". How it works and the setup: [TRASH_PULL_PLAY_UPLOAD.md](TRASH_PULL_PLAY_UPLOAD.md).
 
 - [x] The workflow "Trash Pull to Google Play", its script and tests against a stand-in for Google.
-- [ ] Merge it (Kevin's yes). Merging starts nothing.
-- [ ] The one-time Google setup, two parts (Kevin's yes; a PC session can do both in his Chrome).
-- [ ] First run in `check` mode, which changes nothing on Google Play. This is the first real contact with Google.
-- [ ] First real send to the closed testers, on Kevin's yes to that version.
+- [x] Merged 25 December 2026 (#1962), on Kevin's "Merge and set it up".
+- [x] The one-time Google setup, done by a PC session the same night. Google's new permission worked at once.
+- [x] First run in `check` mode, 26 December 2026: Google accepted 1.3.2 (29), 194 MB in about 75 seconds.
+- [x] First real send, 26 December 2026: 1.3.2 (29) to Alpha, on Kevin's "Send 1.3.2 to testers". In Google's review that day.
 - Later, only if Kevin asks: the same for the Guilded app (this repository), GoldCandle (Trading-Wow) and Cardstead (pokeflip-studio). Each needs its own workflow and its own line in Google's trust rule, and the upload account invited to that app.
 - Not planned: automatic production releases. Promoting a tested version to everyone needs no file, only a click in Play Console after Kevin's yes.

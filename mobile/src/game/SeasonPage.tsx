@@ -1,7 +1,7 @@
 // Trash Pull 1.3: the season page, from the hub. The season's dates, the tier reached and the points toward the next, the 30
 // tiers to claim, the player's style (title, nameplate frame, hero look) and how points are earned.
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -9,8 +9,9 @@ import { useBack } from "../useBack";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE } from "../play/font";
-import { PageBanner } from "../campaign/PageBanner";
-import { SEASON_ART } from "./eventArt";
+import { Outlined } from "../play/Outlined";
+import { seasonScene } from "./eventScenes";
+import { Bar, GamePage, GoldButton, NIGHT, Panel, SectionTitle, say } from "./gameKit";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
 import { DAILY_CAP, GRACE_DAYS, TIERS, addDays, claimAll, claimTier, claimable, currentSeason, daysBetween, seasonState, tierProgress, tierState } from "./season";
@@ -21,6 +22,9 @@ import { lockAccount, seasonPreview } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { shortDate, sw } from "./seasonWords";
 import { Glyph } from "../play/Glyph";
+
+/** Each season in its own light. */
+const SEASON_COLOR: Record<string, string> = { frosthollow: "#8fd0ee", cinderdeep: "#ff9a5a" };
 
 export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -42,11 +46,8 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
     void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); });
   };
 
-  const head = <PageBanner source={SEASON_ART[cur?.def.zone ?? "frosthollow"] ?? SEASON_ART.frosthollow!}>
-    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={st.back}>‹ {sw(lang, "back")}</Text></Pressable>
-    <Text style={st.title}>{cur?.def.name[lang] ?? sw(lang, "seasonTile")}</Text>
-  </PageBanner>;
-  if (!cur) return <ScrollView contentContainerStyle={st.page}>{head}<Text style={st.muted}>{sw(lang, "eventOver")}</Text></ScrollView>;
+  const page = (children: ReactNode, right?: ReactNode) => <GamePage scene={seasonScene(cur?.def.zone)} title={cur?.def.name[lang] ?? sw(lang, "seasonTile")} back={sw(lang, "back")} onBack={onExit} hold={0.34} {...(right ? { right } : {})}>{children}</GamePage>;
+  if (!cur) return page(<Text style={[say.over, say.glass]}>{sw(lang, "eventOver")}</Text>);
 
   const { def, phase } = cur;
   const s = seasonState(account, def);
@@ -58,72 +59,54 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
       : phase === "live" ? sw(lang, "seasonLive", { date: shortDate(lang, def.end), days: daysBetween(today, def.end) + 1 })
         : sw(lang, "seasonGrace", { date: shortDate(lang, addDays(def.end, GRACE_DAYS)) });
 
-  return <ScrollView contentContainerStyle={st.page}>
-    {head}
-    <Text style={st.muted}>{sw(lang, "seasonAbout")}</Text>
-    <Text style={[st.phase, phase === "grace" && { color: "#ffb36a" }]}>{phaseLine}</Text>
-
-    <View style={st.progress}>
-      <View style={st.tierGem}><Text style={st.tierGemText}>{prog.tier}</Text></View>
-      <View style={{ flex: 1 }}>
-        <Text style={st.progressTitle}>{prog.tier >= TIERS ? sw(lang, "trackDone") : sw(lang, "tierLine", { n: prog.tier })}</Text>
-        <View style={st.track}><View style={[st.fill, { width: `${prog.tier >= TIERS ? 100 : prog.into}%` }]} /></View>
-        <Text style={st.small}>{sw(lang, "pointsLine", { into: prog.into, today: todayPts, cap: DAILY_CAP })}</Text>
+  const color = SEASON_COLOR[def.zone] ?? "#8fd0ee", done = prog.tier >= TIERS;
+  return page(<>
+    <Panel color={color} style={{ gap: 10 }}>
+      <View style={st.progress}>
+        <View style={[st.gem, { borderColor: color }]}><Outlined size={26} color="#fff">{String(prog.tier)}</Outlined></View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={say.name}>{done ? sw(lang, "trackDone") : sw(lang, "tierLine", { n: prog.tier })}</Text>
+          <Bar part={done ? 1 : prog.into / 100} color={color} text={done ? `${TIERS} / ${TIERS}` : `${prog.into} / 100`} />
+          <Text style={say.small}>{sw(lang, "pointsLine", { into: prog.into, today: todayPts, cap: DAILY_CAP })}</Text>
+        </View>
       </View>
-    </View>
-    {open.length ? <Pressable onPress={() => change((a) => { claimAll(a, def, today, preview); })} style={st.cta} accessibilityRole="button">
-      <Text style={st.ctaText}>{sw(lang, "claimAll", { n: open.length })}</Text>
-    </Pressable> : null}
+      <Text style={[st.phase, { color }, phase === "grace" && { color: "#ffb36a" }]}>{phaseLine}</Text>
+      {open.length ? <GoldButton label={sw(lang, "claimAll", { n: open.length })} onPress={() => change((a) => { claimAll(a, def, today, preview); })} /> : null}
+    </Panel>
+    <Text style={[say.small, { textAlign: "center" }]}>{sw(lang, "seasonAbout")}</Text>
 
-    <View style={{ gap: 6, marginTop: 12 }}>
-      {def.tiers.map((r, i) => {
-        const tier = i + 1, state = tierState(s, tier), canNow = open.includes(tier);
-        return <Animated.View key={tier} entering={FadeInDown.delay(Math.min(i, 12) * 30)} style={[st.tierRow, state === "claimed" && { opacity: 0.55 }, canNow && st.tierOpen]}>
-          <Text style={[st.tierNum, state !== "locked" && { color: colors.gold }]}>{tier}</Text>
-          <RewardIcon r={r} hero={portrait} />
-          <View style={{ flex: 1 }}>
-            <Text style={st.rewardName} numberOfLines={1}>{r.k === "title" ? titleName(lang, r.id) ?? r.id : rewardLabel(lang, r)}</Text>
-            {r.k !== "embers" ? <Text style={st.small}>{sw(lang, r.k === "frame" ? "kindFrame" : r.k === "look" ? "kindLook" : "kindTitle")}</Text> : null}
-          </View>
-          {state === "claimed" ? <Text style={st.claimed}>✓ {sw(lang, "claimed")}</Text>
-            : canNow ? <Pressable onPress={() => change((a) => { claimTier(a, def, tier, today, preview); })} style={st.claimBtn} accessibilityRole="button"><Text style={st.claimText}>{sw(lang, "claim")}</Text></Pressable>
-              : <Glyph k="lock" size={20} />}
-        </Animated.View>;
-      })}
-    </View>
+    {def.tiers.map((r, i) => {
+      const tier = i + 1, state = tierState(s, tier), canNow = open.includes(tier), kind = r.k === "embers" ? null : sw(lang, r.k === "frame" ? "kindFrame" : r.k === "look" ? "kindLook" : "kindTitle");
+      return <Animated.View key={tier} entering={FadeInDown.delay(Math.min(i, 12) * 30)}><Panel lit={canNow} {...(r.k === "embers" ? {} : { color })} style={[st.tier, state === "claimed" && { opacity: 0.55 }]}>
+        <View style={[st.num, state !== "locked" && { backgroundColor: "#ffa62a", borderColor: "#ffe08a" }]}><Text style={[st.numText, state !== "locked" && { color: "#4a1802" }]}>{tier}</Text></View>
+        <RewardIcon r={r} hero={portrait} />
+        <View style={{ flex: 1 }}>
+          <Text style={say.name} numberOfLines={1} adjustsFontSizeToFit>{r.k === "title" ? titleName(lang, r.id) ?? r.id : rewardLabel(lang, r)}</Text>
+          {kind ? <Text style={say.small}>{kind}</Text> : null}
+        </View>
+        {state === "claimed" ? <Text style={st.claimed}>✓ {sw(lang, "claimed")}</Text>
+          : canNow ? <GoldButton label={sw(lang, "claim")} onPress={() => change((a) => { claimTier(a, def, tier, today, preview); })} />
+            : <Glyph k="lock" size={22} />}
+      </Panel></Animated.View>;
+    })}
 
-    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop />
+    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
 
-    <Text style={st.section}>{sw(lang, "howTitle").toUpperCase()}</Text>
-    {(["howStage", "howCrypt", "howWeekly", "howEndless", "howCoop", "howEvent"] as const).map((k) => <Text key={k} style={st.how}>• {sw(lang, k)}</Text>)}
-    <Text style={[st.small, { marginTop: 6 }]}>{sw(lang, "howCap", { cap: DAILY_CAP })}</Text>
-  </ScrollView>;
+    <SectionTitle>{sw(lang, "howTitle")}</SectionTitle>
+    <Panel style={{ gap: 5 }}>
+      {(["howStage", "howCrypt", "howWeekly", "howEndless", "howCoop", "howEvent"] as const).map((k) => <Text key={k} style={say.body}>• {sw(lang, k)}</Text>)}
+      <Text style={[say.small, { marginTop: 4 }]}>{sw(lang, "howCap", { cap: DAILY_CAP })}</Text>
+    </Panel>
+  </>);
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  page: { padding: 16, paddingBottom: 48, gap: 6 },
-  back: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, ...TITLE },
-  muted: { color: colors.muted, fontSize: 13 },
-  small: { color: colors.muted, fontSize: 12, marginTop: 4 },
-  phase: { color: "#9fd8ff", fontWeight: "800", marginTop: 4 },
-  progress: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, marginTop: 8, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.4)", borderWidth: 1, borderColor: "#3b5a70" },
-  tierGem: { width: 48, height: 48, borderRadius: 24, backgroundColor: "#1d3a52", borderWidth: 2, borderColor: "#8fd0ee", alignItems: "center", justifyContent: "center" },
-  tierGemText: { color: "#fff", fontWeight: "900", fontSize: 18 },
-  progressTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16 },
-  track: { height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.12)", marginTop: 6, overflow: "hidden" },
-  fill: { height: 7, backgroundColor: "#8fd0ee" },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, alignItems: "center", marginTop: 10 },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  tierRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: colors.line },
-  tierOpen: { borderColor: colors.gold, backgroundColor: "rgba(213,173,87,0.12)" },
-  tierNum: { color: colors.muted, width: 24, fontWeight: "900", textAlign: "center", fontVariant: ["tabular-nums"] },
-  rewardName: { color: colors.text, fontWeight: "700" },
-  claimed: { color: "#7fd67f", fontWeight: "700", fontSize: 12 },
-  claimBtn: { backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  claimText: { color: colors.ink, fontWeight: "900" },
-  lock: { fontSize: 14, opacity: 0.6 },
-  section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
-  how: { color: colors.text, fontSize: 13 }
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NIGHT },
+  progress: { flexDirection: "row", alignItems: "center", gap: 12 },
+  gem: { width: 62, height: 62, borderRadius: 31, backgroundColor: "#12263a", borderWidth: 4, alignItems: "center", justifyContent: "center" },
+  phase: { ...TITLE, fontSize: 15, textAlign: "center" },
+  tier: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  num: { minWidth: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center" },
+  numText: { ...TITLE, color: "#cbbfd8", fontSize: 15, fontWeight: "900" },
+  claimed: { ...TITLE, color: "#7fd67f", fontSize: 14 }
 });

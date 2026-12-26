@@ -13,7 +13,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 // asks whether the player is signed in, and offers a button only when they are not. Achievements and scores are sent
 // fire-and-forget (the SDK queues them while offline). Nothing here throws into JavaScript: a missing project id, a missing
 // activity or a refusal reads as "not available" / false / null.
-class PlayGamesModule : Module() {
+object PlayGamesStart {
   private var ready = false
 
   private fun hasProjectId(context: Context): Boolean = try {
@@ -23,19 +23,24 @@ class PlayGamesModule : Module() {
     false
   }
 
-  private fun start(): Boolean {
+  /** Google asks for this in Application.onCreate (PlayGamesPackage): it is what signs the player in by itself at launch. */
+  @Synchronized
+  fun run(context: Context): Boolean {
     if (ready) return true
-    val context = appContext.reactContext?.applicationContext ?: return false
     if (!hasProjectId(context)) return false
     return try {
       PlayGamesSdk.initialize(context)
       ready = true
       true
     } catch (e: Exception) {
-      Log.w(TAG, "Play Games could not start", e)
+      Log.w("PlayGames", "Play Games could not start", e)
       false
     }
   }
+}
+
+class PlayGamesModule : Module() {
+  private fun start(): Boolean = appContext.reactContext?.applicationContext?.let { PlayGamesStart.run(it) } ?: false
 
   override fun definition() = ModuleDefinition {
     Name("PlayGames")
@@ -123,7 +128,6 @@ class PlayGamesModule : Module() {
   }
 
   companion object {
-    private const val TAG = "PlayGames"
     private const val SHOW_UI = 9104
   }
 }

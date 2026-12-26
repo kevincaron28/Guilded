@@ -171,7 +171,7 @@ and advice. A line at login says when you have dead stock (once a day).
   gets the reagents of queued crafts only it knows. `/gc role <name> flipper|assets|banker|none`.
 - **Gold from someone you don't know**: Open all collects the rest first, then asks before it takes that
   gold (Blizzard can put a hold on an account that receives gold it thinks was bought). Your characters,
-  guildmates, friends and people you mailed or traded with are never asked about. Nothing is blocked: you can
+  guildmates, your character's friends list and people you mailed or traded with are never asked about. Nothing is blocked: you can
   open any mail yourself, and a switch in Settings turns the question off.
 - **Summary card** after Open all: gold, sales and their profit, items, expired items and mails left, with
   GoldCandle's own chime.

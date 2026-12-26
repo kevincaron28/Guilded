@@ -120,6 +120,21 @@ scene("popup-raid-supplies-covered", popup(function()
   for _, item in ipairs(NS.raidSupplies.view().items) do NS.raidSupplies.offer("r1", item.id, item.mine + item.left) end
   NS.raidSupplies.open(); NS.getDb().supplyAnswers = nil
 end))
+-- The Hardcore page: before Hardcore opens, empty on a Hardcore character, and full of made-up names (its own example, never saved).
+local function hardcorePage(on, example, fn)
+  return function()
+    closeAll()
+    C_GameRules = { IsHardcoreActive = function() return on end }
+    NS.getDb().graveyard = nil
+    if on then NS.hardcore.login() end
+    if fn then fn() end
+    NS.graveyard.open(example); RUN_TIMERS(1, 1)
+    C_GameRules, NS.getDb().graveyard, NS.getDb().hardcore = nil, nil, nil
+  end
+end
+scene("page-hardcore-before", hardcorePage(false))
+scene("page-hardcore-empty", hardcorePage(true))
+scene("page-hardcore-sample", hardcorePage(true, true))
 scene("popup-raid-recap", popup(function() NS.raidRecap.show(NS.raidRecap.sample()) end))
 -- Two real nights through the game's events, so the arrows and the "last time" line show too.
 scene("popup-raid-recap-close", popup(function()

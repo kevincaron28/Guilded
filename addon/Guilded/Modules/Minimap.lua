@@ -2037,6 +2037,7 @@ local TAB_DEFS = {
     build = buildDungeonPane("season"),
     link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.open then ns.dungeonScorePanel.open("season") end end },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
+  { name = "Hardcore", hint = "the guild's fallen, and who is longest alive", group = "Guild", module = "hardcore", available = function() return ns.graveyard ~= nil and ns.graveyard.visible() end, build = function(page) if ns.graveyard and ns.graveyard.buildPage then ns.graveyard.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
 }
 
@@ -2209,6 +2210,7 @@ end
 local function moduleSignature()
   local parts = {}
   for _, module in ipairs(ns.MODULES or {}) do table.insert(parts, moduleOn(module.key) and "1" or "0") end
+  table.insert(parts, ns.graveyard and ns.graveyard.visible() and "h" or "") -- the Hardcore page comes and goes with the character
   return table.concat(parts)
 end
 

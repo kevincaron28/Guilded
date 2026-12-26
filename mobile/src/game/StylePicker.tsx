@@ -74,7 +74,7 @@ export function StylePicker({ lang, account, portrait, heroColor, change, headin
 }
 
 /** The picker on its own, reading and writing the account itself (Settings). */
-export function StyleSetting({ lang }: { lang: Lang }) {
+export function StyleSetting({ lang, heading }: { lang: Lang; heading?: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [hero, setHero] = useState<HeroId>("warrior");
   useEffect(() => {
@@ -85,12 +85,12 @@ export function StyleSetting({ lang }: { lang: Lang }) {
   }, []);
   if (!account) return null;
   const change = (fn: (a: Account) => void) => { void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); }); };
-  return <StylePicker lang={lang} account={account} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop />;
+  return <StylePicker lang={lang} account={account} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop {...(heading ? { heading } : {})} />;
 }
 
 const st = StyleSheet.create({
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
-  small: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  small: { color: "#d8cbb4", fontSize: 13, marginTop: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   chip: { borderWidth: 2, borderColor: "#7a5a24", borderRadius: 16, paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
   chipOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a" },

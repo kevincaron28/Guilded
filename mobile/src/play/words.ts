@@ -65,7 +65,7 @@ const W = {
   chestOpened: { en: "Chest opened", fr: "Coffre ouvert" },
   levelN: { en: "Level {n}", fr: "Niveau {n}" },
   newCard: { en: "New", fr: "Nouveau" },
-  coopPick: { en: "Level up! Tap a card (the fight goes on)", fr: "Niveau ! Touche une carte (le combat continue)" },
+  coopPick: { en: "Tap a card. The fight goes on!", fr: "Touche une carte. Le combat continue !" },
   coopPicked: { en: "Taking it...", fr: "C'est pris..." },
   coopDown: { en: "You fell", fr: "Tu es tombé" },
   coopDownHint: { en: "A partner standing next to you for 3 seconds brings you back.", fr: "Un partenaire qui reste à côté de toi 3 secondes te relève." },

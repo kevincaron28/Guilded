@@ -37,7 +37,7 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 ## Screen polish, left over from 24 December 2026
 
 - White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
-- The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
+- ~~The gift box, streak flame and title scroll are emoji~~ Done 24 December 2026: painted icons (`mobile/src/play/Glyph.tsx`).
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
 
 ## The redesign: what is left for after the launch
@@ -47,11 +47,11 @@ After playing it, "Build all six" (24 December 2026): twice the horde, a PULL fr
 more danger (the ring) and loot that bursts out. The first three below are what was left for after the launch:
 
 - **The last six pages in the home's look** (Kevin, 25 December 2026: "Add both, redo the 8"; the event, the characters and the eight pages were done before the launch): the world board (1), the settings (2), the guild sign-in (3), the season (4), the codex (5) and the Frostfall and Frost Crypt event pages (6; Frostfall opens 9 February). The Fights page and the small "Now open" card on the home keep some of the old look too. They are put together from `mobile/src/game/gameKit.tsx`, as the others are.
-- **A clip-worthy win screen**: the hero painted in a victory pose, instead of the portrait.
-- **Heavier hits**: each hero's main spell with its own swing, sound and push, so a warrior feels heavier than a mage.
-- **A simpler top bar**: experience, health, clock, fuse and boss share the top of the screen today; two lines would be enough.
+- ~~**A clip-worthy win screen**~~ Built 26 December 2026 (branch `trash-pull-polish-fight-feel`): the hero large in its strike pose over the zone it won in, with light, coins, stars and the loot in one line. A painted victory pose per class (Kevin's ChatGPT) would only replace a file in `mobile/assets/game/win`.
+- ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
+- ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.
 - **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
-- **Co-op with the live cards**: co-op keeps its own card screen today, because the phones in a party must stop on the same step.
+- ~~**Co-op with the live cards**~~ Built 26 December 2026 (branch `trash-pull-polish-coop-cards`): a party levels on the same step, so every phone slows the fight together while the cards are up (`mobile/src/coop/cardPace.ts`), with AI allies too. A party with a phone on an older version keeps full speed, with the new cards. The bot needs no change.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 
 Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):

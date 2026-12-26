@@ -97,7 +97,7 @@ end
 local function applyEdit(price, qty, duration)
   local row = shownRow
   if not row then return end
-  local ok, why = ns.editPost(row, price or row.price or 0, qty or row.qty, duration or row.duration)
+  local ok, why = ns.editPost(row, price, qty or row.qty, duration or row.duration)
   if not ok and why == "locked" then editing = false end
   if ns.refresh then ns.refresh() end
 end
@@ -107,11 +107,50 @@ local function editBox(parent, w, x, y, onCommit)
   e:SetSize(w, 20)
   e:SetPoint("TOPLEFT", x, y)
   e:SetAutoFocus(false)
-  e:SetScript("OnEnterPressed", function(self) onCommit(self:GetText()); self:ClearFocus() end)
-  e:SetScript("OnEscapePressed", function(self) self:ClearFocus(); if ns.refresh then ns.refresh() end end)
-  e:SetScript("OnEditFocusLost", function(self) if self.dirty then self.dirty = nil; onCommit(self:GetText()) end end)
-  e:SetScript("OnTextChanged", function(self, user) if user then self.dirty = true end end)
+  -- What you type belongs to the row it was typed for (`typed`): it is never given to another row, and it goes when the
+  -- box closes under it. Returns true when there was something to apply.
+  function e:Commit()
+    local row = self.typed
+    self.typed = nil
+    if not row or row ~= shownRow then return false end
+    onCommit(self:GetText())
+    return true
+  end
+  e:SetScript("OnTextChanged", function(self, user) if user then self.typed = shownRow end end)
+  e:SetScript("OnEnterPressed", function(self) self:Commit(); self:ClearFocus(); if ns.refresh then ns.refresh() end end)
+  e:SetScript("OnEscapePressed", function(self) self.typed = nil; self:ClearFocus(); if ns.refresh then ns.refresh() end end)
+  e:SetScript("OnEditFocusLost", function(self) if self:IsVisible() == false then self.typed = nil else self:Commit() end end)
   return e
+end
+
+-- Forgets a number typed but not entered, before the panel moves to another row or closes.
+local function dropTyped()
+  local f = panel and panel.editor
+  if not f then return end
+  for _, e in ipairs({ f.price, f.qty }) do
+    e.typed = nil
+    if e:HasFocus() then e:ClearFocus() end
+  end
+end
+
+-- Applies a number typed but not entered: any button of the editor does this first, so the last thing you did counts.
+local function applyTyped()
+  local f = panel and panel.editor
+  if not f then return end
+  for _, e in ipairs({ f.price, f.qty }) do
+    e:Commit()
+    if e:HasFocus() then e:ClearFocus() end
+  end
+end
+
+-- A number still being typed when you press the big button: it is applied first and the button shows the new post, so
+-- nothing goes up at a price you had just changed. Returns true when the post changed (press again to post it).
+function ns.commitPostEdit()
+  local row = shownRow
+  if not editing or not row then return false end
+  local price, qty = row.price, row.qty
+  applyTyped()
+  return row.price ~= price or row.qty ~= qty
 end
 
 local function buildEdit(parent)
@@ -122,12 +161,13 @@ local function buildEdit(parent)
     local copper = ns.parseMoney(text or "")
     if copper then applyEdit(copper) elseif ns.refresh then ns.refresh() end
   end)
-  f.under = ns.flatButton(f, L("-1c"), 40, 20, function() if shownRow and shownRow.price then applyEdit(shownRow.price - 1) end end)
+  f.under = ns.flatButton(f, L("-1c"), 40, 20, function() applyTyped(); if shownRow and shownRow.price then applyEdit(shownRow.price - 1) end end)
   f.under:SetPoint("TOPLEFT", 234, -6)
   -- Quick prices: the cheapest other listing, and the rule's floor, usual and highest prices.
   f.quick = {}
   for i, def in ipairs({ { "lowest", "Lowest" }, { "floor", "Floor" }, { "normal", "Usual" }, { "max", "Highest" } }) do
     local b = ns.flatButton(f, L(def[2]), 64, 20, function()
+      applyTyped()
       local row = shownRow
       if not row then return end
       local _, p = ns.detailListings(row)
@@ -147,17 +187,17 @@ local function buildEdit(parent)
     local n = tonumber(text or "")
     if n then applyEdit(nil, n) elseif ns.refresh then ns.refresh() end
   end)
-  f.minus = ns.flatButton(f, "-", 24, 20, function() if shownRow then applyEdit(nil, (shownRow.qty or 1) - 1) end end)
+  f.minus = ns.flatButton(f, "-", 24, 20, function() applyTyped(); if shownRow then applyEdit(nil, (shownRow.qty or 1) - 1) end end)
   f.minus:SetPoint("TOPLEFT", 172, -60)
-  f.plus = ns.flatButton(f, "+", 24, 20, function() if shownRow then applyEdit(nil, (shownRow.qty or 1) + 1) end end)
+  f.plus = ns.flatButton(f, "+", 24, 20, function() applyTyped(); if shownRow then applyEdit(nil, (shownRow.qty or 1) + 1) end end)
   f.plus:SetPoint("TOPLEFT", 198, -60)
-  f.all = ns.flatButton(f, L("All"), 50, 20, function() if shownRow then applyEdit(nil, ns.postEditLimits(shownRow).maxQty) end end)
+  f.all = ns.flatButton(f, L("All"), 50, 20, function() applyTyped(); if shownRow then applyEdit(nil, ns.postEditLimits(shownRow).maxQty) end end)
   f.all:SetPoint("TOPLEFT", 224, -60)
   f.durLabel = label(f, "GameFontNormalSmall", 10, -90, 100)
   f.durLabel:SetText(L("Duration"))
   f.durations = {}
   for d = 1, 3 do
-    local b = ns.flatButton(f, ((ns.DURATION_HOURS and ns.DURATION_HOURS[d]) or 24) .. " h", 50, 20, function() applyEdit(nil, nil, d) end)
+    local b = ns.flatButton(f, ((ns.DURATION_HOURS and ns.DURATION_HOURS[d]) or 24) .. " h", 50, 20, function() applyTyped(); applyEdit(nil, nil, d) end)
     b:SetPoint("TOPLEFT", 116 + (d - 1) * 54, -86)
     f.durations[d] = b
   end
@@ -167,11 +207,12 @@ local function buildEdit(parent)
   f.warn:SetHeight(24)
   f.warn:SetJustifyV("TOP")
   f.reset = ns.flatButton(f, L("Reset to GoldCandle's price"), 170, 20, function()
+    dropTyped()
     if shownRow then ns.resetPost(shownRow) end
     if ns.refresh then ns.refresh() end
   end)
   f.reset:SetPoint("BOTTOMLEFT", 8, 6)
-  f.done = ns.flatButton(f, L("Done"), 86, 20, function() editing = false; if ns.refresh then ns.refresh() end end)
+  f.done = ns.flatButton(f, L("Done"), 86, 20, function() applyTyped(); editing = false; if ns.refresh then ns.refresh() end end)
   f.done:SetPoint("BOTTOMRIGHT", -8, 6)
   return f
 end
@@ -190,6 +231,7 @@ local function build()
   panel.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   panel.name = label(panel, "GameFontNormal", 40, -15, 150)
   panel.edit = ns.flatButton(panel, L("Edit post"), 72, 20, function()
+    applyTyped()
     editing = not editing and shownRow ~= nil and ns.canEditPost(shownRow)
     if ns.refresh then ns.refresh() end
   end)
@@ -271,6 +313,7 @@ local function build()
       local l, row = self.data, shownRow
       if not l or l.marker or not row or not ns.canEditPost(row) then return end
       local shift = IsShiftKeyDown and IsShiftKeyDown()
+      applyTyped()
       editing = true
       applyEdit(shift and l.price - 1 or l.price)
     end)
@@ -302,7 +345,10 @@ local function place(window)
   local uiScale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
   local right, screen = window.GetRight and window:GetRight(), UIParent.GetWidth and UIParent:GetWidth()
   local ratio = (type(scale) == "number" and type(uiScale) == "number" and uiScale > 0) and scale / uiScale or 1
+  local left = window.GetLeft and window:GetLeft()
   local onLeft = type(right) == "number" and type(screen) == "number" and (right + PANEL_W + 4) * ratio > screen
+  -- No room on either side: the side with more of it.
+  if onLeft and type(left) == "number" and left < PANEL_W + 4 and screen - right * ratio > left * ratio then onLeft = false end
   if onLeft then
     panel:SetPoint("TOPRIGHT", window, "TOPLEFT", -4, 0)
     panel:SetPoint("BOTTOMRIGHT", window, "BOTTOMLEFT", -4, 0)
@@ -380,7 +426,9 @@ local function fillEditor(row)
   local deposit = ns.previewDeposit(row)
   f.deposit:SetText(string.format(L("Deposit cost %s \194\183 %d in your bags"), deposit and ns.money(deposit) or "-", limits.maxQty))
   local warn
-  if row.price and p and p.floor and row.price < p.floor then
+  if not row.price then
+    warn = "|cffffd100" .. L("Kept in your bags: set a price to post it.") .. "|r"
+  elseif row.price and p and p.floor and row.price < p.floor then
     warn = "|cffe05050" .. string.format(L("Under your floor (%s): sells at a loss on your rule."), ns.money(p.floor)) .. "|r"
   elseif row.price and p and p.max and row.price > p.max then
     warn = "|cffffd100" .. string.format(L("Over your highest price (%s)."), ns.money(p.max)) .. "|r"
@@ -467,11 +515,12 @@ function ns.refreshDetail()
     window.header:SetPoint("RIGHT", showReopen and reopen or window.gear, "LEFT", -8, 0)
   end
   if not row or off then
+    dropTyped()
     panel:Hide()
     shownRow, editing = nil, false
     return
   end
-  if row ~= shownRow then listOffset = 0; if not ns.openingEdit then editing = false end end
+  if row ~= shownRow then dropTyped(); listOffset = 0; if not ns.openingEdit then editing = false end end
   shownRow = row
   ns.openingEdit = nil
   if editing and not ns.canEditPost(row) then editing = false end
@@ -502,6 +551,7 @@ function ns.openPostEdit(row)
   ns.detailRow = row
   ns.db().settings.detailPanel = true
   ns.openingEdit = true
+  if row ~= shownRow then dropTyped(); listOffset = 0 end
   editing = true
   shownRow = row
   if ns.refreshDetail then ns.refreshDetail() end

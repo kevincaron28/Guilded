@@ -37,6 +37,15 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
 - Discord: /leaderboard board: Role grades: tanks | healers | DPS (the guild's own members and guildmates).
 - Board score: the average of a player's best grade in each dungeon, best eight dungeons, from three graded dungeons.
 
+## Why there is no grade yet (26 December 2026)
+
+A run without a grade used to say nothing. Every regrade now counts the gradable runs of each role and dungeon (in memory,
+`gradeProgress` in role-grades.ts), and `roleWaitsOf` turns that into one number per card row: `w` = how many more runs of the role the
+dungeon needs, 0 = the game's meter gave no numbers for that player. The companion passes `w` on, the addon's result card writes one
+line from it (`results.gradeNote`), and the website says it under a run's party, on the character page and on the role boards
+(`progress` in roles.json). Nothing is said before the first count after a restart, outside the season, or for a player who was there
+for less than half the run. The 20-run rule itself did not change.
+
 ## Not done yet (next steps)
 
 - In-game role board in the addon (Guild > stats table or Dungeons): needs a small standings field.

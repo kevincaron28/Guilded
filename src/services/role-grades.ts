@@ -187,6 +187,51 @@ const levelsOf = (competitionData: unknown): Map<string, number> => {
 
 export const GRADE_RUN_LIMIT = 20_000;
 
+// ---- How close a role is to its first grades ----
+// (26 December 2026) A run without a grade said nothing, so the grades looked broken (Kevin: "didnt seem to have the role grading meter
+// prop working"): a healer or tank is one player a run, so most dungeons stay under minCohort for weeks. Every regrade counts the
+// gradable runs of each role and dungeon; the result card, the run page and the role boards then say how many are still missing.
+// Kept in memory only (it is recounted every 15 minutes); before the first count nothing is said rather than something wrong.
+interface GradeCounts { since: number; /** The full pass ran: a dungeon that is not listed has no gradable run. */ full: boolean; counts: Map<string, number>; keys: Map<string, string> }
+let counted: GradeCounts | null = null;
+export const progressKey = (role: GradeRole, dungeonKey: string) => `${role}|${dungeonKey}`;
+/** Test helper: forget what was counted. */
+export const clearGradeProgress = (): void => { counted = null; };
+
+/** Gradable runs per role and dungeon ("HEALER|109"), one per player and run. */
+export function countGradable(runs: readonly GradeRun[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const run of runs) for (const player of run.players) {
+    const role = gradeRole(player.role);
+    if (!role || !gradeMetrics(run, player)) continue;
+    const key = progressKey(role, run.dungeonKey);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function noteProgress(since: Date, runs: readonly GradeRun[], only?: readonly number[]): void {
+  const counts = countGradable(runs);
+  const keys = new Map(runs.map((run) => [run.runRef, run.dungeonKey] as const));
+  if (!only) { counted = { since: since.getTime(), full: true, counts, keys }; return; }
+  if (counted?.since !== since.getTime()) counted = { since: since.getTime(), full: false, counts: new Map(), keys: new Map() };
+  // A pass over some dungeons replaces their counts and leaves the others as they were.
+  const maps = new Set(only.map(String));
+  for (const key of counted.counts.keys()) if (maps.has(key.split("|")[1]!.split(":")[0]!)) counted.counts.delete(key);
+  for (const [key, count] of counts) counted.counts.set(key, count);
+  for (const [ref, key] of keys) counted.keys.set(ref, key);
+}
+
+/** How many runs of this role in this dungeon can be compared so far; undefined while not counted yet. */
+export function gradableRuns(role: GradeRole, dungeonKey: string): number | undefined {
+  return counted?.counts.get(progressKey(role, dungeonKey)) ?? (counted?.full ? 0 : undefined);
+}
+/** The dungeons of a role by gradable runs, most first (empty while not counted yet). */
+export function gradeProgress(role: GradeRole): { dungeonKey: string; runs: number }[] {
+  return [...(counted?.counts ?? [])].flatMap(([key, runs]) => key.startsWith(`${role}|`) ? [{ dungeonKey: key.slice(role.length + 1), runs }] : [])
+    .sort((a, b) => b.runs - a.runs || a.dungeonKey.localeCompare(b.dungeonKey));
+}
+
 /** Recomputes the role grades of the current season's runs and writes the ones that changed. */
 export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { instanceIds?: readonly number[] } = {}): Promise<{ runs: number; graded: number; updated: number }> {
   const since = await currentSeasonStart(db, now);
@@ -207,6 +252,7 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
       durationSec: row.durationSec, meterSec: row.meterSec, players: row.players.map((p) => ({ ...p, level: levels.get(characterKeyOf(p.character)) ?? null })) };
   });
   const grades = gradeRuns(runs);
+  noteProgress(since, runs, only.instanceIds);
   // Rows grouped by the value they must hold, so one updateMany writes each group.
   const groups = new Map<string, string[]>();
   for (const row of rows) for (const player of row.players) {
@@ -235,12 +281,43 @@ export async function roleGradesOf(db: Pick<PrismaClient, "dungeonRunPlayer">, g
   return new Map(rows.map((row) => [gradeKey(row.run.runRef, row.character), row.roleGrade!] as const));
 }
 
-/** Adds `r` (the role grade) to the result card rows of each run that has one; other rows unchanged. */
-export function withGrades<Row extends { n: string; r?: number }>(cards: Record<string, Row[]>, grades: ReadonlyMap<string, number>): Record<string, Row[]> {
-  if (!grades.size) return cards;
+/** The result card's `w` for a player's run without a grade: NO_METER when the game's meter gave no numbers for them, else how many
+ * more runs of their role this dungeon needs. */
+export const NO_METER = 0;
+
+/**
+ * (26 December 2026) Why these runs' players have no grade yet, by run ref and lower-case character. Only what is certain is said:
+ * nothing for a run outside the season, a player without a known role or there for less than half the run, or while not counted yet.
+ */
+export async function roleWaitsOf(db: Pick<PrismaClient, "officialSeason" | "dungeonRunPlayer">, guildId: string, refs: readonly string[], now = new Date()): Promise<Map<string, number>> {
+  if (!refs.length || typeof db.dungeonRunPlayer?.findMany !== "function" || typeof db.officialSeason?.findFirst !== "function") return new Map();
+  const since = await currentSeasonStart(db, now);
+  if (!since) return new Map();
+  const rows = await db.dungeonRunPlayer.findMany({
+    where: { roleGrade: null, role: { not: null }, run: { guildId, runRef: { in: [...refs] }, valid: true, state: "COMPLETED", endedAt: { gte: since }, guild: { isTestServer: false } } },
+    select: { character: true, role: true, presentSec: true, meterDamage: true, meterHealing: true, meterTaken: true, run: { select: { runRef: true, durationSec: true, meterSec: true } } }
+  });
+  const out = new Map<string, number>();
+  for (const row of rows) {
+    const role = gradeRole(row.role);
+    if (!role || row.run.durationSec && row.presentSec < row.run.durationSec * ROLE_GRADE_RULES.minPresence) continue;
+    const key = gradeKey(row.run.runRef, row.character);
+    const own = role === "HEALER" ? row.meterHealing : role === "TANK" ? row.meterTaken : row.meterDamage;
+    if ((row.run.meterSec ?? 0) < ROLE_GRADE_RULES.minMeterSec || !own) { out.set(key, NO_METER); continue; }
+    const dungeonKey = counted?.since === since.getTime() ? counted.keys.get(row.run.runRef) : undefined;
+    const have = dungeonKey === undefined ? undefined : gradableRuns(role, dungeonKey);
+    if (have !== undefined && have < ROLE_GRADE_RULES.minCohort) out.set(key, ROLE_GRADE_RULES.minCohort - have);
+  }
+  return out;
+}
+
+const NO_WAITS: ReadonlyMap<string, number> = new Map();
+/** Adds `r` (the role grade), or `w` (why there is none yet, roleWaitsOf), to the result card rows of each run; other rows unchanged. */
+export function withGrades<Row extends { n: string; r?: number; w?: number }>(cards: Record<string, Row[]>, grades: ReadonlyMap<string, number>, waits: ReadonlyMap<string, number> = NO_WAITS): Record<string, Row[]> {
+  if (!grades.size && !waits.size) return cards;
   return Object.fromEntries(Object.entries(cards).map(([ref, rows]) => [ref, rows.map((row) => {
-    const grade = grades.get(gradeKey(ref, row.n));
-    return grade === undefined ? row : { ...row, r: grade };
+    const grade = grades.get(gradeKey(ref, row.n)), wait = waits.get(gradeKey(ref, row.n));
+    return grade !== undefined ? { ...row, r: grade } : wait !== undefined ? { ...row, w: wait } : row;
   })]));
 }
 
@@ -300,13 +377,14 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
   return { role, since, rows: ranked.slice(0, options.limit ?? 100), graded: players.size };
 }
 
-/** A stored receipt card (unknown JSON) with `r` added to the rows whose player has a grade; anything else returned as it is. */
-export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMap<string, number>): unknown {
-  if (!grades.size || !Array.isArray(card)) return card;
+/** A stored receipt card (unknown JSON) with `r` or `w` added as in withGrades; anything else returned as it is. */
+export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMap<string, number>, waits: ReadonlyMap<string, number> = NO_WAITS): unknown {
+  if (!grades.size && !waits.size || !Array.isArray(card)) return card;
   return card.map((row: unknown) => {
     const name = (row as { n?: unknown } | null)?.n;
-    const grade = typeof name === "string" ? grades.get(gradeKey(runRef, name)) : undefined;
-    return grade === undefined ? row : { ...(row as object), r: grade };
+    if (typeof name !== "string") return row;
+    const grade = grades.get(gradeKey(runRef, name)), wait = waits.get(gradeKey(runRef, name));
+    return grade !== undefined ? { ...(row as object), r: grade } : wait !== undefined ? { ...(row as object), w: wait } : row;
   });
 }
 
@@ -360,4 +438,21 @@ export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" 
   const grades = new Map<string, number>();
   for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), row.roleGrade);
   return grades;
+}
+
+/**
+ * (26 December 2026) Was the game's meter read in a public run, from the guild copies of the same clear in guilds that share their runs
+ * (as publicRunGrades)? Undefined when no shared copy is stored in the current season: then the page says nothing.
+ */
+export async function publicRunMetered(db: Pick<PrismaClient, "dungeonRun" | "guildSettings" | "officialSeason">, run: { instanceId: number; endedAt: Date }, now = new Date()): Promise<boolean | undefined> {
+  const since = await currentSeasonStart(db, now);
+  if (!since || run.endedAt < since) return undefined;
+  const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true } });
+  if (!settings.length) return undefined;
+  const window = 10 * 60_000;
+  const rows = await db.dungeonRun.findMany({
+    where: { valid: true, state: "COMPLETED", instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } },
+    select: { meterSec: true }, take: 50
+  });
+  return rows.length ? rows.some((row) => (row.meterSec ?? 0) >= ROLE_GRADE_RULES.minMeterSec) : undefined;
 }

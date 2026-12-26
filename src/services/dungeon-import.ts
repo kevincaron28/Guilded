@@ -267,6 +267,14 @@ export function medianMeter(reports: { players: { character: string; meter?: Dun
     interrupts: median(seen.map(m => m.interrupts)), dispels: median(seen.map(m => m.dispels)), ...(avoidable.length ? { avoidable: median(avoidable) } : {}) };
 }
 
+/** The fighting seconds that belong to medianMeter's numbers: the median of the reports that read the meter, or undefined. */
+export function medianMeterSec(reports: { meterSec?: number | undefined; players: { meter?: DungeonMeter | undefined }[] }[]): number | undefined {
+  const seconds = reports.flatMap(report => report.meterSec && report.players.some(p => p.meter) ? [report.meterSec] : []).sort((a, b) => a - b);
+  if (!seconds.length) return undefined;
+  const mid = seconds.length >> 1;
+  return seconds.length % 2 ? seconds[mid]! : Math.round((seconds[mid - 1]! + seconds[mid]!) / 2);
+}
+
 export function meterColumns(player: { meter?: DungeonMeter | undefined }): { meterDamage?: number; meterHealing?: number; meterTaken?: number; meterInterrupts?: number; meterDispels?: number; meterAvoidable?: number } {
   const meter = player.meter;
   return meter ? { meterDamage: meter.damage, meterHealing: meter.healing, meterTaken: meter.taken, meterInterrupts: meter.interrupts, meterDispels: meter.dispels,
@@ -581,6 +589,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
               players:merged.players.map(p=>({name:p.character,level:p.level,minLevel:p.minLevel,
                 integrity:observations.players.find(q=>q.character===p.character && q.realm===p.realm)?.observation}))} : {})} as Prisma.InputJsonValue,
           ...(merged ? {startedAt:merged.startedAt,endedAt:merged.endedAt,durationSec:merged.durationSec,
+            // The seconds go with the players' numbers: a run first stored from a copy without the meter used to keep none and got no grade.
+            ...(medianMeterSec(reports) ? {meterSec:medianMeterSec(reports)!} : {}),
             players:{deleteMany:{},create:merged.players.map(p=>({character:p.character,
               memberId:findCharacter(characters,p.character,p.realm,gameEditionOf(run))?.memberId??null,
               class:p.className,role:p.role,presentSec:p.presentSec,deaths:p.deaths,inGuild:run.players.find(q=>q.character===p.character)?.inGuild??false,guild:p.guild??run.players.find(q=>q.character===p.character)?.guild??null,
@@ -613,6 +623,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         state: run.state, valid: true, invalidReason: null,
         startedAt: new Date(run.startedAt * 1000), endedAt: new Date(run.endedAt * 1000), durationSec: recoveredDuration,
         completedBy: run.completedBy ?? run.endReason ?? null,
+        // Without the seconds the players' meter numbers below could never be graded (role-grades.ts).
+        ...(run.meterSec ? { meterSec: run.meterSec } : {}),
         difficultyId: run.difficultyId,
         competitionData: { ...(run.integrity ? { integrity: run.integrity } : {}),
           players: run.players.map(p => ({ name: p.character, level: p.level ?? null, minLevel: p.minLevel ?? null, ...(p.integrity ? { integrity: p.integrity } : {}) })),

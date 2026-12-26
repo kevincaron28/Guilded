@@ -86,6 +86,11 @@ stored rows are still in the database (stage 7 was declined).
      guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever
      only, like dungeon scoring: the other versions' old sections still redirect there (`RETIRED_SECTIONS` in
      `site/nav.mjs`). Bringing them back is a separate decision.
+   - **Retail Mythic+** (built 26 December 2026, roadmap AN5): a Retail guild's dungeon leaderboard channel,
+     `/dungeon leaderboard`, `records` and `season`, and its public page show its finished keystones
+     (`src/services/keystone-board.ts`). Key points are Guilded's own: each dungeon's best key, 10 points a level in time,
+     two levels lower over the timer; practice keys do not count. They are not the game's Mythic+ rating and never enter
+     WoW Forever's dungeon scoring. The board covers the Retail season in the bot's calendar, else the last 12 weeks.
 
 ## Not yet seen in a real client
 

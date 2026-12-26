@@ -103,7 +103,7 @@ describe("full clear and quick run records", () => {
     expect(recordLane(skip, { bossScoring: { version: 2 } })).toBe("full");
     expect(recordLane(skip, undefined)).toBe("full");
   });
-  it("lists both in /dungeon records from Season 3, and one record before it", async () => {
+  it("lists both in /dungeon records from Season 3, and only the full clear before it", async () => {
     const list = async (rules: BracketedRules) => {
       const band = rules.levelBands[String(DC)]!;
       const rows = [run(900, [3479]), run(1000, [3474, 3479]), run(1800, ALL), run(2000, ALL)].map((r) => ({ ...r, difficultyId: band.difficultyId, competitionData: { ...r.competitionData, players: [{ name: "Kev", level: band.min, minLevel: band.min }] } }));
@@ -111,6 +111,6 @@ describe("full clear and quick run records", () => {
       return (await records(db as never, "g", null)).map((r) => recordLine(r, undefined, "en"));
     };
     expect(await list(season())).toEqual(["• **The Drowned City** — 30:00 — Kev", "• **The Drowned City** · quick run — 15:00 — Kev"]);
-    expect(await list(season({ bossScoring: { version: 2 } }))).toEqual(["• **The Drowned City** — 15:00 — Kev"]);
+    expect(await list(season({ bossScoring: { version: 2 } }))).toEqual(["• **The Drowned City** — 30:00 — Kev"]);
   });
 });

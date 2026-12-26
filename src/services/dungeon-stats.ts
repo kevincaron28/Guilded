@@ -5,7 +5,8 @@ import { hasDungeonRating, dungeonRating, seasonDungeonCatalog, type LevelBand }
 import { routeTargetAt, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
 import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
 import { weekSeason, weekWindow } from "./dungeon-periods.js";
-import { participationDungeonKey, participationMode, participationRecordEligible, recordLane, type ParticipationRun } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, recordLane, type ParticipationRun } from "./dungeon-participation.js";
+import { guildRecordRun } from "./guild-records.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 
@@ -71,16 +72,16 @@ export async function leaderboard(database: Db & Partial<Pick<PrismaClient, "cha
 }
 
 const recordSelect = {
-  instanceId: true, dungeonName: true, difficultyId: true, durationSec: true, endedAt: true, completedBy: true, competitionData: true,
-  players: { select: { character: true, memberId: true, presentSec: true } }
+  instanceId: true, dungeonName: true, difficultyId: true, durationSec: true, startedAt: true, endedAt: true, createdAt: true, reviewedAt: true, completedBy: true, competitionData: true,
+  players: { select: { character: true, memberId: true, presentSec: true, inGuild: true } }
 } as const;
 
-/** The active season's level bands, and its rules when they split full clear and quick run records (recordLane). */
-async function recordRules(database: Db, guildId: string): Promise<{ bands: Record<string, LevelBand>; rules?: { bossScoring?: { version: number } } }> {
+/** The active season's level bands and, for an all-level season, its rules: they decide what may be a record (guildRecordRun) and in which lane (recordLane). */
+async function recordRules(database: Db, guildId: string): Promise<{ bands: Record<string, LevelBand>; rules?: BracketedRules }> {
   const season = await activeSeasonOrNull(database, guildId);
   if (hasDungeonRating(season?.ratingRules) && (season!.ratingRules as { version: number }).version >= 3) {
-    const rules = season!.ratingRules as unknown as { levelBands: Record<string, LevelBand>; bossScoring?: { version: number } };
-    return { bands: rules.levelBands, rules };
+    const { levelBands } = season!.ratingRules as unknown as { levelBands: Record<string, LevelBand> };
+    return { bands: levelBands, ...(validBracketedRules(season!.ratingRules) ? { rules: season!.ratingRules } : {}) };
   }
   return { bands: sharedDungeonConfig().levelBands };
 }
@@ -98,7 +99,7 @@ export async function records(database: Db, guildId: string, instanceId: number 
     orderBy: [{ durationSec: "asc" }, { endedAt: "asc" }],
     select: recordSelect
   });
-  const eligible = rows.filter(row => participationRecordEligible(row, bands[participationDungeonKey(row)]));
+  const eligible = rows.filter(row => guildRecordRun(row, bands[participationDungeonKey(row)], rules));
   const toRow = (row: typeof rows[number]): RecordRow => ({
     instanceId: row.instanceId, dungeonName: recordName(row), difficultyId: row.difficultyId,
     durationSec: row.durationSec as number, endedAt: row.endedAt, players: row.players.map((player) => player.character),
@@ -146,7 +147,7 @@ export async function playerSummary(database: Db, guildId: string, memberId: str
   const completedRuns = await database.dungeonRun.findMany({
     where: { guildId, valid: true, state: "COMPLETED", durationSec: { not: null }, players: { some: { memberId } } },
     orderBy: { durationSec: "asc" },
-    select: { ...recordSelect, players: { select: { character: true, memberId: true, deaths: true, presentSec: true } } }
+    select: { ...recordSelect, players: { select: { character: true, memberId: true, deaths: true, presentSec: true, inGuild: true } } }
   });
   const bests = new Map<string, RecordRow>();
   let deathlessRuns = 0;
@@ -154,7 +155,7 @@ export async function playerSummary(database: Db, guildId: string, memberId: str
     if (row.players.find((player) => player.memberId === memberId)?.deaths === 0) deathlessRuns++;
     const dungeonKey = participationDungeonKey(row);
     const band = bands[dungeonKey];
-    if (!participationRecordEligible(row, band) || !row.players.some(player => player.memberId === memberId
+    if (!guildRecordRun(row, band, rules) || !row.players.some(player => player.memberId === memberId
       && participationMode(row, player.character, band) === "full")) continue;
     const lane = recordLane(row, rules), key = `${dungeonKey}:${row.difficultyId}:${lane}`;
     if (!bests.has(key)) {

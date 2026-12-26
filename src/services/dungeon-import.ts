@@ -32,7 +32,8 @@ export function runFullName(character: string, known: readonly { name: string; d
 }
 
 import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand } from "./dungeon-rating.js";
-import { participationDungeonKey, participationMode, participationRecordEligible, recordLane, type ParticipationRun } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, participationRecordEligible, recordLane } from "./dungeon-participation.js";
+import { guildRecordRun, type GuildRecordRun } from "./guild-records.js";
 import { parseWowId } from "./character-ref.js";
 import {
   computeRunPoints, computeWeeklyVarietyPoints, sharedDungeonConfig, dungeonRunSchema, validateRun, weekStart,
@@ -655,12 +656,12 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       player,
       character: findCharacter(characters, player.character, player.realm, gameEditionOf(run))
     }));
-    const evidence: ParticipationRun = {
+    const evidence: GuildRecordRun = {
       instanceId: run.instanceId, difficultyId: run.difficultyId, durationSec, createdAt: now,
       startedAt: run.startedAt ? new Date(run.startedAt * 1000) : null, endedAt: run.endedAt ? new Date(run.endedAt * 1000) : null,
       completedBy: run.completedBy ?? run.endReason ?? null,
       competitionData: { ...(run.integrity ? { integrity: run.integrity } : {}), players: run.players.map(p => ({ name: p.character, level: p.level ?? null, minLevel: p.minLevel ?? null, ...(p.integrity ? { integrity: p.integrity } : {}) })), encounters: run.encounters ?? [] },
-      players: linked.map(({ player, character }) => ({ character: player.character, memberId: character?.memberId ?? null, presentSec: player.presentSec }))
+      players: linked.map(({ player, character }) => ({ character: player.character, memberId: character?.memberId ?? null, presentSec: player.presentSec, inGuild: player.inGuild }))
     };
     const dungeonKey = participationDungeonKey(evidence, november);
     const novemberReason = november ? resolveNovemberRoute(evidence, november).reason : undefined;
@@ -688,6 +689,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
 
     // Records and history are judged BEFORE this run is saved.
     let guildRecord = false;
+    let pointsRecord = false;
     let previousGuildBest: number | null = null;
     let guildRank: DungeonImportResult["guildRank"];
     const contexts: PlayerContext[] = [];
@@ -700,17 +702,19 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       const history = await tx.dungeonRun.findMany({
         where: { guildId, ...(existing ? {id:{not:existing.id}} : {}), instanceId: run.instanceId, valid: true, state: "COMPLETED", durationSec: { not: null }, endedAt: { not: null, lt: historyEnd }, ...(bestEight ? { NOT: { runRef: { startsWith: "SIM-" } } } : {}) },
         select: { reviewedAt: true, instanceId: true, difficultyId: true, durationSec: true, completedBy: true, competitionData: true,
-          startedAt: true, endedAt: true, createdAt: true, players: { select: { character: true, memberId: true, presentSec: true } } }
+          startedAt: true, endedAt: true, createdAt: true, players: { select: { character: true, memberId: true, presentSec: true, inGuild: true } } }
       });
       const routeHistory = history.filter(row => (!bestEight || row.completedBy === "final boss") && participationDungeonKey(row, november) === dungeonKey);
       const sameRoute = routeHistory.filter(row => row.endedAt
         && (bestEight ? row.endedAt.getTime() <= (run.endedAt ?? 0) * 1000 : row.endedAt.getTime() < (run.endedAt ?? 0) * 1000));
       const recordHistory = sameRoute.filter(row => participationRecordEligible(row, band, november) && recordLane(row, november) === lane);
-      const best = recordEligible ? recordHistory.reduce<typeof recordHistory[number] | null>((best, row) =>
-        !best || row.durationSec! < best.durationSec! ? row : best, null) : null;
-      previousGuildBest = best?.durationSec ?? null;
+      // Guild Points and badges keep this rule; what is announced as a record follows the site's (guild-records.ts).
+      pointsRecord = recordEligible && recordHistory.length > 0 && durationSec < Math.min(...recordHistory.map(row => row.durationSec!));
+      const holdsRecord = guildRecordRun(evidence, band, november);
+      const clears = holdsRecord ? sameRoute.filter(row => guildRecordRun(row, band, november) && recordLane(row, november) === lane) : [];
+      previousGuildBest = clears.length ? Math.min(...clears.map(row => row.durationSec!)) : null;
       guildRecord = previousGuildBest !== null && durationSec < previousGuildBest;
-      if (recordEligible) guildRank = { rank: 1 + recordHistory.filter(row => row.durationSec! < durationSec).length, of: recordHistory.length + 1 };
+      if (holdsRecord) guildRank = { rank: 1 + clears.filter(row => row.durationSec! < durationSec).length, of: clears.length + 1 };
       const weekFrom = weekStart(new Date((run.endedAt ?? 0) * 1000));
       // Guild Points belong to the account, even when multiple alts were recorded.
       // Choose the longest-present eligible character; names break equal-presence ties.
@@ -740,7 +744,9 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
           firstEver: memberHistory.length === 0,
           previousBest, participationMode: mode
         });
-        if (previousBest !== null && durationSec < previousBest) personalRecords.push({ character: player.character, previous: previousBest, now: durationSec });
+        // Announced from the same runs as the guild's record, so a skipped boss or a run held for review is never a personal best.
+        const ownClears = sameDifficulty.filter(row => clears.includes(row)).map(row => row.durationSec!);
+        if (ownClears.length && durationSec < Math.min(...ownClears)) personalRecords.push({ character: player.character, previous: Math.min(...ownClears), now: durationSec });
       }
     }
 
@@ -800,7 +806,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       const fullGuildGroup = run.players.length >= 5 && run.players.every((player) => player.inGuild);
       const target = participationRules.targets[dungeonKey];
       achievements = await grantRunAchievements(tx, guildId, { id: stored.id, seasonId: season.id }, contexts.filter(p => p.participationMode === "full"), {
-        guildRecord,
+        guildRecord: pointsRecord,
         fullGuildGroup,
         underTarget: target !== undefined && durationSec <= target,
         deathless: run.players.every((player) => player.deaths === 0)
@@ -810,7 +816,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         dungeonKey,
         durationSec,
         fullGuildGroup,
-        guildRecord,
+        guildRecord: pointsRecord,
         players: contexts,
         config: { ...config, targets: participationRules.targets }
       });

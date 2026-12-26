@@ -3,6 +3,7 @@
 import { ATLAS } from "./atlas";
 import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
+import { HERO_LOOK } from "./looks";
 
 export type Rgba = [number, number, number, number];
 
@@ -183,6 +184,16 @@ export class Fx {
         case "boom": {
           const x = run.x / SUB, y = run.y / SUB;
           this.trauma = 1; this.glow = 1;
+          if (HERO_LOOK.pull === "star") {
+            // the supporter pack's blast: violet and white-gold, with stars thrown out (as many pieces as the usual one)
+            this.ring(x, y, 420, [0.66, 0.4, 1, 1], 0.55); this.ring(x, y, 260, [1, 0.94, 0.75, 1], 0.4);
+            this.burst(x, y, 1, { sprite: "fx:dot", color: [0.86, 0.72, 1, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
+            this.burst(x, y, 44, { sprite: "fx:spark", color: [0.72, 0.48, 1, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
+            this.burst(x, y, 26, { sprite: "fx:star", color: [1, 0.9, 0.55, 1], speed: [160, 520], life: [0.5, 1], size: [14, 26], additive: true, spin: 6, drag: 1.8 });
+            this.burst(x, y, 26, { sprite: "fx:puff", color: [0.42, 0.32, 0.55, 0.6], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+            cue("boom");
+            break;
+          }
           this.ring(x, y, 420, [1, 0.8, 0.35, 1], 0.55); this.ring(x, y, 260, [1, 0.95, 0.75, 1], 0.4);
           this.burst(x, y, 1, { sprite: "fx:dot", color: [1, 0.9, 0.6, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
           this.burst(x, y, 70, { sprite: "fx:spark", color: [1, 0.75, 0.3, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });

@@ -1,7 +1,7 @@
 import { calibrationSample, CALIBRATION_POLICY } from "./dungeon-calibration.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
-import { characterId, rateRun, type ScoreRun } from "./public-score.js";
+import { characterId, fullClear, rateRun, type ScoreRun } from "./public-score.js";
 
 // Observation only (owner request, 6 November 2026): real completion times per dungeon route and
 // bracket. Nothing here changes a score, a target or a season; Season 1 keeps its frozen rules.
@@ -10,7 +10,7 @@ import { characterId, rateRun, type ScoreRun } from "./public-score.js";
 
 export interface RouteObservation {
   key: string; name: string; bracket: string; targetSec: number;
-  /** Ranked, unpenalised runs on this route (every accepted public run counts once, whoever uploaded it). */
+  /** Ranked, unpenalised full clears on this route (every accepted public run counts once, whoever uploaded it). */
   count: number;
   median: number | null; p25: number | null; p75: number | null;
   /** One time per crew and UTC day (repeat farming and swapped-in crews add no weight): the number the formula trusts. */
@@ -28,6 +28,8 @@ export interface RouteObservation {
 export interface UnratedObservation { instanceId: number; name: string; count: number; median: number | null; levels: [number, number] | null }
 export interface SeasonObservations {
   from: Date; to: Date | null; totalRuns: number; ratedRuns: number; penalisedRuns: number; v2Runs: number;
+  /** Rated runs that skipped a required boss: not a time of the whole dungeon, so they never set a target. */
+  skipRuns: number;
   routes: RouteObservation[]; unrated: UnratedObservation[];
 }
 
@@ -53,7 +55,7 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
   const v2Rules = withIntegrityWindow({ ...rules, evidencePolicy: "current-v2" as const }, from, to);
   const byRoute = new Map<string, { run: ScoreRun; bracket: string; v2: boolean }[]>();
   const unrated = new Map<number, { name: string; times: number[]; levels: number[] }>();
-  let ratedRuns = 0, penalisedRuns = 0, v2Runs = 0, totalRuns = 0;
+  let ratedRuns = 0, penalisedRuns = 0, v2Runs = 0, totalRuns = 0, skipRuns = 0;
   for (const run of runs) {
     if (run.challenge || run.endedAt < from || (to && run.endedAt >= to)) continue;
     totalRuns++;
@@ -71,6 +73,8 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     ratedRuns++;
     // A group above the route's levels finishes faster than the route's own audience: not a timing sample.
     if (verdict.score.penaltyPercent > 0) { penalisedRuns++; continue; }
+    // A run that skipped bosses did not run the whole dungeon (Season 3, 26 December 2026): it would pull the target down.
+    if (!fullClear(run)) { skipRuns++; continue; }
     const v2 = rateRun(run, v2Rules).score !== null;
     if (v2) v2Runs++;
     byRoute.set(verdict.score.key, [...byRoute.get(verdict.score.key) ?? [], { run, bracket: verdict.score.bracket, v2 }]);
@@ -96,7 +100,7 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     };
   });
   return {
-    from, to, totalRuns, ratedRuns, penalisedRuns, v2Runs, routes,
+    from, to, totalRuns, ratedRuns, penalisedRuns, v2Runs, skipRuns, routes,
     unrated: [...unrated.entries()].map(([instanceId, row]) => ({ instanceId, name: row.name, count: row.times.length, median: medianOf(row.times),
       levels: row.levels.length ? [Math.min(...row.levels), Math.max(...row.levels)] as [number, number] : null }))
       .sort((a, b) => b.count - a.count || a.instanceId - b.instanceId)

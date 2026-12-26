@@ -7,7 +7,7 @@ import { foreverNameMatches, foreverSameName } from "../../companion/character-i
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { currentEdition } from "./edition-context.js";
 import type { Lang } from "../i18n.js";
-import { bossAdjusted, bossTally, skipAdjustedSeconds, validTally, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossAdjusted, bossTally, skipAdjustedSeconds, skipTarget, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
@@ -94,8 +94,8 @@ export interface DungeonRatingDetail {
   targetSec: number | null; runRef: string; dungeonKey?: string; ratingVersion?: 3 | 4 | 5 | 6; counted?: boolean; penaltyPercent?: number; unrankedReason?: string; bosses?: BossRecord[];
   /** Boss-skip scoring: bosses of the dungeon this run killed, and how many it has. Present only when the season's rules carry it. */
   bossesKilled?: number; bossesTotal?: number;
-  /** Present when the season scores skips by time (boss rule 2) or uses a softer curve, so a stored row can be checked. */
-  bossRule?: 2; curveExponent?: number;
+  /** Present when the season scores skips by time (boss rule 2) or by a matching target (3: `targetSec` is already that target), or uses a softer curve, so a stored row can be checked. */
+  bossRule?: 2 | 3; curveExponent?: number;
 }
 // Version 6 rows are per character AND bracket; each row freezes its bracket's best-N.
 export interface RatingRow { memberId: string; character?: string; name: string; points: number; dungeons: number; details?: DungeonRatingDetail[]; bracket?: string; bestCount?: number;
@@ -191,7 +191,8 @@ export function playerIntegrityOf(run: RatingRun, character?: string): unknown {
 /** The run's time points under the verdict: target, boss-skip rule (when the season has it), curve and over-level penalty. */
 export function verdictPoints(durationSec: number, verdict: { targetSec: number | null; penaltyPercent: number; bosses?: BossTally | undefined; bossVersion?: number | undefined; exponent?: number | undefined }): number {
   const exponent = verdict.exponent ?? 1;
-  const time = verdict.bossVersion === 2 && verdict.targetSec
+  // Boss rule 3 already gave the run the target that matches its bosses (baseVerdict), so its own time is all that counts.
+  const time = verdict.bossVersion === 3 ? timeRating(durationSec, verdict.targetSec, exponent) : verdict.bossVersion === 2 && verdict.targetSec
     ? timeRating(skipAdjustedSeconds(durationSec, verdict.targetSec, verdict.bosses), verdict.targetSec, exponent)
     : bossAdjusted(timeRating(durationSec, verdict.targetSec, exponent), verdict.bosses);
   return penalized(time, verdict.targetSec ? verdict.penaltyPercent : 0);
@@ -222,7 +223,7 @@ export function reviewHoldReason(rules: Pick<BracketedRules, "fastReview">, dura
 type Verdict = ReturnType<typeof resolveNovemberRoute> & { penaltyPercent: number; targetSec: number | null; bosses?: BossTally; bossVersion?: number; exponent?: number };
 export function bracketedVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   const verdict = baseVerdict(run, rules);
-  const extra = { ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 } : {}), ...(rules.curve ? { exponent: rules.curve.exponent } : {}) };
+  const extra = { ...(rules.bossScoring && rules.bossScoring.version !== 1 ? { bossVersion: rules.bossScoring.version } : {}), ...(rules.curve ? { exponent: rules.curve.exponent } : {}) };
   const held = verdict.reason ? undefined : reviewHoldReason(rules, run.durationSec, verdict.targetSec, run.reviewedAt);
   return held ? { ...verdict, ...extra, reason: held, penaltyPercent: 0 } : { ...verdict, ...extra };
 }
@@ -248,12 +249,13 @@ function baseVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   // Boss-skip scoring (only when the season's rules carry it): the bosses of this dungeon the run killed.
   const tally = rules.bossScoring && !reason && target ? bossTally(run.instanceId, data?.encounters) : null;
   const bossPart = tally ? { bosses: tally } : {};
+  const matched = (seconds: number) => rules.bossScoring?.version === 3 ? skipTarget(seconds, tally, rules.bossScoring.share) : seconds;
   if (scoring && !reason && band && target) {
     const below = Math.max(0, ...knownLevels(run).map(p => band.min - p.minLevel));
     const factor = Math.max(0.5, 1 - scoring.timePerLevel * overlevelBy(run, band) + scoring.timePerLevel * below);
-    return { ...route, penaltyPercent: 0, targetSec: Math.round(target * factor), ...bossPart };
+    return { ...route, penaltyPercent: 0, targetSec: matched(Math.round(target * factor)), ...bossPart };
   }
-  return { ...route, ...(reason ? { reason } : {}), penaltyPercent: !reason && band ? overlevelBy(run, band) * rules.overlevelPenalty.percentPerLevel : 0, targetSec: target, ...bossPart };
+  return { ...route, ...(reason ? { reason } : {}), penaltyPercent: !reason && band ? overlevelBy(run, band) * rules.overlevelPenalty.percentPerLevel : 0, targetSec: target && matched(target), ...bossPart };
 }
 function bossRecords(run: RatingRun): BossRecord[] {
   const data = run.competitionData as { encounters?: unknown[] } | null;
@@ -315,7 +317,7 @@ export function calculateDungeonRating(runs: RatingRun[], rules?: unknown, every
       const speedBonus = timed ? 0 : speedPoints(run.durationSec, targetSec);
       const detail: DungeonRatingDetail = { ...(timed ? { ratingVersion: version as 3 | 4 | 5 | 6, dungeonKey: key, ...(reason || !targetSec ? { unrankedReason: reason ?? "Target not calibrated" } : {}), bosses: [] } : {}), instanceId: run.instanceId, name: route?.route?.name ?? (key.startsWith("189:") ? `Scarlet Monastery: ${key.split(":")[1]}` : run.dungeonName ?? `#${run.instanceId}`), points: timed ? reason ? 0 : verdict ? verdictPoints(run.durationSec, { targetSec, penaltyPercent: playerPenalty, bosses: verdict.bosses, bossVersion: verdict.bossVersion, exponent: verdict.exponent }) : penalized(timeRating(run.durationSec, targetSec), targetSec ? playerPenalty : 0) : 100 + speedBonus,
         ...(verdict?.bosses && !reason ? { bossesKilled: verdict.bosses.killed, bossesTotal: verdict.bosses.total } : {}),
-        ...(verdict?.bossVersion === 2 && !reason ? { bossRule: 2 as const } : {}), ...(verdict?.exponent !== undefined && !reason ? { curveExponent: verdict.exponent } : {}),
+        ...((verdict?.bossVersion === 2 || verdict?.bossVersion === 3) && !reason ? { bossRule: verdict.bossVersion } : {}), ...(verdict?.exponent !== undefined && !reason ? { curveExponent: verdict.exponent } : {}),
         ...(playerPenalty && targetSec ? { penaltyPercent: playerPenalty } : {}),
         speedBonus, durationSec: run.durationSec, targetSec, runRef: run.runRef ?? "" };
       const previous = member.bests.get(key);
@@ -410,7 +412,7 @@ function validDetails(row: RatingRow): boolean {
       if (penalty !== undefined && (detail.ratingVersion !== 6 || !Number.isInteger(penalty) || penalty < 1 || penalty > 99 || detail.unrankedReason)) return false;
       const tally = detail.bossesTotal === undefined && detail.bossesKilled === undefined ? null : { killed: detail.bossesKilled as number, total: detail.bossesTotal as number };
       if (tally && (detail.ratingVersion !== 6 || detail.unrankedReason || !validTally(tally.killed, tally.total))) return false;
-      if ((detail.bossRule !== undefined && detail.bossRule !== 2) || (detail.curveExponent !== undefined && !(detail.curveExponent >= 0.5 && detail.curveExponent <= 1))) return false;
+      if ((detail.bossRule !== undefined && detail.bossRule !== 2 && detail.bossRule !== 3) || (detail.curveExponent !== undefined && !(detail.curveExponent >= 0.5 && detail.curveExponent <= 1))) return false;
       if (detail.speedBonus !== 0 || detail.points !== (detail.unrankedReason ? 0 : verdictPoints(detail.durationSec, { targetSec: detail.targetSec, penaltyPercent: penalty ?? 0, bosses: tally ?? undefined, bossVersion: detail.bossRule, exponent: detail.curveExponent }))) return false;
       if (detail.unrankedReason !== undefined && !["Level range not configured", REVIEW_HOLD_REASON, "Party too small", "Different difficulty", "Party levels unknown", "Overlevel carry", "Below level range", "Target not calibrated", "Dungeon route unknown", ...(detail.ratingVersion === 5 || detail.ratingVersion === 6 ? ["Required encounter evidence missing", "Participation-only route"] : [])].includes(detail.unrankedReason)) return false;
       if (detail.bosses !== undefined && (!Array.isArray(detail.bosses) || detail.bosses.length > 100

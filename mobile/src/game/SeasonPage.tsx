@@ -92,7 +92,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
       })}
     </View>
 
-    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} />
+    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop />
 
     <Text style={st.section}>{sw(lang, "howTitle").toUpperCase()}</Text>
     {(["howStage", "howCrypt", "howWeekly", "howEndless", "howCoop", "howEvent"] as const).map((k) => <Text key={k} style={st.how}>• {sw(lang, k)}</Text>)}

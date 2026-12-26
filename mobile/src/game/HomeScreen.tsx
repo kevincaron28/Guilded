@@ -21,6 +21,7 @@ import { KIND_ICON, UPGRADE_ICON } from "../campaign/uiArt";
 import { quickPick } from "../campaign/quickPick";
 import { g } from "./words";
 import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
+import { useSupporterPack } from "../ads/useSupporterPack";
 import { Nameplate } from "./Nameplate";
 import { GLASS, HERO_ART, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
@@ -48,6 +49,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : undefined;
   const face = stage.boss ? portraitOf(stage.boss) : undefined;
   const r = renownLevel(account?.renown ?? 0);
+  useSupporterPack(); // the supporter's title and frame, once the phone or Google Play says they are owned
   // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)
   const title = titleName(lang, shownTitle(account)), frame = shownFrame(account), look = shownLook(account);
   // a short phone keeps everything, smaller

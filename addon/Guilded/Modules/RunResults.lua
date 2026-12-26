@@ -255,6 +255,13 @@ local function seasonEstimate(run, model, route, rule)
   local tpl = type(rule.timePerLevel) == "number" and rule.timePerLevel or 0
   model.target = tpl > 0 and round(route.targetSec * math.max(0.5, 1 - tpl * over + tpl * below)) or route.targetSec
   model.penalty = tpl > 0 and 0 or over * (rule.percentPerLevel or 0)
+  local skipShare = type(rule.skipShare) == "number" and rule.skipShare >= 0 and rule.skipShare <= 1 and rule.skipShare or nil
+  if rule.bossRule or skipShare then model.killed, model.bossTotal = results.bossTally(run, route) end
+  local skipped = model.killed and model.killed < model.bossTotal
+  if skipped and skipShare then
+    -- Boss rule 3 (Season 3, rule.skipShare): the target matches the bosses killed, so a skip run is only asked for the time it had left to do.
+    model.target = math.max(1, round(model.target * (1 - skipShare * (model.bossTotal - model.killed) / model.bossTotal)))
+  end
   -- The season's curve (rule.curve, 12 Dec 2026): 200 x (target / time) ^ exponent; without it the exponent is 1.
   local exponent = type(rule.curve) == "number" and rule.curve >= 0.5 and rule.curve <= 1 and rule.curve or 1
   local function rating(seconds)
@@ -268,16 +275,11 @@ local function seasonEstimate(run, model, route, rule)
   end
   model.base = rating(run.durationSec)
   local points = model.base
-  if rule.bossRule then
-    model.killed, model.bossTotal = results.bossTally(run, route)
-    if model.killed and model.killed < model.bossTotal then
-      if rule.bossVersion == 2 then
-        -- Boss rule 2: each missed boss adds 2 x target / bosses of time.
-        points = rating(run.durationSec + 2 * model.target * (model.bossTotal - model.killed) / model.bossTotal)
-      else
-        points = math.min(points, math.max(50, round(math.min(points, 200) * model.killed / model.bossTotal)))
-      end
-    end
+  if skipped and not skipShare and rule.bossVersion == 2 then
+    -- Boss rule 2: each missed boss adds 2 x target / bosses of time.
+    points = rating(run.durationSec + 2 * model.target * (model.bossTotal - model.killed) / model.bossTotal)
+  elseif skipped and not skipShare then
+    points = math.min(points, math.max(50, round(math.min(points, 200) * model.killed / model.bossTotal)))
   end
   model.points = round(points * (100 - model.penalty) / 100)
   return model

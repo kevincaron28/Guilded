@@ -13,6 +13,10 @@ Search words live in the short and full descriptions (Play has no keyword field;
 Killer"): dungeon crawler, roguelite, action RPG, raid, co-op, offline, daily challenge, leaderboard, classes, loot. Never
 name another game or company. Tester feedback (13 December 2026) asked for this pass; the game-side items are #1665.
 
+**Draft, only for the day the supporter pack goes on sale** (Kevin's yes first): the ads paragraph's last sentences become
+"One purchase removes them for good. A supporter pack adds looks only, never power. No account needed." / "Un seul achat les
+retire pour de bon. Un pack mécène ajoute du style, jamais de puissance. Aucun compte nécessaire."
+
 ## English (en-US)
 
 **Short description (80 max, 80 used):**

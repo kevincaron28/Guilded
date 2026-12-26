@@ -360,6 +360,8 @@ function ns.levelBackups(prof, seg, target)
   local rank, top, known = routeStart(prof, target)
   if not rank or not seg then return {} end
   local candidates, chosen = routeCandidates(prof, rank, known), swaps(prof)
+  local byKey = {}
+  for _, c in ipairs(candidates) do byKey[c.key] = c end
   local _, now = walkRoute(candidates, rank, top, chosen)
   local ranked = {}
   for _, c in ipairs(candidates) do
@@ -381,7 +383,13 @@ function ns.levelBackups(prof, seg, target)
     local segments, totals = walkRoute(candidates, rank, top, try)
     for _, s in ipairs(segments) do
       if s.key == ranked[i].key and s.from <= seg.from and s.to > seg.from then
-        out[#out + 1] = { key = s.key, crafts = s.crafts, buy = s.buy, to = s.to,
+        -- (0.8.0) Its crafts for this step only: the next step can be the same craft, and then both are one segment.
+        local crafts, to = 0, math.min(s.to, seg.to)
+        for at = seg.from, to - 1 do
+          local _, chance = pointCost(byKey[s.key], at, top, true)
+          if chance > 0 then crafts = crafts + 1 / chance end
+        end
+        out[#out + 1] = { key = s.key, crafts = math.ceil(crafts - 0.01), buy = s.buy, to = to,
           extra = (totals.materials + totals.recipes) - (now.materials + now.recipes) }
       end
     end

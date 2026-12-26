@@ -507,6 +507,7 @@ local FR = {
   ["Outbid"] = "Surench\195\169rie",
   ["Cash on delivery"] = "Contre-remboursement",
   ["From an alt"] = "D'un reroll",
+  ["From a guildmate"] = "D'un membre de la guilde",
   ["Mailboxes"] = "Bo\195\174tes",
   ["Sent"] = "Envoy\195\169",
   ["Line at login when mail runs out soon"] = "Ligne \195\160 la connexion quand du courrier expire bient\195\180t",

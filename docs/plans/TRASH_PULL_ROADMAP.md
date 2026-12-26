@@ -29,7 +29,7 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 The rule: sell looks and thanks, never strength. Embers, gold and gear are never for sale, nothing paid is random, and no ad or offer pops up by itself.
 
 1. **The price beside the bonuses** (Kevin, 26 December 2026: "Build both"): one line under "Double the gold" and the "Ember cache", CA$3.99 once (`mobile/src/ads/RewardOffers.tsx`). Before the launch if a build fits, else with the 2 February update. Owed: a test purchase on a real phone, and the `remove_ads` product active for Trash Pull in Play Console.
-2. **Supporter pack** (the same "Build both"): looks only, CA$4.99 once, for the 2 February update. It shows once its product is active in Play Console, which waits for Kevin's yes.
+2. **Supporter pack** (the same "Build both"): looks only, CA$4.99 once, for the 2 February update. A title, a nameplate frame that breathes violet and gold, and a violet starburst for the PULL (the usual blast is already gold). Product `supporter_pack` (`mobile/src/ads/supporterPack.ts`), offered in Settings and on the season page, never on an event's page. It shows nothing until that product is active in Play Console, which waits for Kevin's yes, as does the store text's line on purchases (draft in `mobile/store/trash-pull/listing.md`).
 3. **Style shop**, free: frames, titles and looks for embers, so embers keep a use once the Hall is full. After the launch, not picked yet.
 4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
 5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.

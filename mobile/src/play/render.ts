@@ -442,6 +442,18 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" && HERO_LOOK.pull === "star") {
+      // the supporter pack's PULL blast: the same reach and time as the gold one, as a violet and white-gold starburst
+      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life);
+      k.fill.setColor(c4(0.5, 0.25, 1, 0.3 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, 0.66, 0.4, 1, life, 16, (p) => canvas.drawCircle(x, y, rr, p));
+      softStroke(k.glowStroke, 1, 0.94, 0.72, life, 7, (p) => canvas.drawCircle(x, y, rr * 0.8, p));
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + 0.2, long = i % 2 === 0, from = rr * 0.3, to = rr * (long ? 1.04 : 0.72);
+        k.stroke.setColor(long ? c4(1, 0.93, 0.66, 0.9 * life) : c4(0.78, 0.6, 1, 0.85 * life)); k.stroke.setStrokeWidth(long ? 6 : 4);
+        canvas.drawLine(x + Math.cos(a) * from, y + Math.sin(a) * from, x + Math.cos(a) * to, y + Math.sin(a) * to, k.stroke);
+      }
     } else if (e.k === "boom" || e.k === "burst") {
       // one-minute fights: the PULL's blast (gold) and a card's burst (blue-white; gold when it evolved a spell), racing out
       const full = e.k === "boom" ? 16 : 12, life = e.ttl / full, rr = r * (1.08 - 0.8 * life * life), gold = e.k === "boom" || e.d === 1;
@@ -471,17 +483,17 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
   if (run.blitz?.pullAt) {
-    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS));
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = HERO_LOOK.pull === "star";
     for (let i = 0; i < 3; i++) {
       const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
-      softStroke(k.glowStroke, 1, 0.6, 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+      softStroke(k.glowStroke, star ? 0.62 : 1, star ? 0.36 : 0.6, star ? 1 : 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
     }
-    k.stroke.setColor(c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(star ? c4(0.9, 0.8, 1, 0.6) : c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
       canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
     }
-    k.stroke.setColor(c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(star ? c4(0.7, 0.45, 1, 0.35 + 0.4 * done) : c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
     canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 

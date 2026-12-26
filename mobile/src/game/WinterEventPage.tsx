@@ -25,7 +25,7 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { twistDef } from "../campaign/twists";
 import { eventLevel, eventPhase, finishEvent, type EventDef } from "./winterEvent";
 import { eventFight, eventStage, winterRun } from "./winterRun";
-import { shownLook, titleName } from "./cosmetics";
+import { dressHero, titleName } from "./cosmetics";
 import { afterRun, seasonPreview } from "./seasonRun";
 import { shortDate, sw, type SeasonWord } from "./seasonWords";
 import { gameDay } from "./unlocks";
@@ -66,8 +66,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const start = () => {
     if (!hero || !h || !canStart) return;
     HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
-    const look = shownLook(account);
-    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    dressHero(account);
     setDone(null);
     setRun({ key: Date.now(), day: gameDay(), run: winterRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, def, crowdThin()) });
   };

@@ -7,11 +7,15 @@ import { windowLimiter } from "./companion-device.js";
 // account id, no device id, no name. The server adds them to that UTC day's totals and keeps nothing else (not the network
 // address either: it is used only for the rate limit, in memory). The player turns it off in the game's Settings.
 
+const ROAD = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
 /** The only events the server counts. */
 export const COUNTER_EVENTS = [
   "new", "open", "d1", "d7",
   "camp_start", "camp_win", "camp_loss", "camp_first_win",
-  "coop_start", "coop_end", "crypt_end", "remind_on"
+  "coop_start", "coop_end", "crypt_end", "remind_on",
+  // after 1.3.2: a normal fight won or lost in each zone of the road, to see where players get stuck
+  ...ROAD.map((z) => `camp_win_z${z}` as const), ...ROAD.map((z) => `camp_loss_z${z}` as const)
 ] as const;
 export type CounterEvent = (typeof COUNTER_EVENTS)[number];
 /** At most this many of one event in one send (a phone that was offline for days sends its queue at once). */

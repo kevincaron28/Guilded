@@ -420,9 +420,9 @@ awardSession = function(args)
     if tonumber(args[2]) then session.pricing.source = "officer" end
     ns.lootAwardQuote = session.pricing
   end
-  ns.runCommand("loot " .. name .. " " .. item .. " " .. gp)
+  ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. item .. " " .. gp)
   ns.lootAwardQuote = nil
-  if gp > 0 then ns.runCommand("gp " .. name .. " " .. gp .. " " .. (session.kind == "priority" and "Priority: " or "Council: ") .. item) end
+  if gp > 0 then ns.runCommand("gp " .. ns.util.nameArg(name) .. " " .. gp .. " " .. (session.kind == "priority" and "Priority: " or "Council: ") .. item) end
   sendAddon(string.format("AWARD|%s|%s", session.id, name), session.channel)
   if session.kind == "priority" then
     announce(string.format(L("%s goes to %s for %d GP."), session.item, name, gp) .. (offspecWin and (" " .. L("(off-spec)")) or ""))

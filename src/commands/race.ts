@@ -2,8 +2,10 @@ import { ChannelType, escapeMarkdown, MessageFlags, type ChatInputCommandInterac
 import { prisma } from "../database.js";
 import { asLang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
+import { editionLevelCap } from "../services/edition-facts.js";
+import { guildEdition } from "../services/game-edition.js";
 import { guildService } from "./context.js";
-import { addHallEntry, clampTop, createRaceChannel, editHallEntry, listHallEntries, loadRaceBoardData, MAX_TOP, memberNames, MIN_TOP, nearLevel, removeHallEntry, updateRaceBoard, LEVEL_CAP, type HallEditError } from "../services/race-board.js";
+import { addHallEntry, clampTop, createRaceChannel, editHallEntry, listHallEntries, loadRaceBoardData, MAX_TOP, memberNames, MIN_TOP, nearLevel, removeHallEntry, updateRaceBoard, type HallEditError } from "../services/race-board.js";
 
 // `/character race ...` (8.5 track B1): members find levelling partners (everyone is on the board, there is no hide option);
 // officers switch the board off or back on (it is on by default and posts once /setup has created or adopted its channel). Bilingual by the guild's language, like the board itself.
@@ -36,15 +38,15 @@ export async function executeRace(interaction: ChatInputCommandInteraction, cont
   const fr = asLang(settings?.language) === "fr";
   const t = (en: string, french: string) => fr ? french : en;
   const action = interaction.options.getString("action", true);
+  const edition = await guildEdition(prisma, context.guildId), cap = editionLevelCap(edition);
   const reply = (content: string) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   if (action === "near") {
-    const edition = (await prisma.guild.findUnique({ where: { id: context.guildId }, select: { gameEdition: true } }))?.gameEdition ?? "forever";
-    const mine = await prisma.character.findMany({ where: { memberId: context.memberId, level: { not: null } }, select: { name: true, level: true }, orderBy: { level: "desc" } });
+    const mine = await prisma.character.findMany({ where: { memberId: context.memberId, gameEdition: edition, level: { not: null } }, select: { name: true, level: true }, orderBy: { level: "desc" } });
     const top = mine[0];
     if (!top?.level) { await reply(t("None of your characters has a reported level yet.", "Aucun de tes personnages n'a encore de niveau rapporté.")); return; }
-    if (top.level >= LEVEL_CAP) { await reply(t(`${escapeMarkdown(top.name)} is already level ${LEVEL_CAP}.`, `${escapeMarkdown(top.name)} est déjà niveau ${LEVEL_CAP}.`)); return; }
+    if (top.level >= cap) { await reply(t(`${escapeMarkdown(top.name)} is already level ${cap}.`, `${escapeMarkdown(top.name)} est déjà niveau ${cap}.`)); return; }
     const data = await loadRaceBoardData(prisma, context.guildId, edition);
-    const rows = nearLevel(data.rows, top.level, new Set(mine.map(row => row.name.toLowerCase())));
+    const rows = nearLevel(data.rows, top.level, new Set(mine.map(row => row.name.toLowerCase())), undefined, undefined, cap);
     await reply(rows.length
       ? t(`Near ${escapeMarkdown(top.name)} (level ${top.level}):\n`, `Près de ${escapeMarkdown(top.name)} (niveau ${top.level}) :\n`) + rows.map(row => `• ${escapeMarkdown(row.name)} — ${row.className}, ${t("level", "niveau")} ${row.level}`).join("\n")
       : t(`Nobody else is within 3 levels of ${escapeMarkdown(top.name)} yet.`, `Personne n'est à 3 niveaux ou moins de ${escapeMarkdown(top.name)} pour le moment.`));
@@ -56,35 +58,35 @@ export async function executeRace(interaction: ChatInputCommandInteraction, cont
     const count = clampTop(interaction.options.getInteger("count") ?? undefined);
     await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardTop: count } });
     if (interaction.guild) await updateRaceBoard(interaction.guild).catch(() => false);
-    await reply(t(`The Race to 60 board now lists the top ${count}.`, `Le tableau de la course au 60 liste maintenant le top ${count}.`));
+    await reply(t(`The Race to ${cap} board now lists the top ${count}.`, `Le tableau de la course au ${cap} liste maintenant le top ${count}.`));
     return;
   }
   if (action === "end" || action === "resume") {
     await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceEnded: action === "end" } });
     if (interaction.guild) await updateRaceBoard(interaction.guild).catch(() => false);
-    await reply(action === "end" ? t("The race is over: the board now shows the Hall of Fame, every level 60 in arrival order. New 60s are still added.", "La course est terminée : le tableau montre le temple de la renommée, tous les niveaux 60 par ordre d'arrivée. Les nouveaux 60 sont toujours ajoutés.")
+    await reply(action === "end" ? t(`The race is over: the board now shows the Hall of Fame, every level ${cap} in arrival order. New ${cap}s are still added.`, `La course est terminée : le tableau montre le temple de la renommée, tous les niveaux ${cap} par ordre d'arrivée. Les nouveaux ${cap} sont toujours ajoutés.`)
       : t("The race is back on: the board shows the top again.", "La course reprend : le tableau montre de nouveau le top."));
     return;
   }
   if (action === "board-off") {
     await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardEnabled: false } });
-    await reply(t("Race to 60 board off. The existing message stays; delete it if you wish.", "Tableau de la course au 60 désactivé. Le message existant reste ; supprime-le si tu le souhaites."));
+    await reply(t(`Race to ${cap} board off. The existing message stays; delete it if you wish.`, `Tableau de la course au ${cap} désactivé. Le message existant reste ; supprime-le si tu le souhaites.`));
     return;
   }
   if (action === "board-on") {
     if (!interaction.guild) throw new Error("Server only / Serveur seulement.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const picked = interaction.options.getChannel("channel");
-    const made = picked || settings?.raceBoardChannelId ? null : await createRaceChannel(interaction.guild, settings?.memberRoleId ?? null, fr ? "fr" : "en").catch(() => null);
+    const made = picked || settings?.raceBoardChannelId ? null : await createRaceChannel(interaction.guild, settings?.memberRoleId ?? null, fr ? "fr" : "en", edition).catch(() => null);
     const channelId = picked?.id ?? settings?.raceBoardChannelId ?? made?.id ?? null;
     const openNote = made?.open ? t(" It is visible to everyone because no member role is set; restrict it later.", " Il est visible par tous car aucun rôle membre n'est défini ; restreins-le plus tard.") : "";
     if (!channelId) {
-      await interaction.editReply({ content: t("Pick the channel with the channel option: I could not create the race-to-60 channel (needs Manage Channels).", "Choisis le salon avec l'option channel : je n'ai pas pu créer le salon course-au-60 (il faut Gérer les salons).") });
+      await interaction.editReply({ content: t(`Pick the channel with the channel option: I could not create the race-to-${cap} channel (needs Manage Channels).`, `Choisis le salon avec l'option channel : je n'ai pas pu créer le salon course-au-${cap} (il faut Gérer les salons).`) });
       return;
     }
     await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardEnabled: true, raceBoardChannelId: channelId, ...(picked && picked.id !== settings?.raceBoardChannelId ? { raceBoardMessageId: null } : {}) } });
     const posted = await updateRaceBoard(interaction.guild);
-    await interaction.editReply({ content: t(`Race to 60 board ${posted ? "posted" : "saved; it appears on the next refresh"} in <#${channelId}>. It is edited in place, never re-posted.${openNote}`, `Tableau de la course au 60 ${posted ? "publié" : "enregistré ; il apparaîtra au prochain rafraîchissement"} dans <#${channelId}>. Il est modifié sur place, jamais republié.${openNote}`), allowedMentions: { parse: [] } });
+    await interaction.editReply({ content: t(`Race to ${cap} board ${posted ? "posted" : "saved; it appears on the next refresh"} in <#${channelId}>. It is edited in place, never re-posted.${openNote}`, `Tableau de la course au ${cap} ${posted ? "publié" : "enregistré ; il apparaîtra au prochain rafraîchissement"} dans <#${channelId}>. Il est modifié sur place, jamais republié.${openNote}`), allowedMentions: { parse: [] } });
   }
 }
 
@@ -99,6 +101,7 @@ const hallError = (error: HallEditError, fr: boolean) => ({
 // Officers keep the permanent Hall of Fame right (8.5 audit): list, add a missed character, remove a wrong entry, correct a detail.
 async function executeHall(interaction: ChatInputCommandInteraction, context: { guildId: string }, action: string, settings: Awaited<ReturnType<typeof guildService.getSettings>>, reply: (content: string) => Promise<unknown>): Promise<void> {
   const fr = asLang(settings?.language) === "fr", lang = fr ? "fr" : "en";
+  const edition = await guildEdition(prisma, context.guildId), cap = editionLevelCap(edition);
   const t = (en: string, french: string) => fr ? french : en;
   if (action === "hall-list") {
     const entries = await listHallEntries(prisma, context.guildId);
@@ -109,20 +112,19 @@ async function executeHall(interaction: ChatInputCommandInteraction, context: { 
   if (!name) { await reply(t("Give the character's name or number in the name option.", "Indique le nom ou le numéro du personnage dans l'option name.")); return; }
   const channelId = settings?.raceBoardChannelId;
   const channel = channelId && interaction.guild ? await interaction.guild.channels.fetch(channelId).catch(() => null) : null;
-  if (!channel?.isTextBased() || !("send" in channel)) { await reply(t("The Race to 60 channel is not set up (see board-on).", "Le salon de la course au 60 n'est pas configuré (voir board-on).")); return; }
+  if (!channel?.isTextBased() || !("send" in channel)) { await reply(t(`The Race to ${cap} channel is not set up (see board-on).`, `Le salon de la course au ${cap} n'est pas configuré (voir board-on).`)); return; }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const say = (content: string) => interaction.editReply({ content, allowedMentions: { parse: [] } });
   const dateText = interaction.options.getString("date");
   const reachedAt = dateText ? parseHallDate(dateText) : null;
   if (dateText && !reachedAt) { await say(hallError("bad-date", fr)); return; }
-  const edition = (await prisma.guild.findUnique({ where: { id: context.guildId }, select: { gameEdition: true } }))?.gameEdition ?? "forever";
   const data = await loadRaceBoardData(prisma, context.guildId, edition);
   const names = interaction.guild ? await memberNames(interaction.guild, [...new Set(data.rows.flatMap(row => row.discordId ? [row.discordId] : []))]) : new Map<string, string>();
   const nameOf = (id: string) => names.get(id) ?? null;
   const target = channel as unknown as Parameters<typeof addHallEntry>[1];
   const className = interaction.options.getString("class");
   if (action === "hall-add") {
-    const result = await addHallEntry(prisma, target, context.guildId, { name, className, reachedAt }, data.rows, lang, nameOf);
+    const result = await addHallEntry(prisma, target, context.guildId, { name, className, reachedAt }, data.rows, lang, nameOf, undefined, edition);
     await say(result.ok ? t(`Added to the Hall of Fame as #${result.entry.order}: ${escapeMarkdown(result.entry.name)}.`, `Ajouté au temple sous le n° ${result.entry.order} : ${escapeMarkdown(result.entry.name)}.`) : hallError(result.error, fr));
     return;
   }

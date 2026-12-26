@@ -131,12 +131,12 @@ export const THEMED_FR: Partial<Record<VoiceEvent, readonly string[]>> = {
     "Cette surprise-là mérite sa chanson de taverne !", "Du balcon de la roulotte aux livres d’histoire !"
   ],
   duelSummaryTitle: ["Ça continue dans l’arène !", "Nouvelles de la taverne !", "Pendant ce temps-là, au parc…", "La bobine suivante !"],
-  hallTitle: ["🏆 Ding ! N° {order} au niveau 60 !", "🏆 N° {order} au niveau 60 : sonnez les cors !", "🏆 N° {order} au niveau 60 : party au parc !", "🏆 N° {order} au niveau 60 : générique !"],
+  hallTitle: ["🏆 Ding ! N° {order} au niveau {cap} !", "🏆 N° {order} au niveau {cap} : sonnez les cors !", "🏆 N° {order} au niveau {cap} : party au parc !", "🏆 N° {order} au niveau {cap} : générique !"],
   hallHead: [
-    "**{n}** héros au niveau 60, par ordre d’arrivée. Ding après ding !",
-    "**{n}** au niveau 60, par ordre d’arrivée. Le camp de guerre se remplit !",
-    "**{n}** au niveau 60, par ordre d’arrivée. Le parc est plein de légendes !",
-    "**{n}** au niveau 60, par ordre d’entrée en scène."
+    "**{n}** héros au niveau {cap}, par ordre d’arrivée. Ding après ding !",
+    "**{n}** au niveau {cap}, par ordre d’arrivée. Le camp de guerre se remplit !",
+    "**{n}** au niveau {cap}, par ordre d’arrivée. Le parc est plein de légendes !",
+    "**{n}** au niveau {cap}, par ordre d’entrée en scène."
   ],
   anniversary: [
     "🎂 **{name}** fête ses {years} {unit} ! Du gâteau pour tout le raid !",

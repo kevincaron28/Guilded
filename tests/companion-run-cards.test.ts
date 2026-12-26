@@ -82,5 +82,9 @@ describe("run cards carry the role grade (10.0)", () => {
     const lua = runCardsToLua(cards).join("\n");
     expect(lua).toContain("r = 87");
     expect(parseRunCards(lua)).toEqual(cards);
+    // An early grade travels as e; a full one wins over it.
+    const early = cleanRunCards({ a: [{ n: "Kev", l: 52, e: 62, w: 3 }, { n: "Bob", r: 70, e: 10 }, { n: "Zed", e: 101 }] });
+    expect(early).toEqual({ a: [{ n: "Kev", l: 52, e: 62 }, { n: "Bob", r: 70 }, { n: "Zed" }] });
+    expect(parseRunCards(runCardsToLua(early).join("\n"))).toEqual(early);
   });
 });

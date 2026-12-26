@@ -21,7 +21,8 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
   - A part with no data (no deaths recorded) is left out and the others are re-weighted.
 - Minus 5 per own death, 0-100, rounded.
 - Group: same role + dungeon (Scarlet wings and endgame wings apart, ratingDungeonKey) + 5-level band, plus class for DPS. When fewer
-  than 20 players' runs compare, class is dropped, then the level band; below 20 in the whole dungeon there is no grade yet.
+  than 20 players' runs compare, class is dropped, then the level band; below 20 in the whole dungeon the grade is an
+  early one (next section), and below 10 there is none.
 - Current official season only. Every guild's valid completed runs count for the comparison (test servers excluded); a run several
   guilds hold is graded once (the copy most players reported) and every copy gets the grade.
 - Recomputed every 15 minutes by the bot (main.ts), writing only changed rows (DungeonRunPlayer.roleGrade, roleGradeOf; migration
@@ -37,11 +38,23 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
 - Discord: /leaderboard board: Role grades: tanks | healers | DPS (the guild's own members and guildmates).
 - Board score: the average of a player's best grade in each dungeon, best eight dungeons, from three graded dungeons.
 
+## Early grades from 10 runs (version 3, 26 December 2026)
+
+Kevin's pick ("Merge, early at 10") for healers and tanks, who are one a run. When fewer than 20 but at least 10 runs of the role compare
+in the whole dungeon, the run gets an early grade (`roleGradeOf` 10 to 19, `isEarlyGrade`). Class and level band are not used for it, and
+avoidable damage still waits for 20. Study: typical error 10 points, against 7 with 20 runs.
+
+- Marked everywhere: "~62" on the website and the in-game card (with one line saying what ~ means), "early grade 62" on the Discord card.
+- It travels to the game as `e`, not `r`: an addon or companion that cannot mark it shows nothing.
+- Never counted on a role board, in the guild's boards or in the group finder's scores; those ask for `roleGradeOf` 20 or more. A character
+  page shows early grades only for a role without any full one.
+- It becomes a full grade by itself at the first regrade with 20 runs.
+
 ## Why there is no grade yet (26 December 2026)
 
 A run without a grade used to say nothing. Every regrade now counts the gradable runs of each role and dungeon (in memory,
 `gradeProgress` in role-grades.ts), and `roleWaitsOf` turns that into one number per card row: `w` = how many more runs of the role the
-dungeon needs, 0 = the game's meter gave no numbers for that player. The companion passes `w` on, the addon's result card writes one
+dungeon needs for its first (early) grades, 0 = the game's meter gave no numbers for that player. The companion passes `w` on, the addon's result card writes one
 line from it (`results.gradeNote`), and the website says it under a run's party, on the character page and on the role boards
 (`progress` in roles.json). Nothing is said before the first count after a restart, outside the season, or for a player who was there
 for less than half the run. The 20-run rule itself did not change.

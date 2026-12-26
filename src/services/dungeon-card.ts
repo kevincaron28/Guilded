@@ -105,9 +105,10 @@ export function meterLine(detail: Pick<Detail, "meter">, meterSec: number | unde
   return undefined;
 }
 
-/** (10.0) The player's role grade on the card: "grade 87" (note 87), when the run was graded before its post. */
-export function gradeLine(detail: { roleGrade?: number | undefined }, lang: Lang): string | undefined {
-  return typeof detail.roleGrade === "number" ? `${lang === "fr" ? "note" : "grade"} ${detail.roleGrade}` : undefined;
+/** (10.0) The player's role grade on the card: "grade 87" (note 87), or "early grade 62" while fewer than 20 runs compare. */
+export function gradeLine(detail: { roleGrade?: number | undefined; roleGradeEarly?: boolean | undefined }, lang: Lang): string | undefined {
+  if (typeof detail.roleGrade !== "number") return undefined;
+  return `${detail.roleGradeEarly ? lang === "fr" ? "note provisoire" : "early grade" : lang === "fr" ? "note" : "grade"} ${detail.roleGrade}`;
 }
 
 /** The party with duplicates removed, guild first. Without per-player details only names are known. */
@@ -367,8 +368,8 @@ function ratingColumns(detail: Detail): { total: number; gain: number } | Record
 
 /** One player of the in-game result card (9.3.5): short keys keep the Lua file small. */
 /** `r` (10.0): the player's role grade 0-100 (role-grades.ts), added when the answer is built, never stored in the receipt.
- * `w`: why there is no grade yet (roleWaitsOf): 0 the game's meter gave no numbers, else how many more runs of the role this dungeon needs. */
-export type ReceiptCardRow = { n: string; l?: number; g?: string; a?: number; t?: number; r?: number; w?: number };
+ * `e` instead: an early grade (fewer than 20 runs compare). `w`: why there is no grade yet (roleWaitsOf): 0 the game's meter gave no numbers, else how many more runs of the role this dungeon needs. */
+export type ReceiptCardRow = { n: string; l?: number; g?: string; a?: number; t?: number; r?: number; e?: number; w?: number };
 export const RECEIPT_CARD_PLAYERS = 5;
 
 /**
@@ -399,8 +400,8 @@ export function runCardsOf(rows: { runRef: string; card?: unknown }[], maxRuns =
       const row = raw as Partial<ReceiptCardRow> | null;
       if (!row || typeof row.n !== "string" || !row.n) return [];
       const whole = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.round(value) : undefined;
-      const [l, a, t, r, w] = [whole(row.l), whole(row.a), whole(row.t), whole(row.r), whole(row.w)];
-      return [{ n: row.n.slice(0, 40), ...(l !== undefined ? { l } : {}), ...(typeof row.g === "string" && row.g ? { g: row.g.slice(0, 24) } : {}), ...(a !== undefined && t !== undefined ? { a, t } : {}), ...(r !== undefined && r >= 0 && r <= 100 ? { r } : w !== undefined && w >= 0 && w <= 99 ? { w } : {}) }];
+      const [l, a, t, r, e, w] = [whole(row.l), whole(row.a), whole(row.t), whole(row.r), whole(row.e), whole(row.w)];
+      return [{ n: row.n.slice(0, 40), ...(l !== undefined ? { l } : {}), ...(typeof row.g === "string" && row.g ? { g: row.g.slice(0, 24) } : {}), ...(a !== undefined && t !== undefined ? { a, t } : {}), ...(r !== undefined && r >= 0 && r <= 100 ? { r } : e !== undefined && e >= 0 && e <= 100 ? { e } : w !== undefined && w >= 0 && w <= 99 ? { w } : {}) }];
     }).slice(0, RECEIPT_CARD_PLAYERS);
     if (players.length) out[runRef] = players;
   }

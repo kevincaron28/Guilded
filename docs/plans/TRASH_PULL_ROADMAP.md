@@ -38,7 +38,7 @@ answer it, because each phone reports its own first day, "back the day after" an
 - [ ] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Built 25 December; merge, the key on the server (owner-dashboard README, "Trash Pull") and a bot redeploy wait for Kevin's yes. Deploy the dashboard first.
 - [ ] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`): each run counted as a new player and left an empty "Adventurer" account. Merge this before the launch. Branches made before it still count when their tests run.
 - [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
-- **Where players lose** (needs a game update after 1.3.2): today a loss says only "campaign fight lost". Add one count per zone (`camp_loss_z1` to `camp_loss_z8`), make `camp_first_win` count only a hero's first win (replays count too today), accept the new names in `trash-pull-counter.ts` before the game sends them, and add them to the privacy page.
+- [ ] **Where players lose**: built 26 December 2026 (branch `trash-pull-loss-zones`, dashboard branch `claude/trash-pull-loss-zones`). One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win. Order: deploy the dashboard, then the bot, then release a game version that sends them (after 1.3.2).
 
 ## The redesign: what is left for after the launch
 

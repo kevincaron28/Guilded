@@ -950,7 +950,8 @@ local DE = {
   ["Nov"] = "Nov",
   ["Dec"] = "Dez",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
-  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Auf einem Hardcore-Realm gehen die Tode deiner Charaktere und ihre Lebenszeit in den Discord der Gilde: eine Todeskarte, der Friedhof und die Rangliste der \195\156berlebenden.",
+  -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
+  ["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Bei einem Hardcore-Charakter gehen sein Tod und seine Lebenszeit an deine Gilde: der Friedhof und die Rangliste der \195\156berlebenden in diesem Fenster und eine Todeskarte im Discord der Gilde.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -1578,7 +1579,8 @@ local ES = {
   ["Nov"] = "nov",
   ["Dec"] = "dic",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
-  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "En un reino Hardcore, las muertes de tus personajes y su tiempo con vida van al Discord de la hermandad: una tarjeta de muerte, el cementerio y la clasificaci\195\179n de supervivientes.",
+  -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
+  ["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Con un personaje Hardcore, su muerte y su tiempo con vida llegan a tu hermandad: el cementerio y la clasificaci\195\179n de supervivientes en esta ventana, y una tarjeta de muerte en el Discord de la hermandad.",
 }
 -- END ES
 
@@ -2055,4 +2057,5 @@ FR["Sep"] = "sept."
 FR["Oct"] = "oct."
 FR["Nov"] = "nov."
 FR["Dec"] = "d\195\169c."
-FR["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Sur un royaume Hardcore, les morts de tes personnages et leur temps en vie vont dans le Discord de la guilde : une carte de mort, le cimeti\195\168re et le classement des survivants."
+-- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
+FR["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Avec un personnage Hardcore, sa mort et son temps en vie sont partag\195\169s avec ta guilde : le cimeti\195\168re et le classement des survivants dans cette fen\195\170tre, et une carte de mort dans le Discord de la guilde."

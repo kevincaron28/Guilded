@@ -2174,7 +2174,7 @@ ns.MODULES = {
   { key = "raidrecap", name = "Raid recap", desc = "your raid night on one card: bosses, tries, loot, who came", commands = { "raidrecap" } },
   { key = "groupfinder", name = "Guild groups", desc = "the guild's open groups from the Discord group finder and the phone: join, leave, invite", commands = { "groups" } },
   { key = "worldpvp", name = "World PvP stats", desc = "open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish", commands = { "worldpvp", "wpvp", "enemies" } },
-  { key = "hardcore", name = "Hardcore death cards", desc = "on a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board", commands = { "hardcore" } },
+  { key = "hardcore", name = "Hardcore graveyard", desc = "on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord", commands = { "hardcore", "graveyard" } },
   { key = "duels", name = "Guild duels", desc = "duel results between guildmates and a leaderboard", commands = { "duels" } },
   { key = "imports", name = "Loot imports", desc = "softres.it lists and That's My BiS priorities", commands = { "import", "tmb" } },
 }

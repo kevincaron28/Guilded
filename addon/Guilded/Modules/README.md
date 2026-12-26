@@ -75,6 +75,8 @@ privacy boundaries and the two-client acceptance test.
 | GuildMap.lua | `guildmap` | GuildedMap | 5.0: guildmates as dots on the world map and minimap (`P\|map\|x\|y\|class\|level`, `G` = gone, `Q` = rate-limited position refresh); `/guilded map share\|show on\|off` |
 | Scores.lua | `scores` | GuildedScore | 5.0: a dungeon score per player from recorded runs (best run per dungeon), on tooltips; `S\|score\|dungeons`; `/guilded score [player\|top]` |
 | GuildLog.lua | `guildlog` | (none) | 7.5.0: the game's guild event log saved past its short window; `/guilded guildlog` |
+| Hardcore.lua | `hardcore` | (none) | 10.1: the player's own Hardcore characters, their time alive (after `/played`, plus the time seen since) and their death; uploaded for the Discord death card and boards; `/guilded hardcore on/off` |
+| Graveyard.lua | `hardcore` | GuildedHC | 26 Dec 2026: the Hardcore page under Guild and `/guilded graveyard [sample]`: the guild's fallen and who is longest alive, from guildmates' addons (`A` living, `D` fallen, `Q` digest question at login, `X` stopped sharing) and the game's own death line for guild members. Listed only on a Hardcore character; silent on every other one. The file header says what it can and cannot know |
 | Recruit.lua | `recruit` | GuildedRec | 7.5.0: officers' prospect list (the automatic welcome whisper was removed in 9.2) |
 | ChatTags.lua | `chattags` | (none) | 7.5.0: personal opt-in, an alt's main name in guild/officer chat from the standings' account groups |
 | GuildBank.lua | `guildbank` | (none) | 7.5.0: snapshot of the viewable guild bank tabs and gold when opened; `/guilded gbank` |

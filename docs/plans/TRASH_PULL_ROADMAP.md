@@ -24,6 +24,16 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+## Purchases and rewards (plan of 25 December 2026)
+
+The rule: sell looks and thanks, never strength. Embers, gold and gear are never for sale, nothing paid is random, and no ad or offer pops up by itself.
+
+1. **The price beside the bonuses** (Kevin, 26 December 2026: "Build both"): one line under "Double the gold" and the "Ember cache", CA$3.99 once (`mobile/src/ads/RewardOffers.tsx`). Before the launch if a build fits, else with the 2 February update. Owed: a test purchase on a real phone, and the `remove_ads` product active for Trash Pull in Play Console.
+2. **Supporter pack** (the same "Build both"): looks only, CA$4.99 once, for the 2 February update. It shows once its product is active in Play Console, which waits for Kevin's yes.
+3. **Style shop**, free: frames, titles and looks for embers, so embers keep a use once the Hall is full. After the launch, not picked yet.
+4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
+5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
+
 ## Screen polish, left over from 24 December 2026
 
 - White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.

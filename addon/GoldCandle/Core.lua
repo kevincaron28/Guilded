@@ -156,24 +156,42 @@ local function playerGUID()
   local guid = UnitGUID and UnitGUID("player")
   return usable(guid) and guid or nil
 end
+-- (0.8.0) A Forever character's last name, from its full name ("Lebowski Holyroller" -> "Holyroller"); nil elsewhere.
+local function lastName(name) return type(name) == "string" and name:match("^%S+%s+(%S.-)%s*$") or nil end
+local function sameRealm(a, b)
+  return type(a) == "string" and type(b) == "string" and a:lower():gsub("%s", "") == b:lower():gsub("%s", "")
+end
 local function clientRealm()
   local realm = GetRealmName and GetRealmName()
   if not usable(realm) and GetNormalizedRealmName then realm = GetNormalizedRealmName() end
   if not usable(realm) and UnitFullName then
+    -- WoW Forever answers with the character's last name here, not a realm (seen in game, 26 December 2026): taken as
+    -- one, every character had an auction house of its own, and none saw the others' stock, mail or prices.
     local _, fullRealm = UnitFullName("player")
-    realm = fullRealm
+    if usable(fullRealm) and not sameRealm(fullRealm, lastName(ns.playerName())) then realm = fullRealm end
   end
   return usable(realm) and realm ~= "Unknown" and realm or nil
+end
+-- The realm names that are only a character's last name, among everything saved.
+local function nameRealms(db)
+  local out = {}
+  for key, c in pairs(type(db.chars) == "table" and db.chars or {}) do
+    local name, realm = tostring(key):match("^(.-) %- (.+)$")
+    if sameRealm(realm, lastName(name)) then out[realm] = true end
+    if type(c) == "table" and sameRealm(c.realm, lastName(name)) then out[c.realm] = true end
+  end
+  return out
 end
 local function legacyRealm()
   local db = GoldCandleDB
   if type(db) ~= "table" then return nil end
   local settings = type(db.settings) == "table" and db.settings or {}
-  if usable(settings.realm) and settings.realm ~= "Unknown" then return settings.realm end
+  local wrong = nameRealms(db)
+  if usable(settings.realm) and settings.realm ~= "Unknown" and not wrong[settings.realm] then return settings.realm end
   local only
   for _, c in pairs(type(db.chars) == "table" and db.chars or {}) do
     local r = type(c) == "table" and c.realm
-    if usable(r) and r ~= "Unknown" then
+    if usable(r) and r ~= "Unknown" and not wrong[r] then
       if only and only ~= r then return nil end
       only = r
     end
@@ -183,13 +201,16 @@ end
 function ns.realmName()
   local realm, guid = clientRealm(), playerGUID()
   local saved = ns.db().settings.realmByCharacter
+  local last = lastName(ns.playerName())
+  if guid and last and sameRealm(saved[guid], last) then saved[guid] = nil end
   if realm and guid then saved[guid] = realm end
   if not realm and guid and usable(saved[guid]) then realm = saved[guid] end
   if not realm then
     -- WoW Forever often names no realm. Data saved before 0.3 used the realm last named
     -- (settings.realm) or the one TSM keyed every character with; keep using it so this
     -- character's ledger and prices stay where they are. /gc realm changes it.
-    realm = legacyRealm()
+    -- With none of those, a Forever character (it has a last name) is on "Forever", so all of yours share one house.
+    realm = legacyRealm() or (last and "Forever")
     if realm and guid then saved[guid] = realm end
   end
   return realm or "Unknown"
@@ -794,6 +815,115 @@ function ns.fixUnknownRealm()
   -- Unknown house prices have no trustworthy realm provenance and stay isolated.
 end
 
+-- (0.8.0) Characters, prices and history saved under a character's last name as if it were its realm (see clientRealm)
+-- move to the real one, so all your characters share one auction house again. Of two copies of one thing, the one seen
+-- last stays; what only one of them has is kept.
+local WHERE = { "bags", "bank", "mail", "auctions" }
+local function joinChar(a, b) -- a: seen last
+  for _, where in ipairs(WHERE) do
+    local mine, other = a[where], b[where]
+    if type(other) == "table" then
+      local at, otherAt = tonumber(a[where .. "At"]) or 0, tonumber(b[where .. "At"]) or 0
+      if type(mine) ~= "table" or otherAt > at or (otherAt == at and next(mine) == nil) then a[where], a[where .. "At"] = other, b[where .. "At"] end
+    end
+  end
+  for field, value in pairs(b) do if a[field] == nil and field ~= "resolvedTo" then a[field] = value end end
+  return a
+end
+local function joinPrices(a, b)
+  a.prices = type(a.prices) == "table" and a.prices or {}
+  for id, e in pairs(type(b.prices) == "table" and b.prices or {}) do
+    local mine = a.prices[id]
+    if type(mine) ~= "table" or (type(e) == "table" and (tonumber(e.seen) or 0) > (tonumber(mine.seen) or 0)) then a.prices[id] = e end
+  end
+  for field, value in pairs(b) do
+    if field ~= "prices" and (a[field] == nil or (type(value) == "number" and type(a[field]) == "number" and value > a[field])) then a[field] = value end
+  end
+end
+function ns.fixNameRealms()
+  local db, realm = ns.db(), ns.realmName()
+  if realm == "Unknown" then return 0 end
+  local wrong = nameRealms(db)
+  wrong[realm] = nil
+  if not next(wrong) then return 0 end
+  local moved, count = {}, 0
+  for key in pairs(db.chars) do
+    local name, r = tostring(key):match("^(.-) %- (.+)$")
+    if wrong[r] then moved[key] = name .. " - " .. realm; count = count + 1 end
+  end
+  for key, to in pairs(moved) do
+    local c, there = db.chars[key], db.chars[to]
+    db.chars[key] = nil
+    if type(c) == "table" then
+      if type(there) == "table" then
+        -- A name-only entry never wins over a character that was seen.
+        if c.placeholder and not there.placeholder or not (there.placeholder and not c.placeholder) and (tonumber(there.seen) or 0) > (tonumber(c.seen) or 0) then c, there = there, c end
+        if not there.placeholder then c = joinChar(c, there) end
+      end
+      if c.realm ~= nil then c.realm = realm end
+      db.chars[to] = c
+    end
+  end
+  for key, to in pairs(moved) do
+    local log, there = db.gold[key], db.gold[to]
+    if type(log) == "table" then
+      db.gold[key] = nil
+      if type(there) == "table" then
+        local newer, older = log, there
+        if (log[#log] and log[#log][1] or 0) < (there[#there] and there[#there][1] or 0) then newer, older = there, log end
+        local at, all = {}, {}
+        for _, list in ipairs({ older, newer }) do
+          for _, point in ipairs(list) do if type(point) == "table" and type(point[1]) == "number" then at[point[1]] = point[2] end end
+        end
+        for hour, copper in pairs(at) do all[#all + 1] = { hour, copper } end
+        table.sort(all, function(x, y) return x[1] < y[1] end)
+        log = all
+      end
+      db.gold[to] = log
+      if ns.thinGold then ns.thinGold(log) end
+    end
+  end
+  local houses = {}
+  for key in pairs(db.realms) do
+    local r, faction = tostring(key):match("^(.+) %- (.-)$")
+    if wrong[r] then houses[key] = realm .. " - " .. faction end
+  end
+  for key, to in pairs(houses) do
+    local house = db.realms[key]
+    db.realms[key] = nil
+    if type(house) == "table" then
+      if type(db.realms[to]) == "table" then joinPrices(db.realms[to], house) else db.realms[to] = house end
+    end
+  end
+  for guid, r in pairs(db.settings.realmByCharacter) do if wrong[r] then db.settings.realmByCharacter[guid] = realm end end
+  if wrong[db.settings.realm] then db.settings.realm = realm end
+  -- Everything else that names a character by its key: the ledger, sent mail, mail roles, the craft queue, daily runs.
+  local function rename(t)
+    local keys
+    for k, v in pairs(t) do
+      if type(v) == "table" then rename(v) elseif moved[v] then t[k] = moved[v] end
+      if moved[k] then keys = keys or {}; keys[#keys + 1] = k end
+    end
+    for _, k in ipairs(keys or {}) do
+      if t[moved[k]] == nil then t[moved[k]] = t[k] end
+      t[k] = nil
+    end
+  end
+  for field, value in pairs(db) do
+    if type(value) == "table" and field ~= "chars" and field ~= "gold" and field ~= "realms" and field ~= "names" and field ~= "vendor" and field ~= "recovery" then rename(value) end
+  end
+  if ns.pricesChanged then ns.pricesChanged() end
+  ns.inventoryRevision = (ns.inventoryRevision or 0) + 1
+  return count
+end
+-- The same for characters another WoW account saved: their key and record under your realm.
+function ns.realRealmKey(key, c)
+  local name, r = tostring(key):match("^(.-) %- (.+)$")
+  if not name or not sameRealm(r, lastName(name)) or ns.realmName() == "Unknown" then return key end
+  if type(c) == "table" and c.realm ~= nil then c.realm = ns.realmName() end
+  return name .. " - " .. ns.realmName()
+end
+
 local function hasData(db)
   if type(db) ~= "table" then return false end
   for _, key in ipairs({"realms", "chars", "groups", "items", "gold", "names"}) do
@@ -879,6 +1009,7 @@ ns.on("PLAYER_LOGIN", function()
   end
   db.settings.nativeLogin = true
   ns.fixUnknownRealm()
+  ns.fixNameRealms()
   local c = ns.char()
   c.name, c.realm, c.faction, c.guid = ns.playerName(), ns.realmName(), ns.faction(), playerGUID()
   local _, class = UnitClass("player")

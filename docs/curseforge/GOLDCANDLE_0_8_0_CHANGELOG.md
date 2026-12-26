@@ -22,6 +22,8 @@ This file covers what changed since 0.7.0.
 
 ## Fixes
 
+- **All your characters share one auction house again.** WoW Forever gives a character's last name where a realm would be, so each character had its own prices, and your other characters' mail and stock did not count as yours. What was saved that way moves over at your next login.
+- **The mailbox's Open all** no longer covers the game's **Prev** button.
 - **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first. **Open all** takes the gold of every mail even with full bags, and goes on past a mail that cannot be taken. Expired mail is no longer announced.
 - **Shopping lists** buy gear and recipes only up to the quantity you asked for, cheapest first.
 - **Sniper** shows a skipped listing once instead of over and over, and stays out of the daily run.

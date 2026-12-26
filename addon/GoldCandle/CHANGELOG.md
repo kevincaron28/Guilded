@@ -29,6 +29,13 @@ A detail panel beside the window, and Edit post (like TSM's Auctioning page):
 
 Streamer mode: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***` in GoldCandle's window, minimap tooltip, cards and chat lines. Auction prices stay.
 
+Fixes from the test in game (26 December 2026):
+
+- **All your characters share one auction house again.** WoW Forever gives a character's last name where a realm would be, and GoldCandle took it for one: each character had its own prices, your other characters' mail showed as plain **Mail** instead of **From an alt**, the mailbox list missed most of them, and their stock did not count for shopping lists and posting. What was saved that way moves to the right realm at your next login: prices, holdings, gold history and the ledger. Of two copies the newest stays.
+- **Mailbox**: GoldCandle's **Open all** sits under the inbox, off the game's **Prev** button.
+- **Level up**: a backup craft counts the crafts of its own step only, not those of the next step too.
+- **Hover text** follows the line under the mouse while a list scrolls.
+
 Fixes from a full review of the addon before this release:
 
 - **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first; it says so instead. **Open all** still takes the gold of every mail when your bags are full, and goes on past a mail that cannot be taken. Mail past its last day is no longer announced or counted. The Mail tab's Banker and the mailbox list's Banker role change together, and a second right-click on a group undoes **keep here**.

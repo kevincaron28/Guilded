@@ -83,6 +83,7 @@ ns.flatButton = function(parent, text, w, h, onClick) return flatButton(parent, 
 
 local data = {} -- rows of { icon, name, a, b, c, id, link, tint, onClick, onRightClick }
 
+local hovered = {} -- the line under the mouse: { row, data, enter }
 local function buildList(parent)
   local l = CreateFrame("Frame", nil, parent)
   l:SetPoint("TOPLEFT", 10, -96)
@@ -139,8 +140,10 @@ local function buildList(parent)
     r.c:SetWidth(118)
     r.c:SetJustifyH("RIGHT")
     r.c:SetWordWrap(false)
-    r:SetScript("OnEnter", function(self)
+    local enter
+    function enter(self)
       local d = self.data
+      hovered.row, hovered.data, hovered.enter = self, d, enter
       if not d or ns.inCombat() or not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local item = d.link or d.id
@@ -158,8 +161,9 @@ local function buildList(parent)
       elseif d.id then GameTooltip:SetItemByID(d.id) end
       if hint and not item then GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true) end
       GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function() ns.hoverHint = nil; if GameTooltip then GameTooltip:Hide() end end)
+    end
+    r:SetScript("OnEnter", enter)
+    r:SetScript("OnLeave", function() hovered.row, hovered.data, ns.hoverHint = nil, nil, nil; if GameTooltip then GameTooltip:Hide() end end)
     r:SetScript("OnClick", function(self, button)
       local d = self.data
       if not d then return end
@@ -226,6 +230,9 @@ function ns.drawList()
       r:Hide()
     end
   end
+  -- (0.8.0) The list moved under the mouse (the wheel, a new page): the tooltip follows the line that is there now.
+  local was, now = hovered.data, hovered.row and hovered.row.data
+  if now and (not was or now.id ~= was.id or now.link ~= was.link or now.hint ~= was.hint or now.name ~= was.name) then hovered.enter(hovered.row) end
   list.empty:SetText(#data == 0 and (list.emptyText or "") or "")
   if list.bar then
     local more = #data > ROWS
@@ -2623,7 +2630,8 @@ ns.on("MAIL_SHOW", function()
     ns.refreshMail()
   end)
   setBackdrop(mailButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
-  if OpenAllMail then mailButton:SetPoint("RIGHT", OpenAllMail, "LEFT", -6, 0)
+  -- (0.8.0) Under the inbox, right of its tabs: left of the game's own Open All it lay on the Prev page button.
+  if OpenAllMail then mailButton:SetPoint("TOP", OpenAllMail, "BOTTOM", 106, -22)
   elseif InboxFrame then mailButton:SetPoint("BOTTOM", InboxFrame, "BOTTOM", 0, 92)
   else mailButton:SetPoint("TOP", MailFrame, "BOTTOM", 0, -4) end
   mailButton:SetScript("OnEnter", function(self)

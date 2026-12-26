@@ -98,16 +98,24 @@ function ns.mergeOtherAccounts(data)
   data = data or GoldCandleOtherAccounts
   if type(data) ~= "table" or type(data.chars) ~= "table" then return 0 end
   local chars = ns.db().chars
+  -- An older GoldCandle there may still have saved a character's last name as its realm.
+  local theirs = {}
+  for key, c in pairs(data.chars) do
+    if type(key) == "string" and type(c) == "table" then
+      c = ns.copy(c)
+      local real = ns.realRealmKey(key, c)
+      if not theirs[real] or (tonumber(c.seen) or 0) > (tonumber(theirs[real].seen) or 0) then theirs[real] = c end
+    end
+  end
   for key, c in pairs(chars) do
-    if type(c) == "table" and (c.placeholder or (c.other and not data.chars[key])) then chars[key] = nil end
+    if type(c) == "table" and (c.placeholder or (c.other and not theirs[key])) then chars[key] = nil end
   end
   local added = 0
-  for key, c in pairs(data.chars) do
+  for key, c in pairs(theirs) do
     local mine = chars[key]
-    if type(key) == "string" and type(c) == "table" and type(c.account) == "string" and (type(mine) ~= "table" or mine.other) then
-      local copy = ns.copy(c)
-      copy.other, copy.account, copy.placeholder = c.account, nil, nil
-      chars[key] = copy
+    if type(c.account) == "string" and (type(mine) ~= "table" or mine.other) then
+      c.other, c.account, c.placeholder = c.account, nil, nil
+      chars[key] = c
       added = added + 1
     end
   end

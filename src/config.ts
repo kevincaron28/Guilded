@@ -63,6 +63,8 @@ const environmentSchema = z.object({
   KOFI_VERIFICATION_TOKEN: blankAsUndefined(z.string().min(8).optional()),
   // Ko-fi allows one webhook address: verified payments are passed on to this one too (the owner dashboard).
   KOFI_FORWARD_URL: blankAsUndefined(z.string().url().refine((value) => new URL(value).protocol === "https:", "Use an https:// address.").optional()),
+  // Trash Pull's launch numbers on the owner's dashboard (services/trash-pull-dashboard.ts). Unset: nothing is sent.
+  OWNER_DASHBOARD_KEY: blankAsUndefined(z.string().regex(/^[0-9a-f]{64}$/).optional()),
   // Item previews: 32+ random characters that encrypt stored webhook URLs. Without it the feature cannot be enabled.
   ITEM_PREVIEW_SECRET: blankAsUndefined(z.string().min(32).optional()),
   // Warcraft Logs API v2 client (https://www.warcraftlogs.com/api/clients). Optional: /raid wcl stays off without it.

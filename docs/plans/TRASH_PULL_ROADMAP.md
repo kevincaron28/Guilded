@@ -31,7 +31,7 @@ The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost 
 | --- | --- | --- | --- | --- |
 | Painted hero looks: each class wearing each look (Frostbite, Aurora, Snowblind, Golden, Embercoat, Cinder, Magma, Phoenix) | `mobile/assets/play/painted/hero-<class>-look-<look id>.png` (9 classes x 8 looks) | 256 x 256 PNG, clear background, the same pose as `hero-<class>.png` | a colour wash over the plain hero | No: looks are colour washes in `mobile/src/game/cosmetics.ts` and `mobile/src/play/looks.ts`; using pictures needs a code change |
 
-Original art only, in the game's own hand-painted style, with no text in the picture; a clear background means real transparency, with no white or checkerboard patches. Other missing pictures (chests, shrines and the like) are listed in `docs/plans/TRASH_PULL_ART_TODO.md` once that list is merged.
+Original art only, in the game's own hand-painted style, with no text in the picture; a clear background means real transparency, with no white or checkerboard patches. The chests, shrines, circles, raid arenas, icons and banners were painted the same day (#1952).
 
 ## Screen polish, left over from 24 December 2026
 

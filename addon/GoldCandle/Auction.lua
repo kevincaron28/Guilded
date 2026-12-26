@@ -703,10 +703,15 @@ function ns.shopOverLimits()
   for id, t in pairs(ns.shopList) do
     if type(t) == "table" and not t.deal and integer(t.max, 1, MAX_PRICE) and (t.qty or 0) >= 1 then
       if t.qty > out.units then out.items = out.items + 1 end
-      local l = listed[id]
-      local each = l and l.cost / l.qty or math.min(t.max, ns.market(id) or t.max)
-      -- Once the house has answered, an item it does not list under your price costs nothing.
-      if l or not scan.finished then out.cost = out.cost + each * t.qty end
+      local l, each = listed[id], nil
+      if l then each = l.cost / l.qty
+      elseif not scan.finished then each = math.min(t.max, ns.market(id) or t.max)
+      else
+        -- Listed under your price but not in the rows: one alone is over the limit. Not listed: it costs nothing.
+        local low = ns.lowestOther(scan.listings and scan.listings[id])
+        each = low and low <= t.max and low > out.budget and low or nil
+      end
+      if each then out.cost = out.cost + each * t.qty end
     end
   end
   out.cost = math.floor(out.cost + 0.5)
@@ -1299,6 +1304,13 @@ ns.on("COMMODITY_PURCHASE_SUCCEEDED", function()
     ns.recordBuy(purchase.id, purchase.qty, math.floor(purchase.total / purchase.qty + 0.5), nil, "Auction", nil, purchase.total)
   end
   purchase = nil
+end)
+-- The listing you clicked was bought or taken down first: nothing was paid, so buying goes on. Any other error leaves the
+-- purchase to its time limit, as it may still have gone through.
+ns.on("AUCTION_HOUSE_SHOW_ERROR", function(code)
+  local t = activeRequest("listing", "submit")
+  local E = Enum and Enum.AuctionHouseError
+  if t and E and E.ItemNotFound ~= nil and code == E.ItemNotFound then complete(t, "failed", "listinggone") end
 end)
 ns.on("COMMODITY_PURCHASE_FAILED", function()
   purchase = nil

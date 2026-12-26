@@ -1414,8 +1414,11 @@ describe("GoldCandle", () => {
       run(`GEAR[15012] = { {3000, 42}, {4000, 41}, {4500, 43}, {4800, 44} }
         fire_event("AUCTION_HOUSE_SHOW"); NS.startShop({ [15012] = { max = 5000, qty = 1, value = 5000 } }); serve()`);
       expect(run(`local n = 0; for _, r in ipairs(rows()) do if r.state == "todo" then n = n + 1 end end; return n .. "," .. NS.currentRow().price`)).toBe("1,3000");
-      run(`C_AuctionHouse.PlaceBid = function() error("gone") end; NS.nextAction()`);
-      expect(run(`return NS.currentRow().price`)).toBe("4000");
+      // Someone bought it first: the house says so, buying goes on and nothing is recorded.
+      run(`Enum.AuctionHouseError = { IsBusy = 7, ItemNotFound = 4 }; NS.nextAction(); fire_event("AUCTION_HOUSE_SHOW_ERROR", 7)`);
+      expect(run(`return NS.currentRow().state`)).toBe("busy");
+      run(`fire_event("AUCTION_HOUSE_SHOW_ERROR", 4)`);
+      expect(run(`return NS.currentRow().price .. "," .. tostring(NS.outcomeLocked()) .. "," .. #GoldCandleDB.ledger.buys`)).toBe("4000,false,0");
       run(`NS.skipRow()`);
       expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
     });
@@ -1436,6 +1439,9 @@ describe("GoldCandle", () => {
       expect(list).toMatch(/Items that want more than the 200 units your limit allows: 1/);
       expect(run(`local d = NS.listRows()[3]; return d.hint`)).toMatch(/125 of the 340 you want/);
       expect(run(`return type(NS.listRows()[1].onClick) .. "," .. #NS.debugLog`)).toBe("function,0");
+      // One listing that costs more than the whole limit is no row to buy, so the warning is the only word about it.
+      run(`GEAR[15012] = { {60000, 51} }; NS.startShop({ [15012] = { max = 70000, qty = 1, value = 70000 } }); serve()`);
+      expect(run(`return #rows() .. "," .. NS.shopOverLimits().cost`)).toBe("0,60000");
       // Inside the limits, or a deal search ("as many as there are"): no warning.
       run(`GoldCandleDB.settings.buyBudget = 1000000; NS.startShop({ [2589] = { max = 500, qty = 100, value = 400 } }); serve()`);
       expect(run(`return tostring(NS.shopOverLimits())`)).toBe("nil");

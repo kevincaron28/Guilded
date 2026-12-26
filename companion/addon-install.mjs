@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gameFolderEdition } from "./client-build.mjs";
 import { editionFromInterface } from "./game-edition.mjs";
 import { savedFileParts } from "./live-folder.mjs";
 import { isOtherEditionFolder } from "./wow-folder.mjs";
@@ -7,8 +8,8 @@ import { isOtherEditionFolder } from "./wow-folder.mjs";
 // Wrong-edition install check. The client silently skips an addon whose interface it does not accept, so a
 // build for another WoW version never loads, never saves Guilded.lua, and nothing says why. Read the installed
 // Guilded.toc next to the watched saved file and say so. Each game folder that names its WoW version is checked
-// against that version (docs/plans/OTHER_WOW_VERSIONS.md, S1b); folders that do not name one (_classic_, the
-// install folder itself) are not judged.
+// against that version (docs/plans/OTHER_WOW_VERSIONS.md, S1b). "_classic_" does not name one: what Battle.net installed there tells
+// (client-build.mjs: Mists Classic today). The install folder itself, or a "_classic_" without that information, is not judged.
 const FOLDER_EDITIONS = { _forever_: "forever", _classic_era_: "classic-era", _anniversary_: "classic-tbc", _retail_: "retail" };
 
 /** @param {string} toc @returns {string[]} editions the TOC claims to support */
@@ -27,7 +28,7 @@ export async function checkInstalledAddon(watchFile) {
   const parts = savedFileParts(watchFile);
   // A game folder of a WoW version Guilded does not sync is not an error: it is left alone.
   if (parts && isOtherEditionFolder(parts.flavor)) return { status: "other-edition", folder: parts.flavor };
-  const expected = parts ? FOLDER_EDITIONS[parts.flavor.toLowerCase()] : undefined;
+  const expected = parts ? FOLDER_EDITIONS[parts.flavor.toLowerCase()] ?? (parts.flavor.toLowerCase() === "_classic_" ? await gameFolderEdition(parts.root, parts.flavor) : undefined) : undefined;
   if (!parts || !expected) return { status: "unchecked" };
   const folder = join(parts.root, parts.flavor, "Interface", "AddOns", "Guilded");
   // (9.1.3) Other Guilded addons installed beside Guilded (GuildedDungeons, GuildedDuels): the companion updates them with it.

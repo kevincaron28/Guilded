@@ -114,6 +114,7 @@ import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardServi
 import { asLang } from "./i18n.js";
 import { serveCompanionWeb } from "./services/companion-redirect.js";
 import { createGuildPageServer, loadGuildPageView } from "./services/guild-page.js";
+import { publicKeystones } from "./services/keystone-board.js";
 import { createGuildRecapLookup } from "./services/guild-page-recap.js";
 import { weeklyReport } from "./services/weekly-report.js";
 import { weeklyRecapExtras } from "./services/weekly-recap-data.js";
@@ -129,7 +130,7 @@ import { ZodError } from "zod";
 import { addonCharacterSchema } from "./integrations/addon.js";
 import { Prisma, type PrismaClient } from "./generated/prisma/client.js";
 import { RECEIPT_CARD_RUNS, runCardsOf } from "./services/dungeon-card.js";
-import { roleBoardsForAddon, roleGradesOf, roleWaitsOf, withGrades } from "./services/role-grades.js";
+import { roleBoardsForAddon, roleGradesOf, roleWaitsOf, withGrades, type RunGrade } from "./services/role-grades.js";
 import { enemiesForAddon } from "./services/enemy-list.js";
 import { createRoleBoardWeb } from "./services/role-board-web.js";
 import { GAME_ON_HOLD_NOTE, POE_TRACKING_ENABLED } from "../companion/active-games.mjs";
@@ -258,6 +259,9 @@ const guildRecaps = createGuildRecapLookup({
 const guildPages = createGuildPageServer(async (slug) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
   if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
+  if (view?.dungeonPage && view.guildId && view.edition === "retail") {
+    view.keystones = await publicKeystones(prisma, view.guildId, () => recapHidden.get()).catch((error: unknown) => { console.warn("Guild page Mythic+ section failed:", error); return null; });
+  }
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))
@@ -739,9 +743,9 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
     where: { guildId, seenAt: { gte: since }, outcome: { not: RETRY_OUTCOME }, card: { not: Prisma.DbNull } },
     select: { runRef: true, card: true }, orderBy: { seenAt: "desc" }, take: RECEIPT_CARD_RUNS
   }) : [];
-  // (10.0) Each card row carries its player's role grade (`r`) when the run has one, else why not yet (`w`); an older addon ignores them.
+  // (10.0) Each card row carries its player's role grade (`r`, or `e` for an early one) when the run has one, else why not yet (`w`); an older addon ignores them.
   const cardRefs = cardRows.map((row) => row.runRef);
-  const runCards = withGrades(runCardsOf(cardRows), await roleGradesOf(database as PrismaClient, guildId, cardRefs).catch(() => new Map<string, number>()),
+  const runCards = withGrades(runCardsOf(cardRows), await roleGradesOf(database as PrismaClient, guildId, cardRefs).catch(() => new Map<string, RunGrade>()),
     await roleWaitsOf(database as PrismaClient, guildId, cardRefs).catch(() => new Map<string, number>()));
   // (9.3) Runs received but not counted yet (a retry receipt: unreadable, or waiting for a guildmate's own copy): answered apart,
   // never as accepted, so the companion's sync line says why instead of counting them "unconfirmed" (same as the device answer).

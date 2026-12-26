@@ -1,6 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
-import { differentEditionFolders, isOtherEditionFolder } from "./wow-folder.mjs";
+import { gameFolderEdition } from "./client-build.mjs";
+import { isOtherEditionFolder } from "./wow-folder.mjs";
 import { readStreamerMode } from "./streamer-mode.mjs";
 
 // Launch-day check (WoW Forever goes live on 4 November 2026). The companion watches the exact
@@ -84,11 +85,14 @@ export async function checkSavedFile(watchFile, { now = Date.now(), ignore = /**
   const games = [{ name: "", path: parts.root }];
   for (const name of await subfolders(parts.root)) if (name.startsWith("_")) games.push({ name, path: join(parts.root, name) });
   const found = [];
+  const watchedEdition = await gameFolderEdition(parts.root, parts.flavor);
   for (const game of games) {
     if (samePath(game.name, parts.flavor) || isBeta(game.name)) continue;
     // Never offer another WoW version's file: the connection belongs to an in-game guild of the watched file's
     // version, and another version's upload would be refused (or a version Guilded does not sync).
-    if (isOtherEditionFolder(game.name) || differentEditionFolders(game.name, parts.flavor)) continue;
+    if (isOtherEditionFolder(game.name)) continue;
+    const edition = await gameFolderEdition(parts.root, game.name);
+    if (edition && watchedEdition && edition !== watchedEdition) continue;
     const accounts = join(game.path, "WTF", "Account");
     for (const account of await subfolders(accounts)) {
       const path = join(accounts, account, "SavedVariables", parts.file);

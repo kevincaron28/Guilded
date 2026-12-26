@@ -37,7 +37,7 @@ export function fightTime(seconds: number | null): string | null {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// Page review 20 (22 Dec 2026, Kevin: "All 6"): the Raids board's search, newest kills, last kill and world firsts by raid.
+// Page review 20 (22 Dec 2026, Kevin: "All 6"): the Raids board's search, newest kills, last kill and first kills by raid.
 
 /** Guilds whose name holds the search, any case. */
 export function searchRaidGuilds<T extends { name: string }>(rows: readonly T[], query: string): T[] {
@@ -62,7 +62,12 @@ export function newestKills(board: RaidBoard, count = 5): NewestKill[] {
   return all.sort((a, b) => Date.parse(b.killedAt) - Date.parse(a.killedAt)).slice(0, count);
 }
 
-/** World firsts grouped by raid, in the order the raids first appear. */
+/** "1 first kill", "3 first kills": bosses this guild killed before every other guild on Guilded. Never the game's real world firsts, which Guilded can't know. */
+export function firstKillsText(count: number, lang: Lang): string {
+  return lang === "fr" ? `${count} ${count < 2 ? "première victoire" : "premières victoires"}` : `${count} first ${count === 1 ? "kill" : "kills"}`;
+}
+
+/** First kills on Guilded grouped by raid, in the order the raids first appear. */
 export function firstsByRaid<T extends { instance: string }>(firsts: readonly T[]): { instance: string; firsts: T[] }[] {
   const groups = new Map<string, T[]>();
   for (const f of firsts) groups.set(f.instance, [...(groups.get(f.instance) ?? []), f]);

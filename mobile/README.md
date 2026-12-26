@@ -209,7 +209,7 @@ Version 0.5.2 is a new runtime (`appVersion` policy), so it reaches testers as a
   `worker/index.mjs`. The sample guild keeps the older hub list.
 - **What I still need to be promoted** (Me tab): `GET /api/v1/me/promotion`, one card per server: linked, days at the starting rank, level
   and voice minutes over 7 days against the server's rule (the numbers `/promotion status` uses), or "already <rank>" / "switched off".
-- **Raids** (Stats tab, third section): the public `GET /leaderboards/raids.json` (guilds by bosses killed, world firsts), with the
+- **Raids** (Stats tab, third section): the public `GET /leaderboards/raids.json` (guilds by bosses killed, first kills on Guilded), with the
   "Raids open 9 December" note until the first kill. Boss and raid names are English: the JSON carries no French names.
 - **World PvP is not in the app yet**: the website's PvP leaderboard has no public JSON, so there is nothing to read (a `pvp.json` is the missing piece).
 - Everything new is in French as well, and the new lists keep the offline snapshot (`useCachedResource`; the member's own two are

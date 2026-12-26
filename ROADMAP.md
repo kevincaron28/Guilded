@@ -213,6 +213,18 @@ Goal: GoldCandle has a posting price for every item before Kevin's first scan, f
 | GP7 | Ship in the next companion and GoldCandle release (10.1, on Kevin's go) (the companion build must include `goldcandle-prices.mjs`, already in `companion-app/package.json`) | Release | Shipped in 10.1.0 (17 Dec): companion installer and GoldCandle 0.5.2 Beta on CurseForge |
 | GP8 | Possible later, from Blackthornes Tradeskills: share prices between guildmates through Guilded for items nobody scanned lately; ignore a lone listing far under the rest when undercutting; a "sells fast / slow" mark from the app's listed and sold counts | Addon, companion | Merged 23 Dec (#1907): guild prices from guildmates' fresh scans (`/gc market guild off`), lone low listing ignored (`/gc lone off`), sells fast / slowly in tooltips; needs a bot redeploy (new table), the Worker route and the next addon and companion release |
 
+## GoldCandle: leveling a profession, backup crafts and a list to buy — requested 25 December 2026 (Kevin: "with a couple options if one craft is not working? and a wuick way to buy everything that is needed at AH with the addon like the tsm sesrch string and buy the proper quantities")
+
+The addon side of the GoldCandle app's profession leveling calculator (item 51 in Trading-Wow [media/ROADMAP.md](https://github.com/kevincaron28/Trading-Wow/blob/main/media/ROADMAP.md), which has the full plan). Planned, not started. Today Craft > Level up already plans the cheapest route for your character, **Queue the whole route** queues it, and Shopping > **Buy at the house** searches what is missing.
+
+WoW doesn't let an addon buy by itself, and an addon can't read the clipboard. So the player still pastes the list, clicks once to search it, clicks twice per material (buy, then confirm the final price) and once per recipe or other single listing.
+
+| # | Item | Where | Effort | State |
+| --- | --- | --- | --- | --- |
+| GL1 | Paste a list: a box that takes the line copied from the app (item, how many, the most to pay each) and makes a shopping list from it, less what your characters already hold. Text it can't read is refused with the reason, never guessed. Today `/gc list` adds one item at a time | Addon | Small to medium | Not started |
+| GL2 | Buy the right amounts: a list stops at the number wanted for recipes and gear too (today every single listing under the top price is shown), and a list over the spend limits (200 of an item and 100g a scan unless changed) says so before the first click | Addon | Small | Not started |
+| GL3 | Level up page: two backup crafts per step to swap in, a choice to buy recipes from a vendor, the auction house or whichever is cheaper (today always the cheapest, trainers included), and auction house recipes added to the shopping list | Addon | Medium | Not started |
+
 ## Addon screen polish — requested 23 December 2026 (Kevin: "Go through guilded addon one screen at a time and make sure we polished")
 
 Every page, window and popup of the Guilded addon was drawn from the real code in English and French (57 pictures, `scripts/guilded-preview`) and fixed in seven pull requests of 24 December, stacked in this order: preview pictures, French accents, main window, raid pages, home/character/guild/dungeon pages, crafting/layer/officer/settings pages, separate windows and popups. They go in the next addon version (10.4.0). Merge, version bump and upload wait for Kevin's yes.

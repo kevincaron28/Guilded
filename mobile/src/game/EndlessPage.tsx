@@ -24,7 +24,7 @@ import { ensureCampaignVisuals } from "../campaign/visuals";
 import { crowdThin } from "../play/save";
 import { createEndlessRun, readEndlessBest, saveEndlessBest, survived, type EndlessBest } from "./endless";
 import { g } from "./words";
-import { shownLook } from "./cosmetics";
+import { dressHero } from "./cosmetics";
 import { afterRun } from "./seasonRun";
 import { gameDay } from "./unlocks";
 import { seasonGainLine } from "./seasonWords";
@@ -63,8 +63,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const start = () => {
     if (!hero || !h) return;
     HERO_LOOK.tier = gearTier(h.gear); HERO_LOOK.weapon = h.gear.weapon?.quality ?? -1;
-    const look = shownLook(account);
-    HERO_LOOK.tint = look ? [...look.tint, look.strength] : null;
+    dressHero(account);
     setDone(null);
     setRun({ key: Date.now(), day: gameDay(), run: createEndlessRun(hero, h, (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, account, crowdThin()) });
   };

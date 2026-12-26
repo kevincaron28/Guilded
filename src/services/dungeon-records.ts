@@ -10,12 +10,13 @@ import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 // fastest kill, or completes a challenge for the first time on that dungeon, is stored once as a DungeonHighlight (the unique
 // key makes a re-upload or a second observer harmless) and called out on the run's own post. Simulations never count.
 
-export type HighlightKind = "clear" | "boss" | "first" | "deathless" | "guild5";
+// "quick" (Season 3 on): the fastest run that skipped a boss; full clears keep "clear".
+export type HighlightKind = "clear" | "quick" | "boss" | "first" | "deathless" | "guild5";
 export interface DungeonHighlightItem {
   kind: HighlightKind; key: string; instanceId: number; difficultyId: number; dungeonName: string;
   /** Boss name, for a boss record. */
   label?: string; valueSec?: number; previousSec?: number; players: string[];
-  /** A clear record only, not stored: the guild members of the run that held the record before (full names). */
+  /** A clear or quick run record only, not stored: the guild members of the run that held the record before (full names). */
   previousPlayers?: string[];
 }
 type Encounter = NonNullable<DungeonImportResult["encounters"]>[number];
@@ -67,7 +68,7 @@ export function runHighlights(run: DungeonImportResult, prior: readonly PriorCle
   const out: DungeonHighlightItem[] = [];
   if (!sameDifficulty.length) out.push({ ...base, kind: "first", key: `first:${route}`, valueSec: run.durationSec });
   if (run.guildRecord && run.previousGuildBest !== null)
-    out.push({ ...base, kind: "clear", key: `clear:${route}:${run.runId}`, valueSec: run.durationSec, previousSec: run.previousGuildBest });
+    out.push({ ...base, kind: run.quickRun ? "quick" : "clear", key: `${run.quickRun ? "quick" : "clear"}:${route}:${run.runId}`, valueSec: run.durationSec, previousSec: run.previousGuildBest });
   for (const kill of bossKills(run.encounters)) {
     const earlier = sameDifficulty.flatMap(row => row.kills.filter(other => other.id === kill.id).map(other => other.sec));
     if (earlier.length && kill.sec < Math.min(...earlier))
@@ -131,7 +132,7 @@ export async function recordRunHighlights(db: RecordsDb, guildId: string, result
         const known = new Set((await db.dungeonHighlight.findMany({ where: { guildId, key: { in: items.map(item => item.key) } }, select: { key: true } })).map(row => row.key));
         const fresh = items.filter(item => !known.has(item.key));
         if (fresh.length) {
-          for (const item of fresh) if (item.kind === "clear" && item.previousSec !== undefined) item.previousPlayers = await previousHolders(db, guildId, item, run.runId!);
+          for (const item of fresh) if ((item.kind === "clear" || item.kind === "quick") && item.previousSec !== undefined) item.previousPlayers = await previousHolders(db, guildId, item, run.runId!);
           await db.dungeonHighlight.createMany({ skipDuplicates: true, data: fresh.map(item => ({ guildId, runId: run.runId!, key: item.key, kind: item.kind,
             instanceId: item.instanceId, difficultyId: item.difficultyId, dungeonName: item.dungeonName, label: item.label ?? null,
             valueSec: item.valueSec ?? null, previousSec: item.previousSec ?? null, players: item.players.slice(0, 10) })) });
@@ -154,6 +155,7 @@ export function highlightText(item: Pick<DungeonHighlightItem, "kind" | "label" 
   const boss = escapeMarkdown(item.label ?? "");
   switch (item.kind) {
     case "clear": return `🏆 ${fr ? "Record de guilde" : "Guild record"}${where}: **${time}**${before}`;
+    case "quick": return `⚡ ${fr ? "Record de run rapide" : "Quick run record"}${where}: **${time}**${before}`;
     case "boss": return `⚔️ ${fr ? `Kill le plus rapide de ${boss}` : `Fastest ${boss} kill`}${where}: **${time}**${before}`;
     case "first": return `🚩 ${fr ? "Premier parcours de la guilde" : "First guild clear"}${where}`;
     case "deathless": return `🛡️ ${fr ? "Parcours sans mort" : "Flawless clear"}${where}: ${fr ? "personne n'est tombé" : "nobody died"}`;
@@ -166,6 +168,7 @@ export function highlightBadge(item: Pick<DungeonHighlightItem, "kind" | "label"
   const fr = lang === "fr";
   switch (item.kind) {
     case "clear": return fr ? "Nouveau record de guilde" : "New guild record";
+    case "quick": return fr ? "Nouveau record de run rapide" : "New quick run record";
     case "boss": return fr ? `Record : ${item.label}` : `${item.label} record`;
     case "first": return fr ? "Premier parcours de la guilde" : "First guild clear";
     case "deathless": return fr ? "Sans mort" : "Flawless";
@@ -176,7 +179,7 @@ export function highlightBadge(item: Pick<DungeonHighlightItem, "kind" | "label"
 /** The run post's lead line: what fell, in a few words, with the dungeon. */
 export function highlightHeadline(items: readonly DungeonHighlightItem[], dungeon: string, lang: Lang): string | undefined {
   if (!items.length) return undefined;
-  const order: HighlightKind[] = ["clear", "boss", "first", "deathless", "guild5"];
+  const order: HighlightKind[] = ["clear", "quick", "boss", "first", "deathless", "guild5"];
   const sorted = [...items].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   const words = [...new Set(sorted.map(item => highlightBadge(item, lang)))].slice(0, 3).join(" · ");
   return `🏆 **${escapeMarkdown(words)}** · ${escapeMarkdown(dungeon)}`.slice(0, 300);

@@ -1,9 +1,10 @@
 import { competitionReason, ratingDungeonKey, ROUTE_WINGS, type LevelBand } from "./dungeon-rating.js";
 import { nativeCompletionReason, resolveNovemberRoute, type NovemberRoute } from "./dungeon-november-rules.js";
+import { bossTally } from "./dungeon-boss-scoring.js";
 import { currentIntegrityPolicy, integrityPresence, integrityRuleWindowReason, integrityStartReason } from "./dungeon-integrity.js";
 
 // Version 5 and 6 rules both freeze routes; only the routes matter here.
-type RouteRules = { routes: NovemberRoute[]; evidencePolicy?: string; seasonWindow?: { from: string; to: string | null } };
+type RouteRules = { routes: NovemberRoute[]; evidencePolicy?: string; seasonWindow?: { from: string; to: string | null }; bossScoring?: { version: number } | undefined };
 
 export interface ParticipationRun {
   instanceId: number;
@@ -20,6 +21,16 @@ export interface ParticipationRun {
 export function participationDungeonKey(run: ParticipationRun, rules?: RouteRules): string {
   if (rules) return resolveNovemberRoute(run, rules).key;
   return ratingDungeonKey({ ...run, players: run.players.map(p => ({ ...p, member: null })) });
+}
+
+/**
+ * Which record a run competes for. Under boss rule 3 (Season 3 on) a full clear and a run that skipped bosses each have their own record;
+ * under every earlier rule there is one record for both. A run whose bosses cannot be counted is a full clear.
+ */
+export function recordLane(run: { instanceId: number; competitionData: unknown }, rules: { version?: number; bossScoring?: { version: number } | undefined } | null | undefined): "full" | "quick" {
+  if (rules?.bossScoring?.version !== 3) return "full";
+  const tally = bossTally(run.instanceId, (run.competitionData as { encounters?: unknown } | null)?.encounters);
+  return tally && tally.killed < tally.total ? "quick" : "full";
 }
 
 export function participationRecordEligible(run: ParticipationRun, band: LevelBand | undefined, rules?: RouteRules): boolean {

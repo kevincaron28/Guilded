@@ -192,7 +192,9 @@ end
 -- Read out of combat only (compat.readMeter). The meter's overall session may hold what came before the run, so the
 -- first reading before the first pull is the run's zero point; if the meter starts over during the run (its time goes
 -- down), what was counted so far is kept and the new totals are added on top. A run whose zero point was never taken
--- (a /reload mid-run on an older addon) records nothing rather than numbers from before the run.
+-- (a pull right at the entrance, or a value the game still hid then) counts from the first reading it gets (10.4.0; it used to
+-- record nothing at all): what came before is left out, so the numbers per second stay right and nothing from before the run is in.
+-- run.meterWhy says why a run has no numbers (compat.readMeter's reason), for the saved file only.
 -- Saved as player.meter = { d = damage, h = healing, t = damage taken, i = interrupts, x = dispels } and run.meterSec.
 -- (10.0.3) Plus a = avoidable damage taken, only when the game listed it at the zero point and at this reading (a reading that
 -- cannot see it keeps the last value); a player without `a` means "not known", a = 0 means "none taken".
@@ -206,12 +208,16 @@ end
 
 local function readMeter(run)
   if not run or not compat.readMeter then return end
-  local reading = compat.readMeter()
-  if not reading then return end
+  local reading, why = compat.readMeter()
+  if not reading then
+    if not run.meterSec then run.meterWhy = why end
+    return
+  end
+  run.meterWhy = nil
   local state = run.meterState
   if run.state == "DETECTED" or run.state == "STARTING" or not state then
-    if run.state ~= "DETECTED" and run.state ~= "STARTING" then return end
-    -- Before the first pull: this reading is the zero point.
+    if run.state ~= "DETECTED" and run.state ~= "STARTING" and (run.state ~= "ACTIVE" or run.meterSec) then return end
+    -- Before the first pull (or the first readable moment after it): this reading is the zero point.
     local base = {}
     local hasA = reading.has and reading.has.a or false
     for id, source in pairs(reading.sources) do

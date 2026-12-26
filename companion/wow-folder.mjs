@@ -9,7 +9,8 @@ const SYNCED = ["forever", "classic-era", "classic-tbc", "classic-mists", "retai
 /**
  * The WoW version of a game folder: "forever" for a Forever folder ("_classic_beta_" was the closed Forever beta
  * client), "classic-era", "classic-tbc" or "retail" for the folders Blizzard names after them, null when the name
- * does not tell. "_classic_" in particular is NOT judged: Mists Classic saves there, and the live Forever client may.
+ * does not tell. "_classic_" in particular is NOT judged here: its name says nothing, so client-build.mjs reads what Battle.net
+ * installed in it (Mists Classic today).
  * @param {string} name the "_xxx_" game folder inside the install, or the install folder itself
  * @returns {"forever" | "classic-era" | "classic-tbc" | "retail" | null}
  */
@@ -26,10 +27,4 @@ export function folderEdition(name) {
 export const isOtherEditionFolder = (name) => {
   const edition = folderEdition(name);
   return edition !== null && !SYNCED.includes(edition);
-};
-
-/** True when two game folders clearly belong to two different WoW versions; a folder that does not tell matches any. */
-export const differentEditionFolders = (a, b) => {
-  const left = folderEdition(a), right = folderEdition(b);
-  return left !== null && right !== null && left !== right;
 };

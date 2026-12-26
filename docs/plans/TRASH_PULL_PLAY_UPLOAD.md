@@ -20,14 +20,14 @@ Free: no paid service, and GitHub's machines cost nothing for a public repositor
 | `testers` | Sends it to the closed testers, after Google's review. **Only on Kevin's yes to that version.** |
 
 A build never starts this by itself. It stops, and sends nothing, when Google is still reviewing an earlier change, when Play Console holds another
-draft or a staged release on Alpha, when the version code is not above the last one, or when the file is not the one that was built.
+draft (an empty one left by opening "Create new release" counts: **Edit release > Discard draft release**) or a staged release on Alpha, when the version code is not above the last one, or when the file is not the one that was built.
 If the final step gets no clear answer from Google, it is not repeated: look at Alpha in Play Console first.
 
 There is no production mode. The public release stays a click in Play Console ("Promote release" on the version testers have), on Kevin's yes.
 
-## One-time setup (not done yet)
+## One-time setup (done 25 December 2026)
 
-Both parts give access, so each waits for Kevin's yes. A PC session can do both in his Chrome while he isn't playing. Only Kevin can accept
+Kept for another app or a new account. Both parts give access, so each waits for Kevin's yes. A PC session can do both in his Chrome while he isn't playing. Only Kevin can accept
 Google's terms or type his password, if Google asks for either.
 
 1. **Google Cloud.** Open [Cloud Shell](https://shell.cloud.google.com) as the owner of the `trash-pull` project, paste this, and press

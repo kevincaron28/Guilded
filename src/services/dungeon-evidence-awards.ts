@@ -1,7 +1,7 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import { currentIntegrityPolicy, withIntegrityWindow } from "./dungeon-integrity.js";
 import { validBracketedRules } from "./dungeon-november-rules.js";
-import { participationDungeonKey, participationMode, participationRecordEligible } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, participationRecordEligible, recordLane } from "./dungeon-participation.js";
 import { computeWeeklyVarietyPoints, sharedDungeonConfig, weekStart, type PlayerContext } from "./dungeon-rules.js";
 import { qualifiedAchievements, type AchievementKey } from "./dungeon-achievements.js";
 
@@ -65,8 +65,10 @@ export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:
     // retain the old run/time in AuditLog; no achievement history is deleted.
     const supporting=new Map<AchievementKey,typeof eligible[number]>(),distinct=new Set<number>(),best=new Map<string,number>();
     for(const entry of eligible) {
-      const previous=best.get(entry.route);
-      if(entry.record) best.set(entry.route,Math.min(previous??Infinity,entry.run.durationSec!));
+      // From Season 3 a skip run only beats other quick runs (recordLane); each season's own rule decides.
+      const lane=`${entry.route}|${recordLane(entry.run,entry.rules)}`;
+      const previous=best.get(lane);
+      if(entry.record) best.set(lane,Math.min(previous??Infinity,entry.run.durationSec!));
       const player=entry.players.find(p=>p.memberId===memberId && p.mode==="full");
       if(!player) continue;
       distinct.add(entry.run.instanceId);

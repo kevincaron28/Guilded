@@ -104,6 +104,31 @@ describe("end-of-run card with the scoring review fixes on", () => {
   }
 });
 
+// Season 3 (boss rule 3): the target matches the bosses a run killed. The card gives the bot's number, and an addon or companion from
+// before the rule reads it as a season with no boss rule instead of the old cap.
+describe("end-of-run card under Season 3 rules", () => {
+  const three = reviseRules(rules, { bossScoring: { version: 3, share: 0.5 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+  const threeBoard = { ...board, levelRule: addonLevelRule(three), catalog: withRouteBosses(three.catalog.map((d) => ({ ...d })), three) };
+  const full = (key: string) => names(key, (b) => !b.optional);
+  const cases: Case[] = [
+    { label: "Upper Spire full clear", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 3000, kills: full("229:upper") },
+    { label: "Upper Spire rush to Drakkisath", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 1500, kills: names("229:upper", (b) => !!b.final) },
+    { label: "Lower Spire, one boss skipped, two players 2 under", instanceId: 229, levels: [58, 58, 60, 60, 60], seconds: 2400, kills: full("229:lower").slice(1) },
+    { label: "Maraudon Princess rush", instanceId: 349, levels: [50, 50, 50, 50, 50], seconds: 1500, kills: names("349", (b) => b.name === "Landslide" || !!b.final) },
+    { label: "Ragefire rush, much too fast even for its bosses", instanceId: 389, levels: [17, 17, 17], seconds: 200, kills: names("389", (b) => !!b.final) }
+  ];
+  for (const c of cases) it(c.label, () => {
+    const [points] = cardPoints(load(threeBoard), c).split("|");
+    const bot = botPoints(c, three);
+    expect(points).toBe(bot === null ? "nil" : String(bot));
+  });
+  it("never tells an older addon to cap skip runs", () => {
+    expect(addonLevelRule(three)).toMatchObject({ bossRule: false, skipShare: 0.5 });
+    expect(addonLevelRule(three)).not.toHaveProperty("bossVersion");
+    expect(dungeonBoardToLua(threeBoard, "2026-12-12T12:00:00Z").join("\n")).toContain("skipShare = 0.5");
+  });
+});
+
 // 16 Dec 2026 (Kevin: Sunken Temple and other routes showed no target): the old public table the card falls back to when no season
 // board is loaded had only the 18 routes of October 2026, so every Season 2 endgame run said "No public target for this route".
 describe("end-of-run card without season rules", () => {

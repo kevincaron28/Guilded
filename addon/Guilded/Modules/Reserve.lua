@@ -570,8 +570,8 @@ local function awardTo(args)
   local s = state()
   if s then remember(s, id, itemText) end
   local plain = itemName(id)
-  ns.runCommand("loot " .. name .. " " .. plain .. " " .. gp)
-  if gp > 0 then ns.runCommand("gp " .. name .. " " .. gp .. " Reserve: " .. plain) end
+  ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. plain .. " " .. gp)
+  if gp > 0 then ns.runCommand("gp " .. ns.util.nameArg(name) .. " " .. gp .. " Reserve: " .. plain) end
   local removed = s and removeFor(name, id)
   if s then wonPlus(s, name, id) end
   changed()

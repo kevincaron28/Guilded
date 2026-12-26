@@ -255,6 +255,13 @@ local function seasonEstimate(run, model, route, rule)
   local tpl = type(rule.timePerLevel) == "number" and rule.timePerLevel or 0
   model.target = tpl > 0 and round(route.targetSec * math.max(0.5, 1 - tpl * over + tpl * below)) or route.targetSec
   model.penalty = tpl > 0 and 0 or over * (rule.percentPerLevel or 0)
+  local skipShare = type(rule.skipShare) == "number" and rule.skipShare >= 0 and rule.skipShare <= 1 and rule.skipShare or nil
+  if rule.bossRule or skipShare then model.killed, model.bossTotal = results.bossTally(run, route) end
+  local skipped = model.killed and model.killed < model.bossTotal
+  if skipped and skipShare then
+    -- Boss rule 3 (Season 3, rule.skipShare): the target matches the bosses killed, so a skip run is only asked for the time it had left to do.
+    model.target = math.max(1, round(model.target * (1 - skipShare * (model.bossTotal - model.killed) / model.bossTotal)))
+  end
   -- The season's curve (rule.curve, 12 Dec 2026): 200 x (target / time) ^ exponent; without it the exponent is 1.
   local exponent = type(rule.curve) == "number" and rule.curve >= 0.5 and rule.curve <= 1 and rule.curve or 1
   local function rating(seconds)
@@ -268,16 +275,11 @@ local function seasonEstimate(run, model, route, rule)
   end
   model.base = rating(run.durationSec)
   local points = model.base
-  if rule.bossRule then
-    model.killed, model.bossTotal = results.bossTally(run, route)
-    if model.killed and model.killed < model.bossTotal then
-      if rule.bossVersion == 2 then
-        -- Boss rule 2: each missed boss adds 2 x target / bosses of time.
-        points = rating(run.durationSec + 2 * model.target * (model.bossTotal - model.killed) / model.bossTotal)
-      else
-        points = math.min(points, math.max(50, round(math.min(points, 200) * model.killed / model.bossTotal)))
-      end
-    end
+  if skipped and not skipShare and rule.bossVersion == 2 then
+    -- Boss rule 2: each missed boss adds 2 x target / bosses of time.
+    points = rating(run.durationSec + 2 * model.target * (model.bossTotal - model.killed) / model.bossTotal)
+  elseif skipped and not skipShare then
+    points = math.min(points, math.max(50, round(math.min(points, 200) * model.killed / model.bossTotal)))
   end
   model.points = round(points * (100 - model.penalty) / 100)
   return model
@@ -411,7 +413,8 @@ end
 local function plain(text) return (string.gsub(tostring(text), "|", "")) end
 -- (10.0) The role grade's colour, as on the website (Warcraft Logs style): 100 gold, 99 pink, 95 orange, 75 purple, 50 blue,
 -- 25 green, else grey. The grade (0-100) compares the player with the same role in the same dungeon this season; the bot sends it
--- as `r` on the card row once enough runs compare (src/services/role-grades.ts).
+-- as `r` on the card row once enough runs compare (src/services/role-grades.ts). `e` instead is an early grade (10 to 19 runs
+-- compare): it reads "~62", and the line under the table says what the ~ means.
 results.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
 function results.gradeText(grade)
   grade = tonumber(grade)
@@ -421,43 +424,89 @@ function results.gradeText(grade)
     if grade >= tier[1] then return "|cff" .. tier[2] .. tostring(grade) .. "|r" end
   end
 end
--- The five cells of one player's row (text only, so it can be checked without a frame).
+-- The cells of one player's row (text only, so it can be checked without a frame). The grade is the sixth, drawn in its own column:
+-- behind the name it was cut off for every name longer than about twelve letters.
 function results.cardCells(row)
   local level, gain, total = tonumber(row.l), tonumber(row.a), tonumber(row.t)
   local grade = results.gradeText(row.r)
+  if not grade and results.gradeText(row.e) then grade = "~" .. results.gradeText(row.e) end
   local gainText = ""
   if gain and total then
     gainText = gain > 0 and ("|cff66d98f+" .. math.floor(gain) .. "|r") or "|cff8a929e+0|r"
   end
   return {
-    "|cffffd36a" .. plain(displayName(row.n)) .. "|r" .. (grade and (" " .. grade) or ""),
+    "|cffffd36a" .. plain(displayName(row.n)) .. "|r",
     level and tostring(math.floor(level)) or "",
     type(row.g) == "string" and plain(row.g) or "",
     gainText,
-    (gain and total) and tostring(math.floor(total)) or ""
+    (gain and total) and tostring(math.floor(total)) or "",
+    grade or ""
   }
 end
 function results.cardHeader()
   return { "", L("Lv"), L("Guild"), L("This run"), L("Season") }
 end
 
+-- (10.4.0) Why the player has no role grade for this run (or what the ~ of an early one means), or nil when nothing certain can be said. The bot's card row
+-- carries `w` without a grade (src/services/role-grades.ts roleWaitsOf): 0 = the game's meter gave no numbers, else how many more runs
+-- of the role this dungeon needs for its first grades. Before the bot answers, a run this PC recorded without meter numbers says so by itself.
+results.ROLE_WORDS = { TANK = "Tank", HEALER = "Healer", DPS = "DPS", DAMAGER = "DPS" }
+function results.gradeNote(run, rows)
+  if type(run) ~= "table" or run.state ~= "COMPLETED" or run.test or run.challenge then return nil end
+  if (run.gameEdition and run.gameEdition ~= "forever") or (ns.util and ns.util.isForever and not ns.util.isForever()) then return nil end
+  local me = ns.playerName and ns.playerName()
+  local player = me and run.players and run.players[me]
+  if not player then return nil end
+  local waiting, early, graded
+  for _, row in ipairs(rows or {}) do
+    if row.e ~= nil and row.r == nil then early = true end
+    if row.n == me or (ns.normalizeName and ns.normalizeName(row.n) == me) then
+      graded = row.r ~= nil or row.e ~= nil
+      waiting = tonumber(row.w)
+    end
+  end
+  if graded or (early and waiting == nil) then
+    return early and L("~ Early grade: fewer than 20 runs of that role compare here so far. It can still change by about 10 points.") or nil
+  end
+  local role = results.ROLE_WORDS[player.role]
+  if waiting and waiting > 0 then
+    return role and string.format(L("No role grade yet (%s): this dungeon needs %d more runs of that role this season, all guilds counted."), L(role), waiting) or nil
+  end
+  local observer = run.integrity and run.integrity.observer
+  if waiting == 0 or ((tonumber(run.meterSec) or 0) <= 0 and observer == me) then
+    return L("No role grade: the game's damage meter gave no numbers in this run.")
+  end
+  return nil
+end
+
 local COLUMNS = { { 14, 104, "LEFT" }, { 118, 24, "RIGHT" }, { 150, 84, "LEFT" }, { 238, 46, "RIGHT" }, { 288, 52, "RIGHT" } }
+-- With a grade in the party, the sixth cell gets a column after the name and its neighbours move a little.
+local GRADED = { { 14, 92, "LEFT" }, { 144, 22, "RIGHT" }, { 170, 68, "LEFT" }, { 240, 46, "RIGHT" }, { 288, 52, "RIGHT" }, { 106, 36, "RIGHT" } }
+function results.hasGrades(rows)
+  for _, row in ipairs(rows or {}) do if results.gradeText(row.r) or results.gradeText(row.e) then return true end end
+  return false
+end
 local shownRows
 local cellLabels = {} -- kept here, not on the frame: the labels belong to this module
 local function drawTable(frame, rows)
+  local graded = results.hasGrades(rows)
+  local columns = graded and GRADED or COLUMNS
   for line = 0, CARD_PLAYERS do
     cellLabels[line] = cellLabels[line] or {}
     local cells = rows and (line == 0 and results.cardHeader() or (rows[line] and results.cardCells(rows[line]))) or nil
-    for column, spec in ipairs(COLUMNS) do
+    if cells and line == 0 and graded then cells[6] = L("Grade") end
+    for column = 1, #GRADED do
+      local spec = columns[column]
       local label = cellLabels[line][column]
-      if cells and not label then
+      if cells and spec and not label then
         label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", spec[1], -166 - line * 14); label:SetWidth(spec[2]); label:SetJustifyH(spec[3])
+        label:SetJustifyH(spec[3])
         if label.SetWordWrap then label:SetWordWrap(false) end
         cellLabels[line][column] = label
       end
       if label then
-        if cells then
+        if cells and spec then
+          label:ClearAllPoints(); label:SetPoint("TOPLEFT", spec[1], -166 - line * 14); label:SetWidth(spec[2])
           label:SetText(cells[column]); label:Show()
           if line == 0 then label:SetTextColor(0.65, 0.7, 0.76) end
         else
@@ -467,7 +516,9 @@ local function drawTable(frame, rows)
     end
   end
 end
-local function baseHeight(rows) return rows and (COLLAPSED + TABLE_HEIGHT) or COLLAPSED end
+local NOTE_HEIGHT, noteShown = 30, false -- two lines under the party table (or under the estimate without a table)
+local function extraHeight(rows) return (rows and TABLE_HEIGHT or 0) + (noteShown and NOTE_HEIGHT or 0) end
+local function baseHeight(rows) return COLLAPSED + extraHeight(rows) end
 
 -- Test run for /guilded sim dungeon: sample rows (test names) so the table can be previewed with /gdg results. Never real data.
 function results.simCard(runId)
@@ -486,7 +537,8 @@ end
 -- (the next poll tries again), and show() itself queues instead of drawing when combat starts.
 function results.checkCards()
   if inCombat() or loading or not (window and window.IsShown and window:IsShown() and results.last) then return end
-  if not shownRows and results.cardRows(results.last) then results.refresh() end
+  local rows = results.cardRows(results.last)
+  if rows and (not shownRows or results.gradeNote(results.last, rows) ~= results.shownNote) then results.refresh() end
 end
 
 function results.show(run, resume)
@@ -531,6 +583,8 @@ function results.show(run, resume)
     window.caption:SetPoint("TOPLEFT", 14, -94); window.caption:SetWidth(326); window.caption:SetJustifyH("LEFT")
     window.breakdown = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     window.breakdown:SetPoint("TOPLEFT", 14, -114); window.breakdown:SetWidth(326); window.breakdown:SetJustifyH("LEFT")
+    window.gradeNote = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    window.gradeNote:SetWidth(326); window.gradeNote:SetJustifyH("LEFT"); window.gradeNote:SetTextColor(0.65, 0.7, 0.76)
     window.scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate"))
     window.scroll:SetPoint("TOPLEFT", 14, -174); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
     window.content = CreateFrame("Frame", nil, window.scroll)
@@ -570,6 +624,8 @@ function results.show(run, resume)
   end
   local roster = rosterText(run)
   shownRows = results.cardRows(run)
+  results.shownNote = results.gradeNote(run, shownRows)
+  noteShown = results.shownNote ~= nil
   local seconds = math.max(0, math.floor(run.durationSec or 0))
   local kills = 0
   for _, boss in ipairs(run.encounters or {}) do if boss.success then kills = kills + 1 end end
@@ -600,8 +656,11 @@ function results.show(run, resume)
   end
   window:SetHeight((window.expanded and EXPANDED_EXTRA or 0) + baseHeight(shownRows))
   drawTable(window, shownRows)
+  window.gradeNote:SetText(results.shownNote or "")
+  window.gradeNote:ClearAllPoints()
+  window.gradeNote:SetPoint("TOPLEFT", 14, -168 - (shownRows and TABLE_HEIGHT - 4 or 0))
   window.scroll:ClearAllPoints()
-  window.scroll:SetPoint("TOPLEFT", 14, -174 - (shownRows and TABLE_HEIGHT or 0)); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
+  window.scroll:SetPoint("TOPLEFT", 14, -174 - extraHeight(shownRows)); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
   window:SetAlpha(1)
   results.restorePosition(window)
   -- Stacked above the duel card when both are on screen.

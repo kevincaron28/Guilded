@@ -174,6 +174,16 @@ function ns.readOwnedAuctions()
   return list
 end
 
+-- What you win at the auction house waits in this character's mailbox: it counts as held at once, so a shopping list does
+-- not buy it a second time. The next look at the mailbox replaces this with what is really there.
+function ns.boughtToMail(id, qty)
+  id = ns.itemID(id)
+  if not id or not number(qty, 1) then return end
+  local mail = ns.char().mail
+  mail[id] = (number(mail[id], 0) and mail[id] or 0) + qty
+  ns.inventoryRevision = (ns.inventoryRevision or 0) + 1
+end
+
 local function compatible(key, char, playerKey, realm, faction)
   if key == playerKey then return true end
   if realm == "Unknown" or faction == "Neutral" or type(char.realm) ~= "string" then return false end

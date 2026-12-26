@@ -9,6 +9,7 @@ import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { fitSize, fitWords } from "./textFit";
+import type { useKeyboardScroll } from "../useKeyboardScroll";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 export const HERO_ART: Record<HeroId, number> = {
@@ -42,13 +43,13 @@ export function useBreath() {
 
 /** A page of the game: its painted scene from edge to edge at the top, fading into the night its panels lie on; the way back, the title
  * and a purse in one row over it. `hold` is how much of the scene stays clear above the content (a share of the screen's height). */
-export function GamePage({ scene, title, back, onBack, right, hold = 0.15, children, refreshControl, stage }: { scene: number; title: string; back: string; onBack: () => void; right?: ReactNode; hold?: number; children: ReactNode; refreshControl?: ReactElement<RefreshControlProps>;
-  /** Stands on the scene instead of the clear space (it sets its own height). */ stage?: ReactNode }) {
+export function GamePage({ scene, title, back, onBack, right, hold = 0.15, children, refreshControl, stage, keyboard }: { scene: number; title: string; back: string; onBack: () => void; right?: ReactNode; hold?: number; children: ReactNode; refreshControl?: ReactElement<RefreshControlProps>;
+  /** Stands on the scene instead of the clear space (it sets its own height). */ stage?: ReactNode; /** A page with text fields: what keeps the field being typed in above the keyboard. */ keyboard?: ReturnType<typeof useKeyboardScroll> }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [tall, setTall] = useState(height);
   const word = title.toUpperCase();
   return <View style={st.page} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
-    <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 36 }} keyboardShouldPersistTaps="handled" {...(refreshControl ? { refreshControl } : {})}>
+    <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 36 + (keyboard?.height ?? 0) }} keyboardShouldPersistTaps="handled" {...(keyboard ? { ref: keyboard.scroll, onScroll: keyboard.onScroll, scrollEventThrottle: 16, keyboardDismissMode: "on-drag" as const } : {})} {...(refreshControl ? { refreshControl } : {})}>
       <Image source={scene} style={[st.scene, { height: Math.max((width * 1560) / 720, tall) }]} resizeMode="cover" />
       <View style={[st.top, { paddingTop: insets.top + 8 }]}>
         <RoundBack label={back} onPress={onBack} />
@@ -154,6 +155,17 @@ export function SectionTitle({ children, sub }: { children: string; sub?: string
     {sub ? <Text style={st.sectionSub}>{sub}</Text> : null}
   </View>;
 }
+
+/** Plain words on a painted page: `body` on a panel, `small` under a name, `over` straight on the picture. */
+export const say = StyleSheet.create({
+  body: { color: "#efe4cc", fontSize: 14, lineHeight: 20 },
+  small: { color: "#d8cbb4", fontSize: 13, lineHeight: 17 },
+  over: { color: "#fff3d8", fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center", textShadowColor: "#000", textShadowRadius: 6 },
+  glass: { backgroundColor: GLASS, borderRadius: 14, overflow: "hidden", paddingHorizontal: 12, paddingVertical: 8 },
+  name: { color: "#fff3d0", fontSize: 18, fontWeight: "800", ...TITLE },
+  link: { color: "#ffd98a", fontSize: 15, fontWeight: "800", textAlign: "center", ...TITLE },
+  input: { minHeight: 48, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: 2, borderColor: "#7a5a24", borderRadius: 14, paddingHorizontal: 12, color: "#fff3d0", fontSize: 17, fontWeight: "700" }
+});
 
 /** Words on a dark glass pill over a scene. */
 export function Pill({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

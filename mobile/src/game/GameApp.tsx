@@ -1,26 +1,22 @@
-import { readable } from "../play/readable";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
-import { loadPrefs, playPrefs, readSoundOn, savePrefs, writeSoundOn, type PlayPrefs } from "../play/save";
-import { w } from "../play/words";
+import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { GAME_FONT, HAS_GAME_FONT, TITLE } from "../play/font";
+import { GAME_FONT, HAS_GAME_FONT } from "../play/font";
 import { useFonts } from "expo-font";
-import { clock } from "../play/words";
-import { HEROES } from "../play/engine";
-import { SignIn } from "../guild/SignIn";
-import { TRASH_PULL_PRIVACY_URL } from "../links";
+import { GameSignIn } from "./GameSignIn";
+import { WorldPage } from "./WorldPage";
+import { SettingsPage } from "./SettingsPage";
 import { doubleBackToExit, setBackFallback, useBack } from "../useBack";
-import { countSession, openRating, shareApp } from "../review";
+import { countSession } from "../review";
 import { useGuild } from "../useGuild";
-import { Card, Screen, SegmentedTabs, colors } from "../ui";
-import { common } from "../ui/common";
+import { colors } from "../ui";
 import { CampaignPage } from "../campaign/CampaignPage";
 import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
@@ -30,14 +26,14 @@ import { claimDaily, giftsOpen, type Given } from "./dailyGifts";
 import { DailyRow, DailySheet } from "./DailyGifts";
 import { lockAccount } from "./seasonRun";
 import { HomeScreen } from "./HomeScreen";
-import type { Medallion } from "./gameKit";
+import { GoldButton, Panel, say, type Medallion } from "./gameKit";
+import { CRYPT_SCENE } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
-import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
 import { syncPlayGames } from "./playGames";
-import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders, type ReminderChoice } from "./cryptNotify";
-import { DEFAULT_REMINDER_HOUR, REMINDER_HOURS, type ReminderHour } from "./cryptReminders";
+import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
+import { DEFAULT_REMINDER_HOUR, type ReminderHour } from "./cryptReminders";
 import { readCryptDays } from "../play/save";
-import { counterOn, countOpen, flushCounts, setCounterOn } from "./playCounter";
+import { countOpen, flushCounts } from "./playCounter";
 import { readWhatsNew, seeWhatsNew, whatsNewLines, type WhatsNewEntry } from "./whatsNew";
 
 type CampaignStart = "go" | "first" | "continue" | "road" | "hall" | "heroes";
@@ -46,17 +42,14 @@ import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
 import { friendCodeFromUrl, isEventLink, pageFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
-import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
 import { restore, snapshot } from "../online/cloud";
 import { ow } from "../online/words";
-import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
-import { bandText, bw, friendNames, friendRuns, myWorldIndex, rankBand, worldStanding } from "./boards";
+import { friendNames } from "./boards";
 import { GuildedClient } from "../api";
 import { parseDaily, type DailyView } from "../play/daily";
 import { g } from "./words";
-import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { SeasonPage } from "./SeasonPage";
 import { CodexPage, codexCount } from "./CodexPage";
 import { WinterEventPage } from "./WinterEventPage";
@@ -75,7 +68,6 @@ import { loadCalendar, syncCalendar } from "./calendarSync";
 import { gameDay, gameNow, justOpened, unlocked, type UnlockDef } from "./unlocks";
 import { readOpenedSeen, seeOpened } from "./openedSeen";
 import { ew } from "./eventWords";
-import { StyleSetting } from "./StylePicker";
 import { GLYPHS, Glyph } from "../play/Glyph";
 
 // Trash Pull, the standalone Daily Dungeon Run game (APP_VARIANT=game in app.config.js, docs/plans/DAILY_DUNGEON_RUN.md
@@ -84,7 +76,7 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 // made here lands on the same guild board, and both apps feed the world board.
 type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | `event:${string}` | "festival";
 /** The pages painted from edge to edge, with their own way back: they keep clear of the phone's bars themselves. */
-const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends"]);
+const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights"]);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -249,22 +241,19 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page.startsWith("event:") && eventById(page.slice(6))) body = <WinterEventPage key={page} lang={lang} def={eventById(page.slice(6))!} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
-  else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} />;
-  else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
+  else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} onExit={() => setPage("home")} />;
+  else if (page === "signIn") body = <GameSignIn lang={lang} onExit={() => setPage("settings")} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
-  else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
+  else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} onExit={() => setPage("home")} />;
   else body = <Home opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} friendsSub={link.me ? `${ow(lang, "onlineCount", { n: online })}${requests ? ` · ${ow(lang, requests === 1 ? "requestOne" : "requestCount", { n: requests })}` : ""}` : ow(lang, "friendsSub")} />;
 
   // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
   if (!fontIn && !fontError) return <View style={styles.frame} />;
   // the painted screens reach the edges of the phone and keep clear of its bars themselves
-  const full = PAINTED.has(page);
+  const full = PAINTED.has(page) || page.startsWith("event:");
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, full ? null : { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {!PAINTED.has(page) && page !== "season" && page !== "codex" && !page.startsWith("event:") ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
-        <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
-      </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
       {page === "home" && sheet && account ? <DailySheet lang={lang} account={account} portrait={PORTRAITS[save?.hero ?? "warrior"] ?? PORTRAITS["warrior"]!} today={gameDay()} given={sheet.given} onClaim={claimToday} onClose={() => setSheet(null)} /> : null}
       {page !== "daily" && page !== "campaign" ? <InviteBanner lang={lang} onJoin={joinParty} /> : null}
@@ -296,8 +285,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   const banners = hubBanners(lang, account, go, openFestival);
   const waiting = !!account && giftsOpen(account, gameDay());
   const cryptPortrait = PORTRAITS[boss.id]!;
-  if (fights) return <Screen onRefresh={reload}>
-    <FightsPage lang={lang} banner={banners.map((b) => <EventBanner key={b.key} view={b} />)}
+  if (fights) return <FightsPage lang={lang} scene={CRYPT_SCENE[run.arena] ?? CRYPT_SCENE["crypt"]!} onExit={() => go("home")} reload={reload} foot={!fresh ? <DailyRow lang={lang} account={account} today={gameDay()} onOpen={onGifts} /> : null} banner={banners.map((b) => <EventBanner key={b.key} view={b} />)}
       crypt={{ arena: arena.name[lang], boss: boss.name[lang], ...(omen ? { omen: omen.name[lang] } : {}), portrait: cryptPortrait, left, onPress: () => go("daily") }}
       tiles={[
         { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
@@ -305,9 +293,7 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
         { key: "world", title: g(lang, "worldTile"), sub: leader ? `${g(lang, "todayLeader", { name: leader.name })} · ${num(lang, leader.score)}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
         { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, ...(online ? { badge: String(online) } : {}), onPress: () => go("friends") },
         ...seasonTiles(lang, account, go)
-      ]} />
-    {!fresh ? <DailyRow lang={lang} account={account} today={gameDay()} onOpen={onGifts} /> : null}
-  </Screen>;
+      ]} />;
   const heroId: HeroId = homeHero ?? (save && save.heroes[save.hero] ? save.hero : "warrior");
   const started = !!save?.heroes[heroId];
   const season = seasonTiles(lang, account, go).find((t) => t.key === "season" && t.badge);
@@ -323,30 +309,14 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   const notice = gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
     <Text style={styles.giftText}><Glyph k="streak" size={16} /> {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
   </Pressable> : whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} />
-    : opened ? <Card style={styles.whatsNew}>
-      <Text style={styles.askTitle}><Glyph k="unlock" size={18} /> {ew(lang, "opened")} · {opened.name[lang]}</Text>
-      <Text style={styles.whatsNewLine}>{opened.text[lang]}</Text>
-      <Pressable onPress={dropOpened} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{ew(lang, "gotIt")}</Text></Pressable>
-    </Card> : <ReminderAsk lang={lang} />;
+    : opened ? <Notice kicker={ew(lang, "opened")} title={opened.name[lang]} art={GLYPHS.unlock}>
+      <Text style={say.body}>{opened.text[lang]}</Text>
+      <GoldButton label={ew(lang, "gotIt")} onPress={dropOpened} />
+    </Notice> : <ReminderAsk lang={lang} />;
   return <HomeScreen lang={lang} logo={LOGO[lang]} save={save} account={account} heroId={heroId} onHero={setHomeHero}
     onPull={() => { setHomeHero(heroId); openCampaign("go"); }} onSettings={() => go("settings")} onHall={() => openCampaign(fresh ? "heroes" : "hall")}
     go={(where) => { if (where === "fights" || where === "friends") go(where); else openCampaign(where === "heroes" || fresh || !started ? "heroes" : where); }}
     left={left1} right={right1} notice={notice} friendsOnline={online} />;
-}
-
-/** One row of a board: rank, class portrait, name (and the guild or where it was found), score; my row lit, with a band on a large board. */
-function BoardLine({ rank, name, sub, hero, won, score, me, tag, lang }: { rank: number; name: string; sub: string; hero?: string | null; won?: boolean; score: number; me?: boolean; tag?: string | null; lang: "en" | "fr" }) {
-  const def = HEROES.find((h) => h.id === hero);
-  return <View style={[styles.row, rank === 1 && styles.rowFirst, me && styles.rowMe]}>
-    <Text style={[styles.rank, rank <= 3 && { color: colors.gold }]}>{rank}</Text>
-    {def ? <Image source={PORTRAITS[def.id]} style={styles.rowHero} /> : null}
-    <View style={{ flex: 1 }}>
-      <Text style={[styles.name, def && { color: readable(def.color) }]} numberOfLines={1}>{me ? `${bw(lang, "you")} · ` : ""}{name}{won ? <> <Glyph k="crown" size={15} /></> : null}</Text>
-      <Text style={styles.small} numberOfLines={1}>{sub}</Text>
-    </View>
-    {tag ? <Text style={styles.band}>{tag}</Text> : null}
-    <Text style={styles.score}>{num(lang, score)}</Text>
-  </View>;
 }
 
 /** The hub's banners: The Great Pull and Horde Weeks (game/events.ts), Frostfall and the Frost Crypt (game/winterEvent.ts), and
@@ -387,60 +357,27 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
   return tiles;
 }
 
-/** The boards page (1.4: friends first): my friends' runs today, then my guild's board, then the world board. */
-function WorldPage({ lang, world, reload, friends, guildBoard, linked }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>;
-  friends: Set<string>; guildBoard: DailyView | null | undefined; linked: boolean }) {
-  const worldRows = world?.rows ?? [];
-  const guildRows = guildBoard?.member ? guildBoard.board : [];
-  const mine = guildRows.find((r) => r.me) ?? null;
-  const runs = friendRuns(friends, worldRows, guildRows);
-  const meAt = myWorldIndex(worldRows, mine);
-  const standing = worldStanding(worldRows, mine);
-  return <Screen onRefresh={reload}>
-    <PageBanner source={PAGE_BANNER.world} bleed={24} inset={24}>
-      <View />
-      <Text style={[styles.pageTitle, styles.onBanner]}>{g(lang, "world")}</Text>
-    </PageBanner>
-    <Text style={common.muted}>{g(lang, "worldNote")}</Text>
-    <PlayGamesBoardsButton lang={lang} />
-    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "friends").toUpperCase()}</Text>
-    <Card>
-      {!friends.size ? <Text style={common.muted}>{bw(lang, "friendsNone")}</Text>
-        : !runs.length ? <Text style={common.muted}>{bw(lang, "friendsEmpty")}</Text>
-          : runs.map((f, i) => <BoardLine key={`f-${f.row.name}-${i}`} lang={lang} rank={i + 1} name={f.row.name} hero={f.row.hero} won={f.row.won} score={f.row.score}
-            sub={`${bw(lang, f.board === "world" ? "worldRank" : "guildRank", { n: f.rank })}${"guild" in f.row && f.row.guild ? ` · ${f.row.guild}` : ""} · ${clock(f.row.seconds)}`} />)}
-    </Card>
-    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "guild").toUpperCase()}</Text>
-    <Card>
-      {!linked ? <Text style={common.muted}>{bw(lang, "guildOut")}</Text>
-        : guildBoard === undefined ? <ActivityIndicator color={colors.gold} />
-          : !guildRows.length ? <Text style={common.muted}>{bw(lang, "guildEmpty")}</Text>
-            : guildRows.map((r, i) => <BoardLine key={`g-${r.name}-${i}`} lang={lang} rank={i + 1} name={r.name} hero={r.hero} won={r.won} score={r.score} me={r.me}
-              sub={clock(r.seconds)} tag={r.me ? (() => { const b = rankBand(i + 1, guildRows.length); return b ? bandText(lang, b) : null; })() : null} />)}
-    </Card>
-    <Text style={[common.label, { marginTop: 14 }]}>{bw(lang, "world").toUpperCase()}</Text>
-    <Card>
-      {standing && "rank" in standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "yourPlace", { n: standing.rank })}{standing.band ? ` · ${bandText(lang, standing.band)}` : ""}</Text>
-        : standing ? <Text style={[common.muted, { marginBottom: 6 }]}>{bw(lang, "below", { n: worldRows.length })}</Text> : null}
-      {world === undefined ? <ActivityIndicator color={colors.gold} /> : world === null ? <>
-        <Text style={common.muted}>{g(lang, "worldOff")}</Text>
-        <Pressable onPress={() => void reload()} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "worldRetry")}</Text></Pressable>
-      </>
-        : world.rows.length === 0 ? <Text style={common.muted}>{g(lang, "worldEmpty")}</Text>
-          : world.rows.map((r, i) => <BoardLine key={`w-${r.name}-${i}`} lang={lang} rank={i + 1} name={r.name} hero={r.hero} won={r.won} score={r.score} me={i === meAt}
-            sub={`${r.guild} · ${clock(r.seconds)}`} tag={i === meAt && standing && "band" in standing && standing.band ? bandText(lang, standing.band) : null} />)}
-    </Card>
-  </Screen>;
+/** A notice over the home's scene: a dark panel with the plate's gold edge, its picture and its name in the title's letters. */
+function Notice({ kicker, title, art, children }: { kicker?: string; title: string; art?: number; children: ReactNode }) {
+  return <Panel color="#ffb52e" style={{ gap: 8, marginBottom: 10 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      {art !== undefined ? <Image source={art} style={{ width: 34, height: 34 }} /> : null}
+      <View style={{ flex: 1 }}>
+        {kicker ? <Text style={styles.kicker}>{kicker.toUpperCase()}</Text> : null}
+        <Text style={say.name}>{title}</Text>
+      </View>
+    </View>
+    {children}
+  </Panel>;
 }
 
 /** Shown once after an update (whatsNew.ts): the version's highlights and one button to close it for good. */
 function WhatsNewCard({ lang, entry, onClose }: { lang: "en" | "fr"; entry: WhatsNewEntry; onClose: () => void }) {
   const { title, lines } = whatsNewLines(entry, lang);
-  return <Card style={styles.whatsNew}>
-    <Text style={styles.askTitle}>✨ {title}</Text>
-    {lines.map((line) => <Text key={line} style={styles.whatsNewLine}>• {line}</Text>)}
-    <Pressable onPress={onClose} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "whatsNewClose")}</Text></Pressable>
-  </Card>;
+  return <Notice title={title} art={GLYPHS.gift}>
+    {lines.map((line) => <Text key={line} style={say.body}>• {line}</Text>)}
+    <GoldButton label={g(lang, "whatsNewClose")} onPress={onClose} />
+  </Notice>;
 }
 
 /** Asked once, on the hub, after the player's first finished crypt: a reminder when the next crypt is waiting. */
@@ -453,146 +390,19 @@ function ReminderAsk({ lang }: { lang: "en" | "fr" }) {
   }, []);
   if (!show) return null;
   const answer = (choice: ReminderHour | null) => { setShow(false); void setReminderChoice(choice, lang); };
-  return <Card style={{ marginTop: 12 }}>
-    <Text style={styles.askTitle}>{g(lang, "remindAsk")}</Text>
-    <Text style={common.muted}>{g(lang, "remindAskSub")}</Text>
-    <Pressable onPress={() => answer(DEFAULT_REMINDER_HOUR)} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "remindYes")}</Text></Pressable>
-    <Pressable onPress={() => answer(null)} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "remindNo")}</Text></Pressable>
-  </Card>;
-}
-
-const HOUR_WORD: Record<ReminderHour, "hourNoon" | "hour18" | "hour20"> = { 12: "hourNoon", 18: "hour18", 20: "hour20" };
-
-/** Settings: crypt reminder off or at one of three hours. */
-function ReminderSetting({ lang }: { lang: "en" | "fr" }) {
-  const [choice, setChoice] = useState<ReminderChoice>(undefined);
-  const [denied, setDenied] = useState(false);
-  useEffect(() => { void readReminderChoice().then(setChoice); }, []);
-  if (Platform.OS === "web") return null;
-  const pick = (value: string) => {
-    const next: ReminderHour | null = value === "off" ? null : (Number(value) as ReminderHour);
-    setChoice(next);
-    void setReminderChoice(next, lang).then((on) => setDenied(next !== null && !on));
-  };
-  return <>
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "reminders").toUpperCase()}</Text>
-    <SegmentedTabs value={typeof choice === "number" ? String(choice) : "off"} onChange={pick}
-      options={[{ value: "off", label: g(lang, "off") }, ...REMINDER_HOURS.map((h) => ({ value: String(h), label: g(lang, HOUR_WORD[h]) }))]} />
-    <Text style={[common.muted, { marginTop: 6 }]}>{denied ? g(lang, "remindersDenied") : g(lang, "remindersSub")}</Text>
-  </>;
-}
-
-/** Settings: the anonymous play counts, on unless the player turns them off. */
-function CounterSetting({ lang }: { lang: "en" | "fr" }) {
-  const [on, setOn] = useState(true);
-  useEffect(() => { void counterOn().then(setOn); }, []);
-  const pick = (value: string) => { const next = value === "on"; setOn(next); void setCounterOn(next); };
-  return <>
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "counter").toUpperCase()}</Text>
-    <SegmentedTabs value={on ? "on" : "off"} onChange={pick} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
-    <Text style={[common.muted, { marginTop: 6 }]}>{g(lang, "counterSub")}</Text>
-  </>;
-}
-
-/** Settings: how the one-minute fight plays on this phone (the same switches as in its pause menu). */
-function FightSetting({ lang }: { lang: "en" | "fr" }) {
-  const [prefs, setPrefs] = useState<PlayPrefs>(playPrefs());
-  useEffect(() => { void loadPrefs().then((p) => setPrefs({ ...p })); }, []);
-  const change = (c: Partial<PlayPrefs>) => { void savePrefs(c); setPrefs({ ...playPrefs() }); };
-  const row = (label: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityRole="button" style={styles.setting}><Text style={styles.settingText}>{label}</Text><Text style={styles.link}>⇄</Text></Pressable>;
-  return <>
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "fightPrefs").toUpperCase()}</Text>
-    <Card>
-      {row(w(lang, prefs.crowd === "full" ? "crowdFull" : prefs.crowd === "light" ? "crowdLight" : "crowdAuto"), () => change({ crowd: prefs.crowd === "auto" ? "light" : prefs.crowd === "light" ? "full" : "auto" }))}
-      {row(w(lang, prefs.calm ? "calmOn" : "calmOff"), () => change({ calm: !prefs.calm }))}
-      {row(w(lang, prefs.cardTime ? "cardsSlow" : "cardsFast"), () => change({ cardTime: !prefs.cardTime }))}
-      <Text style={[common.muted, { marginTop: 6 }]}>{g(lang, "crowdSub")}</Text>
-    </Card>
-  </>;
-}
-
-/** The four tracks from Jonathan Shaw's "RPG Orchestral Essentials" (CC-BY 3.0: the credit must name each one). */
-const MUSIC_CREDITS = ["A Dream of First Flight", "Heated Lands", "Showdown of Misdeeds", "Can't Stop Winning"];
-
-function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild>; openSignIn: () => void }) {
-  const { lang } = guild;
-  const linked = guild.session && !guild.preview ? (guild.guildName ?? guild.session.guildName ?? "") : null;
-  const [soundOn, setSoundOn] = useState(true);
-  useEffect(() => { void readSoundOn().then(setSoundOn); }, []);
-  const setSound = (value: string) => {
-    const on = value === "on";
-    setSoundOn(on); void writeSoundOn(on);
-    music.play(on ? "menu" : null);
-  };
-  return <Screen>
-    <PageBanner source={PAGE_BANNER.settings} bleed={24} inset={24}>
-      <View />
-      <Text style={[styles.pageTitle, styles.onBanner]}>{g(lang, "settings")}</Text>
-    </PageBanner>
-    <Text style={common.label}>{g(lang, "language").toUpperCase()}</Text>
-    <SegmentedTabs value={lang} onChange={guild.setLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} />
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "guild").toUpperCase()}</Text>
-    <Card>
-      <Text style={common.muted}>{linked !== null ? g(lang, "guildIn", { guild: linked || "Guilded" }) : g(lang, "guildOut")}</Text>
-      {linked !== null
-        ? <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "signOut")}</Text></Pressable>
-        : <Pressable onPress={openSignIn} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "signIn")}</Text></Pressable>}
-    </Card>
-    <Text style={[common.label, { marginTop: 18 }]}>{ow(lang, "account").toUpperCase()}</Text>
-    <OnlineCard lang={lang} />
-    <PlayGamesCard lang={lang} />
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
-    <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
-    <FightSetting lang={lang} />
-    <StyleSetting lang={lang} />
-    <ReminderSetting lang={lang} />
-    <CounterSetting lang={lang} />
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>
-    <Card>
-      <Text style={styles.creditHead}>{g(lang, "creditsMusic")}</Text>
-      {MUSIC_CREDITS.map((title) => <Text key={title} style={common.muted}>"{title}" Composed by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0</Text>)}
-      <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsSfx")}</Text>
-      <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsArt")}</Text>
-      <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsFont")}</Text>
-    </Card>
-    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "support").toUpperCase()}</Text>
-    <Card>
-      <Text style={common.muted}>{g(lang, "rateSub")}</Text>
-      <Pressable onPress={() => void openRating("game")} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}><Glyph k="star" size={16} /> {g(lang, "rate")}</Text></Pressable>
-      <Pressable onPress={() => void shareApp(lang, "game")} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "share")}</Text></Pressable>
-    </Card>
-    <Pressable onPress={() => void Linking.openURL(TRASH_PULL_PRIVACY_URL).catch(() => {})} accessibilityRole="link" style={[common.textButton, { marginTop: 18 }]}>
-      <Text style={styles.link}>{g(lang, "privacy")}</Text>
-    </Pressable>
-    <RemoveAdsSection lang={lang} />
-  </Screen>;
+  return <Notice title={g(lang, "remindAsk")}>
+    <Text style={say.body}>{g(lang, "remindAskSub")}</Text>
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <GoldButton label={g(lang, "remindYes")} onPress={() => answer(DEFAULT_REMINDER_HOUR)} style={{ flex: 1 }} />
+      <GoldButton quiet label={g(lang, "remindNo")} onPress={() => answer(null)} style={{ flex: 1 }} />
+    </View>
+  </Notice>;
 }
 
 const styles = StyleSheet.create({
-  creditHead: { color: colors.gold, fontWeight: "800", marginBottom: 4 },
   frame: { flex: 1, backgroundColor: "#0d0814" },
   slate: { opacity: 0.55 },
-  back: { paddingHorizontal: 16, paddingVertical: 10 },
-  backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", marginBottom: 6, ...TITLE },
-  onBanner: { marginBottom: 0, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: "#2c2140" },
-  rowFirst: { borderTopWidth: 0 },
-  rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  rowMe: { backgroundColor: "#2a2416", borderRadius: 8, paddingHorizontal: 4 },
-  band: { color: colors.ink, backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, fontWeight: "900", overflow: "hidden" },
-  rowHero: { width: 32, height: 32 },
-  name: { color: colors.text, fontWeight: "700" },
-  small: { color: colors.muted, fontSize: 12 },
-  score: { color: colors.text, fontWeight: "800", minWidth: 60, textAlign: "right", fontVariant: ["tabular-nums"] },
-  cta: { backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 12 },
-  ctaText: { color: colors.ink, fontWeight: "900", fontSize: 16 },
-  link: { color: colors.gold, fontWeight: "700" },
-  setting: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 10 },
-  settingText: { color: colors.text, fontWeight: "700", flexShrink: 1 },
   gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
+  kicker: { color: "#ffd98a", fontSize: 11.5, fontWeight: "900", letterSpacing: 1.2 },
   giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
-  whatsNew: { marginBottom: 10, borderColor: colors.gold, borderWidth: 1 },
-  whatsNewLine: { color: colors.text, fontSize: 13, marginTop: 4, lineHeight: 18 },
-  askTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 16, marginBottom: 4 }
 });

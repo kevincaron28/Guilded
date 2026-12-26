@@ -1,3 +1,5 @@
+import { editionLevelCap } from "./edition-facts.js";
+import { guildEdition } from "./game-edition.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { WebRoute } from "./web-app.js";
 import { escapeHtml as h, link, SECURITY_HEADERS } from "./web-layout.js";
@@ -47,17 +49,17 @@ export function barChartSvg(entries: Array<{ label: string; value: number; color
   return `<figure class="stat-chart"><figcaption>${h(title)}</figcaption><svg viewBox="0 0 ${width} ${Math.max(row, entries.length * row)}" role="img" aria-label="${h(title)}" style="width:100%;height:auto;color:inherit">${bars}</svg></figure>`;
 }
 
-export function statsBody(rows: StatSnapshot[], t: (en: string, fr: string) => string): string {
+export function statsBody(rows: StatSnapshot[], t: (en: string, fr: string) => string, cap = 60): string {
   if (!rows.length) return `<p>${t("No statistics yet. The first daily snapshot is written within a few hours of the bot starting; charts need at least two days to draw a line.", "Pas encore de statistiques. Le premier relevé quotidien est écrit quelques heures après le démarrage du bot; il faut au moins deux jours pour tracer une ligne.")}</p>`;
   const days = rows.map(r => r.day), last = rows[rows.length - 1]!;
   const classes = Object.entries(last.classCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return [
-    `<p>${t("Latest snapshot", "Dernier relevé")}: <strong>${h(last.day)}</strong> (UTC) · ${last.discordMembers} ${t("Discord members", "membres Discord")} · ${last.rosterSize} ${t("characters", "personnages")} · ${last.level60} ${t("at level 60", "au niveau 60")}</p>`,
+    `<p>${t("Latest snapshot", "Dernier relevé")}: <strong>${h(last.day)}</strong> (UTC) · ${last.discordMembers} ${t("Discord members", "membres Discord")} · ${last.rosterSize} ${t("characters", "personnages")} · ${last.level60} ${t(`at level ${cap}`, `au niveau ${cap}`)}</p>`,
     lineChartSvg(days, [{ label: t("Discord members", "Membres Discord"), values: rows.map(r => r.discordMembers) }, { label: t("Linked members", "Membres liés"), values: rows.map(r => r.linkedMembers) }, { label: t("Characters", "Personnages"), values: rows.map(r => r.rosterSize) }], t("Members over time", "Membres au fil du temps")),
     lineChartSvg(days, [{ label: t("Active members", "Membres actifs"), values: rows.map(r => r.activeMembers) }, { label: t("Online peak", "Pic en ligne"), values: rows.map(r => r.onlinePeak) }], t("Activity", "Activité")),
     lineChartSvg(days, [{ label: t("Messages", "Messages"), values: rows.map(r => r.messages) }, { label: t("Voice minutes", "Minutes vocales"), values: rows.map(r => r.voiceMinutes) }], t("Messages and voice per day", "Messages et vocal par jour")),
     lineChartSvg(days, [{ label: t("Raids", "Raids"), values: rows.map(r => r.raids) }, { label: t("Dungeon runs", "Donjons"), values: rows.map(r => r.dungeonRuns) }], t("Raids and dungeon runs per day", "Raids et donjons par jour")),
-    barChartSvg(LEVEL_BANDS.map(band => ({ label: `${t("Level", "Niveau")} ${band}`, value: last.levelBands[band] ?? 0 })), t("Level distribution (latest)", "Répartition des niveaux (dernier relevé)")),
+    barChartSvg(LEVEL_BANDS.map(band => ({ label: `${t("Level", "Niveau")} ${band === "60" && cap > 60 ? "60+" : band}`, value: last.levelBands[band] ?? 0 })), t("Level distribution (latest)", "Répartition des niveaux (dernier relevé)")),
     barChartSvg(classes.map(([name, value]) => ({ label: name, value, color: classColor(name) })), t("Classes (latest)", "Classes (dernier relevé)"))
   ].join("");
 }
@@ -82,7 +84,7 @@ export function createStatsPage(database: PrismaClient, access: GuildDashboardAc
       const settings = await database.guildSettings.findUnique({ where: { guildId }, select: { statsEnabled: true } });
       const body = settings?.statsEnabled === false
         ? `<p>${t("Statistics are turned off for this server. An officer can turn them on with /officer stats toggle.", "Les statistiques sont désactivées pour ce serveur. Un officier peut les activer avec /officer stats toggle.")}</p>`
-        : statsBody(await recentSnapshots(database, guildId, days), t)
+        : statsBody(await recentSnapshots(database, guildId, days), t, editionLevelCap(await guildEdition(database, guildId)))
           + `<p>${t("Want these in Google Sheets? An officer runs /officer stats feed and pastes the address into =IMPORTDATA(\"…\").", "Dans Google Sheets? Un officier lance /officer stats feed et colle l'adresse dans =IMPORTDATA(\"…\").")}</p>`;
       const style = `<style>.stat-chart{margin:1rem 0}.stat-chart figcaption{font-weight:600}.stat-key{display:inline-block;margin-right:1rem;font-size:.9em}.stat-key i{display:inline-block;width:.8em;height:.8em;margin-right:.3em;border-radius:2px}</style>`;
       const header = `<h1>${title}</h1><p><strong>${h(guild.name)}</strong> · ${h(guild.edition)} · <a href="${h(link("/me/statistics", lang))}">${t("Choose another guild", "Choisir une autre guilde")}</a> · <a href="${h(link("/me/guild-bank", lang, { guild: guild.id, edition: guild.edition }))}">${t("Guild bank", "Banque de guilde")}</a></p>`

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterKey } from "../../companion/character-identity.mjs";
+import { guildEdition } from "./game-edition.js";
 import { displayCharacterName } from "./character-display.js";
 import { a1, type SheetsClient } from "./google-sheets.js";
-import { guildLockouts, lockoutText, RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
+import { guildLockouts, lockoutsOf, lockoutText, RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
 
 // Raid sheet sync (owner, 6 December 2026: "Bot writes the sheet"). An officer links a Google Sheet laid out like the
 // "Raid Cores" template (tabs Roster & Gear, Attendance & Bench, Loot & Wishlist, Boss Progression, Teams & Config) with
@@ -227,6 +228,7 @@ const DAY = 86_400_000;
 export async function loadSheetTables(db: Db, guildId: string, now: Date): Promise<TableData[]> {
   const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { timezone: true } });
   const zone = settings?.timezone ?? "America/Toronto";
+  const forever = await guildEdition(db, guildId) === "forever";
   const cores = await db.raidCore.findMany({
     where: { guildId },
     include: { members: { include: { character: true, member: { include: { characters: true } } } } },
@@ -298,7 +300,7 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
       "Attendance %": stats.total ? percent(stats.attended, stats.total) : null,
       "Active Flag": s.spot.bench ? 0 : 1,
       // This raid week's lockouts the character's addon reported ("Onyxia's Lair 1/1"), "Not saved", or unknown (no report).
-      Lockout: (() => { const rows = lockouts.get(String(characterKey(s.character.name, "", "forever"))); return rows ? (rows.length ? lockoutText(rows) : "Not saved") : null; })()
+      Lockout: (() => { const rows = lockoutsOf(lockouts, s.character.name); return rows ? (rows.length ? lockoutText(rows) : "Not saved") : null; })()
     });
   }
 
@@ -352,12 +354,15 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
     return names;
   };
   const activeCores = cores.filter((core) => !core.archivedAt);
-  const coreInstance = new Map(activeCores.map((core) => [core.id, core.raidSize ? instanceOfSize.get(core.raidSize) ?? null : null]));
+  const coreInstance = new Map(activeCores.map((core) => [core.id, forever && core.raidSize ? instanceOfSize.get(core.raidSize) ?? null : null]));
   const coreKeys = new Map(activeCores.map((core) => [core.id, new Set(spots.filter((s) => s.core.id === core.id && s.character)
-    .map((s) => String(characterKey(s.character!.name, "", "forever"))))]));
+    // A kill's members carry no realm in some versions, so a "Name-Realm" character counts under its plain name too.
+    .flatMap((s) => { const own = String(characterKey(s.character!.name, "", "forever")); return forever || !own.includes("-") ? [own] : [own, own.split("-")[0]!]; }))]));
   const tally = new Map<string, { kills: number; first: Date }>();
+  // Another WoW version's raids are not listed by the bot: its table has the bosses each core killed, under the names the game gives.
+  const killedIn = new Map<string, { core: string; instanceId: number; boss: string }>();
   for (const kill of kills) {
-    const candidates = activeCores.filter((core) => coreInstance.get(core.id) === kill.instanceId);
+    const candidates = activeCores.filter((core) => !forever || coreInstance.get(core.id) === kill.instanceId);
     let best: { id: string; score: number } | null = null;
     for (const core of candidates) {
       const score = kill.members.filter((member) => coreKeys.get(core.id)?.has(member)).length;
@@ -365,6 +370,7 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
     }
     const owner = best && (best.score > 0 || candidates.length === 1) ? best.id : null;
     if (!owner) continue;
+    if (!forever) killedIn.set(`${owner}|${kill.instanceId}|${kill.bossName.toLowerCase()}`, { core: owner, instanceId: kill.instanceId, boss: kill.bossName });
     const key = `${owner}|${kill.bossName.toLowerCase()}`;
     const entry = tally.get(key);
     tally.set(key, { kills: (entry?.kills ?? 0) + 1, first: entry && entry.first < kill.killedAt ? entry.first : kill.killedAt });
@@ -383,6 +389,12 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
         "Best Pull %": done ? 0 : pulled(instance, boss)?.bestPct ?? null
       });
     }
+  }
+
+  for (const core of activeCores) for (const row of killedIn.values()) {
+    if (row.core !== core.id) continue;
+    const done = tally.get(`${core.id}|${row.boss.toLowerCase()}`)!;
+    bossRows.push({ "Raid Core": core.name, "Raid Instance": raidName(row.instanceId), "Boss Name": row.boss, Status: "Killed", Kills: done.kills, "First Kill Date": dayIn(done.first, zone), "Best Pull %": 0 });
   }
 
   const teams: SheetRow[] = cores.map((core) => ({

@@ -239,6 +239,7 @@ try {
     await tap(say("Raid prep", "Préparer le raid"));
     await until(say("MY ATTUNEMENTS", "MES ACCÈS"));
     await tap("Aelira Dawnmere · Priest");
+    await scrollTo(say("MY ATTUNEMENTS", "MES ACCÈS"));
     await shot("app-raid-prep.png");
     officerView = true;
     await send("Page.navigate", { url: ORIGIN + "/" });
@@ -246,6 +247,7 @@ try {
     await tap(say("Tools", "Outils"));
     await tap(say("Applications", "Candidatures"));
     await until("Lysa Brightwater");
+    await scrollTo(say("WAITING", "EN ATTENTE"));
     await shot("app-applications.png");
     ws.close();
     if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));

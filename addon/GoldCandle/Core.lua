@@ -302,6 +302,14 @@ function ns.itemName(id)
   return name or ("item " .. tostring(id))
 end
 
+-- True when an item binds as soon as it is made or picked up, so it can never be auctioned.
+function ns.bindsOnPickup(id)
+  local read = C_Item and C_Item.GetItemInfo or GetItemInfo
+  if not id or not read then return false end
+  local bind = select(14, read(id))
+  return not secret(bind) and bind == 1
+end
+
 -- What a merchant pays for one, in copper (0 when it cannot be sold).
 function ns.vendorSell(id)
   local db = ns.db()
@@ -381,6 +389,10 @@ end
 function ns.parseMoney(text)
   if type(text) ~= "string" then return nil end
   text = text:lower():match("^%s*(.-)%s*$")
+  -- "10,000g" is ten thousand gold, as GoldCandle writes it; "1,5g" and "0,500g" are decimals.
+  text = text:gsub("%f[%d][1-9]%d?%d?,[%d,]+", function(n)
+    if n:gsub(",%d%d%d", ""):match("^%d+$") then return (n:gsub(",", "")) end
+  end)
   if text:match("^%d+$") then
     local amount = tonumber(text)
     return between(amount, 0, MAX_COPPER) and amount or nil
@@ -738,7 +750,7 @@ SlashCmdList.GOLDCANDLE = function(input)
     local value = #args > 1 and table.concat(args, " ", 2) or nil
     if value and not ns.setGoldGoal(value) then ns.tell(L("Give the goal in gold, for example /gc goal 10000g, or off.")); return end
     local progress, total, goal = ns.goalProgress()
-    ns.tell(progress and string.format(L("Gold goal %s: %s so far (%d%%)."), ns.money(goal), ns.money(total), math.floor(progress * 100)) or L("No gold goal: /gc goal 10000g."))
+    ns.tell(progress and string.format(L("Gold goal %s: %s so far (%d%%)."), ns.ownMoney(goal), ns.ownMoney(total), math.floor(progress * 100)) or L("No gold goal: /gc goal 10000g."))
     if ns.refresh then ns.refresh() end
   elseif cmd == "minimap" then
     ns.toggleSwitch("minimap", true)

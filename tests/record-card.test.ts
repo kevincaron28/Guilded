@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { recordCard, recordDiff, recordEmbed, recordItems } from "../src/services/record-card.js";
-import { recordRunHighlights, type DungeonHighlightItem } from "../src/services/dungeon-records.js";
+import { highlightText, recordRunHighlights, runHighlights, type DungeonHighlightItem } from "../src/services/dungeon-records.js";
 import { scoreCardPng } from "../src/services/score-card.js";
 import type { DungeonImportResult } from "../src/services/dungeon-import.js";
 
@@ -73,6 +73,21 @@ describe("record card", () => {
     expect(recordDiff(3672, 3915)).toBe("−4:03");
     expect(recordDiff(100, 100)).toBe("=");
     expect(recordDiff(120, 100)).toBe("+0:20");
+  });
+});
+
+describe("quick run record (Season 3)", () => {
+  const quick: DungeonHighlightItem = { ...clear, kind: "quick", key: "quick:43:1:run1" };
+  it("gets its own card and post, never called the guild record", () => {
+    expect(recordItems([quick])).toEqual([quick]);
+    expect(recordCard(run({ quickRun: true }), quick, "en").record).toMatchObject({ ribbon: "New quick run record", rankLabel: "#1 quick run in the guild", diffLabel: "−4:03", previousSec: 3915 });
+    expect(recordCard(run({ quickRun: true }), { ...quick, previousSec: 3672 }, "fr").record).toMatchObject({ ribbon: "Record de run rapide égalé", rankLabel: "Égale la run rapide n° 1" });
+    expect(recordEmbed(run({ quickRun: true }), quick, "fr").toJSON().title).toContain("Nouveau record de run rapide");
+  });
+  it("is what a record-setting quick run is stored and announced as", () => {
+    expect(runHighlights(run({ quickRun: true }), []).map(item => item.kind)).toContain("quick");
+    expect(runHighlights(run(), []).map(item => item.kind)).toContain("clear");
+    expect(highlightText(quick, "en")).toBe("⚡ Quick run record: **61:12** (was 65:15)");
   });
 });
 

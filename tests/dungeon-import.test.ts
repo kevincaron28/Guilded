@@ -3,6 +3,8 @@ import { clearGuildMembershipCache } from "../src/services/guild-participants.js
 import { importDungeonRuns } from "../src/services/dungeon-import.js";
 import * as ratingService from "../src/services/dungeon-rating.js";
 import { bestEightBetaRules } from "../src/services/dungeon-beta-preset.js";
+import { provisionalSeasonRules } from "../src/services/dungeon-bracket-season.js";
+import { reviseRules } from "../src/services/dungeon-november-rules.js";
 import { novemberRulesFixture, novemberFixtures } from "./fixtures/november-routes.js";
 
 // In-memory stand-in for the few Prisma queries importDungeonRuns makes.
@@ -355,6 +357,33 @@ describe("importDungeonRuns", () => {
     const last = start + 7200;
     const slower = await importDungeonRuns(tx, "g1", [run("rank-c", { startedAt: last, endedAt: last + 1800 })], characters, "officer", null, now);
     expect(slower.results[0]).toMatchObject({ guildRecord: false, guildRank: { rank: 3, of: 3 } });
+  });
+
+  it("judges a run that skipped a boss among quick runs only, from Season 3 on", async () => {
+    const spy = vi.spyOn(ratingService, "dungeonRating").mockResolvedValue([]);
+    try {
+      const base = provisionalSeasonRules().rules;
+      // Ragefire Chasm: Oggleflint, Taragaman and Bazzalan are required, Bazzalan is the final boss.
+      const play = async (rules: unknown) => {
+        const { tx, achievements } = fakeTx({ id: "s", startsAt: new Date(0), ratingRules: rules });
+        const go = async (id: string, offset: number, seconds: number, kills: number[]) => (await importDungeonRuns(tx, "g1", [run(id, { instanceId: 389, name: "Ragefire Chasm", difficultyId: 0,
+          startedAt: start + offset, endedAt: start + offset + seconds, players: characters.map(c => ({ character: c.name, realm: "Forever", deaths: 0, presentSec: seconds, inGuild: true, level: 16, minLevel: 16 })),
+          encounters: kills.map((boss, i) => ({ id: boss, name: `Boss ${boss}`, startedAt: start + offset + 60 + i * 60, at: start + offset + 90 + i * 60, success: true })) })], characters, "officer", null, now)).results[0]!;
+        return { full: await go("full", 0, 1500, [430, 2733, 2735]), skip: await go("skip", 2000, 900, [2735]), quicker: await go("quicker", 4000, 800, [2735]), fuller: await go("fuller", 6000, 1400, [430, 2733, 2735]), achievements };
+      };
+      const next = await play(reviseRules(base, { bossScoring: { version: 3, share: 0.5 } }));
+      expect(next.skip).toMatchObject({ quickRun: true, guildRecord: false, previousGuildBest: null, guildRank: { rank: 1, of: 1 }, personalRecords: [] });
+      expect(next.quicker).toMatchObject({ quickRun: true, guildRecord: true, previousGuildBest: 900, guildRank: { rank: 1, of: 2 } });
+      expect(next.fuller).toMatchObject({ guildRecord: true, previousGuildBest: 1500, guildRank: { rank: 1, of: 2 } });
+      expect(next.fuller.quickRun).toBeUndefined();
+      // The same points as a full clear, and the badge for a quick run record.
+      expect(next.skip.playerDetails![0]!.participationMode).toBe("full");
+      expect(next.achievements.some(row => row.key === "recordBreaker" && row.runId === "run-3")).toBe(true);
+      // Season 2 keeps one record for both.
+      const before = await play(reviseRules(base, { bossScoring: { version: 2 } }));
+      expect(before.skip).toMatchObject({ guildRecord: true, previousGuildBest: 1500 });
+      expect(before.fuller).toMatchObject({ guildRecord: false, guildRank: { rank: 3, of: 4 } });
+    } finally { spy.mockRestore(); }
   });
 
   it("merges walked map cells into the shared per-floor grid and never stores them with the run", async () => {

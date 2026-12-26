@@ -206,8 +206,8 @@ local function awardBidding()
   if not auction or not auction.winner then return end
   local winner = auction.winner
   local item = plainItem(auction.item)
-  ns.runCommand("loot " .. winner.name .. " " .. item .. " " .. winner.amount)
-  ns.runCommand("gp " .. winner.name .. " " .. winner.amount .. " Bid: " .. item)
+  ns.runCommand("loot " .. ns.util.nameArg(winner.name) .. " " .. item .. " " .. winner.amount)
+  ns.runCommand("gp " .. ns.util.nameArg(winner.name) .. " " .. winner.amount .. " Bid: " .. item)
   sendAddon(string.format("AWARD|%s|%s|%d", auction.id, winner.name, winner.amount), auction.channel)
   announce(string.format(L("%s goes to %s for %d GP."), auction.item, winner.name, winner.amount))
   bidding.current = nil

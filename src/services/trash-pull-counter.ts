@@ -6,6 +6,7 @@ import { windowLimiter } from "./companion-device.js";
 // see where new players stop. The phone sends only event names and how many times each happened since its last send: no
 // account id, no device id, no name. The server adds them to that UTC day's totals and keeps nothing else (not the network
 // address either: it is used only for the rate limit, in memory). The player turns it off in the game's Settings.
+// The owner reads the totals on the private dashboard (trash-pull-dashboard.ts).
 
 /** The only events the server counts. */
 export const COUNTER_EVENTS = [

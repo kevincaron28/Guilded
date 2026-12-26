@@ -2,7 +2,7 @@
 // scores as every other leaderboard (characterScores): no second scoring. Dungeons are grouped by instance id, never
 // by name: a French client uploads "Profondeurs de Brassenoire" and an English one "Blackfathom Deeps" for instance 48.
 
-import { characterScores, recordRun } from "./public-score.js";
+import { characterScores, fullClear, recordRun } from "./public-score.js";
 import { localDungeonName } from "./dungeon-names.js";
 import { rosterKeysOf, type LeaderPlayer, type LeaderRun, type PublicGuild } from "./public-leaderboard.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
@@ -92,8 +92,9 @@ export function guildPageStats(runs: LeaderRun[], roster: string[], rules: Brack
   const byInstance = new Map<string, LeaderRun[]>();
   for (const run of own) byInstance.set(routeKeyOf(run), [...(byInstance.get(routeKeyOf(run)) ?? []), run]);
   const dungeons: GuildDungeonRow[] = [...byInstance.entries()].map(([key, list]) => {
-    const eligible = list.filter(recordOk);
-    const best = (eligible.length ? eligible : list).reduce((a, b) => b.durationSec < a.durationSec || (b.durationSec === a.durationSec && b.endedAt < a.endedAt) ? b : a);
+    // No run may hold a record (a dungeon with no target yet): the best full clear, and a boss-skip run only when there is nothing else.
+    const eligible = list.filter(recordOk), full = eligible.length ? eligible : list.filter(fullClear);
+    const best = (full.length ? full : list).reduce((a, b) => b.durationSec < a.durationSec || (b.durationSec === a.durationSec && b.endedAt < a.endedAt) ? b : a);
     // The canonical English name from the instance and route ids, never the uploader's client language or the raw route key.
     const name = localDungeonName(best, "en");
     const top = fastest.get(key);

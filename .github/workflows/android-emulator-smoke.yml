@@ -58,6 +58,13 @@ jobs:
       APP_VARIANT: ${{ matrix.variant }}
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
+      # A test phone is not a player: without this, every run counted as a new player in Trash Pull's launch numbers and left
+      # an empty online account behind. The same two switches as trash-pull-screens.yml; the game plays on, as if offline.
+      - name: Keep the Trash Pull test phone away from the live game
+        if: matrix.variant == 'game'
+        run: |
+          echo "EXPO_PUBLIC_COOP_RELAY=ws://127.0.0.1:9/never" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_GUILDED_WEB_URL=http://127.0.0.1:9" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

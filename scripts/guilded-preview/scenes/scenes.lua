@@ -94,6 +94,32 @@ scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
 scene("window-promotion", popup(function() NS.promotion.open() end))
 scene("window-invites", popup(function() NS.inviteQueue.open() end))
 for i = 1, 5 do scene("window-first-run-" .. i, popup(function() NS.firstRunSetup.open(); NS.firstRunSetup.go(i) end)) end
+-- The guild leader's pages, in a guild without the bot yet; "-done" after saving a loot rule and adding a raid night.
+local calendarDay = {}
+local function leader(step, after)
+  return popup(function()
+    local db = NS.getDb()
+    GuildedStandings, GuildedLoot, GuildedRaids, db.standings, db.lootRules, db.officerBridge, db.calendarEvents = nil, nil, nil, nil, nil, nil, nil
+    db.setupWizard, db.localGuild, db.settings.activeCore, db.settings.setupMode, calendarDay = nil, nil, nil, "local", {}
+    C_DateAndTime = { GetCurrentCalendarTime = function() local t = os.date("!*t", NOW); return { year = t.year, month = t.month, monthDay = t.day, hour = t.hour, minute = t.min } end }
+    local event = {}
+    C_Calendar = { OpenCalendar = function() end, SetAbsMonth = function() end, CanAddEvent = function() return true end, GetNumDayEvents = function() return #calendarDay end,
+      GetDayEvent = function(_, _, i) return calendarDay[i] end, CreateGuildSignUpEvent = function() event = { calendarType = "GUILD_EVENT", startTime = {} } end,
+      EventSetTitle = function(t) event.title = t end, EventSetDescription = function() end, EventSetType = function() end,
+      EventSetDate = function(m, d, y) event.startTime.month, event.startTime.monthDay, event.startTime.year = m, d, y end,
+      EventSetTime = function(h, m) event.startTime.hour, event.startTime.minute = h, m end, AddEvent = function() calendarDay[#calendarDay + 1] = event end }
+    if step == 0 then NS.firstRunSetup.open() else NS.leaderSetup.open(); NS.firstRunSetup.go(step) end
+    if after then after(); NS.firstRunSetup.render() end
+  end)
+end
+scene("window-leader-0-question", leader(0))
+scene("window-leader-1-bot", leader(1))
+scene("window-leader-2-loot", leader(2))
+scene("window-leader-2-loot-done", leader(2, function() NS.leaderSetup.saveLoot("RESERVE", NS.L("Main raid")) end))
+scene("window-leader-3-raid", leader(3))
+scene("window-leader-3-raid-done", leader(3, function() NS.leaderSetup.addRaid(NS.L("Raid night")) end))
+scene("window-leader-4-share", leader(4))
+scene("window-leader-member", popup(function() local rank = NS.isOfficer; NS.isOfficer = function() return false end; NS.getDb().setupWizard = nil; NS.firstRunSetup.open(); NS.isOfficer = rank end))
 scene("window-setup", popup(function() NS.options.openSetup() end))
 scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
 scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))

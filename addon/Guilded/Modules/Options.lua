@@ -182,6 +182,7 @@ ns.commandHandlers["setup"] = function(args)
   if choice == "guild" then module.guildSetup() return end
   -- (20 Nov 2026) /guilded setup is the first-run setup window; the in-game only / connected chooser is /guilded setup mode.
   if choice == "mode" then module.openSetup() return end
+  if choice == "leader" and ns.leaderSetup then ns.leaderSetup.open() return end
   if module.chooseSetup(choice) then return end
   if ns.firstRunSetup and ns.firstRunSetup.command then ns.firstRunSetup.command(args) else module.openSetup() end
 end

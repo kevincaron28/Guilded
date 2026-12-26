@@ -234,7 +234,7 @@ try {
 
   if (siteShots) {
     // The website's pictures that name a raid: the next raid, the attunements and an application.
-    await until("Doran");
+    await until("6/10");
     await shot("app-guild-raids.png");
     await tap(say("Raid prep", "Préparer le raid"));
     await until(say("MY ATTUNEMENTS", "MES ACCÈS"));

@@ -2,7 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { className } from "./dungeon-card.js";
 import { displayCharacterName } from "./character-display.js";
 import { HUB_CSS, hubTabs, podium, type PodiumEntry } from "./leaderboard-hub.js";
-import { gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard } from "./role-grades.js";
+import { gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard, type RunGrade } from "./role-grades.js";
 import { instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { escapeHtml, link } from "./web-layout.js";
@@ -17,11 +17,20 @@ export const roleLabel = (role: GradeRole, t: T) => role === "TANK" ? t("Tanks",
 const classSlug = (name: string | null) => name ? name.trim().toLowerCase().replace(/[^a-z]/g, "") : "";
 const gradeSpan = (grade: number) => `<b style="color:#${gradeTier(Math.floor(grade)).hex}">${grade % 1 ? grade.toFixed(1) : grade}</b>`;
 
+/** What the ~ beside a grade means, in one line. */
+export const earlyText = (t: T) => t(`~ Early grade: fewer than ${ROLE_GRADE_RULES.minCohort} runs of that role compare in the dungeon so far, so it can still change by about 10 points.`,
+  `~ Note provisoire : moins de ${ROLE_GRADE_RULES.minCohort} parcours de ce rôle se comparent dans le donjon pour l'instant, elle peut donc encore bouger d'environ 10 points.`);
+/** One grade in its colour; an early one reads "~62" and says why on hover. */
+export function gradeHtml(grade: RunGrade, t: T): string {
+  const early = typeof grade !== "number", value = early ? grade.early : grade;
+  return `<span style="color:#${gradeTier(value).hex}"${early ? ` title="${escapeHtml(earlyText(t))}"` : ""}>${early ? "~" : ""}${value}</span>`;
+}
+
 /** A dungeon's English name from its route key ("329:service", "109"). */
 export const dungeonOfKey = (key: string): string => routeEnglishName(key) ?? instanceEnglishName(Number(key.split(":")[0])) ?? `#${key}`;
 
 /**
- * (26 December 2026) One plain line under a run's party for the roles that have no grade yet, or "" when there is nothing certain to say.
+ * (26 December 2026) One plain line under a run's party for the roles that have no full grade yet, or "" when there is nothing certain to say.
  * `metered`: whether the game's meter was read in this run (undefined: not known).
  */
 export function gradeNote({ t }: Pick<WebContext, "t">, metered: boolean | undefined, dungeonKey: string, roles: readonly (string | null | undefined)[]): string {
@@ -29,16 +38,16 @@ export function gradeNote({ t }: Pick<WebContext, "t">, metered: boolean | undef
   const line = (text: string) => `<p class="muted grade-note">${escapeHtml(text)}</p>`;
   if (!metered) return line(t("No role grades for this run: nobody's addon read the game's damage meter in it. That takes Guilded 10.1 or later.",
     "Pas de notes par rôle pour ce donjon : aucun addon du groupe n'y a lu le compteur de dégâts du jeu. Il faut Guilded 10.1 ou plus récent."));
-  const need = ROLE_GRADE_RULES.minCohort;
+  const need = ROLE_GRADE_RULES.minCohort, first = ROLE_GRADE_RULES.earlyCohort;
   const wanted = new Set(roles.map((role) => gradeRole(role)));
   const short = GRADE_ROLES.flatMap((role) => { const runs = wanted.has(role) ? gradableRuns(role, dungeonKey) : undefined; return runs !== undefined && runs < need ? [`${roleLabel(role, t)} ${runs}/${need}`] : []; });
-  return short.length ? line(t(`Role grades start once ${need} runs of the same role in this dungeon compare this season. So far: ${short.join(", ")}.`,
-    `Les notes par rôle commencent quand ${need} parcours du même rôle dans ce donjon se comparent cette saison. Pour l'instant : ${short.join(", ")}.`)) : "";
+  return short.length ? line(t(`Role grades start at ${first} runs of the same role in this dungeon this season, marked ~ as early, and are full grades from ${need}. So far: ${short.join(", ")}.`,
+    `Les notes par rôle commencent à ${first} parcours du même rôle dans ce donjon cette saison, marquées ~ car provisoires, et sont complètes dès ${need}. Pour l'instant : ${short.join(", ")}.`)) : "";
 }
 
 /** A character without any role grade this season: how far their own dungeons are from giving one (most compared first, at most five). */
 export function ownGradeNote(ctx: Pick<WebContext, "t" | "lang">, played: readonly { role: string | null | undefined; dungeonKey: string }[]): string {
-  const { t, lang } = ctx, need = ROLE_GRADE_RULES.minCohort;
+  const { t, lang } = ctx, need = ROLE_GRADE_RULES.earlyCohort;
   const seen = new Map<string, { role: GradeRole; dungeonKey: string; runs: number }>();
   for (const run of played) {
     const role = gradeRole(run.role), runs = role ? gradableRuns(role, run.dungeonKey) : undefined;
@@ -46,23 +55,23 @@ export function ownGradeNote(ctx: Pick<WebContext, "t" | "lang">, played: readon
   }
   const rows = [...seen.values()].sort((a, b) => b.runs - a.runs || a.dungeonKey.localeCompare(b.dungeonKey)).slice(0, 5);
   if (!rows.length) return "";
-  return `<h2>${t("Role grades", "Notes par rôle")}</h2><p class="muted">${t(`None yet. A run is graded once ${need} runs of the same role in the same dungeon compare this season, whatever the guild:`, `Aucune pour l'instant. Un parcours est noté quand ${need} parcours du même rôle dans le même donjon se comparent cette saison, toutes guildes confondues :`)} `
+  return `<h2>${t("Role grades", "Notes par rôle")}</h2><p class="muted">${t(`None yet. A run gets its first grade once ${need} runs of the same role in the same dungeon compare this season, whatever the guild:`, `Aucune pour l'instant. Un parcours reçoit sa première note quand ${need} parcours du même rôle dans le même donjon se comparent cette saison, toutes guildes confondues :`)} `
     + rows.map((row) => `${escapeHtml(dungeonOfKey(row.dungeonKey))} (${escapeHtml(roleLabel(row.role, t))}) ${row.runs}/${need}`).join(" · ")
     + `. <a href="${link("/leaderboards/roles/", lang, { role: PARAM_OF[rows[0]!.role] })}">${t("Role boards", "Classements par rôle")}</a></p>`;
 }
 
 /** The dungeons of a role with their gradable runs, the closest to grades first (at most 12); "" while not counted yet. */
 function progressTable(board: RoleBoard, { t }: Pick<WebContext, "t" | "lang">): string {
-  const need = ROLE_GRADE_RULES.minCohort;
+  const need = ROLE_GRADE_RULES.minCohort, first = ROLE_GRADE_RULES.earlyCohort;
   const rows = gradeProgress(board.role).slice(0, 12);
   if (!rows.length) return "";
-  return `<h2>${t("Runs compared so far", "Parcours comparés jusqu'ici")}</h2><p>${t(`A dungeon gives this role its grades from ${need} runs with the game's damage meter this season.`, `Un donjon donne ses notes à ce rôle dès ${need} parcours avec le compteur de dégâts du jeu cette saison.`)}</p>`
+  return `<h2>${t("Runs compared so far", "Parcours comparés jusqu'ici")}</h2><p>${t(`A dungeon gives this role early grades (marked ~) from ${first} runs with the game's damage meter this season, and full grades from ${need}. Only full grades count on this board.`, `Un donjon donne à ce rôle des notes provisoires (marquées ~) dès ${first} parcours avec le compteur de dégâts du jeu cette saison, et des notes complètes dès ${need}. Seules les notes complètes comptent dans ce classement.`)}</p>`
     + `<table class="rank-cards"><thead><tr><th>${t("Dungeon", "Donjon")}</th><th>${t("Runs", "Parcours")}</th><th>${t("Grades", "Notes")}</th></tr></thead><tbody>`
-    + rows.map((row) => `<tr><td>${escapeHtml(dungeonOfKey(row.dungeonKey))}</td><td data-l="${t("Runs", "Parcours")}">${row.runs}/${need}</td><td data-l="${t("Grades", "Notes")}">${row.runs >= need ? t("Yes", "Oui") : t(`${need - row.runs} more to go`, `encore ${need - row.runs}`)}</td></tr>`).join("") + `</tbody></table>`;
+    + rows.map((row) => `<tr><td>${escapeHtml(dungeonOfKey(row.dungeonKey))}</td><td data-l="${t("Runs", "Parcours")}">${row.runs}/${need}</td><td data-l="${t("Grades", "Notes")}">${row.runs >= need ? t("Yes", "Oui") : row.runs >= first ? t("Early (~)", "Provisoires (~)") : t(`${first - row.runs} more to go`, `encore ${first - row.runs}`)}</td></tr>`).join("") + `</tbody></table>`;
 }
 
 export function roleBoardJson(board: RoleBoard): Record<string, unknown> {
-  return { role: PARAM_OF[board.role], since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
+  return { role: PARAM_OF[board.role], since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, earlyCohort: ROLE_GRADE_RULES.earlyCohort, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
     progress: gradeProgress(board.role).map((row) => ({ dungeon: row.dungeonKey, name: dungeonOfKey(row.dungeonKey), runs: row.runs })),
     players: board.rows.map((row, index) => ({ rank: index + 1, name: row.character, class: row.className, guild: row.guild, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })) };
 }
@@ -74,7 +83,7 @@ export function roleBoardBody(board: RoleBoard, ctx: Pick<WebContext, "t" | "lan
     + `<p>${t("A role grade from 0 to 100 says how well a player did their job compared with players of the same role in the same dungeon this season, from the game's own damage meter. It never changes the dungeon rating, which stays based on time like Raider.IO.", "Une note de 0 à 100 dit si un joueur a bien tenu son rôle par rapport aux joueurs du même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons, qui reste basée sur le temps comme Raider.IO.")}</p>`
     + `<nav class="hub-tabs" aria-label="${t("Role", "Rôle")}">${tabs}</nav>`;
   if (!board.rows.length) {
-    return body + `<div class="hub-empty"><p>${t(`No one is ranked yet. A run gets its grades once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare, and a player shows here with graded runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Grades need Guilded 10.0 or later in game.`, `Personne n'est encore classé. Un parcours reçoit ses notes quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent, et un joueur apparaît ici avec des parcours notés dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Les notes demandent Guilded 10.0 ou plus en jeu.`)}</p></div>`
+    return body + `<div class="hub-empty"><p>${t(`No one is ranked yet. A run counts here once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare, and a player shows here with such runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Grades need Guilded 10.0 or later in game.`, `Personne n'est encore classé. Un parcours compte ici quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent, et un joueur apparaît ici avec de tels parcours dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Les notes demandent Guilded 10.0 ou plus en jeu.`)}</p></div>`
       + progressTable(board, ctx) + explain(ctx);
   }
   const top: PodiumEntry[] = board.rows.slice(0, 3).map((row) => ({ name: displayCharacterName(row.character), sub: [row.className ? className(row.className, lang) : null, row.guild].filter(Boolean).join(" · "), value: `${row.grade}`, className: classSlug(row.className) }));
@@ -92,6 +101,7 @@ function explain({ t, lang }: Pick<WebContext, "t" | "lang">): string {
     + `<li>${t("Healers: 50% how few deaths the party had, 30% healing per second, 20% dispels.", "Soigneurs : 50 % le peu de morts du groupe, 30 % soins par seconde, 20 % dissipations.")}</li>`
     + `<li>${t("Tanks: 40% clear time, 30% how few deaths the party had, 20% share of the damage the party took, 10% interrupts.", "Tanks : 40 % temps du parcours, 30 % le peu de morts du groupe, 20 % part des dégâts subis par le groupe, 10 % interruptions.")}</li>`
     + `<li>${t("Every role: the avoidable damage you took (less is better) is 20% of the grade, and the parts above share the other 80%. It counts from Guilded 10.1.0, once 20 runs of the group carry it.", "Tous les rôles : les dégâts évitables subis (moins c'est mieux) font 20 % de la note, et les parties ci-dessus se partagent les 80 % restants. Ils comptent dès Guilded 10.1.0, quand 20 parcours du groupe les portent.")}</li>`
+    + `<li>${t(`Early grades: from ${ROLE_GRADE_RULES.earlyCohort} runs of a role in a dungeon a run shows an early grade, marked ~. It can still change by about 10 points, and it counts on this board only once ${ROLE_GRADE_RULES.minCohort} runs compare.`, `Notes provisoires : dès ${ROLE_GRADE_RULES.earlyCohort} parcours d'un rôle dans un donjon, un parcours montre une note provisoire, marquée ~. Elle peut encore bouger d'environ 10 points et ne compte dans ce classement que quand ${ROLE_GRADE_RULES.minCohort} parcours se comparent.`)}</li>`
     + `<li>${t("Each of your own deaths costs 5. Each part is your place among players of the same role, dungeon and level band (100 = the best).", "Chacune de vos morts coûte 5. Chaque partie est votre place parmi les joueurs du même rôle, donjon et tranche de niveau (100 = le meilleur).")}</li>`
     + `<li>${t("The board ranks the average of each player's best grade in each dungeon (best eight dungeons).", "Le classement prend la moyenne de la meilleure note de chaque joueur dans chaque donjon (ses huit meilleurs donjons).")}</li></ul>`
     + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord).", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord).")} <a href="${link("/leaderboards/roles.json", lang)}">JSON</a></p>`;

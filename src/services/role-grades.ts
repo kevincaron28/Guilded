@@ -19,12 +19,15 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 // any part without data.
 // Each part is a percentile (0 = lowest of the group, 100 = highest). The group is the same role, dungeon (Scarlet wings apart)
 // and 5-level band, plus class for DPS; when fewer than 20 runs compare, class and then the level band are dropped; below 20
-// in the whole dungeon there is no grade yet. Grades are recomputed every 15 minutes for the current season (they move a little as
+// in the whole dungeon the grade is an EARLY one (Kevin's pick of 26 December 2026, "Merge, early at 10"): from 10 runs of the whole
+// dungeon, marked ~ wherever it shows, about 10 points off instead of 7, and never counted on a role board. Grades are recomputed every 15 minutes for the current season (they move a little as
 // more runs arrive, like a parse), and the copies of one run in several guilds get the same grade.
 
 export const ROLE_GRADE_RULES = {
-  version: 2,
+  version: 3,
   minCohort: 20,
+  /** (Version 3) An early, marked grade from this many runs of the role in the whole dungeon; boards wait for minCohort. */
+  earlyCohort: 10,
   minMeterSec: 60,
   minPresence: 0.5,
   deathPenalty: 5,
@@ -56,6 +59,11 @@ export interface GradePlayer {
 }
 export interface GradeRun { runRef: string; dungeonKey: string; durationSec: number | null; meterSec: number | null; players: GradePlayer[] }
 export interface Grade { grade: number; of: number }
+/** A grade as shown on one run: a number, or an early one (fewer than minCohort runs compare), which every surface marks with ~. */
+export interface EarlyGrade { early: number }
+export type RunGrade = number | EarlyGrade;
+export const isEarlyGrade = (of: number | null | undefined): boolean => typeof of === "number" && of < ROLE_GRADE_RULES.minCohort;
+const shownGrade = (row: { roleGrade: number | null; roleGradeOf?: number | null }): RunGrade => isEarlyGrade(row.roleGradeOf) ? { early: row.roleGrade! } : row.roleGrade!;
 
 export const gradeRole = (role: string | null | undefined): GradeRole | null => {
   const upper = typeof role === "string" ? role.trim().toUpperCase() : "";
@@ -141,7 +149,8 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
   };
   const out = new Map<string, Grade>();
   for (const entry of entries) {
-    const cohort = entry.cohorts.find((name) => (members.get(name)?.length ?? 0) >= rules.minCohort);
+    const cohort = entry.cohorts.find((name) => (members.get(name)?.length ?? 0) >= rules.minCohort)
+      ?? entry.cohorts.slice(-1).find((name) => (members.get(name)?.length ?? 0) >= rules.earlyCohort); // early: the whole dungeon only
     if (!cohort) continue;
     const weights = rules.weights[entry.role] as Partial<Record<Metric, number>>;
     let total = 0, weight = 0;
@@ -189,7 +198,7 @@ export const GRADE_RUN_LIMIT = 20_000;
 
 // ---- How close a role is to its first grades ----
 // (26 December 2026) A run without a grade said nothing, so the grades looked broken (Kevin: "didnt seem to have the role grading meter
-// prop working"): a healer or tank is one player a run, so most dungeons stay under minCohort for weeks. Every regrade counts the
+// prop working"): a healer or tank is one player a run, so most dungeons stay under the first grades for weeks. Every regrade counts the
 // gradable runs of each role and dungeon; the result card, the run page and the role boards then say how many are still missing.
 // Kept in memory only (it is recounted every 15 minutes); before the first count nothing is said rather than something wrong.
 interface GradeCounts { since: number; /** The full pass ran: a dungeon that is not listed has no gradable run. */ full: boolean; counts: Map<string, number>; keys: Map<string, string> }
@@ -275,14 +284,14 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
 }
 
 /** The grades of these runs' players in one guild, by run ref and lower-case character: for the in-game result card. */
-export async function roleGradesOf(db: Pick<PrismaClient, "dungeonRunPlayer">, guildId: string, refs: readonly string[]): Promise<Map<string, number>> {
+export async function roleGradesOf(db: Pick<PrismaClient, "dungeonRunPlayer">, guildId: string, refs: readonly string[]): Promise<Map<string, RunGrade>> {
   if (!refs.length || typeof db.dungeonRunPlayer?.findMany !== "function") return new Map();
-  const rows = await db.dungeonRunPlayer.findMany({ where: { roleGrade: { not: null }, run: { guildId, runRef: { in: [...refs] } } }, select: { character: true, roleGrade: true, run: { select: { runRef: true } } } });
-  return new Map(rows.map((row) => [gradeKey(row.run.runRef, row.character), row.roleGrade!] as const));
+  const rows = await db.dungeonRunPlayer.findMany({ where: { roleGrade: { not: null }, run: { guildId, runRef: { in: [...refs] } } }, select: { character: true, roleGrade: true, roleGradeOf: true, run: { select: { runRef: true } } } });
+  return new Map(rows.map((row) => [gradeKey(row.run.runRef, row.character), shownGrade(row)] as const));
 }
 
 /** The result card's `w` for a player's run without a grade: NO_METER when the game's meter gave no numbers for them, else how many
- * more runs of their role this dungeon needs. */
+ * more runs of their role this dungeon needs for its first (early) grades. */
 export const NO_METER = 0;
 
 /**
@@ -306,18 +315,20 @@ export async function roleWaitsOf(db: Pick<PrismaClient, "officialSeason" | "dun
     if ((row.run.meterSec ?? 0) < ROLE_GRADE_RULES.minMeterSec || !own) { out.set(key, NO_METER); continue; }
     const dungeonKey = counted?.since === since.getTime() ? counted.keys.get(row.run.runRef) : undefined;
     const have = dungeonKey === undefined ? undefined : gradableRuns(role, dungeonKey);
-    if (have !== undefined && have < ROLE_GRADE_RULES.minCohort) out.set(key, ROLE_GRADE_RULES.minCohort - have);
+    if (have !== undefined && have < ROLE_GRADE_RULES.earlyCohort) out.set(key, ROLE_GRADE_RULES.earlyCohort - have);
   }
   return out;
 }
 
 const NO_WAITS: ReadonlyMap<string, number> = new Map();
-/** Adds `r` (the role grade), or `w` (why there is none yet, roleWaitsOf), to the result card rows of each run; other rows unchanged. */
-export function withGrades<Row extends { n: string; r?: number; w?: number }>(cards: Record<string, Row[]>, grades: ReadonlyMap<string, number>, waits: ReadonlyMap<string, number> = NO_WAITS): Record<string, Row[]> {
+/** The field a grade travels in: `r`, or `e` for an early one, so an addon that cannot mark it shows nothing rather than a full grade. */
+const gradeField = (grade: RunGrade): { r: number } | { e: number } => typeof grade === "number" ? { r: grade } : { e: grade.early };
+/** Adds `r` (the role grade), `e` (an early one) or `w` (why there is none yet, roleWaitsOf) to the result card rows of each run. */
+export function withGrades<Row extends { n: string; r?: number; e?: number; w?: number }>(cards: Record<string, Row[]>, grades: ReadonlyMap<string, RunGrade>, waits: ReadonlyMap<string, number> = NO_WAITS): Record<string, Row[]> {
   if (!grades.size && !waits.size) return cards;
   return Object.fromEntries(Object.entries(cards).map(([ref, rows]) => [ref, rows.map((row) => {
     const grade = grades.get(gradeKey(ref, row.n)), wait = waits.get(gradeKey(ref, row.n));
-    return grade !== undefined ? { ...row, r: grade } : wait !== undefined ? { ...row, w: wait } : row;
+    return grade !== undefined ? { ...row, ...gradeField(grade) } : wait !== undefined ? { ...row, w: wait } : row;
   })]));
 }
 
@@ -331,9 +342,9 @@ type BoardDb = Pick<PrismaClient, "officialSeason" | "dungeonRunPlayer" | "guild
 /**
  * A role's board for the current season: each player's best grade in each dungeon, averaged over their best eight dungeons, from
  * ROLE_GRADE_RULES.boardMinDungeons dungeons. `guildId`: one guild's board (its own members and guildmates in its runs);
- * otherwise the public board (guilds that share their runs, minus hidden players).
+ * otherwise the public board (guilds that share their runs, minus hidden players). Early grades are left out unless `early` is set.
  */
-export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now?: Date; guildId?: string; limit?: number; character?: string; minDungeons?: number } = {}): Promise<RoleBoard> {
+export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now?: Date; guildId?: string; limit?: number; character?: string; minDungeons?: number; early?: boolean } = {}): Promise<RoleBoard> {
   const now = options.now ?? new Date();
   const since = await currentSeasonStart(db, now);
   if (!since) return { role, since, rows: [], graded: 0 };
@@ -345,7 +356,7 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
     if (db.publicProfileHidden && db.character && db.webCharacter && db.deviceCharacter) hidden = await loadHiddenIdentity(db as Parameters<typeof loadHiddenIdentity>[0]);
   }
   const rows = await db.dungeonRunPlayer.findMany({
-    where: { role, roleGrade: { not: null }, ...(options.character ? { character: { equals: options.character, mode: "insensitive" as const } } : {}), run: { valid: true, endedAt: { gte: since }, ...(options.guildId ? { guildId: options.guildId } : { guildId: { in: [...(sharing?.keys() ?? [])] } }) },
+    where: { role, roleGrade: { not: null }, ...(options.early ? {} : { roleGradeOf: { gte: ROLE_GRADE_RULES.minCohort } }), ...(options.character ? { character: { equals: options.character, mode: "insensitive" as const } } : {}), run: { valid: true, endedAt: { gte: since }, ...(options.guildId ? { guildId: options.guildId } : { guildId: { in: [...(sharing?.keys() ?? [])] } }) },
       ...(options.guildId ? { OR: [{ inGuild: true }, { memberId: { not: null } }] } : {}) },
     select: { character: true, class: true, guild: true, roleGrade: true, run: { select: { runRef: true, guildId: true, instanceId: true, startedAt: true, durationSec: true, competitionData: true } } },
     take: 50_000
@@ -377,14 +388,14 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
   return { role, since, rows: ranked.slice(0, options.limit ?? 100), graded: players.size };
 }
 
-/** A stored receipt card (unknown JSON) with `r` or `w` added as in withGrades; anything else returned as it is. */
-export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMap<string, number>, waits: ReadonlyMap<string, number> = NO_WAITS): unknown {
+/** A stored receipt card (unknown JSON) with `r`, `e` or `w` added as in withGrades; anything else returned as it is. */
+export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMap<string, RunGrade>, waits: ReadonlyMap<string, number> = NO_WAITS): unknown {
   if (!grades.size && !waits.size || !Array.isArray(card)) return card;
   return card.map((row: unknown) => {
     const name = (row as { n?: unknown } | null)?.n;
     if (typeof name !== "string") return row;
     const grade = grades.get(gradeKey(runRef, name)), wait = waits.get(gradeKey(runRef, name));
-    return grade !== undefined ? { ...(row as object), r: grade } : wait !== undefined ? { ...(row as object), w: wait } : row;
+    return grade !== undefined ? { ...(row as object), ...gradeField(grade) } : wait !== undefined ? { ...(row as object), w: wait } : row;
   });
 }
 
@@ -392,14 +403,15 @@ export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMa
  * (10.0) Grades the dungeons of freshly imported runs right away (instead of waiting for the 15-minute pass) and puts each
  * player's grade on the run's details, so the Discord run card can show it. Best effort: a failure leaves the card without grades.
  */
-export async function gradeBeforePost(db: GradeDb, guildId: string, results: { runRef: string; instanceId?: number; state?: string; meterSec?: number; playerDetails?: { character: string; roleGrade?: number }[] }[], now = new Date()): Promise<void> {
+export async function gradeBeforePost(db: GradeDb, guildId: string, results: { runRef: string; instanceId?: number; state?: string; meterSec?: number; playerDetails?: { character: string; roleGrade?: number; roleGradeEarly?: boolean }[] }[], now = new Date()): Promise<void> {
   const metered = results.filter((run) => run.meterSec && run.instanceId !== undefined && run.playerDetails?.length);
   if (!metered.length) return;
   await regradeRoleGrades(db, now, { instanceIds: [...new Set(metered.map((run) => run.instanceId!))] });
   const grades = await roleGradesOf(db, guildId, metered.map((run) => run.runRef));
   for (const run of metered) for (const detail of run.playerDetails!) {
     const grade = grades.get(gradeKey(run.runRef, detail.character));
-    if (grade !== undefined) detail.roleGrade = grade;
+    if (typeof grade === "number") detail.roleGrade = grade;
+    else if (grade) { detail.roleGrade = grade.early; detail.roleGradeEarly = true; }
   }
 }
 
@@ -413,30 +425,34 @@ export async function roleBoardsForAddon(db: BoardDb, guildId: string, now = new
   return { tank: rows(tank!), healer: rows(healer!), dps: rows(dps!) };
 }
 
-/** (10.0) One character's public role grades this season (website character page): per role, the average of its best grade per dungeon. */
-export interface CharacterRoleGrade { role: GradeRole; grade: number; best: number; dungeons: number; runs: number }
+/** (10.0) One character's public role grades this season (website character page): per role, the average of its best grade per dungeon.
+ * `early`: the role has only early grades so far; full grades are never mixed with them. */
+export interface CharacterRoleGrade { role: GradeRole; grade: number; best: number; dungeons: number; runs: number; early?: true }
 export async function characterRoleGrades(db: BoardDb, character: string, now = new Date()): Promise<CharacterRoleGrade[]> {
   if (!character.trim()) return [];
-  const boards = await Promise.all(GRADE_ROLES.map((role) => loadRoleBoard(db, role, { now, character: character.trim(), minDungeons: 1, limit: 5 })));
   const wanted = characterKeyOf(character);
-  return boards.flatMap((board) => board.rows.filter((row) => characterKeyOf(row.character) === wanted).slice(0, 1)
-    .map((row) => ({ role: board.role, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })));
+  const own = async (role: GradeRole, early: boolean) => (await loadRoleBoard(db, role, { now, character: character.trim(), minDungeons: 1, limit: 5, early })).rows.find((row) => characterKeyOf(row.character) === wanted);
+  const found = await Promise.all(GRADE_ROLES.map(async (role): Promise<CharacterRoleGrade[]> => {
+    const full = await own(role, false), row = full ?? await own(role, true);
+    return row ? [{ role, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs, ...(full ? {} : { early: true as const }) }] : [];
+  }));
+  return found.flat();
 }
 
 /**
  * (10.0) The role grades of a public run's players (website run page), keyed by characterKeyOf: read from the guild copies of the same
  * clear (same dungeon, ended within ten minutes) in guilds that share their runs publicly.
  */
-export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" | "guildSettings">, run: { instanceId: number; endedAt: Date }): Promise<Map<string, number>> {
+export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" | "guildSettings">, run: { instanceId: number; endedAt: Date }): Promise<Map<string, RunGrade>> {
   const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true } });
   if (!settings.length) return new Map();
   const window = 10 * 60_000;
   const rows = await db.dungeonRunPlayer.findMany({
     where: { roleGrade: { not: null }, run: { valid: true, instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } } },
-    select: { character: true, roleGrade: true }, take: 200
+    select: { character: true, roleGrade: true, roleGradeOf: true }, take: 200
   });
-  const grades = new Map<string, number>();
-  for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), row.roleGrade);
+  const grades = new Map<string, RunGrade>();
+  for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
   return grades;
 }
 

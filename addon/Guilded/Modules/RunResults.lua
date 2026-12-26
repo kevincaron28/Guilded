@@ -413,7 +413,8 @@ end
 local function plain(text) return (string.gsub(tostring(text), "|", "")) end
 -- (10.0) The role grade's colour, as on the website (Warcraft Logs style): 100 gold, 99 pink, 95 orange, 75 purple, 50 blue,
 -- 25 green, else grey. The grade (0-100) compares the player with the same role in the same dungeon this season; the bot sends it
--- as `r` on the card row once enough runs compare (src/services/role-grades.ts).
+-- as `r` on the card row once enough runs compare (src/services/role-grades.ts). `e` instead is an early grade (10 to 19 runs
+-- compare): it reads "~62", and the line under the table says what the ~ means.
 results.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
 function results.gradeText(grade)
   grade = tonumber(grade)
@@ -427,6 +428,7 @@ end
 function results.cardCells(row)
   local level, gain, total = tonumber(row.l), tonumber(row.a), tonumber(row.t)
   local grade = results.gradeText(row.r)
+  if not grade and results.gradeText(row.e) then grade = "~" .. results.gradeText(row.e) end
   local gainText = ""
   if gain and total then
     gainText = gain > 0 and ("|cff66d98f+" .. math.floor(gain) .. "|r") or "|cff8a929e+0|r"
@@ -443,9 +445,9 @@ function results.cardHeader()
   return { "", L("Lv"), L("Guild"), L("This run"), L("Season") }
 end
 
--- (10.4.0) Why the player has no role grade for this run, or nil when they have one or nothing certain can be said. The bot's card row
+-- (10.4.0) Why the player has no role grade for this run (or what the ~ of an early one means), or nil when nothing certain can be said. The bot's card row
 -- carries `w` without a grade (src/services/role-grades.ts roleWaitsOf): 0 = the game's meter gave no numbers, else how many more runs
--- of the role this dungeon needs. Before the bot answers, a run this PC recorded without meter numbers says so by itself.
+-- of the role this dungeon needs for its first grades. Before the bot answers, a run this PC recorded without meter numbers says so by itself.
 results.ROLE_WORDS = { TANK = "Tank", HEALER = "Healer", DPS = "DPS", DAMAGER = "DPS" }
 function results.gradeNote(run, rows)
   if type(run) ~= "table" or run.state ~= "COMPLETED" or run.test or run.challenge then return nil end
@@ -453,12 +455,16 @@ function results.gradeNote(run, rows)
   local me = ns.playerName and ns.playerName()
   local player = me and run.players and run.players[me]
   if not player then return nil end
-  local waiting
+  local waiting, early, graded
   for _, row in ipairs(rows or {}) do
+    if row.e ~= nil and row.r == nil then early = true end
     if row.n == me or (ns.normalizeName and ns.normalizeName(row.n) == me) then
-      if row.r ~= nil then return nil end
+      graded = row.r ~= nil or row.e ~= nil
       waiting = tonumber(row.w)
     end
+  end
+  if graded or (early and waiting == nil) then
+    return early and L("~ Early grade: fewer than 20 runs of that role compare here so far. It can still change by about 10 points.") or nil
   end
   local role = results.ROLE_WORDS[player.role]
   if waiting and waiting > 0 then

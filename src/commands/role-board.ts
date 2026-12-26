@@ -21,8 +21,8 @@ export function roleBoardEmbed(board: RoleBoard, lang: Lang, options: { siteUrl?
   if (options.siteUrl) embed.setURL(`${new URL(options.siteUrl).origin}${fr ? "/fr" : ""}/leaderboards/roles/?role=${PARAM[board.role]}`);
   if (!board.rows.length) {
     return embed.setDescription(fr
-      ? `Personne n'est encore classé. Un parcours reçoit ses notes quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent (toutes les guildes), et un membre apparaît ici avec des parcours notés dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Il faut Guilded 10.0 en jeu.`
-      : `No one is ranked yet. A run gets its grades once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare (every guild counts), and a member shows here with graded runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Needs Guilded 10.0 in game.`);
+      ? `Personne n'est encore classé. Un parcours compte ici quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent (toutes les guildes ; dès ${ROLE_GRADE_RULES.earlyCohort}, il montre une note provisoire), et un membre apparaît ici avec de tels parcours dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Il faut Guilded 10.0 en jeu.`
+      : `No one is ranked yet. A run counts here once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare (every guild counts; from ${ROLE_GRADE_RULES.earlyCohort} it shows an early grade), and a member shows here with such runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Needs Guilded 10.0 in game.`);
   }
   const lines = board.rows.slice(0, 15).map((row, index) => `**${index + 1}.** ${displayCharacterName(row.character)}${row.className ? ` (${className(row.className, lang)})` : ""}: **${row.grade}** · ${fr ? "meilleure" : "best"} ${row.best} · ${row.dungeons} ${fr ? "donjons" : "dungeons"}`);
   return embed.setDescription(lines.join("\n"))

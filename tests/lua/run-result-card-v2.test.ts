@@ -105,6 +105,7 @@ describe("role grade on the result card (10.0)", () => {
     expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[1]')).toBe("|cffffd36aKev|r |cffa335ee87|r");
     expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[1]')).toBe("|cffffd36aKev|r |cffe5cc80100|r");
     expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[1]')).toBe("|cffffd36aKev|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", e = 62 })[1]')).toBe("|cffffd36aKev|r ~|cff0070ff62|r");
     expect(session.run('return tostring(NS.runResults.gradeText(140))')).toBe("nil");
   });
 });
@@ -121,6 +122,10 @@ describe("why a run has no role grade", () => {
     expect(note('{ { n = "Holy Roller", w = 6 } }')).toBe("No role grade yet (Healer): this dungeon needs 6 more runs of that role this season, all guilds counted.");
     expect(note('{ { n = "Someone Else", w = 6 } }')).toBe("nil"); // another player's row says nothing about you
     expect(note('{ { n = "Holy Roller", r = 71 } }')).toBe("nil");
+    // An early grade, yours or a groupmate's beside your full one: the line says what the ~ means. Your own missing grade comes first.
+    expect(note('{ { n = "Holy Roller", e = 62 } }')).toContain("~ Early grade: fewer than 20 runs");
+    expect(note('{ { n = "Holy Roller", r = 71 }, { n = "Tank", e = 40 } }')).toContain("~ Early grade");
+    expect(note('{ { n = "Holy Roller", w = 6 }, { n = "Dps", e = 40 } }')).toContain("6 more runs");
     expect(note()).toBe("nil"); // the meter was read and the bot has not answered yet
   });
   it("says when the game's meter gave no numbers, before the bot answers too, and only for a run this PC recorded", () => {

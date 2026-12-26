@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardWithGrades, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf } from "../src/services/role-grades.js";
+import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
-import { roleBoardBody, roleBoardJson, gradeNote, ownGradeNote } from "../src/services/role-board-web.js";
+import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote } from "../src/services/role-board-web.js";
 
 const player = (over: Partial<GradePlayer>): GradePlayer => ({ character: "X", class: "MAGE", role: "DPS", deaths: 0, presentSec: 1800, level: 52,
   meterDamage: null, meterHealing: null, meterTaken: null, meterInterrupts: 0, meterDispels: 0, ...over });
@@ -48,12 +48,22 @@ describe("role grade parts", () => {
 });
 
 describe("gradeRuns", () => {
-  it("gives no grade below 20 players of the role to compare with", () => {
-    const grades = gradeRuns(Array.from({ length: 19 }, (_, i) => run(`r${i}`, i)));
+  it("gives no grade below 10 players of the role to compare with", () => {
+    const grades = gradeRuns(Array.from({ length: 9 }, (_, i) => run(`r${i}`, i)));
     expect(grades.has(gradeKey("r1", "Tr1"))).toBe(false);
     expect(grades.has(gradeKey("r1", "Hr1"))).toBe(false);
-    // 57 DPS rows in 19 runs: enough for the DPS of the whole role.
-    expect(grades.get(gradeKey("r1", "Dr1"))?.of).toBe(57);
+    expect(grades.get(gradeKey("r1", "Dr1"))?.of).toBe(27);
+  });
+  it("gives an early grade from 10 to 19, against the whole dungeon only", () => {
+    // Half the runs are five levels lower: 10 healers in each band, 19 in the dungeon.
+    const grades = gradeRuns(Array.from({ length: 19 }, (_, i) => { const r = run(`r${i}`, i); return i % 2 ? r : { ...r, players: r.players.map((p) => ({ ...p, level: 47 })) }; }));
+    expect(grades.get(gradeKey("r1", "Hr1"))?.of).toBe(19);
+    expect(grades.get(gradeKey("r1", "Tr1"))?.of).toBe(19);
+    expect([9, 10, 19, 20].map(isEarlyGrade)).toEqual([true, true, true, false]);
+    expect(isEarlyGrade(null)).toBe(false);
+    expect(gradeRuns(Array.from({ length: 10 }, (_, i) => run(`r${i}`, i))).get(gradeKey("r9", "Hr9"))?.of).toBe(10);
+    // Three DPS a run: 27 in this level band, a full grade.
+    expect(grades.get(gradeKey("r1", "Dr1"))?.of).toBe(27);
   });
   it("grades every role from 20 runs, the best numbers highest", () => {
     const runs = Array.from({ length: 20 }, (_, i) => run(`r${i}`, i));
@@ -78,7 +88,7 @@ describe("gradeRuns", () => {
     expect(gradeRuns(worst).get(gradeKey("r0", "Dr0"))!.grade).toBe(0);
   });
   it("keeps dungeons apart", () => {
-    const runs = [...Array.from({ length: 20 }, (_, i) => run(`a${i}`, i)), ...Array.from({ length: 5 }, (_, i) => run(`b${i}`, i, { dungeonKey: "189:Library" }))];
+    const runs = [...Array.from({ length: 20 }, (_, i) => run(`a${i}`, i)), ...Array.from({ length: 3 }, (_, i) => run(`b${i}`, i, { dungeonKey: "189:Library" }))];
     const grades = gradeRuns(runs);
     expect(grades.has(gradeKey("a1", "Da1"))).toBe(true);
     expect(grades.has(gradeKey("b1", "Db1"))).toBe(false);
@@ -91,9 +101,14 @@ describe("result card grades", () => {
     expect(withGrades({ "QG-1": [{ n: "Kev" }, { n: "Bob" }] }, grades)).toEqual({ "QG-1": [{ n: "Kev", r: 87 }, { n: "Bob" }] });
     expect(cardWithGrades("QG-1", [{ n: "kev", l: 52 }], grades)).toEqual([{ n: "kev", l: 52, r: 87 }]);
     expect(cardWithGrades("QG-1", null, grades)).toBeNull();
+    // An early grade travels as e, so an addon that cannot mark it shows nothing.
+    const early = new Map([[gradeKey("QG-1", "Kev"), { early: 62 }]]);
+    expect(withGrades({ "QG-1": [{ n: "Kev" }] }, early)).toEqual({ "QG-1": [{ n: "Kev", e: 62 }] });
+    expect(cardWithGrades("QG-1", [{ n: "kev", l: 52 }], early)).toEqual([{ n: "kev", l: 52, e: 62 }]);
   });
   it("runCardsOf keeps a valid r", () => {
     expect(runCardsOf([{ runRef: "a", card: [{ n: "Kev", r: 87 }, { n: "Bob", r: 400 }] }])).toEqual({ a: [{ n: "Kev", r: 87 }, { n: "Bob" }] });
+    expect(runCardsOf([{ runRef: "a", card: [{ n: "Kev", e: 62, w: 3 }, { n: "Bob", e: 400 }] }])).toEqual({ a: [{ n: "Kev", e: 62 }, { n: "Bob" }] });
   });
 });
 
@@ -116,6 +131,14 @@ describe("role boards", () => {
     expect(html).toContain("Kev");
     expect(html).toContain("Role grades");
   });
+  it("asks only for full grades unless told otherwise, so an early grade never ranks anyone", async () => {
+    const wheres: Record<string, unknown>[] = [];
+    const seen = { ...db("g1"), dungeonRunPlayer: { findMany: async (args: { where: Record<string, unknown> }) => { wheres.push(args.where); return []; } } };
+    await loadRoleBoard(seen as never, "HEALER", { now: new Date("2026-12-13") });
+    await loadRoleBoard(seen as never, "HEALER", { now: new Date("2026-12-13"), early: true });
+    expect(wheres[0]!["roleGradeOf"]).toEqual({ gte: 20 });
+    expect(wheres[1]!["roleGradeOf"]).toBeUndefined();
+  });
   it("public board skips runs before the guild started sharing", async () => {
     const board = await loadRoleBoard(db("g1", new Date("2026-12-11")) as never, "DPS", { now: new Date("2026-12-13") });
     expect(board.rows).toEqual([]);
@@ -128,22 +151,24 @@ describe("(10.0) grades on the Discord run card and the addon's role page", () =
     expect(gradeLine({ roleGrade: 87 }, "en")).toBe("grade 87");
     expect(gradeLine({ roleGrade: 0 }, "fr")).toBe("note 0");
     expect(gradeLine({}, "en")).toBeUndefined();
+    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "en")).toBe("early grade 62");
+    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "fr")).toBe("note provisoire 62");
   });
   it("grades only the imported runs' dungeons before the post and puts each player's grade on the details", async () => {
     const seen: unknown[] = [];
     const db = {
       officialSeason: { findFirst: async () => ({ startsAt: new Date("2026-12-09") }) },
       dungeonRun: { findMany: async (args: { where: unknown }) => { seen.push(args.where); return []; } },
-      dungeonRunPlayer: { updateMany: async () => ({ count: 0 }), findMany: async () => [{ character: "Kev", roleGrade: 91, run: { runRef: "QG-1" } }] }
+      dungeonRunPlayer: { updateMany: async () => ({ count: 0 }), findMany: async () => [{ character: "Kev", roleGrade: 91, roleGradeOf: 25, run: { runRef: "QG-1" } }, { character: "Amy", roleGrade: 62, roleGradeOf: 14, run: { runRef: "QG-1" } }] }
     };
     const results = [
-      { runRef: "QG-1", instanceId: 389, meterSec: 900, playerDetails: [{ character: "Kev" }, { character: "Bob" }] as { character: string; roleGrade?: number }[] },
+      { runRef: "QG-1", instanceId: 389, meterSec: 900, playerDetails: [{ character: "Kev" }, { character: "Bob" }, { character: "Amy" }] as { character: string; roleGrade?: number }[] },
       { runRef: "QG-2", instanceId: 48, playerDetails: [{ character: "Kev" }] as { character: string; roleGrade?: number }[] }
     ];
     await gradeBeforePost(db as never, "g1", results, new Date("2026-12-13"));
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ instanceId: { in: [389] } });
-    expect(results[0]!.playerDetails).toEqual([{ character: "Kev", roleGrade: 91 }, { character: "Bob" }]);
+    expect(results[0]!.playerDetails).toEqual([{ character: "Kev", roleGrade: 91 }, { character: "Bob" }, { character: "Amy", roleGrade: 62, roleGradeEarly: true }]);
     expect(results[1]!.playerDetails[0]!.roleGrade).toBeUndefined();
   });
   it("the addon gets three short boards for the guild, and none before a season", async () => {
@@ -172,14 +197,25 @@ describe("(10.0) grades on the website's character and run pages", () => {
     expect(wheres[0]!.character).toEqual({ equals: "kev", mode: "insensitive" });
     expect(await characterRoleGrades(db as never, " ", new Date("2026-12-13"))).toEqual([]);
   });
+  it("a character's role with early grades only says so, and a full grade is never mixed with early ones", async () => {
+    const row = (roleGrade: number, roleGradeOf: number, instanceId: number) => ({ character: "Kev", class: "PRIEST", guild: null, roleGrade, roleGradeOf, run: { runRef: `k${instanceId}`, guildId: "g1", instanceId, startedAt: new Date("2026-12-10"), durationSec: 1800, competitionData: null } });
+    const rows = { HEALER: [row(62, 14, 109)], TANK: [row(80, 30, 230), row(20, 12, 109)], DPS: [] } as Record<string, ReturnType<typeof row>[]>;
+    const db = {
+      officialSeason: { findFirst: async () => ({ startsAt: new Date("2026-12-09") }) },
+      guildSettings: { findMany: async () => [{ guildId: "g1", publicDungeonRunsSince: null }] },
+      dungeonRunPlayer: { findMany: async (args: { where: { role: string; roleGradeOf?: { gte: number } } }) => rows[args.where.role]!.filter((r) => r.roleGradeOf >= (args.where.roleGradeOf?.gte ?? 0)) }
+    };
+    expect(await characterRoleGrades(db as never, "kev", new Date("2026-12-13"))).toEqual([
+      { role: "TANK", grade: 80, best: 80, dungeons: 1, runs: 1 }, { role: "HEALER", grade: 62, best: 62, dungeons: 1, runs: 1, early: true }]);
+  });
   it("a public run's grades come from sharing guilds' copies of the same clear", async () => {
     let where: unknown = null;
     const db = {
       guildSettings: { findMany: async () => [{ guildId: "g1" }] },
-      dungeonRunPlayer: { findMany: async (args: { where: unknown }) => { where = args.where; return [{ character: "Kev", roleGrade: 88 }, { character: "kev", roleGrade: 12 }]; } }
+      dungeonRunPlayer: { findMany: async (args: { where: unknown }) => { where = args.where; return [{ character: "Kev", roleGrade: 88 }, { character: "kev", roleGrade: 12 }, { character: "Amy", roleGrade: 62, roleGradeOf: 14 }]; } }
     };
     const grades = await publicRunGrades(db as never, { instanceId: 389, endedAt: new Date("2026-12-12T10:00:00Z") });
-    expect([...grades]).toEqual([["kev", 88]]);
+    expect([...grades]).toEqual([["kev", 88], ["amy", { early: 62 }]]);
     expect(where).toMatchObject({ run: { instanceId: 389, guildId: { in: ["g1"] } } });
     expect((await publicRunGrades({ guildSettings: { findMany: async () => [] } } as never, { instanceId: 1, endedAt: new Date() })).size).toBe(0);
   });
@@ -232,11 +268,14 @@ describe("why a run has no grade yet (26 December 2026)", () => {
   });
   it("tells a healer how many more runs their dungeon needs, or that the meter gave no numbers", async () => {
     await regradeRoleGrades(db(stored(14)), now);
+    expect((await roleWaitsOf(db([], [row()]), "g1", ["s109-0"], now)).size).toBe(0); // 14 runs: an early grade comes at the next pass
+    clearGradeProgress();
+    await regradeRoleGrades(db(stored(4)), now);
     const wait = async (waiting: unknown) => [...(await roleWaitsOf(db([], [waiting]), "g1", ["s109-0"], now)).values()];
     expect(await wait(row())).toEqual([6]);
     expect(await wait(row({}, { meterSec: null }))).toEqual([0]);
     expect(await wait(row({ meterHealing: null }))).toEqual([0]);
-    expect(await wait(row({ role: "DAMAGER" }))).toEqual([]); // 42 DPS runs: graded at the next pass
+    expect(await wait(row({ role: "DAMAGER" }))).toEqual([]); // 12 DPS runs: graded at the next pass
     expect(await wait(row({ presentSec: 300 }))).toEqual([]);
     expect(await wait(row({}, { runRef: "unknown" }))).toEqual([]);
     const waits = await roleWaitsOf(db([], [row()]), "g1", ["s109-0"], now);
@@ -247,17 +286,23 @@ describe("why a run has no grade yet (26 December 2026)", () => {
   it("the run page, the character page and the role board say it in plain words", async () => {
     await regradeRoleGrades(db(stored(14)), now);
     const en = { t: (text: string) => text, lang: "en" as const }, fr = { t: (_: string, text: string) => text, lang: "fr" as const };
-    expect(gradeNote(en, true, "109", ["HEALER", "TANK", "DPS"])).toContain("So far: Tanks 14/20, Healers 14/20.");
+    expect(gradeNote(en, true, "109", ["HEALER", "TANK", "DPS"])).toContain("start at 10 runs of the same role in this dungeon this season, marked ~ as early, and are full grades from 20. So far: Tanks 14/20, Healers 14/20.");
     expect(gradeNote(fr, true, "109", ["HEALER"])).toContain("Soigneurs 14/20");
     expect(gradeNote(en, true, "109", ["DPS"])).toBe("");
     expect(gradeNote(en, false, "109", ["HEALER"])).toContain("nobody&#39;s addon read the game&#39;s damage meter");
     expect(gradeNote(en, undefined, "109", ["HEALER"])).toBe("");
-    const own = ownGradeNote(en, [{ role: "HEALER", dungeonKey: "109" }, { role: "HEALER", dungeonKey: "109" }, { role: "HEALER", dungeonKey: "230" }, { role: null, dungeonKey: "230" }]);
-    expect(own).toContain("(Healers) 14/20 · Blackrock Depths (Healers) 0/20");
-    expect(ownGradeNote(en, [{ role: "DPS", dungeonKey: "109" }])).toBe("");
     const board = { role: "HEALER" as const, since: null, rows: [], graded: 0 };
+    expect(roleBoardBody(board, en)).toContain("Early (~)");
+    expect(roleBoardBody(board, fr)).toContain("Provisoires (~)");
+    expect(roleBoardJson(board)).toMatchObject({ rules: { minCohort: 20, earlyCohort: 10 }, progress: [{ dungeon: "109", runs: 14 }] });
+    expect(gradeHtml(62, en.t)).not.toContain("~");
+    expect(gradeHtml({ early: 62 }, en.t)).toMatch(/title="~ Early grade: fewer than 20 runs.*">~62</);
+    clearGradeProgress();
+    await regradeRoleGrades(db(stored(4)), now);
+    const own = ownGradeNote(en, [{ role: "HEALER", dungeonKey: "109" }, { role: "HEALER", dungeonKey: "109" }, { role: "HEALER", dungeonKey: "230" }, { role: null, dungeonKey: "230" }]);
+    expect(own).toContain("(Healers) 4/10 · Blackrock Depths (Healers) 0/10");
+    expect(ownGradeNote(en, [{ role: "DPS", dungeonKey: "109" }])).toBe("");
     expect(roleBoardBody(board, en)).toContain("6 more to go");
-    expect(roleBoardJson(board)).toMatchObject({ progress: [{ dungeon: "109", runs: 14 }] });
   });
   it("a public run counts as metered when any shared copy of the clear read the meter", async () => {
     const pub = (copies: { meterSec: number | null }[]) => ({ officialSeason: season, guildSettings: { findMany: async () => [{ guildId: "g1" }] }, dungeonRun: { findMany: async () => copies } }) as never;

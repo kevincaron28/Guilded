@@ -365,6 +365,11 @@ function util.fullNamesFor(first)
   return list
 end
 
+-- A name as one argument of a /guilded command: in quotes when it has two words, so the last name is not read as the next argument.
+function util.nameArg(name)
+  return type(name) == "string" and name:find(" ", 1, true) and ('"' .. name .. '"') or name
+end
+
 function util.characterKey(name, realm)
   if type(name) ~= "string" or isSecret(name) then return nil end
   if isSecret(realm) then return nil end

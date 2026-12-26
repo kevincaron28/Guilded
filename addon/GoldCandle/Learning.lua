@@ -197,7 +197,8 @@ function ns.recipesOnAuction()
 end
 
 -- The cheapest way to get a recipe: { how = "trainer"|"vendor"|"auction", price, req, npc, zone, limited, item }.
-function ns.recipeSource(key, onAuction)
+-- from: "vendor" or "auction" leaves the other one out (what a trainer teaches always counts); nil takes the cheapest.
+function ns.recipeSource(key, onAuction, from)
   local s = sources()[key]
   local best
   local function consider(how, t)
@@ -205,9 +206,9 @@ function ns.recipeSource(key, onAuction)
       best = { how = how, price = t.price, npc = t.npc, zone = t.zone, limited = t.limited, item = t.item, unknownPrice = t.unknownPrice }
     end
   end
-  if s then consider("trainer", s.trainer); consider("vendor", s.vendor) end
+  if s then consider("trainer", s.trainer); if from ~= "auction" then consider("vendor", s.vendor) end end
   local ah = (onAuction or ns.recipesOnAuction())[key]
-  if ah then consider("auction", ah) end
+  if ah and from ~= "vendor" then consider("auction", ah) end
   if not best then return nil end
   best.req = s and s.req
   if not best.req and ah and ah.item then
@@ -224,18 +225,39 @@ end
 
 -- The route ------------------------------------------------------------------------------------
 
--- The cheapest route from this character's rank to `target` (its maximum by default): at each point the
--- recipe with the lowest expected cost for that point, counting a recipe's price once, spread over the
--- points it can still give. Crafts are costed at their materials less what a merchant pays for the
--- result (the house would not take hundreds of the same levelling craft). Returns segments in order
--- { key, from, to, crafts, cost, buy = source or nil } and totals { crafts, materials (net of resale), spend (materials bought), recipes, points }.
-function ns.levelRoute(prof, target)
-  local p = type(ns.char().prof) == "table" and ns.char().prof[prof]
-  if type(p) ~= "table" or not p.rank or not ns.RECIPES then return {}, nil end
-  local rank = p.rank
-  target = math.min(target or p.max or 300, 450)
-  local known = type(p.known) == "table" and p.known or {}
-  local onAuction = ns.recipesOnAuction()
+-- Where the route may buy recipes: "cheapest" (a merchant or the auction house, whichever is cheaper), "vendor" or
+-- "auction". Trainer recipes are always learned from the trainer.
+ns.RECIPE_FROM = { "cheapest", "vendor", "auction" }
+function ns.recipeFrom()
+  local v = ns.db().settings.recipeFrom
+  return (v == "vendor" or v == "auction") and v or "cheapest"
+end
+function ns.cycleRecipeFrom()
+  local now = ns.recipeFrom()
+  for i, v in ipairs(ns.RECIPE_FROM) do
+    if v == now then ns.db().settings.recipeFrom = ns.RECIPE_FROM[i % #ns.RECIPE_FROM + 1]; break end
+  end
+  return ns.recipeFrom()
+end
+
+-- Crafts you chose over the cheapest one, for some of the route's points: { { from, to, key }, ... } per character and
+-- profession. A choice goes once your skill is past it.
+local function swaps(prof)
+  local char = ns.char()
+  if type(char.levelSwaps) ~= "table" then char.levelSwaps = {} end
+  local list = type(char.levelSwaps[prof]) == "table" and char.levelSwaps[prof] or {}
+  char.levelSwaps[prof] = list
+  local rank = type(char.prof) == "table" and type(char.prof[prof]) == "table" and char.prof[prof].rank or 0
+  for i = #list, 1, -1 do
+    local w = list[i]
+    if type(w) ~= "table" or not (number(w.from) and number(w.to)) or w.to <= rank then table.remove(list, i) end
+  end
+  return list
+end
+
+-- Every recipe of the profession the route could use: its cost, net cost, where to buy it, and the points it covers.
+local function routeCandidates(prof, rank, known)
+  local onAuction, from = ns.recipesOnAuction(), ns.recipeFrom()
   local candidates = {}
   for key, data in pairs(ns.RECIPES) do
     if ns.RECIPE_PROFESSIONS[data[1]] == prof and data[4] > rank then
@@ -248,24 +270,43 @@ function ns.levelRoute(prof, target)
       end
       if cost then
         local back = key > 0 and ns.vendorSell(key) * (r.made or 1) or 0
-        local source = not known[key] and ns.recipeSource(key, onAuction) or nil
+        local source = not known[key] and ns.recipeSource(key, onAuction, from) or nil
         if known[key] or source then
           candidates[#candidates + 1] = { key = key, r = r, cost = cost, net = math.max(0, cost - back), source = source, req = source and source.req or 0 }
         end
       end
     end
   end
-  local segments, owned = {}, {}
+  table.sort(candidates, function(a, b) return a.key < b.key end)
+  return candidates
+end
+
+-- What one point costs with a candidate at skill `at`, and the chance of that point (0: it gives none).
+local function pointCost(c, at, target, owned)
+  local chance = (c.req or 0) <= at and at < (c.r.grey or math.huge) and ns.skillChance(c.r, at) or 0
+  if chance <= 0 then return nil, 0 end
+  local score = c.net / chance
+  if c.source and not owned then score = score + c.source.price / math.max(1, math.min(c.r.grey or target, target) - at) end
+  return score, chance
+end
+
+local function walkRoute(candidates, rank, target, chosen)
+  local segments, owned, byKey = {}, {}, {}
+  for _, c in ipairs(candidates) do byKey[c.key] = c end
   local totals = { crafts = 0, materials = 0, spend = 0, recipes = 0, points = 0 }
   local current
   for at = rank, target - 1 do
-    local best, bestScore, bestChance
-    for _, c in ipairs(candidates) do
-      local chance = (c.req or 0) <= at and ns.skillChance(c.r, at) or 0
-      if chance > 0 then
-        local score = c.net / chance
-        if c.source and not owned[c.key] then score = score + c.source.price / math.max(1, math.min(c.r.grey or target, target) - at) end
-        if not bestScore or score < bestScore then best, bestScore, bestChance = c, score, chance end
+    local best, bestScore, bestChance, swapped
+    for _, w in ipairs(chosen) do
+      local c = at >= w.from and at < w.to and byKey[w.key]
+      local score, chance
+      if c then score, chance = pointCost(c, at, target, owned[c.key]) end
+      if score then best, bestScore, bestChance, swapped = c, score, chance, true end
+    end
+    if not best then
+      for _, c in ipairs(candidates) do
+        local score, chance = pointCost(c, at, target, owned[c.key])
+        if score and (not bestScore or score < bestScore) then best, bestScore, bestChance = c, score, chance end
       end
     end
     if not best then break end
@@ -275,6 +316,7 @@ function ns.levelRoute(prof, target)
       current = { key = best.key, from = at, to = at, crafts = 0, cost = 0, buy = buy, color = ns.skillColor(best.r, at) }
       segments[#segments + 1] = current
     end
+    current.swapped = current.swapped or swapped
     current.to = at + 1
     current.crafts = current.crafts + 1 / bestChance
     current.cost = current.cost + best.net / bestChance
@@ -289,12 +331,89 @@ function ns.levelRoute(prof, target)
   return segments, totals
 end
 
+local function routeStart(prof, target)
+  local p = type(ns.char().prof) == "table" and ns.char().prof[prof]
+  if type(p) ~= "table" or not p.rank or not ns.RECIPES then return nil end
+  return p.rank, math.min(target or p.max or 300, 450), type(p.known) == "table" and p.known or {}
+end
+
+-- The cheapest route from this character's rank to `target` (its maximum by default): at each point the
+-- recipe with the lowest expected cost for that point, counting a recipe's price once, spread over the
+-- points it can still give, or the one you swapped in. Crafts are costed at their materials less what a merchant
+-- pays for the result (the house would not take hundreds of the same levelling craft). Returns segments in order
+-- { key, from, to, crafts, cost, buy = source or nil, swapped } and totals { crafts, materials (net of resale), spend (materials bought), recipes, points }.
+function ns.levelRoute(prof, target)
+  local rank, top, known = routeStart(prof, target)
+  if not rank then return {}, nil end
+  return walkRoute(routeCandidates(prof, rank, known), rank, top, swaps(prof))
+end
+
+local function without(list, from, to)
+  local out = {}
+  for _, w in ipairs(list) do if w.to <= from or w.from >= to then out[#out + 1] = w end end
+  return out
+end
+
+-- Up to two other crafts for one step, the next cheapest first: { key, extra, crafts, buy, to }. `extra` is what the
+-- whole route costs more with it, recipes included. A craft with an unpriced material or no source is never offered.
+function ns.levelBackups(prof, seg, target)
+  local rank, top, known = routeStart(prof, target)
+  if not rank or not seg then return {} end
+  local candidates, chosen = routeCandidates(prof, rank, known), swaps(prof)
+  local _, now = walkRoute(candidates, rank, top, chosen)
+  local ranked = {}
+  for _, c in ipairs(candidates) do
+    if c.key ~= seg.key then
+      local sum, points = 0, 0
+      for at = seg.from, seg.to - 1 do
+        local score = pointCost(c, at, top, false)
+        if not score then break end
+        sum, points = sum + score, points + 1
+      end
+      if points > 0 then ranked[#ranked + 1] = { key = c.key, each = sum / points } end
+    end
+  end
+  table.sort(ranked, function(a, b) if a.each ~= b.each then return a.each < b.each end return a.key < b.key end)
+  local out = {}
+  for i = 1, math.min(2, #ranked) do
+    local try = without(chosen, seg.from, seg.to)
+    try[#try + 1] = { from = seg.from, to = seg.to, key = ranked[i].key }
+    local segments, totals = walkRoute(candidates, rank, top, try)
+    for _, s in ipairs(segments) do
+      if s.key == ranked[i].key and s.from <= seg.from and s.to > seg.from then
+        out[#out + 1] = { key = s.key, crafts = s.crafts, buy = s.buy, to = s.to,
+          extra = (totals.materials + totals.recipes) - (now.materials + now.recipes) }
+      end
+    end
+  end
+  return out
+end
+
+-- Uses `key` for the points of a step instead of the cheapest craft; nil goes back to the cheapest.
+function ns.swapCraft(prof, seg, key)
+  local list = without(swaps(prof), seg.from, seg.to)
+  if key then list[#list + 1] = { from = seg.from, to = seg.to, key = key } end
+  ns.char().levelSwaps[prof] = list
+end
+
+-- A step of the route goes in the queue; a recipe it buys at the auction house goes on the shopping list with it, until
+-- this character has learned it.
+local function queueStep(seg)
+  local entry = ns.queueCraft(seg.key, seg.crafts)
+  if seg.buy and seg.buy.how == "auction" and seg.buy.item then
+    entry.recipe, entry.recipeFor = seg.buy.item, ns.charKey()
+    ns.queueChanged()
+  end
+  return entry
+end
+ns.queueRouteSegment = queueStep
+
 -- Queues every step of the route; returns how many steps and how many need a recipe first.
 function ns.queueRoute(prof)
   local segments = ns.levelRoute(prof)
   local learn = 0
   for _, seg in ipairs(segments) do
-    ns.queueCraft(seg.key, seg.crafts)
+    queueStep(seg)
     if seg.buy then learn = learn + 1 end
   end
   return #segments, learn

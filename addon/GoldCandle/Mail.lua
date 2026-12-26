@@ -55,6 +55,58 @@ function ns.charByName(name)
   if count == 1 then return byFirst end
 end
 
+-- Who a sender is to you, for gold that arrives by mail: "own", "guild", "friend", "traded" (someone you mailed, sold to
+-- or bought from), or nil for a stranger. A realm on both names must match; a name without one is this realm's.
+local function sameName(a, b)
+  a, b = text(a), text(b)
+  if not a or not b then return false end
+  if ns.mailName(a):lower() == ns.mailName(b):lower() then return true end -- Forever's last name, after a dash or a space
+  local nameA, realmA = a:lower():match("^([^%-]+)%-?(.*)$")
+  local nameB, realmB = b:lower():match("^([^%-]+)%-?(.*)$")
+  if not nameA or not nameB or nameA:gsub("%s+$", "") ~= nameB:gsub("%s+$", "") then return false end
+  return realmA == "" or realmB == "" or realmA:gsub("%s", "") == realmB:gsub("%s", "")
+end
+local function inGuild(sender)
+  if not (GetNumGuildMembers and GetGuildRosterInfo) then return false end
+  local ok, n = pcall(GetNumGuildMembers)
+  for i = 1, ok and number(n) and n or 0 do
+    local read, name = pcall(GetGuildRosterInfo, i)
+    if read and sameName(name, sender) then return true end
+  end
+  return false
+end
+local function isFriend(sender)
+  local list = C_FriendList
+  if list and list.GetNumFriends and list.GetFriendInfoByIndex then
+    local ok, n = pcall(list.GetNumFriends)
+    for i = 1, ok and number(n) and n or 0 do
+      local read, info = pcall(list.GetFriendInfoByIndex, i)
+      if read and type(info) == "table" and sameName(info.name, sender) then return true end
+    end
+  end
+  return false
+end
+function ns.senderIs(sender)
+  if not text(sender) then return nil end
+  if ns.charByName(sender) then return "own" end
+  for key in pairs(ns.db().chars) do if sameName(key:match("^(.-) %- ") or key, sender) then return "own" end end
+  if inGuild(sender) then return "guild" end
+  if isFriend(sender) then return "friend" end
+  for _, sent in ipairs(store().sent) do if type(sent) == "table" and sameName(sent.to, sender) then return "traded" end end
+  local ledger = ns.db().ledger
+  for _, kind in ipairs({ "sales", "buys" }) do
+    for _, row in ipairs(ledger[kind] or {}) do
+      if type(row) == "table" and row.s ~= "Vendor" and sameName(row.o, sender) then return "traded" end
+    end
+  end
+  return nil
+end
+-- The guild list is asked for when the mailbox opens, so it is there when Open all needs it.
+ns.on("MAIL_SHOW", function()
+  local ask = C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster
+  if ask and IsInGuild and IsInGuild() then pcall(ask) end
+end)
+
 -- What kind of mail it is, from its subject (the game's own subject formats) and sender.
 function ns.mailKind(sender, subject, cod)
   if number(cod, 1) then return "cod" end
@@ -111,17 +163,19 @@ function ns.allMail(filter)
   return out
 end
 
+-- Mail past its last day: the game returned or deleted it, though this character has not looked since.
+function ns.mailGone(mail) return type(mail.exp) == "number" and mail.exp <= ns.now() end
 local function worthKeeping(mail) return (mail.m or 0) > 0 or #(mail.items or {}) > 0 end
 -- Mail with gold or items that runs out within `days` (returned to its sender or lost).
 function ns.expiringMail(days)
   local limit = ns.now() + (days or WARN_DAYS) * DAY
-  return ns.allMail(function(mail) return mail.exp and mail.exp <= limit and worthKeeping(mail) end)
+  return ns.allMail(function(mail) return mail.exp and mail.exp <= limit and not ns.mailGone(mail) and worthKeeping(mail) end)
 end
 
 function ns.mailTotals()
   local t = { mails = 0, chars = 0, money = 0, items = 0, expiring = #ns.expiringMail() }
   local seen = {}
-  for _, row in ipairs(ns.allMail()) do
+  for _, row in ipairs(ns.allMail(function(mail) return not ns.mailGone(mail) end)) do
     t.mails = t.mails + 1
     if not seen[row.key] then seen[row.key] = true; t.chars = t.chars + 1 end
     t.money = t.money + (row.mail.m or 0)
@@ -313,7 +367,13 @@ end
 function ns.setMailTo(group, name)
   local m = store()
   if name ~= nil and name ~= false then name = plainName(name); if name == "" then name = nil end end
-  if group == nil then m.banker = name or nil else m.to[group] = name end
+  if group == nil then
+    -- The banker of this page is the mailbox list's Banker role: both change together.
+    local list = roles()
+    for id, r in pairs(list) do if r == "banker" then list[id] = nil end end
+    m.banker = name or nil
+    if name then list[roleId(name)] = "banker" end
+  else m.to[group] = name end
   if ns.refresh then ns.refresh() end
 end
 
@@ -436,9 +496,26 @@ function ns.fillMailToBox(to)
   if box.SetCursorPosition then box:SetCursorPosition(0) end
 end
 
--- Fills the Send Mail page for one character (up to the attachment limit). Returns how many stacks went in.
+-- Items already attached for someone else: a new name in the To box would send them to the wrong character. Says so
+-- and returns true; the player sends or takes them off first.
+local function attachedForAnother(to)
+  local box = SendMailNameEditBox
+  if not (GetSendMailItem and box and box.GetText) then return false end
+  local attached = false
+  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do if GetSendMailItem(slot) then attached = true; break end end
+  local now = box:GetText()
+  if not attached or type(now) ~= "string" or now == "" or now:lower() == ns.mailName(to):lower() then return false end
+  local a, b = ns.charByName(now), ns.charByName(to)
+  if a and a == b then return false end
+  ns.tell(string.format(L("Items are attached for %s: send them or take them off first."), now))
+  return true
+end
+
+-- Fills the Send Mail page for one character (up to the attachment limit). Returns how many stacks went in,
+-- or nil when items for another character are attached.
 function ns.fillMailFor(to)
   if ns.inCombat() or not to then return 0 end
+  if attachedForAnother(to) then return nil end
   ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
   local free = 0
@@ -462,6 +539,7 @@ function ns.fillMail()
   local plan, order = ns.mailPlan()
   local to = order[1]
   if not to then return nil, 0 end
+  if attachedForAnother(to) then return to, nil end
   ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
   local free = 0

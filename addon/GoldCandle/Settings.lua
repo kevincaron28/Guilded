@@ -64,7 +64,7 @@ function ns.priceCommand(rest)
   local id, tail
   if link then
     id = ns.itemID(link)
-    tail = rest:gsub("|c%x+|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
+    tail = rest:gsub("|c.-|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
   else
     -- The field is the first known word; everything before it is the item's name.
     local words = {}
@@ -238,6 +238,7 @@ ns.SWITCHES = {
   { "autoJunk", "Sell junk by itself at merchants", false },
   { "mailAlts", "Alt list beside the mailbox", true },
   { "mailCard", "Summary card after Open all", true },
+  { "mailAskGold", "Ask before Open all takes gold from someone you don't know", true },
   { "mailWaiting", "Line at login with gold waiting in mail", true },
   { "runCard", "Summary card after the daily run", true },
 }

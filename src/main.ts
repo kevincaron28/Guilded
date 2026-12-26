@@ -232,6 +232,7 @@ import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
 import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
+import { DASHBOARD_EVERY_MS, sendPlayCounts } from "./services/trash-pull-dashboard.js";
 import { checkStreams, removeMemberStreams, PLATFORM_NAMES } from "./services/stream-alerts.js";
 import { STREAM_PREFIX, handleStreamComponent, streamProviders } from "./commands/streams.js";
 
@@ -538,6 +539,10 @@ client.once(Events.ClientReady, (readyClient) => {
   // (10.0) Role grades of the current season's runs, recomputed from the stored meter numbers (role-grades.ts); writes only changes.
   setTimeout(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 3 * 60_000).unref?.();
   setInterval(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 15 * 60_000).unref?.();
+  // Trash Pull's anonymous daily totals to the owner's private dashboard, once an hour (off without OWNER_DASHBOARD_KEY).
+  const trashPullNumbers = () => void sendPlayCounts(prisma, config.OWNER_DASHBOARD_KEY).catch(reportJobError("Trash Pull numbers for the dashboard"));
+  setTimeout(trashPullNumbers, 2 * 60_000).unref?.();
+  setInterval(trashPullNumbers, DASHBOARD_EVERY_MS).unref?.();
   // World PvP events older than five weeks are deleted for every member, once a day (and shortly after start).
   setTimeout(() => void purgeOldPvpEvents(prisma).catch(reportJobError("PvP events purge")), 5 * 60_000).unref?.();
   setInterval(() => void purgeOldPvpEvents(prisma).catch(reportJobError("PvP events purge")), 24 * 3_600_000);

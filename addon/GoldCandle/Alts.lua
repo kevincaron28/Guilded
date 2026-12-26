@@ -62,8 +62,10 @@ function ns.altsReport()
       local mail, expiring = 0, 0
       local inbox = type(c.inbox) == "table" and type(c.inbox.mails) == "table" and c.inbox.mails or {}
       for _, m in ipairs(inbox) do
-        mail = mail + 1
-        if type(m.exp) == "number" and m.exp - ns.now() < 3 * 86400 then expiring = expiring + 1 end
+        if not ns.mailGone(m) then
+          mail = mail + 1
+          if type(m.exp) == "number" and m.exp - ns.now() < 3 * 86400 then expiring = expiring + 1 end
+        end
       end
       local auctions = type(c.listings) == "table" and type(c.listings.list) == "table" and #c.listings.list or 0
       out[#out + 1] = { key = ch.key, name = ch.name, class = c.class, level = c.level, rested = c.rested, zone = c.zone,

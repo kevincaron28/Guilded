@@ -22,3 +22,13 @@
 <h2 id="phone" class="step">4. Appli mobile (facultative)</h2>
 <p>Guilded pour Android : votre guilde, les classements et vos rappels de raid. Sur iPhone, ouvrez <a href="/webapp/">guildedwow.com/webapp/</a> dans Safari, touchez <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong> (tout sauf les notifications).</p>
 {{PLAY_BADGE}}
+
+<h2 id="questions">Questions fréquentes</h2>
+<div class="start-help">
+<details><summary>Lequel me faut-il ?</summary><p>L’addon suffit à la plupart des joueurs. Ajoutez le compagnon sur un PC Windows si vous voulez vos donjons, vos duels et vos présences en raid dans Discord et sur le site après chaque session. Le bot Discord est pour la personne qui tient le serveur.</p></details>
+<details><summary>Windows dit qu’il a protégé mon PC</summary><p>L’exe direct n’est pas signé : Windows avertit donc la première fois. Choisissez <strong>Informations complémentaires → Exécuter quand même</strong>, ou installez le compagnon depuis le Microsoft Store, qui n’affiche pas cet avertissement.</p></details>
+<details><summary>Comment faire les mises à jour ?</summary><p>L’application CurseForge met l’addon à jour. Le compagnon se met à jour tout seul et garde Guilded et Guilded Dungeons à jour quand WoW est fermé. Avec le .zip, supprimez l’ancien dossier <code>Guilded</code> et mettez le nouveau à sa place.</p></details>
+<details><summary>L’addon est installé mais n’est pas en jeu</summary><p>Fermez complètement WoW, puis rouvrez-le. Le dossier <code>Guilded</code> doit être dans <code>_forever_\Interface\AddOns</code>. Le <a href="/guide/install/">guide d’installation</a> en dit plus.</p></details>
+<details><summary>Quand mes données arrivent-elles dans Discord ?</summary><p>WoW enregistre les données des addons quand vous tapez <code>/reload</code> ou que vous vous déconnectez. Le compagnon les envoie juste après.</p></details>
+<details><summary>Comment retirer Guilded ?</summary><p>Supprimez le dossier <code>Guilded</code> de <code>Interface\AddOns</code> et désinstallez le compagnon dans les paramètres de Windows. Pour effacer ce qui a été envoyé, utilisez <a href="/delete-my-data/">Supprimer mes données</a>.</p></details>
+</div>

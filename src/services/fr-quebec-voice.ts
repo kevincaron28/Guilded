@@ -154,18 +154,18 @@ const GANG: Record<VoiceEvent, readonly Variant[]> = {
     { swear: "Ciboire, bagarre générale dans’ gang !", clean: "Bagarre générale dans’ gang !" },
     { swear: "Câlisse, les gants sont à terre icitte !", clean: "Les gants sont à terre icitte !" }
   ],
-  // Race to 60: the Hall of Fame post title ({order}) and the header line ({n}).
+  // Race to 60: the Hall of Fame post title ({order}) and the header line ({n}); {cap} is the level the guild's race runs to.
   hallTitle: [
-    { swear: "🏆 Tabarnak, n° {order} à atteindre le niveau 60 !", clean: "🏆 Ben voyons, n° {order} à atteindre le niveau 60 !" },
-    { swear: "🏆 Câlisse, n° {order} à atteindre le niveau 60 !", clean: "🏆 Wow, n° {order} à atteindre le niveau 60 !" },
-    { swear: "🏆 Ostie, n° {order} à atteindre le niveau 60 !", clean: "🏆 Pas pire, n° {order} à atteindre le niveau 60 !" },
-    { swear: "🏆 Câlisse, n° {order} à atteindre le niveau 60 !", clean: "🏆 Wow, n° {order} à atteindre le niveau 60 !" }
+    { swear: "🏆 Tabarnak, n° {order} à atteindre le niveau {cap} !", clean: "🏆 Ben voyons, n° {order} à atteindre le niveau {cap} !" },
+    { swear: "🏆 Câlisse, n° {order} à atteindre le niveau {cap} !", clean: "🏆 Wow, n° {order} à atteindre le niveau {cap} !" },
+    { swear: "🏆 Ostie, n° {order} à atteindre le niveau {cap} !", clean: "🏆 Pas pire, n° {order} à atteindre le niveau {cap} !" },
+    { swear: "🏆 Câlisse, n° {order} à atteindre le niveau {cap} !", clean: "🏆 Wow, n° {order} à atteindre le niveau {cap} !" }
   ],
   hallHead: [
-    { swear: "**{n}** personnages ont atteint le niveau 60, par ordre d’arrivée. Tabarnak, la gang avance !", clean: "**{n}** personnages ont atteint le niveau 60, par ordre d’arrivée. La gang avance !" },
-    { swear: "**{n}** personnages au niveau 60, par ordre d’arrivée. Câlisse que ça va vite !", clean: "**{n}** personnages au niveau 60, par ordre d’arrivée. Ça va ben vite !" },
-    { swear: "**{n}** rendus au niveau 60, par ordre d’arrivée. Crisse, du beau monde !", clean: "**{n}** rendus au niveau 60, par ordre d’arrivée. Du beau monde !" },
-    { swear: "**{n}** personnages au niveau 60, par ordre d’arrivée. Ciboire, la gang joue du hockey de feu !", clean: "**{n}** personnages au niveau 60, par ordre d’arrivée. La gang joue du hockey de feu !" }
+    { swear: "**{n}** personnages ont atteint le niveau {cap}, par ordre d’arrivée. Tabarnak, la gang avance !", clean: "**{n}** personnages ont atteint le niveau {cap}, par ordre d’arrivée. La gang avance !" },
+    { swear: "**{n}** personnages au niveau {cap}, par ordre d’arrivée. Câlisse que ça va vite !", clean: "**{n}** personnages au niveau {cap}, par ordre d’arrivée. Ça va ben vite !" },
+    { swear: "**{n}** rendus au niveau {cap}, par ordre d’arrivée. Crisse, du beau monde !", clean: "**{n}** rendus au niveau {cap}, par ordre d’arrivée. Du beau monde !" },
+    { swear: "**{n}** personnages au niveau {cap}, par ordre d’arrivée. Ciboire, la gang joue du hockey de feu !", clean: "**{n}** personnages au niveau {cap}, par ordre d’arrivée. La gang joue du hockey de feu !" }
   ],
   anniversary: [
     { swear: "🎂 Tabarnak, **{name}** fête ses {years} {unit} ! Joyeux anniversaire la gang !", clean: "🎂 Ben voyons donc, **{name}** fête ses {years} {unit} ! Joyeux anniversaire la gang !" },

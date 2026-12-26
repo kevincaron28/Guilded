@@ -4,7 +4,8 @@ import type { Lang } from "../i18n";
 const W = {
   doubleGold: { en: "Double the gold", fr: "Doubler l'or" },
   watchAd: { en: "▶ Watch a short ad", fr: "▶ Regarde une courte pub" },
-  supporterFree: { en: "Supporter bonus, no ad", fr: "Bonus de soutien, sans pub" },
+  supporterFree: { en: "Your bonus, no ad", fr: "Ton bonus, sans pub" },
+  adFreeLine: { en: "Get every bonus without ads · {price}, once", fr: "Tous les bonus sans pub · {price}, une seule fois" },
   leftToday: { en: "{n} left today", fr: "{n} restant(s) aujourd'hui" },
   goldDoubled: { en: "Gold doubled!", fr: "Or doublé !" },
   emberCache: { en: "Ember cache", fr: "Réserve de braises" },

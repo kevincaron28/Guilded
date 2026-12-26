@@ -302,6 +302,14 @@ function ns.itemName(id)
   return name or ("item " .. tostring(id))
 end
 
+-- True when an item binds as soon as it is made or picked up, so it can never be auctioned.
+function ns.bindsOnPickup(id)
+  local read = C_Item and C_Item.GetItemInfo or GetItemInfo
+  if not id or not read then return false end
+  local bind = select(14, read(id))
+  return not secret(bind) and bind == 1
+end
+
 -- What a merchant pays for one, in copper (0 when it cannot be sold).
 function ns.vendorSell(id)
   local db = ns.db()
@@ -381,6 +389,10 @@ end
 function ns.parseMoney(text)
   if type(text) ~= "string" then return nil end
   text = text:lower():match("^%s*(.-)%s*$")
+  -- "10,000g" is ten thousand gold, as GoldCandle writes it; "1,5g" and "0,500g" are decimals.
+  text = text:gsub("%f[%d][1-9]%d?%d?,[%d,]+", function(n)
+    if n:gsub(",%d%d%d", ""):match("^%d+$") then return (n:gsub(",", "")) end
+  end)
   if text:match("^%d+$") then
     local amount = tonumber(text)
     return between(amount, 0, MAX_COPPER) and amount or nil
@@ -478,6 +490,7 @@ local function help()
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
   ns.tell(L("/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."))
+  ns.tell(L("/gc paste: paste a shopping list copied from the GoldCandle app; Craft > Shopping shows and runs your lists."))
   ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue, /gc favor Merchant's Favor: the cheapest crates and the fastest way up the merchant reputation."))
@@ -686,6 +699,8 @@ SlashCmdList.GOLDCANDLE = function(input)
     ns.restockCommand()
   elseif cmd == "list" or cmd == "lists" then
     ns.listCommand(args, tostring(input or ""))
+  elseif cmd == "paste" then
+    if ns.openPasteList then ns.openPasteList() end
   elseif cmd == "snipe" or cmd == "sniper" then
     ns.toggleSniper()
   elseif cmd == "role" then
@@ -738,7 +753,7 @@ SlashCmdList.GOLDCANDLE = function(input)
     local value = #args > 1 and table.concat(args, " ", 2) or nil
     if value and not ns.setGoldGoal(value) then ns.tell(L("Give the goal in gold, for example /gc goal 10000g, or off.")); return end
     local progress, total, goal = ns.goalProgress()
-    ns.tell(progress and string.format(L("Gold goal %s: %s so far (%d%%)."), ns.money(goal), ns.money(total), math.floor(progress * 100)) or L("No gold goal: /gc goal 10000g."))
+    ns.tell(progress and string.format(L("Gold goal %s: %s so far (%d%%)."), ns.ownMoney(goal), ns.ownMoney(total), math.floor(progress * 100)) or L("No gold goal: /gc goal 10000g."))
     if ns.refresh then ns.refresh() end
   elseif cmd == "minimap" then
     ns.toggleSwitch("minimap", true)

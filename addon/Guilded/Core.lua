@@ -409,6 +409,28 @@ end
 local util = ns.util
 local comm = ns.comm
 
+-- A WoW Forever name is two words ("Nora Lightwell"), and split() cuts it in two: every button that puts the chosen player in a
+-- command (Give EP, attendance, awards) handed "Lightwell" on as the amount or the item, so no GP was charged. The two words are one
+-- argument again when together they are a character this PC knows; anything else stays as typed. Looked for right after the command,
+-- or after its sub-command (/guilded council award Nora Lightwell 15).
+local function joinNames(args)
+  if not util.isForever() then return args end
+  for i = 2, 3 do
+    local first, last = args[i], args[i + 1]
+    if first and last and not string.find(first, " ", 1, true) then
+      local both = string.lower(first .. " " .. last)
+      for _, full in ipairs(util.fullNamesFor(first)) do
+        if string.lower(full) == both then
+          args[i] = full
+          table.remove(args, i + 1)
+          return args
+        end
+      end
+    end
+  end
+  return args
+end
+
 -- Sending can be refused (not in a group, throttled, encounter lockdown);
 -- none of that should ever break the command that triggered it.
 local function send(messageText, target)
@@ -2290,7 +2312,7 @@ ns.commandModuleOf = function(name) return name and commandModule[string.lower(n
 
 local function command(text)
   if not db then message(L("Still loading, try again in a moment.")); return end
-  local args = split(text)
+  local args = joinNames(split(text))
   -- A bare /guilded opens the window (the help is long); /guilded help lists every command.
   if not args[1] and ns.commandHandlers and ns.commandHandlers["menu"] then
     ns.commandHandlers["menu"]({})

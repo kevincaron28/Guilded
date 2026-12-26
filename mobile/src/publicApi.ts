@@ -94,7 +94,7 @@ export interface RaidProgress { instanceId: number; instance: string; knownBosse
 /** `raids` is missing from an older server's answer, and from a copy saved by an earlier version of the app. */
 export interface RaidBoard { opensAt: string | null; open: boolean; totalKills: number; guilds: RaidGuildRow[]; firsts: RaidFirst[]; raids?: RaidProgress[] }
 
-/** Raid progress (GET /leaderboards/raids.json): guilds by bosses killed, and the world first on each boss. Boss names are English. */
+/** Raid progress (GET /leaderboards/raids.json): guilds by bosses killed, and the first kill of each boss among them (`worldFirsts` in the JSON: Guilded guilds only). Boss names are English. */
 export function parseRaids(body: unknown): RaidBoard {
   const data = obj(body);
   if (!data) throw new Error("The raid progress answer was not understood.");

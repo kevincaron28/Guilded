@@ -11,13 +11,16 @@ import { TITLE } from "../play/font";
 import { hw } from "../campaign/hallWords";
 import { readAccount, renownLevel, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
-import { FRAMES, LOOKS, chooseCosmetic, rgb, frameChoices, lookChoices, shownFrame, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
+import { FRAMES, LOOKS, PULLS, chooseCosmetic, rgb, frameChoices, lookChoices, pullChoices, shownFrame, shownPull, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
+import { useSupporterPack } from "../ads/useSupporterPack";
 import { Nameplate } from "./Nameplate";
+import { SupporterCard } from "./SupporterCard";
 import { lockAccount } from "./seasonRun";
 import { sw } from "./seasonWords";
 
-export function StylePicker({ lang, account, portrait, heroColor, change, heading }: { /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
-  const title = shownTitle(account), frame = shownFrame(account), look = shownLook(account);
+export function StylePicker({ lang, account, portrait, heroColor, change, heading, shop }: { /** Ends with the supporter pack: Settings and the season page, never an event's page. */ shop?: boolean; /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
+  useSupporterPack(); // the choices grow when Google Play says the pack is owned
+  const title = shownTitle(account), pull = shownPull(account), pulls = pullChoices(), frame = shownFrame(account), look = shownLook(account);
   const titles = titleChoices(account), frames = frameChoices(account), looks = lookChoices(account);
   const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
     <Text style={[st.chipText, on && { color: colors.ink }]} numberOfLines={1}>{label}</Text>
@@ -58,12 +61,20 @@ export function StylePicker({ lang, account, portrait, heroColor, change, headin
       </View>
       <Text style={st.small}>{sw(lang, "lookSoon")}</Text>
     </> : null}
+    {pulls.length ? <>
+      <Text style={st.small}>{sw(lang, "kindPull")}</Text>
+      <View style={st.chips}>
+        {chip(!pull, sw(lang, "stylePullNone"), () => change((a) => { chooseCosmetic(a, "pull", null); }), "none")}
+        {PULLS.filter((p) => pulls.includes(p.id)).map((p) => chip(pull?.id === p.id, p.name[lang], () => change((a) => { chooseCosmetic(a, "pull", p.id); }), p.id))}
+      </View>
+    </> : null}
     <Text style={[st.small, { marginTop: 6 }]}>{sw(lang, "styleNote")}</Text>
+    {shop ? <SupporterCard lang={lang} account={account} portrait={portrait} change={change} /> : null}
   </>;
 }
 
 /** The picker on its own, reading and writing the account itself (Settings). */
-export function StyleSetting({ lang }: { lang: Lang }) {
+export function StyleSetting({ lang, heading }: { lang: Lang; heading?: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [hero, setHero] = useState<HeroId>("warrior");
   useEffect(() => {
@@ -74,12 +85,12 @@ export function StyleSetting({ lang }: { lang: Lang }) {
   }, []);
   if (!account) return null;
   const change = (fn: (a: Account) => void) => { void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); }); };
-  return <StylePicker lang={lang} account={account} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} />;
+  return <StylePicker lang={lang} account={account} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop {...(heading ? { heading } : {})} />;
 }
 
 const st = StyleSheet.create({
   section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
-  small: { color: colors.muted, fontSize: 12, marginTop: 4 },
+  small: { color: "#d8cbb4", fontSize: 13, marginTop: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   chip: { borderWidth: 2, borderColor: "#7a5a24", borderRadius: 16, paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
   chipOn: { backgroundColor: "#ffa62a", borderColor: "#ffe08a" },

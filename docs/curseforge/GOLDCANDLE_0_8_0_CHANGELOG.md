@@ -20,6 +20,17 @@ This file covers what changed since 0.7.0.
 - **A lone listing far under the rest** is left out when posting and cancelling, so one cheap listing no longer drags your price down (`/gc lone off` matches it again).
 - **Streamer mode**: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***`. Auction prices stay.
 
+## Fixes
+
+- **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first. **Open all** takes the gold of every mail even with full bags, and goes on past a mail that cannot be taken. Expired mail is no longer announced.
+- **Shopping lists** buy gear and recipes only up to the quantity you asked for, cheapest first.
+- **Sniper** shows a skipped listing once instead of over and over, and stays out of the daily run.
+- **Start the daily run** always starts it, and **Stop the run** always stops it.
+- **Amounts with a thousands comma**, such as `10,000g`, are read as thousands.
+- **Flip grades** count only units whose cost is known, so farmed items no longer hide a loss.
+- **Your own cheaper listing** no longer shows as an undercut.
+- **The craft queue** no longer covers the profession window's tabs.
+
 ## Ready for the next Guilded companion update
 
 These wait for data from the companion app's next version; until then nothing changes for you.

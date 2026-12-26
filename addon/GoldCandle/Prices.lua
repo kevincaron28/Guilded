@@ -6,6 +6,10 @@ local DAY = 86400
 local MARKET_DAYS, HISTORY_DAYS = 14, 60
 local CURRENT_MAX_AGE, HISTORY_MAX_AGE = 3600, 14 * DAY
 
+-- Goes up each time a price is learned, so what shows prices knows when to read them again.
+ns.priceTick = 0
+function ns.pricesChanged() ns.priceTick = ns.priceTick + 1 end
+
 -- One value from a scan's listings: the average of the cheap end of the market, so a single
 -- bargain or a wall of overpriced stock does not move it.
 -- listings: array of { price = unit copper, qty = units }.
@@ -65,6 +69,7 @@ function ns.recordScan(id, listings, when)
     end
   end
   if type(e) ~= "table" then e = {}; prices[id] = e end
+  ns.pricesChanged()
   e.seen, e.min, e.qty = when, minPrice, qty
   if not value then return e end
   local d = today(when)
@@ -100,6 +105,7 @@ function ns.recordSearch(id, listings, when)
       if not minPrice or l.price < minPrice then minPrice = l.price end
     end
   end
+  ns.pricesChanged()
   e.seen, e.min, e.qty = when or ns.now(), minPrice, qty
   return e
 end

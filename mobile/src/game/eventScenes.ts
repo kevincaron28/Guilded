@@ -3,13 +3,21 @@
 const SCENES: Record<string, number> = {
   "great-pull-2027": require("../../assets/game/home/event-great-pull-2027.webp"),
   "horde-weeks-2027": require("../../assets/game/home/event-horde-weeks-2027.webp"),
-  "ember-night-2027": require("../../assets/game/home/event-ember-night-2027.webp")
+  "ember-night-2027": require("../../assets/game/home/event-ember-night-2027.webp"),
+  "frostfall-2027": require("../../assets/game/home/event-frostfall-2027.webp"),
+  "frostcrypt-2027": require("../../assets/game/home/event-frostcrypt-2027.webp")
 };
 export const PAGE_SCENE = {
   hall: require("../../assets/game/home/page-hall.webp") as number, friends: require("../../assets/game/home/page-friends.webp") as number,
   coop: require("../../assets/game/home/page-coop.webp") as number, armory: require("../../assets/game/home/page-armory.webp") as number,
-  endless: require("../../assets/game/home/page-endless.webp") as number
+  endless: require("../../assets/game/home/page-endless.webp") as number, world: require("../../assets/game/home/page-world.webp") as number,
+  settings: require("../../assets/game/home/page-settings.webp") as number
 };
+/** The seasons (game/season.ts), by the zone each one is set in. */
+const SEASON_SCENES: Record<string, number> = {
+  frosthollow: require("../../assets/game/home/season-frost.webp"), cinderdeep: require("../../assets/game/home/season-embers.webp")
+};
+export const seasonScene = (zone: string | undefined): number => SEASON_SCENES[zone ?? ""] ?? SEASON_SCENES["frosthollow"]!;
 /** One hall per arena of the daily crypt. */
 export const CRYPT_SCENE: Record<string, number> = {
   crypt: require("../../assets/game/home/crypt-crypt.webp"), ossuary: require("../../assets/game/home/crypt-ossuary.webp"), flooded: require("../../assets/game/home/crypt-flooded.webp")

@@ -6,6 +6,7 @@ import { priority } from "./epgp.js";
 import { asLootMode, effectiveRules, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
 import { breadcrumbs, SITE_HEADER_STYLE, siteFooterNav, siteHeader } from "./site-header.js";
 import { gameEditionOf } from "./game-edition.js";
+import { keystoneSection, type KeystoneBoard } from "./keystone-board.js";
 import { editionHref } from "../../site/nav.mjs";
 import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
@@ -72,6 +73,8 @@ export interface GuildPageView {
   armory?: ArmoryRosterView | null;
   /** The last finished raid week (guild-page-recap.ts): figures, raid progress, fastest clears and records; absent on a quiet week. */
   recap?: GuildPageRecap | null;
+  /** A Retail guild's Mythic+ ranking (keystone-board.ts); only when the guild publishes its runs. */
+  keystones?: KeystoneBoard | null;
 }
 
 // The published page for `slug`, or null (unknown, unpublished, or its server is not allowed).
@@ -188,6 +191,7 @@ export function renderGuildPage(view: GuildPageView): string {
       + `<div class="card"><h3>${t("Duels", "Duels")}</h3><p class="muted">${t("Counted guild duels, wins and streaks.", "Duels de guilde comptés, victoires et séries.")}</p><p><a href="${board("/duels")}">${t("Open the duel board →", "Ouvrir le tableau de duels →")}</a></p></div></div>`);
   }
   if (view.recap) parts.push(recapSection(view.recap, view.language, escapeHtml));
+  if (view.keystones) parts.push(keystoneSection(view.keystones, view.language, escapeHtml));
   if (view.dungeons && (view.dungeons.top.length || view.dungeons.recent.length)) parts.push(dungeonSection(view, view.dungeons));
   if (view.recruitment?.inviteUrl) {
     parts.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoignez le Discord de la guilde avec le bouton ci-dessus.")}</li>`

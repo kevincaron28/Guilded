@@ -6,7 +6,8 @@ What a test finds goes in the table at the end, is fixed on main, and is tested 
 
 What is in it: ROADMAP.md, "What a 10.4.0 release from main would hold", plus AN1, AN2, NV1, NV2 and the addon
 screen polish of 24 December, and the fix for players with a first and last name (#1981: EP, GP, attendance and loot
-awards; Kevin added it on 26 December). Until the release the test build still shows version 10.3.0.
+awards; Kevin added it on 26 December), and Season 3's scoring for the end-of-run card (#1980), which shows nothing new
+until Kevin switches Season 3 on. The test build comes from main after both are merged. Until the release the test build still shows version 10.3.0.
 
 ## 1. Before Kevin plays (PC session, WoW closed, never while he plays)
 
@@ -42,6 +43,7 @@ minute.
 | 10 | An officer opens the Raid page with the raid gathered and presses Scan group | The people without a flask or food are listed under the item that fits their role; item icons and French item names are right; the list scrolls (AN1) |
 | 11 | Kill or wipe on a boss, leave the raid, wait a minute | The recap opens once by itself, with the right tries and loot (NV2) |
 | 12 | A raid sign-up answer, a bid, a loot council popup, a call for help | Each window is readable and its buttons fit (SP1) |
+| 13 | Finish a dungeon, best one with a boss skipped | The end-of-run card and the Discord run card show the same points. Season 2 is still running, so a skip is scored as before (#1980) |
 
 ## 4. What was found
 

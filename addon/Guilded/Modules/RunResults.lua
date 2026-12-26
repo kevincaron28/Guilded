@@ -424,7 +424,8 @@ function results.gradeText(grade)
     if grade >= tier[1] then return "|cff" .. tier[2] .. tostring(grade) .. "|r" end
   end
 end
--- The five cells of one player's row (text only, so it can be checked without a frame).
+-- The cells of one player's row (text only, so it can be checked without a frame). The grade is the sixth, drawn in its own column:
+-- behind the name it was cut off for every name longer than about twelve letters.
 function results.cardCells(row)
   local level, gain, total = tonumber(row.l), tonumber(row.a), tonumber(row.t)
   local grade = results.gradeText(row.r)
@@ -434,11 +435,12 @@ function results.cardCells(row)
     gainText = gain > 0 and ("|cff66d98f+" .. math.floor(gain) .. "|r") or "|cff8a929e+0|r"
   end
   return {
-    "|cffffd36a" .. plain(displayName(row.n)) .. "|r" .. (grade and (" " .. grade) or ""),
+    "|cffffd36a" .. plain(displayName(row.n)) .. "|r",
     level and tostring(math.floor(level)) or "",
     type(row.g) == "string" and plain(row.g) or "",
     gainText,
-    (gain and total) and tostring(math.floor(total)) or ""
+    (gain and total) and tostring(math.floor(total)) or "",
+    grade or ""
   }
 end
 function results.cardHeader()
@@ -478,22 +480,33 @@ function results.gradeNote(run, rows)
 end
 
 local COLUMNS = { { 14, 104, "LEFT" }, { 118, 24, "RIGHT" }, { 150, 84, "LEFT" }, { 238, 46, "RIGHT" }, { 288, 52, "RIGHT" } }
+-- With a grade in the party, the sixth cell gets a column after the name and its neighbours move a little.
+local GRADED = { { 14, 92, "LEFT" }, { 144, 22, "RIGHT" }, { 170, 68, "LEFT" }, { 240, 46, "RIGHT" }, { 288, 52, "RIGHT" }, { 106, 36, "RIGHT" } }
+function results.hasGrades(rows)
+  for _, row in ipairs(rows or {}) do if results.gradeText(row.r) or results.gradeText(row.e) then return true end end
+  return false
+end
 local shownRows
 local cellLabels = {} -- kept here, not on the frame: the labels belong to this module
 local function drawTable(frame, rows)
+  local graded = results.hasGrades(rows)
+  local columns = graded and GRADED or COLUMNS
   for line = 0, CARD_PLAYERS do
     cellLabels[line] = cellLabels[line] or {}
     local cells = rows and (line == 0 and results.cardHeader() or (rows[line] and results.cardCells(rows[line]))) or nil
-    for column, spec in ipairs(COLUMNS) do
+    if cells and line == 0 and graded then cells[6] = L("Grade") end
+    for column = 1, #GRADED do
+      local spec = columns[column]
       local label = cellLabels[line][column]
-      if cells and not label then
+      if cells and spec and not label then
         label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", spec[1], -166 - line * 14); label:SetWidth(spec[2]); label:SetJustifyH(spec[3])
+        label:SetJustifyH(spec[3])
         if label.SetWordWrap then label:SetWordWrap(false) end
         cellLabels[line][column] = label
       end
       if label then
-        if cells then
+        if cells and spec then
+          label:ClearAllPoints(); label:SetPoint("TOPLEFT", spec[1], -166 - line * 14); label:SetWidth(spec[2])
           label:SetText(cells[column]); label:Show()
           if line == 0 then label:SetTextColor(0.65, 0.7, 0.76) end
         else

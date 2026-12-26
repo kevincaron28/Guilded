@@ -102,11 +102,20 @@ describe("result card v2 party table", () => {
 describe("role grade on the result card (10.0)", () => {
   it("colours the grade beside the name like the website, and shows nothing without one", () => {
     session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[1]')).toBe("|cffffd36aKev|r |cffa335ee87|r");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[1]')).toBe("|cffffd36aKev|r |cffe5cc80100|r");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[1]')).toBe("|cffffd36aKev|r");
-    expect(session.run('return NS.runResults.cardCells({ n = "Kev", e = 62 })[1]')).toBe("|cffffd36aKev|r ~|cff0070ff62|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[6]')).toBe("|cffa335ee87|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[6]')).toBe("|cffe5cc80100|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[6]')).toBe("");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", e = 62 })[6]')).toBe("~|cff0070ff62|r");
     expect(session.run('return tostring(NS.runResults.gradeText(140))')).toBe("nil");
+  });
+  it("gives the grade its own column, so a long name cannot push it off the card, and none without a grade", () => {
+    session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua"); session.run(RUN);
+    session.run('GuildedDungeonCards = { ["QG-1"] = { { n = "Lebowski Holyroller", l = 57, e = 62 }, { n = "Bob", l = 57, r = 81 } } }; NS.runResults.show(RUN)');
+    expect(shownText()).toContain("Grade");
+    expect(shownText().split("|cffffd36aLebowski Holyroller|r")).toHaveLength(2);
+    expect(shownText()).toContain("~|cff0070ff62|r");
+    session.run('GuildedDungeonCards = { ["QG-1"] = { { n = "Lebowski Holyroller", l = 57 } } }; NS.runResults.show(RUN)');
+    expect(shownText()).not.toContain("Grade");
   });
 });
 

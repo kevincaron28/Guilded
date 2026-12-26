@@ -910,6 +910,75 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/could not be confirmed/);
   });
 
+  describe("Open all and gold from someone you don't know (F8)", () => {
+    const MAILBOX = `FEED = {
+        { sender = "Amy Banker", subject = "For you", money = 700, reply = true },
+        { sender = "Mate-TestRealm", subject = "Dues", money = 300, reply = true },
+        { sender = "Pal", subject = "hi", money = 200, reply = true },
+        { sender = "Buyer", subject = "for the crate", money = 100, reply = true },
+        { sender = "Goldy", subject = "gift", money = 50000, reply = true, items = { {2589, 5} } },
+        { sender = "Goldy", subject = "more", money = 10000, reply = true },
+        { sender = "Other", subject = "gift", money = 900, reply = true },
+        { sender = "Goldy", subject = "my own mail back", money = 40, reply = true, returned = true },
+        { sender = "Stranger", subject = "no gold", money = 0, reply = true, items = { {2589, 2} } },
+        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, reply = false },
+      }
+      MAILS = {}
+      for i, m in ipairs(FEED) do MAILS[i] = m; m.items = m.items or {} end
+      function GetInboxNumItems() return #MAILS end
+      function GetInboxHeaderInfo(i) local m = MAILS[i]; if not m then return end
+        return nil, nil, m.sender, m.subject, m.money, 0, 3, #m.items, false, m.returned or false, false, m.reply, false end
+      function GetInboxInvoiceInfo() end
+      function GetInboxItem(i, j) local m = MAILS[i]; local it = m and m.items[j]; if it then return ITEMS[it[1]][1], it[1], 1, it[2] end end
+      TAKEN = {}
+      function TakeInboxMoney(i) TAKEN[#TAKEN + 1] = MAILS[i].sender .. ":" .. MAILS[i].money; MAILS[i].money = 0 end
+      function TakeInboxItem(i, j) table.remove(MAILS[i].items, j) end
+      ATTACHMENTS_MAX_RECEIVE = 16
+      function GetNumGuildMembers() return 1 end
+      function GetGuildRosterInfo() return "Mate-TestRealm" end
+      C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "pal" } end }
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      table.insert(GoldCandleDB.ledger.sales, { i = 4306, q = 1, p = 5, o = "Buyer", t = 1, s = "Auction" })
+      function drain() for _ = 1, 40 do NS.runTimers() end end`;
+    const mailbox = () => {
+      setup();
+      run(MAILBOX);
+      run(`loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS); NS.openAll(); drain()`);
+    };
+    const taken = () => run(`table.sort(TAKEN); return table.concat(TAKEN, " ")`);
+
+    it("collects everything else first, then asks once per sender with the total", () => {
+      mailbox();
+      expect(taken()).toBe("Amy Banker:700 Auction House:9500 Buyer:100 Goldy:40 Mate-TestRealm:300 Pal:200");
+      // The whole mail waits, its items too; a stranger's mail without gold is opened as before.
+      expect(run(`return #MAILS[5].items .. "," .. #MAILS[9].items`)).toBe("1,0");
+      expect(run(`return NS.mailQuestion().who.sender .. "," .. NS.mailQuestion().who.money .. "," .. NS.mailQuestion().who.mails`)).toMatch(/^(Goldy,60000,2|Other,900,1)$/);
+      expect(run(`return tostring(NS.isOpeningMail())`)).toBe("false");
+    });
+
+    it("takes what you say yes to and leaves the rest without asking again", () => {
+      mailbox();
+      run(`TAKEN = {}; for _ = 1, 2 do NS.mailQuestion().answer(NS.mailQuestion().who.sender == "Goldy") end; drain()`);
+      expect(taken()).toBe("Goldy:10000 Goldy:50000");
+      expect(run(`return MAILS[7].money .. "," .. #MAILS[5].items`)).toBe("900,0");
+      run(`ASKED = 0; local ask = NS.askMailGold; NS.askMailGold = function(l) ASKED = ASKED + #l; return ask(l) end; TAKEN = {}`);
+      // Pressed again later, the one you left is asked about again.
+      run(`NS.openAll(); drain()`);
+      expect(run(`return ASKED .. "," .. #TAKEN`)).toBe("1,0");
+    });
+
+    it("asks nothing with the switch off, and someone you mailed is no stranger", () => {
+      setup();
+      run(MAILBOX);
+      run(`table.insert(NS.mailStore().sent, { to = "Other", t = 1 })`);
+      expect(run(`return tostring(NS.senderIs("Other")) .. "," .. tostring(NS.senderIs("Goldy")) .. "," .. tostring(NS.senderIs("Mate-Elsewhere")) .. "," .. tostring(NS.senderIs(nil))`)).toBe("traded,nil,nil,nil");
+      run(`GoldCandleDB.settings.mailAskGold = false
+        loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS); NS.openAll(); drain()`);
+      expect(run(`local left = 0; for _, m in ipairs(MAILS) do left = left + m.money end; return left`)).toBe("0");
+      expect(run(`return tostring(NS.mailQuestion())`)).toBe("nil");
+    });
+  });
+
   it("the whole house scan is read in slices and finds vendor deals", () => {
     setup();
     run(`REPLICATE = {}

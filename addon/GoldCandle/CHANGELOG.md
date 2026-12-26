@@ -1,3 +1,7 @@
+# Next version (not released)
+
+- **Open all asks before it takes gold from someone you don't know.** It collects everything else first, then asks once per sender: **Take it** or **Leave it in the mailbox**. Your own characters, guildmates, friends and people you mailed or traded with are never asked about, and neither is auction house mail. A switch in Settings turns it off.
+
 # GoldCandle 0.8.0 beta (24 December 2026)
 
 Craft profit in the game's own profession window:

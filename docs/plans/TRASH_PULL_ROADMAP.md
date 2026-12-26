@@ -24,6 +24,16 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+## Art still to paint (updated 24 December 2026)
+
+The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost Warden and his face, the Frost Crypt's floor, wall, pillar and grave, both season tiles, the codex tile, the seven event pictures and the three new weapons in the fight were painted and wired in on 24 December 2026 (#1930). What is left from that list:
+
+| What it should show | File | Size and kind | Today it borrows | Wired in already? |
+| --- | --- | --- | --- | --- |
+| Painted hero looks: each class wearing each look (Frostbite, Aurora, Snowblind, Golden, Embercoat, Cinder, Magma, Phoenix) | `mobile/assets/play/painted/hero-<class>-look-<look id>.png` (9 classes x 8 looks) | 256 x 256 PNG, clear background, the same pose as `hero-<class>.png` | a colour wash over the plain hero | No: looks are colour washes in `mobile/src/game/cosmetics.ts` and `mobile/src/play/looks.ts`; using pictures needs a code change |
+
+Original art only, in the game's own hand-painted style, with no text in the picture; a clear background means real transparency, with no white or checkerboard patches. The chests, shrines, circles, raid arenas, icons and banners were painted the same day (#1952).
+
 ## Screen polish, left over from 24 December 2026
 
 - White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.

@@ -198,13 +198,20 @@ local function addBid(name, amount, replyTo, reply)
 end
 bidding.addBid = addBid
 
-local function awardBidding()
+-- wanted: another bidder than the leader (the officers decided so); they pay their own bid.
+local function awardBidding(wanted)
   local auction = bidding.current
   if not auction then ns.message(L("No bidding to award.")); return end
   if auction.open then closeBidding(auction.id) end
   auction = bidding.current
   if not auction or not auction.winner then return end
   local winner = auction.winner
+  if wanted and wanted ~= "" then
+    local key = ns.normalizeName and ns.normalizeName(wanted) or wanted
+    winner = nil
+    for _, bid in ipairs(rankedBids(auction)) do if bid.name == key then winner = bid end end
+    if not winner then ns.message(string.format(L("%s has no bid on %s."), wanted, plainItem(auction.item))); return end
+  end
   local item = plainItem(auction.item)
   ns.runCommand("loot " .. ns.util.nameArg(winner.name) .. " " .. item .. " " .. winner.amount)
   ns.runCommand("gp " .. ns.util.nameArg(winner.name) .. " " .. winner.amount .. " Bid: " .. item)
@@ -251,15 +258,21 @@ function bidding.restore()
   if ns.onBiddingChange then pcall(ns.onBiddingChange) end
 end
 
--- Short description for the tools window.
+-- The item, its minimum and the time left, on one line.
+function bidding.headText()
+  local auction = bidding.current
+  if not auction then return L("No bidding running.") end
+  local left = math.max(0, math.floor(auction.endsAt - clock()))
+  return string.format(L("%s - min %d GP - %s"), "|cffffd100" .. plainItem(auction.item) .. "|r", auction.min,
+    auction.open and string.format(L("%ds left"), left) or L("closed, waiting for Award"))
+end
+
+-- Short description for /guilded bid status (the window draws rows: LootAnswers.lua).
 function bidding.statusText()
   local auction = bidding.current
   if not auction then return L("No bidding running.") end
   local ranked = rankedBids(auction)
-  local lines = {}
-  local left = math.max(0, math.floor(auction.endsAt - clock()))
-  table.insert(lines, string.format(L("%s - min %d GP - %s"), "|cffffd100" .. plainItem(auction.item) .. "|r", auction.min,
-    auction.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")))
+  local lines = { bidding.headText() }
   for i = 1, math.min(8, #ranked) do
     local bid = ranked[i]
     table.insert(lines, string.format("%d. %s  %d GP  (PR %.2f)", i, bid.name, bid.amount, bid.pr))
@@ -401,18 +414,18 @@ ns.commandHandlers["bid"] = function(args)
     if bidding.current then closeBidding(bidding.current.id) end
   elseif action == "award" then
     if not ns.isOfficer() then ns.message(L("Only officers can run loot bidding.")); return end
-    awardBidding()
+    awardBidding(args[1])
   elseif action == "cancel" then
     if not ns.isOfficer() then ns.message(L("Only officers can run loot bidding.")); return end
     cancelBidding()
   elseif action == "status" then
     ns.message(bidding.statusText())
   else
-    ns.message(L("/guilded bid start <min GP> <item> [seconds] | close | award | cancel | status"))
+    ns.message(L("/guilded bid start <min GP> <item> [seconds] | close | award [player] | cancel | status"))
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, { officer = true, text = "/guilded bid start <min GP> <item> [seconds] | close | award | cancel | status - GP bidding" })
+table.insert(ns.commandHelp, { officer = true, text = "/guilded bid start <min GP> <item> [seconds] | close | award [player] | cancel | status - GP bidding" })
 
 local function onEvent(_, event, ...)
   if event == "PLAYER_LOGIN" then

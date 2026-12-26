@@ -85,6 +85,7 @@ privacy boundaries and the two-client acceptance test.
 | GameAchievements.lua | `milestones` | (none) | 9.1: records every WoW Forever in-game achievement (category 15425 skipped) as an `ach` milestone with its name and date, silently at the first scan, the newest announced; uploaded with the milestones |
 | SecretAchievements.lua | `milestones` | (none) | 16 Nov 2026: secret achievements recorded as `secret` milestones (first: killed by the Son of Arugal); no combat log: a read-only poll of units attacking the player, matched at PLAYER_DEAD; one line per new "killed by" secret |
 | Minimap.lua | always on | (none) | Minimap button and tools window |
+| LootAnswers.lua | with the Loot and Council pages | (none) | 26 Dec 2026: the live bids or council answers as rows (rank, player, answer, PR, notes) with an Award or Vote button each, 6 a page; the first press asks "Confirm?" for that player, the second runs the module's own `award` command |
 | StandingsTable.lua | with the Standings page | (none) | 26 Dec 2026: the standings as a table on the Guild page (rank, player in class color, PR, EP, GP, last raid when one is recorded), 15 a page; Minimap.lua gives it the list |
 
 ## Local guild and loot rolls
@@ -101,7 +102,7 @@ live only in the separate Guilded Games addon (/ggames); Guilded has no games co
 
 Officer-run GP bidding: `/guilded bid start <min GP> <item> [seconds]` opens it
 for the raid (addon users get a popup, pugs whisper a number), highest PR
-breaks ties, then the earliest bid. `award` records the loot and GP through
+breaks ties, then the earliest bid. `award [player]` (the leader, or another bidder at their own bid) records the loot and GP through
 Core's own commands.
 
 ## Recipes.lua

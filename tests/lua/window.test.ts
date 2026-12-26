@@ -73,7 +73,7 @@ function openWindow(rank: number, extraLua = "", extraFiles: string[] = []): Lua
     function GetGuildInfo() return "Alpha", "Rank", ${rank} end
     ${extraLua}
   `);
-  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/Minimap.lua"]) session.load(file);
+  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/LootAnswers.lua", "Modules/Minimap.lua"]) session.load(file);
   session.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD"); NS.commandHandlers["menu"]()`);
   return session;
 }
@@ -94,6 +94,8 @@ const DUNGEON_PANEL = String.raw`NS.dungeonScorePanel = { open = function(mode) 
 const visibleTabs = (s: LuaSession) => s.run(`local n = {}; for _, t in ipairs(NS.windowState().tabs) do if t.visible then n[#n + 1] = t.name end end; return table.concat(n, ",")`);
 // The standings table's rows in view: "1|Kev|4.00|80|10|" (rank, name, PR, EP, GP, last raid).
 const standingsRows = (s: LuaSession) => s.run(`local out = {} for _, r in ipairs(NS.standingsTable.rows) do if r.shown ~= false then out[#out + 1] = table.concat({ r.rank.text, r.name.text, r.pr.text, r.ep.text, r.gp.text, r.last.text }, "|") end end return table.concat(out, "\\n")`);
+// The bids or council answers in view on the Loot or Council page: "1 Seria off-spec PR 0.00" per row.
+const lootRows = (s: LuaSession, board: string) => s.run(`local out = {} for _, r in ipairs(NS.windowState().${board}.rows) do if r.shown ~= false then out[#out + 1] = table.concat({ r.rank.text, r.name.text, r.answer.text, r.pr.text }, " ") end end return table.concat(out, "\\n")`);
 const homeText = (s: LuaSession, field: string) => s.run(`return NS.windowState().${field}.text`);
 
 describe("standalone games host window", () => {
@@ -465,13 +467,13 @@ describe("the tools window (sidebar and Home page)", () => {
       NS.council.startPriority("Test Sword", 20, 60)
       NS.council.addResponse("Seria", "os")
     `);
-    expect(homeText(s, "bidStatus")).toContain("Seria  off-spec");
-    expect(homeText(s, "councilStatus")).toContain("Seria  off-spec");
+    expect(lootRows(s, "lootRows")).toContain("Seria off-spec");
+    expect(lootRows(s, "councilRows")).toContain("Seria off-spec");
     expect(s.chat().join("\n")).toContain("Seria answered Off-spec for Test Sword.");
     s.run(`NS.council.addResponse("Seria", "os")`);
     expect(s.chat().filter(x => x.includes("answered Off-spec"))).toHaveLength(1);
     s.run(`NS.council.addResponse("Seria", "want")`);
-    expect(homeText(s, "bidStatus")).toContain("Seria  wants it");
+    expect(lootRows(s, "lootRows")).toContain("Seria wants it");
   });
 
   it("opens without errors and starts on Home", () => {
@@ -608,7 +610,7 @@ describe("the tools window (sidebar and Home page)", () => {
         MOCK_UNITS = { player = { name = "Kev", buffs = {} } }
         function GetGuildInfo() return "Alpha", "Rank", ${rank} end
       `);
-      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/Minimap.lua"]) s.load(file);
+      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/NativeUI.lua", "Modules/StandingsTable.lua", "Modules/LootAnswers.lua", "Modules/Minimap.lua"]) s.load(file);
       s.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD")`);
       if (lootMode) s.run(`NS.getSettings().lootMode = ${JSON.stringify(lootMode)}`);
       s.run(`NS.commandHandlers["menu"]()`);

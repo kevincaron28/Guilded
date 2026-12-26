@@ -67,7 +67,7 @@ export interface RecapHighlightRow {
 }
 export interface RecapRecord { kind: HighlightKind; label?: string; valueSec?: number; previousSec?: number; dungeonName: string; instanceId?: number; routeKey?: string }
 
-const ORDER: HighlightKind[] = ["clear", "boss", "first", "deathless", "guild5"];
+const ORDER: HighlightKind[] = ["clear", "quick", "boss", "first", "deathless", "guild5"];
 
 /**
  * The week's records as the recaps list them: no dungeon record from a run that skipped bosses, one line for a record beaten several times
@@ -82,7 +82,7 @@ export function recapRecords(rows: readonly RecapHighlightRow[]): RecapRecord[] 
     const routeKey = row.run ? recapRoute(evidence) : null;
     const item: RecapRecord = { kind: row.kind as HighlightKind, dungeonName: row.dungeonName, ...(row.instanceId ? { instanceId: row.instanceId } : {}), ...(routeKey ? { routeKey } : {}),
       ...(row.label ? { label: row.label } : {}), ...(row.valueSec !== null ? { valueSec: row.valueSec } : {}), ...(row.previousSec !== null ? { previousSec: row.previousSec } : {}) };
-    const timed = (row.kind === "clear" || row.kind === "boss") && item.valueSec !== undefined;
+    const timed = (row.kind === "clear" || row.kind === "quick" || row.kind === "boss") && item.valueSec !== undefined;
     const key = timed ? [row.kind, row.instanceId ?? row.dungeonName, row.difficultyId ?? "", routeKey ?? "", row.label ?? ""].join("|") : `#${index}`;
     const known = lines.get(key);
     if (!known) { lines.set(key, item); return; }

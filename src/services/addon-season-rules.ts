@@ -13,9 +13,11 @@ export function addonLevelRule(rules: BracketedRules) {
     overLevels: window.overLevels, belowLevels: window.belowLevels,
     // Model 2 prices levels into the target instead of a penalty.
     percentPerLevel: rules.scoring ? 0 : rules.overlevelPenalty.percentPerLevel,
-    timePerLevel: rules.scoring?.timePerLevel ?? 0, minParty: rules.scoring?.minParty ?? 0, bossRule: !!rules.bossScoring,
-    // Only when the season carries them (an older board stays byte-identical): skips cost time, the softer curve, the review hold.
-    ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 as const } : {}), ...(rules.curve ? { curve: rules.curve.exponent } : {}),
+    timePerLevel: rules.scoring?.timePerLevel ?? 0, minParty: rules.scoring?.minParty ?? 0, bossRule: !!rules.bossScoring && rules.bossScoring.version !== 3,
+    // `skipShare` is boss rule 3 (Season 3). `bossRule` stays false with it: an addon or companion from before it then rates a skip run on the
+    // whole target, a little high, instead of falling back to the old capped rule.
+    // Only when the season carries them (an older board stays byte-identical): how skips count, the softer curve, the review hold.
+    ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 as const } : rules.bossScoring?.version === 3 ? { skipShare: rules.bossScoring.share } : {}), ...(rules.curve ? { curve: rules.curve.exponent } : {}),
     ...(rules.fastReview ? { fastShare: rules.fastReview.share } : {})
   };
 }

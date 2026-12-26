@@ -5,7 +5,7 @@
 <p>Sign in with Discord to see your own guild. The leaderboards work without signing in. The app is in English and French, and it reads the same data as the website, the addon and the Discord bot, so nothing needs to be set up twice.</p>
 {{PLAY_BADGE}}
 <div class="phone-gallery">
-<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Next raid and calls for help (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Next raid and calls for help</figcaption></figure>
+<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Next raid, sign-ups and your answer (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Next raid, sign-ups and your answer</figcaption></figure>
 <figure><a href="/images/phone/app-raid-answer.webp"><img src="/images/phone/app-raid-answer.webp" alt="Answer a raid in one tap (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Answer a raid in one tap</figcaption></figure>
 <figure><a href="/images/phone/app-group-finder.webp"><img src="/images/phone/app-group-finder.webp" alt="Dungeon and PvP groups (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Dungeon and PvP groups</figcaption></figure>
 <figure><a href="/images/phone/app-raid-record.webp"><img src="/images/phone/app-raid-record.webp" alt="Your raid record (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption>Your raid record</figcaption></figure>

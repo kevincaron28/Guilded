@@ -23,7 +23,8 @@ const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site");
 const APP_PORT = 8767;
 const ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 
-// ---- Made-up data. Names, guild, server, places and items are invented. ----
+// ---- Made-up data. Names, guild, server, places and items are invented. Raids, bosses and dungeons keep one English name in the
+// French pictures too, as the app shows them. ----
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const at = (offset) => new Date(Date.now() + offset).toISOString();
 /** 20:00 local time, `days` from today: raid nights look like raid nights whenever the pictures are taken. */
@@ -47,16 +48,16 @@ const api = {
   "/api/v1/manage": () => ({ me: { officer: false, raidLeader: false }, updatedAt: at(-HOUR), edition: "forever", guildName: "Northwind", characters: [], cores: [] }),
   "/api/v1/standings": () => ({
     gameEdition: "forever", wowGuildName: "Northwind", updatedAt: at(-HOUR),
-    nextRaid: { id: RAID_1, title: say("Barrow Deeps", "Les Profondeurs"), scheduledAt: evening(1), core: say("Thursday", "Jeudi"), coreId: "core-thu",
+    nextRaid: { id: RAID_1, title: "Barrow Deeps", scheduledAt: evening(1), core: say("Thursday", "Jeudi"), coreId: "core-thu",
       players: [{ name: "Aelira-Stonehall", role: "HEALER" }, { name: "Borin-Stonehall", role: "TANK" }, { name: "Doran-Stonehall", role: "DPS" }], maybe: ["Cindra-Stonehall"] },
-    raids: [{ id: RAID_1, title: say("Barrow Deeps", "Les Profondeurs"), at: evening(1), core: say("Thursday", "Jeudi"), note: say("Bring flasks.", "Apportez vos flacons.") },
-      { id: RAID_2, title: say("Emberhold", "Fort-Braise"), at: evening(4), core: say("Sunday", "Dimanche"), note: "" }],
+    raids: [{ id: RAID_1, title: "Barrow Deeps", at: evening(1), core: say("Thursday", "Jeudi"), note: say("Bring flasks.", "Apportez vos flacons.") },
+      { id: RAID_2, title: "Emberhold", at: evening(4), core: say("Sunday", "Dimanche"), note: "" }],
     standings: [{ character: "Aelira-Stonehall", realm: "Stonehall", main: true, ep: 1400, gp: 220, pr: 6.36 }, { character: "Borin-Stonehall", realm: "Stonehall", main: false, ep: 800, gp: 300, pr: 2.67 }]
   }),
   "/api/v1/me/raid-signups": () => ({ raids: [{ raidId: RAID_1, status: "SIGNED_UP", role: "HEALER", late: false, closesAt: evening(1) }] }),
   "/api/v1/mobile/device": () => ({ enabled: true, helpCalls: true, raidSpots: true }),
   "/api/v1/me/guild-feed": () => ({ days: 14, items: [
-    { kind: "raidKill", at: evening(-1, 21, 40), actor: "Northwind", boss: say("The Ashen King", "Le Roi des cendres"), instance: say("Barrow Deeps", "Les Profondeurs") },
+    { kind: "raidKill", at: evening(-1, 21, 40), actor: "Northwind", boss: "The Ashen King", instance: "Barrow Deeps" },
     { kind: "donation", at: evening(-1, 20, 15), actor: "Borin", copper: 250000 },
     { kind: "join", at: evening(-1, 19, 5), actor: "Fenn" },
     { kind: "promote", at: evening(-2, 22, 10), actor: "Mira", target: "Cindra", rank: "Raider" },
@@ -93,16 +94,16 @@ const api = {
   ] }),
   "/api/v1/me/promotion": () => ({ servers: [] }),
   "/leaderboards/summary.json": () => ({ season, ratedRunsThisWeek: 128, guilds: 9, topRuns: [
-    { dungeon: say("Sample Caverns", "Cavernes d'exemple"), levels: "", time: "", score: 312 }, { dungeon: say("Sample Keep", "Donjon d'exemple"), levels: "", time: "", score: 296 }, { dungeon: say("Sample Depths", "Abîmes d'exemple"), levels: "", time: "", score: 281 }] }),
+    { dungeon: "Sample Caverns", levels: "", time: "", score: 312 }, { dungeon: "Sample Keep", levels: "", time: "", score: 296 }, { dungeon: "Sample Depths", levels: "", time: "", score: 281 }] }),
   "/leaderboards/boards.json": (url) => ({ season, seasonId: "s1", seasons: [{ id: "s1", label: season }],
     brackets: [{ key: "a", name: brackets[0], characters: people.map(([name, className, role], i) => ({ rank: i + 1, name, realm: "Stonehall", className, role, points: 640 - i * 23 })),
       guilds: [["Northwind", 2210], ["Silver Lantern", 1984], ["Oakshield", 1720]].map(([name, points], i) => ({ rank: i + 1, id: `g${i}`, name, slug: null, points, rated: 30 - i * 4 })) },
       { key: "b", name: brackets[1], characters: [], guilds: [] }],
     ...(url.searchParams.get("player") ? { player: {
       brackets: [{ key: "a", name: brackets[0], rank: 4, points: 571, of: 120 }, { key: "b", name: brackets[1], rank: 11, points: 402, of: 96 }],
-      runs: [{ dungeon: say("Sample Caverns", "Cavernes d'exemple"), bracket: brackets[0], points: 148, durationSec: 1385, endedAt: evening(-1, 21, 12) },
-        { dungeon: say("Sample Keep", "Donjon d'exemple"), bracket: brackets[0], points: 132, durationSec: 1710, endedAt: evening(-2, 19, 48) },
-        { dungeon: say("Sample Depths", "Abîmes d'exemple"), bracket: brackets[0], points: 117, durationSec: 2042, endedAt: evening(-3, 22, 5) }] } } : {}) }),
+      runs: [{ dungeon: "Sample Caverns", bracket: brackets[0], points: 148, durationSec: 1385, endedAt: evening(-1, 21, 12) },
+        { dungeon: "Sample Keep", bracket: brackets[0], points: 132, durationSec: 1710, endedAt: evening(-2, 19, 48) },
+        { dungeon: "Sample Depths", bracket: brackets[0], points: 117, durationSec: 2042, endedAt: evening(-3, 22, 5) }] } } : {}) }),
   "/leaderboards/duels.json": (url) => ({ season, seasons: [], duels: 214, players: [],
     ...(url.searchParams.get("player") ? { player: { rank: 7, rating: 1184, wins: 23, losses: 9, streak: 3, bestStreak: 8, ranked: true, lastDuelAt: at(-DAY) } } : {}) }),
   "/leaderboards/raids.json": () => ({ opensAt: null, open: true, totalKills: 0, guilds: [], firsts: [] }),
@@ -216,7 +217,7 @@ try {
   await shot("01-guild-activity.png");
   // 2 Raids with sign-up
   await tap(say("Raids", "Raids"));
-  await scrollTo(say("Barrow Deeps", "Les Profondeurs"));
+  await scrollTo("Barrow Deeps");
   await shot("02-guild-raids.png");
   // 3 Crafting: search, then open one item
   await tap(say("Crafting", "Artisanat"));
@@ -244,7 +245,7 @@ try {
   await shot("06-alerts.png");
   // 7 Stats: this week and the public leaderboards
   await tap(say("Stats", "Stats"));
-  await until(say("Sample Caverns", "Cavernes d'exemple"));
+  await until("Sample Caverns");
   await shot("07-stats.png");
   // 8 Roster
   await tap(say("Guild", "Guilde"));

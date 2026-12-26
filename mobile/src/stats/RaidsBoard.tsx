@@ -4,7 +4,7 @@ import { cacheKey } from "../cache";
 import type { Lang } from "../i18n";
 import { fetchRaids, type RaidBoard } from "../publicApi";
 import { PublicGuildView } from "../PublicBoards";
-import { fightTime, firstsByRaid, guildRaids, lastKillText, newestKills, raidOpenDate, raidsView, searchRaidGuilds } from "./raidsView";
+import { fightTime, firstKillsText, firstsByRaid, guildRaids, lastKillText, newestKills, raidOpenDate, raidsView, searchRaidGuilds } from "./raidsView";
 import { isMyGuild } from "../boardView";
 import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, colors, usePullToRefresh } from "../ui";
 import type { Session } from "../storage";
@@ -21,9 +21,9 @@ const words = {
   none: { en: "No raid kill has been recorded yet. Guilds that share their runs publicly appear here after their first boss.", fr: "Aucune victoire en raid n'a encore été enregistrée. Les guildes qui partagent leurs parcours publiquement apparaissent ici après leur premier boss." },
   failed: { en: "Raid progress is unavailable right now.", fr: "La progression en raid est indisponible pour le moment." },
   guilds: { en: "GUILDS", fr: "GUILDES" },
-  firsts: { en: "WORLD FIRSTS", fr: "PREMIÈRES MONDIALES" },
+  firsts: { en: "FIRST KILLS ON GUILDED", fr: "PREMIÈRES VICTOIRES SUR GUILDED" },
+  firstsNote: { en: "The first guild on this board to kill each boss. Guilds that do not use Guilded may have killed it earlier.", fr: "La première guilde de ce classement à tuer chaque boss. Des guildes sans Guilded ont pu le tuer avant." },
   bosses: { en: "bosses", fr: "boss" },
-  worldFirsts: { en: "world firsts", fr: "premières mondiales" },
   kills: { en: "kills recorded", fr: "victoires enregistrées" },
   back: { en: "Raid progress", fr: "Progression en raid" },
   noDetail: { en: "No boss detail for this guild yet.", fr: "Pas encore de détail par boss pour cette guilde." },
@@ -50,7 +50,7 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
   const date = raidOpenDate(board?.opensAt ?? null, lang);
   // The guild whose detail is open (tapped on either list).
   const [picked, setPicked] = useState<PickedGuild | null>(null);
-  // Page review 20: search, my guild, newest kills and world firsts folded by raid.
+  // Page review 20: search, my guild, newest kills and first kills folded by raid.
   const [query, setQuery] = useState("");
   const [openRaids, setOpenRaids] = useState<Set<string>>(new Set());
   const myGuild = session && !session.personal ? session.guildName ?? null : null;
@@ -82,10 +82,11 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
           {(() => { const rows = searchRaidGuilds(board.guilds, query); return rows.length === 0 ? <Text style={styles.intro}>{w("noMatch", lang)}</Text> : rows.slice(0, 50).map((g) => {
             const mine = isMyGuild(g.name, myGuild);
             return <View key={`${g.slug ?? g.name}-${g.rank}`} style={mine ? styles.mine : null}><Row leading={<RankNumber rank={g.rank} />} name={g.name}
-              sub={[`${g.worldFirsts} ${w("worldFirsts", lang)}`, lastKillText(g.lastKillAt, now, lang), mine ? w("mine", lang) : null].filter(Boolean).join(" · ")} score={`${g.bosses} ${w("bosses", lang)}`} trailing={<Glyph name="next" />} onPress={() => setPicked({ name: g.name, slug: g.slug })} /></View>; }); })()}
+              sub={[firstKillsText(g.worldFirsts, lang), lastKillText(g.lastKillAt, now, lang), mine ? w("mine", lang) : null].filter(Boolean).join(" · ")} score={`${g.bosses} ${w("bosses", lang)}`} trailing={<Glyph name="next" />} onPress={() => setPicked({ name: g.name, slug: g.slug })} /></View>; }); })()}
         </Card>
         {board.firsts.length ? <Card style={styles.boardCard}>
           <Text style={styles.label}>{w("firsts", lang)}</Text>
+          <Text style={styles.intro}>{w("firstsNote", lang)}</Text>
           {firstsByRaid(board.firsts).map((group) => { const open = openRaids.has(group.instance);
             return <View key={group.instance}>
               <Pressable onPress={() => setOpenRaids((now) => { const next = new Set(now); if (next.has(group.instance)) next.delete(group.instance); else next.add(group.instance); return next; })}

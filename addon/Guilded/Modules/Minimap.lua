@@ -1542,8 +1542,11 @@ end
 
 local function classColor(class)
   local c = RAID_CLASS_COLORS and class and RAID_CLASS_COLORS[class]
-  if c and c.colorStr then return "|c" .. c.colorStr end
-  if c and c.r then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+  if c and c.colorStr then return "|c" .. ns.util.textHex(c.colorStr) end
+  if c and c.r then
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+  end
   return ""
 end
 

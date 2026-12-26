@@ -527,7 +527,7 @@ ns.commandHandlers["backup"] = function()
   ns.lastBackupCode = code
   local scopeNote = "This code excludes per-character imported loot history. Back up the character's SavedVariables/Guilded.lua file separately."
   ns.message(ns.L and ns.L(scopeNote) or scopeNote)
-  openBox("Guilded backup - copy this (Ctrl+C)", code, false)
+  openBox(L("Guilded backup - copy this (Ctrl+C)"), code, false)
 end
 -- Drops the undo copy once it is older than UNDO_KEEP_SECONDS. Returns true if it did.
 function module.expireUndo()
@@ -564,7 +564,7 @@ ns.commandHandlers["restore"] = function(args)
     ns.message(ok and "Put back what was there before the last restore. /reload now." or err)
     return
   end
-  openBox("Guilded restore - paste your backup code, then press Restore", "", true)
+  openBox(L("Guilded restore - paste your backup code, then press Restore"), "", true)
 end
 ns.commandHelp = ns.commandHelp or {}
 table.insert(ns.commandHelp, "/guilded backup | restore [undo|forget] - copy this guild's saved data as one code / put it back")

@@ -248,7 +248,7 @@ async function scene(name, lang, size) {
 }
 
 const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
-  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, l, z]) => (!SCENES[n].sizes || SCENES[n].sizes.includes(z)) && (!SCENES[n].langs || SCENES[n].langs.includes(l))).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, l, z]) => (!SCENES[n].sizes || SCENES[n].sizes.includes(z)) && (!SCENES[n].langs || SCENES[n].langs.includes(l))).filter(([n, l, z]) => !SCENES[n].slow || SCENES[n].langs || (l === "en") === (z === "small"));
 // one of several machines: every n-th picture, the slow fights spread over them
 jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % parts === part - 1));
 const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };

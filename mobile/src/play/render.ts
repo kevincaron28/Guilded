@@ -16,7 +16,7 @@ import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEP
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
 import { CHEST_MS, HIT_MS, LANDING_MS, SPENT_MS, type Fx } from "./fx";
-import { HEFT, MARK_MS, type Heft } from "./heft";
+import { HEFT, MARK_MS, facesBlow, type Heft } from "./heft";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
@@ -622,7 +622,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     items.push({ y, key: pearl ? "env:ward_pearl" : key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
   }
   {
-    const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    const age = now - fx.cast.at, strike = fx.cast.at && age >= 0 && age < heft.pose ? 1 - age / heft.pose : 0;
+    const side = Math.cos(strike > 0 && fx.cast.dir !== null && facesBlow(heft) ? fx.cast.dir : (run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     const fr = run.moving ? frameOf(t, 9, 4) : 0;
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
     // walking: a waddle and a lean into the step; attacking: a lunge toward the swing; struck: a jolt
@@ -636,7 +637,6 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     }
     if (fx.heroFlashUntil > now) { const f = (fx.heroFlashUntil - now) / 140; ha -= 0.15 * f * (side === "r" ? 1 : -1); hy += 2 * f; }
     // the hero's own weapon striking: its pose, a step into the blow (or thrown back by the shot), a lean, a rise for a spell
-    const age = now - fx.cast.at, strike = fx.cast.at && age >= 0 && age < heft.pose ? 1 - age / heft.pose : 0;
     if (strike > 0) {
       const f = Math.sin(Math.sqrt(1 - strike) * Math.PI), ang = fx.cast.dir ?? (side === "r" ? 0 : Math.PI), cx = Math.cos(ang);
       if (fx.cast.dir !== null) { hx = cx * heft.lunge * f; hy += Math.sin(ang) * heft.lunge * f; }

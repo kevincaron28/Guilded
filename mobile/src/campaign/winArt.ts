@@ -14,6 +14,8 @@ const WIN: Record<HeroId, [number, number, number, number]> = {
   warlock: [require("../../assets/game/win/warlock.webp"), require("../../assets/game/win/warlock-t1.webp"), require("../../assets/game/win/warlock-t2.webp"), require("../../assets/game/win/warlock-t3.webp")],
   druid: [require("../../assets/game/win/druid.webp"), require("../../assets/game/win/druid-t1.webp"), require("../../assets/game/win/druid-t2.webp"), require("../../assets/game/win/druid-t3.webp")]
 };
+/** The night that rises over the scene behind the win screen's words: clear at the top, dark at the foot. */
+export const WIN_NIGHT = require("../../assets/game/win/night.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export const winArt = (hero: HeroId, tier: number): number => WIN[hero][Math.max(0, Math.min(3, Math.floor(tier)))]!;

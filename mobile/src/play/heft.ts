@@ -13,6 +13,8 @@ export interface Heft {
   /** Blows on this many monsters at once hold time for a blink (one-minute fights only; 0: never). */
   stop: number;
 }
+/** The slow, wide blows turn their hero toward them; a quick one would only make it flicker left and right. */
+export const facesBlow = (h: Heft): boolean => h.push >= 9;
 
 export const HEFT: Record<HeroId, Heft> = {
   // the heavy ones: slow, wide, everything in front thrown back

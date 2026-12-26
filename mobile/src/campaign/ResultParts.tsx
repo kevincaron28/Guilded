@@ -17,7 +17,7 @@ import { effectsText } from "./bits";
 import { portraitOf } from "./art";
 import { QUALITY_COLOR, QUALITY_NAME, SETS, SLOT_NAME, STATS, STAT_NAME, itemName, itemScore, itemStats, uniquePerk, type Item, type Slot } from "./gear";
 import { itemIcon } from "./uiArt";
-import { winArt } from "./winArt";
+import { WIN_NIGHT, winArt } from "./winArt";
 import { c } from "./words";
 
 /** A coin or a spark thrown from the middle: out in a direction, then down. */
@@ -52,8 +52,8 @@ const COINS = ["#ffd36a", "#ffb52e", "#fff0b8"];
 export function VictoryScene({ zone, height }: { zone: string; height: number }) {
   return <View style={StyleSheet.absoluteFill} pointerEvents="none">
     <Image source={sceneOf(zone)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
-    {/* the night rises from the foot in soft steps (the hero stands in the light above it) */}
-    {[0.36, 0.42, 0.48, 0.54, 0.6].map((top) => <View key={top} style={[st.night, { top: `${top * 100}%` }]} />)}
+    {/* the night rises from the foot (the hero stands in the light above it) */}
+    <Image source={WIN_NIGHT} style={st.night} resizeMode="stretch" />
     <Confetti count={26} height={height} />
   </View>;
 }
@@ -108,8 +108,8 @@ function LootLine({ lang, item, was, delay, worn, onWear }: { lang: Lang; item: 
       {item.set !== undefined && SETS[item.set] ? <Text style={[st.perk, { color: "#4fd1c5" }]}>{c(lang, "setOf", { name: SETS[item.set]!.name[lang] })}</Text> : null}
       {onWear && better ? null : <Text style={st.stats}>{better ? `▲ ${c(lang, "better")}` : c(lang, "forBags")}</Text>}
     </View>
-    {onWear && better ? <Pressable onPress={onWear} disabled={!!worn} accessibilityRole="button" style={({ pressed }) => [st.wear, worn && st.wearOn, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <Text style={[st.wearText, worn && { color: "#b9ffb0" }]} numberOfLines={1} adjustsFontSizeToFit>{worn ? `✓ ${c(lang, "wornNow")}` : `▲ ${c(lang, "wearIt")}`}</Text>
+    {onWear && better ? <Pressable onPress={onWear} disabled={!!worn} accessibilityRole="button" accessibilityLabel={c(lang, worn ? "wornNow" : "wearIt")} style={({ pressed }) => [st.wear, worn && st.wearOn, pressed && { transform: [{ scale: 0.96 }] }]}>
+      <Text style={[st.wearText, worn && { color: "#b9ffb0", fontSize: 24 }]} numberOfLines={1}>{worn ? "✓" : `▲ ${c(lang, "wearIt")}`}</Text>
     </Pressable> : null}
   </Animated.View>;
 }
@@ -139,7 +139,7 @@ export function FallCard({ lang, fall, gear, short }: { lang: Lang; fall: Fall; 
 }
 
 const st = StyleSheet.create({
-  night: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(12,6,20,0.3)" },
+  night: { position: "absolute", left: 0, right: 0, top: "24%", bottom: 0, width: "100%", height: "76%" },
   hero: { alignSelf: "stretch", alignItems: "center" },
   ground: { position: "absolute", height: 26, borderRadius: 100, backgroundColor: "rgba(0,0,0,0.45)" },
   stars: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
@@ -157,7 +157,7 @@ const st = StyleSheet.create({
   perk: { color: "#ff9f2e", fontSize: 12, fontWeight: "700", marginTop: 1 },
   wear: { minHeight: 46, width: 104, paddingHorizontal: 8, borderRadius: 14, borderWidth: 2.5, borderColor: "#b9ffb0", borderBottomWidth: 6, borderBottomColor: "#1d6a1c", backgroundColor: "#37b02f", alignItems: "center", justifyContent: "center" },
   wearOn: { backgroundColor: "rgba(40,90,36,0.5)", borderColor: "#3f8a3a", borderBottomWidth: 2.5, borderBottomColor: "#3f8a3a" },
-  wearText: { ...TITLE, color: "#f6fff2", fontSize: 18, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
+  wearText: { ...TITLE, color: "#f6fff2", fontSize: 16, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
   fall: { alignItems: "center", marginTop: 14 },
   face: { width: 124, height: 124, marginBottom: 6 },
   fallSub: { color: "#e8dcc8", fontSize: 15, fontWeight: "700", textAlign: "center", marginTop: 2 },

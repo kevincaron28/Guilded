@@ -10,7 +10,7 @@ shell, adb = walk.shell, walk.adb
 PKG, OUT, SAVES, LANG = sys.argv[1:5]
 os.makedirs(OUT, exist_ok=True)
 saves = json.load(open(SAVES))
-BAR, W, H = 62, 1080, 1982
+W, H = 1080, 1920
 
 
 def shot(name):
@@ -19,8 +19,6 @@ def shot(name):
         img = Image.open(io.BytesIO(raw)).convert("RGB")
     except Exception as e:
         print("  no picture", name, e); return
-    if img.size == (W, H):
-        img = img.crop((0, BAR, W, H))
     img.save(os.path.join(OUT, f"{LANG}-{name}.png")); print("shot", name, img.size, flush=True)
 
 
@@ -30,7 +28,6 @@ def start(day, who, density=420, prefs=None):
     s = {k: (json.loads(v) if isinstance(v, str) else json.loads(json.dumps(v))) for k, v in saves[who].items()}
     a = s["trashpull.account.v1"]
     a["calendar"] = {"claimed": 1, "last": day}; a["signIn"] = {"last": day, "streak": 1, "best": 1, "paid": []}
-    a["festivals"] = {"great-pull-2027": {"stamps": [], "n": {}, "claimed": [], "gifts": {"n": 1, "last": day}}}
     s.update({"trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"],
               "guilded.play.prefs": {"crowd": "full", "calm": False, "cardTime": False, "slow": False, **(prefs or {})}})
     walk.put_save(PKG, s)
@@ -60,34 +57,37 @@ def main():
     for _ in range(12):
         adb("root", check=False); time.sleep(5); adb("wait-for-device", check=False)
         if "uid=0" in shell("id"): break
-    shell("svc wifi disable; svc data disable; settings put global airplane_mode_on 1; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto")
+    shell("settings put global airplane_mode_on 1; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto")
+    # nothing leaves the machine: no account on the live game server, no clock from the website
+    for tool in ("iptables", "ip6tables"):
+        shell(f"{tool} -I OUTPUT ! -o lo -p tcp -m multiport --dports 80,443 -j REJECT; {tool} -I OUTPUT ! -o lo -p udp --dport 53 -j REJECT; {tool} -I OUTPUT ! -o lo -p udp --dport 443 -j REJECT")
+    print("rules:", shell("iptables -S OUTPUT").strip())
+    # the phone's own bar at the top left empty
+    shell("settings put secure icon_blacklist clock,battery,wifi,mobile,airplane,alarm_clock,volume,rotate,cast,vpn,ethernet,bluetooth,location,zen,mute,speakerphone,hotspot,sync_failing,sync_active,managed_profile,ime,nfc,tty,data_saver")
+    shell("settings put global sysui_demo_allowed 1")
+    for c in ("enter", "notifications -e visible false", "status -e volume hide", "network -e wifi hide -e mobile hide -e airplane hide -e nosim hide"):
+        shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
     # the first start makes the game's own storage
     shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(25)
     def part(fn):
         try: fn()
         except Exception as e: print("::warning::", fn.__name__, repr(e), flush=True)
+    DAY = "2026-12-28"
     def pages():
-        start("2027-01-07", "young"); shot("home")
-        shell("input tap 108 1890"); time.sleep(4); shot("classes-420")
-        link("event", "event")
+        start(DAY, "young"); shot("home")
         for p in ("coop", "endless", "daily", "campaign"): link(f"open/{p}", f"page-{p}", 5)
-        start("2027-01-07", "young", 350); shot("home-350")
-        shell("input tap 108 1900"); time.sleep(4); shot("classes-350"); link("event", "event-350")
+        start(DAY, "young", 350); shot("home-350"); shell("input tap 108 1833"); time.sleep(4); shot("classes-350")
+        start(DAY, "young"); shell("input tap 108 1833"); time.sleep(4); shot("classes-420")
+        start(DAY, "veteran"); link("open/coop", "coop-veteran", 6)
     def pull():
-        start("2027-01-07", "young"); shell("input tap 540 1560"); time.sleep(3); fight("pull")
-    def cards():
-        start("2027-01-07", "young", prefs={"cardTime": True}); shell("input tap 540 1560"); time.sleep(5)
-        for t in range(16):
-            dx, dy = [(260, 0), (0, 260), (-260, 0), (0, -260)][t % 4]
-            shell(f"input swipe 540 1130 {540 + dx} {1130 + dy} 1200"); shot(f"cards-{t:02}")
-    def event():
-        for day, who, n in (("2027-01-13", "young", "elite"), ("2027-01-20", "veteran", "horde")):
-            start(day, who); link("event", f"{n}-page"); shell("input tap 540 1700"); time.sleep(9); fight(n, 24)
+        start(DAY, "young"); shell("input tap 540 1560"); time.sleep(3); fight("pull", 30)
+    def horde():
+        start(DAY, "veteran"); shell("input tap 540 1560"); time.sleep(3); fight("horde", 30)
     def raid():
-        start("2027-01-07", "veteran"); link("open/coop", "coop-veteran", 6)
-        if walk.tap_text("Go", W, H): time.sleep(9); fight("allies", 12)
-    for fn in (pages, pull, cards, event, raid): part(fn)
+        start(DAY, "veteran"); link("open/coop", "coop-again", 6)
+        if walk.tap_text("Go", W, H): time.sleep(9); fight("allies", 22)
+    for fn in (pages, pull, horde, raid): part(fn)
     n = len(os.listdir(OUT)); print("pictures:", n); sys.exit(0 if n > 40 else 1)
 
 

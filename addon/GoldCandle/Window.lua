@@ -2660,6 +2660,56 @@ function ns.showMailSummary(sum)
   ns.after(20, function() if summaryCard.shownAt == shownAt then summaryCard:Hide() end end)
 end
 
+-- Gold from someone you don't know, after Open all (Ledger.lua): one question per sender. Take opens their mail with
+-- the next Open all pass, Leave keeps it in the mailbox.
+local question
+function ns.hideMailQuestion() if question then question:Hide() end end
+function ns.askMailGold(list)
+  local allowed, at, any = {}, 0, false
+  local function ask()
+    at = at + 1
+    local who = list[at]
+    if not who then
+      question:Hide()
+      if any then ns.openAll(allowed); if ns.refreshMail then ns.refreshMail() end end
+      return
+    end
+    local name = who.sender ~= "" and who.sender or L("an unknown sender")
+    question.body:SetText(string.format(who.mails > 1 and L("%s sent you %s in %d mails.") or L("%s sent you %s."), "|cffffffff" .. name .. "|r", ns.ownMoney(who.money), who.mails)
+      .. "\n" .. L("Not one of your characters, a guildmate, a friend or someone you traded with. Gold you did not expect can get an account held by Blizzard."))
+    question.who = who
+  end
+  if not question then
+    question = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    question:SetSize(330, 136)
+    question:SetFrameStrata("DIALOG")
+    question:EnableMouse(true)
+    setBackdrop(question, nil, GOLD)
+    question.title = question:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    question.title:SetPoint("TOPLEFT", 12, -10)
+    question.title:SetText("GoldCandle \194\183 " .. L("Take this gold?"))
+    question.body = question:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    question.body:SetPoint("TOPLEFT", 12, -30)
+    question.body:SetWidth(306)
+    question.body:SetJustifyH("LEFT")
+    question.take = flatButton(question, L("Take it"), 120, 22, function() question.answer(true) end)
+    question.take:SetPoint("BOTTOMLEFT", 12, 10)
+    question.leave = flatButton(question, L("Leave it in the mailbox"), 178, 22, function() question.answer(false) end)
+    question.leave:SetPoint("BOTTOMRIGHT", -12, 10)
+  end
+  question.answer = function(yes)
+    allowed[question.who.sender] = yes
+    any = any or yes
+    ask()
+  end
+  question:ClearAllPoints()
+  if MailFrame and MailFrame:IsShown() then question:SetPoint("CENTER", MailFrame, "CENTER", 0, 0)
+  else question:SetPoint("TOP", UIParent, "TOP", 0, -60) end
+  question:Show()
+  ask()
+end
+function ns.mailQuestion() return question end
+
 -- The card after the daily run: what it did and the profit it expects, with the sale sound.
 function ns.showRunCard(run)
   if ns.inCombat() or not ns.switchOn("runCard", true) then return end

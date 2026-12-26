@@ -238,6 +238,7 @@ ns.SWITCHES = {
   { "autoJunk", "Sell junk by itself at merchants", false },
   { "mailAlts", "Alt list beside the mailbox", true },
   { "mailCard", "Summary card after Open all", true },
+  { "mailAskGold", "Ask before Open all takes gold from someone you don't know", true },
   { "mailWaiting", "Line at login with gold waiting in mail", true },
   { "runCard", "Summary card after the daily run", true },
 }

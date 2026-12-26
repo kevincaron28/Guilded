@@ -81,20 +81,20 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.19.5",
     "@typescript/native": "npm:typescript@^7.0.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "fengari": "^0.1.5",
     "fflate": "^0.8.4",
-    "marked": "^18.4.1",
+    "marked": "^18.4.2",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.0",

@@ -85,6 +85,7 @@ privacy boundaries and the two-client acceptance test.
 | GameAchievements.lua | `milestones` | (none) | 9.1: records every WoW Forever in-game achievement (category 15425 skipped) as an `ach` milestone with its name and date, silently at the first scan, the newest announced; uploaded with the milestones |
 | SecretAchievements.lua | `milestones` | (none) | 16 Nov 2026: secret achievements recorded as `secret` milestones (first: killed by the Son of Arugal); no combat log: a read-only poll of units attacking the player, matched at PLAYER_DEAD; one line per new "killed by" secret |
 | Minimap.lua | always on | (none) | Minimap button and tools window |
+| StandingsTable.lua | with the Standings page | (none) | 26 Dec 2026: the standings as a table on the Guild page (rank, player in class color, PR, EP, GP, last raid when one is recorded), 15 a page; Minimap.lua gives it the list |
 
 ## Local guild and loot rolls
 

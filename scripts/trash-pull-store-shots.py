@@ -67,6 +67,13 @@ def main():
     shell("settings put global sysui_demo_allowed 1")
     for c in ("enter", "notifications -e visible false", "status -e volume hide", "network -e wifi hide -e mobile hide -e airplane hide -e nosim hide"):
         shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
+    if LANG == "fr":
+        shell("setprop persist.sys.locale fr-CA; settings put system system_locales fr-CA; stop; sleep 3; start"); time.sleep(20)
+        for _ in range(60):
+            if shell("getprop sys.boot_completed", check=False).strip() == "1" and "package:" in shell(f"pm path {PKG}", check=False): break
+            time.sleep(3)
+        time.sleep(15); shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
+        print("locale:", shell(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-CA; cmd locale get-app-locales {PKG} --user 0", check=False).strip())
     # the first start makes the game's own storage
     shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(25)
@@ -75,7 +82,7 @@ def main():
         except Exception as e: print("::warning::", fn.__name__, repr(e), flush=True)
     DAY = "2026-12-28"
     def pages():
-        start(DAY, "young"); shot("home")
+        start(DAY, "young"); shot("home"); print("words:", [t for t, _, _ in walk.texts()][:20])
         for p in ("coop", "endless", "daily", "campaign"): link(f"open/{p}", f"page-{p}", 5)
         start(DAY, "young", 350); shot("home-350"); shell("input tap 108 1833"); time.sleep(4); shot("classes-350")
         start(DAY, "young"); shell("input tap 108 1833"); time.sleep(4); shot("classes-420")

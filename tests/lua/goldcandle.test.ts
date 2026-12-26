@@ -170,8 +170,9 @@ describe("GoldCandle", () => {
     expect(run(`return NS.parseMoney("45s3c")`)).toBe("4503");
     expect(run(`return tostring(NS.parseMoney("abc"))`)).toBe("nil");
     // A comma before three digits is the thousands mark GoldCandle itself writes; any other comma is a decimal.
-    expect(run(`local out = {}; for _, t in ipairs({ "10,000g", "1,000,000g", "1,500g 20s", "1,5g", "0,500g", "2,25g" }) do out[#out + 1] = tostring(NS.parseMoney(t)) end; return table.concat(out, " ")`))
-      .toBe("100000000 10000000000 15002000 15000 5000 22500");
+    // (Amounts stay under 2^31 copper: the test runner's Lua counts in 32 bits, the game's does not.)
+    expect(run(`local out = {}; for _, t in ipairs({ "10,000g", "1,234,567c", "1,500g 20s", "1,5g", "0,500g", "2,25g" }) do out[#out + 1] = tostring(NS.parseMoney(t)) end; return table.concat(out, " ")`))
+      .toBe("100000000 1234567 15002000 15000 5000 22500");
     expect(run(`return tostring(SlashCmdList.GOLDCANDLE ~= nil)`)).toBe("true");
     run(`SlashCmdList.GOLDCANDLE("rule flip cap 30")`);
     expect(run(`return GoldCandleDB.rules.Flip.cap`)).toBe("30");

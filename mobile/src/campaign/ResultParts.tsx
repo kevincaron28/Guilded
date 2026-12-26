@@ -109,7 +109,7 @@ function LootLine({ lang, item, was, delay, worn, onWear }: { lang: Lang; item: 
       {onWear && better ? null : <Text style={st.stats}>{better ? `▲ ${c(lang, "better")}` : c(lang, "forBags")}</Text>}
     </View>
     {onWear && better ? <Pressable onPress={onWear} disabled={!!worn} accessibilityRole="button" accessibilityLabel={c(lang, worn ? "wornNow" : "wearIt")} style={({ pressed }) => [st.wear, worn && st.wearOn, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <Text style={[st.wearText, worn && { color: "#b9ffb0", fontSize: 24 }]} numberOfLines={1}>{worn ? "✓" : `▲ ${c(lang, "wearIt")}`}</Text>
+      <Text style={[st.wearText, worn && { color: "#b9ffb0", fontSize: 24 }]} numberOfLines={1}>{worn ? "✓" : c(lang, "wearIt")}</Text>
     </Pressable> : null}
   </Animated.View>;
 }
@@ -155,7 +155,7 @@ const st = StyleSheet.create({
   name: { ...TITLE, fontSize: 18, lineHeight: 21, textShadowColor: "#000", textShadowRadius: 6 },
   stats: { color: "#e8dcc8", fontSize: 12.5, marginTop: 1 },
   perk: { color: "#ff9f2e", fontSize: 12, fontWeight: "700", marginTop: 1 },
-  wear: { minHeight: 46, width: 104, paddingHorizontal: 8, borderRadius: 14, borderWidth: 2.5, borderColor: "#b9ffb0", borderBottomWidth: 6, borderBottomColor: "#1d6a1c", backgroundColor: "#37b02f", alignItems: "center", justifyContent: "center" },
+  wear: { minHeight: 46, width: 104, paddingHorizontal: 4, borderRadius: 14, borderWidth: 2.5, borderColor: "#b9ffb0", borderBottomWidth: 6, borderBottomColor: "#1d6a1c", backgroundColor: "#37b02f", alignItems: "center", justifyContent: "center" },
   wearOn: { backgroundColor: "rgba(40,90,36,0.5)", borderColor: "#3f8a3a", borderBottomWidth: 2.5, borderBottomColor: "#3f8a3a" },
   wearText: { ...TITLE, color: "#f6fff2", fontSize: 16, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
   fall: { alignItems: "center", marginTop: 14 },

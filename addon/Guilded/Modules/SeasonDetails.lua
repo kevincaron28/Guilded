@@ -207,6 +207,8 @@ local function parse(payload)
       if fields[11] and (not penalty or (penalty > 0 and reason ~= "")) then return end
       if result.version >= 3 then
         local rating = target > 0 and math.max(50, math.min(400, math.floor(200 * target / seconds + 0.5))) or 0
+        -- A softer season curve (exponent 0.5 to 1) pays a run slower than its target more than the straight ratio does: allow up to the softest.
+        if target > 0 and target < seconds then rating = math.max(50, math.floor(200 * (target / seconds) ^ 0.5 + 0.5)) end
         if penalty and penalty > 0 then rating = math.floor(rating * (100 - penalty) / 100 + 0.5) end
         if reason ~= "" and not reasons[reason] then return end
         -- The server is the authority on a run's points. A rule this addon does not know (for example a run that skipped bosses) can only

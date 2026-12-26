@@ -32,7 +32,7 @@ export function runFullName(character: string, known: readonly { name: string; d
 }
 
 import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand } from "./dungeon-rating.js";
-import { participationDungeonKey, participationMode, participationRecordEligible, type ParticipationRun } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, participationRecordEligible, recordLane, type ParticipationRun } from "./dungeon-participation.js";
 import { parseWowId } from "./character-ref.js";
 import {
   computeRunPoints, computeWeeklyVarietyPoints, sharedDungeonConfig, dungeonRunSchema, validateRun, weekStart,
@@ -65,6 +65,8 @@ export interface DungeonImportResult {
   points: number;
   guildRecord: boolean;
   previousGuildBest: number | null;
+  /** Season 3 on: the run skipped a boss, so its records, rank and personal bests are judged among quick runs only. */
+  quickRun?: true;
   // Where this run's time places among the guild's record-eligible clears of the same route (1 = fastest); absent when not ranked.
   guildRank?: { rank: number; of: number };
   personalRecords: { character: string; previous: number; now: number }[];
@@ -664,6 +666,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
     const novemberReason = november ? resolveNovemberRoute(evidence, november).reason : undefined;
     const band = participationRules.levelBands[dungeonKey];
     const recordEligible = participationRecordEligible(evidence, band, november);
+    const lane = recordLane(evidence, november);
     const inSeason = !!run.startedAt && run.startedAt * 1000 >= (season.startsAt?.getTime() ?? 0)
       && (!season.endsAt || !!run.endedAt && run.endedAt * 1000 < season.endsAt.getTime());
     const windowReason = currentIntegrityPolicy(season.ratingRules)
@@ -702,7 +705,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       const routeHistory = history.filter(row => (!bestEight || row.completedBy === "final boss") && participationDungeonKey(row, november) === dungeonKey);
       const sameRoute = routeHistory.filter(row => row.endedAt
         && (bestEight ? row.endedAt.getTime() <= (run.endedAt ?? 0) * 1000 : row.endedAt.getTime() < (run.endedAt ?? 0) * 1000));
-      const recordHistory = sameRoute.filter(row => participationRecordEligible(row, band, november));
+      const recordHistory = sameRoute.filter(row => participationRecordEligible(row, band, november) && recordLane(row, november) === lane);
       const best = recordEligible ? recordHistory.reduce<typeof recordHistory[number] | null>((best, row) =>
         !best || row.durationSec! < best.durationSec! ? row : best, null) : null;
       previousGuildBest = best?.durationSec ?? null;
@@ -900,6 +903,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       }),
       guildRecord,
       previousGuildBest,
+      ...(lane === "quick" ? { quickRun: true as const } : {}),
       ...(guildRank ? { guildRank } : {}),
       personalRecords,
       players: run.players.map((player) => player.character),

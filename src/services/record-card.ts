@@ -27,17 +27,19 @@ export function recordDiff(newSec: number, previousSec: number): string {
 
 /** The record items that earn a card: a new fastest clear, or the guild's first clear of a dungeon (its first record). */
 export function recordItems(highlights: readonly DungeonHighlightItem[] | undefined): DungeonHighlightItem[] {
-  const items = (highlights ?? []).filter(item => item.kind === "clear" || item.kind === "first");
+  const items = (highlights ?? []).filter(item => item.kind === "clear" || item.kind === "quick" || item.kind === "first");
   // A first clear of a route cannot also beat an earlier clear; keep the clear record when both somehow appear.
-  return items.some(item => item.kind === "clear") ? items.filter(item => item.kind === "clear") : items.slice(0, 1);
+  return items.some(item => item.kind !== "first") ? items.filter(item => item.kind !== "first") : items.slice(0, 1);
 }
 
 /** Pure: the record card for one run and its record item. */
 export function recordCard(run: DungeonImportResult, item: DungeonHighlightItem, lang: Lang, timeZone?: string): ScoreCard {
   const fr = lang === "fr", runCard = dungeonRunCard(run, lang, timeZone ? { timeZone } : {});
-  const newSec = item.valueSec ?? run.durationSec ?? 0, previousSec = item.kind === "clear" ? item.previousSec : undefined;
+  const newSec = item.valueSec ?? run.durationSec ?? 0, previousSec = item.kind === "first" ? undefined : item.previousSec;
+  const quick = item.kind === "quick";
   const tie = previousSec !== undefined && previousSec === newSec;
   const ribbon = item.kind === "first" ? (fr ? "Premier record de la guilde" : "First guild record")
+    : quick ? (tie ? (fr ? "Record de run rapide égalé" : "Quick run record tied") : (fr ? "Nouveau record de run rapide" : "New quick run record"))
     : tie ? (fr ? "Record de guilde égalé" : "Guild record tied") : (fr ? "Nouveau record de guilde" : "New guild record");
   const party = (runCard.dungeon?.party ?? []).slice(0, 5).map(member => ({ name: member.name, color: member.color, role: member.role, roleLabel: member.roleLabel, guild: member.guild, character: member.character }));
   // A holder who is in this party beat their own time: "Dethrones Vaneesia Main" on Vaneesia Main's run read wrong (22 Nov 2026 audit).
@@ -59,7 +61,8 @@ export function recordCard(run: DungeonImportResult, item: DungeonHighlightItem,
       previousLabel: fr ? "Détenu avant par :" : "Held before by:",
       headline: item.kind === "first" ? (fr ? "PREMIER RECORD !" : "FIRST RECORD!") : tie ? (fr ? "RECORD ÉGALÉ !" : "RECORD TIED!") : (fr ? "NOUVEAU RECORD !" : "NEW RECORD!"),
       // A new record is, by definition, the guild's best for this dungeon.
-      rankLabel: item.kind === "first" ? (fr ? "Premier clear de la guilde" : "Guild's first clear") : tie ? (fr ? "Égale le n° 1 de la guilde" : "Ties the guild's #1")
+      rankLabel: item.kind === "first" ? (fr ? "Premier clear de la guilde" : "Guild's first clear") : quick ? (tie ? (fr ? "Égale la run rapide n° 1" : "Ties the #1 quick run") : (fr ? "Run rapide n° 1 de la guilde" : "#1 quick run in the guild"))
+        : tie ? (fr ? "Égale le n° 1 de la guilde" : "Ties the guild's #1")
         : ownRecord ? (fr ? "Bat son propre record" : "Beats their own record") : (fr ? "1er de la guilde" : "#1 in the guild"),
       oldWord: fr ? "ancien" : "was", dethroneLabel: tie ? (fr ? "Partagé avec" : "Shared with") : (fr ? "Détrône" : "Dethrones")
     }

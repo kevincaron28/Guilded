@@ -29,10 +29,10 @@ import { forgetAnswerSettings } from "./faq.js";
 import { ALL_CHANNELS, OPTIONAL_CHANNELS, RETIRED_CHANNELS } from "./setup.js";
 import { ARCHIVE_CATEGORY, coreApplicationChannelName, coreChannelNames } from "../services/core-channels.js";
 import { BG_SETUP_PARTS, pvpChannelNames } from "../services/battleground-setup.js";
+import { RACE_CHANNEL_NAMES } from "../services/race-board.js";
 import { COMMUNITY_BOARD_NAMES } from "../services/community-leaderboard.js";
 
 // Channels Guilded creates outside ALL_CHANNELS (9.0): found by stored id first, by these names otherwise.
-const RACE_CHANNEL_NAMES = ["race-to-60", "course-au-60"];
 const PUG_BOARD_NAMES = ["pug-board", "tableau-pug"];
 const COMMUNITY_VOICE_NAMES = ["Community voice", "Vocal communauté"];
 const PVP_CATEGORY_NAMES: string[] = [PVP_SETUP_NAMES.en.category, PVP_SETUP_NAMES.fr.category, BG_SETUP_NAMES.en.category, BG_SETUP_NAMES.fr.category];

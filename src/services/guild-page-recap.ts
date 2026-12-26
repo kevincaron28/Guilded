@@ -29,6 +29,8 @@ export interface GuildPageRecap {
   records: { kind: HighlightKind; dungeon: string; boss: string | null; valueSec: number | null; previousSec: number | null }[];
   /** New level 60s by character name (only when the guild publishes its runs; hidden members left out). */
   sixties: { name: string; className: string }[];
+  /** The level the race runs to in this guild's WoW version (60 when absent). */
+  levelCap?: number;
 }
 
 const RAIDS_SHOWN = 3, ROWS_SHOWN = 8;
@@ -65,7 +67,8 @@ export function publicRecap(report: WeeklyReport, hidden: HiddenIdentity, names:
       kind: item.kind, dungeon: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId, routeKey: item.routeKey }, "en"),
       boss: item.kind === "boss" ? item.label ?? null : null, valueSec: item.valueSec ?? null, previousSec: item.previousSec ?? null
     })),
-    sixties: (x?.newSixties ?? []).filter((row) => visible(row.name)).slice(0, ROWS_SHOWN * 2)
+    sixties: (x?.newSixties ?? []).filter((row) => visible(row.name)).slice(0, ROWS_SHOWN * 2),
+    ...(x?.levelCap ? { levelCap: x.levelCap } : {})
   };
 }
 
@@ -118,13 +121,13 @@ export function recapSection(recap: GuildPageRecap, lang: "en" | "fr", escape: (
   const last = new Date(new Date(recap.weekEnd).getTime() - 1).toISOString();
   const versus = (now: number, before: number | null) => before === null ? "" : now === before ? t("same as last week", "comme la semaine passée")
     : `${now > before ? "+" : "−"}${num(Math.abs(now - before))} ${t("vs last week", "vs semaine passée")}`;
-  const f = recap.figures;
+  const f = recap.figures, cap = recap.levelCap ?? 60;
   const tiles: [string, string, string][] = [];
   const lead = recap.raids[0];
   if (lead) tiles.push([lead.total ? `${lead.killed}/${lead.total}` : num(lead.killed), lead.name, lead.killed ? versus(f.bossKills, f.previousBossKills) : t("first pulls", "premiers essais")]);
   else if (f.raids) tiles.push([num(f.raids), t(f.raids === 1 ? "raid" : "raids", "raids"), versus(f.raids, f.previousRaids)]);
   if (f.dungeonClears) tiles.push([num(f.dungeonClears), t("dungeon clears", "donjons terminés"), versus(f.dungeonClears, f.previousDungeonClears)]);
-  if (f.newSixties) tiles.push([num(f.newSixties), t("new level 60s", "nouveaux niveau 60"), ""]);
+  if (f.newSixties) tiles.push([num(f.newSixties), t(`new level ${cap}s`, `nouveaux niveau ${cap}`), ""]);
   if (f.duels) tiles.push([num(f.duels), t("duels", "duels"), f.battlegrounds ? t(`${f.battlegroundsWon}/${f.battlegrounds} battlegrounds won`, `${f.battlegroundsWon}/${f.battlegrounds} champs de bataille gagnés`) : ""]);
   else if (f.battlegrounds) tiles.push([`${f.battlegroundsWon}/${f.battlegrounds}`, t("battlegrounds won", "champs de bataille gagnés"), ""]);
   if (f.newMembers) tiles.push([`+${num(f.newMembers)}`, t("new members", "nouveaux membres"), ""]);
@@ -159,7 +162,7 @@ export function recapSection(recap: GuildPageRecap, lang: "en" | "fr", escape: (
     }).join("")}</ul>`);
   }
 
-  if (recap.sixties.length) parts.push(`<h3>${t("New level 60s", "Nouveaux niveau 60")}</h3><p>${recap.sixties.map((row) => `${escape(row.name)} <span class="tag">${escape(localClassName(row.className, lang))}</span>`).join(" · ")}</p>`);
+  if (recap.sixties.length) parts.push(`<h3>${t(`New level ${cap}s`, `Nouveaux niveau ${cap}`)}</h3><p>${recap.sixties.map((row) => `${escape(row.name)} <span class="tag">${escape(localClassName(row.className, lang))}</span>`).join(" · ")}</p>`);
   return parts.join("");
 }
 

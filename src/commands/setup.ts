@@ -57,7 +57,7 @@ import { LITE_SETUP_STEPS } from "./lite.js";
 import { missingSetupPermissions, STORE_URL, welcomeNewServer } from "../services/setup-welcome.js";
 import { COMPANION_DOWNLOAD_URL } from "../services/companion-download.js";
 import { boardTagNames, postBoardGuide } from "./craft-board.js";
-import { ensureRaceBoard } from "../services/race-board.js";
+import { ensureRaceBoard, RACE_CHANNEL_NAMES } from "../services/race-board.js";
 import { boardChannelIds, repairBoardPermissions } from "../services/board-permissions.js";
 import { ensureBattlegroundSetup, ensurePvpModule, BG_SETUP_PARTS, BG_SETUP_FIELDS } from "../services/battleground-setup.js";
 import { communitySetupState, ensureCommunitySetup } from "../services/community-setup.js";
@@ -1376,7 +1376,7 @@ export function qgChannelOrder(): string[][] {
     [...fields("inviteChannelId"), ...hub("info")],
     [...raidHub.filter(([en]) => en !== "wow-pvp"), ...fields("raidSignupChannelId", "pugChannelId", "dungeonSignupChannelId"), ...pvpHub],
     hub("voice"),
-    [...fields("weeklyReportChannelId"), ["race-to-60", "course-au-60"], ...fields("dungeonLeaderboardChannelId", "dungeonChannelId"), pvp("stats"), pvp("results"), pvp("duels"), ...fields("raidLogChannelId", "lootChannelId")]
+    [...fields("weeklyReportChannelId"), [...RACE_CHANNEL_NAMES], ...fields("dungeonLeaderboardChannelId", "dungeonChannelId"), pvp("stats"), pvp("results"), pvp("duels"), ...fields("raidLogChannelId", "lootChannelId")]
   ].map((groups) => groups.map((names) => names.map(looseChannelName).join("|")));
 }
 

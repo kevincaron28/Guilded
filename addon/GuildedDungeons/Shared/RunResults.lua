@@ -444,6 +444,34 @@ function results.cardHeader()
   return { "", L("Lv"), L("Guild"), L("This run"), L("Season") }
 end
 
+-- (10.4.0) Why the player has no role grade for this run, or nil when they have one or nothing certain can be said. The bot's card row
+-- carries `w` without a grade (src/services/role-grades.ts roleWaitsOf): 0 = the game's meter gave no numbers, else how many more runs
+-- of the role this dungeon needs. Before the bot answers, a run this PC recorded without meter numbers says so by itself.
+results.ROLE_WORDS = { TANK = "Tank", HEALER = "Healer", DPS = "DPS", DAMAGER = "DPS" }
+function results.gradeNote(run, rows)
+  if type(run) ~= "table" or run.state ~= "COMPLETED" or run.test or run.challenge then return nil end
+  if (run.gameEdition and run.gameEdition ~= "forever") or (ns.util and ns.util.isForever and not ns.util.isForever()) then return nil end
+  local me = ns.playerName and ns.playerName()
+  local player = me and run.players and run.players[me]
+  if not player then return nil end
+  local waiting
+  for _, row in ipairs(rows or {}) do
+    if row.n == me or (ns.normalizeName and ns.normalizeName(row.n) == me) then
+      if row.r ~= nil then return nil end
+      waiting = tonumber(row.w)
+    end
+  end
+  local role = results.ROLE_WORDS[player.role]
+  if waiting and waiting > 0 then
+    return role and string.format(L("No role grade yet (%s): this dungeon needs %d more runs of that role this season, all guilds counted."), L(role), waiting) or nil
+  end
+  local observer = run.integrity and run.integrity.observer
+  if waiting == 0 or ((tonumber(run.meterSec) or 0) <= 0 and observer == me) then
+    return L("No role grade: the game's damage meter gave no numbers in this run.")
+  end
+  return nil
+end
+
 local COLUMNS = { { 14, 104, "LEFT" }, { 118, 24, "RIGHT" }, { 150, 84, "LEFT" }, { 238, 46, "RIGHT" }, { 288, 52, "RIGHT" } }
 local shownRows
 local cellLabels = {} -- kept here, not on the frame: the labels belong to this module
@@ -470,7 +498,9 @@ local function drawTable(frame, rows)
     end
   end
 end
-local function baseHeight(rows) return rows and (COLLAPSED + TABLE_HEIGHT) or COLLAPSED end
+local NOTE_HEIGHT, noteShown = 30, false -- two lines under the party table (or under the estimate without a table)
+local function extraHeight(rows) return (rows and TABLE_HEIGHT or 0) + (noteShown and NOTE_HEIGHT or 0) end
+local function baseHeight(rows) return COLLAPSED + extraHeight(rows) end
 
 -- Test run for /guilded sim dungeon: sample rows (test names) so the table can be previewed with /gdg results. Never real data.
 function results.simCard(runId)
@@ -489,7 +519,8 @@ end
 -- (the next poll tries again), and show() itself queues instead of drawing when combat starts.
 function results.checkCards()
   if inCombat() or loading or not (window and window.IsShown and window:IsShown() and results.last) then return end
-  if not shownRows and results.cardRows(results.last) then results.refresh() end
+  local rows = results.cardRows(results.last)
+  if rows and (not shownRows or results.gradeNote(results.last, rows) ~= results.shownNote) then results.refresh() end
 end
 
 function results.show(run, resume)
@@ -534,6 +565,8 @@ function results.show(run, resume)
     window.caption:SetPoint("TOPLEFT", 14, -94); window.caption:SetWidth(326); window.caption:SetJustifyH("LEFT")
     window.breakdown = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     window.breakdown:SetPoint("TOPLEFT", 14, -114); window.breakdown:SetWidth(326); window.breakdown:SetJustifyH("LEFT")
+    window.gradeNote = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    window.gradeNote:SetWidth(326); window.gradeNote:SetJustifyH("LEFT"); window.gradeNote:SetTextColor(0.65, 0.7, 0.76)
     window.scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate"))
     window.scroll:SetPoint("TOPLEFT", 14, -174); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
     window.content = CreateFrame("Frame", nil, window.scroll)
@@ -573,6 +606,8 @@ function results.show(run, resume)
   end
   local roster = rosterText(run)
   shownRows = results.cardRows(run)
+  results.shownNote = results.gradeNote(run, shownRows)
+  noteShown = results.shownNote ~= nil
   local seconds = math.max(0, math.floor(run.durationSec or 0))
   local kills = 0
   for _, boss in ipairs(run.encounters or {}) do if boss.success then kills = kills + 1 end end
@@ -603,8 +638,11 @@ function results.show(run, resume)
   end
   window:SetHeight((window.expanded and EXPANDED_EXTRA or 0) + baseHeight(shownRows))
   drawTable(window, shownRows)
+  window.gradeNote:SetText(results.shownNote or "")
+  window.gradeNote:ClearAllPoints()
+  window.gradeNote:SetPoint("TOPLEFT", 14, -168 - (shownRows and TABLE_HEIGHT - 4 or 0))
   window.scroll:ClearAllPoints()
-  window.scroll:SetPoint("TOPLEFT", 14, -174 - (shownRows and TABLE_HEIGHT or 0)); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
+  window.scroll:SetPoint("TOPLEFT", 14, -174 - extraHeight(shownRows)); window.scroll:SetPoint("BOTTOMRIGHT", -30, 118)
   window:SetAlpha(1)
   results.restorePosition(window)
   -- Stacked above the duel card when both are on screen.

@@ -2,7 +2,8 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { className } from "./dungeon-card.js";
 import { displayCharacterName } from "./character-display.js";
 import { HUB_CSS, hubTabs, podium, type PodiumEntry } from "./leaderboard-hub.js";
-import { gradeTier, loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard } from "./role-grades.js";
+import { gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard } from "./role-grades.js";
+import { instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { escapeHtml, link } from "./web-layout.js";
 
@@ -16,8 +17,53 @@ export const roleLabel = (role: GradeRole, t: T) => role === "TANK" ? t("Tanks",
 const classSlug = (name: string | null) => name ? name.trim().toLowerCase().replace(/[^a-z]/g, "") : "";
 const gradeSpan = (grade: number) => `<b style="color:#${gradeTier(Math.floor(grade)).hex}">${grade % 1 ? grade.toFixed(1) : grade}</b>`;
 
+/** A dungeon's English name from its route key ("329:service", "109"). */
+export const dungeonOfKey = (key: string): string => routeEnglishName(key) ?? instanceEnglishName(Number(key.split(":")[0])) ?? `#${key}`;
+
+/**
+ * (26 December 2026) One plain line under a run's party for the roles that have no grade yet, or "" when there is nothing certain to say.
+ * `metered`: whether the game's meter was read in this run (undefined: not known).
+ */
+export function gradeNote({ t }: Pick<WebContext, "t">, metered: boolean | undefined, dungeonKey: string, roles: readonly (string | null | undefined)[]): string {
+  if (metered === undefined) return "";
+  const line = (text: string) => `<p class="muted grade-note">${escapeHtml(text)}</p>`;
+  if (!metered) return line(t("No role grades for this run: nobody's addon read the game's damage meter in it. That takes Guilded 10.1 or later.",
+    "Pas de notes par rôle pour ce donjon : aucun addon du groupe n'y a lu le compteur de dégâts du jeu. Il faut Guilded 10.1 ou plus récent."));
+  const need = ROLE_GRADE_RULES.minCohort;
+  const wanted = new Set(roles.map((role) => gradeRole(role)));
+  const short = GRADE_ROLES.flatMap((role) => { const runs = wanted.has(role) ? gradableRuns(role, dungeonKey) : undefined; return runs !== undefined && runs < need ? [`${roleLabel(role, t)} ${runs}/${need}`] : []; });
+  return short.length ? line(t(`Role grades start once ${need} runs of the same role in this dungeon compare this season. So far: ${short.join(", ")}.`,
+    `Les notes par rôle commencent quand ${need} parcours du même rôle dans ce donjon se comparent cette saison. Pour l'instant : ${short.join(", ")}.`)) : "";
+}
+
+/** A character without any role grade this season: how far their own dungeons are from giving one (most compared first, at most five). */
+export function ownGradeNote(ctx: Pick<WebContext, "t" | "lang">, played: readonly { role: string | null | undefined; dungeonKey: string }[]): string {
+  const { t, lang } = ctx, need = ROLE_GRADE_RULES.minCohort;
+  const seen = new Map<string, { role: GradeRole; dungeonKey: string; runs: number }>();
+  for (const run of played) {
+    const role = gradeRole(run.role), runs = role ? gradableRuns(role, run.dungeonKey) : undefined;
+    if (role && runs !== undefined && runs < need) seen.set(`${role}|${run.dungeonKey}`, { role, dungeonKey: run.dungeonKey, runs });
+  }
+  const rows = [...seen.values()].sort((a, b) => b.runs - a.runs || a.dungeonKey.localeCompare(b.dungeonKey)).slice(0, 5);
+  if (!rows.length) return "";
+  return `<h2>${t("Role grades", "Notes par rôle")}</h2><p class="muted">${t(`None yet. A run is graded once ${need} runs of the same role in the same dungeon compare this season, whatever the guild:`, `Aucune pour l'instant. Un parcours est noté quand ${need} parcours du même rôle dans le même donjon se comparent cette saison, toutes guildes confondues :`)} `
+    + rows.map((row) => `${escapeHtml(dungeonOfKey(row.dungeonKey))} (${escapeHtml(roleLabel(row.role, t))}) ${row.runs}/${need}`).join(" · ")
+    + `. <a href="${link("/leaderboards/roles/", lang, { role: PARAM_OF[rows[0]!.role] })}">${t("Role boards", "Classements par rôle")}</a></p>`;
+}
+
+/** The dungeons of a role with their gradable runs, the closest to grades first (at most 12); "" while not counted yet. */
+function progressTable(board: RoleBoard, { t }: Pick<WebContext, "t" | "lang">): string {
+  const need = ROLE_GRADE_RULES.minCohort;
+  const rows = gradeProgress(board.role).slice(0, 12);
+  if (!rows.length) return "";
+  return `<h2>${t("Runs compared so far", "Parcours comparés jusqu'ici")}</h2><p>${t(`A dungeon gives this role its grades from ${need} runs with the game's damage meter this season.`, `Un donjon donne ses notes à ce rôle dès ${need} parcours avec le compteur de dégâts du jeu cette saison.`)}</p>`
+    + `<table class="rank-cards"><thead><tr><th>${t("Dungeon", "Donjon")}</th><th>${t("Runs", "Parcours")}</th><th>${t("Grades", "Notes")}</th></tr></thead><tbody>`
+    + rows.map((row) => `<tr><td>${escapeHtml(dungeonOfKey(row.dungeonKey))}</td><td data-l="${t("Runs", "Parcours")}">${row.runs}/${need}</td><td data-l="${t("Grades", "Notes")}">${row.runs >= need ? t("Yes", "Oui") : t(`${need - row.runs} more to go`, `encore ${need - row.runs}`)}</td></tr>`).join("") + `</tbody></table>`;
+}
+
 export function roleBoardJson(board: RoleBoard): Record<string, unknown> {
   return { role: PARAM_OF[board.role], since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
+    progress: gradeProgress(board.role).map((row) => ({ dungeon: row.dungeonKey, name: dungeonOfKey(row.dungeonKey), runs: row.runs })),
     players: board.rows.map((row, index) => ({ rank: index + 1, name: row.character, class: row.className, guild: row.guild, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })) };
 }
 
@@ -29,7 +75,7 @@ export function roleBoardBody(board: RoleBoard, ctx: Pick<WebContext, "t" | "lan
     + `<nav class="hub-tabs" aria-label="${t("Role", "Rôle")}">${tabs}</nav>`;
   if (!board.rows.length) {
     return body + `<div class="hub-empty"><p>${t(`No one is ranked yet. A run gets its grades once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare, and a player shows here with graded runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Grades need Guilded 10.0 or later in game.`, `Personne n'est encore classé. Un parcours reçoit ses notes quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent, et un joueur apparaît ici avec des parcours notés dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Les notes demandent Guilded 10.0 ou plus en jeu.`)}</p></div>`
-      + explain(ctx);
+      + progressTable(board, ctx) + explain(ctx);
   }
   const top: PodiumEntry[] = board.rows.slice(0, 3).map((row) => ({ name: displayCharacterName(row.character), sub: [row.className ? className(row.className, lang) : null, row.guild].filter(Boolean).join(" · "), value: `${row.grade}`, className: classSlug(row.className) }));
   body += podium(top);
@@ -37,7 +83,7 @@ export function roleBoardBody(board: RoleBoard, ctx: Pick<WebContext, "t" | "lan
     + board.rows.map((row, index) => `<tr class="rk rk-c-${classSlug(row.className)}"><td>${index + 1}</td><td><b>${escapeHtml(displayCharacterName(row.character))}</b>${row.className ? ` <span class="muted">${escapeHtml(className(row.className, lang) ?? "")}</span>` : ""}</td>`
       + `<td data-l="${t("Guild", "Guilde")}">${escapeHtml(row.guild ?? "")}</td><td data-l="${t("Grade", "Note")}">${gradeSpan(row.grade)}</td><td data-l="${t("Best", "Meilleure")}">${gradeSpan(row.best)}</td><td data-l="${t("Dungeons", "Donjons")}">${row.dungeons}</td></tr>`).join("")
     + `</tbody></table>`;
-  return body + explain(ctx);
+  return body + progressTable(board, ctx) + explain(ctx);
 }
 
 function explain({ t, lang }: Pick<WebContext, "t" | "lang">): string {

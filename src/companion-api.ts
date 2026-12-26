@@ -129,7 +129,7 @@ import { ZodError } from "zod";
 import { addonCharacterSchema } from "./integrations/addon.js";
 import { Prisma, type PrismaClient } from "./generated/prisma/client.js";
 import { RECEIPT_CARD_RUNS, runCardsOf } from "./services/dungeon-card.js";
-import { roleBoardsForAddon, roleGradesOf, withGrades } from "./services/role-grades.js";
+import { roleBoardsForAddon, roleGradesOf, roleWaitsOf, withGrades } from "./services/role-grades.js";
 import { enemiesForAddon } from "./services/enemy-list.js";
 import { createRoleBoardWeb } from "./services/role-board-web.js";
 import { GAME_ON_HOLD_NOTE, POE_TRACKING_ENABLED } from "../companion/active-games.mjs";
@@ -739,8 +739,10 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
     where: { guildId, seenAt: { gte: since }, outcome: { not: RETRY_OUTCOME }, card: { not: Prisma.DbNull } },
     select: { runRef: true, card: true }, orderBy: { seenAt: "desc" }, take: RECEIPT_CARD_RUNS
   }) : [];
-  // (10.0) Each card row carries its player's role grade (`r`) when the run has one; an older addon ignores it.
-  const runCards = withGrades(runCardsOf(cardRows), await roleGradesOf(database as PrismaClient, guildId, cardRows.map((row) => row.runRef)).catch(() => new Map<string, number>()));
+  // (10.0) Each card row carries its player's role grade (`r`) when the run has one, else why not yet (`w`); an older addon ignores them.
+  const cardRefs = cardRows.map((row) => row.runRef);
+  const runCards = withGrades(runCardsOf(cardRows), await roleGradesOf(database as PrismaClient, guildId, cardRefs).catch(() => new Map<string, number>()),
+    await roleWaitsOf(database as PrismaClient, guildId, cardRefs).catch(() => new Map<string, number>()));
   // (9.3) Runs received but not counted yet (a retry receipt: unreadable, or waiting for a guildmate's own copy): answered apart,
   // never as accepted, so the companion's sync line says why instead of counting them "unconfirmed" (same as the device answer).
   const waiting = receiptTable ? await receiptTable.findMany({

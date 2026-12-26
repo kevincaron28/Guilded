@@ -4,7 +4,7 @@ on:
   push:
     branches: ["trash-pull-store-shots"]
 permissions:
-  contents: read
+  contents: write
   actions: read
 concurrency:
   group: trash-pull-store-shots
@@ -47,3 +47,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "store-shots-${{ matrix.lang }}", path: shots, if-no-files-found: warn, retention-days: 14 }
+      - name: Pictures on a branch of their own
+        if: always()
+        run: |
+          mkdir out && cd out && git init -q && git checkout -q -b "trash-pull-store-shots-${{ matrix.lang }}"
+          python3 - <<'P'
+          import glob, os
+          from PIL import Image
+          for f in glob.glob("../shots/*.png"):
+              Image.open(f).convert("RGB").save(os.path.basename(f)[:-4] + ".jpg", quality=93, subsampling=0)
+          P
+          git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Temporary: store pictures, ${{ matrix.lang }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:trash-pull-store-shots-${{ matrix.lang }}"

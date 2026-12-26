@@ -26,7 +26,7 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 
 ## Screen polish, left over from 24 December 2026
 
-- White patches inside painted monsters and heroes, where the picture's background was never cut out between limbs: `m-storm_harpy`, `m-rust_golem`, `m-ash_cultist`, `m-barrow_knight`, `m-spiderling`, `m-digger_overseer`, `m-ogre_brute`, `m-fen_hexer`, `boss-ember_abbot`, `boss-countess_vael`, and the attack pictures of `hero-warrior` (all tiers) and `hero-paladin` (`mobile/assets/play/painted/`). Clear them in the source pictures, then run `mobile/scripts/gen-play-art.mjs`. Snow, ice and crystal monsters are white on purpose.
+- [x] White patches inside painted monsters and heroes: cleared on 26 December 2026 by `mobile/scripts/clean-paper-pockets.py` (the ten on the list and 25 more with the same fault), the warrior's blown-out blades and the paladin's grey swing by hand; then `mobile/scripts/gen-play-art.mjs`, `gen-home-art.py` and the boss pictures of the events. New painted monsters: run the script on them first. Snow, ice and crystal monsters are white on purpose.
 - The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
 

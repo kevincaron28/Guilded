@@ -12,19 +12,18 @@ import { SUPPORTER, frameDef, titleName, wearSupporter, wearsSupporter } from ".
 import { Nameplate } from "./Nameplate";
 import { sw } from "./seasonWords";
 
-const VIOLET = "#a77bff", GOLD = "#ffe9a8";
+const GOLD = "#ffe9a8";
 
 /** The starburst PULL as a small picture: the blast's rings and rays, as play/render.ts draws them in a fight. */
 function Starburst({ size }: { size: number }) {
   const mid = size / 2;
   return <View style={{ width: size, height: size }} accessible={false} importantForAccessibility="no-hide-descendants">
-    <View style={[StyleSheet.absoluteFill, { borderRadius: mid, backgroundColor: "rgba(128,64,255,0.32)", borderWidth: 3, borderColor: VIOLET }]} />
+    {[[0.1, 0.22], [0.26, 0.3]].map(([in_, a]) => <View key={in_} style={{ position: "absolute", left: mid * in_!, top: mid * in_!, width: size * (1 - in_!), height: size * (1 - in_!), borderRadius: mid, backgroundColor: `rgba(128,64,255,${a})`, borderWidth: 1.5, borderColor: `rgba(167,123,255,${a! * 2})` }} />)}
     {Array.from({ length: 16 }, (_, i) => {
-      const long = i % 2 === 0, from = mid * 0.3, to = mid * (long ? 0.96 : 0.68), a = (i / 16) * Math.PI * 2 + 0.2, r = (from + to) / 2;
-      const wide = to - from, thick = long ? 2.5 : 2;
+      const long = i % 2 === 0, from = mid * 0.2, to = mid * (long ? 1.02 : 0.7), a = (i / 16) * Math.PI * 2 + 0.2, r = (from + to) / 2;
+      const wide = to - from, thick = long ? 3 : 2;
       return <View key={i} style={{ position: "absolute", width: wide, height: thick, borderRadius: 2, backgroundColor: long ? GOLD : "#c9a8ff", left: mid + Math.cos(a) * r - wide / 2, top: mid + Math.sin(a) * r - thick / 2, transform: [{ rotate: `${a}rad` }] }} />;
     })}
-    <View style={{ position: "absolute", left: mid * 0.2, top: mid * 0.2, width: size * 0.8, height: size * 0.8, borderRadius: mid, borderWidth: 1.5, borderColor: GOLD }} />
     <View style={{ position: "absolute", left: mid * 0.78, top: mid * 0.78, width: size * 0.22, height: size * 0.22, borderRadius: mid, backgroundColor: "#f3eaff" }} />
   </View>;
 }

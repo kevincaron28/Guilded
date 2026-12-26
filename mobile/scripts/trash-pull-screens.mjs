@@ -204,7 +204,7 @@ async function scene(name, lang, size) {
         if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
         if (await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
           await button.first().click({ timeout: 3000 }).catch(() => {}); done++;
-          for (let i = 0; i < 14; i++) await page.screenshot({ path: join(outDir, `${label}-${done}-${String(i).padStart(2, "0")}-${tag}.jpg`), type: "jpeg", quality: 72 });
+          for (let i = 0; i < 14; i++) await s.shot(`${label}-${done}-${String(i).padStart(2, "0")}`, { fold: true });
           continue;
         }
         const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];

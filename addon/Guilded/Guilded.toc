@@ -109,4 +109,5 @@ Modules\SettingsPage.lua
 Modules\NativeUI.lua
 Modules\Minimap.lua
 Modules\Options.lua
+Modules\LeaderSetup.lua
 Modules\FirstRunSetup.lua

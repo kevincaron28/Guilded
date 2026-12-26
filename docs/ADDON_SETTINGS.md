@@ -61,6 +61,6 @@ FR, DE or ES text, when an officer-only entry reaches a member, and when a switc
 
 ## Not on the page
 
-Commands that are actions or officer tools, not switches: `/guilded setup local|connected` (the Guilded setup
+Commands that are actions or officer tools, not switches: `/guilded setup leader` (the guild leader pages), `/guilded setup local|connected` (the Guilded setup
 window), `/guilded autoinvite ...` (the invite phrase), `/guilded sos now|clear`, `/guilded backup`, window
 position by dragging (`settings.panelPoint`), the last tab you looked at (`settings.panelTab`).

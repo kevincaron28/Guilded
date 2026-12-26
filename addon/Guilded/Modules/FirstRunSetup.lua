@@ -3,6 +3,8 @@
 --
 --   /guilded setup      open it any time (the old in-game-only / connected chooser is /guilded setup mode)
 --
+-- Guild leaders are asked on the welcome page and can take four pages of their own first (Modules/LeaderSetup.lua, module.path).
+--
 -- It opens by itself once per character until the player finishes it or presses "Don't show again" (that is
 -- remembered for the whole account: GuildedDB.setupWizard.done). It never opens in combat or over a loading
 -- screen: it waits and opens when the fight is over. It only reads and writes Guilded's own saved settings and
@@ -24,6 +26,9 @@ local function inCombat()
 end
 
 module.STEPS = { "welcome", "companion", "chat", "options", "done" }
+module.path = nil -- "leader": the guild leader's pages are showing
+local function leader() return ns.leaderSetup end
+local function steps() return module.path == "leader" and leader() and leader().STEPS or module.STEPS end
 local STEP_TITLES = {
   welcome = "Welcome to Guilded",
   companion = "Connect the companion",
@@ -121,6 +126,7 @@ end
 
 -- Which steps show a green check: the companion and chat steps by detection, the others once visited.
 function module.stepDone(key)
+  if leader() and leader().handles(key) then return leader().stepDone(key) end
   if key == "companion" then return (module.companionStatus()) end
   if key == "chat" then return (module.chatTabStatus()) end
   local w = state()
@@ -131,6 +137,7 @@ end
 -- Text of each step (returns lines; the window shows them as one block)
 -- ---------------------------------------------------------------------
 function module.body(key)
+  if leader() and leader().handles(key) then return leader().body(key) end
   if key == "welcome" then
     return {
       L("Guilded keeps your guild together in game: standings and loot, raids and signups, dungeon scores, crafting orders and a guild map."),
@@ -278,16 +285,19 @@ local function build()
   -- Navigation.
   f.back = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.back:SetSize(90, 24); f.back:SetPoint("BOTTOMLEFT", 24, 16); f.back:SetText(L("Back"))
-  f.back:SetScript("OnClick", function() module.go(module.step - 1) end)
+  f.back:SetScript("OnClick", function() module.back() end)
   f.next = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.next:SetSize(90, 24); f.next:SetPoint("BOTTOMRIGHT", -24, 16)
-  f.next:SetScript("OnClick", function()
-    if module.step >= #module.STEPS then module.finish() else module.go(module.step + 1) end
-  end)
+  f.next:SetScript("OnClick", function() module.advance() end)
   f.never = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.never:SetSize(130, 24); f.never:SetPoint("BOTTOM", 0, 16); f.never:SetText(L("Don't show again"))
   if ns.util and ns.util.fitButton then ns.util.fitButton(f.never, 130) end
   f.never:SetScript("OnClick", function() module.complete(); f:Hide() end)
+  if leader() then
+    leader().build(f, copyBox, function(yes)
+      if yes then module.path = "leader"; module.go(1) else leader().decline(); module.go(2) end
+    end)
+  end
   return f
 end
 
@@ -317,12 +327,13 @@ module.step = 1
 -- Draws the current step.
 function module.render()
   if not win then return end
-  local key = module.STEPS[module.step]
+  local key = steps()[module.step]
+  local leading = module.path == "leader"
   local w = state()
   if w then w.seen[key] = true end
-  win.header:SetText(L("Guilded setup"))
-  win.title:SetText(L(STEP_TITLES[key]))
-  win.counter:SetText(string.format(L("Step %d of %d"), module.step, #module.STEPS))
+  win.header:SetText(L(leading and "Guild leader setup" or "Guilded setup"))
+  win.title:SetText(L(STEP_TITLES[key] or leader().TITLES[key]))
+  win.counter:SetText(string.format(L("Step %d of %d"), module.step, #steps()))
   -- A green check when the step is done (detected, or visited for the informational ones).
   local done = module.stepDone(key)
   win.check:SetText(done and "|TInterface\\RaidFrame\\ReadyCheck-Ready:20|t" or "")
@@ -339,6 +350,7 @@ function module.render()
   under(win.directBox.caption, linkY); under(win.directBox, linkY + 16, 30)
   under(win.pageBox.caption, linkY + 44); under(win.pageBox, linkY + 60, 30)
   local lowest = key == "chat" and chatY + 24 or key == "companion" and linkY + 80 or below
+  if leader() then lowest = math.max(lowest, below + leader().render(win, key, below)) end
   win:SetHeight(math.max(HEIGHT, lowest + 70))
   showWidgets(win.companionWidgets, key == "companion")
   if key == "chat" then win.chatButton:Show() else win.chatButton:Hide() end
@@ -347,14 +359,30 @@ function module.render()
   for i, box in ipairs(win.checks) do
     if i <= #options then box:Show(); box.label:Show() else box:Hide(); box.label:Hide() end
   end
-  if module.step <= 1 then win.back:Hide() else win.back:Show() end
-  win.next:SetText(module.step >= #module.STEPS and L("Finish") or L("Next"))
+  if module.step <= 1 and not leading then win.back:Hide() else win.back:Show() end
+  -- The leader's pages were asked for: "Don't show again" is about the member setup.
+  if leading then win.never:Hide() else win.never:Show() end
+  local last = module.step >= #steps() and not (leading and not module.completed())
+  win.next:SetText(last and L("Finish") or L("Next"))
 end
 
 function module.go(step)
-  step = math.max(1, math.min(#module.STEPS, tonumber(step) or 1))
+  step = math.max(1, math.min(#steps(), tonumber(step) or 1))
   module.step = step
   module.render()
+end
+function module.current() return steps()[module.step] end
+
+function module.back()
+  if module.path == "leader" and module.step <= 1 then module.path = nil; module.go(1) else module.go(module.step - 1) end
+end
+
+-- The leader's pages lead into the member setup at the companion (somebody has to run it for the bot), unless that was finished before.
+function module.advance()
+  if module.step < #steps() then module.go(module.step + 1) return end
+  if module.path ~= "leader" then module.finish() return end
+  leader().finish()
+  if module.completed() then module.finish() else module.path = nil; module.go(2) end
 end
 
 function module.finish()
@@ -370,14 +398,16 @@ local pending = false        -- the player asked for it (/guilded setup) during 
 local pendingAuto = false    -- the automatic first-login open is waiting for a quiet moment
 
 -- Opens the window. `auto` is true for the automatic first-login open (it then waits for a quiet moment).
-function module.open(auto, keepStep)
+-- `path`: "leader" opens the guild leader's pages (/guilded setup leader).
+local pendingPath
+function module.open(auto, keepStep, path)
   if not db() then return false end
   local inInstance = false
   if auto and IsInInstance then local ok, value = pcall(IsInInstance); inInstance = ok and value == true end
   if inCombat() or loading or inInstance then
     -- Automatic opens wait for a quiet moment (not in a dungeon or battleground either): the next zone change
     -- or the next login retries. A typed /guilded setup in combat opens when the fight ends.
-    if auto then pendingAuto = true else pending = true end
+    if auto then pendingAuto = true else pending = true; pendingPath = path end
     if not auto and ns.message then ns.message(L("Open setup after combat.")) end
     return false
   end
@@ -391,7 +421,7 @@ function module.open(auto, keepStep)
     end
     win = frame
   end
-  if not keepStep then module.step = 1 end
+  if not keepStep then module.step = 1; module.path = path end
   win.manual = not auto
   local w = state()
   if w then w.shown[characterKey()] = true end
@@ -431,7 +461,7 @@ local function onEvent(_, event)
     if C_Timer and C_Timer.After then
       C_Timer.After(module.AUTO_DELAY, function() pcall(module.tryAutoOpen) end)
     end
-    if pending then pcall(module.open, false) end
+    if pending then pcall(module.open, false, false, pendingPath) end
   elseif event == "ZONE_CHANGED_NEW_AREA" then
     retryAuto()  -- left a dungeon or battleground
   elseif event == "PLAYER_LEAVING_WORLD" then
@@ -449,7 +479,7 @@ local function onEvent(_, event)
       hiddenByCombat = false
       pcall(module.open, false, true)
     elseif pending then
-      pcall(module.open, false)
+      pcall(module.open, false, false, pendingPath)
     else
       retryAuto()
     end

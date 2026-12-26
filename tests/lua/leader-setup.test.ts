@@ -1,0 +1,289 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it, vi } from "vitest";
+vi.setConfig({ testTimeout: 300000 });
+import { newLuaSession, type LuaSession } from "./harness.js";
+
+// Guild leader setup (NV3, 26 December 2026, Modules/LeaderSetup.lua): four pages inside the first-run window for officers.
+// Members keep the window they had, nobody is asked twice, and nothing leaves the game without its own button.
+let session: LuaSession | undefined;
+afterAll(() => { session?.close(); session = undefined; });
+
+const toc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "addon", "Guilded", "Guilded.toc"), "utf8");
+const FILES = toc.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.endsWith(".lua")).map((l) => l.replace(/\\/g, "/"));
+
+const WORLD = String.raw`
+  local numbers = { GetWidth = 100, GetHeight = 100, GetEffectiveScale = 1, GetFrameLevel = 1, GetLeft = 0, GetTop = 0, GetRight = 100, GetBottom = 0, GetStringWidth = 50 }
+  function CreateFrame(kind, name)
+    local f = { scripts = {}, shown = true, text = "", enabled = true }
+    setmetatable(f, { __index = function(_, k)
+      if numbers[k] then return function() return numbers[k] end end
+      if k == "GetText" then return function(self) return self.text end end
+      if k == "SetText" then return function(self, v) self.text = v or "" end end
+      if k == "Show" then return function(self) self.shown = true end end
+      if k == "Hide" then return function(self) self.shown = false end end
+      if k == "IsShown" then return function(self) return self.shown end end
+      if k == "Enable" then return function(self) self.enabled = true end end
+      if k == "Disable" then return function(self) self.enabled = false end end
+      if k == "HasFocus" or k == "GetChecked" or k == "IsVisible" then return function() return false end end
+      if k == "GetCenter" then return function() return 0, 0 end end
+      if k == "CreateFontString" or k == "CreateTexture" then return function() return CreateFrame() end end
+      return function(self) return self end
+    end })
+    f.SetScript = function(self, n, fn) self.scripts[n] = fn end
+    f.GetScript = function(self, n) return self.scripts[n] end
+    f.HookScript = function(self, n, fn) self.scripts[n] = self.scripts[n] or fn end
+    if name then NAMED = NAMED or {}; NAMED[name] = f; f.shown = false end
+    FRAMES[#FRAMES + 1] = f
+    return f
+  end
+  Minimap = CreateFrame(); UIParent = CreateFrame(); GameTooltip = CreateFrame(); UISpecialFrames = {}
+  function UnitIsPlayer() return true end
+  GuildedDB = nil; NS = {}
+  MOCK_UNITS = { player = { name = "Kev", buffs = {} } }
+  function GetInventoryItemLink() return nil end
+  function GetInventoryItemDurability() return nil end
+  function InCombatLockdown() return IN_COMBAT end
+  function IsInInstance() return false, "none" end
+  RANK = 0
+  function GetGuildInfo() return "Test Guild", "Rank", RANK end
+  C_Timer = { After = function(delay, fn) TIMERS[#TIMERS + 1] = { delay = delay, fn = fn } end }
+  TIMERS, SAID = {}, {}
+  SendChatMessage = function(text, channel) SAID[#SAID + 1] = tostring(channel) .. ": " .. text end
+  C_ChatInfo.SendChatMessage = SendChatMessage
+  function runTimers() local t = TIMERS; TIMERS = {}; for _, x in ipairs(t) do x.fn() end end
+  -- The game's calendar: one day's guild events, kept by day number.
+  CALENDAR = { days = {}, added = 0 }
+  C_DateAndTime = { GetCurrentCalendarTime = function() return { year = 2027, month = 1, monthDay = 15, hour = 8, minute = 0 } end }
+  CALENDAR_API = {
+    OpenCalendar = function() end, SetAbsMonth = function() end, CanAddEvent = function() return true end,
+    GetNumDayEvents = function(offset, day) return #(CALENDAR.days[offset .. "/" .. day] or {}) end,
+    GetDayEvent = function(offset, day, i) return CALENDAR.days[offset .. "/" .. day][i] end,
+    CreateGuildSignUpEvent = function() CALENDAR.draft = { calendarType = "GUILD_EVENT", startTime = {} } end,
+    EventSetTitle = function(v) CALENDAR.draft.title = v end, EventSetDescription = function(v) CALENDAR.draft.description = v end,
+    EventSetType = function(v) CALENDAR.draft.eventType = v end,
+    EventSetDate = function(m, d, y) local t = CALENDAR.draft.startTime; t.month, t.monthDay, t.year = m, d, y end,
+    EventSetTime = function(h, m) local t = CALENDAR.draft.startTime; t.hour, t.minute = h, m end,
+    AddEvent = function() CALENDAR.added = CALENDAR.added + 1; CALENDAR.last = CALENDAR.draft end }
+  -- What the server does a moment later.
+  function calendarAnswers() local t = CALENDAR.last.startTime; local k = (t.month - 1) .. "/" .. t.monthDay; CALENDAR.days[k] = { CALENDAR.last } end
+`;
+
+// One session for the file (loading the whole addon is slow); every test starts from a guild leader's fresh install.
+function addon(): LuaSession {
+  if (!session) {
+    session = newLuaSession();
+    session.run(WORLD);
+    for (const file of FILES) session.load(file);
+    session.run(`fire_event("PLAYER_LOGIN"); W = NS.firstRunSetup; M = NS.leaderSetup`);
+  }
+  session.run(`
+    IN_COMBAT = false; RANK = 0; C_Calendar = CALENDAR_API; CALENDAR.days, CALENDAR.added, CALENDAR.last = {}, 0, nil
+    fire_event("PLAYER_REGEN_ENABLED"); fire_event("PLAYER_ENTERING_WORLD")
+    if W.frame() then W.frame():Hide() end
+    local d, s = NS.getDb(), NS.getSettings()
+    GuildedStandings, GuildedRaids, GuildedCompanion = nil, nil, nil
+    d.setupWizard, d.localGuild, d.lootRules, d.standings, d.officerBridge, d.calendarEvents = nil, nil, nil, nil, nil, nil
+    s.setupMode, s.activeCore, s.lootMode = "local", nil, nil
+    TIMERS, SAID, CHAT_LOG = {}, {}, {}
+    F = function() return W.frame() end
+    function press(b) assert(b.shown and b.enabled, "not pressable"); b.scripts.OnClick(b) end
+    -- The visible button with this text.
+    function button(text) for _, f in ipairs(FRAMES) do if f.scripts.OnClick and f.text == text then return f end end error("no button " .. text) end
+  `);
+  return session;
+}
+const at = (s: LuaSession) => s.run(`return tostring(W.path) .. ":" .. tostring(W.current())`);
+
+describe("who gets the guild leader pages", () => {
+  it("leaves a member's window as it was: no question, the same five steps", () => {
+    const s = addon();
+    s.run(`RANK = 4; NS.runCommand("setup")`);
+    expect(s.run(`return tostring(M.asks()) .. tostring(button("Yes, set up my guild").shown and M.asks())`)).toBe("falsefalse");
+    expect(s.run(`return F().counter.text .. "|" .. F().header.text .. "|" .. M.render(F(), "welcome", 100)`)).toBe("Step 1 of 5|Guilded setup|0");
+    s.run(`press(F().next)`);
+    expect(at(s)).toBe("nil:companion");
+    s.run(`NS.runCommand("setup leader")`);
+    expect(at(s)).toBe("nil:companion");
+    expect(s.chat().join("\n")).toContain("for the guild leader and officers");
+  });
+
+  it("asks the guild leader and officers on the welcome page, and only until they answered", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup")`);
+    expect(s.run(`return tostring(M.asks()) .. M.render(F(), "welcome", 100)`)).toBe("true84");
+    s.run(`press(button("No, just me"))`);
+    expect(at(s)).toBe("nil:companion");
+    s.run(`NS.runCommand("setup")`);
+    expect(s.run(`return tostring(M.asks())`)).toBe("false");
+    // The command still opens the pages.
+    s.run(`NS.runCommand("setup leader")`);
+    expect(at(s)).toBe("leader:bot");
+  });
+
+  it("does not ask a guild that is set up already", () => {
+    const s = addon();
+    s.run(`GuildedStandings = { updatedAt = "2027-01-14T10:00:00Z" }; NS.getSettings().setupMode = "connected"
+      NS.getDb().lootRules = { default = "EPGP", cores = { { id = "c1", name = "Tuesday", mode = "COUNCIL" } } }`);
+    expect(s.run(`return tostring(M.asks())`)).toBe("false");
+  });
+
+  it("opens nothing by itself for someone who closed or finished the setup before", () => {
+    const s = addon();
+    for (const field of ["done", "dismissed"]) {
+      s.run(`NS.getDb().setupWizard = { ${field} = true }; TIMERS = {}; fire_event("PLAYER_ENTERING_WORLD"); runTimers()`);
+      expect(s.run(`return tostring(W.isOpen())`)).toBe("false");
+    }
+    expect(s.run(`return #SAID`)).toBe("0");
+  });
+});
+
+describe("walking the pages", () => {
+  it("goes through the four pages and on to the member steps at the companion", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup"); press(button("Yes, set up my guild"))`);
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) { seen.push(at(s) + " " + s.run(`return F().counter.text`)); s.run(`press(F().next)`); }
+    expect(seen).toEqual(["leader:bot Step 1 of 4", "leader:loot Step 2 of 4", "leader:raid Step 3 of 4", "leader:share Step 4 of 4"]);
+    expect(at(s)).toBe("nil:companion");
+    expect(s.run(`return tostring(M.asks())`)).toBe("false");
+    // Walking through sent and changed nothing.
+    expect(s.run(`return #SAID .. "|" .. CALENDAR.added .. "|" .. tostring(M.core())`)).toBe("0|0|nil");
+  });
+
+  it("goes back to the question, and ends with Finish when the member setup was done before", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup"); press(button("Yes, set up my guild")); press(F().back)`);
+    expect(at(s)).toBe("nil:welcome");
+    s.run(`NS.getDb().setupWizard.done = true; NS.runCommand("setup leader"); W.go(4)`);
+    expect(s.run(`return F().next.text`)).toBe("Finish");
+    s.run(`press(F().next)`);
+    expect(s.run(`return tostring(W.isOpen())`)).toBe("false");
+  });
+
+  it("comes back on the same page after a fight, and waits when asked for during one", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(3); IN_COMBAT = true; fire_event("PLAYER_REGEN_DISABLED")`);
+    expect(s.run(`return tostring(W.isOpen())`)).toBe("false");
+    s.run(`IN_COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(s.run(`return tostring(W.isOpen())`) + at(s)).toBe("trueleader:raid");
+    s.run(`F():Hide(); IN_COMBAT = true; NS.runCommand("setup leader")`);
+    expect(s.run(`return tostring(W.isOpen())`)).toBe("false");
+    s.run(`IN_COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(at(s)).toBe("leader:bot");
+  });
+});
+
+describe("the bot page", () => {
+  it("gives the officer page to copy and says what waits for approval", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader")`);
+    expect(s.run(`return F().body.text`)).toContain("once your server is approved");
+    expect(s.run(`return M.render(F(), "bot", 100)`)).toBe("40");
+    const paths = JSON.parse(readFileSync("site/pages.json", "utf8")) as unknown;
+    expect(JSON.stringify(paths)).toContain('"path":"guide/officers/"');
+    expect(s.run(`return M.PAGE .. " " .. M.PAGE_FR`)).toBe("https://guildedwow.com/guide/officers/ https://guildedwow.com/fr/guide/officers/");
+    // "The first button on that page adds the bot".
+    for (const file of ["site/pages/guide-officers.md", "site/pages/guide-officers.fr.md"]) {
+      const first = /<a class="button"[^>]*href="([^"]+)"/.exec(readFileSync(file, "utf8"));
+      expect(first?.[1], file).toContain("https://discord.com/oauth2/authorize");
+    }
+  });
+
+  it("is ticked once Discord data arrives, not from an officer's in-game standings", () => {
+    const s = addon();
+    s.run(`NS.getDb().standings = { updatedAt = "2027-01-14T10:00:00Z", players = {}, localPublish = true, from = "Kev (in game)" }`);
+    expect(s.run(`return tostring(M.stepDone("bot"))`)).toBe("false");
+    s.run(`NS.getDb().standings = { updatedAt = "2027-01-14T10:00:00Z", players = {}, from = "companion" }; NS.runCommand("setup leader")`);
+    expect(s.run(`return tostring(M.stepDone("bot")) .. M.render(F(), "bot", 100)`)).toBe("true0");
+    expect(s.run(`return F().body.text`)).toContain("the bot is connected");
+  });
+});
+
+describe("the loot page", () => {
+  it("saves nothing until Save, then makes the raid team with that rule", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(2)`);
+    expect(s.run(`return tostring(button("Save loot rule").enabled)`)).toBe("false");
+    s.run(`local rows = {}; for _, f in ipairs(FRAMES) do if rawget(f, "help") then rows[#rows + 1] = f end end; press(rows[2])`);
+    expect(s.run(`return tostring(M.core()) .. tostring(button("Save loot rule").enabled)`)).toBe("niltrue");
+    s.run(`press(button("Save loot rule"))`);
+    expect(s.run(`local c = M.core(); return c.name .. "|" .. c.mode .. "|" .. NS.loot.mode()`)).toBe("Main raid|COUNCIL|COUNCIL");
+    expect(s.run(`return tostring(M.stepDone("loot")) .. " " .. F().body.text`)).toContain("Saved: Main raid (loot council)");
+  });
+
+  it("changes the rule of the team that is there, without a second team", () => {
+    const s = addon();
+    s.run(`NS.localGuild.create("Tuesday MC"); NS.localGuild.configure(M.core().id, "RESERVE", 3); M.saveLoot("PRIORITY", "Main raid")`);
+    expect(s.run(`local c = NS.localGuild.rules().cores; return #c .. c[1].name .. c[1].mode .. c[1].reserves`)).toBe("1Tuesday MCPRIORITY3");
+  });
+
+  it("leaves a connected guild's rules to Discord", () => {
+    const s = addon();
+    s.run(`NS.getSettings().setupMode = "connected"; NS.getDb().lootRules = { default = "EPGP", cores = { { id = "c1", name = "Tuesday", mode = "COUNCIL" } } }
+      NS.runCommand("setup leader"); W.go(2)`);
+    expect(s.run(`return F().body.text`)).toContain("come from Discord: Tuesday (loot council)");
+    expect(s.run(`return M.render(F(), "loot", 100) .. NS.getSettings().setupMode`)).toBe("0connected");
+  });
+});
+
+describe("the raid night page", () => {
+  it("adds one guild raid at the chosen day and hour, only from the button", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(3); M.move(-6, 30)`);
+    expect(s.run(`return CALENDAR.added`)).toBe("0");
+    s.run(`press(button("Add to the guild calendar"))`);
+    expect(s.run(`local e = CALENDAR.last; local t = e.startTime; return table.concat({ CALENDAR.added, e.title, e.eventType, t.year, t.month, t.monthDay, t.hour, t.minute }, "|")`))
+      .toBe("1|Raid night|0|2027|1|16|20|30");
+    // An in-game plan has no Discord hour to explain.
+    expect(s.run(`return CALENDAR.last.description`)).toBe("Planned with Guilded. Sign up here so we know who comes.");
+    // Sent is not "there" until the game's calendar shows it.
+    expect(s.run(`return tostring(M.stepDone("raid")) .. " " .. F().body.text`)).toMatch(/^false Sent to the guild calendar: Raid night/);
+    s.run(`calendarAnswers(); runTimers()`);
+    expect(s.run(`return tostring(M.stepDone("raid")) .. " " .. F().body.text`)).toContain("In the guild calendar: Raid night, Sat 16 Jan 20:30");
+    s.run(`M.move(6, -30)`);
+  });
+
+  it("refuses an hour that is over, and says why the game refused", () => {
+    const s = addon();
+    s.run(`M.move(-7, -720)`); // today 08:00, the mock's now
+    s.run(`M.move(0, -60)`);
+    expect(s.run(`return tostring(M.addRaid("Raid")) .. CALENDAR.added`)).toBe("false0");
+    s.run(`M.move(7, 780); C_Calendar = setmetatable({ CanAddEvent = function() return false end }, { __index = CALENDAR_API })`);
+    expect(s.run(`return tostring(M.addRaid("Raid")) .. CALENDAR.added`)).toBe("false0");
+    expect(s.chat().join("\n")).toContain("This character cannot add calendar events right now.");
+  });
+
+  it("knows a night that is planned already, and versions of the game without a calendar", () => {
+    const s = addon();
+    s.run(`GuildedRaids = { { id = "r1", title = "Molten Core", at = "2027-01-17T20:00:00Z" } }; NS.runCommand("setup leader"); W.go(3)`);
+    expect(s.run(`return tostring(M.stepDone("raid")) .. " " .. F().body.text`)).toContain("Next raid: Molten Core");
+    s.run(`GuildedRaids = nil; C_Calendar = nil; W.render()`);
+    expect(s.run(`return M.render(F(), "raid", 100) .. " " .. F().body.text`)).toMatch(/^0 This game version has no guild calendar/);
+  });
+});
+
+describe("the line for the guild", () => {
+  it("goes to guild chat once, from its button", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(4)`);
+    expect(s.run(`return #SAID`)).toBe("0");
+    // While the game locks chat the line stays unsent and the button stays usable.
+    s.run(`C_ChatInfo.InChatMessagingLockdown = function() return true end; press(button("Share in guild chat"))`);
+    expect(s.run(`return #SAID .. tostring(M.stepDone("share"))`)).toBe("0false");
+    s.run(`C_ChatInfo.InChatMessagingLockdown = nil; press(button("Share in guild chat"))`);
+    expect(s.run(`return table.concat(SAID, "/")`)).toBe("GUILD: We use Guilded for our raids, our loot and our dungeon runs. The addon is free: guildedwow.com/guide/start");
+    expect(s.run(`return tostring(M.share()) .. #SAID .. tostring(M.stepDone("share"))`)).toBe("false1true");
+  });
+
+  it("fits in one chat message in every language", () => {
+    const s = addon();
+    for (const lang of ["en", "fr", "de", "es"]) {
+      s.run(`NS.getSettings().language = "${lang}"`);
+      expect(Number(s.run(`return #M.shareText()`)), lang).toBeLessThanOrEqual(255);
+      expect(s.run(`return M.shareText()`)).toContain("guildedwow.com/guide/start");
+    }
+    s.run(`NS.getSettings().language = nil`);
+  });
+});

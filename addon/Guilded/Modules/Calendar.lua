@@ -649,7 +649,8 @@ function calendar.createEvent(raid)
     C_Calendar.EventSetTitle(string.sub(raid.title, 1, 30))
     if has("EventSetDescription") then
       local description = raid.note or ("Guilded raid" .. (raid.core and (" - " .. raid.core) or ""))
-      description = calendar.timeLine(raid.at, raid.cal) .. "\n" .. description
+      -- plain: a night planned in game (LeaderSetup.lua), with no Discord hour to explain.
+      if not raid.plain then description = calendar.timeLine(raid.at, raid.cal) .. "\n" .. description end
       if raid.id ~= "" and raid.id:match("^[%w_-]+$") and not raid.id:match("^discord:") then
         description = "[Guilded raid:" .. raid.id .. "]\n" .. description
       end
@@ -657,6 +658,7 @@ function calendar.createEvent(raid)
     end
     C_Calendar.EventSetDate(clock.month, clock.monthDay, clock.year)
     C_Calendar.EventSetTime(clock.hour, clock.minute)
+    if raid.eventType and has("EventSetType") then C_Calendar.EventSetType(raid.eventType) end
     C_Calendar.AddEvent()
   end)
   if not ok then return false, tostring(err) end

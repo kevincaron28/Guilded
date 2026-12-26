@@ -612,7 +612,6 @@ local DE = {
   ["Preview actions"] = "Aktionsvorschau",
   ["Preview GRM"] = "GRM-Vorschau",
   ["PvP"] = "PvP",
-  ["Raid night"] = "Raidabend",
   ["Raid target icon on your target"] = "Raid-Zielsymbol auf deinem Ziel",
   ["Ready: press Enter in the chat box to apply the guild message."] = "Bereit: Dr\195\188cke Enter im Chatfenster, um die Gildennachricht zu \195\188bernehmen.",
   ["Received by Discord. See Season for official points."] = "Von Discord empfangen. Offizielle Punkte findest du unter Saison.",
@@ -1240,7 +1239,6 @@ local ES = {
   ["Preview actions"] = "Vista previa de acciones",
   ["Preview GRM"] = "Vista previa de GRM",
   ["PvP"] = "JcJ",
-  ["Raid night"] = "Noche de banda",
   ["Raid target icon on your target"] = "Icono de objetivo de banda en tu objetivo",
   ["Ready: press Enter in the chat box to apply the guild message."] = "Listo: pulsa Intro en el cuadro de chat para aplicar el mensaje de hermandad.",
   ["Received by Discord. See Season for official points."] = "Recibido por Discord. Consulta Temporada para ver los puntos oficiales.",
@@ -1697,7 +1695,6 @@ FR["Unranked"] = "Non class\195\169"
 
 -- Sidebar sections, bidding status and backup (6.3: these showed in English in French clients).
 FR["Overview"] = "Vue d'ensemble"
-FR["Raid night"] = "Soir de raid"
 FR["Fun and runs"] = "Jeux et donjons"
 
 -- 6.3: data freshness on Home and the loot system when each core decides.

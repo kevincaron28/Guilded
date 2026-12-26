@@ -58,16 +58,17 @@ stored rows are still in the database (stage 7 was declined).
      rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
      WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
    - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
-     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
-     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
-     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`). `_classic_` names none, so `companion/client-build.mjs`
+     reads what Battle.net installed there: the product in `_classic_\.flavor.info` and its version in `.build.info`
+     (5.5.x is Mists Classic, AN4); without those files it stays unjudged. The companion finds and offers every
+     version's saved file (WoW Forever's first), never moves a connection to another version's file (`gameFolderEdition` in
      `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
      (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
      belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
      another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
      the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
-     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
-     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     A Mists Classic install in `_classic_` gets its addon installs and updates too (AN4). Still open: the unsigned
+     "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
      Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
      Discord.
    - **S2, features:** about 190 places in `src/` (90 files) say `"forever"`. Most are WoW Forever's own rules and

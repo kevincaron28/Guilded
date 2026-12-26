@@ -109,6 +109,7 @@
           "saved-folder.mjs",
           "addon-install.mjs",
           "wow-folder.mjs",
+          "client-build.mjs",
           "active-games.mjs",
           "revoke.mjs",
           "problems.mjs",

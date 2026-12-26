@@ -27,7 +27,7 @@ const wholeRun = (run: GuildRecordRun): boolean => {
  */
 export function guildRecordRun(run: GuildRecordRun, band: LevelBand | undefined, rules?: BracketedRules | NovemberRules): boolean {
   // Callers pass validated rules: this runs once per stored run, so it only reads the version.
-  const bracketed = rules?.version === 6 ? rules : undefined;
+  const bracketed = rules?.version === 6 ? rules as BracketedRules : undefined;
   if (bracketed?.bossScoring?.version !== 3 && !wholeRun(run)) return false;
   const ofGuild = { ...run, players: run.players.map((p) => ({ ...p, memberId: p.memberId ?? (p.inGuild ? "guild" : null) })) };
   if (!bracketed || currentIntegrityPolicy(bracketed)) return participationRecordEligible(ofGuild, band, rules);

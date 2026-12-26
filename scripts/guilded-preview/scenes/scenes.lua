@@ -149,6 +149,15 @@ scene("popup-milestone", popup(function()
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))
+-- The same evening with a long list, a real raid's names and notes: two pages of bids, one of them waiting for its second press.
+scene("page-loot-bids-long", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" })
+  for i, name in ipairs({ "Alder Ashwood", "Mirabelle Songwind", "Thorga Wolfheart", "Bastien Mistral", "Oona Brackenfoot", "Petit Voleur", "Xalda Emberveil", "Grokdar Ironhide" }) do NS.bidding.addBid(name, 40 + (i * 7) % 5 * 15) end
+  NS.windowState().lootRows.rows[1].button:GetScript("OnClick")(NS.windowState().lootRows.rows[1].button) end))
 scene("page-council-open", page("Council", function() NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.simulateCouncil() end))
+-- Last, because it changes the loot system: a core that decides by loot council has its own page, here closed and waiting for the officers.
+scene("page-council-rows", page("Council", function() NS.getSettings().lootMode = "COUNCIL"
+  NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.council.addResponse("Oona Brackenfoot", "bis", "Helm of Wrath (76)"); NS.council.addResponse("Alder Ashwood", "bis", "Lionheart Helm (56)")
+  NS.council.addResponse("Thorga Wolfheart", "up", ""); NS.council.addResponse("Petit Voleur", "os", ""); NS.council.addResponse("Bastien Mistral", "pass", ""); NS.commandHandlers["council"]({ "close" })
+  NS.council.addVote("Nora Lightwell", NS.council.current.id, "Oona Brackenfoot"); NS.onLootChange(); NS.windowState().selectTabByName("Council") end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

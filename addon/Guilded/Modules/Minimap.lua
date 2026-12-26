@@ -693,10 +693,13 @@ local function buildLootPage(page)
   local cancel = forModule("bidding", at(newButton(page, "Cancel", 80), page, 322, -114))
   confirmClick(cancel, "Cancel", function() run("bid cancel") end)
 
-  ui.bidStatus = forModule("bidding", at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146))
-  ui.bidStatus:SetWidth(PAGE_WIDTH)
+  -- The bids (or the council answers) as rows with an Award button each: Modules/LootAnswers.lua. Its place never changes size, so
+  -- nothing below it moves under the mouse while bids come in.
+  ui.lootRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { bids = true, awarded = function() ui.itemBox:SetText("") end })
+  at(ui.lootRows.frame, page, 0, -144)
 
-  at(newLabel(page, "Or skip bidding: give it straight to the selected Player for Min GP", "GameFontNormalSmall"), page, 0, -262)
+  at(newLabel(page, "Or skip bidding: give it straight to the selected Player for Min GP", "GameFontNormalSmall"), page, 0, -298)
   at(newButton(page, "Give directly", 110, function()
     local name, link, n = needPlayer(), item(), minGp()
     if name and link and n then
@@ -705,14 +708,14 @@ local function buildLootPage(page)
       if n > 0 then run("gp " .. name .. " " .. n .. " " .. plain) end
       ui.itemBox:SetText("")
     end
-  end), page, 0, -278)
-  forModule("bidding", at(newLabel(page, "Pugs without the addon bid by whispering you a number.", "GameFontDisableSmall"), page, 116, -283))
+  end), page, 0, -314)
+  forModule("bidding", at(newLabel(page, "Pugs without the addon bid by whispering you a number.", "GameFontDisableSmall"), page, 116, -319))
 
   -- Epic items seen dropping (Loot.lua): one click starts each the way this core decides loot.
-  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -306)
+  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -342)
   ui.dropRows = {}
   for i = 1, 4 do
-    local y = -322 - (i - 1) * 20
+    local y = -358 - (i - 1) * 20
     local row = {}
     row.button = at(newButton(page, L("Drop"), 60, function()
       if row.index then run("drops " .. row.index) end
@@ -721,9 +724,9 @@ local function buildLootPage(page)
     row.label:SetWidth(PAGE_WIDTH - 66)
     ui.dropRows[i] = row
   end
-  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -326)
+  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -362)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
-  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -404)
+  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -440)
   ui.tradeText:SetWidth(PAGE_WIDTH)
 end
 
@@ -918,15 +921,11 @@ local function buildCouncilPage(page)
     run("council award")
     ui.councilItemBox:SetText("")
   end), page, 166, -134)
-  -- Another officer's council: vote for the selected Player (the host counts the votes).
-  ui.councilVote = at(newButton(page, "Vote for selected", 130, function()
-    local name = needPlayer()
-    if name then run("council vote " .. name) end
-  end), page, 292, -134)
-
-  ui.councilStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -170)
-  ui.councilStatus:SetWidth(PAGE_WIDTH)
-  at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -300)
+  -- Another officer's council shows in the rows below with a Vote button each (the host counts the votes).
+  ui.councilRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
+  at(ui.councilRows.frame, page, 0, -168)
+  at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
 end
 
 -- Local guild: set up a guild's raid teams and loot without Discord, in three numbered steps, each
@@ -2412,26 +2411,15 @@ refresh = function()
       ui.epgpInfo:SetText(table.concat(lines, "\n"))
     end
 
-    if ui.councilStatus then
-      local councilText = moduleOn("council") and ns.council and ns.council.statusText and ns.council.statusText() or ""
-      local voting = moduleOn("council") and ns.council and ns.council.voting
-      if voting and not ns.council.current then
-        local names = {}
-        for i, entry in ipairs(voting.candidates) do table.insert(names, string.format("%d. %s (%s)", i, ns.displayName(entry.name), entry.tier)) end
-        councilText = string.format(L("Vote for %s: %s"), voting.item, table.concat(names, ", "))
-          .. (voting.mine and ("\n" .. string.format(L("Your vote: %s for %s."), voting.mine, voting.item)) or "")
-      end
-      ui.councilStatus:SetText(councilText)
+    if ui.councilRows then
+      ui.councilRows.draw()
       local session = moduleOn("council") and ns.council and ns.council.current
       if session and session.open and not ui.councilTickPending and C_Timer then
         ui.councilTickPending = true
         C_Timer.After(1, function() ui.councilTickPending = false; refresh() end)
       end
     end
-    local activeCouncil = moduleOn("council") and ns.council and ns.council.current
-    ui.bidStatus:SetText(activeCouncil and ns.council.statusText(4)
-      or (moduleOn("bidding") and ns.bidding and ns.bidding.statusText and ns.bidding.statusText() or ""))
-    if activeCouncil or moduleOn("bidding") then ui.bidStatus:Show() else ui.bidStatus:Hide() end
+    ui.lootRows.draw()
     if ui.dropRows and ns.loot and ns.loot.drops then
       local drops = ns.loot.drops()
       for i, row in ipairs(ui.dropRows) do
@@ -2447,10 +2435,6 @@ refresh = function()
       end
       ui.dropEmpty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
       ui.tradeText:SetText(ns.loot.tradesText and ns.loot.tradesText() or "")
-    end
-    if ui.councilVote then
-      local voting = ns.council and ns.council.voting
-      if voting then ui.councilVote:Show() else ui.councilVote:Hide() end
     end
     -- Keep the bid countdown moving while bidding is open.
     local auction = moduleOn("bidding") and ns.bidding and ns.bidding.current

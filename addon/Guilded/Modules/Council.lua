@@ -471,30 +471,44 @@ function council.restore()
   if ns.onCouncilChange then pcall(ns.onCouncilChange) end
 end
 
--- Short description for the window.
+-- What an officer weighs beside an answer, one short text each.
+function council.notes(r)
+  local extra = {}
+  if r.reserved then table.insert(extra, L("reserved")) end
+  if r.belowMin then table.insert(extra, L("below min EP")) end
+  if r.votes > 0 then table.insert(extra, string.format(L(r.votes == 1 and "%d vote" or "%d votes"), r.votes)) end
+  if r.wish then table.insert(extra, L("wishlist")) end
+  if r.gear then table.insert(extra, string.format(L("wears %s"), r.gear)) end
+  return extra
+end
+function council.answerText(session, r)
+  return session.kind == "priority" and L(r.tier == "os" and "off-spec" or "wants it") or L(TIERS[r.tier].label)
+end
+-- The item, its price, the time left and how many passed, on one line.
+function council.headText()
+  local session = council.current
+  if not session then return L("No loot council running.") end
+  local left = math.max(0, math.floor(session.endsAt - clock()))
+  local passes = passCount(session)
+  return string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
+    session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or "",
+    session.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")) ..
+    (passes > 0 and ("  |cff999999" .. string.format(L("%d passed."), passes) .. "|r") or "")
+end
+
+-- Short description for /guilded council status (the window draws rows: LootAnswers.lua).
 function council.statusText(limit)
   local session = council.current
   if not session then return L("No loot council running.") end
   local ranked = rankedResponses(session)
-  local left = math.max(0, math.floor(session.endsAt - clock()))
-  local lines = { string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
-    session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or "",
-    session.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")) }
+  local lines = { council.headText() }
   for i = 1, math.min(limit or 10, #ranked) do
     local r = ranked[i]
-    local extra = {}
-    if r.reserved then table.insert(extra, L("reserved")) end
-    if r.belowMin then table.insert(extra, L("below min EP")) end
-    if r.votes > 0 then table.insert(extra, string.format(L(r.votes == 1 and "%d vote" or "%d votes"), r.votes)) end
-    if r.wish then table.insert(extra, L("wishlist")) end
-    if r.gear then table.insert(extra, string.format(L("wears %s"), r.gear)) end
-    local answer = session.kind == "priority" and L(r.tier == "os" and "off-spec" or "wants it") or L(TIERS[r.tier].label)
-    table.insert(lines, string.format("%d. %s  %s  (PR %.2f)%s", i, r.name, answer, r.pr,
+    local extra = council.notes(r)
+    table.insert(lines, string.format("%d. %s  %s  (PR %.2f)%s", i, r.name, council.answerText(session, r), r.pr,
       #extra > 0 and ("  - " .. table.concat(extra, ", ")) or ""))
   end
   if #ranked == 0 then table.insert(lines, L("No answers yet.")) end
-  local passes = passCount(session)
-  if passes > 0 then table.insert(lines, string.format(L("%d passed."), passes)) end
   return table.concat(lines, "\n")
 end
 

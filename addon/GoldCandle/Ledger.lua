@@ -317,7 +317,7 @@ local function finish(reason)
   ns.mailSummary=nil
   if summary then
     ns.tell(string.format(L("Mail collected: %s from %d sales, %d items, %d expired."),
-      ns.money(summary.money),summary.sales,summary.items,summary.expired) .. (reason and (" " .. reason) or ""))
+      ns.ownMoney(summary.money),summary.sales,summary.items,summary.expired) .. (reason and (" " .. reason) or ""))
     -- The summary card (Window.lua) with the real profit of the sales just collected, and a sound.
     if summary.sales>0 and summary.since and ns.flipTotals then
       local ok,totals=pcall(ns.flipTotals,summary.since,ns.charKey())
@@ -375,7 +375,7 @@ local function reconcile()
   mailbox=scanMailbox()
   if pending and confirmMail(pending,mailbox) then
     pending=nil
-    if opening then ns.after(0.3,ns.openStep) end
+    if opening then opening.failed=0; ns.after(0.3,ns.openStep) end
   end
 end
 
@@ -402,7 +402,13 @@ local function beginMail(index, takeMoney, slot)
     reconcile()
     if pending==action then
       pending=nil
-      if opening then finish(L("A mail action could not be confirmed. Try again.")) end
+      -- One mail that cannot be taken (a unique item you already have) does not hold back the others. Three in a
+      -- row and the mailbox itself is not answering.
+      if opening then
+        opening.skip[mail.key], opening.failed = true, opening.failed+1
+        opening.reason=L("A mail action could not be confirmed. Try again.")
+        if opening.failed>=3 then finish(opening.reason) else ns.openStep() end
+      end
     end
   end)
   return true
@@ -418,7 +424,7 @@ end
 function ns.openAll()
   if opening or pending then return end
   mailbox=scanMailbox()
-  opening={}
+  opening={skip={},failed=0}
   ns.mailSummary={money=0,sales=0,expired=0,items=0,since=ns.now()}
   ns.openStep()
   if ns.refreshMail then ns.refreshMail() end
@@ -428,23 +434,23 @@ function ns.openStep()
   if not opening or pending then return end
   for i=(GetInboxNumItems and GetInboxNumItems() or 0),1,-1 do
     local mail=mailbox[i]
-    if mail and not mail.blocked then
+    if mail and not mail.blocked and not opening.skip[mail.key] then
       if mail.money>0 and TakeInboxMoney and beginMail(i,true) then
         TakeInboxMoney(i)
         return
       end
       local slot=next(mail.items)
       if slot and TakeInboxItem then
-        local free=freeBagSlots()
-        if free==0 then return finish(L("Your bags are full.")) end
-        if beginMail(i,false,slot) then
+        -- Full bags leave the items; the gold of the other mails still comes.
+        if freeBagSlots()==0 then opening.reason=L("Your bags are full.")
+        elseif beginMail(i,false,slot) then
           TakeInboxItem(i,slot)
           return
         end
       end
     end
   end
-  finish()
+  finish(opening.reason)
 end
 
 function ns.isOpeningMail() return opening~=nil end

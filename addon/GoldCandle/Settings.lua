@@ -64,7 +64,7 @@ function ns.priceCommand(rest)
   local id, tail
   if link then
     id = ns.itemID(link)
-    tail = rest:gsub("|c%x+|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
+    tail = rest:gsub("|c.-|H.-|h.-|h|r", ""):gsub("|H.-|h.-|h", "")
   else
     -- The field is the first known word; everything before it is the item's name.
     local words = {}

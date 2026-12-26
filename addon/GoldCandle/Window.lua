@@ -461,6 +461,7 @@ local function drawToday()
     footer.status:SetText(string.format(L("Daily run, step %d of %d: %s."), r.step, #ns.ROUTINE_STEPS, L(STEP_LABEL[kind])) .. "  " .. status)
     footer.scan:SetLabel(L("Next step"))
     footer.full:SetShown(true)
+    footer.full:SetEnabled(true) -- the scan button's 15 minutes do not hold it back
     footer.full:SetLabel(L("Stop the run"))
     local steps = {}
     for k, step in ipairs(ns.ROUTINE_STEPS) do
@@ -523,6 +524,7 @@ local function drawToday()
   footer.skip:SetShown(false)
   footer.budget:SetShown(false)
   footer.action:SetShown(ns.ahOpen)
+  footer.action:SetEnabled(true)
   footer.action:SetLabel(L("Start the daily run"))
   list.emptyText = ""
 end
@@ -995,14 +997,14 @@ local function drawInbox()
     local label = kindTag(m.k) .. "  " .. (m.transit and ("|cff9d9d9d" .. L("on its way") .. "|r ") or "") .. (m.s or "")
     local count = 0
     for _, item in ipairs(m.items or {}) do count = count + (item[2] or 1) end
-    local soon = m.exp and (m.m or 0) + count > 0 and m.exp - ns.now() < 3 * 86400
+    local soon = m.exp and (m.m or 0) + count > 0 and not ns.mailGone(m) and m.exp - ns.now() < 3 * 86400
     data[#data + 1] = { id = first and first[1] or nil, icon = not first and "Interface\\Icons\\INV_Letter_15" or nil, name = label,
-      a = count > 0 and tostring(count) or "", b = (m.m or 0) > 0 and ns.money(m.m) or (m.cod and ("|cffe05050" .. ns.money(m.cod) .. "|r") or ""),
+      a = count > 0 and tostring(count) or "", b = (m.m or 0) > 0 and ns.ownMoney(m.m) or (m.cod and ("|cffe05050" .. ns.money(m.cod) .. "|r") or ""),
       c = timeLeft(m.exp), mark = soon,
       hint = (m.j and (m.j .. "\n") or "") .. (count > 0 and itemsText(m.items) or L("No items.")) .. (soon and ("\n|cffe05050" .. L("Runs out soon: take it, or it goes back to its sender (auction house mail is lost).") .. "|r") or "") }
   end
   local t = ns.mailTotals()
-  footer.status:SetText(string.format(L("%d mails on %d characters: %s and %d items waiting.   Running out within 3 days: %d."), t.mails, t.chars, ns.money(t.money), t.items, t.expiring))
+  footer.status:SetText(string.format(L("%d mails on %d characters: %s and %d items waiting.   Running out within 3 days: %d."), t.mails, t.chars, ns.ownMoney(t.money), t.items, t.expiring))
   list.emptyText = L("No mail seen yet. Each character's mailbox is saved when it opens a mailbox.")
 end
 
@@ -1047,7 +1049,7 @@ local function drawBanker()
     local shown = to == false and ("|cffe05050" .. L("keep here") .. "|r") or to or ("|cff9d9d9d" .. (m.banker and string.format(L("banker (%s)"), m.banker) or L("nobody")) .. "|r")
     data[#data + 1] = { noIcon = true, indent = 16, name = top, c = shown, hint = hint,
       onClick = function() ns.setMailTo(top, cycle(type(to) == "string" and to or nil)) end,
-      onRightClick = function() ns.setMailTo(top, to == false and nil or false) end }
+      onRightClick = function() if to == false then ns.setMailTo(top, nil) else ns.setMailTo(top, false) end end }
   end
   local plan, order = ns.mailPlan()
   local parts = {}
@@ -1464,7 +1466,7 @@ function ns.dropItemOnSettings()
   if not (CursorHasItem and CursorHasItem()) or not GetCursorInfo then return false end
   local kind, id = GetCursorInfo()
   if kind ~= "item" then return false end
-  previewID = id
+  ns.setPreviewItem(id)
   if ClearCursor then ClearCursor() end
   ns.refresh()
   return true
@@ -1814,7 +1816,8 @@ local function build()
 
   footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function()
     ns.detailRow = nil -- the detail panel follows the next row once this one goes
-    if view == "today" then ns.routineKey() else ns.nextAction() end
+    -- "Start the daily run" starts it: it never does a click left over from another tab's scan.
+    if view ~= "today" then ns.nextAction() elseif ns.routineActive() then ns.routineKey() else ns.startRoutine() end
     ns.refresh()
   end)
   footer.action:SetPoint("BOTTOMLEFT", 12, 36)
@@ -1912,7 +1915,7 @@ local function build()
       ns.pendingTSM = plan
       ns.openImportPreview(plan)
     else
-      footer.status:SetText(L(reason or "No import available"))
+      footer.status:SetText(ns.importProblem(reason))
     end
   end)
   import:SetPoint("BOTTOMLEFT", 12, 12)
@@ -2297,8 +2300,9 @@ function ns.openFormula(ruleName, kind, customName)
     if rule then ok, err = ns.setRuleFormula(ruleName, kind, edit:GetText())
     else
       local typed = (name:GetText() or ""):lower()
-      if customName and typed ~= customName then ns.setCustomPrice(customName, nil) end
       ok, err = ns.setCustomPrice(typed, edit:GetText())
+      -- A rename: the old name goes only once the new one is kept.
+      if ok and customName and typed ~= customName then ns.setCustomPrice(customName, nil) end
     end
     if not ok then body:SetText("|cffe05050" .. tostring(err) .. "|r"); return end
     frame:Hide()
@@ -2329,7 +2333,7 @@ function ns.openImportPreview(plan)
   local apply = modalButton(frame, L("Import \194\183 keep conflicts"), 186, 26, function()
     if ns.inCombat() then return end
     local applied, reason = ns.commitTSM(plan)
-    if not applied then body:SetText(L(reason or "Import unavailable")); return end
+    if not applied then body:SetText(ns.importProblem(reason)); return end
     ns.pendingTSM = nil
     frame:Hide()
     ns.refresh()
@@ -2387,7 +2391,12 @@ function ns.keepOffProfession()
   if not window or not window:IsShown() or window.docked == true or ns.inCombat() then return false end
   local avoid
   local pane = ns.craftPane and ns.craftPane()
-  for _, f in ipairs({ ProfessionsFrame or false, TradeSkillFrame or false, CraftFrame or false, pane or false }) do
+  local frames = { ProfessionsFrame or false, TradeSkillFrame or false, CraftFrame or false, pane or false }
+  -- The profession tabs on its right edge stay clickable too.
+  if ProfessionsFrame and screenRect(ProfessionsFrame) and ns.professionTabs then
+    for _, tab in ipairs(ns.professionTabs()) do frames[#frames + 1] = tab end
+  end
+  for _, f in ipairs(frames) do
     local r = f and screenRect(f)
     if r then
       avoid = avoid and { l = math.min(avoid.l, r.l), r = math.max(avoid.r, r.r), t = math.max(avoid.t, r.t), b = math.min(avoid.b, r.b) } or r
@@ -2499,6 +2508,7 @@ ns.on("MAIL_SHOW", function()
   local fillParent = SendMailFrame or MailFrame
   local fill = flatButton(fillParent, L("Fill mail"), 110, 22, function()
     local to, added = ns.fillMail()
+    if added == nil then return end -- another character's items are attached: it said so
     if not to then ns.tell(L("Nothing in your bags to mail. Choose where groups go in the Mail tab, Banker."))
     else ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, to)) end
   end)
@@ -2568,6 +2578,7 @@ local function buildAltPanel()
       else
         if MailFrameTab2 and MailFrameTab2.Click and not (SendMailFrame and SendMailFrame:IsShown()) then MailFrameTab2:Click() end
         local added = ns.fillMailFor(row.name)
+        if added == nil then return end -- another character's items are attached: it said so
         if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, row.name))
         else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), row.name)) end
       end

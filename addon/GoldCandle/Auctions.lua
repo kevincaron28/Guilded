@@ -7,6 +7,14 @@ local L = ns.L
 -- cheaper), "lowest", "unknown" (no price seen since it was listed), "sold" (gold on its way).
 function ns.allListings(onlyKey)
   local out, nowT = {}, ns.now()
+  -- Your own prices: the cheapest listing being yours is no undercut.
+  local mine = {}
+  for _, c in pairs(ns.db().chars) do
+    local list = type(c) == "table" and type(c.listings) == "table" and c.listings.list
+    for _, a in ipairs(type(list) == "table" and list or {}) do
+      if type(a) == "table" and a.id and a.p then mine[a.id .. ":" .. a.p] = true end
+    end
+  end
   for key, c in pairs(ns.db().chars) do
     local saved = type(c) == "table" and type(c.listings) == "table" and c.listings
     if saved and (not onlyKey or onlyKey == key) then
@@ -15,6 +23,9 @@ function ns.allListings(onlyKey)
           local row = { key = key, id = a.id, q = a.q or 1, p = a.p, link = a.link, exp = a.exp, at = saved.at }
           local e = ns.priceEntry(a.id)
           if not e or not e.seen or e.seen < (saved.at or 0) - 3600 or not a.p then row.state = "unknown"
+          elseif e.min and e.min < a.p and mine[a.id .. ":" .. e.min] then row.state = "lowest"
+          -- Random suffixes and bonuses: the lowest price can be another version's, so it says nothing about this one.
+          elseif e.min and e.min < a.p and a.link and ns.variant(a.link) and ns.variant(a.link) ~= ns.variant("item:" .. a.id) then row.state = "unknown"
           elseif e.min and e.min < a.p then row.state, row.lowest = "under", e.min
           else row.state = "lowest" end
           if row.exp and row.exp <= nowT then row.state = "ended" end

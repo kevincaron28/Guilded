@@ -114,6 +114,7 @@ import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardServi
 import { asLang } from "./i18n.js";
 import { serveCompanionWeb } from "./services/companion-redirect.js";
 import { createGuildPageServer, loadGuildPageView } from "./services/guild-page.js";
+import { publicKeystones } from "./services/keystone-board.js";
 import { createGuildRecapLookup } from "./services/guild-page-recap.js";
 import { weeklyReport } from "./services/weekly-report.js";
 import { weeklyRecapExtras } from "./services/weekly-recap-data.js";
@@ -258,6 +259,9 @@ const guildRecaps = createGuildRecapLookup({
 const guildPages = createGuildPageServer(async (slug) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
   if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
+  if (view?.dungeonPage && view.guildId && view.edition === "retail") {
+    view.keystones = await publicKeystones(prisma, view.guildId, () => recapHidden.get()).catch((error: unknown) => { console.warn("Guild page Mythic+ section failed:", error); return null; });
+  }
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))

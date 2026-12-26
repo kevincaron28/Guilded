@@ -22,7 +22,9 @@ export interface RecordRow { instanceId: number; dungeonName: string; difficulty
   /** Season 3 on: the fastest run that skipped a boss, listed beside the full clear record. */ quick?: true }
 export interface RunRow {
   id: string; runRef: string; dungeonName: string; difficultyId: number; state: string; valid: boolean; invalidReason: string | null;
-  durationSec: number | null; endedAt: Date | null; players: { character: string; deaths: number | null }[]
+  durationSec: number | null; endedAt: Date | null; players: { character: string; deaths: number | null }[];
+  /** The stored evidence: runLine reads a Retail keystone's level and timer from it. */
+  competitionData?: unknown;
 }
 
 const DIFFICULTY: Record<number, string> = { 1: "Normal", 2: "Heroic", 8: "Mythic+", 23: "Mythic", 24: "Timewalking" };
@@ -115,7 +117,7 @@ export async function records(database: Db, guildId: string, instanceId: number 
 
 const runSelect = {
   id: true, runRef: true, dungeonName: true, difficultyId: true, state: true, valid: true, invalidReason: true,
-  durationSec: true, endedAt: true, players: { select: { character: true, deaths: true } }
+  durationSec: true, endedAt: true, competitionData: true, players: { select: { character: true, deaths: true } }
 } as const;
 
 export async function recentRuns(database: Db, guildId: string, memberId: string | null, limit = 10): Promise<RunRow[]> {

@@ -162,6 +162,8 @@ export function dungeonConfig(stored: unknown): DungeonConfig {
 }
 
 export interface Validation { ok: boolean; reason?: string }
+/** A finished Retail Mythic+ keystone: kept for the guild's keystone board, outside WoW Forever's dungeon scoring. */
+export const KEYSTONE_RUN_REASON = "Mythic+ keystone run";
 
 // Server-side checks: the addon is never trusted blindly.
 export function validateRun(run: DungeonRunInput, now = new Date()): Validation {
@@ -184,9 +186,11 @@ export function validateRun(run: DungeonRunInput, now = new Date()): Validation 
   if (duration > MAX_DURATION_SEC) return { ok: false, reason: `too long (${Math.round(duration / 60)} min)` };
   let edition;
   try { edition = gameEditionOf(run); } catch { return { ok: false, reason: "Invalid WoW edition" }; }
-  if (edition !== SUPPORTED_EDITION) return { ok: false, reason: "WoW Forever only" };
-  // WoW Forever has no Mythic+ keystones: keystone evidence (old Retail clients) is never accepted.
-  if (run.challenge) return { ok: false, reason: "Mythic+ keystone runs are not supported" };
+  // A Retail keystone passes the same checks as any run, then is stored with its own reason: never scored here, read by keystone-board.ts.
+  const keystone = edition === "retail" && run.challenge !== undefined;
+  if (edition !== SUPPORTED_EDITION && !keystone) return { ok: false, reason: "WoW Forever only" };
+  // WoW Forever has no Mythic+ keystones: a Forever run that claims one is never accepted.
+  if (run.challenge && !keystone) return { ok: false, reason: "Mythic+ keystone runs are not supported" };
   const names = new Set(run.players.map((player) => characterKey(player.character, player.realm, edition)));
   if (names.size !== run.players.length) return { ok: false, reason: "same player listed twice" };
   // A run is only believed from someone who was in it: the recorder, and at least one of
@@ -197,6 +201,7 @@ export function validateRun(run: DungeonRunInput, now = new Date()): Validation 
     && !run.reporterNames.some((name) => names.has(characterKey(name, "", edition)))) {
     return { ok: false, reason: "no reporter was in the run" };
   }
+  if (keystone) return { ok: false, reason: KEYSTONE_RUN_REASON };
   return { ok: true };
 }
 

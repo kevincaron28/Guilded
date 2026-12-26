@@ -18,6 +18,24 @@ import Constants from "expo-constants";
 // Trash Pull's optional bonus buttons (gameRewards.ts). Each shows only when it can be taken right now: an ad is loaded, or
 // this Google account bought "Remove ads". Otherwise it takes no space, so a phone without ads sees the screen as before.
 
+/**
+ * One quiet line under a bonus that asks for an ad: the same bonuses without the ad, bought once (Kevin, 26 December 2026: "Build
+ * both"). Only beside an ad button that is on screen and once Google Play offers the product, never a pop-up. Pressing it
+ * opens Google Play's own purchase sheet, which shows the price again and asks before anything is paid.
+ */
+function AdFreeLine({ lang }: { lang: Lang }) {
+  const ads = useRemoveAds();
+  if (ads.owned || ads.price === null || !adsConfigOn(Constants.expoConfig?.extra)) return null;
+  const note = ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : null;
+  return <>
+    <Pressable onPress={() => void buyRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityState={{ disabled: ads.busy, busy: ads.busy }}
+      style={({ pressed }) => [st.adFree, (pressed || ads.busy) && { opacity: 0.6 }]}>
+      <Text style={st.adFreeText}>{aw(lang, "adFreeLine", { price: ads.price })}</Text>
+    </Pressable>
+    {note ? <Text style={[st.note, { marginTop: 0 }]} accessibilityLiveRegion="polite">{aw(lang, note)}</Text> : null}
+  </>;
+}
+
 /** "Double the gold" on a campaign result. `onGranted` adds the bonus to the save. */
 export function DoubleGoldOffer({ lang, gold, gaveUp, renownLevel, onGranted }: { lang: Lang; gold: number; gaveUp: boolean; renownLevel: number; onGranted: (bonus: number) => void }) {
   const bonus = doubleGoldBonus(gold, gaveUp);
@@ -48,6 +66,7 @@ export function DoubleGoldOffer({ lang, gold, gaveUp, renownLevel, onGranted }: 
       <View style={st.plus}><Text style={st.plusSign}>+</Text><Money copper={bonus} /></View>
     </Pressable>
     {state === "failed" ? <Text style={st.note}>{aw(lang, "adFailed")}</Text> : null}
+    {offer.kind === "ad" ? <AdFreeLine lang={lang} /> : null}
   </Animated.View>;
 }
 
@@ -77,6 +96,7 @@ export function EmberCacheOffer({ lang, renownLevel, onGranted }: { lang: Lang; 
       <View style={st.open}><Text style={st.openText}>{aw(lang, "emberCacheOpen")}</Text></View>
     </Pressable>
     {state === "failed" ? <Text style={st.note}>{aw(lang, "adFailed")}</Text> : null}
+    {offer.kind === "ad" ? <AdFreeLine lang={lang} /> : null}
   </Animated.View>;
 }
 
@@ -125,6 +145,8 @@ const st = StyleSheet.create({
   doneBox: { alignItems: "center", gap: 6, borderColor: colors.gold },
   doneTitle: { color: "#ffd36a", fontSize: 18, fontWeight: "900", ...TITLE },
   note: { color: colors.muted, fontSize: 12, textAlign: "center", marginTop: 8 },
+  adFree: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  adFreeText: { color: "#d9c48f", fontSize: 13, fontWeight: "700", textAlign: "center", textDecorationLine: "underline" },
   open: { backgroundColor: colors.gold, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14 },
   openText: { color: colors.ink, fontWeight: "900" },
   buy: { marginTop: 12, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },

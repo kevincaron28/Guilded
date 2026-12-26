@@ -13,11 +13,25 @@ until Kevin switches Season 3 on. The test build comes from main after both are 
 
 1. Bot: `redeploy-oracle.bat --yes` on clean, pulled main. It dumps the database first, then adds the raid supplies
    table (#1942). The PvP group posts (#1947) need the same redeploy. Check `/health`.
-2. Addon: back up `_forever_\Interface\AddOns\Guilded` (and `GuildedDungeons`, `GuildedDuels`), then copy
-   `addon\Guilded`, `GuildedDungeons` and `GuildedDuels` from main, keeping the installed `Standings.lua`.
-   There are new files, so a `/reload` is not enough: WoW has to be started again.
-3. Companion: run it from main, or from an installer built from main. The installed 10.3.0 companion does not carry
-   the raid night check, the raid supplies or the size of a posted PvP group.
+2. Quit the companion (tray icon, Quit), so it never looks at the addon folder while files are being copied: a missing
+   `Guilded` folder at that moment makes it install the released addon.
+3. Addon: back up `Guilded`, `GuildedDungeons` and `GuildedDuels` from `_forever_\Interface\AddOns`, then install the
+   WoW Forever packages built from main (`build-zips.mjs`), keeping the installed `Guilded\Standings.lua` and
+   `GuildedDungeons\Accepted.lua`. There are new files, so a `/reload` is not enough: WoW has to be started again.
+4. Companion: run the installer built from main. The installed 10.3.0 companion does not carry the raid night check, the
+   raid supplies or the size of a posted PvP group. Starting it last also shows in its log that it left the addon alone:
+   `addon update not needed: up-to-date`.
+
+### Is the test build still there?
+
+The version number does not say: the test build and the release both read 10.3.0. The folder's date does not say either:
+the companion rewrites `Guilded\Standings.lua` every few minutes. Look for `Guilded\Modules\RaidRecap.lua`: the 10.3.0
+release does not have it. To be sure which build it is, compare the folder with the package it came from; only
+`Standings.lua` may differ.
+
+The companion replaces the addon by itself only when the folder is missing, its version line cannot be read, or its version
+is lower than the companion's (`decideAutoAddonUpdate`). So **do not change the version line of a test build**: `10.4.0-test`
+cannot be read and would be replaced by the release at once. "Reinstall addon" in the companion also puts the release back.
 
 ## 2. Alone, about 15 minutes
 

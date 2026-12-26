@@ -591,7 +591,8 @@ export function parseRaidLockouts(raw: unknown[]): RaidLockoutUpload[] {
   return raw.slice(0, 20).flatMap((row) => { const parsed = lockoutSchema.safeParse(row); return parsed.success ? [parsed.data] : []; });
 }
 
-/** A raid the bot knows (catalog, name hints or a known size): lockouts of anything else (old-world raids, junk) are not kept. */
+/** A raid of WoW Forever the bot knows (catalog, name hints or a known size): a Forever lockout of anything else (old-world raids, junk) is
+ * not kept. The other versions' raids are not listed here, so theirs are kept under the name the game gives. */
 const knownRaid = (instanceId: number) => !!(RAID_CATALOG[instanceId] || RAID_NAME_HINTS[instanceId] || RAID_SIZES[instanceId]);
 
 /**
@@ -602,6 +603,7 @@ export async function applyRaidLockouts(db: PrismaClient, input: { guildId: stri
   if (!input.lockouts.length) return 0;
   const now = input.now ?? new Date();
   const known = await guildKnownNames(db as unknown as KnownNamesDb, input.guildId);
+  const everyRaid = await guildEdition(db, input.guildId) !== "forever";
   const own = new Set([...(input.reporterKeys ?? [])].map(key));
   let saved = 0;
   for (const lockout of input.lockouts) {
@@ -612,7 +614,7 @@ export async function applyRaidLockouts(db: PrismaClient, input: { guildId: stri
     if (input.trust === "device" && !own.has(key(lockout.character))) continue;
     const newer = await db.raidLockout.findFirst({ where: { guildId: input.guildId, characterKey, seenAt: { gt: seenAt } }, select: { id: true } });
     if (newer) continue;
-    const rows = lockout.rows.filter((row) => knownRaid(row.instanceId) && row.resetAt * 1000 > now.getTime());
+    const rows = lockout.rows.filter((row) => (everyRaid || knownRaid(row.instanceId)) && row.resetAt * 1000 > now.getTime());
     await db.$transaction([
       db.raidLockout.deleteMany({ where: { guildId: input.guildId, characterKey } }),
       // Instance 0 marks "this character reported its lockouts" (so the sheet can say Not saved); it lasts one raid week.
@@ -641,8 +643,20 @@ export async function guildLockouts(db: Pick<PrismaClient, "raidLockout">, guild
 export const lockoutText = (rows: readonly { instanceName: string; killed: number; total: number }[]): string =>
   rows.map((row) => `${row.instanceName} ${row.killed}/${row.total}`).join(", ");
 
-/** The raid (instance id) a sign-up is for: a raid name in its title, else the size of its core. Null when neither says. */
-export function raidInstanceOf(title: string, coreSize?: number | null): number | null {
+/**
+ * One character's lockouts out of guildLockouts. They are stored under the name the addon reports, which carries no realm; another WoW
+ * version's character may be written "Name-Realm", so that form is tried without its realm too.
+ */
+export function lockoutsOf<T>(lockouts: ReadonlyMap<string, T>, name: string): T | undefined {
+  return lockouts.get(key(name)) ?? (name.includes("-") ? lockouts.get(key(name.split("-")[0]!)) : undefined);
+}
+
+/**
+ * The raid (instance id) a sign-up is for: a raid name in its title, else the size of its core. Null when neither says. The sizes are WoW
+ * Forever's raids: in another version (`edition`) only a lockout or a name tells, never the size.
+ */
+export function raidInstanceOf(title: string, coreSize?: number | null, edition = "forever"): number | null {
+  if (edition !== "forever") return null;
   const text = title.toLowerCase();
   const names: [number, string][] = [
     ...Object.entries(RAID_CATALOG).flatMap(([id, raid]) => [[Number(id), raid.name.en], [Number(id), raid.name.fr]] as [number, string][]),

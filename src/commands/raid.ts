@@ -28,8 +28,8 @@ import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { SIGNUP_CHARACTER_SELECT, loadClassEmojis, cleanCharacterName, displayCharacterName } from "../services/character-display.js";
-import { guildLockouts, raidInstanceOf } from "../services/raid-progress.js";
-import { characterKey } from "../../companion/character-identity.mjs";
+import { guildLockouts, lockoutsOf, raidInstanceOf } from "../services/raid-progress.js";
+import { guildEdition } from "../services/game-edition.js";
 import { signupLayout } from "../services/signup-layout.js";
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
 import { SPEC_ROLE_EMOJI, dpsKind, signupSpec, specRole, specsForRole } from "../services/dps-kind.js";
@@ -263,13 +263,16 @@ const closedText = (lang: Lang, error: SignupsClosedError) => t(lang, "reply.sig
 
 /** "Thrall 3/8" for each named character saved to the sign-up's raid with at least one boss dead this reset. */
 async function savedForRaid(guildId: string, title: string, coreSize: number | null, names: readonly (string | null)[]): Promise<string[]> {
-  const instanceId = raidInstanceOf(title, coreSize);
-  if (!instanceId) return [];
+  const edition = await guildEdition(prisma, guildId);
+  const instanceId = raidInstanceOf(title, coreSize, edition);
+  // Another WoW version's raid is told by the name the game gives its lockouts: "Karazhan" in the sign-up's title.
+  const named = title.toLowerCase();
+  if (!instanceId && edition === "forever") return [];
   const lockouts = await guildLockouts(prisma, guildId);
   if (!lockouts.size) return [];
   const out: string[] = [];
   for (const name of new Set(names.filter((value): value is string => !!value).map((name) => cleanCharacterName(name)))) {
-    const row = lockouts.get(String(characterKey(name, "", "forever")))?.find((entry) => entry.instanceId === instanceId && entry.killed > 0);
+    const row = lockoutsOf(lockouts, name)?.find((entry) => (instanceId ? entry.instanceId === instanceId : named.includes(entry.instanceName.toLowerCase())) && entry.killed > 0);
     if (row) out.push(`${name} ${row.killed}/${row.total}`);
   }
   return out;

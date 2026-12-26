@@ -4,7 +4,7 @@ import { weekStart } from "./dungeon-rules.js";
 import { worldPvpWeekLine, type WorldPvpWeekLine } from "./world-pvp.js";
 import { dailyRunInReports, dailyRunWeekWinner } from "./daily-run.js";
 import { withEdition } from "./edition-context.js";
-import { gameEditionOf } from "./game-edition.js";
+import { guildEdition } from "./game-edition.js";
 import { loadOfficialWindows } from "./official-seasons.js";
 import { publicRules, publicSeasons, rulesAt } from "./public-score.js";
 import { recapDungeonName, recapTime } from "./recap-dungeons.js";
@@ -159,7 +159,7 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
   // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first. Only a run that could hold a record
   // gives its time here (WS7: Dire Maul in 4:01 had skipped a boss); the others still count as clears above.
   // The seasons rate WoW Forever only: another version's guild needs the full clear alone.
-  const forever = !database.guild || gameEditionOf(await database.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true } }).catch(() => null) ?? {}) === "forever";
+  const edition = await guildEdition(database, guildId), forever = edition === "forever";
   const seasons = forever && database.officialSeason ? await withEdition("forever", () => loadOfficialWindows(database as never)).then((windows) => publicSeasons(now, windows)).catch(() => null) : null;
   for (const run of completed) {
     if (!recapTime(run, !forever ? null : seasons && run.endedAt ? rulesAt(seasons, run.endedAt) : publicRules())) continue;
@@ -203,7 +203,7 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
     },
     raiderOfWeek: bestEp,
     dungeonHero: topPoints[0] ?? null,
-    worldPvp: database.worldPvpWeek ? await worldPvpWeekLine(database as never, guildId, "forever", new Date(end.getTime() - 1)) : null,
+    worldPvp: database.worldPvpWeek ? await worldPvpWeekLine(database as never, guildId, edition, new Date(end.getTime() - 1)) : null,
     dailyRun: database.dailyDungeonRun && dailyRunInReports() ? await dailyRunWeekWinner(database as never, guildId, start, end).catch(() => null) : null,
     extras: await weeklyRecapExtras(database, guildId, start, end, now).catch(() => EMPTY_EXTRAS)
   };

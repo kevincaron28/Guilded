@@ -1,3 +1,5 @@
+import { editionLevelCap } from "../services/edition-facts.js";
+import { guildEdition } from "../services/game-edition.js";
 import { pilotGuildScope } from "../hosted-pilot.js";
 import { coreContext } from "../services/core-context.js";
 import { AttachmentBuilder, EmbedBuilder, SlashCommandBuilder, MessageFlags, type ChatInputCommandInteraction, type Client } from "discord.js";
@@ -148,8 +150,9 @@ export async function executeStats(interaction: ChatInputCommandInteraction): Pr
     await interaction.deferReply();
     const lang = asLang((await guildService.getSettings(context.guildId))?.language);
     const rows = await recentSnapshots(prisma, context.guildId, 30);
-    const card = serverStatsCard(rows, interaction.guild?.name ?? "Guilded", lang);
-    const embed = serverStatsEmbed(rows, interaction.guild?.name ?? "Guilded", lang);
+    const cap = editionLevelCap(await guildEdition(prisma, context.guildId));
+    const card = serverStatsCard(rows, interaction.guild?.name ?? "Guilded", lang, cap);
+    const embed = serverStatsEmbed(rows, interaction.guild?.name ?? "Guilded", lang, undefined, cap);
     if (!card || !embed) {
       await interaction.editReply({ content: lang === "fr" ? "Pas encore de statistiques : le premier relevé quotidien arrive bientôt (ou un officier les a désactivées)." : "No statistics yet: the first daily snapshot is written soon (or an officer turned them off).", allowedMentions: { parse: [] } });
       return;

@@ -81,7 +81,12 @@ stored rows are still in the database (stage 7 was declined).
      - **S2b** (done): each version's raids as presets for raids and cores (`raid-presets.ts`: Classic Era, TBC
        Anniversary and Mists Classic by name, with the plain split of their size; Retail the generic sizes). Kills of
        raids `RAID_CATALOG` does not list are stored for the guild and kept off the public board, as before.
-     - **S2c** (next): boards and cards that still read WoW Forever's data only.
+     - **S2c** (built 26 December 2026): the levelling race, its Hall of Fame, `/character race`, the daily and weekly
+       recaps and the guild page's recap run to the guild's own level cap (`src/services/edition-facts.ts`: 60, 70 for TBC
+       Anniversary, 90 for Mists Classic and Retail) and carry its version's name; "since launch" stays WoW Forever
+       only. Raid saves of the other versions are kept (Forever still keeps only the raids the bot knows), found with or
+       without a realm on the name, and the raid sheet lists the bosses each core killed. Still nine classes to choose
+       from in raid sign-ups, applications and `/setup` (no Death Knight, Monk, Demon Hunter or Evoker).
    - **S3, website and phone app** (checked 22 December 2026): a guild's own website page (`guild-page.ts`, keyed by
      the guild's version) and the phone app (which reads the server's answers and names no version) show that
      guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever

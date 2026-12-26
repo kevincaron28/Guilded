@@ -14,8 +14,8 @@ describe("Trash Pull counts on the owner's dashboard", () => {
   });
 
   it("sends day totals and nothing else, with its own key", async () => {
-    const fetcher = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response("{\"ok\":true}"));
-    expect(await sendPlayCounts(fake().prisma, key, fetcher as typeof fetch, now)).toBe(true);
+    const fetcher = vi.fn<typeof fetch>(async () => new Response("{\"ok\":true}"));
+    expect(await sendPlayCounts(fake().prisma, key, fetcher, now)).toBe(true);
     const [url, init] = fetcher.mock.calls[0]!;
     expect(url).toBe("https://dashboard.kcaron.top/api/trash-pull");
     expect(init!.headers).toMatchObject({ authorization: `Bearer ${key}` });
@@ -23,9 +23,9 @@ describe("Trash Pull counts on the owner's dashboard", () => {
   });
 
   it("does nothing without a key, and says when the dashboard refuses, without the key in the message", async () => {
-    const { prisma, findMany } = fake(), fetcher = vi.fn(async () => new Response("", { status: 401 }));
-    expect(await sendPlayCounts(prisma, undefined, fetcher as unknown as typeof fetch)).toBe(false);
+    const { prisma, findMany } = fake(), fetcher = vi.fn<typeof fetch>(async () => new Response("", { status: 401 }));
+    expect(await sendPlayCounts(prisma, undefined, fetcher)).toBe(false);
     expect(fetcher).not.toHaveBeenCalled(); expect(findMany).not.toHaveBeenCalled();
-    await expect(sendPlayCounts(prisma, key, fetcher as unknown as typeof fetch, now)).rejects.toThrow(/^The dashboard refused Trash Pull's counts: HTTP 401$/);
+    await expect(sendPlayCounts(prisma, key, fetcher, now)).rejects.toThrow(/^The dashboard refused Trash Pull's counts: HTTP 401$/);
   });
 });

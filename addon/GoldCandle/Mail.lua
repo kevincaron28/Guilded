@@ -84,15 +84,6 @@ local function isFriend(sender)
       if read and type(info) == "table" and sameName(info.name, sender) then return true end
     end
   end
-  local bnet = C_BattleNet
-  if bnet and bnet.GetFriendAccountInfo and BNGetNumFriends then
-    local ok, n = pcall(BNGetNumFriends)
-    for i = 1, ok and number(n) and n or 0 do
-      local read, info = pcall(bnet.GetFriendAccountInfo, i)
-      local game = read and type(info) == "table" and info.gameAccountInfo
-      if type(game) == "table" and sameName(game.characterName, sender) then return true end
-    end
-  end
   return false
 end
 function ns.senderIs(sender)

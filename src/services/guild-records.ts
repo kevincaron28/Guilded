@@ -28,7 +28,7 @@ const wholeRun = (run: GuildRecordRun): boolean => {
 export function guildRecordRun(run: GuildRecordRun, band: LevelBand | undefined, rules?: BracketedRules | NovemberRules): boolean {
   const bracketed = validBracketedRules(rules) ? rules : undefined;
   if (bracketed?.bossScoring?.version !== 3 && !wholeRun(run)) return false;
-  const ofGuild = { ...run, players: run.players.map((p) => ({ ...p, memberId: p.memberId ?? (p.inGuild ? `guild:${p.character}` : null) })) };
+  const ofGuild = { ...run, players: run.players.map((p) => ({ ...p, memberId: p.memberId ?? (p.inGuild ? "guild" : null) })) };
   if (!bracketed || currentIntegrityPolicy(bracketed)) return participationRecordEligible(ofGuild, band, rules);
   if (run.completedBy !== "final boss" || !run.durationSec || run.durationSec <= 0) return false;
   if (!ofGuild.players.some((p) => p.memberId && p.presentSec >= run.durationSec! * 0.5)) return false;

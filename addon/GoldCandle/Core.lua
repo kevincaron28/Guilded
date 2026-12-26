@@ -490,6 +490,7 @@ local function help()
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
   ns.tell(L("/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."))
+  ns.tell(L("/gc paste: paste a shopping list copied from the GoldCandle app; Craft > Shopping shows and runs your lists."))
   ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue, /gc favor Merchant's Favor: the cheapest crates and the fastest way up the merchant reputation."))
@@ -698,6 +699,8 @@ SlashCmdList.GOLDCANDLE = function(input)
     ns.restockCommand()
   elseif cmd == "list" or cmd == "lists" then
     ns.listCommand(args, tostring(input or ""))
+  elseif cmd == "paste" then
+    if ns.openPasteList then ns.openPasteList() end
   elseif cmd == "snipe" or cmd == "sniper" then
     ns.toggleSniper()
   elseif cmd == "role" then

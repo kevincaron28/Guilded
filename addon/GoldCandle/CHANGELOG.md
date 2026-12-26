@@ -2,6 +2,7 @@
 
 - **Open all asks before it takes gold from someone you don't know.** It collects everything else first, then asks once per sender: **Take it** or **Leave it in the mailbox**. Your own characters, guildmates, friends and people you mailed or traded with are never asked about, and neither is auction house mail. A switch in Settings turns it off.
 - **Shopping scans buy the exact amount.** What you buy counts as yours at once, before you open the mailbox, so a second scan of the craft queue or a list buys only what is still missing. If a gear or recipe listing is gone when you click, the next cheapest takes its place.
+- **Paste a shopping list** copied from the GoldCandle app (`/gc paste`, or Craft > Shopping > **Paste a list**). It shows what the list would buy before you keep it, takes off what your characters already hold and recipes you know, and stops at the number wanted however often you run it. A line it can't read is refused with the reason. Your lists now show under Craft > Shopping: click one to search it, right-click twice to delete it.
 - **Over your spend limits?** When a list costs more than your limit a scan, or wants more units of an item than it allows, the Shopping tab says so before the first click, with what it costs. Click the line to change the limits.
 
 # GoldCandle 0.8.0 beta (24 December 2026)

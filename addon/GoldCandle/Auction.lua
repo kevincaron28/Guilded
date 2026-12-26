@@ -671,6 +671,7 @@ end
 local function shopBought(row)
   local t = row.kind == "shop" and ns.shopList and ns.shopList[row.id]
   if t and t.qty then t.qty = math.max(0, t.qty - row.qty) end
+  if row.list then ns.listBought(row.list, row.id, row.qty) end
 end
 
 -- A gear or recipe listing that was gone: the next cheapest one kept back takes its place in the list.

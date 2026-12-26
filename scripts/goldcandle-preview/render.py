@@ -210,6 +210,19 @@ def main():
             if o.get("textColor"):
                 base = tuple(o["textColor"])
             f = font(o.get("font"))
+            if "\n" in o["text"]:  # one line under the other, from the top; a colour left open carries over
+                y, open_colour = r[1] * SCALE, None
+                for line in o["text"].split("\n"):
+                    x = r[0] * SCALE
+                    for s, c in segments((open_colour or "") + line, base):
+                        if s:
+                            d.text((x, y), s, font=f, fill=rgba(c, alpha))
+                            x += f.getlength(s)
+                    codes = [line[i:i + 10] for i in range(len(line)) if line.startswith("|c", i)]
+                    open_colour = None if line.rfind("|r") > line.rfind("|c") else (codes[-1] if codes else open_colour)
+                    y += f.size * 1.25
+                img.alpha_composite(layer)
+                return
             segs = segments(o["text"], base)
             width = (r[2] - r[0]) * SCALE
             full = sum(f.getlength(s) for s, _ in segs)

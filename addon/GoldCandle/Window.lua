@@ -391,8 +391,8 @@ local function drawScan(kindOverride)
           hint = L("GoldCandle stops at your limits, so part of the list would be left. Click to change them, then Scan again."),
           onClick = function() ns.openBudget() end }
       end
-      if over.cost > over.budget then warn(string.format(L("This list costs about %s and your limit is %s a scan."), ns.money(over.cost), ns.money(over.budget))) end
-      if over.items > 0 then warn(string.format(L("%d items want more than the %d units your limit allows."), over.items, over.units)) end
+      if over.cost > over.budget then warn(string.format(L("This list costs about %s and your limit is %s a scan."), ns.money(over.cost, true), ns.money(over.budget, true))) end
+      if over.items > 0 then warn(string.format(L("Items that want more than the %d units your limit allows: %d."), over.units, over.items)) end
     end
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
     list.emptyText = scan.finished and L("Nothing to do.") or L("Searching...")
@@ -1144,6 +1144,55 @@ local function drawQueue()
   list.emptyText = L("Nothing queued. Pick a craft in Profit and press Queue 1, or Queue all profitable.")
 end
 
+-- Your shopping lists (/gc list, or pasted from the app) under the craft queue's needs: a click on a list runs it.
+local listArmed, listArmedAt
+local function drawLists()
+  local names = {}
+  for name, l in pairs(ns.shoppingLists()) do if type(l) == "table" then names[#names + 1] = name end end
+  table.sort(names)
+  if #data == 0 and #names > 0 then footer.status:SetText(L("Click a list to search what it still wants at the auction house.")) end
+  for _, name in ipairs(names) do
+    local rows, left, cost = {}, 0, 0
+    for id, entry in pairs(ns.shoppingLists()[name]) do
+      if type(entry) == "table" then
+        local limit, want = ns.listLimit(id, entry), ns.listLeft(entry, id)
+        if want > 0 then left, cost = left + 1, cost + want * (limit or 0) end
+        rows[#rows + 1] = { id = id, entry = entry, limit = limit, left = want }
+      end
+    end
+    table.sort(rows, function(a, b)
+      local x, y = a.left * (a.limit or 0), b.left * (b.limit or 0)
+      if x ~= y then return x > y end
+      return a.id < b.id
+    end)
+    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. name .. "|r",
+      c = left > 0 and string.format(L("%d to buy, up to %s"), left, ns.money(cost)) or ("|cff40c040" .. L("ok") .. "|r"),
+      hint = L("Click: search this list at the auction house. Right-click twice: delete the list."),
+      onClick = function() ns.runList(name) end,
+      onRightClick = function()
+        local nowT = GetTime and GetTime() or 0
+        if listArmed == name and nowT - listArmedAt < 5 then
+          ns.shoppingLists()[name] = nil
+          listArmed = nil
+          ns.redraw()
+        else
+          listArmed, listArmedAt = name, nowT
+          ns.tell(string.format(L("Right-click %s again to delete this list."), name))
+        end
+      end }
+    for _, r in ipairs(rows) do
+      if matches(r.id) then
+        local e = r.entry
+        local hint = { r.limit and string.format(L("Limit per unit %s"), ns.money(r.limit)) or L("no price") }
+        if e.once then hint[#hint + 1] = string.format(L("You had %d when you pasted the list and bought %d through it."), e.held or 0, e.got or 0) end
+        data[#data + 1] = { id = r.id, name = qualityName(r.id), a = tostring(e.qty or 200), b = e.once and tostring((e.held or 0) + (e.got or 0)) or "-",
+          c = r.left > 0 and (r.left .. (r.limit and ("  " .. ns.money(r.left * r.limit)) or "")) or ("|cff40c040" .. L("ok") .. "|r"),
+          hint = table.concat(hint, "\n"), mark = r.left > 0 }
+      end
+    end
+  end
+end
+
 local function drawShopping()
   setHeaders(L("Need"), L("Have"), L("To buy"), L("Shopping list"))
   local spend = 0
@@ -1165,6 +1214,7 @@ local function drawShopping()
   end
   footer.status:SetText(string.format(L("To buy: about %s. Bags, bank and mail of all your characters count."), ns.money(spend)))
   list.emptyText = L("Nothing to buy: the queue is empty or you hold everything.")
+  drawLists()
 end
 
 local SOURCE_TAG = { trainer = "|cff40c0ff", vendor = "|cffffd100", auction = "|cffd4b038" }
@@ -2040,7 +2090,9 @@ local function build()
   end)
   footer.craftRoute:SetPoint("BOTTOMLEFT", 296, 12)
   footer.craftOnlyFor.level = { footer.craftProf, queueStep, footer.craftRoute }
-  footer.craftOnlyFor.shopping = { clearQueueButton(170) }
+  local paste = flatButton(window, L("Paste a list"), 130, 22, function() ns.openPasteList() end)
+  paste:SetPoint("BOTTOMLEFT", 308, 12)
+  footer.craftOnlyFor.shopping = { clearQueueButton(170), paste }
   footer.favorGoal = flatButton(window, L("Goal") .. ": " .. L("Exalted"), 160, 22, function() ns.cycleFavorGoal(); scrollOffset = 0; ns.redraw() end)
   footer.favorGoal:SetPoint("BOTTOMLEFT", 12, 12)
   footer.craftOnlyFor.favor = { footer.favorGoal }
@@ -2186,6 +2238,47 @@ function ns.openBudget()
     ns.refresh()
   end)
   apply:SetPoint("BOTTOMRIGHT", -14, 14)
+end
+
+-- Paste a list copied from the GoldCandle app (Lists.lua): read as you paste, with what it would buy, kept on the button.
+function ns.openPasteList(text)
+  if ns.inCombat() then return end
+  if not window then build() end
+  craftView, scrollOffset = "shopping", 0
+  selectView("craft")
+  window:Show()
+  closeDialogs()
+  local frame, body = dialog(L("Paste a shopping list"), 190)
+  local edit = input(frame, WIDTH - 66, 16, -112)
+  edit:SetMaxLetters(8000)
+  local read, keep
+  local function show()
+    local line, why = edit:GetText() or "", nil
+    read, why = ns.readList(line)
+    if read then
+      local _, t = ns.listPlan(read)
+      local lines = { "|cffffffff" .. read.name .. "|r", string.format(L("%d items to buy, at most %s."), t.items, ns.money(t.cost)) }
+      if t.held > 0 then lines[2] = lines[2] .. " " .. string.format(L("You have enough of %d already."), t.held) end
+      if ns.findList(read.name) then lines[#lines + 1] = "|cffe0a040" .. L("Replaces your list with the same name.") .. "|r" end
+      body:SetText(table.concat(lines, "\n"))
+    else
+      body:SetText(line:match("%S") and ("|cffe05050" .. why .. "|r") or L("In the GoldCandle app press Copy for GoldCandle, then paste the line here (Ctrl+V)."))
+    end
+    if keep then keep:SetEnabled(read ~= nil) end
+  end
+  keep = modalButton(frame, ns.ahOpen and L("Keep and search") or L("Keep the list"), 150, 25, function()
+    if ns.inCombat() or not read then return end
+    local name, t = ns.saveList(read)
+    frame:Hide()
+    ns.tell(string.format(L("Shopping list %s: %d items to buy, at most %s."), name, t.items, ns.money(t.cost)))
+    if ns.ahOpen and t.items > 0 then ns.runList(name) end
+    ns.refresh()
+  end)
+  keep:SetPoint("BOTTOMRIGHT", -14, 14)
+  edit:SetScript("OnTextChanged", show)
+  edit:SetText(text or "")
+  show()
+  if edit.SetFocus then edit:SetFocus() end
 end
 
 local fieldLabels = {

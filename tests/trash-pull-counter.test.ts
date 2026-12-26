@@ -11,6 +11,8 @@ describe("Trash Pull anonymous play counts", () => {
     expect(parseCounts({ open: 1 })).toBeNull();
     expect(parseCounts("x")).toBeNull();
     expect(COUNTER_EVENTS).toContain("camp_first_win");
+    expect(parseCounts({ counts: { camp_loss: 2, camp_loss_z3: 2, camp_loss_z9: 1 } })).toEqual({ camp_loss: 2, camp_loss_z3: 2 });
+    for (const z of [1, 2, 3, 4, 5, 6, 7, 8]) for (const how of ["win", "loss"]) expect(COUNTER_EVENTS).toContain(`camp_${how}_z${z}`);
   });
 
   it("adds each event to that UTC day's total", async () => {

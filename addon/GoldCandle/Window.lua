@@ -34,7 +34,7 @@ local REASONS = {
   avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", listfull = "More than you asked for (click to buy anyway)", lessoncap = "Capped to what you sell",
   stale = "Refresh the market price", budget = "Spending limit reached", priceunavailable = "Price unavailable",
   postwarning = "Confirm the post", unknownoutcome = "Outcome unknown \194\183 check the auction house",
-  changeditem = "Item changed \194\183 scan again", edited = "Your edit",
+  listinggone = "Someone took this listing first", changeditem = "Item changed \194\183 scan again", edited = "Your edit",
 }
 ns.REASONS = REASONS
 
@@ -2154,6 +2154,7 @@ local function modalButton(frame, label, width, height, onClick)
   button.text:SetWidth(width - 12)
   button:SetLabel(label)
   button:SetScript("OnClick", onClick)
+  button:SetEnabled(true) -- the dialogs share their buttons
   button:Show()
   return button
 end

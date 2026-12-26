@@ -889,6 +889,7 @@ local FR = {
   ["GoldCandle stops at your limits, so part of the list would be left. Click to change them, then Scan again."] = "GoldCandle s'arr\195\170te \195\160 tes limites : une partie de la liste resterait. Clique pour les changer, puis Analyser de nouveau.",
   ["This list costs about %s and your limit is %s a scan."] = "Cette liste co\195\187te environ %s et ta limite est de %s par scan.",
   ["%d items want more than the %d units your limit allows."] = "%d objets demandent plus que les %d unit\195\169s de ta limite.",
+  ["Someone took this listing first"] = "Quelqu'un a pris cette annonce avant",
   ["Merchant prices"] = "Prix des marchands",
   ["Makes %d to %d: counted at %d."] = "En fabrique %d \195\160 %d : compt\195\169 \195\160 %d.",
   ["The skill-up chance is an estimate from the recipe's levels."] = "La chance de point est estim\195\169e selon les niveaux de la recette.",

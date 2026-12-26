@@ -30,6 +30,16 @@ Trash Pull stays out of Guilded's Discord posts until it is released.
 - The gift box, streak flame and title scroll are emoji; three small painted icons would match the rest.
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
 
+## Launch numbers
+
+Kevin, 25 December 2026: "Start all five" (new players and how many come back, on his dashboard). The counts of #1795 already
+answer it, because each phone reports its own first day, "back the day after" and "back a week after"; 1.3.2 needs no change.
+
+- [ ] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Built 25 December; merge, the key on the server (owner-dashboard README, "Trash Pull") and a bot redeploy wait for Kevin's yes. Deploy the dashboard first.
+- [ ] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`): each run counted as a new player and left an empty "Adventurer" account. Merge this before the launch. Branches made before it still count when their tests run.
+- [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
+- **Where players lose** (needs a game update after 1.3.2): today a loss says only "campaign fight lost". Add one count per zone (`camp_loss_z1` to `camp_loss_z8`), make `camp_first_win` count only a hero's first win (replays count too today), accept the new names in `trash-pull-counter.ts` before the game sends them, and add them to the privacy page.
+
 ## The redesign: what is left for after the launch
 
 Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 (the other pages) came forward on 25 December 2026, but for six.

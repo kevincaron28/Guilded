@@ -54,3 +54,15 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 | The road, three pieces that join (3) | `mobile/assets/game/home/road-1..3.webp` | 1080x2340 |
 | Bar icons: Heroes, Road, Fights, Hall, Friends (5) | `mobile/assets/game/home/nav-<name>.webp` | 192x192 |
 | The PULL button's mark: a hook and chain (1) | `mobile/assets/play/ui/pull.webp` | 384x384 |
+
+## Uploads to Google Play without picking a file
+
+Kevin, 25 December 2026: "Automate next uploads". How it works and the setup: [TRASH_PULL_PLAY_UPLOAD.md](TRASH_PULL_PLAY_UPLOAD.md).
+
+- [x] The workflow "Trash Pull to Google Play", its script and tests against a stand-in for Google.
+- [ ] Merge it (Kevin's yes). Merging starts nothing.
+- [ ] The one-time Google setup, two parts (Kevin's yes; a PC session can do both in his Chrome).
+- [ ] First run in `check` mode, which changes nothing on Google Play. This is the first real contact with Google.
+- [ ] First real send to the closed testers, on Kevin's yes to that version.
+- Later, only if Kevin asks: the same for the Guilded app (this repository), GoldCandle (Trading-Wow) and Cardstead (pokeflip-studio). Each needs its own workflow and its own line in Google's trust rule, and the upload account invited to that app.
+- Not planned: automatic production releases. Promoting a tested version to everyone needs no file, only a click in Play Console after Kevin's yes.

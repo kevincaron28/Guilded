@@ -246,10 +246,12 @@ export async function writeAccount(a: Account): Promise<void> { try { await Asyn
  * 1.3: also the title and nameplate frame I show in the party list (looks only: an older phone ignores them). */
 export interface SeatAccount { hall: Record<string, number>; renown: number; title?: string; frame?: string;
   /** 1.2: the new weapons are open on this phone (game/unlocks.ts): a party run has them only when every seat says so. */
-  arsenal?: boolean }
+  arsenal?: boolean;
+  /** This game slows the fight for the level-up cards (coop/cardPace.ts): a party does only when every seat says so. */
+  cards?: boolean }
 const shortId = (v: unknown): string | undefined => (typeof v === "string" && /^[a-z_0-9-]{1,24}$/.test(v) ? v : undefined);
 export const seatAccountOf = (raw: unknown): SeatAccount => {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const title = shortId(r["title"]), frame = shortId(r["frame"]);
-  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
+  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["cards"] === true ? { cards: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
 };

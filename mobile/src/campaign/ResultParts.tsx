@@ -102,7 +102,7 @@ function LootLine({ lang, item, was, delay, worn, onWear }: { lang: Lang; item: 
     <View style={[st.tile, { borderColor: color }]}><Image source={itemIcon(item)} style={st.icon} /></View>
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={[st.tag, { color }]} numberOfLines={1} adjustsFontSizeToFit>{tag.toUpperCase()} · {SLOT_NAME[item.slot][lang].toUpperCase()}</Text>
-      <Text style={[st.name, { color }]} numberOfLines={2}>{itemName(item, lang)}</Text>
+      <Text style={[st.name, { color }]} numberOfLines={3}>{itemName(item, lang)}</Text>
       <Text style={st.stats}>{STATS.filter((s) => stats[s]).map((s) => `+${stats[s]} ${STAT_NAME[s][lang]}`).join("   ")}</Text>
       {item.unique ? <Text style={st.perk}>{effectsText(uniquePerk(item.unique), lang)}</Text> : null}
       {item.set !== undefined && SETS[item.set] ? <Text style={[st.perk, { color: "#4fd1c5" }]}>{c(lang, "setOf", { name: SETS[item.set]!.name[lang] })}</Text> : null}

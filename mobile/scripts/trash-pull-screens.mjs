@@ -97,6 +97,22 @@ const SCENES = {
   hall: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.home("Hall", "Hall"); await s.shot("hall"); await s.tap("Heat", "Chaleur"); await s.shot("hall-heat"); await s.tap("Unlocks", "Déblocages"); await s.shot("hall-unlocks"); } },
   coop: { day: "2027-03-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop"); } },
+  // a dungeon with AI allies: the fight, and the level-up cards over it
+  "coop-fight": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED, "guilded.play.prefs": { cardTime: true } }), run: async (s) => {
+    await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
+    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true });
+    await s.page.waitForTimeout(6000); await s.shot("coop-fight", { fold: true });
+    // the browser draws a dungeon at a fraction of its speed: walk through the experience until the first level
+    const cards = s.page.getByTestId("live-card"), end = Date.now() + 200000, { width: w, height: h } = s.page.viewportSize();
+    for (let turn = 0; Date.now() < end && !await cards.count(); turn++) {
+      const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [-70, 0], [0, -70], [0, -70], [70, 0], [70, 0], [0, 70]][turn % 9];
+      await s.page.mouse.move(w / 2, h * 0.55); await s.page.mouse.down(); await s.page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 });
+      await cards.first().waitFor({ timeout: 4000 }).catch(() => {}); await s.page.mouse.up();
+    }
+    await s.shot("coop-cards", { fold: true });
+    if (await cards.count() > 1) { await cards.nth(0).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
+    else await s.shot("coop-no-cards", { fold: true });
+    await s.page.waitForTimeout(6000); await s.shot("coop-later", { fold: true }); } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
@@ -117,7 +133,7 @@ const SCENES = {
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one
   fight: { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(2500); await s.shot("fight-start", { fold: true });
-    await s.play(300000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
+    await s.play(420000, { cards: "fight-cards", every: ["fight-1", "fight-2", "fight-3", "fight-4"], until: s.over });
     await s.page.waitForTimeout(3500); await s.shot("result-young", { fold: true });
     await s.page.getByRole("button", { name: /PULL|AGAIN|ENCORE|REVENGE|REVANCHE/ }).last().click(); await s.page.waitForTimeout(6000); await s.shot("fight-again", { fold: true }); } },
   "fight-left": { day: "2027-01-12", slow: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {

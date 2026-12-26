@@ -112,6 +112,8 @@ export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number
 /** Where the cards sit, for the screen's own touch layer (a thumb on the stick, a second finger on a card). */
 export const CARDS_H = 184, CARDS_GAP = 8, CARDS_SIDE = 10;
 export const cardsBottom = (insetBottom: number): number => insetBottom + 128;
+/** A party has no PULL button and no other cards under them: they stand this much lower, clear of my hero on a short phone. */
+export const PARTY_CARDS_DOWN = 36;
 export function cardAt(x: number, y: number, width: number, height: number, insetBottom: number, count: number): number {
   const bottom = height - cardsBottom(insetBottom), top = bottom - CARDS_H;
   if (y < top || y > bottom || x < CARDS_SIDE || x > width - CARDS_SIDE || !count) return -1;
@@ -119,7 +121,8 @@ export function cardAt(x: number, y: number, width: number, height: number, inse
 }
 
 /** The level-up cards of a one-minute fight. `ms`: until the middle one is taken by itself (0: they wait). */
-export const LiveCards = memo(function LiveCards({ lang, offers, owned, ms, hint, rerolls, bottomInset, onPick, onReroll }: {
+export const LiveCards = memo(function LiveCards({ lang, offers, owned, ms, hint, rerolls, bottomInset, picked = -1, onPick, onReroll }: {
+  /** Co-op: the card tapped, lit until the party's next step brings it. */ picked?: number;
   lang: Lang; offers: Offer[]; owned: RunState; ms: number; hint: string | null; rerolls: number; bottomInset: number; onPick: (i: number) => void; onReroll: () => void;
 }) {
   const left = useSharedValue(1);
@@ -130,7 +133,7 @@ export const LiveCards = memo(function LiveCards({ lang, offers, owned, ms, hint
     {hint ? <Text style={st.hint}>{hint}</Text> : null}
     {ms ? <View style={st.timer}><Animated.View style={[st.timerFill, bar]} /></View> : null}
     <View style={st.row}>
-      {offers.map((o, i) => <Card key={i} lang={lang} offer={o} owned={owned} index={i} middle={i === Math.min(1, offers.length - 1)} onPick={() => onPick(i)} />)}
+      {offers.map((o, i) => <Card key={i} lang={lang} offer={o} owned={owned} index={i} middle={i === Math.min(1, offers.length - 1)} dim={picked >= 0 && picked !== i} onPick={() => onPick(i)} />)}
     </View>
     {rerolls > 0 ? <Pressable onPress={onReroll} accessibilityRole="button" hitSlop={8} style={st.reroll}><Text style={st.rerollText}>⟳ {w(lang, "rerollShort", { n: rerolls })}</Text></Pressable> : null}
   </Animated.View>;
@@ -142,7 +145,7 @@ const iconOf = (offer: Offer): number | undefined => {
   return def ? (def.weapon ? ICONS[def.weapon] : PORTRAITS[def.hero]) : undefined;
 };
 
-function Card({ lang, offer, owned, index, middle, onPick }: { lang: Lang; offer: Offer; owned: RunState; index: number; middle: boolean; onPick: () => void }) {
+function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; offer: Offer; owned: RunState; index: number; middle: boolean; dim: boolean; onPick: () => void }) {
   const weapon = offer.kind === "weapon" ? weaponDef(offer.id) : undefined;
   const evolve = offer.kind === "weapon" && offer.awake === true;
   const def = weapon ?? (offer.kind === "feat" ? featDef(offer.id) : passiveDef(offer.id));
@@ -154,7 +157,7 @@ function Card({ lang, offer, owned, index, middle, onPick }: { lang: Lang; offer
   const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
   return <Animated.View entering={FadeInDown.springify().damping(15).stiffness(260).delay(index * 45)} style={{ flex: 1 }}>
     <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
-      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, pressed && { transform: [{ scale: 0.95 }] }]}>
+      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.95 }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />
       <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>

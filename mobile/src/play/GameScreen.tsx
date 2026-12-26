@@ -27,7 +27,7 @@ import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, featText, heldOf, raised } from "./cards";
 import { TITLE } from "./font";
-import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
+import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
@@ -112,7 +112,7 @@ const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party
   && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush) && sameBlitz(a.blitz, b.blitz);
 
 /** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
-interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number }
+interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number; /** The party's world slows down while the cards are up (coop/cardPace.ts): the middle one is taken when the time is out, as in a solo fight. */ slowCards: boolean }
 const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" ? (session as unknown as CoopCards) : null);
 
 /** How long the world holds on a level-up's burst before the cards are dealt. */
@@ -143,7 +143,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // one session per screen: makeSession is read once
   const session = useMemo(() => (makeSession ? makeSession() : new Session(init)), [init]);
   const coop = coopOf(session);
-  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[] } | null>(null);
+  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[]; ms: number } | null>(null);
   const [coopWaiting, setCoopWaiting] = useState(false);
   const fx = useMemo(() => new Fx(session.run), [session]);
   const decor = useMemo(() => decorFor(session.run), [session]);
@@ -237,6 +237,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const ended = useRef(false);
   const coopKey = useRef("");
   const coopWaitRef = useRef(false);
+  const coopPicked = useRef(-1), coopLeft = useRef(0);
+  const coopPickRef = useRef<(index: number, late?: boolean) => void>(() => undefined);
   const lastHud = useRef(0);
   const downRef = useRef(false);
 
@@ -444,8 +446,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const phase = run.phase as string;
         if (coop) {
           const key = coop.offersKey;
-          if (key && coopKey.current !== key) { coopKey.current = key; setCoopCards({ key, offers: coop.offers.slice() }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          if (key && coopKey.current !== key) { coopKey.current = key; const ms = coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0; coopLeft.current = ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
+          if (key && coopLeft.current > 0 && !coop.waitingPick) { coopLeft.current -= dtMs; if (coopLeft.current <= 0) coopPickRef.current(Math.min(1, coop.offers.length - 1), true); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
         }
         if (blitz && phase === "play" && run.offers.length && !liveRef.current) dealLive.current();
@@ -510,7 +513,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     },
     onResponderStart: (e: GestureResponderEvent) => {
       const n = e.nativeEvent, s = steer.current;
-      if (!blitz || String(n.identifier) === s.id || n.touches.length < 2) return;
+      if (String(n.identifier) === s.id || n.touches.length < 2) return;
+      if (coop && coopKey.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom - PARTY_CARDS_DOWN, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
+      if (!blitz) return;
       if (liveRef.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }
       doPull();
     },
@@ -575,13 +580,15 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (liveRef.current) dealLive.current();
     setPhase("play"); sound.music(true);
   };
-  const coopPick = (index: number) => {
-    if (!coop || coop.waitingPick) return;
-    if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
+  const coopPick = (index: number, late = false) => {
+    if (!coop || coop.waitingPick || index >= coop.offers.length) return;
+    if (!late && Date.now() - cardsAt.current < CARD_GUARD_MS) return;
+    coopPicked.current = index; coopLeft.current = 0;
     sound.play("pick");
     session.choose(index);
     setCoopWaiting(true); coopWaitRef.current = true;
   };
+  coopPickRef.current = coopPick;
   const pick = (index: number) => {
     if (uiRef.current !== "levelup" || session.run.phase !== "levelup") return;
     if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
@@ -673,13 +680,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
       <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
     </View> : null}
-    {coop && coopCards && !down && ui !== "result" ? <Animated.View key={coopCards.key} entering={FadeInDown.springify().damping(14)} exiting={FadeOut.duration(150)}
-      style={[styles.coopTray, { bottom: insets.bottom + 70 }]} onLayout={() => { cardsAt.current = Date.now(); }}>
-      <Text style={styles.coopTrayTitle}>{coopWaiting ? w(lang, "coopPicked") : w(lang, "coopPick")}</Text>
-      <View style={styles.coopCards}>
-        {coopCards.offers.map((offer, i) => <CoopCard key={i} lang={lang} offer={offer} disabled={coopWaiting} onPick={() => coopPick(i)} />)}
-      </View>
-    </Animated.View> : null}
+    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
+      picked={coopWaiting ? coopPicked.current : -1} onPick={(i) => coopPick(i)} onReroll={() => undefined} /> : null}
 
     {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}
       onPick={(i) => takeCard.current(i, false)} onReroll={rerollLive} /> : null}
@@ -801,16 +803,6 @@ function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud[
     <Text style={styles.comboCount}>{w(lang, "combo", { n: rush.combo })}</Text>
     <View style={styles.comboTrack}><View style={[styles.comboFill, { width: `${Math.round(rush.window * 100)}%` }, hot && { backgroundColor: "#ff9a4a" }]} /></View>
   </View>;
-}
-
-function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
-  const def = offer.kind === "weapon" ? weaponDef(offer.id) : offer.kind === "feat" ? featDef(offer.id) : passiveDef(offer.id);
-  return <Pressable onPress={onPick} disabled={disabled} accessibilityRole="button" accessibilityLabel={def?.name[lang] ?? offer.id}
-    style={({ pressed }) => [styles.coopCard, offer.rare && styles.coopCardRare, disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }] }]}>
-    <Image source={cardIcon(offer)} style={styles.coopCardIcon} />
-    <Text style={styles.coopCardName} numberOfLines={2}>{def?.name[lang] ?? offer.id}</Text>
-    <Text style={styles.coopCardLevel}>{offer.level > 1 ? w(lang, "levelN", { n: offer.level }) : w(lang, "newCard")}</Text>
-  </Pressable>;
 }
 
 function MenuButton({ label, onPress, primary, danger }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean }) {
@@ -985,14 +977,6 @@ const styles = StyleSheet.create({
   downWrap: { position: "absolute", left: 30, right: 30, alignItems: "center", backgroundColor: "rgba(10,8,14,0.78)", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "#5a2a2a" },
   downTitle: { color: "#e0624f", fontSize: 26, ...TITLE },
   downText: { color: "#e8e1d0", fontSize: 13, textAlign: "center", marginTop: 4 },
-  coopTray: { position: "absolute", left: 10, right: 10, alignItems: "center" },
-  coopTrayTitle: { color: "#ffd36a", fontSize: 13, fontWeight: "800", marginBottom: 6, textShadowColor: "#000", textShadowRadius: 4 },
-  coopCards: { flexDirection: "row", gap: 8 },
-  coopCard: { flex: 1, maxWidth: 120, alignItems: "center", backgroundColor: "rgba(20,17,26,0.92)", borderRadius: 10, borderWidth: 1.5, borderColor: "#8a7444", paddingVertical: 8, paddingHorizontal: 6 },
-  coopCardRare: { borderColor: "#a86bff", backgroundColor: "rgba(36,22,54,0.94)" },
-  coopCardIcon: { width: 40, height: 40 },
-  coopCardName: { color: "#f3ead6", fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: 4 },
-  coopCardLevel: { color: "#c9b98f", fontSize: 11, marginTop: 2 },
   center: { alignItems: "center", justifyContent: "center" },
   loading: { color: colors.muted, fontSize: 14 },
   top: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 16 },

@@ -145,6 +145,7 @@ describe("Trash Pull to Google Play", () => {
   it("never drops a release somebody else is working on", () => {
     const next = (current: object[], mode = "testers") => nextReleases(current as never, { code: 30, name: "30 (1.3.3)", notes, mode });
     expect(() => next([{ name: "29 (1.3.2)", versionCodes: ["29"], status: "draft" }, live])).toThrow("another draft");
+    expect(() => next([{ status: "draft" }, live])).toThrow("(an empty one)");
     expect(() => next([{ name: "29 (1.3.2)", versionCodes: ["29"], status: "inProgress" }])).toThrow("staged release");
     expect(() => next([{ name: "31", versionCodes: ["31"], status: "completed" }])).toThrow("not below 30");
     expect(() => next([{ name: "30", versionCodes: ["30"], status: "completed" }], "draft")).toThrow("already released");

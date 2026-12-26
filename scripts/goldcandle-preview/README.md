@@ -13,7 +13,9 @@ python3 scripts/goldcandle-preview/render.py /tmp/post_edit.json /tmp/post_edit.
   text), the auction house mocks of `tests/lua/goldcandle.test.ts`, `scenes/world.lua`, every file in
   `GoldCandle.toc`, then plays `scenes/<scene>.lua` and writes the frames as JSON.
 - `render.py` (Pillow) resolves the anchors and draws them, twice the game's size.
-- Scenes: `post_detail` (detail panel), `post_edit` (Edit post open), `post_left` (window at the right edge: the panel
+- Scenes: `mail_question` (crop `640,40,1060,220`), `level_choices` (Craft > Level up, a picked step and its backup crafts; the window is centred there, so crop
+  `540,130,1170,730`), `list_paste`, `list_kept` and `list_buy` (a pasted shopping list: the box, the kept list, its scan; shared
+  start `setup_lists.lua`), `post_detail` (detail panel), `post_edit` (Edit post open), `post_left` (window at the right edge: the panel
   opens on its left), `daily_post` (the Daily run's Post step), `profession_stats` (the panel and the recipe list
   figures in the game's Engineering window, a plain stand-in here; to draw over a real screenshot instead, give
   `dump.mjs` `--backdrop` and `render.py` `--backdrop screenshot.png`). `setup_post.lua` is their shared start.

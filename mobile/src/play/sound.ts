@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef } from "react";
+import type { HeroId } from "./engine";
 import { readSoundOn } from "./save";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -27,7 +28,17 @@ const FILES: Record<string, number> = {
 export const TRACKS = {
   menu: require("../../assets/play/music/menu.mp3"), dungeon: require("../../assets/play/music/dungeon.mp3"), boss: require("../../assets/play/music/boss.mp3")
 } as Record<"menu" | "dungeon" | "boss", number>;
+/** Each hero's own weapon has its own sound (gen-play-sfx.mjs; heft.ts names the cue). Only the hero in the fight is loaded. */
+const CASTS: Record<HeroId, number> = {
+  warrior: require("../../assets/play/sfx/cast_warrior.wav"), paladin: require("../../assets/play/sfx/cast_paladin.wav"), hunter: require("../../assets/play/sfx/cast_hunter.wav"),
+  rogue: require("../../assets/play/sfx/cast_rogue.wav"), priest: require("../../assets/play/sfx/cast_priest.wav"), shaman: require("../../assets/play/sfx/cast_shaman.wav"),
+  mage: require("../../assets/play/sfx/cast_mage.wav"), warlock: require("../../assets/play/sfx/cast_warlock.wav"), druid: require("../../assets/play/sfx/cast_druid.wav")
+};
 /* eslint-enable @typescript-eslint/no-require-imports */
+/** How loud each is: the heavy ones over the crowd, the quick ones under it. */
+const CAST_VOLUME: Record<HeroId, number> = { warrior: 0.75, paladin: 0.5, hunter: 0.6, rogue: 0.35, priest: 0.35, shaman: 0.45, mage: 0.4, warlock: 0.4, druid: 0.5 };
+/** The shortest time (ms) between two: with haste a spell comes several times a second. */
+const CAST_GAP = 240;
 
 /** Cue names the game uses that map to another file or to a haptic only. */
 const ALIAS: Record<string, string> = { elite: "chest", bossdown: "victory", heal: "pick", deal: "flip" };
@@ -78,12 +89,16 @@ export class Sound {
   private slices = 0;
   private ready = false;
 
-  async start(on: boolean): Promise<void> {
+  async start(on: boolean, hero?: HeroId): Promise<void> {
     this.on = on;
     try {
       await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers", shouldPlayInBackground: false });
     } catch { /* the defaults are fine */ }
     try {
+      if (hero) {
+        const players = [0, 1].map(() => { const p = createAudioPlayer(CASTS[hero]); p.volume = CAST_VOLUME[hero]; return p; });
+        this.pools.set("cast", { players, rates: [1, 1], live: [false, false], next: 0 });
+      }
       for (const [name, file] of Object.entries(FILES)) {
         const players: AudioPlayer[] = [];
         for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
@@ -117,6 +132,13 @@ export class Sound {
     this.haptic(cue);
     if (!this.on || !this.ready) return;
     if (cue === "boss") { this.bossFight(); return; }
+    if (cue.startsWith("cast_")) {
+      const now = Date.now();
+      if (now - (this.lastCue.get("cast") ?? 0) < CAST_GAP) return;
+      this.lastCue.set("cast", now); this.lastCrowd = now;
+      this.fire("cast", rate);
+      return;
+    }
     const name = ALIAS[cue] ?? cue;
     const gap = CROWD_CUES[name];
     if (gap) {

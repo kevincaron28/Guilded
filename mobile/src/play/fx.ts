@@ -3,6 +3,8 @@
 import { ATLAS } from "./atlas";
 import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
+import { HEFT, castCue } from "./heft";
+import { HERO_LOOK } from "./looks";
 
 export type Rgba = [number, number, number, number];
 
@@ -72,6 +74,12 @@ export class Fx {
   corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
   /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
   recoil = new Map<number, [number, number]>();
+  /** The hero's own weapon striking: when (ms, 0: not yet), which way (null: all around), and the marks it leaves (render.ts). */
+  cast: { at: number; dir: number | null } = { at: 0, dir: null };
+  marks: { x: number; y: number; dir: number; at: number; turn: number }[] = [];
+  /** The camera thrown along a heavy blow, easing back (world units). */
+  kickX = 0; kickY = 0;
+  private casts = 0;
   /** Monster id -> where it is drawn (eased toward the engine's spot so a packed crowd doesn't shiver) and the way it faces (held 140 ms before it turns, so it doesn't flicker while it jostles beside the hero). */
   shown = new Map<number, { x: number; y: number; side: "l" | "r"; want?: "l" | "r"; wantAt: number; seen: number }>();
   lastFrame = 0;
@@ -111,6 +119,23 @@ export class Fx {
             : { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
           this.burst(e.x / SUB, e.y / SUB, e.big ? 5 : 3, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [90, 190], life: [0.12, 0.24], size: [7, 11], additive: true, align: true });
           if (now - this.lastHitSound > 70) { cue("hit", 0.88 + Math.random() * 0.24); this.lastHitSound = now; }
+          break;
+        }
+        case "cast": {
+          const h = HEFT[run.hero], x = run.x / SUB, y = run.y / SUB - 10, dir = e.dir ?? (run.face / 64) * Math.PI * 2;
+          this.cast = { at: now, dir: e.dir };
+          this.marks = [...this.marks.filter((m) => now - m.at < 400), { x, y, dir, at: now, turn: this.casts++ }];
+          const cx = Math.cos(dir), cy = Math.sin(dir), all = e.dir === null;
+          if (!all && h.kick) { const n = this.calm ? 0.3 : 1; this.kickX += cx * h.kick * n; this.kickY += cy * h.kick * n; }
+          // the heavier the blow, the more it throws: sparks fly along it, and a wide swing raises dust in front
+          if (h.mark === "cut") {
+            this.spray(x + cx * 46, y + cy * 46, dir, 0.9, 9, { sprite: "fx:spark", color: h.color, speed: [160, 380], life: [0.16, 0.32], size: [9, 15], additive: true, align: true, drag: 3 });
+            this.spray(x + cx * 40, y + 12 + cy * 40, dir, 0.7, 4, { sprite: "fx:puff", color: [0.55, 0.46, 0.36, 0.5], speed: [50, 150], life: [0.3, 0.5], size: [14, 24], grow: 1.3, drag: 3 });
+            if (e.hits >= 4) this.trauma = Math.min(0.45, Math.max(this.trauma, 0.3));
+          } else if (h.mark === "claws") this.spray(x + cx * 34, y + cy * 34, dir, 0.8, 6, { sprite: "fx:spark", color: h.color, speed: [90, 240], life: [0.18, 0.34], size: [7, 12], additive: true, align: true, drag: 3 });
+          else if (h.mark === "flash") this.spray(x + cx * 24, y + cy * 24, dir, 0.5, 5, { sprite: "fx:spark", color: h.color, speed: [120, 300], life: [0.12, 0.26], size: [6, 11], additive: true, align: true, drag: 3 });
+          else if (h.mark === "ring") this.burst(x, y, 5, { sprite: "fx:star", color: h.color, speed: [30, 90], life: [0.35, 0.6], size: [6, 10], additive: true, ay: -90, spin: 4 });
+          cue(castCue(run.hero), 0.95 + Math.random() * 0.1);
           break;
         }
         case "kill": {
@@ -183,6 +208,16 @@ export class Fx {
         case "boom": {
           const x = run.x / SUB, y = run.y / SUB;
           this.trauma = 1; this.glow = 1;
+          if (HERO_LOOK.pull === "star") {
+            // the supporter pack's blast: violet and white-gold, with stars thrown out (as many pieces as the usual one)
+            this.ring(x, y, 420, [0.66, 0.4, 1, 1], 0.55); this.ring(x, y, 260, [1, 0.94, 0.75, 1], 0.4);
+            this.burst(x, y, 1, { sprite: "fx:dot", color: [0.86, 0.72, 1, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
+            this.burst(x, y, 44, { sprite: "fx:spark", color: [0.72, 0.48, 1, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
+            this.burst(x, y, 26, { sprite: "fx:star", color: [1, 0.9, 0.55, 1], speed: [160, 520], life: [0.5, 1], size: [14, 26], additive: true, spin: 6, drag: 1.8 });
+            this.burst(x, y, 26, { sprite: "fx:puff", color: [0.42, 0.32, 0.55, 0.6], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+            cue("boom");
+            break;
+          }
           this.ring(x, y, 420, [1, 0.8, 0.35, 1], 0.55); this.ring(x, y, 260, [1, 0.95, 0.75, 1], 0.4);
           this.burst(x, y, 1, { sprite: "fx:dot", color: [1, 0.9, 0.6, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
           this.burst(x, y, 70, { sprite: "fx:spark", color: [1, 0.75, 0.3, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
@@ -277,6 +312,8 @@ export class Fx {
     if (this.focus) { this.focus.left -= dt; tx = heroX + (this.focus.x - heroX) * 0.7; ty = heroY + (this.focus.y - heroY) * 0.7; if (this.focus.left <= 0) this.focus = null; }
     const k = 1 - Math.exp(-dt * 6);
     this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
+    const back = Math.exp(-dt * 13);
+    this.kickX *= back; this.kickY *= back;
     const ps = this.particles;
     let j = 0;
     for (let i = 0; i < ps.length; i++) {
@@ -352,6 +389,16 @@ export class Fx {
         size: rand(o.size[0], o.size[1]), grow: o.grow ?? 0, rot: a, spin: o.spin ? rand(-o.spin, o.spin) : 0, color: o.color,
         additive: o.additive ?? false, align: o.align ?? false
       });
+    }
+  }
+
+  /** A burst thrown one way: `width` radians to each side of `dir`. */
+  private spray(x: number, y: number, dir: number, width: number, count: number, o: Parameters<Fx["burst"]>[3]): void {
+    const from = this.particles.length;
+    this.burst(x, y, count, o);
+    for (let i = from; i < this.particles.length; i++) {
+      const p = this.particles[i]!, a = dir + rand(-width, width), s = Math.hypot(p.vx, p.vy);
+      p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s; p.rot = a;
     }
   }
 

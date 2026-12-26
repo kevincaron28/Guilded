@@ -32,7 +32,7 @@ export function runFullName(character: string, known: readonly { name: string; d
 }
 
 import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand } from "./dungeon-rating.js";
-import { participationDungeonKey, participationMode, participationRecordEligible, type ParticipationRun } from "./dungeon-participation.js";
+import { participationDungeonKey, participationMode, participationRecordEligible, recordLane, type ParticipationRun } from "./dungeon-participation.js";
 import { parseWowId } from "./character-ref.js";
 import {
   computeRunPoints, computeWeeklyVarietyPoints, sharedDungeonConfig, dungeonRunSchema, validateRun, weekStart,
@@ -65,6 +65,8 @@ export interface DungeonImportResult {
   points: number;
   guildRecord: boolean;
   previousGuildBest: number | null;
+  /** Season 3 on: the run skipped a boss, so its records, rank and personal bests are judged among quick runs only. */
+  quickRun?: true;
   // Where this run's time places among the guild's record-eligible clears of the same route (1 = fastest); absent when not ranked.
   guildRank?: { rank: number; of: number };
   personalRecords: { character: string; previous: number; now: number }[];
@@ -85,7 +87,7 @@ export interface DungeonImportResult {
   ratingEnabled?: boolean;
   ratingSpeedBonus?: number;
   ratingVersion?: number;
-  playerDetails?: { character: string; class?: string; role?: string; spec?: string; specSource?: "run" | "profile"; /** 9.3: the in-game guild the recorder's client showed for this player. Unverified display text. */ guild?: string; /** 9.3.2: the player's level when the run was recorded. */ level?: number; deaths: number | null; presentSec: number; /** 9.6.11: the game's damage meter for this player (run.meterSec seconds). */ meter?: DungeonMeter; /** 10.0: the role grade 0-100 (role-grades.ts) when the run could be graded before its post. */ roleGrade?: number; points: number; ratingGain?: number; ratingTotal?: number; unrankedReason?: string; participationRecipient?: string; participationMode?: "none" | "completion" | "helper" | "full" }[];
+  playerDetails?: { character: string; class?: string; role?: string; spec?: string; specSource?: "run" | "profile"; /** 9.3: the in-game guild the recorder's client showed for this player. Unverified display text. */ guild?: string; /** 9.3.2: the player's level when the run was recorded. */ level?: number; deaths: number | null; presentSec: number; /** 9.6.11: the game's damage meter for this player (run.meterSec seconds). */ meter?: DungeonMeter; /** 10.0: the role grade 0-100 (role-grades.ts) when the run could be graded before its post. */ roleGrade?: number; /** An early grade: fewer than 20 runs compare. */ roleGradeEarly?: boolean; points: number; ratingGain?: number; ratingTotal?: number; unrankedReason?: string; participationRecipient?: string; participationMode?: "none" | "completion" | "helper" | "full" }[];
   unlinked: string[];
   // Party names the addon flagged as guild members (UnitIsInMyGuild). Absent on results built before 8.5.
   inGuildPlayers?: string[];
@@ -263,6 +265,14 @@ export function medianMeter(reports: { players: { character: string; meter?: Dun
   const avoidable = seen.flatMap(m => typeof m.avoidable === "number" ? [m.avoidable] : []);
   return { damage: median(seen.map(m => m.damage)), healing: median(seen.map(m => m.healing)), taken: median(seen.map(m => m.taken)),
     interrupts: median(seen.map(m => m.interrupts)), dispels: median(seen.map(m => m.dispels)), ...(avoidable.length ? { avoidable: median(avoidable) } : {}) };
+}
+
+/** The fighting seconds that belong to medianMeter's numbers: the median of the reports that read the meter, or undefined. */
+export function medianMeterSec(reports: { meterSec?: number | undefined; players: { meter?: DungeonMeter | undefined }[] }[]): number | undefined {
+  const seconds = reports.flatMap(report => report.meterSec && report.players.some(p => p.meter) ? [report.meterSec] : []).sort((a, b) => a - b);
+  if (!seconds.length) return undefined;
+  const mid = seconds.length >> 1;
+  return seconds.length % 2 ? seconds[mid]! : Math.round((seconds[mid - 1]! + seconds[mid]!) / 2);
 }
 
 export function meterColumns(player: { meter?: DungeonMeter | undefined }): { meterDamage?: number; meterHealing?: number; meterTaken?: number; meterInterrupts?: number; meterDispels?: number; meterAvoidable?: number } {
@@ -579,6 +589,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
               players:merged.players.map(p=>({name:p.character,level:p.level,minLevel:p.minLevel,
                 integrity:observations.players.find(q=>q.character===p.character && q.realm===p.realm)?.observation}))} : {})} as Prisma.InputJsonValue,
           ...(merged ? {startedAt:merged.startedAt,endedAt:merged.endedAt,durationSec:merged.durationSec,
+            // The seconds go with the players' numbers: a run first stored from a copy without the meter used to keep none and got no grade.
+            ...(medianMeterSec(reports) ? {meterSec:medianMeterSec(reports)!} : {}),
             players:{deleteMany:{},create:merged.players.map(p=>({character:p.character,
               memberId:findCharacter(characters,p.character,p.realm,gameEditionOf(run))?.memberId??null,
               class:p.className,role:p.role,presentSec:p.presentSec,deaths:p.deaths,inGuild:run.players.find(q=>q.character===p.character)?.inGuild??false,guild:p.guild??run.players.find(q=>q.character===p.character)?.guild??null,
@@ -611,6 +623,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         state: run.state, valid: true, invalidReason: null,
         startedAt: new Date(run.startedAt * 1000), endedAt: new Date(run.endedAt * 1000), durationSec: recoveredDuration,
         completedBy: run.completedBy ?? run.endReason ?? null,
+        // Without the seconds the players' meter numbers below could never be graded (role-grades.ts).
+        ...(run.meterSec ? { meterSec: run.meterSec } : {}),
         difficultyId: run.difficultyId,
         competitionData: { ...(run.integrity ? { integrity: run.integrity } : {}),
           players: run.players.map(p => ({ name: p.character, level: p.level ?? null, minLevel: p.minLevel ?? null, ...(p.integrity ? { integrity: p.integrity } : {}) })),
@@ -664,6 +678,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
     const novemberReason = november ? resolveNovemberRoute(evidence, november).reason : undefined;
     const band = participationRules.levelBands[dungeonKey];
     const recordEligible = participationRecordEligible(evidence, band, november);
+    const lane = recordLane(evidence, november);
     const inSeason = !!run.startedAt && run.startedAt * 1000 >= (season.startsAt?.getTime() ?? 0)
       && (!season.endsAt || !!run.endedAt && run.endedAt * 1000 < season.endsAt.getTime());
     const windowReason = currentIntegrityPolicy(season.ratingRules)
@@ -702,7 +717,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       const routeHistory = history.filter(row => (!bestEight || row.completedBy === "final boss") && participationDungeonKey(row, november) === dungeonKey);
       const sameRoute = routeHistory.filter(row => row.endedAt
         && (bestEight ? row.endedAt.getTime() <= (run.endedAt ?? 0) * 1000 : row.endedAt.getTime() < (run.endedAt ?? 0) * 1000));
-      const recordHistory = sameRoute.filter(row => participationRecordEligible(row, band, november));
+      const recordHistory = sameRoute.filter(row => participationRecordEligible(row, band, november) && recordLane(row, november) === lane);
       const best = recordEligible ? recordHistory.reduce<typeof recordHistory[number] | null>((best, row) =>
         !best || row.durationSec! < best.durationSec! ? row : best, null) : null;
       previousGuildBest = best?.durationSec ?? null;
@@ -900,6 +915,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       }),
       guildRecord,
       previousGuildBest,
+      ...(lane === "quick" ? { quickRun: true as const } : {}),
       ...(guildRank ? { guildRank } : {}),
       personalRecords,
       players: run.players.map((player) => player.character),

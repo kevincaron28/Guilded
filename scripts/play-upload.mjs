@@ -54,7 +54,7 @@ export function nextReleases(current, { code, name, notes, mode }) {
   for (const release of current) {
     if (mine(release) && release.status !== "draft") throw new Error(`Version code ${code} is already released on this track (${release.status}).`);
     if (mine(release)) continue;
-    if (release.status === "draft") throw new Error(`Play Console holds another draft on this track (${release.name ?? codes(release).join(", ")}). Finish or discard it there first.`);
+    if (release.status === "draft") throw new Error(`Play Console holds another draft on this track (${release.name || codes(release).join(", ") || "an empty one"}). Finish or discard it there first.`);
     if (release.status === "inProgress" || release.status === "halted") throw new Error(`A staged release (${release.name ?? codes(release).join(", ")}) is ${release.status} on this track. Finish it in Play Console first.`);
     const newer = codes(release).find((other) => other >= code);
     if (newer) throw new Error(`The track already has version code ${newer}, which is not below ${code}.`);

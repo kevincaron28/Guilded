@@ -490,7 +490,7 @@ function stats.buildRolePage(page, ui)
       local cells = list[r] and stats.roleCells(r, list[r]) or nil
       for i = 1, #ROLE_COLUMNS do rows[r][i]:SetText(cells and cells[i] or "") end
     end
-    empty:SetText(#list > 0 and "" or L("No graded members yet. A run gets its grades once 20 players of the same role and dungeon compare (every guild counts), and a member shows here with graded runs in 3 dungeons."))
+    empty:SetText(#list > 0 and "" or L("No graded members yet. A run counts here once 20 runs of the same role and dungeon compare (every guild counts), and a member shows here with such runs in 3 dungeons. From 10 runs, a run shows an early grade, marked ~."))
   end
   if page.HookScript then page:HookScript("OnShow", function() stats.refreshRolePage() end) end
   stats.refreshRolePage()

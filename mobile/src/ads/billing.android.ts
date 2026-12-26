@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
-import { REMOVE_ADS_PRODUCT, type BillingStore, type BuyResult, type StorePurchase } from "./removeAds";
+import type { BillingStore, BuyResult, StorePurchase } from "./oneTime";
+import { REMOVE_ADS_PRODUCT } from "./removeAds";
 
 // Android: Google Play Billing through expo-iap, loaded only when its native module is in this binary. Binaries before
 // 0.12.0 have none, and runtimeVersion follows the app version, but an update must still never call into a missing
@@ -29,26 +30,27 @@ function connect(iap: Iap): Promise<boolean> {
 type Purchase = Awaited<ReturnType<Iap["getAvailablePurchases"]>>[number];
 
 /** Play refunds a purchase that is not acknowledged within 3 days, so every owned one is acknowledged when seen. */
-async function acknowledge(iap: Iap, purchase: Purchase): Promise<void> {
-  if (purchase.productId !== REMOVE_ADS_PRODUCT || purchase.purchaseState !== "purchased") return;
+async function acknowledge(iap: Iap, purchase: Purchase, productId: string): Promise<void> {
+  if (purchase.productId !== productId || purchase.purchaseState !== "purchased") return;
   if ("isAcknowledgedAndroid" in purchase && purchase.isAcknowledgedAndroid === true) return;
   await iap.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
 }
 
-export function playStore(): BillingStore | null {
+/** Google Play for one one-time product. */
+export function playStore(productId: string = REMOVE_ADS_PRODUCT): BillingStore | null {
   const iap = load();
   if (!iap) return null;
   return {
     async price() {
       if (!await connect(iap)) return null;
-      const list = await iap.fetchProducts({ skus: [REMOVE_ADS_PRODUCT], type: "in-app" });
-      const product = (list ?? []).find((item) => item.id === REMOVE_ADS_PRODUCT);
+      const list = await iap.fetchProducts({ skus: [productId], type: "in-app" });
+      const product = (list ?? []).find((item) => item.id === productId);
       return product?.displayPrice ?? null;
     },
     async purchases(): Promise<StorePurchase[]> {
       if (!await connect(iap)) throw new Error("Google Play is not reachable.");
       const list = await iap.getAvailablePurchases();
-      for (const purchase of list) await acknowledge(iap, purchase);
+      for (const purchase of list) await acknowledge(iap, purchase, productId);
       return list.map((purchase) => ({ productId: purchase.productId, state: purchase.purchaseState }));
     },
     async buy(): Promise<BuyResult> {
@@ -57,13 +59,13 @@ export function playStore(): BillingStore | null {
       return await new Promise<BuyResult>((resolve) => {
         const finish = (result: BuyResult) => { done.remove(); failed.remove(); resolve(result); };
         const done = iap.purchaseUpdatedListener((purchase) => {
-          if (purchase.productId !== REMOVE_ADS_PRODUCT) return;
-          void acknowledge(iap, purchase).finally(() => finish(purchase.purchaseState === "purchased" ? "done" : purchase.purchaseState === "pending" ? "pending" : "failed"));
+          if (purchase.productId !== productId) return;
+          void acknowledge(iap, purchase, productId).finally(() => finish(purchase.purchaseState === "purchased" ? "done" : purchase.purchaseState === "pending" ? "pending" : "failed"));
         });
         const failed = iap.purchaseErrorListener((error) => {
           finish(String(error.code) === "user-cancelled" ? "cancelled" : String(error.code) === "already-owned" ? "done" : "failed");
         });
-        iap.requestPurchase({ request: { google: { skus: [REMOVE_ADS_PRODUCT] } }, type: "in-app" }).catch(() => finish("failed"));
+        iap.requestPurchase({ request: { google: { skus: [productId] } }, type: "in-app" }).catch(() => finish("failed"));
       });
     },
     async restore() {

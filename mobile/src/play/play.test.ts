@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
@@ -9,6 +11,7 @@ import { asGold, cooldownLeft, targetOf, yell } from "./hud";
 import { doorState, parseDaily } from "./daily";
 import { cardChanges, heldOf, raised } from "./cards";
 import { snapshot, eventsOf } from "./events";
+import { HEFT, castCue } from "./heft";
 import { parseSavedRun } from "./save";
 import { CHECKPOINT_STEPS, STEP_MS, Session } from "./session";
 import { DEAD_ZONE, STICK_RADIUS, directionOf, idleStick, moveStick, pressStick, stickOf } from "./stick";
@@ -78,6 +81,28 @@ describe("a session on the phone", () => {
     expect(kinds.has("levelup")).toBe(true);
     const before = snapshot(session.run);
     expect(eventsOf(before, session.run)).toEqual([]);
+  });
+
+  it("tells when each hero's own weapon strikes", () => {
+    for (const { id: hero } of HEROES) {
+      const session = new Session({ mode: "practice", seed: 7, day: null, hero });
+      const casts: number[] = [], dirs: (number | null)[] = [];
+      for (let i = 0; i < 30 * 40; i++) {
+        if (session.run.phase === "levelup") session.choose(0);
+        for (const e of session.advance(STEP_MS, ((i / 45) | 0) % 16 + 1).events) if (e.k === "cast") { casts.push(session.run.tick); dirs.push(e.dir); }
+      }
+      expect(casts.length, hero).toBeGreaterThan(8);
+      // a blow with a side to it says which; the lantern, the orbit and the traps strike all around
+      const around = ["paladin", "priest", "druid", "warlock"].includes(hero);
+      expect(dirs.every((d) => (d === null) === around), hero).toBe(true);
+    }
+  });
+
+  it("gives every hero its own weight, the warrior the heaviest", () => {
+    const feel = (h: keyof typeof HEFT) => { const { mark, color, push, pose } = HEFT[h]; return JSON.stringify({ mark, color, push, pose }); };
+    expect(new Set(HEROES.map((h) => feel(h.id))).size).toBe(HEROES.length);
+    for (const h of HEROES) if (h.id !== "warrior") { expect(HEFT.warrior.push).toBeGreaterThan(HEFT[h.id].push); expect(HEFT.warrior.kick).toBeGreaterThan(HEFT[h.id].kick); }
+    expect(HEROES.filter((h) => !existsSync(join(__dirname, `../../assets/play/sfx/${castCue(h.id)}.wav`)))).toEqual([]);
   });
 });
 

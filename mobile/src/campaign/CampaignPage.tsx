@@ -1,7 +1,7 @@
 // Trash Pull's campaign: the hero roster (one hero per class), the road of eight zones, a zone's nine stages, the stage card,
 // the run itself (the same game screen as the daily crypt) with the campaign's own result (stars, experience, gold, loot), and
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
-import { countPlay } from "../game/playCounter";
+import { countPlay, fightEvents } from "../game/playCounter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
@@ -156,8 +156,8 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
     const found = stageById(game.stageId)!;
     const levelBefore = heroSave(save, hero).level;
     const result = gaveUp ? { won: false, stars: 0, timeLeft: 0 } : judge(run, found.stage);
-    // 1.1 anonymous play counts; the first stage of the first zone tells us how many new players win their first fight
-    void countPlay(result.won ? "camp_win" : "camp_loss", ...(result.won && found.zone === ZONES[0] && found.index === 0 ? ["camp_first_win" as const] : []));
+    // the anonymous play counts: read before the reward below writes this fight's stars
+    void countPlay(...fightEvents({ won: result.won, zone: ZONES.indexOf(found.zone), stage: found.index, hard: game.heroic, firstEver: Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0) }));
     const r = reward(save, hero, game.stageId, run, result, game.heroic, game.keyLevel ?? 0);
     // the account: renown and embers for every run; the Hall's and Heat's share of experience and gold
     const heat = heatOf(account.heat);

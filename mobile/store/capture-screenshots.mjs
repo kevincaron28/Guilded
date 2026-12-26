@@ -5,6 +5,8 @@
 //   1. cd mobile
 //      (PowerShell) $env:EXPO_PUBLIC_GUILDED_WEB_URL = "http://127.0.0.1:8767"; npx.cmd expo export -p web --clear --output-dir <dir>
 //   2. node mobile/store/capture-screenshots.mjs <dir> <outDir> [en|fr] [featureHtmlPath]
+//      With GUILDED_SITE_SHOTS=1 it takes the website's three pictures that name a raid instead (site/images/phone/app-guild-raids,
+//      app-raid-prep and app-applications: save them as 360x640 webp). GUILDED_BROWSER is another Chromium browser to use, e.g. google-chrome.
 // Painted badges and header pictures are read from this repository's site/ folder.
 /* global WebSocket */
 import { spawn } from "node:child_process";
@@ -17,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const [exportDir, outDir, lang = "en", featureHtml] = process.argv.slice(2);
 if (!exportDir || !outDir || !["en", "fr"].includes(lang)) throw new Error("usage: capture-screenshots.mjs <webExportDir> <outDir> [en|fr] [featureHtml]");
 mkdirSync(outDir, { recursive: true });
-const fr = lang === "fr";
+const fr = lang === "fr", siteShots = process.env.GUILDED_SITE_SHOTS === "1";
 const say = (en, french) => fr ? french : en;
 const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site");
 const APP_PORT = 8767;
@@ -41,7 +43,7 @@ const character = (id, name, className, spec, level, isMain, rank, role) => ({
 });
 const api = {
   "/api/v1/hub": () => ({
-    me: { officer: false, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
+    me: { officer: siteShots, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
     characters: [character("char-aelira", "Aelira Dawnmere", "Priest", say("Holy", "Sacré"), 60, true, "Raider", "HEALER"), character("char-borin", "Borin Ashguard", "Warrior", say("Protection", "Protection"), 58, false, "Raider", "TANK")],
     reserves: { writable: false, list: null, items: [], mineCount: 0, cores: [] }
   }),
@@ -92,6 +94,18 @@ const api = {
     { id: "char-aelira", name: "Aelira Dawnmere", isMain: true, trust: "confirmed", level: 60, className: "Priest", serverName: "Northwind", inGuild: true, guildRank: "Raider" },
     { id: "char-borin", name: "Borin Ashguard", isMain: false, trust: "confirmed", level: 58, className: "Warrior", serverName: "Northwind", inGuild: true, guildRank: "Raider" }
   ] }),
+  "/api/v1/me/raid-prep": () => ({
+    attunements: ["Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"],
+    characters: [{ name: "Aelira Dawnmere", className: "Priest", isMain: true, done: ["Barrow Deeps", "Onyxia's Lair"], missing: ["Hyjal Summit"] },
+      { name: "Borin Ashguard", className: "Warrior", isMain: false, done: ["Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"], missing: [] }],
+    buffs: [{ id: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer", fr: "Cri de ralliement du tueur de dragons" } }],
+    drops: [{ id: "drop-1", buff: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer", fr: "Cri de ralliement du tueur de dragons" }, at: at(95 * 60_000), location: say("Capital", "Capitale"), note: null, mine: false }],
+    officerMissing: null
+  }),
+  "/api/v1/me/applications": () => ({ officer: true, mine: [], recent: [], pending: [
+    { id: "app-1", character: "Lysa Brightwater", className: "Shaman", spec: say("Restoration", "Restauration"), role: "HEALER", core: { id: "core-thu", name: say("Thursday", "Jeudi") }, status: "PENDING", createdAt: at(-5 * HOUR), mine: false,
+      experience: say("Cleared Barrow Deeps with two guilds; has led raids since launch.", "A terminé Barrow Deeps avec deux guildes; mène des raids depuis le lancement."),
+      availability: say("Tuesday to Sunday evening, from 7:30 pm.", "Du mardi au dimanche soir, dès 19 h 30."), notes: null }] }),
   "/api/v1/me/promotion": () => ({ servers: [] }),
   "/leaderboards/summary.json": () => ({ season, ratedRunsThisWeek: 128, guilds: 9, topRuns: [
     { dungeon: "Sample Caverns", levels: "", time: "", score: 312 }, { dungeon: "Sample Keep", levels: "", time: "", score: 296 }, { dungeon: "Sample Depths", levels: "", time: "", score: 281 }] }),
@@ -132,7 +146,7 @@ const server = createServer((request, response) => {
 });
 await new Promise((done, fail) => { server.once("error", fail); server.listen(APP_PORT, "127.0.0.1", done); });
 
-const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const EDGE = process.env.GUILDED_BROWSER || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PORT = 9333;
 const profile = mkdtempSync(join(tmpdir(), "guilded-shots-"));
 const edge = spawn(EDGE, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars",
@@ -210,6 +224,24 @@ try {
   await send("Page.navigate", { url: ORIGIN + "/" });
   await until("Aelira Dawnmere");
 
+  if (siteShots) {
+    // The website's pictures that name a raid: the next raid, the attunements and an application.
+    await tap(say("Raids", "Raids"));
+    await scrollTo("Barrow Deeps");
+    await shot("app-guild-raids.png");
+    await tap(say("Raid prep", "Préparer le raid"));
+    await until(say("MY ATTUNEMENTS", "MES ACCÈS"));
+    await tap("Aelira Dawnmere · Priest");
+    await scrollTo(say("MY ATTUNEMENTS", "MES ACCÈS"));
+    await shot("app-raid-prep.png");
+    await tap(say("Tools", "Outils"));
+    await tap(say("Applications", "Candidatures"));
+    await until("Lysa Brightwater");
+    await scrollTo(say("WAITING", "EN ATTENTE"));
+    await shot("app-applications.png");
+    ws.close();
+    if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));
+  } else {
   // 1 Guild activity
   await tap(say("Activity", "Activité"));
   await until("Borin");
@@ -259,6 +291,7 @@ try {
   }
   ws.close();
   if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));
+  }
 } finally {
   edge.kill();
   server.close();

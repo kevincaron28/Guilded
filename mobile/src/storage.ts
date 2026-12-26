@@ -20,6 +20,8 @@ const APK_CACHE = "guilded.mobile.apkupdate";
 const SUPPORTER = "guilded.mobile.supporter";
 // The Google Play "Remove ads" purchase (ads/removeAds.ts): per Google account, so signing out of Guilded keeps it.
 const NO_ADS = "guilded.mobile.noads";
+// Trash Pull's supporter pack (ads/supporterPack.ts), kept the same way.
+const SUPPORTER_OWNED = "trashpull.supporter";
 // The other guild servers signed in on this phone (guilds.ts); the current one stays under SESSION.
 const OTHER_SESSIONS = "guilded.mobile.othersessions";
 let sessionEpoch = 0;
@@ -242,13 +244,16 @@ export async function saveSupporter(mark: SupporterMark): Promise<void> {
   try { await writeKey(SUPPORTER, JSON.stringify(mark)); } catch { /* checked again at the next launch */ }
 }
 
-/** The last Google Play answer for "Remove ads", kept so an offline start shows no ad. */
-export const noAdsMemory = {
-  async read(): Promise<boolean> { try { return (await readKey(NO_ADS)) === "1"; } catch { return false; } },
+const ownedMemory = (key: string) => ({
+  async read(): Promise<boolean> { try { return (await readKey(key)) === "1"; } catch { return false; } },
   async save(owned: boolean): Promise<void> {
-    try { if (owned) await writeKey(NO_ADS, "1"); else await deleteKey(NO_ADS); } catch { /* Play is asked again at the next launch */ }
+    try { if (owned) await writeKey(key, "1"); else await deleteKey(key); } catch { /* Play is asked again at the next launch */ }
   }
-};
+});
+/** The last Google Play answer for "Remove ads", kept so an offline start shows no ad. */
+export const noAdsMemory = ownedMemory(NO_ADS);
+/** The last Google Play answer for the supporter pack, kept so an offline start still wears it. */
+export const supporterMemory = ownedMemory(SUPPORTER_OWNED);
 
 // Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
 const FAVOURITES = "guilded.mobile.favourites";

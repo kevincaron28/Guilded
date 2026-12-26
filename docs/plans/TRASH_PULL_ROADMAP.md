@@ -24,6 +24,16 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+## Purchases and rewards (plan of 25 December 2026)
+
+The rule: sell looks and thanks, never strength. Embers, gold and gear are never for sale, nothing paid is random, and no ad or offer pops up by itself.
+
+1. **The price beside the bonuses** (Kevin, 26 December 2026: "Build both"): one line under "Double the gold" and the "Ember cache", CA$3.99 once (`mobile/src/ads/RewardOffers.tsx`). Before the launch if a build fits, else with the 2 February update. Owed: a test purchase on a real phone, and the `remove_ads` product active for Trash Pull in Play Console.
+2. **Supporter pack** (the same "Build both"): looks only, CA$4.99 once, for the 2 February update. A title, a nameplate frame that breathes violet and gold, and a violet starburst for the PULL (the usual blast is already gold). Product `supporter_pack` (`mobile/src/ads/supporterPack.ts`), offered in Settings and on the season page, never on an event's page. It shows nothing until that product is active in Play Console, which waits for Kevin's yes, as does the store text's line on purchases (draft in `mobile/store/trash-pull/listing.md`).
+3. **Style shop**, free: frames, titles and looks for embers, so embers keep a use once the Hall is full. After the launch, not picked yet.
+4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
+5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
+
 ## Art still to paint (updated 24 December 2026)
 
 The Sunken Court bosses and their faces, the Sunken Court banner, the Hoarfrost Warden and his face, the Frost Crypt's floor, wall, pillar and grave, both season tiles, the codex tile, the seven event pictures and the three new weapons in the fight were painted and wired in on 24 December 2026 (#1930). What is left from that list:
@@ -45,10 +55,10 @@ Original art only, in the game's own hand-painted style, with no text in the pic
 Kevin, 25 December 2026: "Start all five" (new players and how many come back, on his dashboard). The counts of #1795 already
 answer it, because each phone reports its own first day, "back the day after" and "back a week after"; 1.3.2 needs no change.
 
-- [ ] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Built 25 December; merge, the key on the server (owner-dashboard README, "Trash Pull") and a bot redeploy wait for Kevin's yes. Deploy the dashboard first.
-- [ ] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`): each run counted as a new player and left an empty "Adventurer" account. Merge this before the launch. Branches made before it still count when their tests run.
+- [x] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Connected and live since 26 December 2026, 4:36 AM; the numbers fill in from the launch.
+- [x] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`), merged 26 December 2026 (#1963). A branch made before it still reaches the live game when its tests run: merge main into it first.
 - [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
-- **Where players lose** (needs a game update after 1.3.2): today a loss says only "campaign fight lost". Add one count per zone (`camp_loss_z1` to `camp_loss_z8`), make `camp_first_win` count only a hero's first win (replays count too today), accept the new names in `trash-pull-counter.ts` before the game sends them, and add them to the privacy page.
+- [ ] **Where players lose**: built 26 December 2026 (branch `trash-pull-loss-zones`, dashboard branch `claude/trash-pull-loss-zones`). One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win. Order: deploy the dashboard, then the bot, then release a game version that sends them (after 1.3.2).
 
 ## The redesign: what is left for after the launch
 

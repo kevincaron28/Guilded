@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { HighlightKind } from "./dungeon-records.js";
+import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
 import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
 
 /**
@@ -26,7 +27,9 @@ export interface RaidWeek {
 }
 
 export interface NextRaid { title: string; at: Date; signed: number; seats: number | null }
-export interface WeeklyRecordItem { kind: HighlightKind; label?: string | undefined; valueSec?: number | undefined; previousSec?: number | undefined; dungeonName: string; instanceId?: number | undefined }
+export interface WeeklyRecordItem { kind: HighlightKind; label?: string | undefined; valueSec?: number | undefined; previousSec?: number | undefined; dungeonName: string; instanceId?: number | undefined;
+  /** The wing of a map with several ("329:main"), so its name says which. */
+  routeKey?: string | undefined }
 
 /** One guild bank donor of the week: gold as text ("125g 40s") and the items given, largest count first. */
 export interface WeekDonor { name: string; gold: string | null; items: { name: string; count: number }[] }
@@ -80,8 +83,8 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     quiet(db.battlegroundReport ? () => db.battlegroundReport!.findMany({ where: { guildId, endedAt: window, status: { notIn: ["WITHDRAWN", "CONFLICT"] }, member: { status: "ACTIVE", battlegroundConsent: { guildStats: true } } },
       select: { outcome: true }, take: 3000 }) : null, []),
     quiet(db.guildSettings ? () => db.guildSettings!.findUnique({ where: { guildId }, select: { weeklyRecordsEnabled: true } }) : null, null),
-    quiet(db.dungeonHighlight ? () => db.dungeonHighlight!.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first", "deathless"] } }, orderBy: { createdAt: "asc" }, take: 40,
-      select: { kind: true, label: true, valueSec: true, previousSec: true, dungeonName: true, instanceId: true } }) : null, [])
+    quiet(db.dungeonHighlight ? () => db.dungeonHighlight!.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first", "deathless"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
+      select: RECAP_HIGHLIGHT_SELECT }) : null, [])
   ]);
 
   // Raid progress: one entry per raid the guild killed or pulled a boss in this week.
@@ -125,9 +128,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     pvp = { duels: duels.length, topDueler: top && top.wins >= 2 ? top : null, bgPlayed: bgs.length, bgWon: bgs.filter((row) => row.outcome === "win").length };
   }
 
-  const records = settings?.weeklyRecordsEnabled ? null : highlights.map((row) => ({ kind: row.kind as HighlightKind, dungeonName: row.dungeonName,
-    ...(row.instanceId ? { instanceId: row.instanceId } : {}), ...(row.label ? { label: row.label } : {}),
-    ...(row.valueSec !== null ? { valueSec: row.valueSec } : {}), ...(row.previousSec !== null ? { previousSec: row.previousSec } : {}) }));
+  const records = settings?.weeklyRecordsEnabled ? null : recapRecords(highlights);
 
   // Loaded on demand: the bank code pulls in the Discord job queue, which the card's preview script must run without.
   const donors = await quiet(db.guildBankTransaction && db.guildSettings && db.bankDonorHidden && db.bankDonationHidden && db.character

@@ -6,7 +6,8 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown, ZoomIn, can
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
-import { ICONS, PORTRAITS } from "./art";
+import { ICONS, PORTRAITS, morePortraits } from "./art";
+import type { Target } from "./hud";
 import { cardChanges } from "./cards";
 import { TITLE } from "./font";
 import { w } from "./words";
@@ -42,8 +43,11 @@ export function blitzView(run: RunState): BlitzView | undefined {
 export const sameBlitz = (a: BlitzView | undefined, b: BlitzView | undefined): boolean =>
   a === b || (!!a && !!b && (Object.keys(a) as (keyof BlitzView)[]).every((k) => a[k] === b[k]));
 
-/** The minute as a burning fuse: what is left of it, the spark, and the boss's skull where it lands. */
-export const Fuse = memo(function Fuse({ view, top }: { view: BlitzView; top: number }) {
+/** The top of a one-minute fight is two lines: my Health and the clock, and from here down the fuse, or the foe while one is up. */
+export const LINE_TWO = 62;
+
+/** The minute as a burning fuse: what is left of it, the spark, and the boss's skull where it lands (its last ten seconds counted on it). */
+export const Fuse = memo(function Fuse({ lang, view, top }: { lang: Lang; view: BlitzView; top: number }) {
   if (view.left === null) return null;
   const left = `${Math.max(0, 1 - view.along) * 100}%` as const;
   return <View style={[st.fuse, { top }]} pointerEvents="none">
@@ -52,7 +56,21 @@ export const Fuse = memo(function Fuse({ view, top }: { view: BlitzView; top: nu
     </View>
     {view.over ? null : <View style={[st.spark, { right: `${(view.along) * 100}%` as const }]} />}
     {view.bossAt !== null ? <View style={[st.skull, { right: `${view.bossAt * 100}%` as const }, view.along >= view.bossAt && { opacity: 0.35 }]}><Glyph k="skull" size={16} /></View> : null}
+    {view.bossIn !== null ? <Text style={st.bossIn}>{w(lang, "bossIn", { n: view.bossIn })}</Text> : null}
   </View>;
+});
+
+/** The boss, or the nearest elite, in the fuse's place: its face, its name and its Health in one line. */
+export const FoeLine = memo(function FoeLine({ target, top }: { target: Target; top: number }) {
+  const face = PORTRAITS[target.portrait] ?? morePortraits.of?.(target.portrait), pct = Math.ceil(target.pct * 100);
+  return <Animated.View key={target.key} entering={FadeIn.duration(180)} style={[st.foe, { top }]} pointerEvents="none">
+    <View style={[st.foeBar, { borderColor: target.boss ? "#ff6a4a" : "#d5ad57" }]}>
+      <View style={[st.foeFill, { width: `${target.pct * 100}%` as const }, !target.boss && { backgroundColor: "#a8641c" }]} />
+      <Text style={st.foeName} numberOfLines={1} adjustsFontSizeToFit>{target.name}</Text>
+      <Text style={st.foePct}>{pct}%</Text>
+    </View>
+    <View style={[st.foeFace, { borderColor: target.boss ? "#ff6a4a" : "#d5ad57" }]}>{face ? <Image source={face} style={st.foeImg} /> : <Glyph k="skull" size={18} />}</View>
+  </Animated.View>;
 });
 
 /** The kill combo: it grows and turns hotter, and only eases when it passes a round number. */
@@ -159,6 +177,14 @@ const st = StyleSheet.create({
   fuseLeft: { height: 8, borderRadius: 4, backgroundColor: "#ffb52e" },
   spark: { position: "absolute", width: 12, height: 12, marginRight: -6, borderRadius: 6, backgroundColor: "#fff3c8", shadowColor: "#ff8000", shadowOpacity: 1, shadowRadius: 8, elevation: 4 },
   skull: { position: "absolute", width: 22, height: 22, marginRight: -11, borderRadius: 11, backgroundColor: "#b4231a", borderWidth: 1.5, borderColor: "#ffd9a8", alignItems: "center", justifyContent: "center" },
+  bossIn: { ...TITLE, position: "absolute", left: 0, right: 0, top: 17, textAlign: "center", color: "#ff9a7a", fontSize: 15, textShadowColor: "#000", textShadowRadius: 5 },
+  foe: { position: "absolute", left: 14, right: 14, height: 34, justifyContent: "center", marginTop: -8 },
+  foeBar: { marginLeft: 16, height: 24, borderRadius: 12, borderWidth: 2, backgroundColor: "rgba(10,6,4,0.85)", overflow: "hidden", flexDirection: "row", alignItems: "center", paddingLeft: 24, paddingRight: 10, gap: 8 },
+  foeFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "#c42a1e" },
+  foeName: { ...TITLE, flex: 1, color: "#fff3e0", fontSize: 14, textShadowColor: "#000", textShadowRadius: 5 },
+  foePct: { color: "#fff", fontSize: 12, fontWeight: "900", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 4 },
+  foeFace: { position: "absolute", left: 0, width: 36, height: 36, borderRadius: 18, borderWidth: 2, backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  foeImg: { width: 40, height: 40 },
   combo: { position: "absolute", right: 14, alignItems: "flex-end" },
   comboN: { ...TITLE, textShadowColor: "#000", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   comboWord: { color: "#ffe9c4", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginTop: -4, textShadowColor: "#000", textShadowRadius: 5 },

@@ -47,8 +47,8 @@ import { keyTwists, newKeys, settleKey, type KeyOutcome } from "./keys";
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
-import { FallCard, LootReveal, fallOf, type Fall } from "./ResultParts";
-import { Glyph } from "../play/Glyph";
+import { FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
+
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
@@ -285,7 +285,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
 }) {
   const { result, reward: r, gaveUp } = finished;
   // a short phone: smaller letters, so the loot and its button stay above the big one
-  const short = useWindowDimensions().height < 740;
+  const tall = useWindowDimensions().height, short = tall < 740;
   const found = stageById(finished.stageId)!;
   const h = heroSave(save, hero);
   const nextId = useMemo(() => {
@@ -314,19 +314,18 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   const more = !!a && (a.levelAfter > a.levelBefore || !!finished.season?.points || !!finished.season?.codex.found.length || a.bestHeat || a.bounties.length > 0 || a.bountyBonus > 0 || a.unlocked.length > 0);
   const betterInBag = save.bag.some((it) => itemScore(it) > (h.gear[it.slot] ? itemScore(h.gear[it.slot]!) : 0));
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 30 }]}>
+    {result.won ? <VictoryScene zone={found.zone.id} height={tall} /> : null}
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 24 }]}>
       <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
-      <Text style={styles.resultStage}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
-      {result.won ? <View style={styles.starRow}>
-        {[1, 2, 3].map((n) => { const size = (short ? 44 : 56) + (n === 2 ? (short ? 10 : 14) : 0); return <Animated.View key={n} entering={ZoomIn.delay(60 + n * 130).springify().damping(7)} style={n === 2 ? { marginTop: -6 } : undefined}><Glyph k={n <= result.stars ? "star" : "starEmpty"} size={size} /></Animated.View>; })}
-      </View> : null}
+      <Text style={[styles.resultStage, result.won && styles.resultStageWon]}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
+      {result.won ? <VictoryHero hero={hero} tier={gearTier(h.gear)} stars={result.stars} size={Math.round(Math.max(150, Math.min(300, tall * (short ? 0.25 : 0.29))))} /> : null}
       {finished.fight ? <Animated.View entering={ZoomIn.delay(120)} style={styles.figures}>
         <Figure n={finished.fight.kills} word={c(lang, "figKills")} color="#ffd23c" />
         {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
         {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
       </Animated.View> : null}
       {finished.fall ? <FallCard lang={lang} fall={finished.fall} gear={betterInBag} short={short} /> : null}
-      {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} short={short} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
+      {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
       {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
         <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
         {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
@@ -462,8 +461,8 @@ export const styles = StyleSheet.create({
   resultWrap: { backgroundColor: "rgba(8,4,14,0.93)" },
   resultPage: { padding: 22, paddingTop: 48, paddingBottom: 18 },
   resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
+  resultStageWon: { color: "#fff3d8", fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6 },
   resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
-  starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 4 },
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
   spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 8, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
   spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },

@@ -27,9 +27,10 @@ import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, featText, heldOf, raised } from "./cards";
 import { TITLE } from "./font";
-import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, Fuse, LiveCards, PullButton, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
+import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
+import { HEFT } from "./heft";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -79,6 +80,8 @@ interface Hud {
   /** Co-op: my hero fell and waits for a partner to raise them. */
   down?: boolean;
   seconds: number; kills: number; level: number; hp: number; maxHp: number; target: Target | null;
+  /** The way to the next card, 0 to 1 (in 1/40): the thin bar under my Health in a one-minute fight. */
+  xp: number;
   bar: { id: string; level: number; awake: boolean; cd: number }[];
   /** The crypt rush (engine 4): seconds left, the combo and its multiplier (tenths), the points so far, the frenzy, and how much
    * of the combo's two-second window is left (0 to 1, in tenths). */
@@ -98,13 +101,13 @@ function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = [], partne
     party: partners.length ? partners.map((p) => ({ name: p.name, hero: p.hero, hp: p.hp, maxHp: p.maxHp, alive: p.alive, raise: p.raise }))
       : ghosts.map((g) => ({ name: g.name, hero: g.hero, hp: g.run.hp, maxHp: g.run.maxHp, alive: g.alive })),
     down: partners.length ? !run.alive : false,
-    seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang),
+    seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang), xp: run.xpNext > 0 ? Math.round(Math.min(1, run.xp / run.xpNext) * 40) / 40 : 0,
     bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 })),
     rush: rushHud(run), blitz: blitzView(run)
   };
 }
 const sameRush = (a: Hud["rush"], b: Hud["rush"]) => a === b || (!!a && !!b && a.left === b.left && a.combo === b.combo && a.score === b.score && a.frenzy === b.frenzy && a.window === b.window);
-const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive && p.raise === b.party[i]?.raise) && a.down === b.down && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
+const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive && p.raise === b.party[i]?.raise) && a.down === b.down && a.xp === b.xp && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
   && a.target?.key === b.target?.key && Math.round((a.target?.pct ?? 0) * 100) === Math.round((b.target?.pct ?? 0) * 100)
   && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush) && sameBlitz(a.blitz, b.blitz);
 
@@ -282,7 +285,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- sound on/off and start ----
   useEffect(() => {
     let live = true;
-    void readSoundOn().then(async (on) => { if (!live) return; setSoundOn(on); await sound.start(on); if (live && uiRef.current === "play") sound.music(true); });
+    void readSoundOn().then(async (on) => { if (!live) return; setSoundOn(on); await sound.start(on, session.run.hero); if (live && uiRef.current === "play") sound.music(true); });
     return () => { live = false; sound.stop(); };
   }, [sound]);
 
@@ -430,6 +433,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (e.k === "kill" && e.boss) { say("fall"); if (blitz) { setAwoke(null); setChestGain(null); setBanner(null); } }
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
+          // a warrior's swing through a crowd holds time for a blink: that is its weight
+          if (blitz && e.k === "cast" && HEFT[run.hero].stop && e.hits >= HEFT[run.hero].stop) slowMo.current = Math.min(slowMo.current, 0.7);
           if (e.k === "boom" && e.count >= 5) { const key = run.tick; slowMo.current = Math.min(slowMo.current, 0.25); setPulled({ n: e.count, key }); setTimeout(() => setPulled((p) => (p?.key === key ? null : p)), 1000); }
           if (e.k === "chest") {
             const gains = raised(held, run);
@@ -742,19 +747,16 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
   const hud = useSyncExternalStore(store.subscribe, store.get);
   const run = { hero };
   return <>
-    {/* top bar: my unit frame, the clock, pause */}
-    {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 22 }]} pointerEvents="box-none">
+    {/* top bar: my unit frame, the clock, pause. A one-minute fight keeps it to two lines: this one, then the fuse or the foe */}
+    {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + (hud.blitz ? 8 : 22) }]} pointerEvents="box-none">
       <View style={styles.topSide} pointerEvents="none">
-        <UnitFrame hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
+        <UnitFrame hero={run.hero} name={hud.blitz ? null : playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} {...(hud.blitz ? { xp: hud.xp } : {})} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
         {hud.rush ? <>
           <Text style={[styles.clock, (hud.rush.frenzy || hud.rush.left <= 10) && styles.clockEnrage]}>{clock(hud.rush.left)}</Text>
           <Text style={styles.rushScore}>{hud.rush.score.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
-        </> : hud.blitz && hud.blitz.left !== null ? <>
-          <Text style={[styles.clock, styles.clockBig, (hud.blitz.over || hud.blitz.left <= 10) && styles.clockEnrage]}>{hud.blitz.left}</Text>
-          <Text style={[styles.kills, hud.blitz.bossIn !== null && { color: "#ff8a6a" }]}>{hud.blitz.bossIn !== null ? w(lang, "bossIn", { n: hud.blitz.bossIn }) : ""}</Text>
-        </> : <>
+        </> : hud.blitz && hud.blitz.left !== null ? <Text style={[styles.clock, styles.clockBig, (hud.blitz.over || hud.blitz.left <= 10) && styles.clockEnrage]}>{hud.blitz.left}</Text> : <>
           <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
           <View style={styles.markRow}><Glyph k="skull" size={14} /><Text style={styles.kills}>{hud.kills}</Text></View>
         </>}
@@ -765,16 +767,16 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
         </Pressable>
       </View>
     </View> : null}
-    {hud.blitz && ui !== "result" ? <Fuse view={hud.blitz} top={insetTop + 80} /> : null}
-    {hud.blitz && ui === "play" ? <Combo lang={lang} n={hud.blitz.combo} top={insetTop + 160} /> : null}
+    {hud.blitz && ui !== "result" ? hud.target ? <FoeLine target={hud.target} top={insetTop + LINE_TWO} /> : <Fuse lang={lang} view={hud.blitz} top={insetTop + LINE_TWO} /> : null}
+    {hud.blitz && ui === "play" ? <Combo lang={lang} n={hud.blitz.combo} top={insetTop + 100} /> : null}
     {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} heal={hud.blitz.heal} bottom={insetBottom + 18} onPull={onPull} /> : null}
-    {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + 200 }]} pointerEvents="none">
+    {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + (hud.blitz ? 150 : 200) }]} pointerEvents="none">
       {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
     </View> : null}
-    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + (hud.blitz ? 100 : 82) }]} pointerEvents="none">
+    {hud.target && !hud.blitz && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + 82 }]} pointerEvents="none">
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
-    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) + (hud.blitz ? 18 : 0) }, hud.blitz && styles.yellBlitz]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.blitz ? 96 : hud.target ? 138 : 86) }, hud.blitz && styles.yellBlitz]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
     {/* the omen's chip for the first ten seconds (the intro named it; after that the elites' and the Crypt Lord's frames need the room) */}
     {omenName && hud.rush && hud.rush.left > 50 && !hud.target && ui === "play" ? <View style={[styles.twistChip, { top: insetTop + 96, borderColor: "#c0704a" }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omenName}</Text>
@@ -818,7 +820,7 @@ function MenuButton({ label, onPress, primary, danger }: { label: string; onPres
 }
 
 /** My unit frame, the MMO way: portrait in a class-coloured ring with the level, name, and a Health bar with numbers. */
-function UnitFrame({ hero, name, level, hp, maxHp }: { hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
+function UnitFrame({ hero, name, level, hp, maxHp, xp }: { hero: HeroId; name: string | null; level: number; hp: number; maxHp: number; /** One-minute fights: the way to the next card, as a thin bar under the Health. */ xp?: number }) {
   const def = HEROES.find((h) => h.id === hero)!;
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
   return <View style={styles.unit}>
@@ -830,6 +832,7 @@ function UnitFrame({ hero, name, level, hp, maxHp }: { hero: HeroId; name: strin
         <View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: pct < 0.3 ? "#e0402a" : "#3fbf3f" }]} />
         <Text style={styles.unitBarText}>{hp} / {maxHp}</Text>
       </View>
+      {xp !== undefined ? <View style={styles.unitXp}><View style={[styles.unitXpFill, { width: `${xp * 100}%` }, xp > 0.85 && { backgroundColor: "#c9f2ff" }]} /></View> : null}
     </View>
   </View>;
 }
@@ -999,11 +1002,13 @@ const styles = StyleSheet.create({
   unitImg: { width: 52, height: 52 },
   unitLevel: { position: "absolute", left: -2, bottom: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#1a140a", borderWidth: 1.5, borderColor: colors.gold, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   unitLevelText: { color: colors.gold, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  unitBody: { marginLeft: 6, marginRight: 6, flex: 1, minWidth: 0, maxWidth: 96 },
+  unitBody: { marginLeft: 6, marginRight: 6, flex: 1, minWidth: 0, maxWidth: 110 },
   unitName: { fontSize: 13, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4 },
   unitBar: { height: 14, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: "#3a3224", overflow: "hidden", justifyContent: "center", marginTop: 2 },
   unitFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
   unitBarText: { color: "#fff", fontSize: 9.5, fontWeight: "800", textAlign: "center", textShadowColor: "#000", textShadowRadius: 3, fontVariant: ["tabular-nums"] },
+  unitXp: { height: 7, borderRadius: 3.5, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: "#24384c", overflow: "hidden", marginTop: 3 },
+  unitXpFill: { height: 7, backgroundColor: "#5cc8ff" },
   party: { position: "absolute", left: 10, gap: 4, width: 104 },
   partyRow: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 6, paddingVertical: 2, paddingHorizontal: 3 },
   partyImg: { width: 20, height: 20 },

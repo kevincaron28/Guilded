@@ -128,7 +128,11 @@ const SCENES = {
     await s.pull(); await s.page.waitForTimeout(3500); await s.shot("first-fight", { fold: true });
     await s.play(300000, { cards: "first-cards", every: ["first-1", "first-2", "first-3"], until: s.over }); await s.page.waitForTimeout(4000); await s.shot("result", { fold: true }); } },
   "fight-boss": { day: "2027-03-12", slow: true, store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
-    await s.pull(); await s.play(300000, { every: ["veteran-1", "veteran-2", "veteran-3", "veteran-4", "veteran-5", "veteran-6"], until: s.over }); await s.page.waitForTimeout(3500); await s.shot("result-veteran", { fold: true }); } }
+    await s.pull(); await s.play(300000, { every: ["veteran-1", "veteran-2", "veteran-3", "veteran-4", "veteran-5", "veteran-6"], until: s.over }); await s.page.waitForTimeout(3500); await s.shot("result-veteran", { fold: true }); } },
+  // each hero's own weapon striking (heft.ts): a few pictures in a row, in English on one phone
+  ...Object.fromEntries(HEROES.filter((h) => h !== "mage").map((hero) => [`hits-${hero}`, { day: "2027-01-12", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; }), ...CLOSED }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000);
+    for (let i = 0; i < 7; i++) { if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.shot(`hits-${hero}-${i}`, { fold: true }); await s.page.waitForTimeout(120); } } }]))
 };
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav" };
@@ -244,7 +248,7 @@ async function scene(name, lang, size) {
 }
 
 const jobs = Object.keys(SCENES).filter((n) => !only || only.includes(n)).sort((a, b) => Number(!!SCENES[b].slow) - Number(!!SCENES[a].slow))
-  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, , z]) => !SCENES[n].sizes || SCENES[n].sizes.includes(z)).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
+  .flatMap((n) => langs.flatMap((l) => [...sizes, ...(ONE_SCREEN.includes(n) && !sizes.includes("medium") ? ["medium"] : [])].map((z) => [n, l, z]))).filter(([n, l, z]) => (!SCENES[n].sizes || SCENES[n].sizes.includes(z)) && (!SCENES[n].langs || SCENES[n].langs.includes(l))).filter(([n, l, z]) => !SCENES[n].slow || (l === "en") === (z === "small"));
 // one of several machines: every n-th picture, the slow fights spread over them
 jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % parts === part - 1));
 const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await scene(...j); };

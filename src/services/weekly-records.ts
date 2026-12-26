@@ -9,6 +9,7 @@ import { dungeonDisplayName } from "./dungeon-card.js";
 import { highlightText, type HighlightKind } from "./dungeon-records.js";
 import type { ScoreCard } from "./score-card.js";
 import type { DungeonScene } from "./dungeon-art.js";
+import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
 import { reportWeek } from "./weekly-report.js";
 
 // "Records broken this week": one card after each weekly reset (Tuesday 15:00 UTC, the week that just ended) with the guild's new
@@ -16,7 +17,7 @@ import { reportWeek } from "./weekly-report.js";
 // happened. OPT-IN per server (owner rule 5 of 6 November covers the 8.5 features only, and CLAUDE.md forbids automatic posts without a
 // configured opt-in): officers turn it on with /officer reports posts records-posts:true; it posts to the weekly-report channel, else the notify channel.
 
-export interface WeeklyRecordsItem { kind: HighlightKind; label?: string; valueSec?: number; previousSec?: number; dungeonName: string; instanceId?: number }
+export interface WeeklyRecordsItem { kind: HighlightKind; label?: string; valueSec?: number; previousSec?: number; dungeonName: string; instanceId?: number; routeKey?: string }
 export interface WeeklyRecords {
   weekStart: Date; weekEnd: Date;
   records: WeeklyRecordsItem[];
@@ -33,8 +34,8 @@ export async function weeklyRecords(db: Db, guildId: string, now: Date): Promise
   const { start, end } = reportWeek(now);
   const window = { gte: start, lt: end };
   const [highlights, points, kills, earlier] = await Promise.all([
-    db.dungeonHighlight.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first"] } }, orderBy: { createdAt: "asc" }, take: 40,
-      select: { kind: true, label: true, valueSec: true, previousSec: true, dungeonName: true, instanceId: true } }),
+    db.dungeonHighlight.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "boss", "first"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
+      select: RECAP_HIGHLIGHT_SELECT }),
     db.dungeonPointTransaction.groupBy({ by: ["memberId"], where: { guildId, createdAt: window, amount: { gt: 0 } }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } }, take: 5 }),
     db.raidKill.findMany({ where: { guildId, valid: true, killedAt: window }, orderBy: { killedAt: "asc" }, take: 200, select: { instanceId: true, instanceName: true, encounterId: true, difficultyId: true, bossName: true, killedAt: true } }),
     db.raidKill.findMany({ where: { guildId, valid: true, killedAt: { lt: start } }, select: { instanceId: true, encounterId: true, difficultyId: true }, take: 2000 })
@@ -48,8 +49,7 @@ export async function weeklyRecords(db: Db, guildId: string, now: Date): Promise
   const latest = kills.at(-1);
   return {
     weekStart: start, weekEnd: end,
-    records: highlights.map(row => ({ kind: row.kind as HighlightKind, dungeonName: row.dungeonName, ...(row.instanceId ? { instanceId: row.instanceId } : {}), ...(row.label ? { label: row.label } : {}),
-      ...(row.valueSec !== null ? { valueSec: row.valueSec } : {}), ...(row.previousSec !== null ? { previousSec: row.previousSec } : {}) })),
+    records: recapRecords(highlights),
     climbers: points.flatMap(row => row._sum.amount && names.get(row.memberId) ? [{ name: names.get(row.memberId)!, points: row._sum.amount }] : []),
     raidKills: { bosses: distinct.size, firsts: [...distinct.keys()].filter(id => !had.has(id)).length, instances: [...new Set(kills.map(kill => kill.instanceName))].slice(0, 5),
       latest: latest ? { boss: latest.bossName, instance: latest.instanceName, at: latest.killedAt } : null }
@@ -92,7 +92,7 @@ export function weeklyRecordsCard(week: WeeklyRecords, lang: Lang, guildName: st
   const sections: NonNullable<ScoreCard["recap"]>["sections"] = [];
   if (week.records.length) sections.push({ title: t("Dungeons · new records", "Donjons · nouveaux records"), rows: week.records.slice(0, 5).map(item => ({
     name: item.kind === "clear" ? t("Guild record", "Record de guilde") : item.kind === "boss" ? item.label ?? t("Boss record", "Record de boss") : t("First guild clear", "Premier parcours"),
-    sub: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId }, lang),
+    sub: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId, routeKey: item.routeKey }, lang),
     ...(item.valueSec !== undefined && item.kind !== "first" ? { right: clock(item.valueSec), rightTone: "gold" as const } : {}) })) });
   if (week.climbers.length) sections.push({ title: t("Top climbers · dungeon score", "Plus grosses montées · score de donjon"), rows: week.climbers.slice(0, 5).map(row => ({ name: row.name, right: `+${row.points}`, rightTone: "green" as const })) });
   if (week.raidKills.bosses) sections.push({ title: t("Raid progress", "Progression en raid"), rows: [

@@ -129,7 +129,7 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
   if (x.records?.length) {
     const label = (kind: string, boss?: string) => kind === "clear" ? t("Guild record", "Record de guilde") : kind === "boss" ? (boss ?? t("Boss record", "Record de boss")) : kind === "first" ? t("First guild clear", "Premier clear de la guilde") : t("Flawless clear", "Sans aucune mort");
     const order = ["clear", "boss", "first", "deathless"];
-    const rows = [...x.records].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((item) => ({ name: label(item.kind, item.label), sub: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId }, "en") + (item.previousSec !== undefined ? ` · ${t("was", "avant")} ${clock(item.previousSec)}` : ""),
+    const rows = [...x.records].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((item) => ({ name: label(item.kind, item.label), sub: dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId, routeKey: item.routeKey }, "en") + (item.previousSec !== undefined ? ` · ${t("was", "avant")} ${clock(item.previousSec)}` : ""),
       ...(item.valueSec !== undefined && (item.kind === "clear" || item.kind === "boss") ? { right: clock(item.valueSec), rightTone: "gold" as const } : {}) }));
     panels.push({ key: "records", title: t("Records and firsts", "Records et premières"), tone: "gold", rows: rows.slice(0, 5), ...(rows.length > 5 ? { more: `+${plural(lang, rows.length - 5, ["more", "more"], ["autre", "autres"])}` } : {}) });
   }

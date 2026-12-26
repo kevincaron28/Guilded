@@ -3,7 +3,11 @@ import { guildStats, type GuildStats } from "./guild-stats.js";
 import { weekStart } from "./dungeon-rules.js";
 import { worldPvpWeekLine, type WorldPvpWeekLine } from "./world-pvp.js";
 import { dailyRunInReports, dailyRunWeekWinner } from "./daily-run.js";
-import { dungeonDisplayName } from "./dungeon-card.js";
+import { withEdition } from "./edition-context.js";
+import { gameEditionOf } from "./game-edition.js";
+import { loadOfficialWindows } from "./official-seasons.js";
+import { publicRules, publicSeasons, rulesAt } from "./public-score.js";
+import { recapDungeonName, recapTime } from "./recap-dungeons.js";
 import { EMPTY_EXTRAS, weeklyRecapExtras, type RecapExtrasDb, type WeeklyRecapExtras } from "./weekly-recap-data.js";
 
 // The weekly report (posted right after the weekly reset, Tuesday 15:00 UTC, the same week the
@@ -25,7 +29,7 @@ export interface CoreWeek {
 export interface DungeonWeek {
   runs: number;
   completed: number;
-  // Fastest completed run per dungeon this week.
+  // Fastest full clear per dungeon (and wing) this week, by the rule the records use (recap-dungeons.ts).
   fastest: { dungeon: string; durationSec: number; players: string[] }[];
   firsts: string[];
   records: string[];
@@ -56,7 +60,7 @@ export interface WeeklyReport {
   extras?: WeeklyRecapExtras;
 }
 
-type Db = Pick<PrismaClient, "raid" | "lootAward" | "epgpTransaction" | "member" | "application" | "dungeonRun" | "dungeonPointTransaction"> & Partial<Pick<PrismaClient, "worldPvpWeek" | "dailyDungeonRun" | "guildSettings" | "character" | "unclaimedCharacter" | "guildRosterEntry" | "officialSeason">> & RecapExtrasDb;
+type Db = Pick<PrismaClient, "raid" | "lootAward" | "epgpTransaction" | "member" | "application" | "dungeonRun" | "dungeonPointTransaction"> & Partial<Pick<PrismaClient, "worldPvpWeek" | "dailyDungeonRun" | "guildSettings" | "character" | "unclaimedCharacter" | "guildRosterEntry" | "officialSeason" | "guild">> & RecapExtrasDb;
 
 /**
  * 23 Dec 2026: the week counts the guild's own runs only, like the daily recap: simulation runs (SIM-) and runs with no guild
@@ -151,10 +155,15 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
   // The dungeon week.
   const completed = runs.filter((run) => run.state === "COMPLETED" && run.durationSec);
   const fastest = new Map<string, { dungeon: string; durationSec: number; players: string[] }>();
-  // One row per dungeon under its English name (owner rule), grouped by the game's map id: clients in French and English used to
-  // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first.
+  // One row per dungeon under its English name (owner rule), grouped by the game's map id and wing: clients in French and English used to
+  // split one dungeon in two ("Cité de Dalaran" and "City of Dalaran"). Guild players are listed first. Only a run that could hold a record
+  // gives its time here (WS7: Dire Maul in 4:01 had skipped a boss); the others still count as clears above.
+  // The seasons rate WoW Forever only: another version's guild needs the full clear alone.
+  const forever = !database.guild || gameEditionOf(await database.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true } }).catch(() => null) ?? {}) === "forever";
+  const seasons = forever && database.officialSeason ? await withEdition("forever", () => loadOfficialWindows(database as never)).then((windows) => publicSeasons(now, windows)).catch(() => null) : null;
   for (const run of completed) {
-    const name = dungeonDisplayName({ dungeonName: run.dungeonName, instanceId: (run as { instanceId?: number }).instanceId }, "en");
+    if (!recapTime(run, !forever ? null : seasons && run.endedAt ? rulesAt(seasons, run.endedAt) : publicRules())) continue;
+    const name = recapDungeonName(run);
     const best = fastest.get(name);
     if (!best || (run.durationSec ?? 0) < best.durationSec) {
       const ordered = [...run.players].sort((a, b) => Number(Boolean(b.memberId) || b.inGuild === true) - Number(Boolean(a.memberId) || a.inGuild === true) || a.character.localeCompare(b.character));

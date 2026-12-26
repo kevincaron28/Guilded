@@ -37,6 +37,8 @@ local function findList(name)
   for existing in pairs(lists()) do if existing:lower() == name:lower() then return existing end end
 end
 
+ns.findList = findList
+
 function ns.addToList(name, item, max, qty)
   local id = ns.itemID(item) or ns.idFromName(item)
   if not id then return false, L("Unknown item: use its link (shift-click) or its exact name.") end
@@ -68,7 +70,8 @@ function ns.listShop(name)
   local out = {}
   for id, entry in pairs(lists()[key]) do
     local limit = ns.listLimit(id, entry)
-    if limit then out[id] = { max = limit, qty = entry.qty or 200, value = ns.market(id) or limit, list = key } end
+    local left = ns.listLeft(entry, id)
+    if limit and left > 0 then out[id] = { max = limit, qty = left, value = ns.market(id) or limit, list = key } end
   end
   return out, key
 end
@@ -138,13 +141,11 @@ function ns.listCommand(args, input)
       for _, id in ipairs(ids) do
         local entry = lists()[key2][id]
         local max = type(entry.max) == "number" and ns.money(entry.max) or tostring(entry.max)
-        ns.tell(string.format(L("  %s: up to %s each, %d wanted"), listItemName(id), max, entry.qty or 200))
+        ns.tell(string.format(L("  %s: up to %s each, %d wanted"), listItemName(id), max, ns.listLeft(entry, id)))
       end
       return
     end
-    ns.startShop(list)
-    if ns.selectView then ns.selectView("shop") end
-    ns.tell(string.format(L("Shopping list %s: searching."), key))
+    if ns.runList(key) then ns.tell(string.format(L("Shopping list %s: searching."), key)) end
   end
   if ns.refresh then ns.refresh() end
 end
@@ -168,7 +169,7 @@ function ns.sniperTargets()
   for name, list in pairs(lists()) do
     for id, entry in pairs(type(list) == "table" and list or {}) do
       local limit = ns.listLimit(id, entry)
-      if limit and (not out[id] or limit > out[id].max) then out[id] = { max = limit, qty = entry.qty, value = ns.market(id) or limit, list = name } end
+      if limit and ns.listLeft(entry, id) > 0 and (not out[id] or limit > out[id].max) then out[id] = { max = limit, qty = ns.listLeft(entry, id), value = ns.market(id) or limit, list = name } end
     end
   end
   return out

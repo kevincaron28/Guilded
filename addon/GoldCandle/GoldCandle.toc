@@ -34,6 +34,7 @@ Profession.lua
 Routine.lua
 Helpers.lua
 Sniper.lua
+Lists.lua
 Starter.lua
 Settings.lua
 Tooltip.lua

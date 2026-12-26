@@ -249,6 +249,9 @@ Open each profession window once on each character: GoldCandle then knows its re
   **Profit**. Two switches in Settings turn the panel and the list figures off.
 - **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
   which character to mail it from, and which queued crafts need it). **Buy at the house** runs a shopping scan under 110% of market.
+  Your shopping lists come below it: click one to search it at the house, right-click twice to delete it.
+  **Paste a list** (or `/gc paste`) takes the line the GoldCandle app copies, less what your characters
+  already hold, and stops at the number wanted however often you run it.
 - **Level up**: opens on the profession whose window is open (the button switches). The cheapest route from your rank to your profession's maximum. At each point it picks
   the recipe with the lowest expected cost for that point (materials less what a merchant pays for the
   result, by the skill-up chance), and it can buy a recipe where that pays: from a trainer, a merchant or

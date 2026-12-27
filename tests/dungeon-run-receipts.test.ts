@@ -85,6 +85,20 @@ describe("dungeon run receipts", () => {
     expect(got["QG-024818-Banished"]).toMatchObject({ outcome: "copy", reason: "Counted with a guildmate's copy of this run", runId: "run-1" });
   });
 
+  // 27 December 2026: the next Scarlet Monastery wing is a few steps away, so its run can start within two minutes of the last one's end.
+  it("keeps the next wing, or the same dungeon again right away, as its own run, while a late copy still joins its clear", async () => {
+    const sm = (id: string, from: number, seconds: number, boss: [number, string], over: Record<string, unknown> = {}) => run(id, { instanceId: 189, name: "Scarlet Monastery", difficultyId: 0,
+      startedAt: from, endedAt: from + seconds, encounters: [{ id: boss[0], name: boss[1], success: true, at: from + seconds }], ...over });
+    const { tx, runs } = fakeTx();
+    await importDungeonRuns(tx, "g1", [
+      sm("QG-library", start, 900, [447, "Arcanist Doan"]),
+      sm("QG-armory", start + 960, 600, [448, "Herod"]),
+      sm("QG-armory-again", start + 1600, 600, [448, "Herod"]),
+      sm("QG-armory-late-copy", start + 1900, 301, [448, "Herod"], { recorder: "Xao" })
+    ], characters, "officer", null, now);
+    expect(runs.map((row) => row.runRef)).toEqual(["QG-library", "QG-armory", "QG-armory-again"]);
+  });
+
   it("acknowledges refused and malformed runs, with the reason, and an abandoned run as not completed", async () => {
     const { tx, receipts } = fakeTx();
     await importDungeonRuns(tx, "g1", [

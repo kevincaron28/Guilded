@@ -8,3 +8,6 @@ import type { GameScreen } from "./GameScreen";
 let loading: Promise<typeof GameScreen> | null = null;
 export const loadGame = (): Promise<typeof GameScreen> =>
   (loading ??= LoadSkiaWeb({ locateFile: (file: string) => `${process.env.EXPO_BASE_URL ?? ""}/${file}` }).then(async () => (await import("./GameScreen")).GameScreen));
+
+/** The browser preview loads Skia itself first: nothing to get ready ahead. */
+export const warmGame = async (): Promise<void> => undefined;

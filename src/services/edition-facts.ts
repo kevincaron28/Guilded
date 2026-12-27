@@ -1,4 +1,4 @@
-import { CLASSES, FOREVER_CLASSES } from "../wow-data.js";
+import { CLASSES, FOREVER_CLASSES, FOREVER_SPECS, SPECS } from "../wow-data.js";
 import { EDITION_LABELS, type GameEdition } from "./game-edition.js";
 
 // What a guild's boards and cards say differently in each WoW version (docs/plans/OTHER_WOW_VERSIONS.md, stage S2c): the level cap a
@@ -17,4 +17,17 @@ export function editionClasses(edition: string | null | undefined): readonly str
   if (edition === "retail") return CLASSES;
   if (edition === "classic-mists") return [...FOREVER_CLASSES, "Death Knight", "Monk"];
   return FOREVER_CLASSES;
+}
+
+/** The class a person picked or typed ("death knight"), under its English name, or null when their guild's version does not have it. */
+export function editionClass(value: string | null | undefined, edition: string | null | undefined): string | null {
+  const wanted = (value ?? "").trim().toLowerCase();
+  return editionClasses(edition).find((name) => name.toLowerCase() === wanted) ?? null;
+}
+
+/** The specs to suggest: the Classic talent trees, or the later ones (Outlaw replaced Combat on Retail only; Guardian druids came with Mists). */
+export function editionSpecs(edition: string | null | undefined): Record<string, string[]> {
+  if (edition !== "retail" && edition !== "classic-mists") return FOREVER_SPECS;
+  const gone = edition === "retail" ? "Combat" : "Outlaw";
+  return Object.fromEntries(editionClasses(edition).map((name) => [name, SPECS[name]!.filter((spec) => !(name === "Rogue" && spec === gone))]));
 }

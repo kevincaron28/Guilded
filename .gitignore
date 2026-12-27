@@ -41,3 +41,6 @@ google-services.json
 # Visual regression output (diff images are uploaded by CI; baselines under visual/baselines are committed)
 visual/results/
 visual/report/
+
+# Python
+__pycache__/

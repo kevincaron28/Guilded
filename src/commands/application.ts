@@ -15,7 +15,10 @@ import { notifyInteractive, resolveNotifyChannel } from "../services/notify.js";
 import { hasCorePermission, hasPermission, isCoreOfficer } from "../permissions.js";
 import { requireGuildContext, guildService } from "./context.js";
 import { asLang, type Lang } from "../i18n.js";
-import { CLASSES, FOREVER_CLASSES } from "../wow-data.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
+import { className as classFromText } from "../services/recruitment.js";
+import { guildEdition } from "../services/game-edition.js";
+import { pickedClass } from "./edition-choices.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { ownedSignupCharacter } from "../services/signup-character.js";
 import { fillSpecsFromApplications } from "../services/application-spec.js";
@@ -192,7 +195,7 @@ export async function executeApply(interaction: ChatInputCommandInteraction): Pr
   const application = await applicationService.create({
     guildId: context.guildId, memberId: context.memberId,
     character: interaction.options.getString("character", true),
-    className: interaction.options.getString("class", true),
+    className: pickedClass(interaction.options.getString("class", true), await guildEdition(prisma, context.guildId)),
     spec: interaction.options.getString("spec", true),
     experience: interaction.options.getString("experience", true),
     availability: interaction.options.getString("availability", true),
@@ -267,11 +270,10 @@ function applicationModal(core: { id: string; name: string }, role?: RaidRole, c
     );
 }
 
-// A best-effort match to the known class list (case-insensitive); free text
+// A best-effort match to the classes of the guild's WoW version (English or French); free text
 // otherwise, since a modal field can't be a dropdown.
-function matchClass(typed: string): string {
-  const trimmed = typed.trim();
-  return CLASSES.find((name) => name.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
+function matchClass(typed: string, edition: string): string {
+  return classFromText(typed, edition) ?? typed.trim();
 }
 
 // Approve / Trial / Reject on the applications-channel card: officers click
@@ -382,7 +384,7 @@ export async function handleApplyModal(interaction: ModalSubmitInteraction): Pro
       guildId: guild.id, memberId: member.id,
       character: interaction.fields.getTextInputValue("character"),
       ...(characterId ? { characterId } : {}),
-      className: matchClass(interaction.fields.getTextInputValue("class")),
+      className: matchClass(interaction.fields.getTextInputValue("class"), await guildEdition(prisma, guild.id)),
       spec: interaction.fields.getTextInputValue("spec"),
       experience: interaction.fields.getTextInputValue("experience"),
       availability: interaction.fields.getTextInputValue("availability"),

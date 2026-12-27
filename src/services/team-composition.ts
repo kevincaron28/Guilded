@@ -1,17 +1,17 @@
 import type { TeamView } from "./guild-tools-store.js";
 import { canonicalClass } from "./character-display.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
+import { editionClasses } from "./edition-facts.js";
 import { raidBuffCatalog } from "../../companion/raid-buffs.mjs";
 
 // Planning from explicitly assigned characters only. Linked mains, backups and
 // bench spots are alternatives, not additional players in the active team.
-const CLASSES = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"];
 export function teamClassLabel(value: string, lang: string): string {
   const name = canonicalClass(value);
   return name ? lang === "fr" ? CLASS_NAMES_FR[name] ?? name : name : value;
 }
 export function teamComposition(core: TeamView, edition: string) {
-  const allowed = new Set(CLASSES);
+  const allowed = new Set(editionClasses(edition).map((name) => name.replace(/\s/g, "").toUpperCase()));
   const classes = new Map<string, string[]>();
   const seen = new Set<string>();
   let unknown = 0, duplicates = 0;

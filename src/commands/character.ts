@@ -11,6 +11,8 @@ import { postToLogChannel } from "../services/housekeeping.js";
 import { hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
+import { guildEdition } from "../services/game-edition.js";
+import { pickedClass } from "./edition-choices.js";
 import { characterLinkHelp } from "../services/character-link-prompt.js";
 import { unlinkCharacter } from "../services/character-verify.js";
 import { asLang, t, type Lang } from "../i18n.js";
@@ -324,7 +326,7 @@ ${PANEL_HINT}`,
     memberId: context.memberId,
     name: interaction.options.getString("name", true),
     realm: interaction.options.getString("realm") ?? await defaultRealm(context.guildId),
-    className: interaction.options.getString("class", true),
+    className: pickedClass(interaction.options.getString("class", true), await guildEdition(prisma, context.guildId)),
     isMain: interaction.options.getBoolean("main", true)
   };
   const spec = interaction.options.getString("spec");

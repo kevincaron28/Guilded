@@ -444,7 +444,10 @@ export function lootModeLabel(mode: string | null, lang: Lang): string {
 const CLASS_NAMES: Record<string, { en: string; fr: string }> = {
   warrior: { en: "Warrior", fr: "Guerrier" }, paladin: { en: "Paladin", fr: "Paladin" }, hunter: { en: "Hunter", fr: "Chasseur" },
   rogue: { en: "Rogue", fr: "Voleur" }, priest: { en: "Priest", fr: "Prêtre" }, shaman: { en: "Shaman", fr: "Chaman" },
-  mage: { en: "Mage", fr: "Mage" }, warlock: { en: "Warlock", fr: "Démoniste" }, druid: { en: "Druid", fr: "Druide" }
+  mage: { en: "Mage", fr: "Mage" }, warlock: { en: "Warlock", fr: "Démoniste" }, druid: { en: "Druid", fr: "Druide" },
+  // Mists Classic and Retail guilds only.
+  deathknight: { en: "Death Knight", fr: "Chevalier de la mort" }, monk: { en: "Monk", fr: "Moine" },
+  demonhunter: { en: "Demon Hunter", fr: "Chasseur de démons" }, evoker: { en: "Evoker", fr: "Évocateur" }
 };
 
 /** A WoW class in the member's language ("PALADIN", "paladin" and "Paladin" all read "Paladin"; "WARLOCK" reads "Démoniste" in French). */

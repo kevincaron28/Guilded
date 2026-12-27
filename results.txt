@@ -1,0 +1,163 @@
+--- 2027-01-03 (young)
+  clock: Sun Jan  3 12:00:00 EST 2027
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66
+screenshot out-calendar/cal-2027-01-03-hub.png
+screenshot out-calendar/cal-2027-01-03-gifts.png
+screenshot out-calendar/cal-2027-01-03-hub2.png
+screenshot out-calendar/cal-2027-01-03-event.png
+  on screen: Back | ◀ | LAUNCH EVENT | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | It opens Jan 7. Your hero can get ready in the campaign until then. | PLAY | Get your hero ready | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PLAY | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | Titles, frames and looks to keep. Nothing here makes you stronger, and nothing is for sale.
+screenshot out-calendar/cal-2027-01-03-event2.png
+  memory 2027-01-03, at the end: 186 MB, in use (Google's limit 2304 MB)
+--- 2027-01-07 (young)
+  clock: Thu Jan  7 12:00:00 EST 2027
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-07-hub.png
+screenshot out-calendar/cal-2027-01-07-gifts.png
+screenshot out-calendar/cal-2027-01-07-hub2.png
+screenshot out-calendar/cal-2027-01-07-event.png
+  on screen: Back | ◀ | 18 days left | LAUNCH EVENT | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | Twice as many monsters, each with far less Health. Mow them down. | Tomorrow. Foreman Grisk | Tomorrow | Foreman Grisk | Next prize. 0/1 | Next prize | 0/1 | TODAY'S HEADLINER | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Old Bristleback | Fight. Old Bristleback | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | Mage · level 5 | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | 0 of 16 beaten. A new boss opens each day, and the ones you missed stay open to the end.
+  (no readable screen: )
+screenshot out-calendar/cal-2027-01-07-fight4.png
+screenshot out-calendar/cal-2027-01-07-fight10.png
+screenshot out-calendar/cal-2027-01-07-fight16.png
+screenshot out-calendar/cal-2027-01-07-fight21.png
+  memory 2027-01-07, at the end: 315 MB, in use (Google's limit 2304 MB)
+  memory 2027-01-07, after a fight: 315 MB, in the background (Google's limit 2048 MB)
+--- 2027-01-12 (young)
+  clock: Tue Jan 12 12:00:00 EST 2027
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-12-hub.png
+screenshot out-calendar/cal-2027-01-12-gifts.png
+screenshot out-calendar/cal-2027-01-12-hub2.png
+screenshot out-calendar/cal-2027-01-12-classes.png
+screenshot out-calendar/pull-0.png
+screenshot out-calendar/pull-3.png
+screenshot out-calendar/pull-7.png
+  (no readable screen: )
+screenshot out-calendar/pull-12.png
+  (no readable screen: )
+  (no readable screen: )
+screenshot out-calendar/pull-18.png
+  one-minute fight: REVENGE! after 111 s on this machine
+screenshot out-calendar/pull-result.png
+screenshot out-calendar/pull-again.png
+  (no readable screen: )
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-12-again-gifts.png
+screenshot out-calendar/levelup-2027-01-12.png
+  level-up cards: on the screen after 1 moves
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-12-large-gifts.png
+screenshot out-calendar/cal-2027-01-12-classes-large.png
+  save: trashpull.campaign.v1|415 trashpull.account.v1|66 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-12-event.png
+  on screen: Back | ◀ | 13 days left | LAUNCH EVENT | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | Twice as many monsters, each with far less Health. Mow them down. | Tomorrow | Tomorrow | Next prize. 0/1 | Next prize | 0/1 | TODAY'S HEADLINER | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | Countess Vael of | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | the Iron Crypt | Fight. Countess Vael of the Iron Crypt | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | Mage · level 5 | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | 0 of 16 beaten. A new boss opens each day, and the ones you missed stay open to the end.
+  (no readable screen: )
+screenshot out-calendar/cal-2027-01-12-fight4.png
+screenshot out-calendar/cal-2027-01-12-fight10.png
+screenshot out-calendar/cal-2027-01-12-fight16.png
+screenshot out-calendar/cal-2027-01-12-fight21.png
+  memory 2027-01-12, at the end: 329 MB, in use (Google's limit 2304 MB)
+  memory 2027-01-12, after a fight: 326 MB, in the background (Google's limit 2048 MB)
+--- 2027-01-20 (veteran)
+  clock: Wed Jan 20 12:00:00 EST 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-20-hub.png
+screenshot out-calendar/cal-2027-01-20-gifts.png
+screenshot out-calendar/cal-2027-01-20-hub2.png
+screenshot out-calendar/cal-2027-01-20-event.png
+  on screen: Back | ◀ | 5 days left | LAUNCH EVENT | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | THE GREAT PULL | Twice as many monsters, each with far less Health. Mow them down. | Tomorrow | Tomorrow | Next prize. 0/1 | Next prize | 0/1 | TODAY'S HEADLINER | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Forgemaster Kragg | Fight. Forgemaster Kragg | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | Warrior · level 60 | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | 0 of 16 beaten. A new boss opens each day, and the ones you missed stay open to the end.
+  (no readable screen: )
+screenshot out-calendar/cal-2027-01-20-fight4.png
+screenshot out-calendar/cal-2027-01-20-fight10.png
+screenshot out-calendar/cal-2027-01-20-fight16.png
+screenshot out-calendar/cal-2027-01-20-fight21.png
+  memory 2027-01-20, at the end: 317 MB, in use (Google's limit 2304 MB)
+  memory 2027-01-20, after a fight: 315 MB, in the background (Google's limit 2048 MB)
+--- 2027-01-30 (veteran)
+  clock: Sat Jan 30 12:00:00 EST 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-01-30-hub.png
+screenshot out-calendar/cal-2027-01-30-gifts.png
+screenshot out-calendar/cal-2027-01-30-hub2.png
+screenshot out-calendar/cal-2027-01-30-event.png
+  on screen: Back | ◀ | 10 days left | EVENT | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | HORDE WEEKS | Next prize. 0/10 | Next prize | 0/10 | The horde did not go home. Hold out in the Endless Horde, finish the weekly crypt, and clear as many as you can: everything you play counts. | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | Warrior · level 60 | Weekly crypt | Weekly crypt | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | Titles, frames and looks to keep. Nothing here makes you stronger, and nothing is for sale.
+screenshot out-calendar/cal-2027-01-30-event2.png
+  memory 2027-01-30, at the end: 185 MB, in use (Google's limit 2304 MB)
+--- 2027-02-12 (veteran)
+  clock: Fri Feb 12 12:00:00 EST 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-02-12-hub.png
+screenshot out-calendar/cal-2027-02-12-gifts.png
+screenshot out-calendar/cal-2027-02-12-hub2.png
+screenshot out-calendar/cal-2027-02-12-event.png
+  on screen: Back | ◀ | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | FROSTFALL | 12 days left | The cold came down the mountain overnight. In Frosthollow the ground has turned to ice: everything slides, and the trapper's pack comes in numbers. Win once for the Frostfall Legend title. | Frostfall · Icy ground: monsters are 18% slower, you are 10% slower, and a quarter more of them come. | Until Feb 23. | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Fight in the frost | Warrior · level 60 | Level 60 · the frost meets you at level 60 | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | Runs 0 · wins 0 | Win once for the title Frostfall Legend
+screenshot out-calendar/cal-2027-02-12-event2.png
+  memory 2027-02-12, at the end: 186 MB, in use (Google's limit 2304 MB)
+--- 2027-02-26 (veteran)
+  clock: Fri Feb 26 12:00:00 EST 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-02-26-hub.png
+screenshot out-calendar/cal-2027-02-26-gifts.png
+screenshot out-calendar/cal-2027-02-26-hub2.png
+screenshot out-calendar/page-campaign.png
+  page campaign: Trash Pull | ◀ | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | THE ROAD | Gold | 25 | Your characters | Your characters | Character | Character | Hall | Hall | Level 60 | WARRIOR | WARRIOR | WARRIOR
+screenshot out-calendar/page-coop.png
+  page coop: ‹ Trash Pull | ◀ | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | Two to five heroes, one dungeon. Bring your campaign hero: your level, gear and talents come with you. | Warrior. Level 60 | 60 | Warrior | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES
+  (no readable screen: )
+screenshot out-calendar/page-daily.png
+  page daily: (not readable)
+screenshot out-calendar/page-endless.png
+  page endless: Back | ◀ | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | ENDLESS HORDE | No boss, no end: a horde that grows every minute and brings in the next zones' monsters. Your campaign hero, gear and Hall come with you. | YOUR BEST ON THIS PHONE | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one. | No run yet: set the first one.
+screenshot out-calendar/page-season.png
+  page season: Back | ◀ | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | SEASON OF FROST | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | Tier 0 of 30
+screenshot out-calendar/page-codex.png
+  page codex: Back | ◀ | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | CODEX | Every monster you meet, boss you beat and weapon you use goes in the codex. Each first find pays a few embers (up to 60 a day; the rest waits for the next days). | Monsters | Monsters | Bosses | Bosses | Weapons | Weapons | 0 of 51 | STILL TO FIND | STILL TO FIND | STILL TO FIND | STILL TO FIND
+screenshot out-calendar/page-world.png
+  page world: Back | ◀ | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | WORLD BOARD | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | Add friends (Friends on the home screen) to see their runs here first.
+screenshot out-calendar/page-friends.png
+  page friends: Trash Pull | ◀ | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | FRIENDS | No connection to Trash Pull online. Your friends will be back as soon as your phone is. | Try again | Try again
+screenshot out-calendar/page-settings.png
+  page settings: Back | ◀ | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | SETTINGS | English | English | Français | Français | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC | SOUND AND MUSIC
+  (no readable screen: )
+screenshot out-calendar/coop-allies.png
+  (no readable screen: )
+screenshot out-calendar/cal-2027-02-26-event.png
+  on screen: Back | ◀ | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | THE FROST CRYPT | 11 days left | The glacier has cracked open. Under it, the Hoarfrost Warden keeps the coldest tomb in the world, and its winter loot. Break the ice and beat the Warden once for the Warden Breaker title. | Until Mar 8. | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Enter the crypt | Warrior · level 60 | Level 60 · the crypt meets you at level 60 | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | PRIZES | Runs 0 · wins 0 | Win once for the title Warden Breaker
+  (no readable screen: )
+screenshot out-calendar/cal-2027-02-26-fight4.png
+screenshot out-calendar/cal-2027-02-26-fight10.png
+screenshot out-calendar/cal-2027-02-26-fight16.png
+screenshot out-calendar/cal-2027-02-26-fight21.png
+  memory 2027-02-26, at the end: 282 MB, in use (Google's limit 2304 MB)
+  memory 2027-02-26, after a fight: 282 MB, in the background (Google's limit 2048 MB)
+--- 2027-03-12 (veteran)
+  clock: Fri Mar 12 12:00:00 EST 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-03-12-hub.png
+screenshot out-calendar/cal-2027-03-12-gifts.png
+screenshot out-calendar/cal-2027-03-12-hub2.png
+  memory 2027-03-12, at the end: 176 MB, in use (Google's limit 2304 MB)
+--- 2027-03-25 (veteran)
+  clock: Thu Mar 25 12:00:00 EDT 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-03-25-hub.png
+screenshot out-calendar/cal-2027-03-25-gifts.png
+screenshot out-calendar/cal-2027-03-25-hub2.png
+  memory 2027-03-25, at the end: 183 MB, in use (Google's limit 2304 MB)
+--- 2027-04-22 (veteran)
+  clock: Thu Apr 22 12:00:00 EDT 2027
+  save: trashpull.campaign.v1|2485 trashpull.account.v1|69 trashpull.whatsnew.v1|6
+screenshot out-calendar/cal-2027-04-22-hub.png
+screenshot out-calendar/cal-2027-04-22-gifts.png
+screenshot out-calendar/cal-2027-04-22-hub2.png
+screenshot out-calendar/cal-2027-04-22-event.png
+  on screen: Back | ◀ | 12 days left | SEASON EVENT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | EMBER NIGHT | Half again as many monsters. +50% experience and gold. | Tomorrow. The Sand King | Tomorrow | The Sand King | Next prize. 0/1 | Next prize | 0/1 | TODAY'S HEADLINER | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | Queen Sekhra | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | the Stinger | Fight. Queen Sekhra the Stinger | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | FIGHT | Warrior · level 60 | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | THE PARADE | 0 of 4 beaten. A new boss opens each day, and the ones you missed stay open to the end.
+  (no readable screen: )
+screenshot out-calendar/cal-2027-04-22-fight4.png
+screenshot out-calendar/cal-2027-04-22-fight10.png
+screenshot out-calendar/cal-2027-04-22-fight16.png
+screenshot out-calendar/cal-2027-04-22-fight21.png
+  memory 2027-04-22, at the end: 315 MB, in use (Google's limit 2304 MB)
+  memory 2027-04-22, after a fight: 316 MB, in the background (Google's limit 2048 MB)
+CALENDAR WALK PASSED

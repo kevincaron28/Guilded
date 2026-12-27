@@ -63,6 +63,7 @@ import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { eventArt, SEASON_ART } from "./eventArt";
 import { VANGUARD, frameDef, lookDef, rgb, titleName, wearVanguard } from "./cosmetics";
+import { PROTO, PROTO_NAME, protoArt, protoWide } from "./protoLook";
 import { Nameplate } from "./Nameplate";
 import { useSignupNews } from "../ads/useSignupReward";
 import { hubFestivals } from "./events";
@@ -379,13 +380,16 @@ function Notice({ kicker, title, art, children }: { kicker?: string; title: stri
 function VanguardNews({ lang, portrait, onWear, onLater }: { lang: "en" | "fr"; portrait: number; onWear: () => void; onLater: () => void }) {
   const look = lookDef(VANGUARD)!;
   return <Notice kicker={sw(lang, "vanguardKicker")} title={sw(lang, "vanguardTitle")} art={GLYPHS.gift}>
-    <Nameplate frame={frameDef(VANGUARD)} style={styles.vanguard}>
-      <View>
-        <Image source={portrait} style={styles.vanguardFace} />
-        <Image source={portrait} style={[styles.vanguardFace, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} />
-      </View>
-      <Text style={say.name}>{titleName(lang, VANGUARD)}</Text>
-    </Nameplate>
+    <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "flex-end", height: 190 }}>
+      <Image source={protoArt("warrior")!} style={{ width: 150, height: 150, marginRight: -46, marginBottom: 14 }} resizeMode="contain" />
+      <Image source={protoArt("mage")!} style={{ width: 186, height: 186, zIndex: 2 }} resizeMode="contain" />
+      <Image source={protoArt("hunter")!} style={{ width: 150, height: 150, marginLeft: -40, marginBottom: 14 }} resizeMode="contain" />
+    </View>
+    <View style={{ alignSelf: "center", width: 280, height: 63, marginVertical: 8 }}>
+      <View style={{ position: "absolute", left: 38, right: 38, top: 25, bottom: 6, backgroundColor: PROTO_NAME[PROTO].back }} />
+      <Image source={protoWide()} style={{ width: 280, height: 63 }} resizeMode="stretch" />
+      <View style={{ position: "absolute", left: 38, right: 38, top: 26, bottom: 7, alignItems: "center", justifyContent: "center" }}><Text style={[say.name, { color: PROTO_NAME[PROTO].color, fontSize: 19, marginTop: 0, marginBottom: 0 }]}>{titleName(lang, VANGUARD)}</Text></View>
+    </View>
     <Text style={say.body}>{sw(lang, "vanguardText")}</Text>
     <GoldButton label={sw(lang, "vanguardWear")} onPress={onWear} />
     <GoldButton quiet label={sw(lang, "vanguardLater")} onPress={onLater} />

@@ -85,6 +85,9 @@ const SCENES = {
     await s.shot("vanguard-news", { fold: true });
     await s.tap("Wear it now", "Le porter maintenant"); await s.shot("vanguard-hub", { fold: true });
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("vanguard-settings"); } },
+  ...Object.fromEntries(["ember", "storm", "dawn"].map((k) => [`looks-${k}`, { day: "2027-01-07", sizes: ["large"], store: () => ({ ...save("young"), ...CLOSED, "demo.owned": "vanguard_set", "proto.look": k }), run: async (s) => {
+    await s.shot(`look-${k}-news`, { fold: true }); await s.tap("Wear it now", "Le porter maintenant"); await s.shot(`look-${k}-mage`, { fold: true });
+    for (let i = 0, got = 0; i < 9 && got < 2; i++) { await s.page.getByRole("button", { name: /^(Next hero|Héros suivant)$/ }).first().click(); await s.page.waitForTimeout(900); for (const h of ["WARRIOR", "HUNTER"]) if (await s.page.getByText(h, { exact: true }).count()) { got++; await s.shot(`look-${k}-${h.toLowerCase()}`, { fold: true }); } } } }])),
   "vanguard-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "vanguard", frame: "vanguard", look: "vanguard" }; }), ...CLOSED, "demo.owned": "vanguard_set", "trashpull.vanguard.told": "1" }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(5000); await s.shot("vanguard-fight", { fold: true }); } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },

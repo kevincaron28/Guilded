@@ -24,6 +24,7 @@ import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
 import { Nameplate } from "./Nameplate";
+import { PROTO, PROTO_NAME, protoArt, protoFrame } from "./protoLook";
 import { GLASS, HERO_ART, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
 
@@ -66,7 +67,15 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
 
     {/* top: the account's level, the purses, settings */}
     <View style={[st.top, { paddingTop: insets.top + 8 }]}>
-      <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
+      {frame?.id === "vanguard" ? <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={{ width: 188, height: 71, marginTop: -8, marginLeft: -4 }}>
+        <View style={{ position: "absolute", left: 38, right: 38, top: 28, bottom: 8, backgroundColor: PROTO_NAME[PROTO].back }} />
+        <Image source={protoFrame()} style={{ width: 188, height: 71 }} resizeMode="stretch" />
+        <View style={{ position: "absolute", left: 42, right: 40, top: 29, bottom: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <Text style={[st.gemText, { color: PROTO_NAME[PROTO].color, fontSize: 21 }]}>{r.level}</Text>
+          <View><Text style={[st.accountName, { color: PROTO_NAME[PROTO].color, fontSize: 14 }]} numberOfLines={1}>{title}</Text>
+            <View style={[st.track, { width: 74, height: 5, marginTop: 1 }]}><View style={{ height: 5, backgroundColor: PROTO_NAME[PROTO].color, width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }} /></View></View>
+        </View>
+      </Pressable> : <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
         <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={[st.account, frame && { borderWidth: 0 }]}>
           <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
           <View style={{ flexShrink: 1 }}>
@@ -74,7 +83,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
             <View style={st.track}><View style={[st.fill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
           </View>
         </Pressable>
-      </Nameplate>
+      </Nameplate>}
       <View style={{ flex: 1 }} />
       <Purse icon={UPGRADE_ICON.greed!} n={Math.floor((save?.gold ?? 0) / 10000)} label={g(lang, "gold")} />
       <Purse icon={UPGRADE_ICON.heat!} n={account?.embers ?? 0} label={g(lang, "embers")} />
@@ -92,8 +101,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={ZoomIn.springify().damping(14)} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
-        <Animated.Image source={HERO_ART[heroId]} style={[{ width: heroSize, height: heroSize }, bobStyle]} resizeMode="contain" />
-        {look ? <Animated.Image source={HERO_ART[heroId]} style={[StyleSheet.absoluteFill, { width: heroSize, height: heroSize }, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength }]} resizeMode="contain" /> : null}
+        <Animated.Image source={(look && protoArt(heroId)) || HERO_ART[heroId]} style={[{ width: heroSize, height: heroSize }, look ? { transform: [{ scale: 1.1 }], transformOrigin: "bottom" } : null, look ? null : bobStyle]} resizeMode="contain" />
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
       <Pressable onPress={() => turn(1)} accessibilityRole="button" accessibilityLabel={g(lang, "nextHero")} hitSlop={10} style={[st.arrow, { right: 10 }]}><Text style={st.arrowText}>▶</Text></Pressable>

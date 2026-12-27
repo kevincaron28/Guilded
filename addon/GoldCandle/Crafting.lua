@@ -267,7 +267,10 @@ function ns.readProfession(kind)
   local char = ns.char()
   char.prof = type(char.prof) == "table" and char.prof or {}
   knownCache = nil
-  char.prof[prof] = { rank = number(rank) and rank or nil, max = number(max) and max or nil, known = known, at = ns.now() }
+  -- A window that lists nothing yet (its recipes still loading) does not empty what was read before.
+  local at, saved = ns.now(), char.prof[prof]
+  if not next(known) and type(saved) == "table" and type(saved.known) == "table" and next(saved.known) then known, at = saved.known, saved.at end
+  char.prof[prof] = { rank = number(rank) and rank or nil, max = number(max) and max or nil, known = known, at = at }
   ns.professionIndex = { kind = kind, prof = prof, index = index }
   return char.prof[prof]
 end

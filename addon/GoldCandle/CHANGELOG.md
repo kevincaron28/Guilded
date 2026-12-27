@@ -1,4 +1,6 @@
-# Next version (not released)
+# GoldCandle 0.8.0 beta (27 December 2026)
+
+Crafting, shopping and mail:
 
 - **Open all asks before it takes gold from someone you don't know.** It collects everything else first, then asks once per sender: **Take it** or **Leave it in the mailbox**. Your own characters, guildmates, friends and people you mailed or traded with are never asked about, and neither is auction house mail. A switch in Settings turns it off.
 - **Shopping scans buy the exact amount.** What you buy counts as yours at once, before you open the mailbox, so a second scan of the craft queue or a list buys only what is still missing. If a gear or recipe listing is gone when you click, the next cheapest takes its place.
@@ -7,8 +9,6 @@
 - **Level up: where recipes come from.** The first line picks a merchant, the auction house, or whichever is cheaper. Queue a step that needs a recipe from the auction house and the recipe goes on the shopping list too.
 - **Over your spend limits?** When a list costs more than your limit a scan, or wants more units of an item than it allows, the Shopping tab says so before the first click, with what it costs. Click the line to change the limits.
 - **Recipes follow Blizzard's December changes.** 217 recipes changed on December 8 and 11, nearly all to need less, and GoldCandle still counted the old amounts for a recipe your characters hadn't opened. Profit, the craft queue, shopping lists and Level up now use the new ones.
-
-# GoldCandle 0.8.0 beta (24 December 2026)
 
 Craft profit in the game's own profession window:
 
@@ -38,6 +38,12 @@ Fixes from the test in game (26 December 2026):
 - **Edit post**: right-clicking a post also makes it the one the big button posts, and a price you were still typing is forgotten when you click another row.
 - **Level up**: a backup craft counts the crafts of its own step only, not those of the next step too.
 - **Hover text** follows the line under the mouse while a list scrolls, and the recipe you select in the profession window.
+
+Fixes from the second look in game (27 December 2026):
+
+- **Your saved recipes stay** when a character saved twice is joined. The newer copy often held only the profession's rank, and it replaced the recipes the older one had read. The mailbox, auctions and level-up choices last seen are kept the same way. If an earlier test build already emptied a character's recipes, open that profession's window once on that character and they are back.
+- **Your other characters show their professions again** in Ledger > Alts and Send to. The game answers "none" while a character logs out, and GoldCandle saved that. Ranks were never lost, so they show again at once. Rested experience is kept through a logout too.
+- **A profession window that opens before its recipes have loaded** no longer empties the recipes read before.
 
 Fixes from a full review of the addon before this release:
 

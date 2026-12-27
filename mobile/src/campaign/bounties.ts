@@ -20,7 +20,7 @@ const KINDS: { kind: BountyKind; sizes: [number, number][]; minRenown?: number }
   { kind: "elites", sizes: [[4, 20], [8, 30]] },
   { kind: "wins", sizes: [[2, 20], [4, 35]] },
   { kind: "twist", sizes: [[1, 20], [2, 30]] },
-  { kind: "shrines", sizes: [[2, 20], [4, 30]] },
+  { kind: "shrines", sizes: [[2, 20], [3, 30]] },
   { kind: "feats", sizes: [[3, 20], [6, 30]] },
   { kind: "big", sizes: [[1, 35]] },
   { kind: "heat", sizes: [[1, 35]], minRenown: HEAT_LEVEL }

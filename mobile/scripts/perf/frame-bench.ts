@@ -3,7 +3,8 @@
 // (node --jitless), which is how Hermes runs the game on a phone; the times compare two versions of the code on the same
 // computer, they are not a phone's times.
 // Usage: node mobile/scripts/perf/run.mjs [--fights solo,party3,party5,raid5] [--label before] [--same] [--worn]
-// --worn: every hero wears an outfit, wings, a companion and a finisher from the shop (game/shop.ts)
+// --worn: every hero wears an outfit, wings, a companion, a finisher, a trail and a PULL from the shop (game/shop.ts)
+import { SET_IDS } from "../../src/play/atlas-shop";
 import { performance } from "node:perf_hooks";
 import { canvas, count, image, reset, trace } from "./skia-stub.mjs";
 import { HEROES, choose, pullReady, type HeroId, type RunState } from "../../src/play/engine";
@@ -60,12 +61,12 @@ let small = 0;
   Floats.of = (...v: number[]) => { small++; return of(...v); };
   Object.assign(globalThis, { Float32Array: proxies.get(Floats), Map: proxies.get(Tables), Set: proxies.get(Sets) });
 }
-const WORN: Wear | null = process.argv.includes("--worn") ? { set: "gravekeeper", back: "ghostbone", pet: "scraps", finish: "grave_grab" } : null;
+const WORN: Wear | null = process.argv.includes("--worn") ? { set: "gravekeeper", back: "ghostbone", pet: "scraps", finish: "grave_grab", trail: "trail_leaves", pull: "pull_leaf_storm" } : null;
 const gc = (globalThis as { gc?: () => void }).gc;
 
 for (const fight of fights) {
   const session = sessionOf(fight), run: RunState = session.run, fx = new Fx(run), decor = decorFor(run);
-  const images = { atlas: image("atlas"), atlas2: image("atlas2"), atlas3: image("atlas3"), atlas4: image("atlas4"), atlas5: image("atlas5"), floor: image("floor"), wall: image("wall") } as never;
+  const images = { atlas: image("atlas"), atlas2: image("atlas2"), atlas3: image("atlas3"), atlas4: image("atlas4"), atlas5: image("atlas5"), sets: SET_IDS.map((id) => image(id)), floor: image("floor"), wall: image("wall") } as never;
   if (WORN) HERO_LOOK.wear = () => WORN;
   const calls: number[] = [];
   const work: number[] = [], step: number[] = [], draw: number[] = [], objects: number[] = [], monsters: number[] = [], arrays: number[] = [];

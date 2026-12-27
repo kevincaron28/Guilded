@@ -203,7 +203,12 @@ describe("Discord character link commands", () => {
     await executeCharacter(auto as never);
     expect(auto.deferReply).toHaveBeenCalled();
     expect(mocks.autoLink).toHaveBeenCalledWith(auto.guild, expect.anything(), "g1");
-    expect(auto.editReply).toHaveBeenCalledWith({ content: "Asked \"Is this your character?\" (nothing links unless they say yes): Amy to Amy." });
+    expect(auto.editReply).toHaveBeenCalledWith({ content: "Asked \"Is this your character?\" (nothing links unless they say yes): Amy to Amy.", allowedMentions: { parse: [] } });
+
+    mocks.autoLink.mockResolvedValue([{ character: "Daisuke Stormhand", member: "Daisuke Stormhand", linked: true }, { character: "Amy", member: "Amy" }]);
+    const both = interaction("autolink");
+    await executeCharacter(both as never);
+    expect(both.editReply.mock.calls[0]?.[0].content).toBe("Linked by full name, each told by private message: Daisuke Stormhand to Daisuke Stormhand.\nAsked \"Is this your character?\" (nothing links unless they say yes): Amy to Amy.");
 
     mocks.autoLink.mockResolvedValue([]);
     const none = interaction("autolink");

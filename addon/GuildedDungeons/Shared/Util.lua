@@ -86,7 +86,13 @@ local function anchorFractions(point)
 end
 local function cardRect(f)
   local l, r, t, b = f.GetLeft and f:GetLeft(), f.GetRight and f:GetRight(), f.GetTop and f:GetTop(), f.GetBottom and f:GetBottom()
-  if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number" then return l, r, t, b end
+  if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number" then
+    -- The game gives a frame's edges in its own scale: the main window at 60% or 150% (/guilded menu scale) is measured in
+    -- the screen's units, or the windows beside it land on top of it (150%) or far from it (60%).
+    local own, screen = f.GetEffectiveScale and f:GetEffectiveScale(), UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    local k = type(own) == "number" and type(screen) == "number" and screen > 0 and own / screen or 1
+    return l * k, r * k, t * k, b * k
+  end
   -- Not laid out yet: from its first anchor to UIParent and its size.
   if not (f.GetPoint and f.GetWidth and f.GetHeight and UIParent and UIParent.GetWidth and UIParent.GetHeight) then return end
   local ok, point, rel, relPoint, x, y = pcall(f.GetPoint, f, 1)
@@ -205,6 +211,17 @@ local function placeOnce(frame, gap)
     end
     if frame.Raise then frame:Raise() end
   end)
+end
+-- (27 Dec 2026, in-game test) Roster admin stayed on top of every page chosen after it. Choosing a page in the main window
+-- closes the officer windows that lie over it; one that stands beside it, or was dragged clear of it, stays.
+function util.closeCovering()
+  local main = _G.GuildedPanel
+  if not (main and main.IsShown and main:IsShown()) then return end
+  local l, r, t, b = cardRect(main)
+  if not l then return end
+  for _, o in ipairs(shownOfficerWindows(main)) do
+    if o.l < r and o.r > l and o.b < t and o.t > b and o.frame.Hide then o.frame:Hide() end
+  end
 end
 function util.placeBeside(frame, gap)
   if not (frame and frame.GetWidth and UIParent and UIParent.GetWidth) then return false end

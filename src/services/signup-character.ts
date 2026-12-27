@@ -13,6 +13,23 @@ export const CHARACTER_REQUIRED = `${REQUIRED_EN} / ${REQUIRED_FR}`;
 const CHARACTER_AMBIGUOUS = `${REQUIRED_EN} Name the character and its realm. / ${REQUIRED_FR} Précise le personnage et son royaume.`;
 
 type Owned = { id: string; name: string; displayName?: string | null; realm: string; isMain?: boolean | null; level?: number | null; mainChosenAt?: Date | null };
+/** Why a pick found no character: the member has none, what was asked for is not theirs, or several of theirs fit. */
+export type CharacterNeededReason = "none" | "unmatched" | "ambiguous";
+/**
+ * The refusal of ownedSignupCharacter. Its message is worded for a member signing themselves up; a command where an officer
+ * picks someone else catches it and names that player instead (commands/core-link-character.ts, officerCharacterText).
+ */
+export class CharacterNeededError extends MemberAnswerError {
+  constructor(message: string, readonly reason: CharacterNeededReason) { super(message); }
+}
+
+/** The same refusal for an officer who changed someone else's spot, where no button can be offered (the companion, an application). */
+export function officerCharacterText(player: string, reason: CharacterNeededReason): string {
+  return reason === "none"
+    ? `${player} has no linked character yet. Link one with /officer character link, then try again. / ${player} n'a pas encore de personnage lié. Lie-le avec /officer character link, puis réessaie.`
+    : `Pick one of ${player}'s own linked characters, or link the right one with /officer character link. / Choisis un des personnages liés de ${player}, ou lie le bon avec /officer character link.`;
+}
+
 const listOf = (characters: Owned[]) => characters.slice(0, 10).map(character => `${displayCharacterName(character)} (${character.realm})`).join(", ");
 
 // When an officer picks for someone else (/core add), several matches are narrowed instead of
@@ -42,7 +59,7 @@ export async function ownedSignupCharacter(database: Db, guildId: string, member
     || character.name.toLowerCase() === query || character.displayName?.toLowerCase() === query
     || ref.realm && character.name.toLowerCase() === ref.character.toLowerCase() && realmKey(character.realm) === ref.realm) : characters;
   const picked = prefer && matches.length > 1 ? narrow(matches, prefer) : matches;
-  if (picked.length > 1) throw new MemberAnswerError(`${CHARACTER_AMBIGUOUS} (${listOf(picked)})`);
-  if (picked.length !== 1) throw new MemberAnswerError(CHARACTER_REQUIRED);
+  if (picked.length > 1) throw new CharacterNeededError(`${CHARACTER_AMBIGUOUS} (${listOf(picked)})`, "ambiguous");
+  if (picked.length !== 1) throw new CharacterNeededError(CHARACTER_REQUIRED, characters.length ? "unmatched" : "none");
   return picked[0]!;
 }

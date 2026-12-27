@@ -58,6 +58,17 @@
     "draft": false
   },
   {
+    "source": "trash-pull-signup-reward.md",
+    "sourceFr": "trash-pull-signup-reward.fr.md",
+    "path": "trash-pull-signup-reward/",
+    "title": "Trash Pull sign-up reward: terms",
+    "titleFr": "Récompense d'inscription Trash Pull : conditions",
+    "description": "Who gets the free Dragonfire set in Trash Pull: Raid Time Killer, what it holds and how it is delivered.",
+    "descriptionFr": "Qui reçoit gratuitement l'ensemble Feu de dragon dans Trash Pull: Raid Time Killer, ce qu'il contient et comment il est remis.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "trash-pull-privacy.md",
     "sourceFr": "trash-pull-privacy.fr.md",
     "path": "trash-pull-privacy/",

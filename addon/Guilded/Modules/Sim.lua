@@ -18,10 +18,11 @@ ns.SIM_NAMES = SIM_NAMES
 local function db() return ns.getDb and ns.getDb() end
 local clearSimDungeons -- defined with /guilded sim dungeon below
 
+local SIM_TITLE = "[TEST] Simulated raid"
 local function simStart()
   local raid = ns.getActiveRaid and ns.getActiveRaid()
   if raid then ns.message(string.format(L("A raid is already active (%s). /guilded end it first."), tostring(raid.title))); return end
-  ns.runCommand("start [TEST] Simulated raid")
+  ns.runCommand("start " .. SIM_TITLE)
   raid = ns.getActiveRaid()
   if not raid then return end
   raid.test = true
@@ -46,6 +47,23 @@ local function simEnd()
   ns.message(L("Test raid ended. /reload to save it; the companion will send it to Discord. /guilded sim clear removes it."))
 end
 
+-- The audit log (GuildedDB.events, read by nothing) keeps no line of a test raid either: the ones that name a removed raid or
+-- ledger entry. A test raid cleared before this rule existed is known by its title, unless a kept raid has the same id.
+local function clearSimEvents(d, testIds, entryIds)
+  local events = type(d.events) == "table" and d.events or {}
+  local kept, raids = {}, {}
+  for _, raid in ipairs(d.raids or {}) do kept[raid.id or ""] = true end
+  for id in pairs(testIds) do raids[id] = true end
+  for _, event in ipairs(events) do
+    local data = type(event) == "table" and event.data
+    if type(data) == "table" and event.kind == "RAID_START" and data.title == SIM_TITLE and data.id and not kept[data.id] then raids[data.id] = true end
+  end
+  for i = #events, 1, -1 do
+    local data = type(events[i]) == "table" and events[i].data
+    if type(data) == "table" and ((data.raid and raids[data.raid]) or (data.id and (raids[data.id] or entryIds[data.id]))) then table.remove(events, i) end
+  end
+end
+
 -- Removes every test raid and everything recorded during one.
 local function simClear()
   local d = db()
@@ -59,7 +77,7 @@ local function simClear()
       table.remove(d.raids, i)
     end
   end
-  local removedEntries = 0
+  local removedEntries, entryIds = 0, {}
   for id in pairs(testIds) do
     d.attendance[id] = nil
     d.presence[id] = nil
@@ -72,8 +90,13 @@ local function simClear()
     for i = #account.ledger, 1, -1 do
       local entry = account.ledger[i]
       if entry.raid and testIds[entry.raid] then
-        account.ep = account.ep - (entry.epAmount or 0)
-        account.gp = account.gp - (entry.gpAmount or 0)
+        -- (27 Dec 2026, in-game test) The account's totals hold the guild pool only: an entry in a raid core's own pool never
+        -- raised them, and /guilded void already took a voided one back. Taking those out again left negative EP and GP.
+        if not entry.coreId and not entry.voided then
+          account.ep = (account.ep or 0) - (entry.epAmount or 0)
+          account.gp = (account.gp or 0) - (entry.gpAmount or 0)
+        end
+        if entry.id then entryIds[entry.id] = true end
         table.remove(account.ledger, i)
         removedEntries = removedEntries + 1
       end
@@ -85,6 +108,7 @@ local function simClear()
     if account and #account.ledger == 0 then d.epgp[name] = nil end
     d.roster[name] = nil
   end
+  clearSimEvents(d, testIds, entryIds)
   local count = 0
   for _ in pairs(testIds) do count = count + 1 end
   local dungeons = clearSimDungeons(d)

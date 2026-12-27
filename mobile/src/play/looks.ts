@@ -15,14 +15,47 @@ export const ARENA_THEMES: Record<string, ArenaTheme> = {
 /** Named campaign foes drawn with a monster's picture, bigger (filled by the campaign: src/campaign/content.ts LOOKS). */
 export const BOSS_LOOKS: Record<string, { sprite: string; scale: number }> = {};
 
+/** The painted hero sets: a look with its own picture of all nine heroes (game/skins.ts, play/skin-sheets.ts), not a colour over the usual one. */
+export type SkinId = "dragonfire";
+/** Their fight sheets (mobile/scripts/gen-skin-art.py): five cells a row, four steps and the strike; facing right, then left. */
+export const SKIN_CELL = 140, SKIN_PITCH = 142, SKIN_PX = 2.5;
+
 /**
  * The player's own hero look in a campaign run (Kevin, 10 Dec 2026: gear that shows on the character): a gear tier picks a
  * painted variant (hero:<id>_t<tier>:<side><frame>) when the sheet has it, and the weapon's quality colours a soft glow.
  * Set by the campaign before a stage starts; 0 and -1 mean the plain look (daily crypt, co-op partners).
  */
-/** What a hero wears from the shop (game/shop.ts): an outfit, wings, a companion and a boss finisher, by their sprites' names. */
-export interface Wear { set?: string; back?: string; pet?: string; finish?: string }
-export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, wear: null };
+/** What a hero wears from the shop (game/shop.ts): an outfit, wings, a companion, a boss finisher, a trail and a PULL, by the piece's id. */
+export interface Wear { set?: string; back?: string; pet?: string; finish?: string; trail?: string; pull?: string }
+type Rgb = readonly [number, number, number];
+/** The shop's trails: the small things a walking hero leaves (atlas-shop.ts shop:bit:<name>) and their light. `steps`: left and right,
+ * pointing the way walked; `turns`: each lies its own way. The shop's pictures of them: mobile/scripts/shop_bits.py. */
+export interface TrailLook { bits: readonly string[]; light: Rgb; steps?: boolean; turns?: boolean }
+const LEAVES = ["leaf0", "leaf1", "leaf2", "leaf3"];
+export const TRAIL_LOOKS: Readonly<Record<string, TrailLook>> = {
+  trail_leaves: { bits: LEAVES, light: [1, 0.59, 0.16], turns: true },
+  trail_snow: { bits: ["flake"], light: [0.55, 0.78, 1], turns: true },
+  trail_candles: { bits: ["flame"], light: [0.51, 0.75, 1] },
+  trail_moths: { bits: ["moth"], light: [0.8, 0.7, 1] },
+  trail_paws: { bits: ["paw"], light: [0.43, 0.94, 0.86], steps: true },
+  trail_feathers: { bits: ["feather"], light: [0.47, 0.55, 0.9], turns: true },
+  trail_bubbles: { bits: ["bubble"], light: [0.51, 0.9, 0.47] },
+  trail_song: { bits: ["note"], light: [1, 0.84, 0.43] }
+};
+/** The shop's PULL effects: what the blast throws and its colour, in place of the gold one. Same reach, same time. */
+export interface PullLook { bits: readonly string[]; color: Rgb }
+export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {
+  pull_leaf_storm: { bits: LEAVES, color: [1, 0.55, 0.16] },
+  pull_blizzard: { bits: ["flake"], color: [0.59, 0.82, 1] },
+  pull_moth_moon: { bits: ["moth"], color: [0.8, 0.67, 1] },
+  pull_plague_toll: { bits: ["orb", "bubble"], color: [0.63, 1, 0.24] },
+  pull_vigil: { bits: ["flame"], color: [0.47, 0.71, 1] },
+  pull_cherry_gust: { bits: ["petal"], color: [1, 0.67, 0.82] }
+};
+export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
 // `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight (a partner's comes with their seat: play/session.ts Partner).
 // 1.3 (game/cosmetics.ts LOOKS): `tint` is the season's hero look, a colour wash (red, green, blue, strength) over the hero.
+// `skin` is a painted set, drawn instead of the gear tier's picture and never together with a tint.
 // `pull` is the PULL blast worn (cosmetics.ts PULLS): null is the usual gold one, "star" the supporter pack's violet starburst.
+/** The PULL my hero's shop piece gives it (null: the usual gold, or the supporter pack's star). */
+export const pullLookOf = (hero: string): PullLook | null => PULL_LOOKS[HERO_LOOK.wear?.(hero).pull ?? ""] ?? null;

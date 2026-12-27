@@ -73,10 +73,33 @@ wings and companion on that hero, the outfit in the party's list, and the finish
 A phone believes only pieces it knows, on the hero they are for; an older version ignores them. It never changes the fight
 (`mobile/src/coop/wear.test.ts`). The relay passes it on as it is, so the bot needs no change.
 
+## Second currency and a bigger collection (Kevin, 27 December 2026)
+
+"Lets create alot more items for sell and have a second currencly that is also obtainable from dailies ot other ways to encourage fred to
+play people to also earned payed cosmetics." This replaces real prices on each piece. **Proposed, waiting for his yes; nothing built yet.**
+
+- **Shinies / Brillants**: a teal bottle cap with a paw. Looks only. Embers stay for the Hall, are never sold and never convert.
+- **Prices**: outfit 400, wings or companion 300, finisher or PULL effect 200, new colour, trail or frame 100. Packs 200 / 400 / 1,100 /
+  2,400 for CA$1.99 / 3.99 / 9.99 / 19.99 (four consumable products in place of the seven one-time ones). The dollar value shows beside
+  each price, packs match item prices, nothing is random, nothing expires.
+- **Earned**: 4 a daily bounty, +3 for all three, 25 for the week's first weekly crypt, 20 every 7th sign-in, 25 a zone boss's first win.
+- **What that gives** (`scripts/trash-pull-day-sim.ts`, scripted people, nine heroes, 28 days): with four fights a day the first outfit on
+  day 18, then about 129 a week; with ten, day 12, then about 143 a week. "Take 4 shrine deals" is finished on 38% of days: make it 3.
+- **Collection**: 64 pieces. 9 outfits, 18 colours, 8 trails, 6 PULL effects, 6 wings, 6 companions, 5 finishers, 6 frames.
+- **Bought coins** need a balance on the online account (services/trash-pull-store.ts), not only on the phone: Google keeps no record of a
+  consumed pack. The server checks each purchase token with Google once, and takes coins back on a refund (the balance may go below zero).
+- **Rules read on 27 December 2026**: Google Play payments policy (currency only in the title it was bought for; the shown price matches
+  Play's); Quebec Consumer Protection Act 187.1 to 187.5 (no expiry date on what is paid in advance; not settled for game coins); the EU
+  consumer agencies' principles on in-game currency, March 2025 (not binding: real prices shown, packs that match). Not read: Quebec's
+  rules on loyalty programs and on advertising to children.
+
 ## Left to do
 
+- [ ] Kevin's yes to the second currency, its earning and the list above.
+- [ ] The six outfits (painted 27 December) and the 18 colours in the game; then trails and PULL effects; then Shinies; then the server.
+
 - [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). Prices and date are still his to confirm.
-- [ ] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted in his ChatGPT once WoW is closed, then six stills for him.
+- [x] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted 27 December 2026, not in the game yet.
 - [x] Partners see it in co-op.
 - [x] Remove ads and the supporter pack are on the shop page too (they stay in Settings).
 - [x] Worn pieces show in the crypts too (gear tiers and colours still don't: every run there starts the same).

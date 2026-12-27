@@ -351,6 +351,11 @@ end
 -- The guild board's columns for a row `width` wide (9.6.10).
 function view.boardColumns(width)
   local level = 48
+  -- The page inside the game's group finder is 408 wide: "Last season" had 14 left and showed "..." (27 Dec 2026).
+  if width < 500 then
+    return { name = { x = 4, w = 142 }, score = { x = 148, w = 44 }, week = { x = 196, w = 78 },
+      last = { x = 278, w = width - 278 - level - 4 }, level = { x = width - level, w = level } }
+  end
   return { name = { x = 4, w = 170 }, score = { x = 176, w = 50 }, week = { x = 240, w = 80 },
     last = { x = 330, w = width - 330 - level - 16 }, level = { x = width - level, w = level } }
 end
@@ -742,10 +747,16 @@ function view.build(parent, compact, opts)
       local lineWidth = textWidth(self.nextLine)
       if lineWidth and lineWidth > (self.width or 440) - 32 then self.nextLine:SetText(ns.dungeonStats.boardLine(summary, true)) end
     elseif easiest then
-      -- 9.5.4: this line wraps onto a second one (it was cut at "Hover for the scen...").
-      if self.nextLine.SetWordWrap then self.nextLine:SetWordWrap(true) end
-      if self.nextLine.SetMaxLines then self.nextLine:SetMaxLines(2) end
-      self.nextLine:SetText("|cffffd100" .. L("Best next improvement") .. ":|r " .. easiest.name .. " (+" .. easiest.next.gain .. "). " .. L("Hover for the scenario."))
+      -- (27 Dec 2026, in-game test) Always one line: there is no room for a second one above the rules line. The longest wording
+      -- that fits: with the hint, without it (the dungeon's card has it too), then without the dungeon's second name.
+      if self.nextLine.SetWordWrap then self.nextLine:SetWordWrap(false) end
+      local head, gain = "|cffffd100" .. L("Best next improvement") .. ":|r ", " (+" .. easiest.next.gain .. ")."
+      local short = string.gsub(easiest.name, "%s*%b()$", "")
+      for _, text in ipairs({ head .. easiest.name .. gain .. " " .. L("Hover for the scenario."), head .. easiest.name .. gain, head .. short .. gain }) do
+        self.nextLine:SetText(text)
+        local lineWidth = textWidth(self.nextLine)
+        if not lineWidth or lineWidth <= (self.width or 440) - 32 then break end
+      end
     else
       self.nextLine:SetText("")
     end

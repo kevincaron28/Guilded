@@ -4,6 +4,7 @@
 // The iPhone web app lives under a base path (/webapp), which Expo exposes as EXPO_BASE_URL.
 import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/module/web";
 import type { GameScreen } from "./GameScreen";
+import type { Wear } from "./looks";
 
 let loading: Promise<typeof GameScreen> | null = null;
 export const loadGame = (): Promise<typeof GameScreen> =>
@@ -11,4 +12,4 @@ export const loadGame = (): Promise<typeof GameScreen> =>
 
 /** The browser preview loads Skia itself first: nothing to get ready ahead. */
 export const warmGame = async (): Promise<void> => undefined;
-export const warmShop = async (): Promise<void> => undefined;
+export const warmShop = async (_wear: Wear): Promise<void> => undefined;

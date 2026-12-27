@@ -18,7 +18,7 @@ import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
 import { portraitOf } from "../campaign/art";
-import { Money } from "../campaign/bits";
+import { Money, ShinyGain } from "../campaign/bits";
 import { readCampaign, writeCampaign } from "../campaign/save";
 import { gainXp, heroPower, heroSave, judge, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
@@ -45,7 +45,7 @@ import { SHORT_PHONE, fitSize, twoLines } from "./textFit";
 import { SeasonGainLine } from "./SeasonGainLine";
 import { PRESS, appear, rise } from "./motion";
 
-interface Done { won: boolean; first: boolean; boss: string; art: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
+interface Done { won: boolean; first: boolean; boss: string; art: number | undefined; kills: number; xp: number; gold: number; embers: number; shinies: number; renown: number; level: number | null; points: number }
 
 export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string; onExit: () => void;
   /** Where a goal is played: the Endless Horde, the crypt page (the weekly crypt), the campaign (a new player's first fight) or co-op. */
@@ -105,7 +105,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
       await Promise.all([writeAccount(a), writeCampaign(s)]);
       setAccount(a); setSave(s);
       const boss = bossOf(stage);
-      setDone({ won, first, boss: boss?.name[lang] ?? "", art: boss ? HEADLINER_ART[boss.id] ?? portraitOf(boss.id) : undefined, kills: r.kills, xp, gold, embers: gain.embers + season.codex.embers, renown: gain.renown, level: me.level > before ? me.level : null, points: season.points });
+      setDone({ won, first, boss: boss?.name[lang] ?? "", art: boss ? HEADLINER_ART[boss.id] ?? portraitOf(boss.id) : undefined, kills: r.kills, xp, gold, embers: gain.embers + season.codex.embers, shinies: gain.shinies, renown: gain.renown, level: me.level > before ? me.level : null, points: season.points });
     });
   };
 
@@ -214,7 +214,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           </View>)}
         </> : null}
 
-        <StylePicker lang={lang} account={account} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
+        <StylePicker lang={lang} account={account} hero={hero ?? "warrior"} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
       </View>
     </ScrollView>
 
@@ -266,6 +266,7 @@ function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; 
       <Text style={[st.goalName, { marginTop: -8 }]}>{ew(lang, "cleared")}</Text>
       {done.level !== null ? <Animated.View entering={appear(200)}><Outlined size={28} color="#9be08a" edge="#12330c">{ew(lang, "levelUp", { n: done.level })}</Outlined></Animated.View> : null}
       <Pill style={{ marginTop: 8 }}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Pill>
+      <ShinyGain lang={lang} n={done.shinies} />
       {done.gold ? <Money copper={done.gold} /> : null}
       {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.small, { color: seasonGainLine(lang, done.points).color }]} /> : null}
       <View style={{ alignSelf: "stretch", marginTop: 14, gap: 8 }}>

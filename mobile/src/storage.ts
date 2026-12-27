@@ -22,6 +22,8 @@ const SUPPORTER = "guilded.mobile.supporter";
 const NO_ADS = "guilded.mobile.noads";
 // Trash Pull's supporter pack (ads/supporterPack.ts), kept the same way.
 const SUPPORTER_OWNED = "trashpull.supporter";
+// Trash Pull's sign-up gift (ads/signupReward.ts): owned, and whether the hub has said so.
+const DRAGONFIRE_OWNED = "trashpull.dragonfire", DRAGONFIRE_TOLD = "trashpull.dragonfire.told";
 // The other guild servers signed in on this phone (guilds.ts); the current one stays under SESSION.
 const OTHER_SESSIONS = "guilded.mobile.othersessions";
 let sessionEpoch = 0;
@@ -254,8 +256,9 @@ const ownedMemory = (key: string) => ({
 export const noAdsMemory = ownedMemory(NO_ADS);
 /** The last Google Play answer for the supporter pack, kept so an offline start still wears it. */
 export const supporterMemory = ownedMemory(SUPPORTER_OWNED);
-/** The same for each piece of Trash Pull's shop (ads/shopStore.ts). */
-export const shopMemory = (product: string) => ownedMemory(`trashpull.shop.${product}`);
+/** The same for the sign-up gift, and whether its news was closed. */
+export const dragonfireMemory = ownedMemory(DRAGONFIRE_OWNED);
+export const dragonfireTold = ownedMemory(DRAGONFIRE_TOLD);
 
 // Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
 const FAVOURITES = "guilded.mobile.favourites";

@@ -1,62 +1,96 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
-import { newAccount, parseAccount } from "../campaign/account";
-import { PRODUCTS, ownsPaid, shopOpen, shopProduct } from "../ads/shopStore";
-import type { BillingStore, Memory, StorePurchase } from "../ads/oneTime";
-import { HERO_LOOK } from "../play/looks";
-import { SHOP_ATLAS } from "../play/atlas-shop";
-import { buyWithEmbers, dressHero, frameDef, ownsShopItem, shownOutfit, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
-import { BUNDLE, FOR_EMBERS, PAID, SHOP, setTrial, shopItem } from "./shop";
+import { newAccount, parseAccount, seatAccountOf, type Account } from "../campaign/account";
+import { HERO_LOOK, PULL_LOOKS, TRAIL_LOOKS, pullLookOf } from "../play/looks";
+import { SET_IDS, SHOP_ATLAS } from "../play/atlas-shop";
+import { supporterPack } from "../ads/supporterPack";
+import { buyWithEmbers, buyWithShinies, chooseCosmetic, dressHero, frameDef, needsFirst, ownsShopItem, shownFrame, shownOutfit, shownPull, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
+import { FOR_EMBERS, FOR_SHINIES, SHOP, colorsOf, seatWear, setTrial, shopItem } from "./shop";
+import { openWallet, shinies } from "./shinies";
 
-const owning = (...ids: string[]): BillingStore => ({ async price() { return "CA$3.99"; }, async purchases(): Promise<StorePurchase[]> { return ids.map((productId) => ({ productId, state: "purchased" })); }, async buy() { return "cancelled"; }, async restore() {} });
-const phone = (): Memory => ({ async read() { return false; }, async save() {} });
-const sell = async (...ids: string[]) => { for (const p of PRODUCTS.values()) await p.start(owning(...ids), phone()); };
-const set = shopItem("bandit_king")!, wings = shopItem("ghostbone")!, pet = shopItem("scraps")!;
-afterEach(() => { for (const p of PRODUCTS.values()) p.resetForTest(); setTrial(null); dressHero(null); });
+const rich = (n = 100_000): Account => { const a = newAccount(); openWallet(a); a.shiny!.earned = n; return a; };
+const set = shopItem("bandit_king")!, color = shopItem("red_panda")!, wings = shopItem("ghostbone")!, pet = shopItem("scraps")!;
+beforeEach(() => supporterPack.resetForTest());
+afterEach(() => { setTrial(null); dressHero(null); });
 
 describe("The shop", () => {
   it("has both languages, one way to pay for each piece, and its pictures", () => {
+    expect(new Set(SHOP.map((i) => i.id)).size).toBe(SHOP.length);
     for (const i of SHOP) {
       expect(i.name.en && i.name.fr && i.text.en && i.text.fr, i.id).toBeTruthy();
-      expect(!!i.product, i.id).toBe(!i.embers);
+      expect(!!i.shinies, i.id).toBe(!i.embers);
       expect(!!i.hero, i.id).toBe(i.kind === "set");
       if (i.kind === "title") expect(titleName("fr", i.id)).toBe(i.name.fr);
-      if (i.kind === "frame") expect(frameDef(i.id)?.name).toEqual(i.name);
-      if (i.product) expect(existsSync(join(__dirname, `../../assets/game/shop/${i.id}.webp`)), i.id).toBe(true);
-      if (i.kind === "set") for (const side of ["r", "l"]) for (const f of ["0", "1", "2", "3", "a"]) expect(SHOP_ATLAS[`shop:${i.id}:${side}${f}`], i.id).toBeDefined();
+      else if (i.kind === "frame") {
+        expect(frameDef(i.id)?.name).toEqual(i.name);
+        if (frameDef(i.id)?.mark) expect(existsSync(join(__dirname, `../../assets/game/shop/mark-${frameDef(i.id)!.mark}.webp`)), i.id).toBe(true);
+      } else expect(existsSync(join(__dirname, `../../assets/game/shop/${i.id}.webp`)), i.id).toBe(true);
+      if (i.kind === "set") {
+        expect(SET_IDS, i.id).toContain(i.id);
+        for (const f of [`game/shop/${i.id}-atk`, `play/shop/${i.id}`]) expect(existsSync(join(__dirname, `../../assets/${f}.webp`)), f).toBe(true);
+      }
+      if (i.kind === "back") expect(SHOP_ATLAS[`shop:${i.id}:0`], i.id).toBeDefined();
+      if (i.kind === "pet") expect(SHOP_ATLAS[`shop:${i.id}:r0`], i.id).toBeDefined();
+      if (i.kind === "finish") expect(SHOP_ATLAS[`shop:${i.id}`], i.id).toBeDefined();
+      const look = i.kind === "trail" ? TRAIL_LOOKS[i.id] : i.kind === "pull" ? PULL_LOOKS[i.id] : null;
+      if (i.kind === "trail" || i.kind === "pull") { expect(look, i.id).toBeTruthy(); for (const b of look!.bits) expect(SHOP_ATLAS[`shop:bit:${b}`], b).toBeDefined(); }
     }
-    expect(new Set([...PAID.map((i) => i.product), BUNDLE.product]).size).toBe(PAID.length + 1);
-    // embers are never for sale, and nothing sold is anything but a look
-    expect(PAID.every((i) => ["set", "back", "pet", "finish"].includes(i.kind))).toBe(true);
   });
 
-  it("stays shut until Google Play sells something", async () => {
-    expect(shopOpen()).toBe(false);
-    await shopProduct(set.product!).start({ ...owning(), async price() { return null; } }, phone());
-    expect(shopOpen()).toBe(false);
-    await sell();
-    expect(shopOpen()).toBe(true);
+  it("asks prices a pack can match, with every outfit in two more colours at the same price", () => {
+    for (const i of FOR_SHINIES) expect(i.shinies! % 100, i.id).toBe(0);
+    const outfits = FOR_SHINIES.filter((i) => i.kind === "set" && !i.of);
+    expect(new Set(outfits.map((i) => i.hero)).size).toBe(9);
+    for (const o of outfits) { expect(colorsOf(o).length, o.id).toBe(3); expect(colorsOf(o).every((c) => c.hero === o.hero)).toBe(true); expect(o.shinies).toBe(400); }
   });
 
-  it("dresses only the piece's own hero, and only while Google Play says it is owned", async () => {
-    const a = newAccount();
-    expect(wearShopItem(a, set)).toBe(false);
-    await sell(set.product!, pet.product!);
-    expect([wearShopItem(a, set), wearShopItem(a, pet), wearShopItem(a, wings)]).toEqual([true, true, false]);
-    expect(shownOutfit(a, "rogue")).toEqual({ set: "bandit_king", pet: "scraps" });
-    expect(shownOutfit(a, "mage")).toEqual({ pet: "scraps" });
-    // the choice is kept in the save, the ownership is not: a copied save or a refund shows nothing
+  it("sells a piece once, for exactly its price, and puts it on", () => {
+    const a = rich(set.shinies! - 1);
+    expect(buyWithShinies(a, set.id)).toBe(false);
+    a.shiny!.earned += 6;
+    expect(buyWithShinies(a, set.id)).toBe(true);
+    expect([shinies(a), ownsShopItem(a, set), wearsShopItem(a, set)]).toEqual([5, true, true]);
+    a.shiny!.earned = 9999;
+    expect([buyWithShinies(a, set.id), buyWithShinies(a, FOR_EMBERS[0]!.id), buyWithShinies(a, "nope")]).toEqual([false, false, false]);
+    expect(shownOutfit(a, "rogue")).toEqual({ set: "bandit_king" });
+    expect(shownOutfit(a, "mage")).toEqual({});
+  });
+
+  it("sells a colour only to who has its outfit, and changes the outfit into it", () => {
+    const a = rich();
+    expect(needsFirst(a, color)).toBe(set);
+    expect(buyWithShinies(a, color.id)).toBe(false);
+    buyWithShinies(a, set.id);
+    expect(buyWithShinies(a, color.id)).toBe(true);
+    expect(shownOutfit(a, "rogue")).toEqual({ set: "red_panda" });
+    wearShopItem(a, set);
+    expect(shownOutfit(a, "rogue")).toEqual({ set: "bandit_king" });
+  });
+
+  it("shows only what was got: a save that says it wears more shows nothing of it", () => {
+    const a = rich();
+    expect([wearShopItem(a, set), buyWithShinies(a, pet.id), wearShopItem(a, wings)]).toEqual([false, true, false]);
+    a.cosmetics!.shop!.back = "ghostbone";
     const copy = parseAccount(JSON.stringify(a));
-    expect(shownOutfit(copy, "rogue")).toEqual({ set: "bandit_king", pet: "scraps" });
-    await sell();
-    expect(shownOutfit(copy, "rogue")).toEqual({});
+    expect(shownOutfit(copy, "rogue")).toEqual({ pet: "scraps" });
+    // a refund never takes a piece back
+    copy.shiny!.bought = 0; copy.shiny!.earned = 0;
+    expect([shownOutfit(copy, "rogue"), shinies(copy)]).toEqual([{ pet: "scraps" }, -300]);
   });
 
-  it("counts the collection as every piece of it", async () => {
-    await sell(BUNDLE.product);
-    expect(PAID.every((i) => ownsPaid(i.id))).toBe(true);
+  it("wears one PULL at a time, the shop's or the supporter pack's", async () => {
+    const a = rich();
+    await supporterPack.start({ async price() { return null; }, async purchases() { return [{ productId: supporterPack.productId, state: "purchased" }]; }, async buy() { return "cancelled"; }, async restore() {} }, { async read() { return true; }, async save() {} });
+    chooseCosmetic(a, "pull", "supporter");
+    expect(shownPull(a)?.style).toBe("star");
+    buyWithShinies(a, "pull_blizzard");
+    dressHero(a);
+    expect([shownPull(a), pullLookOf("mage")]).toEqual([null, PULL_LOOKS["pull_blizzard"]]);
+    chooseCosmetic(a, "pull", "supporter");
+    dressHero(a);
+    expect([shownPull(a)?.style, pullLookOf("mage")]).toEqual(["star", null]);
   });
 
   it("lets a piece be tried in one fight, then gives the hero its own clothes back", () => {
@@ -67,6 +101,9 @@ describe("The shop", () => {
     expect(HERO_LOOK.wear?.("mage")).toEqual({});
     dressHero(a);
     expect(HERO_LOOK.wear?.("rogue")).toEqual({});
+    setTrial(shopItem("trail_snow"));
+    dressHero(a);
+    expect(HERO_LOOK.wear?.("mage")).toEqual({ trail: "trail_snow" });
   });
 
   it("sells titles and frames for embers, once", () => {
@@ -82,8 +119,18 @@ describe("The shop", () => {
     expect(wearsShopItem(a, title)).toBe(false);
   });
 
-  it("drops what it does not know from a save", () => {
-    const raw = { ...newAccount(), cosmetics: { titles: [], frames: [], looks: [], shop: { sets: { mage: "bandit_king", rogue: "nope" }, back: "scraps", pet: 4, tried: { ghostbone: "2027-02-03", nope: "x" } } } };
+  it("puts a frame bought with Shinies round the name, and keeps it through a save", () => {
+    const a = rich();
+    expect(chooseCosmetic(a, "frame", "moth")).toBe(false);
+    expect(buyWithShinies(a, "moth")).toBe(true);
+    expect(shownFrame(parseAccount(JSON.stringify(a)))?.id).toBe("moth");
+  });
+
+  it("drops what it does not know from a save and from a partner's phone", () => {
+    const raw = { ...newAccount(), cosmetics: { titles: [], frames: [], looks: [], shop: { sets: { mage: "bandit_king", rogue: "nope" }, back: "scraps", pet: 4, trail: "pull_vigil", tried: { ghostbone: "2027-02-03", nope: "x" } } } };
     expect(parseAccount(JSON.stringify(raw)).cosmetics?.shop).toEqual({ tried: { ghostbone: "2027-02-03" } });
+    const seat = seatAccountOf({ hall: {}, renown: 0, wear: { set: "red_panda", trail: "trail_paws", pull: "pull_vigil", back: "scraps" } });
+    expect(seatWear(seat.wear, "rogue")).toEqual({ set: "red_panda", trail: "trail_paws", pull: "pull_vigil" });
+    expect(seatWear(seat.wear, "mage")).toEqual({ trail: "trail_paws", pull: "pull_vigil" });
   });
 });

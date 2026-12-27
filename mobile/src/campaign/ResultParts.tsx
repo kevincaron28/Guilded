@@ -19,6 +19,7 @@ import { portraitOf } from "./art";
 import { QUALITY_COLOR, QUALITY_NAME, SETS, SLOT_NAME, STATS, STAT_NAME, itemName, itemScore, itemStats, uniquePerk, type Item, type Slot } from "./gear";
 import { itemIcon } from "./uiArt";
 import { WIN_NIGHT, winArt } from "./winArt";
+import { skinWin } from "../game/skins";
 import { c } from "./words";
 import { PRESS, appear } from "../game/motion";
 
@@ -63,7 +64,7 @@ export function VictoryScene({ zone, height }: { zone: string; height: number })
 /** The hero who won, large in the strike pose of the gear it wears, light turning behind it, coins thrown and its stars at its feet. */
 export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: number; stars: number; size: number }) {
   const wear = HERO_LOOK.wear?.(hero) ?? {}, dressed = !!(wear.set ?? wear.back ?? wear.pet);
-  const art = winArt(hero, tier), wash = HERO_LOOK.tint;
+  const art = HERO_LOOK.skin ? skinWin(HERO_LOOK.skin, hero) : winArt(hero, tier), wash = HERO_LOOK.tint;
   const float = useBreath();
   const star = Math.round(size * 0.2);
   return <View style={[st.hero, { height: size + star * 0.45 }]}>

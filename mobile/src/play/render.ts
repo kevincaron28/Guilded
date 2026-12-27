@@ -10,8 +10,8 @@ import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
-import { SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
-import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme, type Wear } from "./looks";
+import { SET_CELL, SET_IDS, SET_PITCH, SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
+import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, SKIN_CELL, SKIN_PITCH, SKIN_PX, TRAIL_LOOKS, pullLookOf, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
@@ -23,11 +23,14 @@ import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
  * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run.
- * `atlas5` is what the hero wears from the shop (atlas-shop.ts), loaded only while something is worn. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; floor: SkImage; wall: SkImage }
+ * `atlas5` is the shop's wings, companions, finishers and the small things of its trails and PULLs (atlas-shop.ts), loaded only while one is worn.
+ * `sets` are the sheets of the outfits worn in this fight, by their place in atlas-shop.ts SET_IDS: until one is read, the hero's own clothes stand in.
+ * `skin` is the small sheet of the painted set my hero wears (looks.ts SKIN_CELL), loaded only while it is worn. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; sets?: readonly (SkImage | null | undefined)[]; skin?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2 | 3 | 4; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
+/** Sheet 0 to 5 as in Images, then one for each outfit of the shop. */
+type Sprite = { sheet: number; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
@@ -36,6 +39,12 @@ for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet
 // the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)
 for (const [k, [, , w, h]] of Object.entries(FOES_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 3, w, h, px: FOES_PX });
 for (const [k, [, , w, h]] of Object.entries(SHOP_ATLAS)) SPRITES.set(k, { sheet: 4, w, h, px: SHOP_PX });
+// a painted set's sheet holds one hero, so its names carry none: skin:<side><0-3, a the strike>
+const SKIN_AT: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`skin:${side}${f}`, i * SKIN_PITCH, row * SKIN_PITCH]));
+for (const [k] of SKIN_AT) SPRITES.set(k, { sheet: 5, w: SKIN_CELL, h: SKIN_CELL, px: SKIN_PX });
+const SET_SHEET = 6;
+const CELLS: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`${side}${f}`, i * SET_PITCH, row * SET_PITCH]));
+SET_IDS.forEach((id, i) => { for (const [f] of CELLS) SPRITES.set(`shop:${id}:${f}`, { sheet: SET_SHEET + i, w: SET_CELL, h: SET_CELL, px: SHOP_PX }); });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -60,6 +69,8 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(SHOP_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, x, y] of SKIN_AT) rects.set(k, Skia.XYWHRect(x, y, SKIN_CELL, SKIN_CELL));
+  for (const [f, x, y] of CELLS) { const box = Skia.XYWHRect(x, y, SET_CELL, SET_CELL); for (const id of SET_IDS) rects.set(`shop:${id}:${f}`, box); }
   // each sprite knows its own box: a frame draws hundreds, and looked every one up by name three times
   for (const [k, e] of SPRITES) { const r = rects.get(k); if (r) e.rect = r; }
   return {
@@ -199,7 +210,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1 | 2 | 3 | 4; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: number; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -232,7 +243,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet >= SET_SHEET ? images.sets?.[seg.sheet - SET_SHEET] : seg.sheet === 5 ? images.skin : seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
@@ -360,8 +371,38 @@ function companion(fx: Fx, whose: string, id: string, x: number, y: number, face
 }
 /** The frame of the shop's wings: folding a little with each step, a slow beat at rest. */
 const wingFrame = (moving: boolean, t: number): number => (moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0);
-/** The outfit a hero wears, when this version has its picture. */
-const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && hasSprite(`shop:${wear.set}:r0`) ? wear.set : null);
+/** The outfits' sheets of the frame being drawn. */
+const NO_SETS: NonNullable<Images["sets"]> = [];
+let worn = NO_SETS;
+/** The outfit a hero wears, once its sheet is here (null: none, or this version has no picture of it). */
+const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && worn[SET_IDS.indexOf(wear.set)] ? wear.set : null);
+
+/** What a walking hero leaves behind (the shop's trails): a few dozen small things a hero, used again and again. */
+const TRAIL_MS = 1300, TRAIL_MOST = 30;
+function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now: number, out: Batch): void {
+  const look = TRAIL_LOOKS[id];
+  if (!look) return;
+  let at = fx.trails.get(whose);
+  if (!at) { at = { x, y, n: 0, drops: [] }; fx.trails.set(whose, at); }
+  const dx = x - at.x, dy = y - at.y, gone = Math.hypot(dx, dy), gap = (look.steps ? 21 : 13) * (fx.lowEnd ? 2 : 1);
+  if (gone > 260) { at.x = x; at.y = y; }
+  else if (gone >= gap) {
+    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 6 : (Math.random() - 0.5) * 16;
+    const d = at.drops[i] ??= { x: 0, y: 0, at: 0, bit: "", turn: 0, size: 0 };
+    d.x = x - (dy / gone) * off; d.y = y + 11 + (dx / gone) * off * (look.steps ? 0.7 : 1); d.at = now;
+    d.bit = `shop:bit:${look.bits[Math.floor(Math.random() * look.bits.length)]!}`;
+    d.turn = look.steps ? Math.atan2(dy, dx) + Math.PI / 2 : look.turns ? Math.random() * 6.28 : (Math.random() - 0.5) * 0.7;
+    d.size = look.steps ? 13 : 11 + Math.random() * 6;
+    at.x = x; at.y = y; at.n++;
+  }
+  for (const d of at.drops) {
+    const p = (now - d.at) / TRAIL_MS;
+    if (p >= 1) continue;
+    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : (1 - p) / 0.88;
+    out.fit("fx:dot", d.x, d.y, d.size * 2.2, 0, c4(r, g, b, 0.22 * a));
+    out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
+  }
+}
 
 /** What stands on the ground this frame, back to front: reused from frame to frame like the colours. */
 interface Item { y: number; sprite: Sprite | undefined; x: number; dy: number; units: number; a: number; hero: boolean; flash: boolean; tint: SkColor | undefined; rim: 0 | 1 | 2 }
@@ -389,6 +430,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   colorAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
+  worn = images.sets ?? NO_SETS;
+  const heroWear = HERO_LOOK.wear?.(run.hero), pullArt = run.blitz ? pullLookOf(run.hero) : null;
   const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
@@ -474,6 +517,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // the weapon's quality glows softly around the hero (green, blue, purple)
   const wq = WEAPON_GLOW[HERO_LOOK.weapon];
   if (wq) radial(canvas, k.glow, heroX, heroY - 10, 46, [c4(wq[0], wq[1], wq[2], 0.22 + 0.06 * Math.sin(t * 3)), c4(wq[0], wq[1], wq[2], 0)], null);
+  // a painted set is dark and red like much of the crowd: a warm light on the ground keeps its hero easy to find
+  if (images.skin && !(session.partners.length && !run.alive)) radial(canvas, k.glow, heroX, heroY + 4, 52, [c4(1, 0.72, 0.28, 0.42), c4(1, 0.5, 0.15, 0.16), c4(1, 0.4, 0.1, 0)], [0, 0.55, 1]);
   k.glow.setShader(null);
 
 
@@ -533,6 +578,18 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" && pullArt) {
+      // a PULL of the shop: the usual blast in its own colour, with rays; what it throws are particles (fx.ts)
+      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life), [cr, cg, cb] = pullArt.color;
+      k.fill.setColor(c4(cr, cg, cb, 0.24 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, cr, cg, cb, life, 16, (p) => canvas.drawCircle(x, y, rr, p));
+      softStroke(k.glowStroke, 1, 1, 1, life * 0.8, 6, (p) => canvas.drawCircle(x, y, rr * 0.8, p));
+      k.stroke.setColor(c4(cr * 0.6 + 0.4, cg * 0.6 + 0.4, cb * 0.6 + 0.4, 0.7 * life)); k.stroke.setStrokeWidth(4);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + 0.2, to = rr * (i % 2 ? 0.74 : 1);
+        canvas.drawLine(x + Math.cos(a) * rr * 0.34, y + Math.sin(a) * rr * 0.34, x + Math.cos(a) * to, y + Math.sin(a) * to, k.stroke);
+      }
     } else if (e.k === "boom" && HERO_LOOK.pull === "star") {
       // the supporter pack's PULL blast: the same reach and time as the gold one, as a violet and white-gold starburst
       const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life);
@@ -574,17 +631,17 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
   if (run.blitz?.pullAt) {
-    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = HERO_LOOK.pull === "star";
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = !pullArt && HERO_LOOK.pull === "star", [pr, pg, pb] = pullArt?.color ?? [1, 0.6, 0.2];
     for (let i = 0; i < 3; i++) {
       const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
-      softStroke(k.glowStroke, star ? 0.62 : 1, star ? 0.36 : 0.6, star ? 1 : 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+      softStroke(k.glowStroke, star ? 0.62 : pr, star ? 0.36 : pg, star ? 1 : pb, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
     }
-    k.stroke.setColor(star ? c4(0.9, 0.8, 1, 0.6) : c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(pullArt ? c4(pr * 0.6 + 0.4, pg * 0.6 + 0.4, pb * 0.6 + 0.4, 0.55) : star ? c4(0.9, 0.8, 1, 0.6) : c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
       canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
     }
-    k.stroke.setColor(star ? c4(0.7, 0.45, 1, 0.35 + 0.4 * done) : c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(pullArt ? c4(pr, pg, pb, 0.35 + 0.4 * done) : star ? c4(0.7, 0.45, 1, 0.35 + 0.4 * done) : c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
     canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 
@@ -610,6 +667,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     drawArrow(canvas, k, images, ax, ay, ang, s2, c4(1, 0.82, 0.3, 0.95));
   }
 
+  // ---- the shop's trails, on the ground under everyone ----
+  if (heroWear?.trail || session.partners.some((p) => p.wear?.trail)) {
+    const trails = batch();
+    if (heroWear?.trail && run.alive) leaveTrail(fx, "me", heroWear.trail, heroX, heroY, now, trails);
+    for (const [i, p] of session.partners.entries()) if (p.wear?.trail && p.alive) leaveTrail(fx, `partner ${i}`, p.wear.trail, lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB, now, trails);
+    trails.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  }
+
   // ---- shadows ----
   const shadows = batch();
   for (const m of run.monsters) {
@@ -626,7 +691,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   let warnLeft = -1;
   for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45), iceTint = c4(0.6, 0.88, 1, 0.6);
-  const heft = HEFT[run.hero], wear = HERO_LOOK.wear?.(run.hero);
+  const heft = HEFT[run.hero], wear = heroWear;
   const items = ITEMS;
   items.length = 0;
   itemAt = 0;
@@ -737,7 +802,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // co-op: my fallen hero lies faded until a partner raises them
     // a painted attack pose while the swing is strongest, and the gear tier's painted variant, when the sheet has them
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
-    const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
+    const heroKey = images.skin ? `skin:${side}${lunge > 0.35 || strike > 0 ? "a" : fr}` : (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
     const set = outfit(wear);
     const wash = set ? null : HERO_LOOK.tint, struck = fx.heroFlashUntil > now;

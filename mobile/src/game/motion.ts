@@ -13,14 +13,15 @@
 // (2 of 106 page changes on an emulator with animations on, none of 106 with the fades). calmMenus.test.ts keeps the menus this way.
 //
 // A phone with animations turned off gets none of it: reanimated follows the phone's setting, and CalmMotion leaves out what comes in.
+import { Platform } from "react-native";
 import { Easing, FadeIn, FadeInDown, Keyframe } from "react-native-reanimated";
 
 /** Milliseconds a thing takes to come in, points it rises, points a hero floats and milliseconds one way, size of a pressed button. */
 export const COME_IN = 200, RISE = 8, FLOAT = 3, FLOAT_MS = 2200, PRESS = 0.98;
 
-/** The web export (only used to take pictures of the game): there, reanimated pins anything that came in with values of our own where it
- * stood, out of the page's flow, and the home's button then covers the hero. A plain fade does not. */
-const WEB = typeof document !== "undefined";
+/** In a browser (the iPhone web app at guildedwow.com/webapp, and the pictures of the game) reanimated takes whatever comes in with
+ * values of our own out of the page's flow, so what follows slides over it: the home's button covered the hero. There, a plain fade. */
+const WEB = Platform.OS === "web";
 
 /** Comes in with a fade, after `delay` ms. */
 export const appear = (delay = 0) => FadeIn.duration(COME_IN).delay(delay);

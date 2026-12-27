@@ -18,6 +18,7 @@ import { clock } from "../play/words";
 import { readCampaign } from "../campaign/save";
 import { heroSave, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
+import { ShinyGain } from "../campaign/bits";
 import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
 import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
@@ -45,7 +46,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   const [best, setBest] = useState<EndlessBest | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
-  const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; points: number } | null>(null);
+  const [done, setDone] = useState<{ seconds: number; kills: number; newBest: boolean; embers: number; shinies: number; points: number } | null>(null);
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), [tall, setTall] = useState(height), small = tall < SHORT_PHONE;
   useBack(true, onExit);
   useEffect(() => {
@@ -78,7 +79,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
       await writeAccount(a);
       setAccount(a);
       setBest(await readEndlessBest());
-      setDone({ seconds: survived(r), kills: r.kills, newBest, embers: gain.embers + season.codex.embers, points: season.points });
+      setDone({ seconds: survived(r), kills: r.kills, newBest, embers: gain.embers + season.codex.embers, shinies: gain.shinies, points: season.points });
     })();
   };
 
@@ -110,6 +111,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
           <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
             <Outlined size={small ? 80 : 104} color="#ffd23c" edge="#6a2a00" width={5}>{clock(done.seconds)}</Outlined>
             <Pill>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Pill>
+            <ShinyGain lang={lang} n={done.shinies} />
             {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.say, { marginTop: 8, color: seasonGainLine(lang, done.points).color }]} /> : null}
           </View>
           <View style={{ alignSelf: "stretch", gap: 8 }}>

@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 import type { BillingStore, BuyResult, StorePurchase } from "./oneTime";
+import { PACKS, type PackPurchase, type PackStore } from "./packs";
 import { REMOVE_ADS_PRODUCT } from "./removeAds";
 
 // Android: Google Play Billing through expo-iap, loaded only when its native module is in this binary. Binaries before
@@ -71,6 +72,41 @@ export function playStore(productId: string = REMOVE_ADS_PRODUCT): BillingStore 
     async restore() {
       if (!await connect(iap)) return;
       await iap.restorePurchases();
+    }
+  };
+}
+
+/** Google Play for the shop's packs (packs.ts): consumables, used up only after the game's server has counted them. */
+export function packStore(): PackStore | null {
+  const iap = load();
+  if (!iap) return null;
+  const ours = new Set(PACKS.map((p) => p.id));
+  const paid = async (): Promise<Purchase[]> => (await iap.getAvailablePurchases()).filter((p) => ours.has(p.productId) && p.purchaseState === "purchased" && !!p.purchaseToken);
+  return {
+    async prices() {
+      if (!await connect(iap)) return {};
+      const list = await iap.fetchProducts({ skus: [...ours], type: "in-app" });
+      return Object.fromEntries((list ?? []).flatMap((item) => (ours.has(item.id) && item.displayPrice ? [[item.id, item.displayPrice]] : [])));
+    },
+    async waiting(): Promise<PackPurchase[]> {
+      if (!await connect(iap)) throw new Error("Google Play is not reachable.");
+      return (await paid()).map((p) => ({ productId: p.productId, token: p.purchaseToken! }));
+    },
+    async used(done) {
+      const purchase = (await paid()).find((p) => p.purchaseToken === done.token);
+      if (purchase) await iap.finishTransaction({ purchase, isConsumable: true });
+    },
+    async buy(id) {
+      if (!await connect(iap)) return { result: "failed" };
+      return await new Promise<{ result: BuyResult; token?: string }>((resolve) => {
+        const finish = (result: BuyResult, token?: string) => { done.remove(); failed.remove(); resolve(token ? { result, token } : { result }); };
+        const done = iap.purchaseUpdatedListener((purchase) => {
+          if (purchase.productId !== id) return;
+          if (purchase.purchaseState === "purchased") finish("done", purchase.purchaseToken ?? undefined); else finish(purchase.purchaseState === "pending" ? "pending" : "failed");
+        });
+        const failed = iap.purchaseErrorListener((error) => finish(String(error.code) === "user-cancelled" ? "cancelled" : String(error.code) === "already-owned" ? "done" : "failed"));
+        iap.requestPurchase({ request: { google: { skus: [id] } }, type: "in-app" }).catch(() => finish("failed"));
+      });
     }
   };
 }

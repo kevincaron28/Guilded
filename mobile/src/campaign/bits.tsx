@@ -7,6 +7,8 @@ import { EFFECT_TEXT, type Effect } from "./talents";
 import { UPGRADE_ICON } from "./uiArt";
 import { c } from "./words";
 import { Glyph } from "../play/Glyph";
+import { SHOP_ART } from "../game/shopArt";
+import { sh } from "../game/shopWords";
 
 export function Money({ copper, small }: { copper: number; small?: boolean }) {
   const n = Math.max(0, Math.floor(copper));
@@ -34,6 +36,11 @@ export function Embers({ n, prefix = "", style, size = 16 }: { n: number; prefix
   </View>;
 }
 
+/** The same for the shop's coins; nothing while there are none (the shop is not open, or the run paid none). */
+export function ShinyGain({ lang, n, style }: { lang: Lang; n: number; style?: StyleProp<TextStyle> }) {
+  return n > 0 ? <View style={[styles.embers, { alignSelf: "center" }]}><Image source={SHOP_ART["shinies"]!} style={{ width: 20, height: 20 }} /><Text style={style ?? styles.shiny}>{sh(lang, "gain", { n })}</Text></View> : null;
+}
+
 /** Talent-style effects as one line ("+6% max Health, +6 Health a minute"). */
 export const effectsText = (e: Partial<Record<Effect, number>>, lang: Lang): string =>
   Object.entries(e).filter(([, v]) => v).map(([k, v]) => EFFECT_TEXT[k as Effect](v!)[lang]).join(", ");
@@ -58,6 +65,7 @@ export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Ite
 
 const styles = StyleSheet.create({
   goldPill: { minWidth: 60, minHeight: 34, borderRadius: 17, paddingHorizontal: 10, backgroundColor: "rgba(18,8,24,0.72)", borderWidth: 2, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
+  shiny: { color: "#7ff0dc", fontSize: 16, fontWeight: "800" },
   embers: { flexDirection: "row", alignItems: "center", gap: 4 },
   money: { flexDirection: "row", alignItems: "center", gap: 6 },
   coinPart: { flexDirection: "row", alignItems: "center", gap: 2 },

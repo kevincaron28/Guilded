@@ -109,7 +109,7 @@ Every page outside a fight, the shop included, takes its motion from `mobile/src
 The shake was a library change: the springs in the code were written for reanimated 3, and version 4's are far stronger, so things grew to 1.7 times
 their size and swung for two seconds. The test phones have animations off, so no check saw it; `calmMenus.test.ts` now refuses it.
 
-- [ ] The words over a fight (the count, GO!, chests, a new power) still use the old springs, in `GameScreen.tsx` and `BlitzHud.tsx`. Kevin asked about menus only.
+The words over a fight (the count, GO!, chests, a new power) keep their bounce, in `GameScreen.tsx` and `BlitzHud.tsx`: "Leave fights as is" (Kevin, 27 December 2026).
 
 ## Launch numbers
 

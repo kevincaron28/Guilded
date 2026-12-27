@@ -1,7 +1,7 @@
-import { BOSS_SCORING_V3 } from "./dungeon-boss-scoring.js";
-import { createBracketedDungeonRules, type BracketedRules } from "./dungeon-november-rules.js";
+import { BOSS_SCORING_V3, type SkipPart } from "./dungeon-boss-scoring.js";
+import { createBracketedDungeonRules, type BracketRoute, type BracketedRules } from "./dungeon-november-rules.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
-import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
+import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
 
 // Season 2 proposal (owner request, 6 November 2026). Season 1 keeps its frozen current-v1 rules;
 // this module only PROPOSES the next season from what Season 1 observed. Nothing is scheduled or
@@ -55,9 +55,18 @@ export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "sam
     note: measured ? "median full clear" : `estimate moved toward ${samples} full clear(s)` };
 }
 
+/**
+ * The skips of a route that get a target of their own: the same evidence as a measured full clear target (8 times by 3 groups that all left
+ * the same bosses alive). Never longer than the whole target, never under half of it.
+ */
+export function proposeSkips(key: string, targetSec: number, obs: Pick<RouteObservation, "skips"> | undefined): SkipPart[] {
+  return (obs?.skips ?? []).filter(s => s.median !== null && s.samples >= TARGET_POLICY.minSamples && s.crews >= TARGET_POLICY.minCrews)
+    .map(s => ({ dungeonKey: key, missed: s.missed, part: Math.round(clamp(s.median! / targetSec, TARGET_POLICY.floor, 1) * 100) / 100, runs: s.samples }));
+}
+
 /** `added`: a route Season 1 never had (Season 2 endgame, dungeon-endgame-routes.ts): starts from its design target, moved by the clears Season 1 recorded on it. */
 export interface Season2Row extends TargetProposal { key: string; name: string; bracket: string; previousSec: number; added?: true }
-export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; counts: Record<TargetBasis, number>; added: number; waiting: readonly { id: string; reason: string }[] }
+export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; counts: Record<TargetBasis, number>; added: number; /** Skips with a measured target of their own. */ skips: SkipPart[]; waiting: readonly { id: string; reason: string }[] }
 
 /**
  * The next season's rules: the running season's routes, level bands, brackets and over-level penalty unchanged and targets from
@@ -65,6 +74,8 @@ export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; co
  * were dropped here, so Season 3 would have lost the 12 December fixes). Measured routes are recorded as recalibrations from the
  * season start; every other route stays flagged "provisional". Throws when the result is not a valid rule set.
  */
+/** A season planned from here on can have the routes Season 2 could not gain any more (SEASON3_ROUTES). */
+export const AFTER_SEASON2_START = Date.parse("2026-12-10T00:00:00Z");
 export type Season2Policy = "current-v1" | "current-v2";
 /**
  * Scoring model 2 defaults (docs/plans/DUNGEON_SCORING_V2.md): parties of 3 or more.
@@ -80,19 +91,28 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
   // `since` is the day a rule was switched on in a running season; a new season has it from its first run.
   // The next season scores skips against a target that matches the bosses killed (version 3; Kevin, 26 December 2026) unless told otherwise.
   const picked = bossScoring === null ? null : bossScoring ?? (base.bossScoring?.version === 3 ? base.bossScoring : BOSS_SCORING_V3);
-  const bossRule = picked && (picked.version === 3 ? { version: picked.version, share: picked.share } : { version: picked.version });
   const byKey = new Map(observations.map(o => [o.key, o]));
   // Every Season 2 endgame route (levels 45-60, plus Drowned City) the base rules lack joins with zero observations: a current-v2
   // season cannot gain routes later. Their brackets join too, with best-N capped by the routes that exist.
   const known = new Set(base.routes.map(r => r.dungeonKey));
-  const extra = season2EndgameRoutes().filter(r => !known.has(r.dungeonKey));
+  const afterSeason2 = startsAt.getTime() >= AFTER_SEASON2_START;
+  const later = afterSeason2 ? SEASON3_ROUTES : [];
+  const moved = afterSeason2 ? SEASON3_BANDS : {};
+  const banded = (route: BracketRoute): BracketRoute => {
+    const to = moved[route.dungeonKey];
+    if (!to || !route.competitionBand || !base.brackets.some(b => b.key === to.bracket)) return route;
+    const band = { ...route.competitionBand, min: to.min, max: to.max };
+    return { ...route, participationBand: { ...band }, competitionBand: band };
+  };
+  const extra = [...season2EndgameRoutes(), ...endgameRoutes(later)].filter(r => !known.has(r.dungeonKey)).map(banded);
+  const running = base.routes.map(banded);
   const brackets = [...base.brackets, ...season2EndgameBrackets(extra).filter(b => !base.brackets.some(x => x.key === b.key))]
     .map(b => SEASON2_BEST_COUNT[b.key] ? { ...b, bestCount: Math.min(b.bestCount, SEASON2_BEST_COUNT[b.key]!) } : b);
-  const rows: Season2Row[] = [...base.routes, ...extra].filter(r => r.targetSec !== null).map(route => {
+  const rows: Season2Row[] = [...running, ...extra].filter(r => r.targetSec !== null).map(route => {
     const isNew = !known.has(route.dungeonKey);
     const previousSec = base.targets[route.dungeonKey] ?? route.targetSec!;
     const band = route.competitionBand!;
-    const bracket = base.routeBracket[route.dungeonKey] ?? brackets.find(b => b.min <= band.min && band.max <= b.max)?.key ?? "";
+    const bracket = (moved[route.dungeonKey] ? undefined : base.routeBracket[route.dungeonKey]) ?? brackets.find(b => b.min <= band.min && band.max <= b.max)?.key ?? "";
     // A new route starts from its design target and moves with the clears Season 1 recorded on it (reviewSeason2 observes them under
     // the new routes; owner decision, 4 December 2026), by the same measured/blended rule and 0.5x-2x bound as every other route.
     const proposal = proposeTarget(previousSec, byKey.get(route.dungeonKey));
@@ -100,14 +120,18 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
       ...(isNew && proposal.basis === "carried" ? { ...proposal, note: "new route: no full clear yet, provisional design target" } : proposal),
       ...(isNew ? { added: true as const } : {}) };
   });
-  const planIds = new Set(SEASON2_ENDGAME_ROUTES.map(r => r.planId));
-  const waiting = [...(base.provisional?.waiting ?? []).filter(w => !planIds.has(w.id) && !SEASON2_WAITING.some(x => x.id === w.id)), ...SEASON2_WAITING];
+  // Measured on the season that ends, so a skip target of an earlier season never carries over.
+  const skips = rows.flatMap(r => proposeSkips(r.key, r.targetSec, byKey.get(r.key)));
+  const bossRule = picked && (picked.version === 3 ? { version: picked.version, share: picked.share, ...(picked.more === undefined ? {} : { more: picked.more }), ...(skips.length ? { skips } : {}) } : { version: picked.version });
+  const planIds = new Set([...SEASON2_ENDGAME_ROUTES, ...later].map(r => r.planId));
+  const still = SEASON2_WAITING.filter(w => !planIds.has(w.id));
+  const waiting = [...(base.provisional?.waiting ?? []).filter(w => !planIds.has(w.id) && !still.some(x => x.id === w.id)), ...still];
   const target = new Map(rows.map(r => [r.key, r.targetSec]));
   const changed = rows.filter(r => r.basis === "measured");
   const rules = createBracketedDungeonRules({
     ...(base.gameEdition ? { gameEdition: base.gameEdition } : {}),
     // The route's own starting target is the Season 2 one; Season 1's recalibrations never carry over.
-    routes: [...base.routes, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
+    routes: [...running, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
     brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
     ...(base.curve ? { curve: { version: base.curve.version, exponent: base.curve.exponent } } : {}),
     ...(base.fastReview ? { fastReview: { version: base.fastReview.version, share: base.fastReview.share } } : {}),
@@ -117,6 +141,6 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     provisional: { plan: "season-2-from-season-1", waiting },
     ...(changed.length ? { recalibrations: changed.map(r => ({ dungeonKey: r.key, targetSec: r.targetSec, from: startsAt.toISOString(), runs: Math.max(1, r.samples) })) } : {})
   });
-  return { rules, rows, added: rows.filter(r => r.added).length, waiting, counts: { measured: rows.filter(r => r.basis === "measured").length, blended: rows.filter(r => r.basis === "blended").length,
+  return { rules, rows, skips: picked?.version === 3 ? skips : [], added: rows.filter(r => r.added).length, waiting, counts: { measured: rows.filter(r => r.basis === "measured").length, blended: rows.filter(r => r.basis === "blended").length,
     carried: rows.filter(r => r.basis === "carried").length } };
 }

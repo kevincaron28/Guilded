@@ -107,7 +107,7 @@ describe("end-of-run card with the scoring review fixes on", () => {
 // Season 3 (boss rule 3): the target matches the bosses a run killed. The card gives the bot's number, and an addon or companion from
 // before the rule reads it as a season with no boss rule instead of the old cap.
 describe("end-of-run card under Season 3 rules", () => {
-  const three = reviseRules(rules, { bossScoring: { version: 3, share: 0.5 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+  const three = reviseRules(rules, { bossScoring: { version: 3, share: 0.5, more: 0.75 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
   const threeBoard = { ...board, levelRule: addonLevelRule(three), catalog: withRouteBosses(three.catalog.map((d) => ({ ...d })), three) };
   const full = (key: string) => names(key, (b) => !b.optional);
   const cases: Case[] = [
@@ -123,9 +123,9 @@ describe("end-of-run card under Season 3 rules", () => {
     expect(points).toBe(bot === null ? "nil" : String(bot));
   });
   it("never tells an older addon to cap skip runs", () => {
-    expect(addonLevelRule(three)).toMatchObject({ bossRule: false, skipShare: 0.5 });
+    expect(addonLevelRule(three)).toMatchObject({ bossRule: false, skipShare: 0.5, skipMore: 0.75 });
     expect(addonLevelRule(three)).not.toHaveProperty("bossVersion");
-    expect(dungeonBoardToLua(threeBoard, "2026-12-12T12:00:00Z").join("\n")).toContain("skipShare = 0.5");
+    expect(dungeonBoardToLua(threeBoard, "2026-12-12T12:00:00Z").join("\n")).toContain("skipShare = 0.5, skipMore = 0.75");
   });
 });
 

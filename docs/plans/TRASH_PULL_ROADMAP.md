@@ -94,6 +94,23 @@ Original art only, in the game's own hand-painted style, with no text in the pic
 - ~~The gift box, streak flame and title scroll are emoji~~ Done 24 December 2026: painted icons (`mobile/src/play/Glyph.tsx`).
 - The 1.3 "What's new" card should name the sign-in gifts if they ship after 1.2.0.
 
+## How menus move (Kevin, 27 December 2026: "the zoom in and out type shake is very intense")
+
+Every page outside a fight, the shop included, takes its motion from `mobile/src/game/motion.ts`:
+
+| Moment | Motion |
+| --- | --- |
+| Something comes in | `appear()`: a 0.2 s fade. Rows and cards: `rise(delay)`, the fade with a rise of 8 points |
+| A hero or boss stands on a scene | `useBreath()`: floats 3 points, 2.2 s each way, same size |
+| A button stands | Still |
+| A button is pressed | `PRESS`: 98% of its size |
+| Never | A zoom, a spring, a bounce, a loop that changes a size |
+
+The shake was a library change: the springs in the code were written for reanimated 3, and version 4's are far stronger, so things grew to 1.7 times
+their size and swung for two seconds. The test phones have animations off, so no check saw it; `calmMenus.test.ts` now refuses it.
+
+- [ ] The words over a fight (the count, GO!, chests, a new power) still use the old springs, in `GameScreen.tsx` and `BlitzHud.tsx`. Kevin asked about menus only.
+
 ## Launch numbers
 
 Kevin, 25 December 2026: "Start all five" (new players and how many come back, on his dashboard). The counts of #1795 already

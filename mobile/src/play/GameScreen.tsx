@@ -32,6 +32,7 @@ import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, Liv
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
+import { PRESS } from "../game/motion";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -825,7 +826,7 @@ function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud[
 }
 
 function MenuButton({ label, onPress, primary, danger }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: 0.97 }] }]}>
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: PRESS }] }]}>
     <Text style={[styles.menuText, primary && { color: colors.ink }]}>{label}</Text>
   </Pressable>;
 }

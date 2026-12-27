@@ -58,9 +58,11 @@ minute.
 | 11 | Kill or wipe on a boss, leave the raid, wait a minute | The recap opens once by itself, with the right tries and loot (NV2) |
 | 12 | A raid sign-up answer, a bid, a loot council popup, a call for help | Each window is readable and its buttons fit (SP1) |
 | 13 | Finish a dungeon, best one with a boss skipped | The end-of-run card and the Discord run card show the same points. Season 2 is still running, so a skip is scored as before (#1980) |
+| 14 | At the end of a dungeon, leave the group but stay inside, then right-click a former member who is still there | The game's menu opens and no red Guilded error shows in chat. The Guilded line may be missing from that menu: the game hides the name |
 
 ## 4. What was found
 
 | Date | Check | What was wrong | Fixed in |
 |---|---|---|---|
+| 26 December 2026 | 14 (seen by a guildmate on their own install, not on the test build) | After a finished Blackrock Spire run and the group's end, a red "unit menu ... secret string value" line in chat: the right-click menu compared a name the game was hiding. In every version since 9.6.0 | Pull request "Addon: no error on a player whose name the game hides" |
 | | | | |

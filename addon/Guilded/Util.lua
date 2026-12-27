@@ -847,7 +847,7 @@ end
 -- A party invite now. Returns true when the game took it without refusing; false (nothing sent) in combat, in a
 -- group I do not lead, after a refusal on this build, or when the player switched direct invites off.
 function util.partyInvite(name, why, allowRaid)
-  if type(name) ~= "string" or name == "" or isSecret(name) or name:find("[|%c]") then return false end
+  if type(name) ~= "string" or isSecret(name) or name == "" or name:find("[|%c]") then return false end
   if util.inCombat() or not util.directInviteOn() or not util.canPartyInvite(allowRaid) then return false end
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
   if type(invite) ~= "function" then return false end
@@ -865,7 +865,7 @@ end
 -- known-good path: a refusal is remembered per client build (state.refusedGuild) and the button shows the copy box from
 -- then on. Never in combat, never without CanGuildInvite, and the name has no realm part.
 function util.guildInvite(name)
-  if type(name) ~= "string" or name == "" or isSecret(name) or name:find("[|%c]") then return false end
+  if type(name) ~= "string" or isSecret(name) or name == "" or name:find("[|%c]") then return false end
   if util.inCombat() or not util.directInviteOn("guild") then return false end
   -- (9.5.2) Owner test of 23 Nov 2026: WoW Forever refuses C_GuildInfo.Invite even from the click of a plain button ("Guilded has
   -- been blocked from an action only available to the Blizzard UI", then the copy box). So on Forever the API is not called at

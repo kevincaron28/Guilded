@@ -548,7 +548,11 @@ local function buildRaidPage(page)
   at(newLabel(page, "Boss"), page, 0, -66)
   ui.bossName = at(newEdit(page, 170), page, 86, -62)
   at(newButton(page, "Target", 90, function()
-    if UnitExists("target") then ui.bossName:SetText((UnitName("target"))) else ns.message(L("Target the boss first.")) end
+    if not UnitExists("target") then ns.message(L("Target the boss first.")); return end
+    -- Inside an instance the game can hide a creature's name; in the box it would make Record kill fail.
+    local boss = UnitName("target")
+    if type(boss) ~= "string" or ns.isSecret(boss) then ns.message(L("The game hides this name here. Type the boss's name.")); return end
+    ui.bossName:SetText(boss)
   end), page, 266, -62)
   at(newButton(page, "Record kill", 80, function()
     local boss = ui.bossName:GetText()

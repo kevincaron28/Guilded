@@ -973,11 +973,20 @@ end
 -- ignores costs nothing.
 local FOLLOW = { 0.5, 2, 4, 6, 8, 11.5, 15, 20, 30, 45, 60, 90, 120 }
 local follow = { id = 0 }
+-- A click of the last ten minutes: a cheap look before the whole roster is read.
+local function recentClick()
+  local at = nowSeconds()
+  for _, m in pairs(marks()) do if type(m) == "table" and m.sent and at - m.sent <= GIVE_UP then return true end end
+  for _, m in pairs(altSentStore()) do if type(m) == "table" and at - (tonumber(m.at) or 0) <= GIVE_UP then return true end end
+  return false
+end
 local function rosterMissing()
   local plan = ns.rosterTools.plan
   if plan and plan.pending then return true end -- a direct rank change (other WoW versions) the roster has not confirmed
+  local clicked = recentClick()
+  if not clicked and not (module.panel and module.panel:IsShown()) then return false end
   local ready = module.ready()
-  if not ready then return module.panel ~= nil and module.panel:IsShown() end
+  if not ready then return true end -- too old to tell (30 s)
   for _, item in ipairs(ready) do if item.waiting then return true end end
   for _, item in ipairs(module.newMembers()) do if item.waiting then return true end end
   for _, m in ipairs(module.altMoves()) do if not m.exhausted then return true end end
@@ -1857,7 +1866,7 @@ frame:SetScript("OnEvent", function(_, event)
     lastUpdate = -1000; pcall(module.updateAlert); pcall(module.syncMacro)
     -- (27 Dec 2026) A fight empties the list and stops the follow-up of a click: both start again when it ends.
     if window and window:IsShown() then pcall(module.refresh) end
-    if rosterMissing() then module.followRoster(true) end
+    if ns.isOfficer and ns.isOfficer() and rosterMissing() then module.followRoster(true) end
   end
 end)
 

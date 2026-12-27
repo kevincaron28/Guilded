@@ -98,6 +98,7 @@ function setup(over = "", ranks = LADDER, rows = '{ name = "Ivy-Realm", rank = 8
     end
     -- a click on one of the window's two buttons, as the game runs it
     function PRESS() local b = GuildedPromotePressButton; if b.shown and b.enabled then local i = GetMacroIndexByName(b.attr.macro); runMacro(i > 0 and MACROS[i].body or "") return true end end
+    function PRESSKEY() local name = OVERRIDES["CTRL-SHIFT-P"]; if name then runMacro(MACROS[GetMacroIndexByName(name)].body) return true end end
     function PRESSALT() local b = GuildedAltPressButton; if b.shown and b.enabled then runMacro(b.attr.macrotext) return true end end
     function BUTTON(b) return (b.shown and (b.enabled and "on: " or "off: ") .. b.text) or "gone" end
     function TEXTS() local out = {} for _, f in ipairs(FRAMES) do if f.text ~= "" and f.shown ~= false then out[#out + 1] = f.text end end return table.concat(out, "|") end
@@ -210,6 +211,14 @@ describe("the promote button stays until the right rank is reached (27 Dec 2026)
     press(); s.run('COMBAT = true; fire_event("PLAYER_REGEN_DISABLED")'); advance(90);
     s.run('COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")'); advance(15);
     expect(button()).toBe("on: Promote Ivy-Realm (2 clicks left)");
+  });
+
+  it("works with the key alone, the window closed, also after a long fight", () => {
+    setup(); s.run("GuildedPromotionPanel:Hide()");
+    press("PRESSKEY");
+    s.run('COMBAT = true; fire_event("PLAYER_REGEN_DISABLED")'); advance(90);
+    s.run('COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")'); advance(15);
+    expect(s.run("return NS.promotion.macroTip()")).toContain("2 presses to reach Member");
   });
 
   it("goes on after a reload in the middle of the climb", () => {

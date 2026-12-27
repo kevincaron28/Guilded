@@ -48,15 +48,17 @@ size. The dry run prints the exact script it would run on the server. It also pr
 ## 5. `curseforge.mjs`
 
 Wraps `scripts/curseforge-upload.mjs`. Without `--apply` it runs that script's own `--dry-run`, which checks the token,
-the CurseForge game version of each WoW version (defaults 1.60.1 for WoW Forever, 1.15.9 Classic Era, 2.5.6 TBC
-Anniversary, 5.5.4 Mists Classic, 12.1.7 Retail; `--game-version` changes Forever's, `--game-version-<edition>` another's)
+the CurseForge game versions of each WoW version (defaults 1.60.1 and 1.60.2 for WoW Forever, 1.15.9 Classic Era, 2.5.6 TBC
+Anniversary, 5.5.4 Mists Classic, 12.1.7 Retail; `--game-version` changes Forever's, `--game-version-<edition>` another's,
+with commas between several)
 and the zips, and uploads nothing. `--editions forever,retail` uploads only those versions. With `--apply` it uploads
-Guilded, Guilded Dungeons and Guilded Duels for each version, each file under its own game version, and prints the
+Guilded, Guilded Dungeons and Guilded Duels for each version, each file under its own game versions, and prints the
 links for `site/releases.json` once CurseForge approves them. Every zip is checked before the first upload, so a
 missing one stops the run before anything goes up.
 
 GoldCandle has its own project (1856816) and version (its `.toc`), so it is not part of `curseforge.mjs`. After
-`npm run goldcandle:zip`, `node scripts/curseforge-upload.mjs --goldcandle --dry-run` checks the token, the game version,
+`npm run goldcandle:zip`, `node scripts/curseforge-upload.mjs --goldcandle --dry-run` checks the token, the game versions
+(1.60.1 and 1.60.2),
 `dist/preview/GoldCandle-v<version>-preview.zip` and `docs/curseforge/GOLDCANDLE_<version>_CHANGELOG.md`; without
 `--dry-run` it uploads that zip as a Beta with that changelog. It is public once CurseForge approves it, so it runs only on
 Kevin's go.

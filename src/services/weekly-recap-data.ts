@@ -1,6 +1,7 @@
 import { editionLevelCap } from "./edition-facts.js";
 import { guildEdition } from "./game-edition.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import type { HighlightKind } from "./dungeon-records.js";
 import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
 import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
@@ -79,7 +80,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: { gte: before, lt: start } }, select: { instanceId: true, encounterId: true, difficultyId: true }, take: 300 }) : null, []),
     quiet(db.raidPull ? () => db.raidPull!.findMany({ where: { guildId, lastPullAt: window, wipes: { gt: 0 } }, take: 50,
       select: { instanceId: true, instanceName: true, encounterId: true, difficultyId: true, bossName: true, wipes: true, bestPct: true, lastPullAt: true } }) : null, []),
-    quiet(db.raid ? () => db.raid!.findFirst({ where: { guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now } }, orderBy: { scheduledAt: "asc" },
+    quiet(db.raid ? () => db.raid!.findFirst({ where: { guildId, AND: [PUBLIC_RAID_WHERE], status: "PLANNED", isTest: false, scheduledAt: { gte: now } }, orderBy: { scheduledAt: "asc" },
       select: { title: true, scheduledAt: true, tankLimit: true, healerLimit: true, dpsLimit: true, _count: { select: { signups: { where: { status: "SIGNED_UP" } } } } } }) : null, null),
     quiet(db.raceHallEntry ? () => db.raceHallEntry!.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, orderBy: { order: "asc" }, take: 12, select: { name: true, className: true } }) : null, []),
     quiet(db.guildEventEntry ? () => db.guildEventEntry!.findMany({ where: { guildId, gameEdition: edition, at: window, kind: { in: ["join", "promote"] } }, orderBy: { at: "asc" }, take: 200,

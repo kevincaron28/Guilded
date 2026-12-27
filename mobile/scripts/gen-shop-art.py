@@ -3,8 +3,8 @@
 packs what a fight draws into one small sheet that loads only when something of it is worn.
 
 usage: python3 mobile/scripts/gen-shop-art.py [SOURCE DIR]   (from the repo root; without a source only the fight sheet is packed again)
-  SOURCE DIR holds the nine outfits (SETS: standing left, striking right), ghostbone-items.png (wings, hand, raccoon standing,
-  raccoon running) and shop-room.png. The colours (DYES) and the small things of the trails and PULL effects are made from them
+  SOURCE DIR holds the nine outfits (SETS: standing left, striking right), the wings, companions and finishers four to a sheet
+  (ITEMS) and shop-room.png. The colours (DYES) and the small things of the trails and PULL effects are made from them
   here (shop_dyes.py, shop_bits.py).
   -> mobile/assets/game/shop/*.webp (large pictures), mobile/assets/play/shop/<set>.webp (one small fight sheet an outfit),
      mobile/assets/play/atlas-shop.webp (wings, companions, finishers and bits), mobile/src/play/atlas-shop.ts,
@@ -24,6 +24,15 @@ SETS_OUT, BITS = "mobile/assets/play/shop/", "mobile/scripts/shop-bits/"
 SETS = {"gravekeeper-warrior": ("gravekeeper", 1.03 / 755), "bandit-king-rogue": ("bandit_king", 0.95 / 795), "snowy-owl-mage": ("snowy_owl", 0.74 / 593),
         "bell-ringer-paladin": ("bell_ringer", 1 / 765), "moth-hunter-hunter": ("moth_hunter", 1 / 715), "candle-keeper-priest": ("candle_keeper", 1 / 800),
         "toad-caller-shaman": ("toad_caller", 1 / 700), "crow-doctor-warlock": ("crow_doctor", 1 / 690), "autumn-stag-druid": ("autumn_stag", 1 / 690)}
+
+# the sheets of four: what lies top left, top right, bottom left and bottom right (a companion has two poses: still, then <id>-run)
+ITEMS = {"ghostbone-items": ("ghostbone", "grave_grab", "scraps", "scraps-run"), "wings-sheet": ("moth_wings", "crow_wings", "owl_wings", "leaf_wings"),
+         "mixed-sheet": ("candle_wings", "bell_toll", "toad_gulp", "root_grasp"), "pets-1-sheet": ("little_toad", "little_toad-run", "errand_crow", "errand_crow-run"),
+         "pets-2-sheet": ("owl_chick", "owl_chick-run", "lantern_moth", "lantern_moth-run"), "last-sheet": ("acorn_squirrel", "acorn_squirrel-run", "crow_murder", None)}
+WINGS = ("ghostbone", "moth_wings", "crow_wings", "owl_wings", "leaf_wings", "candle_wings")
+FINISH = ("grave_grab", "bell_toll", "toad_gulp", "root_grasp", "crow_murder")
+# a companion's width in the fight, in engine units: standing, then on the move
+PETS = {"scraps": (32, 35), "little_toad": (22, 30), "errand_crow": (27, 34), "owl_chick": (25, 37), "lantern_moth": (28, 35), "acorn_squirrel": (28, 35)}
 
 
 def grow(mask, n=1):
@@ -90,10 +99,10 @@ def slice_sources(src):
             save(standing(half, SIDE, k * SIDE / BOX), item + pose)
             for color, rules in DYES[item].items():
                 save(standing(dye(half, rules, KEEP.get(item, ((), ()))[i]), SIDE, k * SIDE / BOX), color + pose, 82)
-    q = cut(Image.open(f"{src}/ghostbone-items.png")); m = q.width // 2
-    for name, box in {"ghostbone": (0, 0), "grave_grab": (m, 0), "scraps": (0, m), "scraps-run": (m, m)}.items():
-        im = trim(q.crop((*box, box[0] + m, box[1] + m)))
-        save(sized(im, im.width, im.height), name)
+    for file, names in ITEMS.items():
+        q = cut(Image.open(f"{src}/{file}.png")); m = q.width // 2
+        for name, (x, y) in zip(names, ((0, 0), (m, 0), (0, m), (m, m))):
+            if name: im = trim(q.crop((x, y, x + m, y + m))); save(sized(im, im.width, im.height), name)
     shop_bits.make(sheets, OUT, trim, sized)
     # the room fills a tall phone: painted to the pedestal, then night
     room = Image.open(f"{src}/shop-room.png").convert("RGB")
@@ -129,11 +138,12 @@ def pack():
         sheet = Image.new("RGBA", (5 * PITCH - 2, 2 * PITCH - 2), (0, 0, 0, 0))
         for i, im in enumerate(row): sheet.paste(im, (i * PITCH, 0)); sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT), (i * PITCH, PITCH))
         sheet.save(f"{SETS_OUT}{name}.webp", quality=85, method=4)
-    wings = art("ghostbone"); w = 84 * PX; h = w * wings.height / wings.width
-    for f, narrow in enumerate((1, 0.9, 0.8)): cells[f"shop:ghostbone:{f}"] = sized(wings, w * narrow, h * (1 + (1 - narrow) * 0.25))
-    for f, name in enumerate(("scraps", "scraps-run")):
-        im = art(name); both("shop:scraps", f, sized(im, 32 * PX, 32 * PX * im.height / im.width))
-    hand = art("grave_grab"); cells["shop:grave_grab"] = sized(hand, 90 * PX, 90 * PX * hand.height / hand.width)
+    for name in WINGS:
+        wings = art(name); w = 84 * PX; h = w * wings.height / wings.width
+        for f, narrow in enumerate((1, 0.9, 0.8)): cells[f"shop:{name}:{f}"] = sized(wings, w * narrow, h * (1 + (1 - narrow) * 0.25))
+    for name, wide in PETS.items():
+        for f, w in enumerate(wide): im = art(name + "-run" * f); both(f"shop:{name}", f, sized(im, w * PX, w * PX * im.height / im.width))
+    for name in FINISH: im = art(name); cells[f"shop:{name}"] = sized(im, 90 * PX, 90 * PX * im.height / im.width)
     for f in sorted(os.listdir(BITS)): im = Image.open(BITS + f).convert("RGBA"); k = 44 / max(im.size); cells[f"shop:bit:{f[:-5]}"] = sized(im, im.width * k, im.height * k)
     # shelves, the tallest first
     width, x, y, row, at = 1024, 0, 0, 0, {}
@@ -163,7 +173,7 @@ export const SHOP_ATLAS: Readonly<Record<string, readonly [number, number, numbe
 {req}
 export const SET_SHEETS: Readonly<Record<string, number>> = {{
 """ + ",\n".join(f'  {n}: require("../../assets/play/shop/{n}.webp") as number' for n in looks) + "\n};\n")
-    files = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith(".webp") and f not in ("room.webp", "scraps-run.webp"))
+    files = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith(".webp") and f != "room.webp" and not f.endswith("-run.webp"))
     key = lambda n: n if n.isidentifier() else f'"{n}"'
     open("mobile/src/game/shopArt.ts", "w", encoding="utf8").write(f"""// Generated by mobile/scripts/gen-shop-art.py. Do not edit by hand.
 // The shop's large pictures, by the piece's id (an outfit's strike pose is <id>-atk; a frame's little sign is mark-<id>).

@@ -42,6 +42,13 @@ export const TRAIL_LOOKS: Readonly<Record<string, TrailLook>> = {
   trail_bubbles: { bits: ["bubble"], light: [0.51, 0.9, 0.47] },
   trail_song: { bits: ["note"], light: [1, 0.84, 0.43] }
 };
+/** How a companion gets about (the raccoon trots). `high`: how far off the ground it flies, `perches`: only on the move; `flaps`: its
+ * two pictures are its wings up and down; `leaps`: it goes in jumps this high. */
+export const PET_MOVES: Readonly<Record<string, { high?: number; perches?: boolean; flaps?: boolean; leaps?: number }>> = {
+  little_toad: { leaps: 9 }, errand_crow: { high: 15, perches: true }, owl_chick: { high: 12, perches: true }, lantern_moth: { high: 17, flaps: true }
+};
+/** How a finisher takes the fallen boss: up out of the ground like the hand of bone, down from above, or away into the sky. */
+export const FINISH_MOVES: Readonly<Record<string, "falls" | "gulps" | "lifts">> = { bell_toll: "falls", toad_gulp: "gulps", crow_murder: "lifts" };
 /** The shop's PULL effects: what the blast throws and its colour, in place of the gold one. Same reach, same time. */
 export interface PullLook { bits: readonly string[]; color: Rgb }
 export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {

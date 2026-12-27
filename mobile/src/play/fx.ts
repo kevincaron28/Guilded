@@ -45,8 +45,8 @@ export const LANDING_MS = 250;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Where a hero's companion stands: it trots after the hero, drawing only. */
-export interface Pet { x: number; y: number; side: "l" | "r"; at: number }
+/** Where a hero's companion stands: it trots or flies (`up` off the ground) after the hero, drawing only. */
+export interface Pet { x: number; y: number; side: "l" | "r"; at: number; up?: number }
 
 /** What a hero's trail left: `n` counts them all, `drops` holds the last few. */
 export interface Trail { x: number; y: number; n: number; drops: { x: number; y: number; at: number; bit: string; turn: number; size: number }[] }

@@ -81,6 +81,7 @@ export const FR_MEMBER_TEXT: Record<string, string> = {
   "Under {min} EP: listed last.": "Sous {min} EP : listé en dernier.",
   // Raid leader errors
   "Signups are closed for this raid.": "Les inscriptions sont fermées pour ce raid.",
+  "This core has no private channel of its own, so the call was not posted. Create its channels with /core edit first.": "Ce core n'a pas de salon privé à lui, donc l'appel n'a pas été publié. Crée d'abord ses salons avec /core edit.",
   "Every slot of this raid is taken: no call needed.": "Toutes les places de ce raid sont prises : pas besoin d'appel.",
   // Button and modal fallbacks
   "Could not do that. Try /mod dni.": "Impossible de faire ça. Essaie /mod dni.",

@@ -1,6 +1,7 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { SignupsClosedError, type RaidService } from "./raid.js";
 import { asLang } from "../i18n.js";
+import { visibleRaidWhere } from "./core-privacy.js";
 import { leadResultText, lootLabel, stepDown, volunteerToLead } from "./open-raid.js";
 import { unlinkedLeadOf } from "./calendar-sync.js";
 
@@ -71,7 +72,7 @@ export async function mySignupsFor(database: Db, discordUserId: string, guildDis
   const member = await memberIn(database, discordUserId, guildDiscordId, allows);
   if (!member) return { raids: [] };
   const raids = await database.raid.findMany({
-    where: { guildId: member.guildId, status: "PLANNED", isTest: false, scheduledAt: { gt: now } },
+    where: { guildId: member.guildId, AND: [visibleRaidWhere(member.id)], status: "PLANNED", isTest: false, scheduledAt: { gt: now } },
     orderBy: { scheduledAt: "asc" }, take: 30,
     select: { id: true, signupsCloseAt: true, ...OPEN_SELECT, signups: { where: { memberId: member.id }, select: { status: true, role: true, late: true }, take: 1 } }
   });
@@ -94,7 +95,7 @@ export async function signUpFor(
   const member = await memberIn(database, discordUserId, input.guildDiscordId, allows);
   if (!member) return { status: "gone" };
   const raid = await database.raid.findFirst({
-    where: { id: raidId, guildId: member.guildId, isTest: false }, select: { id: true, status: true, signupsCloseAt: true,
+    where: { id: raidId, guildId: member.guildId, AND: [visibleRaidWhere(member.id)], isTest: false }, select: { id: true, status: true, signupsCloseAt: true,
       signups: { where: { memberId: member.id }, select: { status: true, role: true, late: true, characterId: true }, take: 1 } }
   });
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };

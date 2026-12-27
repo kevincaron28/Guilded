@@ -4,9 +4,10 @@
 //
 //   node scripts/curseforge-upload.mjs --dry-run                 (checks token, versions, files; uploads nothing)
 //   node scripts/curseforge-upload.mjs                           (uploads the zips of every WoW version for package.json's version)
-//   node scripts/curseforge-upload.mjs --dir <folder> --game-version 1.60.1 --type release
+//   node scripts/curseforge-upload.mjs --dir <folder> --game-version 1.60.1,1.60.2 --type release
 //   --editions forever,retail       only these WoW versions (default: all five)
-//   --game-version-<edition> <name> CurseForge game version for that WoW version (--game-version is Forever's)
+//   --game-version-<edition> <name> CurseForge game version for that WoW version (--game-version is Forever's);
+//                                   one name, or several with commas when one zip covers them
 //   node scripts/curseforge-upload.mjs --goldcandle --dry-run    (GoldCandle alone: its own project, as a Beta, with
 //                                                                 docs/curseforge/GOLDCANDLE_<version>_CHANGELOG.md;
 //                                                                 build the zip first with npm run goldcandle:zip)
@@ -15,6 +16,7 @@
 // The token is sent only in the X-Api-Token header to wow.curseforge.com and is never printed.
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { gameVersionIds as idsFor, gameVersionNames as namesIn } from "./release/game-versions.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -39,19 +41,19 @@ const GOLDCANDLE_PROJECT_ID = 1856816;
 const goldCandleVersion = readFileSync("addon/GoldCandle/GoldCandle.toc", "utf8").match(/^## Version:\s*(\S+)/m)?.[1];
 const version = goldCandle ? goldCandleVersion : JSON.parse(readFileSync("package.json", "utf8")).version;
 const dir = flag("dir", goldCandle ? "dist/preview" : path.join(process.env.USERPROFILE ?? "", "Desktop", `guilded-release-${version}`));
-// The CurseForge game version each WoW version's zip is filed under (the client version, warcraft.wiki.gg 22 December 2026).
+// The CurseForge game versions each WoW version's zip is filed under (the client versions, warcraft.wiki.gg 22 December 2026).
+// Forever's zips list both of its interfaces (16001, 16002), so they are filed under both.
 // The dry run checks that each name is exactly one CurseForge game version before anything is uploaded.
-const DEFAULT_GAME_VERSIONS = { forever: "1.60.1", "classic-era": "1.15.9", "classic-tbc": "2.5.6", "classic-mists": "5.5.4", retail: "12.1.7" };
+const DEFAULT_GAME_VERSIONS = { forever: "1.60.1,1.60.2", "classic-era": "1.15.9", "classic-tbc": "2.5.6", "classic-mists": "5.5.4", retail: "12.1.7" };
 const EDITION_NAMES = { forever: "WoW Forever", "classic-era": "Classic Era", "classic-tbc": "TBC Anniversary", "classic-mists": "Mists Classic", retail: "Retail" };
-const gameVersionNames = Object.fromEntries(Object.entries(DEFAULT_GAME_VERSIONS).map(([edition, name]) =>
-  [edition, flag(`game-version-${edition}`, edition === "forever" ? flag("game-version", name) : name)]));
+const editionVersions = Object.fromEntries(Object.entries(DEFAULT_GAME_VERSIONS).map(([edition, name]) =>
+  [edition, namesIn(flag(`game-version-${edition}`, edition === "forever" ? flag("game-version", name) : name))]));
 const editions = flag("editions", Object.keys(DEFAULT_GAME_VERSIONS).join(",")).split(",").map(e => e.trim()).filter(Boolean);
 const unknownEdition = editions.find(e => !Object.hasOwn(DEFAULT_GAME_VERSIONS, e));
 if (unknownEdition) {
   console.error(`Unknown WoW version ${unknownEdition}. Use ${Object.keys(DEFAULT_GAME_VERSIONS).join(", ")}.`);
   process.exit(1);
 }
-const gameVersionName = goldCandle ? flag("game-version", "1.60.1") : undefined;
 const releaseType = flag("type", goldCandle ? "beta" : "release");
 const API = "https://wow.curseforge.com/api";
 
@@ -68,11 +70,11 @@ const changelog = existsSync(notesFile) ? readFileSync(notesFile, "utf8") : `Gui
 // leave its zip out of an upload (it is still on GitHub and the website).
 const DUELS_PROJECT_ID = 1849264;
 const uploads = goldCandle ? [
-  { projectId: GOLDCANDLE_PROJECT_ID, file: `GoldCandle-v${version}-preview.zip`, displayName: `GoldCandle ${version} beta`, gameVersionName },
+  { projectId: GOLDCANDLE_PROJECT_ID, file: `GoldCandle-v${version}-preview.zip`, displayName: `GoldCandle ${version} beta`, gameVersions: editionVersions.forever },
 ] : editions.flatMap(edition => [
-  { edition, projectId: 1712677, file: `Guilded-v${version}-${edition}.zip`, displayName: `Guilded ${version} (${EDITION_NAMES[edition]})`, gameVersionName: gameVersionNames[edition] },
-  { edition, projectId: 1754138, file: `GuildedDungeons-v${version}-${edition}.zip`, displayName: edition === "forever" ? undefined : `Guilded Dungeons ${version} (${EDITION_NAMES[edition]})`, gameVersionName: gameVersionNames[edition] },
-  ...(DUELS_PROJECT_ID ? [{ edition, projectId: DUELS_PROJECT_ID, file: `GuildedDuels-v${version}-${edition}.zip`, displayName: edition === "forever" ? undefined : `Guilded Duels ${version} (${EDITION_NAMES[edition]})`, gameVersionName: gameVersionNames[edition] }] : []),
+  { edition, projectId: 1712677, file: `Guilded-v${version}-${edition}.zip`, displayName: `Guilded ${version} (${EDITION_NAMES[edition]})`, gameVersions: editionVersions[edition] },
+  { edition, projectId: 1754138, file: `GuildedDungeons-v${version}-${edition}.zip`, displayName: edition === "forever" ? undefined : `Guilded Dungeons ${version} (${EDITION_NAMES[edition]})`, gameVersions: editionVersions[edition] },
+  ...(DUELS_PROJECT_ID ? [{ edition, projectId: DUELS_PROJECT_ID, file: `GuildedDuels-v${version}-${edition}.zip`, displayName: edition === "forever" ? undefined : `Guilded Duels ${version} (${EDITION_NAMES[edition]})`, gameVersions: editionVersions[edition] }] : []),
 ]);
 if (!goldCandle && !DUELS_PROJECT_ID) console.log("Guilded Duels has no CurseForge project yet (DUELS_PROJECT_ID): its zip is not uploaded.");
 
@@ -90,14 +92,12 @@ if (!versionsRes.ok) {
   process.exit(1);
 }
 const versions = await versionsRes.json();
-const gameVersionIds = {};
-for (const name of [...new Set(uploads.map(u => u.gameVersionName))]) {
-  const matches = versions.filter(v => v.name === name);
-  if (matches.length !== 1) {
-    console.error(`Expected exactly one game version named ${name}, found ${matches.length}:`, matches.map(v => `${v.id} (type ${v.gameVersionTypeID})`).join(", "));
-    process.exit(1);
-  }
-  gameVersionIds[name] = matches[0].id;
+let gameVersionIds;
+try {
+  gameVersionIds = idsFor(uploads.flatMap(u => u.gameVersions), versions);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
 }
 console.log(`${goldCandle ? "GoldCandle" : "Guilded"} ${version}: game versions ${Object.entries(gameVersionIds).map(([name, id]) => `${name} = id ${id}`).join(", ")}, type ${releaseType}, changelog from ${existsSync(notesFile) ? notesFile : "fallback text"}`);
 
@@ -110,10 +110,10 @@ if (missing.length) {
 for (const u of uploads) {
   const full = path.join(dir, u.file);
   const bytes = readFileSync(full);
-  console.log(`${u.file}: ${bytes.length} bytes -> project ${u.projectId}${u.displayName ? ` as "${u.displayName}"` : ""}, game version ${u.gameVersionName}`);
+  console.log(`${u.file}: ${bytes.length} bytes -> project ${u.projectId}${u.displayName ? ` as "${u.displayName}"` : ""}, game version${u.gameVersions.length > 1 ? "s" : ""} ${u.gameVersions.join(" and ")}`);
   if (dryRun) continue;
 
-  const metadata = { changelog, changelogType: "markdown", gameVersions: [gameVersionIds[u.gameVersionName]], releaseType };
+  const metadata = { changelog, changelogType: "markdown", gameVersions: u.gameVersions.map(name => gameVersionIds[name]), releaseType };
   if (u.displayName) metadata.displayName = u.displayName;
   const form = new FormData();
   form.append("metadata", JSON.stringify(metadata));

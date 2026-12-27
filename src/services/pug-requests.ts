@@ -165,6 +165,11 @@ export async function createPugRequest(db: Db, input: CreatePugRequestInput, all
     if (isUniqueViolation(error)) throw new PugError("This raid already has an active PUG request. Close it first.");
     throw error;
   }
+  // Asking other guilds for a core's raid is an officer's recruit choice too: the raid goes up in this guild's own signup channel as well.
+  if (raid.coreId && !raid.recruitingAt) {
+    await db.raid.update({ where: { id: raid.id }, data: { recruitingAt: now, recruitingBy: input.createdBy } });
+    await enqueueDiscordJob(db, input.guildId, `raid:${raid.id}`, "RAID_POST", { raidId: raid.id });
+  }
   const posts = await fanOutPugRequest(db, request.id, allows, now);
   return { request, posts };
 }

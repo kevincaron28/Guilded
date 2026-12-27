@@ -3,6 +3,7 @@
 // page that wants the slow breathing wraps it (gameKit.tsx useBreath).
 import { Image, View } from "react-native";
 import type { HeroId } from "../play/engine";
+import { PET_MOVES } from "../play/looks";
 import { HERO_ART } from "./gameKit";
 import { rgb, type LookDef } from "./cosmetics";
 import { shopItem, type Outfit } from "./shop";
@@ -23,7 +24,7 @@ export function HeroFigure({ hero, size, outfit, look, strike, plain }: { hero: 
       <Image source={plain ?? HERO_ART[hero]} style={{ width: size, height: size }} resizeMode="contain" />
       {look ? <Image source={HERO_ART[hero]} style={{ position: "absolute", width: size, height: size, tintColor: rgb(look.tint), opacity: look.strength }} resizeMode="contain" /> : null}
     </>}
-    {pet ? <Image source={pet} style={{ position: "absolute", width: small, height: small * PET_TALL, left: size * 0.72, bottom: -size * 0.07 }} resizeMode="contain" /> : null}
+    {pet ? <Image source={pet} style={{ position: "absolute", width: small, height: small * PET_TALL, left: size * 0.72, bottom: size * (outfit.pet && PET_MOVES[outfit.pet]?.flaps ? 0.16 : -0.07) }} resizeMode="contain" /> : null}
   </View>;
 }
 

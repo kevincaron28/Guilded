@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import { groupSubscriptionSchema, subscriptionPreview, type SubscriptionEvent } from "./group-subscription.js";
 import { ALL_ROLES, type AlertCandidate } from "./group-alerts.js";
 
@@ -28,7 +29,7 @@ export async function groupWatchEvents(database: PrismaClient, guildId: string, 
   const [groups, raids] = await Promise.all([
     database.dungeonGroup.findMany({ where: { guildId, status: "OPEN", kind: "DUNGEON", createdAt: { gt: new Date(now.getTime() - 2 * 3_600_000) }, signupChannelId: { not: null }, signupMessageId: { not: null } },
       include: { signups: { where: { status: "SIGNED_UP" }, select: { role: true, memberId: true } } }, take: 50, orderBy: { createdAt: "desc" } }),
-    database.raid.findMany({ where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lt: new Date(now.getTime() + 7 * 86_400_000) }, signupChannelId: { not: null }, signupMessageId: { not: null } },
+    database.raid.findMany({ where: { guildId, AND: [PUBLIC_RAID_WHERE], isTest: false, status: "PLANNED", scheduledAt: { gte: now, lt: new Date(now.getTime() + 7 * 86_400_000) }, signupChannelId: { not: null }, signupMessageId: { not: null } },
       include: { signups: { where: { status: "SIGNED_UP" }, select: { role: true, memberId: true } } }, take: 50, orderBy: { scheduledAt: "asc" } })
   ]);
   const vacancies = (rows: { role: string }[], limits: Record<string, number | null>) => ALL_ROLES.filter(role => limits[role] !== null && limits[role] !== undefined && rows.filter(row => row.role === role).length < limits[role]!);

@@ -6,6 +6,7 @@ import {
   type Guild, type GuildChannel, type GuildScheduledEvent, type GuildScheduledEventCreateOptions
 } from "discord.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
+import { isPrivateRaid } from "./core-privacy.js";
 import { eventRules } from "./community-rules.js";
 import { communityActivityChannel, communitySeasonLabel } from "./community-display.js";
 import { assertCommunityChannelAudience } from "./community-access.js";
@@ -19,6 +20,8 @@ export interface EventSource {
   scopeChannelId?: string;
   /** Raids only: with no voice channel of the same audience, the event is shown server-wide rather than not at all (owner, 7 Dec 2026). */
   serverWideFallback?: boolean;
+  /** A core raid nobody is recruiting for: the event exists only where its core alone sees it, else there is none (core-privacy.ts). */
+  coreOnly?: boolean;
 }
 type Db = Pick<PrismaClient, "raid" | "communityActivity" | "guildSettings" | "discordEventLink" | "discordJob">;
 const key = (type: EventSourceType, id: string) => `scheduled-event:${type}:${id}`;
@@ -42,7 +45,7 @@ async function readSource(database: Db, guildId: string, type: EventSourceType, 
       channelId: raid.signupChannelId, messageId: raid.signupMessageId,
       audienceChannelId: raid.core?.chatChannelId ?? raid.signupChannelId ?? settings?.raidSignupChannelId ?? null,
       voiceChannelId: raid.core?.voiceChannelId ?? (raid.tempVoiceChannelId && raid.tempVoiceChannelId !== "pending" ? raid.tempVoiceChannelId : null), language: settings?.language ?? "en",
-      serverWideFallback: true };
+      ...(isPrivateRaid(raid) ? { coreOnly: true } : { serverWideFallback: true }) };
   }
   const row = await database.communityActivity.findFirst({ where: { id, kind: "EVENT", season: { guildId } }, include: { season: true } });
   if (!row?.startsAt) return null;
@@ -94,6 +97,19 @@ export async function eventVenue(guild: Guild, audienceChannelId: string | null,
   if (!voice && serverWideFallback) return { entityType: GuildScheduledEventEntityType.External as const, entityMetadata: { location: "Guilded" } };
   if (!voice) return fail("event-private-venue");
   return { entityType: GuildScheduledEventEntityType.Voice as const, channel: voice.id };
+}
+
+/** The voice channel of a private core raid's event, or null when every place for it would show it to others. */
+async function coreOnlyVenue(guild: Guild, source: EventSource) {
+  try {
+    const venue = await eventVenue(guild, source.audienceChannelId, source.voiceChannelId);
+    if (!("channel" in venue)) return null;
+    const voice = await guild.channels.fetch(venue.channel);
+    return voice && !voice.isThread() && !publicEventAudience(voice) ? venue : null;
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && String(error.code).startsWith("event-")) return null;
+    throw error;
+  }
 }
 
 export function eventDescription(guildDiscordId: string, guildId: string, source: EventSource): string {
@@ -160,7 +176,10 @@ export async function syncScheduledEvent(guild: Guild, database: PrismaClient, g
       const events = await guild.scheduledEvents.fetch({ cache: false });
       event = events.find(candidate => owned(candidate) && !finished(candidate)) ?? event ?? events.find(owned) ?? null;
     }
-    const terminal = !source || source.state === "cancelled" || source.state === "completed";
+    const over = !source || source.state === "cancelled" || source.state === "completed";
+    // A private core raid with nowhere private for its event gets no event, and one shown to the whole server goes.
+    const coreVenue = !over && source?.coreOnly ? await coreOnlyVenue(guild, source) : undefined;
+    const terminal = over || !source || coreVenue === null;
     if (terminal) {
       if (event?.status === GuildScheduledEventStatus.Scheduled) await guild.scheduledEvents.edit(event.id, { status: GuildScheduledEventStatus.Canceled });
       else if (event?.status === GuildScheduledEventStatus.Active) await guild.scheduledEvents.edit(event.id, { status: GuildScheduledEventStatus.Completed });
@@ -170,7 +189,7 @@ export async function syncScheduledEvent(guild: Guild, database: PrismaClient, g
         await guild.scheduledEvents.edit(event.id, { status: GuildScheduledEventStatus.Completed });
         event = null; // Moving an already-active native event requires a replacement.
       }
-      const venue = await eventVenue(guild, source.audienceChannelId, source.voiceChannelId, source.serverWideFallback === true);
+      const venue = coreVenue ?? await eventVenue(guild, source.audienceChannelId, source.voiceChannelId, source.serverWideFallback === true);
       if (venue.entityType === GuildScheduledEventEntityType.External) venue.entityMetadata.location = source.type === "raid" ? "World of Warcraft" : "Gaming / Jeux";
       const options: GuildScheduledEventCreateOptions = { ...venue, name: source.title.slice(0, 100), description: eventDescription(guild.id, guildId, source),
         scheduledStartTime: source.startsAt, scheduledEndTime: source.endsAt, privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly };

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 import { newAccount, parseAccount, seatAccountOf, type Account } from "../campaign/account";
-import { HERO_LOOK, PULL_LOOKS, TRAIL_LOOKS, pullLookOf } from "../play/looks";
+import { FINISH_MOVES, HERO_LOOK, PET_MOVES, PULL_LOOKS, TRAIL_LOOKS, pullLookOf } from "../play/looks";
 import { SET_IDS, SHOP_ATLAS } from "../play/atlas-shop";
 import { supporterPack } from "../ads/supporterPack";
 import { buyWithEmbers, buyWithShinies, chooseCosmetic, dressHero, frameDef, needsFirst, ownsShopItem, shownFrame, shownOutfit, shownPull, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
@@ -32,11 +32,14 @@ describe("The shop", () => {
         for (const f of [`game/shop/${i.id}-atk`, `play/shop/${i.id}`]) expect(existsSync(join(__dirname, `../../assets/${f}.webp`)), f).toBe(true);
       }
       if (i.kind === "back") expect(SHOP_ATLAS[`shop:${i.id}:0`], i.id).toBeDefined();
-      if (i.kind === "pet") expect(SHOP_ATLAS[`shop:${i.id}:r0`], i.id).toBeDefined();
+      if (i.kind === "pet") for (const cell of ["r0", "r1", "l0", "l1"]) expect(SHOP_ATLAS[`shop:${i.id}:${cell}`], i.id).toBeDefined();
       if (i.kind === "finish") expect(SHOP_ATLAS[`shop:${i.id}`], i.id).toBeDefined();
       const look = i.kind === "trail" ? TRAIL_LOOKS[i.id] : i.kind === "pull" ? PULL_LOOKS[i.id] : null;
       if (i.kind === "trail" || i.kind === "pull") { expect(look, i.id).toBeTruthy(); for (const b of look!.bits) expect(SHOP_ATLAS[`shop:bit:${b}`], b).toBeDefined(); }
     }
+    for (const id of Object.keys(PET_MOVES)) expect(shopItem(id)?.kind, id).toBe("pet");
+    for (const id of Object.keys(FINISH_MOVES)) expect(shopItem(id)?.kind, id).toBe("finish");
+    expect(FOR_SHINIES).toHaveLength(64);
   });
 
   it("asks prices a pack can match, with every outfit in two more colours at the same price", () => {

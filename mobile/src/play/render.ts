@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { SET_CELL, SET_IDS, SET_PITCH, SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
-import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, SKIN_CELL, SKIN_PITCH, SKIN_PX, TRAIL_LOOKS, pullLookOf, type ArenaTheme, type Wear } from "./looks";
+import { ARENA_THEMES, BOSS_LOOKS, FINISH_MOVES, HERO_LOOK, PET_MOVES, SKIN_CELL, SKIN_PITCH, SKIN_PX, TRAIL_LOOKS, pullLookOf, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
@@ -365,9 +365,20 @@ function companion(fx: Fx, whose: string, id: string, x: number, y: number, face
   const gap = Math.hypot(tx - pet.x, ty - pet.y), pull = 1 - Math.exp(-Math.min(0.05, Math.max(0, (now - pet.at) / 1000)) * 6);
   if (gap > 14) { if (Math.abs(tx - pet.x) > 6) pet.side = tx < pet.x ? "l" : "r"; pet.x += (tx - pet.x) * pull; pet.y += (ty - pet.y) * pull; }
   pet.at = now;
-  const runs = gap > 18, hop = runs ? Math.abs(Math.sin(t * 11)) * 3 : 0;
-  stand(SPRITES.get("fx:shadow"), pet.y - 0.01, pet.x, pet.y + 8, 24);
-  stand(SPRITES.get(`shop:${id}:${pet.side}${runs ? 1 : 0}`), pet.y, pet.x, pet.y - 4 - hop, runs ? 35 : 32, runs ? Math.sin(t * 11) * 0.05 : 0);
+  const runs = gap > 18, move = PET_MOVES[id], leap = move?.leaps ?? 0;
+  let up = 0, pose = runs ? 1 : 0, turn = runs ? Math.sin(t * 11) * 0.05 : 0;
+  if (move?.high) {
+    // a flyer rises and settles instead of jumping between the ground and the air
+    pet.up = (pet.up ?? 0) + ((runs || !move.perches ? move.high : 0) - (pet.up ?? 0)) * pull;
+    up = pet.up + (pet.up > 3 ? Math.sin(t * (runs ? 9 : 3.4)) * 2 : 0);
+    pose = move.flaps ? frameOf(t, runs ? 13 : 7, 2) : pet.up > 3 ? 1 : 0;
+    turn = move.flaps ? 0 : turn * 1.6;
+  } else if (runs) { up = Math.abs(Math.sin(t * (leap ? 7 : 11))) * (leap || 3); if (leap) { pose = up > leap * 0.3 ? 1 : 0; turn = 0; } }
+  const s = SPRITES.get(`shop:${id}:${pet.side}${pose}`);
+  if (!s) return;
+  const wide = s.w / s.px, tall = s.h / s.px;
+  stand(SPRITES.get("fx:shadow"), pet.y - 0.01, pet.x, pet.y + 8, 24 - Math.min(8, up * 0.5));
+  stand(s, pet.y, pet.x, pet.y + 8 - tall / 2 - up, wide, turn);
 }
 /** The frame of the shop's wings: folding a little with each step, a slow beat at rest. */
 const wingFrame = (moving: boolean, t: number): number => (moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0);
@@ -836,14 +847,27 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(body, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
-  // the shop's finisher (mine, else a partner's): a hand of bone closes over the fallen boss and takes it down with it
+  // the shop's finisher (mine, else a partner's): it takes the fallen boss away (looks.ts FINISH_MOVES)
   const hands = batch();
   const finish = wear?.finish ?? session.partners.find((p) => p.wear?.finish)?.wear?.finish;
   if (finish) for (const c of fx.corpses) {
     if (!c.boss || now < c.at || !onScreen(c.x, c.y, 160)) continue;
     const p = Math.min(1, (now - c.at) / 1600), rise = 1 - (1 - Math.min(1, p / 0.22)) ** 3, sink = Math.max(0, (p - 0.68) / 0.32);
-    const big = Math.max(120, (poseOf(true, boss.id, c.side, 0).units ?? 80) * 1.15) * (0.35 + 0.65 * rise) * (1 - 0.55 * sink * sink);
-    hands.fit(`shop:${finish}`, c.x, c.y + 26 + 22 * sink, big, 0, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - sink * sink)), 1);
+    const full = Math.max(120, (poseOf(true, boss.id, c.side, 0).units ?? 80) * 1.15), seen = Math.min(1, p / 0.06) * (1 - sink * sink);
+    const how = FINISH_MOVES[finish];
+    if (how === "falls") {
+      // dropped from above, one small bounce, then it swings as it tolls and goes out
+      const drop = Math.min(1, p / 0.16), land = Math.max(0, p - 0.16);
+      const high = drop < 1 ? 190 * (1 - drop * drop) : land < 0.09 ? Math.sin((land / 0.09) * Math.PI) * 9 : 0;
+      hands.fit(`shop:${finish}`, c.x, c.y + 26 - high, full, drop < 1 ? 0 : Math.sin(land * 42) * 0.09 * Math.max(0, 1 - land * 1.7), c4(1, 1, 1, seen), 1);
+    } else if (how === "lifts") {
+      // gathers round the fallen, then away into the sky with it
+      const away = Math.max(0, (p - 0.3) / 0.7);
+      hands.fit(`shop:${finish}`, c.x + Math.sin(p * 13) * 7, c.y + 30 - 170 * away * away, full * (0.5 + 0.5 * rise + 0.12 * away), Math.sin(p * 13) * 0.07, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - away ** 3)), 1);
+    } else {
+      const gulp = how === "gulps" && p > 0.3 && p < 0.5 ? Math.sin(((p - 0.3) / 0.2) * Math.PI) * 0.12 : 0;
+      hands.fit(`shop:${finish}`, c.x, c.y + 26 + 22 * sink, full * (0.35 + 0.65 * rise) * (1 - 0.55 * sink * sink) * (1 + gulp), 0, c4(1, 1, 1, seen), 1);
+    }
   }
   const ghosts = batch();
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them

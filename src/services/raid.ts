@@ -362,6 +362,29 @@ export function createRaidService(database: PrismaClient) {
       return database.raid.update({ where: { id: raid.id }, data: { status: "CANCELLED", ...(options.stopRepeating ? { repeatWeekly: false } : {}) } });
     },
 
+    /**
+     * Brings a cancelled raid back. `weekly`: it repeats every week from now on (whatever "end weekly" did), and when its own date
+     * has passed it comes back on the next week of the same day and hour. A core's raid comes back private, as every week's does.
+     */
+    async reopen(raidId: string, guildId: string, options: { weekly?: boolean } = {}, now = new Date()) {
+      return locked(raidId, async tx => {
+        const raid = await getRaid(raidId, guildId, tx);
+        if (raid.status !== "CANCELLED") throw new Error("This raid is not cancelled.");
+        let start = raid.scheduledAt.getTime();
+        if (start <= now.getTime() && !options.weekly) throw new Error("The start time has passed.");
+        while (start <= now.getTime()) start += WEEK_MS;
+        const moved = start !== raid.scheduledAt.getTime();
+        if (moved && await tx.raid.findFirst({ where: { guildId, coreId: raid.coreId ?? null, title: raid.title, status: { not: "CANCELLED" }, scheduledAt: new Date(start) }, select: { id: true } })) {
+          throw new Error("Next week's raid is already there.");
+        }
+        return tx.raid.update({ where: { id: raid.id }, data: { status: "PLANNED", recruitingAt: null, recruitingBy: null, publicPug: false,
+          // A raid the core's own weekly dates made keeps repeating through them.
+          ...(options.weekly && !raid.weeklyOccurrence ? { repeatWeekly: true } : {}),
+          ...(moved ? { scheduledAt: new Date(start), reminderSentAt: null, nudgeSentAt: null,
+            ...(raid.signupsCloseAt ? { signupsCloseAt: new Date(start - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime())) } : {}) } : {}) } });
+      });
+    },
+
     // AVAILABLE takes a role slot, or joins the waitlist when that role is
     // full. MAYBE never takes a slot.
     // respectDeadline: a member signing up themselves (buttons, /raid signup). Imports and

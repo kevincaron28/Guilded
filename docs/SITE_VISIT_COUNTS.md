@@ -18,8 +18,12 @@ installer, the Android APK). It skips HEAD, errors, 304 revisits and 206 resumed
 Worker has a `SITE_VISITS` binding, so deploying without it is safe.
 
 Data point: `index1` = `page` or `download`; `blob1` kind, `blob2` host, `blob3` path (no query), `blob4` `en`/`fr`,
-`blob5` country, `blob6` `visitor` or `crawler` (user-agent words), `blob7` the `?ref=` source tag (empty when none);
-`double1` HTTP status.
+`blob5` country, `blob6` `visitor` or `crawler` (user-agent words), `blob7` the `?ref=` source tag (empty when none),
+`blob8` `browser` or `plain`; `double1` HTTP status.
+
+`plain` means the request lacked the `Sec-Fetch-*` headers that every current browser sends, so it was most likely a robot, even
+when it calls itself Chrome. Rows from before this field have it empty. For people, ask for
+`blob6 = 'visitor' AND blob8 <> 'plain'`.
 
 ## Source tags (`?ref=`, marketing plan step 10, 12 December 2026)
 

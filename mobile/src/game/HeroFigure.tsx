@@ -10,7 +10,7 @@ import type { Outfit } from "./shop";
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 export const SHOP_ART: Record<string, number> = {
   bandit_king: require("../../assets/game/shop/bandit_king.webp"), "bandit_king-atk": require("../../assets/game/shop/bandit_king-atk.webp"),
-  ashen_sovereign: require("../../assets/game/shop/ashen_sovereign.webp"), "ashen_sovereign-atk": require("../../assets/game/shop/ashen_sovereign-atk.webp"),
+  gravekeeper: require("../../assets/game/shop/gravekeeper.webp"), "gravekeeper-atk": require("../../assets/game/shop/gravekeeper-atk.webp"),
   snowy_owl: require("../../assets/game/shop/snowy_owl.webp"), "snowy_owl-atk": require("../../assets/game/shop/snowy_owl-atk.webp"),
   ghostbone: require("../../assets/game/shop/ghostbone.webp"), scraps: require("../../assets/game/shop/scraps.webp"),
   grave_grab: require("../../assets/game/shop/grave_grab.webp")
@@ -23,9 +23,9 @@ const WINGS = 1.62, WINGS_TALL = 0.72, PET = 0.46, PET_TALL = 0.76;
 export function HeroFigure({ hero, size, outfit, look, strike, plain }: { hero: HeroId; size: number; outfit: Outfit; look?: LookDef | null; /** The striking pose (the win screen). */ strike?: boolean; /** The hero's own picture when it wears no outfit, if not the usual one. */ plain?: number }) {
   const set = outfit.set ? SHOP_ART[strike ? `${outfit.set}-atk` : outfit.set] : undefined;
   const wings = outfit.back ? SHOP_ART[outfit.back] : undefined, pet = outfit.pet ? SHOP_ART[outfit.pet] : undefined;
-  const big = size * SET_BOX, wide = size * WINGS, small = size * PET;
+  const big = size * SET_BOX, wide = size * (strike ? 1.42 : WINGS), small = size * PET;
   return <View style={{ width: size, height: size }} pointerEvents="none">
-    {wings ? <Image source={wings} style={{ position: "absolute", width: wide, height: wide * WINGS_TALL, left: (size - wide) / 2, top: size * (strike ? -0.1 : -0.16) }} resizeMode="contain" /> : null}
+    {wings ? <Image source={wings} style={{ position: "absolute", width: wide, height: wide * WINGS_TALL, left: (size - wide) / 2, top: size * (strike ? 0.03 : -0.16) }} resizeMode="contain" /> : null}
     {set ? <Image source={set} style={{ position: "absolute", width: big, height: big, left: (size - big) / 2, bottom: 0 }} resizeMode="contain" /> : <>
       <Image source={plain ?? HERO_ART[hero]} style={{ width: size, height: size }} resizeMode="contain" />
       {look ? <Image source={HERO_ART[hero]} style={{ position: "absolute", width: size, height: size, tintColor: rgb(look.tint), opacity: look.strength }} resizeMode="contain" /> : null}

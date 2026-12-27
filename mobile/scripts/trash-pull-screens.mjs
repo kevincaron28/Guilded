@@ -30,7 +30,7 @@ const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["tras
 /** Today's sign-in gifts already taken, so the sheet stays closed where it is not the subject. */
 const claimed = (day, stores) => { const a = stores["trashpull.account.v1"]; if (a && !a.calendar) { a.calendar = { claimed: 4, last: day }; a.signIn = { last: day, streak: 4, best: 4, paid: [3] }; if (a.festivals === undefined && day >= "2027-01-07" && day <= "2027-01-24") a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: day } } }; } return stores; };
 /** Everything the shop sells, worn (game/shop.ts ShopWear). */
-const WORN = { sets: { rogue: "bandit_king", warrior: "ashen_sovereign", mage: "snowy_owl" }, back: "ghostbone", pet: "scraps", finish: "grave_grab" };
+const WORN = { sets: { rogue: "bandit_king", warrior: "gravekeeper", mage: "snowy_owl" }, back: "ghostbone", pet: "scraps", finish: "grave_grab" };
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
@@ -78,7 +78,7 @@ const SCENES = {
   // the shop (src/game/ShopPage.tsx, with the pretend shop's prices): each piece on the pedestal, the embers' side, then what is owned
   shop: { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.embers = 520; }), ...CLOSED }), run: async (s) => {
     await s.shot("shop-hub", { fold: true }); await s.tap("Shop", "Boutique");
-    for (const [key, name] of [["bandit", /^(Bandit King|Roi des bandits)\./], ["ashen", /^(Ashen Sovereign|Souverain de cendre)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["wings", /^(Ghostbone Wings|Ailes d'os)/], ["scraps", /^(Scraps|Grappille)/], ["grab", /^(Grave Grab|Poigne)/]]) {
+    for (const [key, name] of [["bandit", /^(Bandit King|Roi des bandits)\./], ["grave", /^(Gravekeeper|Gardien des tombes)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["wings", /^(Ghostbone Wings|Ailes d'os)/], ["scraps", /^(Scraps|Grappille)/], ["grab", /^(Grave Grab|Poigne)/]]) {
       await s.page.getByRole("button", { name }).click(); await s.page.waitForTimeout(700); await s.shot(`shop-${key}`, { fold: key !== "bandit" }); }
     await s.tap("For embers", "En braises"); await s.shot("shop-embers", { fold: true }); await s.page.getByRole("button", { name: /^(Lantern frame|Cadre de la lanterne)/ }).click(); await s.page.waitForTimeout(700); await s.shot("shop-frame", { fold: true });
     await s.tap("Mine", "À moi"); await s.shot("shop-mine-none", { fold: true }); } },

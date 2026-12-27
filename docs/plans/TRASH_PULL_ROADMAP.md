@@ -33,6 +33,7 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 3. **Style shop**, free: frames, titles and looks for embers, so embers keep a use once the Hall is full. After the launch, not picked yet.
 4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
 5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
+6. **The shop** (Kevin, 27 December 2026: "start researching and creating cosmetics and shop items"): the shop page, three painted outfits, wings, a raccoon companion, a boss finisher and three pieces for embers. Takes over points 3 and 4. Plan, prices and what is left: [TRASH_PULL_SHOP.md](TRASH_PULL_SHOP.md). Branch `claude/trash-pull-shop`, for the 2 February update; hidden until something is on sale, which waits for Kevin's yes.
 
 ## Weekly crypt race (planned for the 2 February update)
 

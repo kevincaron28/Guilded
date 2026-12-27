@@ -3,7 +3,7 @@
 packs what a fight draws into one small sheet that loads only when something of it is worn.
 
 usage: python3 mobile/scripts/gen-shop-art.py [SOURCE DIR]   (from the repo root; without a source only the fight sheet is packed again)
-  SOURCE DIR holds ashen-sovereign-warrior.png, bandit-king-rogue.png, snowy-owl-mage.png (standing left, striking right),
+  SOURCE DIR holds gravekeeper-warrior.png, bandit-king-rogue.png, snowy-owl-mage.png (standing left, striking right),
   ghostbone-items.png (wings, hand, raccoon standing, raccoon running) and shop-room.png.
   -> mobile/assets/game/shop/*.webp, mobile/assets/play/atlas-shop.webp, mobile/src/play/atlas-shop.ts"""
 import os, sys
@@ -15,7 +15,7 @@ BOX = 1.2          # a set's picture is this much larger than the plain hero's b
 SIDE = 640         # pixels of a set's picture
 PX = 3             # fight sheet: pixels per engine unit
 # each set: its source, the item, and how much of the plain hero's box one source pixel is (the body matches the plain hero's)
-SETS = {"ashen-sovereign-warrior": ("ashen_sovereign", 0.97 / 668), "bandit-king-rogue": ("bandit_king", 0.95 / 795), "snowy-owl-mage": ("snowy_owl", 0.74 / 593)}
+SETS = {"gravekeeper-warrior": ("gravekeeper", 0.97 / 668), "bandit-king-rogue": ("bandit_king", 0.95 / 795), "snowy-owl-mage": ("snowy_owl", 0.74 / 593)}
 
 
 def grow(mask, n=1):

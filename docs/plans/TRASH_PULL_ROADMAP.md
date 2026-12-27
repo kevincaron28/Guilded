@@ -105,6 +105,17 @@ answer it, because each phone reports its own first day, "back the day after" an
 - [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
 - [x] **Where players lose**: merged and on the live bot and dashboard, 26 December 2026; it fills from the first game version after 1.3.2. One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win.
 
+## Running smoothly
+
+Kevin, 26 December 2026: "The game needs to run very smoothly". What was found and built (branch `claude/trash-pull-smooth`), the numbers and how
+to take them again: [TRASH_PULL_SMOOTH.md](TRASH_PULL_SMOOTH.md).
+
+- [x] The freeze at the start of a fight: pictures and sounds are loaded once, before the first fight, and kept.
+- [x] Less work for each picture of a big fight, and the darkness of the dungeons costs the phone's graphics far less.
+- [x] Online: the phone keeps more steps in hand when its line is uneven, and fewer again when it settles.
+- [ ] **On real phones**: play a fight on Kevin's phone with the frame meter on (in the pause menu), then an older one. Emulator numbers are not a phone's.
+- [ ] The bot's co-op timer at 33 ms instead of 66: the hero answers the thumb a little sooner online. A small bot change with its own redeploy; after the launch.
+
 ## The redesign: what is left for after the launch
 
 Kevin, 24 December 2026: "Build 1, 2 and 3" (the fight; the PULL and the cards; the home and result screens). Piece 4 (the other pages) came forward on 25 December 2026, but for six.
@@ -116,7 +127,8 @@ more danger (the ring) and loot that bursts out. The first three below are what 
 - ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
 - ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.
 - **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
-- ~~**Co-op with the live cards**~~ Built 26 December 2026 (branch `trash-pull-polish-coop-cards`): a party levels on the same step, so every phone slows the fight together while the cards are up (`mobile/src/coop/cardPace.ts`), with AI allies too. A party with a phone on an older version keeps full speed, with the new cards. The bot needs no change.
+- ~~**Co-op with the live cards**~~ Built 26 December 2026 (#1982). With AI allies the fight slows while the cards are up (`mobile/src/coop/cardPace.ts`), as in a solo fight.
+- **Co-op cards behind a shield** Built 26 December 2026 (branch `claude/trash-pull-smooth`; Kevin: "when more players it will not feel okay with the slow down", then "yes i like the fixes"). In a party of real players nothing slows down any more: each hero chooses inside a bubble (`CARD_SHIELD` in the engine). Three rules keep it from being used as armour: it lasts two seconds and then the middle card is taken, it holds 15% of the hero's Health, and a new one needs three seconds. Only when every phone in the party has the new version; before that, full speed with the new cards. The slowdown never reached a player: it was not in 1.3.2.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 
 Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):

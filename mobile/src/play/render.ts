@@ -392,13 +392,13 @@ function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now
     d.x = x - (dy / gone) * off; d.y = y + 11 + (dx / gone) * off * (look.steps ? 0.7 : 1); d.at = now;
     d.bit = `shop:bit:${look.bits[Math.floor(Math.random() * look.bits.length)]!}`;
     d.turn = look.steps ? Math.atan2(dy, dx) + Math.PI / 2 : look.turns ? Math.random() * 6.28 : (Math.random() - 0.5) * 0.7;
-    d.size = look.steps ? 13 : 11 + Math.random() * 6;
+    d.size = look.steps ? 13 : 13 + Math.random() * 6;
     at.x = x; at.y = y; at.n++;
   }
   for (const d of at.drops) {
     const p = (now - d.at) / TRAIL_MS;
     if (p >= 1) continue;
-    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : (1 - p) / 0.88;
+    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : Math.min(1, (1 - p) * 1.7);
     lights.fit("fx:dot", d.x, d.y, d.size * 2.2, 0, c4(r, g, b, 0.22 * a));
     out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
   }

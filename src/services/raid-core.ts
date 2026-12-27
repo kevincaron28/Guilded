@@ -10,7 +10,7 @@ import { allocate, clip, fit, SIGNUP_TEXT_LIMIT } from "./signup-layout.js";
 import { openAllCoreChannels, setupCoreDiscord, syncCoreRole } from "./core-channels.js";
 import { assertRealm, requiredRealm } from "./realm-check.js";
 import { weeklyScheduleData } from "./core-weekly-time.js";
-import { CHARACTER_REQUIRED, ownedSignupCharacter } from "./signup-character.js";
+import { CHARACTER_REQUIRED, CharacterNeededError, ownedSignupCharacter } from "./signup-character.js";
 import { CHARACTER_DISPLAY_SELECT, characterDisplayLine, hasStaleGear, loadClassEmojis, staleGearNote, type ClassEmojis, type DisplayCharacter, displayCharacterName } from "./character-display.js";
 import { boundRosterEmbed, clipRosterLines } from "./roster-embed-limits.js";
 import { dpsKind } from "./dps-kind.js";
@@ -131,7 +131,7 @@ export function createRaidCoreService(database: Db) {
       const core = await byIdOrName(guildId, value);
       if (!core.members.some((entry) => entry.memberId === memberId)) throw new Error(`That player is not in ${core.name}.`);
       const settings = await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } });
-      if (settings?.characterSignups && !characterName) throw new Error(CHARACTER_REQUIRED);
+      if (settings?.characterSignups && !characterName) throw new CharacterNeededError(CHARACTER_REQUIRED, "unmatched");
       const character = characterName ? await ownedSignupCharacter(database, guildId, memberId, characterName) : null;
       if (character) checkCoreRealm(core, memberId, character);
       const spot = core.members.find(entry => entry.memberId === memberId)!;

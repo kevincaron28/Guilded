@@ -15,11 +15,17 @@ export const ARENA_THEMES: Record<string, ArenaTheme> = {
 /** Named campaign foes drawn with a monster's picture, bigger (filled by the campaign: src/campaign/content.ts LOOKS). */
 export const BOSS_LOOKS: Record<string, { sprite: string; scale: number }> = {};
 
+/** The painted hero sets: a look with its own picture of all nine heroes (game/skins.ts, play/skin-sheets.ts), not a colour over the usual one. */
+export type SkinId = "dragonfire";
+/** Their fight sheets (mobile/scripts/gen-skin-art.py): five cells a row, four steps and the strike; facing right, then left. */
+export const SKIN_CELL = 140, SKIN_PITCH = 142, SKIN_PX = 2.5;
+
 /**
  * The player's own hero look in a campaign run (Kevin, 10 Dec 2026: gear that shows on the character): a gear tier picks a
  * painted variant (hero:<id>_t<tier>:<side><frame>) when the sheet has it, and the weapon's quality colours a soft glow.
  * Set by the campaign before a stage starts; 0 and -1 mean the plain look (daily crypt, co-op partners).
  */
-export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null } = { tier: 0, weapon: -1, tint: null, pull: null };
+export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null };
 // 1.3 (game/cosmetics.ts LOOKS): `tint` is the season's hero look, a colour wash (red, green, blue, strength) over the hero.
+// `skin` is a painted set, drawn instead of the gear tier's picture and never together with a tint.
 // `pull` is the PULL blast worn (cosmetics.ts PULLS): null is the usual gold one, "star" the supporter pack's violet starburst.

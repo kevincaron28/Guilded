@@ -214,7 +214,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           </View>)}
         </> : null}
 
-        <StylePicker lang={lang} account={account} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
+        <StylePicker lang={lang} account={account} hero={hero ?? "warrior"} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
       </View>
     </ScrollView>
 

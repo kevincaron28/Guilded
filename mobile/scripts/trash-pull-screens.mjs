@@ -80,6 +80,16 @@ const SCENES = {
     await s.page.goto(new URL("/", s.page.url()).href); await s.page.waitForTimeout(3500); await s.shot("supporter-hub", { fold: true }); } },
   "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.pull(); await s.blasts("supporter-pull", 3); } },
+  // the gift for signing up before the launch, delivered: the news on the home, wearing it, then the picker in Settings and a fight
+  dragonfire: { day: "2027-01-07", store: () => ({ ...save("young"), ...CLOSED, "demo.owned": "dragonfire_set" }), run: async (s) => {
+    await s.shot("dragonfire-news", { fold: true });
+    await s.tap("Wear it now", "Le porter maintenant"); await s.shot("dragonfire-hub", { fold: true });
+    await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("dragonfire-settings"); } },
+  // the painted set on each of the nine heroes
+  "dragonfire-heroes": { day: "2027-01-07", sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
+    for (let i = 1; i <= 9; i++) { await s.shot(`dragonfire-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
+  "dragonfire-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000); for (let i = 1; i <= 4; i++) { await s.shot(`dragonfire-fight-${i}`, { fold: true }); await s.page.waitForTimeout(700); } } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
   heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
     await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },
@@ -127,7 +137,7 @@ const SCENES = {
   // a whole headliner fight from the event's big button to its own result
   "event-fight": { day: "2027-01-12", slow: true, sizes: ["large"], store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap("The Great Pull", "Le Grand Ménage"); await s.page.getByRole("button", { name: /^(Fight|Combattre)\. / }).click({ timeout: 15000 }); await s.page.waitForTimeout(3000);
-    await s.play(300000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
+    await s.play(420000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
   "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
   "event-frost": { day: "2027-02-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Frostfall", "Tombée du givre"); await s.shot("event-frostfall"); } },
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one

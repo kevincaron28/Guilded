@@ -87,6 +87,7 @@ export async function executePugs(interaction: ChatInputCommandInteraction): Pro
       want: { TANK: interaction.options.getInteger("tanks") ?? 0, HEALER: interaction.options.getInteger("healers") ?? 0, DPS: interaction.options.getInteger("dps") ?? 0 },
       hours: interaction.options.getInteger("hours") ?? PUG_LIMITS.maxHours, note: interaction.options.getString("note")
     }, allows);
+    await refreshPost(interaction, guild.id, interaction.options.getString("raid", true));
     await interaction.editReply(pt(lang, `PUG request created. It is being posted to ${posts} guild${posts === 1 ? "" : "s"} playing your edition. You will get one message in the raid channel as sign-ups arrive, and you accept or decline each guest.`,
       `Demande créée. Elle est en cours de publication dans ${posts} guilde${posts === 1 ? "" : "s"} de ton édition. Tu recevras un message dans le canal du raid à mesure des inscriptions, et tu acceptes ou refuse chaque invité.`));
     return;
@@ -116,6 +117,13 @@ export async function executePugs(interaction: ChatInputCommandInteraction): Pro
     board ? pt(lang, `Board: <#${board.channelId}> · blocked guilds: ${blocked}`, `Tableau : <#${board.channelId}> · guildes bloquées : ${blocked}`) : pt(lang, "This guild has not joined the board (/raid pugs join).", "Cette guilde n'a pas rejoint le tableau (/raid pugs join)."),
     ...requests.map(r => { const open = openCounts(r, r.signups); return `• ${r.raidTitle}: 🛡️${open.TANK} 💚${open.HEALER} ⚔️${open.DPS} · ${r.signups.filter(s => s.status === "PENDING").length} ${pt(lang, "waiting", "en attente")} · ${r._count.posts} ${pt(lang, "guilds", "guildes")} · <t:${Math.floor(r.expiresAt.getTime() / 1000)}:R>`; })
   ].join("\n"), allowedMentions: { parse: [] } });
+}
+
+// Asking for PUGs opens a private core raid (createPugRequest), so its signup post goes up at once instead of with the next job run.
+async function refreshPost(interaction: { guild: ChatInputCommandInteraction["guild"] }, guildId: string, raidId: string): Promise<void> {
+  if (!interaction.guild || !await prisma.raid.count({ where: { id: raidId, guildId, coreId: { not: null } } })) return;
+  const { syncSignupEmbed } = await import("./raid.js");
+  await syncSignupEmbed(interaction.guild, guildId, raidId).catch((error: unknown) => console.warn("Raid signup post not refreshed after a PUG request", error));
 }
 
 /** The officer button for a raid's signup post (mounted by the raid officer row). */
@@ -191,14 +199,18 @@ async function handle(interaction: ButtonInteraction | ModalSubmitInteraction): 
     return;
   }
   if (interaction.isModalSubmit() && action === "am") {
-    const raid = await prisma.raid.findUnique({ where: { id }, select: { guildId: true } });
+    const raid = await prisma.raid.findUnique({ where: { id }, select: { guildId: true, coreId: true } });
     if (!raid) throw new PugError("Raid not found.");
     await requireOfficer(member, raid.guildId);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const { posts } = await createPugRequest(prisma, { guildId: raid.guildId, raidId: id, createdBy: interaction.user.id,
       want: { TANK: Number(text(interaction, "tanks")), HEALER: Number(text(interaction, "healers")), DPS: Number(text(interaction, "dps")) },
       hours: Number(text(interaction, "hours")), note: text(interaction, "note") }, allows);
-    await interaction.editReply(pt(await languageOf(raid.guildId), `PUG request created and queued for ${posts} guild${posts === 1 ? "" : "s"}.`, `Demande créée et mise en file pour ${posts} guilde${posts === 1 ? "" : "s"}.`));
+    await refreshPost(interaction, raid.guildId, id);
+    const hostLang = await languageOf(raid.guildId);
+    await interaction.editReply(pt(hostLang, `PUG request created and queued for ${posts} guild${posts === 1 ? "" : "s"}.`, `Demande créée et mise en file pour ${posts} guilde${posts === 1 ? "" : "s"}.`)
+      + (raid.coreId ? `\n${pt(hostLang, "The raid is in this server's sign-up channel too. To take everything down: **Officer** on the raid, then **Recruiting**, then **Stop recruiting**.",
+        "Le raid est aussi dans le salon d'inscription de ce serveur. Pour tout retirer : **Officier** sur le raid, puis **Recrutement**, puis **Arrêter le recrutement**.")}` : ""));
     return;
   }
 

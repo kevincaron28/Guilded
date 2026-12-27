@@ -94,7 +94,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       }
     } else if (command === "raidalliance") {
       // Alliance raids (10.1): the guild's own raids, who signed up from every guild, and the ledger's entries.
-      if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: subcommand === "share" ? ["PLANNED"] : ["PLANNED", "ACTIVE", "COMPLETED"], timeZone, language });
+      if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: subcommand === "share" ? ["PLANNED"] : ["PLANNED", "ACTIVE", "COMPLETED"], viewerId: raidViewerId(interaction, member.id), timeZone, language });
       else if (focused.name === "player") choices = await alliancePlayerChoices(prisma, guild.id, interaction.options.getString("raid"), query);
       else if (focused.name === "entry") choices = await allianceLootChoices(prisma, guild.id, query);
     } else if (command === "poll" && focused.name === "poll") {
@@ -186,6 +186,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
         query,
         statuses: command === "testraid" ? ["PLANNED", "ACTIVE"] : raidStatusesFor(command === "raid" ? subcommand : null),
         testOnly: command === "testraid",
+        viewerId: raidViewerId(interaction, member.id),
         timeZone,
         language
       });
@@ -243,3 +244,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
   // Discord allows 25 choices, names and string values up to 100 characters; a violation would silently show no suggestions.
   await interaction.respond(numeric ? numeric.slice(0, 25).map(item => ({ ...item, name: item.name.slice(0, 100) })) : choices.slice(0, 25).map(item => ({ ...item, name: item.name.slice(0, 100), value: typeof item.value === "string" ? item.value.slice(0, 100) : item.value }))).catch(() => undefined);
 }
+
+/** Raid leaders and officers pick from every raid; a member is offered only the raids they may see. */
+const raidViewerId = (interaction: AutocompleteInteraction, memberId: string): string | undefined =>
+  interaction.member && hasPermission(interaction.member as GuildMember, "raidLeader") ? undefined : memberId;

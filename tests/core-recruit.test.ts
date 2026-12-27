@@ -5,18 +5,19 @@ import { isCoreRecruitId } from "../src/commands/officer-panel.js";
 import { defaultDraft, parseRecruitText, recruitText, RECRUIT_FIELD_MAX, RECRUIT_FIELDS } from "../src/services/core-recruit-post.js";
 
 const G = "cmabcdefghijklmnopqrstuvw", C = "cmzyxwvutsrqponmlkjihgfed", CH = "12345678901234567890";
-const core = { id: C, name: "Pull Before Ready", schedule: null as string | null, raidSize: 10, lootRulesNote: null as string | null, applicationChannelId: "77", archivedAt: null as Date | null };
+const core = { id: C, name: "Pull Before Ready", schedule: null as string | null, raidSize: 10, lootRulesNote: null as string | null, applicationChannelId: "77", archivedAt: null as Date | null, recruitPostChannelId: null as string | null, recruitPostMessageId: null as string | null };
 const draft = { ...defaultDraft(core, "Quebec Gold", "HORDE", "fr"), schedule: "Mardi 20 h", needs: "1 tank" };
 const links = { inviteChannelId: "11", chatChannelId: "22" };
 
-function setup(over: Record<string, unknown> = {}, cores: any[] = [core], kind = "button", officer = true, canSend = true) {
+function setup(over: Record<string, unknown> = {}, cores: any[] = [core], kind = "button", officer = true, canSend = true, raids: any[] = []) {
   const send = vi.fn<(payload: any) => Promise<any>>(async () => ({ id: "900", url: "https://discord.test/900" }));
   const settings = { language: "fr", notifyChannelId: "55", inviteChannelId: "11", wowChatChannelId: "22", applicationChannelId: "66", logChannelId: null };
   const db = {
     guild: { findFirst: vi.fn(async () => ({ id: G, name: "Quebec Gold", settings })) },
-    raidCore: { findMany: vi.fn(async () => cores), findFirst: vi.fn(async () => cores[0] ?? null) }, auditLog: { create: vi.fn(async () => ({})) }
+    raidCore: { findMany: vi.fn(async () => cores), findFirst: vi.fn(async () => cores[0] ?? null), update: vi.fn(async () => ({})) }, raid: { findMany: vi.fn(async () => raids) }, auditLog: { create: vi.fn(async () => ({})) }
   };
-  const channel = { isTextBased: () => true, permissionsFor: () => ({ has: () => canSend }), send };
+  const remove = vi.fn(async () => undefined);
+  const channel = { isTextBased: () => true, messages: { delete: remove }, permissionsFor: () => ({ has: () => canSend }), send };
   const interaction: any = {
     customId: recruitId(G), user: { id: "u1" }, member: { permissions: { has: () => officer }, roles: { cache: { some: () => officer } } },
     guild: { id: "d1", members: { me: {} }, channels: { cache: { find: () => undefined }, fetch: vi.fn(async () => channel) } },
@@ -26,7 +27,7 @@ function setup(over: Record<string, unknown> = {}, cores: any[] = [core], kind =
     reply: vi.fn(async () => undefined), update: vi.fn(async () => undefined), showModal: vi.fn(async () => undefined), deferUpdate: vi.fn(async () => undefined),
     editReply: vi.fn(async () => undefined), followUp: vi.fn(async () => undefined), ...over
   };
-  return { interaction, db, send, run: () => handleCoreRecruit(interaction, { db: db as any, faction: async () => "HORDE" }) };
+  return { interaction, db, send, remove, run: () => handleCoreRecruit(interaction, { db: db as any, faction: async () => "HORDE" }) };
 }
 
 describe("core recruiting post text", () => {
@@ -108,7 +109,36 @@ describe("core recruiting post button", () => {
     expect(sent).toMatchObject({ content: t.interaction.message.content, allowedMentions: { parse: [] }, nonce: "800", enforceNonce: true });
     expect(sent.components[0].toJSON().components[0].custom_id).toBe(`apply-form:roster:${C}`);
     expect(t.db.auditLog.create).toHaveBeenCalledTimes(1);
-    expect(t.interaction.editReply.mock.calls[0][0].components).toEqual([]);
+    // The post is remembered, and the officer gets the button that takes it down.
+    expect(t.db.raidCore.update).toHaveBeenCalledWith({ where: { id: C }, data: { recruitPostChannelId: "55", recruitPostMessageId: "900" } });
+    expect(t.interaction.editReply.mock.calls[0][0].components[0].toJSON().components.map((b: any) => b.custom_id)).toEqual([recruitId(G, "stop", C)]);
+  });
+
+  it("asks what to recruit for when the core has an upcoming raid, and says nothing is posted yet", async () => {
+    const t = setup({}, [core], "button", true, true, [{ id: "r1", title: "Blackwing Lair", scheduledAt: new Date("2027-01-10T00:00:00Z"), recruitingAt: null }]);
+    await t.run();
+    expect(t.interaction.showModal).not.toHaveBeenCalled();
+    const shown = t.interaction.reply.mock.calls[0][0];
+    expect(shown.content).toContain("Rien n'est encore publié");
+    expect(shown.components[1].toJSON().components[0].options[0]).toMatchObject({ label: "Blackwing Lair", value: "r1", description: expect.stringContaining("core seulement") });
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
+  it("takes the recruiting post down on Stop, also when it was already deleted, and keeps it on record when Discord refuses", async () => {
+    const live = { ...core, recruitPostChannelId: "55", recruitPostMessageId: "900" };
+    const t = setup({ customId: recruitId(G, "stop", C) }, [live]);
+    await t.run();
+    expect(t.remove).toHaveBeenCalledWith("900");
+    expect(t.db.raidCore.update).toHaveBeenCalledWith({ where: { id: C }, data: { recruitPostChannelId: null, recruitPostMessageId: null } });
+    const gone = setup({ customId: recruitId(G, "stop", C) }, [live]);
+    gone.remove.mockRejectedValueOnce(Object.assign(new Error("Unknown Message"), { code: 10008 }));
+    await gone.run();
+    expect(gone.db.raidCore.update).toHaveBeenCalledTimes(1);
+    const refused = setup({ customId: recruitId(G, "stop", C) }, [live]);
+    refused.remove.mockRejectedValueOnce(Object.assign(new Error("Missing Access"), { code: 50001 }));
+    await refused.run();
+    expect(refused.db.raidCore.update).not.toHaveBeenCalled();
+    expect(refused.interaction.followUp).toHaveBeenCalledTimes(1);
   });
 
   it("posts nothing for an archived core or a channel it cannot write in, and keeps the preview", async () => {

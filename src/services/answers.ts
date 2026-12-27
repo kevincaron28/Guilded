@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import { createEpgpService } from "./epgp.js";
 import { t, tx, type Lang } from "../i18n.js";
 import { companionDownloadLine } from "./companion-download.js";
@@ -116,6 +117,7 @@ export function looksLikeScheduleQuestion(text: string): boolean {
   return SCHEDULE_SUBJECT.test(folded) && SCHEDULE_WORD.test(folded);
 }
 
+// Answers are read by anyone in the channel, so a members-only core and a core raid nobody is recruiting for are left out.
 // A free, deterministic answer straight from the database: each core's schedule and the next
 // planned raids. Returns null when the guild has nothing to say yet (no core schedule set, no
 // raid planned), so the caller can fall back to the AI answer or admit it doesn't know.
@@ -124,10 +126,10 @@ export async function scheduleAnswer(
 ): Promise<string | null> {
   const [cores, raids] = await Promise.all([
     database.raidCore.findMany({
-      where: { guildId, schedule: { not: null } }, select: { name: true, schedule: true }, orderBy: { name: "asc" }, take: 10
+      where: { guildId, schedule: { not: null }, membersOnly: false }, select: { name: true, schedule: true }, orderBy: { name: "asc" }, take: 10
     }),
     database.raid.findMany({
-      where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } },
+      where: { guildId, AND: [PUBLIC_RAID_WHERE], isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } },
       orderBy: { scheduledAt: "asc" }, take: 3, include: { core: { select: { name: true } } }
     })
   ]);
@@ -404,9 +406,9 @@ export async function guildFacts(
     database.guild.findUnique({ where: { id: guildId }, select: { name: true } }),
     database.guildSettings.findUnique({ where: { guildId }, select: { baseGp: true, lootMode: true } }),
     database.faqEntry.findMany({ where: { guildId }, orderBy: { uses: "desc" }, take: 30 }),
-    database.raidCore.findMany({ where: { guildId }, select: { name: true, schedule: true, description: true }, take: 10 }),
+    database.raidCore.findMany({ where: { guildId, membersOnly: false }, select: { name: true, schedule: true, description: true }, take: 10 }),
     database.raid.findMany({
-      where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } },
+      where: { guildId, AND: [PUBLIC_RAID_WHERE], isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } },
       orderBy: { scheduledAt: "asc" }, take: 5, include: { core: { select: { name: true } } }
     })
   ]);

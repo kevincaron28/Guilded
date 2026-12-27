@@ -166,7 +166,7 @@ describe("officer raid view", () => {
   });
   it("shows a member who is coming but never who has not answered, nor anyone's phone", async () => {
     const { database } = fake();
-    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false });
+    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false, memberId: "a" });
     if (result.status !== "ok") throw new Error(result.status);
     expect(result.roster.signedUp.TANK.map(p => p.name)).toEqual(["Ada"]);
     expect(result.roster.cantCome.map(p => p.name)).toEqual(["Di"]);
@@ -178,7 +178,7 @@ describe("officer raid view", () => {
     const { database, raid } = fake();
     Object.assign(raid, { open: true, leaderMemberId: null, calendarUnlinked: ["Nekthrax [WARLOCK] \u{1F451}", "Tinyheals [PRIEST]?", "Ada [WARRIOR]", "Mystery"] });
     raid.signups[1] = { ...raid.signups[1]!, character: { name: "Bo", displayName: null, className: "Mage" } } as never;
-    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false });
+    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false, memberId: "a" });
     if (result.status !== "ok") throw new Error(result.status);
     expect(result.roster.signedUp.DPS).toEqual([
       { name: "Bo", role: "DPS", late: false, className: "MAGE", kind: "RANGED" },

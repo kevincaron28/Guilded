@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import { currentEdition } from "./edition-context.js";
 import type { Filters, Role } from "./recruitment.js";
 
@@ -27,7 +28,7 @@ export function openRaidSpots(raid: {
 
 export async function publicRaids(database: Pick<PrismaClient, "raid">, allows: (id: string) => boolean, now = new Date()): Promise<PublicRaid[]> {
   const raids = await database.raid.findMany({
-    where: { guild: { gameEdition: currentEdition() }, publicPug: true, isTest: false, status: "PLANNED", scheduledAt: { gt: now, lte: new Date(now.getTime() + 30 * 86_400_000) } },
+    where: { guild: { gameEdition: currentEdition() }, publicPug: true, AND: [PUBLIC_RAID_WHERE], isTest: false, status: "PLANNED", scheduledAt: { gt: now, lte: new Date(now.getTime() + 30 * 86_400_000) } },
     select: {
       id: true, title: true, scheduledAt: true, tankLimit: true, healerLimit: true, dpsLimit: true,
       pugRealm: true, pugFaction: true, pugLanguage: true, pugInviteUrl: true,

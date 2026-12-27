@@ -550,3 +550,15 @@ form { margin: 22px 0 0; }
 @media (max-width: 600px) { .guide h2.step::after { height: 28px; width: min(100%, 320px); } }
 
 .guide-header{display:block;width:100%;max-width:960px;height:auto;aspect-ratio:1600/360;object-fit:cover;border-radius:12px;border:1px solid var(--line,#3a3128);margin:0 auto 18px}
+
+/* "Our games and apps" (site/apps.mjs): home page, guides and articles only, never on a leaderboard page. */
+.our-apps { margin: 56px 0 40px; padding: 28px 30px; border: 1px solid var(--line); border-radius: 8px; background: linear-gradient(150deg, #1e241e, #171b18); }
+.our-apps h2 { margin: 6px 0 4px; font-size: 26px; padding: 0; border: 0; }
+.our-apps > .small { margin: 0 0 18px; }
+.apps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.apps-grid article { min-width: 0; padding: 20px 22px; border: 1px solid #3b4136; border-radius: 8px; background: #161a16; display: flex; flex-direction: column; align-items: flex-start; }
+.apps-grid h3 { margin: 0 0 6px; font-size: 19px; }
+.apps-grid p { margin: 0 0 12px; font-size: 14px; line-height: 1.7; }
+.apps-grid .text-link { margin-top: auto; font-size: 13px; }
+.apps-grid .apps-soon { margin: auto 0 0; color: var(--gold); }
+@media (max-width: 700px) { .apps-grid { grid-template-columns: 1fr; } .our-apps { padding: 22px 18px; } }

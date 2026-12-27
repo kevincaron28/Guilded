@@ -172,6 +172,7 @@ describe("leaderboard and personal pages", () => {
       expect(realm.status).toBe(200);
       expect(realm.body).toContain("Guilds on Doomhowl");
       expect(realm.body).toContain("leaderboards/guild/quebec-gold");
+      expect(realm.body).not.toContain("About these rankings");
       expect((await request("GET", "/leaderboards/guilds/realm/nowhere/")).status).toBe(404);
       const alliance = await request("GET", "/leaderboards/guilds/faction/alliance/");
       expect(alliance.status).toBe(200);
@@ -245,6 +246,15 @@ describe("leaderboard and personal pages", () => {
         expect(en).toContain("Get your guild on this board");
         expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mettez votre guilde sur ce classement");
       }
+    });
+    it("explains the guild rankings in writing, in English and French", async () => {
+      const { request } = setup();
+      const en = (await request("GET", "/leaderboards/guilds/")).body;
+      expect(en).toContain("The strongest guilds on WoW Forever");
+      expect(en).toContain("About these rankings");
+      const fr = (await request("GET", "/leaderboards/guilds/?lang=fr")).body;
+      expect(fr).toContain("Les guildes les plus fortes de WoW Forever");
+      expect(fr).toContain("propos de ce classement");
     });
     it("keeps a ?ref= source tag out of the canonical address", async () => {
       const { request } = setup();
@@ -446,6 +456,9 @@ describe("leaderboard and personal pages", () => {
       const app = createWebApp({ store: memoryWebStore().store, auth: null, allows: () => true, postApplication: async () => null, routes: [pages.route], now: () => new Date(clock) });
       const get = (path: string) => app.respond({ method: "GET", path, query: new URL(path, SITE).searchParams, headers: {} }) as Promise<WebResponse>;
       expect((await get("/leaderboards/guilds/")).body).toContain("leaderboards/guild/quebec-gold");
+      const board = (await get("/leaderboards/guilds/")).body;
+      expect(board).toContain("About these rankings");
+      expect(board).toContain("The strongest guilds on WoW Forever");
       clock += 61_000; failing = true;
       const stale = await get("/leaderboards/");
       expect(stale.status).toBe(200);

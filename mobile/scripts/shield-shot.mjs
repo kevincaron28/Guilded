@@ -1,5 +1,5 @@
 /* global window */
-import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync, renameSync, unlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -29,21 +29,28 @@ page.on("pageerror", (e) => console.log("page error", e.message.slice(0, 300)));
 await page.goto(`${origin}/?${q}`);
 await page.waitForFunction(() => window.shot, null, { timeout: 90000 });
 await page.waitForTimeout(3000);
+// a first drag, so the "drag to move" line has gone
+await page.mouse.move(200, 500); await page.mouse.down(); await page.mouse.move(260, 520, { steps: 6 }); await page.waitForTimeout(700); await page.mouse.move(150, 480, { steps: 6 }); await page.waitForTimeout(500); await page.mouse.up(); await page.waitForTimeout(300);
 await page.evaluate(() => { window.auto = true; window.hold(); });
-const info = () => page.evaluate(() => { const p = window.shot.party; return { tick: p.run.tick, level: p.members[0].level, offers: p.members.map((m) => m.offers.length), guard: p.members.map((m) => m.guard ?? 0), foes: p.run.monsters.length, phase: p.run.phase, alive: p.members.map((m) => m.alive) }; });
+const info = () => page.evaluate(() => { const p = window.shot.party; return { tick: p.run.tick, level: p.members[0].level, offers: p.members.map((m) => m.offers.length), guard: p.members.map((m) => m.guard ?? 0), foes: p.run.monsters.length, phase: p.run.phase, near: p.members[0].xp / p.members[0].xpNext, alive: p.members.map((m) => m.alive) }; });
 const step = (ms) => page.evaluate((ms) => window.step(ms), ms);
 const WANT = Number(process.argv[5] ?? 5), began = Date.now();
-let n = 0, at = await info();
+let n = 0, at = await info(), f = 0;
+const shot = () => page.screenshot({ path: join(out, `f${String(f++).padStart(3, "0")}.jpg`), type: "jpeg", quality: 88 });
 while (Date.now() - began < 240000) {
-  await step(100); if (n++ % 40 === 0) console.log(JSON.stringify(at));
+  const close = at.level >= WANT - 1 && at.near > 0.75;
+  if (close) { await step(33); await step(33.4); await page.waitForTimeout(25); await shot(); } else await step(100);
+  if (n++ % 40 === 0) console.log(JSON.stringify(at));
   at = await info();
   if (at.level >= WANT - 1 && !at.offers[0]) await page.evaluate(() => { window.auto = false; });
   if (at.level >= WANT && at.offers[0]) break;
   if (at.phase !== "play") break;
 }
 console.log("cards", JSON.stringify(at));
-let f = 0; const shot = () => page.screenshot({ path: join(out, `f${String(f++).padStart(3, "0")}.jpg`), type: "jpeg", quality: 88 });
-for (let i = 0; i < 48; i++) {
+// the second before the cards, then the choice
+for (let i = 0; i < f; i++) { const keep = i - (f - 12), from = join(out, `f${String(i).padStart(3, "0")}.jpg`); if (keep < 0 && f > 12) unlinkSync(from); else if (f > 12) renameSync(from, join(out, `f${String(keep).padStart(3, "0")}.jpg`)); }
+f = Math.min(f, 12); console.log("before", f);
+for (let i = 0; i < 52; i++) {
   if (i === 21) { await page.evaluate(() => window.shot.choose(1)); }
   if ([6, 14, 24, 32].includes(i)) console.log(i, JSON.stringify(await info()));
   await step(33); await step(33.4); await page.waitForTimeout(25); await shot();

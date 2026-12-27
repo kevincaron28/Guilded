@@ -24,4 +24,4 @@ jobs:
           node "$GITHUB_WORKSPACE/mobile/scripts/shield-shot.mjs" "$RUNNER_TEMP/web" "$RUNNER_TEMP/shots" "n=5&d=3" 7
           ls "$RUNNER_TEMP/shots" | wc -l
           ffmpeg -loglevel error -framerate 15 -i "$RUNNER_TEMP/shots/f%03d.jpg" -vf "scale=480:-2" -c:v libx264 -pix_fmt yuv420p -crf 24 "$RUNNER_TEMP/clip.mp4"
-          for f in clip.mp4 shots/f006.jpg shots/f012.jpg shots/f016.jpg shots/f025.jpg shots/f028.jpg shots/f034.jpg; do echo "THUMB-BEGIN $(basename $f)"; base64 -w 4000 "$RUNNER_TEMP/$f" | sed 's/^/THUMB /'; echo THUMB-END; done
+          for f in clip.mp4 shots/f006.jpg shots/f020.jpg shots/f026.jpg shots/f034.jpg shots/f040.jpg shots/f048.jpg; do echo "THUMB-BEGIN $(basename $f)"; base64 -w 4000 "$RUNNER_TEMP/$f" | sed 's/^/THUMB /'; echo THUMB-END; done

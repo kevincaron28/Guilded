@@ -1,10 +1,11 @@
 // Trash Pull: what a party's level-up cards cost in time and in health, by party size (docs/plans/TRASH_PULL_COOP.md).
 // Scripted heroes play each dungeon (or raid); while its cards are up a player's thumb keeps its last direction, as a reading
 // player's does, and the card is tapped after a reading time drawn for each player and each deal.
-// Ways to deal the cards: "party" (coop/cardPace.ts: the world slows for everyone until all have chosen), "none" (full speed),
+// Ways to deal the cards: "game" (what a party of real players gets: the engine's own shield, CARD_SHIELD), "party" (coop/cardPace.ts,
+// beside AI allies: the world slows for everyone until all have chosen), "none" (full speed); and the ones tried on the way there:
 // "shield" (full speed; a hero takes no harm while their player reads, for at most the 2.2 seconds), "beat" (everyone slows for
 // at most 0.8 s, then "shield") and "half" (the world slows until half the party has chosen, then "shield").
-// Usage: npx tsx scripts/trash-pull-card-sim.ts [--runs 6] [--raid] [--read 1.4] [--away] [--ways party,none]
+// Usage: npx tsx scripts/trash-pull-card-sim.ts [--runs 6] [--raid] [--read 1.4] [--away] [--ways game,party,none]
 //   --cap 15: the shield takes at most this much of a full health bar per hand of cards; --rest 10: seconds before it can come again.
 //   --hush: the hero's weapons wait while the shield is up; --auto: the game itself takes the middle card after 2 seconds, so neither
 //   a player nor a slow line can hold it longer; --trip 5: steps a tap takes to come back (30: a second of lag).
@@ -20,7 +21,7 @@ import { greedyPick, kiter } from "./trash-pull-bots.js";
 
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1] ?? fallback; };
 const runs = Number(arg("--runs", "6")), raid = process.argv.includes("--raid"), away = process.argv.includes("--away"), read = Number(arg("--read", "1.4"));
-const ways = arg("--ways", "party,none").split(",");
+const ways = arg("--ways", "game,party,none").split(",");
 const cap = Number(arg("--cap", "0")), rest = Number(arg("--rest", "0")) * 30, abuse = arg("--abuse", "");
 /** A tap goes to the relay and comes back with the steps: about this many of them. */
 const ROUND_TRIP = Number(arg("--trip", "5")), hush = process.argv.includes("--hush"), auto = process.argv.includes("--auto");
@@ -47,9 +48,9 @@ for (const way of ways) {
     for (const { stage } of raid ? RAID_BOSSES : DUNGEONS) for (let r = 0; r < runs; r++) {
       const seed = 1000 * r + stage.level * 17 + 7, rnd = rngOf(seed);
       const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
-      const seats: Seat[] = Array.from({ length: size }, (_, i) => { const hero = HEROES[(r * 3 + i * 2 + size) % HEROES.length]!.id; return { name: `P${i + 1}`, hero, save: geared(hero, stage.level, seed + i) }; });
+      const seats: Seat[] = Array.from({ length: size }, (_, i) => { const hero = HEROES[(r * 3 + i * 2 + size) % HEROES.length]!.id; return { name: `P${i + 1}`, hero, save: geared(hero, stage.level, seed + i), ...(way === "game" ? { account: { hall: {}, renown: 0, shield: true } } : {}) }; });
       const party = partyRun(stage.id, seats, seed), pace = new CardPace(party, way === "party");
-      const guard = way !== "party" && way !== "none";
+      const guard = way !== "party" && way !== "none" && way !== "game";
       let left = 0, step = 0, lastLevels = seats.length;
       const kept = seats.map(() => -1);
       let shields = 0, blocked = 0, taken = 0, big = 0, bigHeld = 0;

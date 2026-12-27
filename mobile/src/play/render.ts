@@ -17,7 +17,7 @@ import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEP
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
 import { CHEST_MS, HIT_MS, LANDING_MS, SPENT_MS, type Fx } from "./fx";
 import { HEFT, MARK_MS, facesBlow, type Heft } from "./heft";
-import type { Session } from "./session";
+import { guardOf, type Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
@@ -796,6 +796,18 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   chests.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  // choosing a card behind a shield (a party of real players): the hero stands in a bubble that thins as it takes harm
+  const guards = batch(), bubbleOn = (x: number, y: number, left: number) => {
+    const beat = 0.5 + 0.5 * Math.sin(t * 9);
+    if (!guards.fit("fx:bubble", x, y - 12, 74 + 2 * beat, 0, c4(0.6, 0.88, 1, 0.45 + 0.45 * left + 0.1 * beat))) {
+      softStroke(k.glowStroke, 0.45, 0.8, 1, 0.35 + 0.5 * left, 5, (p) => canvas.drawCircle(x, y - 12, 34 + beat, p));
+    }
+  };
+  if (session.partners.length) {
+    if (run.alive && run.guard) bubbleOn(heroX, heroY, guardOf(run));
+    for (const p of session.partners) if (p.alive && p.guard) { const [px, py] = partnerAt(p); if (onScreen(px, py, 60)) bubbleOn(px, py, p.guard); }
+    guards.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  }
   // the shielded boss inside its painted bubble
   const shielded = run.wards && hasSprite("fx:bubble") ? run.monsters.find((m) => m.boss) : undefined;
   if (shielded) {

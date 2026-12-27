@@ -1,7 +1,7 @@
 // One run on the phone: the engine at 30 steps a second behind a time accumulator, the positions of the step before (so the
 // picture can be drawn between two steps at 60 frames a second or more), the step events and when to save a checkpoint.
 import {
-  STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
+  CARD_SHIELD, STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type Before, type StepEvent } from "./events";
 import { HERO_LOOK } from "./looks";
@@ -32,7 +32,12 @@ export interface Partner {
   hp: number; maxHp: number; alive: boolean; shots: RunState["shots"]; weapons: RunState["weapons"];
   /** 0 to 1 while a partner stands by them (a fallen hero being raised). */
   raise: number;
+  /** What is left of the shield they choose a card behind, 0 to 1 (0: none). */
+  guard: number;
 }
+
+/** What is left of a hero's card shield, 0 to 1. */
+export const guardOf = (m: { guard?: number; maxHp: number }): number => (m.guard ? Math.min(1, m.guard / Math.max(1, (m.maxHp * CARD_SHIELD.pct) / 100)) : 0);
 
 export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
 

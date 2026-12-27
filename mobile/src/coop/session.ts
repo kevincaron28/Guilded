@@ -2,11 +2,10 @@
 // The relay sends steps 30 times a second; the phone keeps two or three in hand so a late message never stops the picture,
 // plays a little faster when more arrive, and fast-forwards after a lost signal. My stick goes to the relay; my card pick
 // goes too and is taken when the step that carries it comes back, the same step on every phone.
-import { STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from "../play/engine";
+import { CARD_SHIELD, STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from "../play/engine";
 import { eventsOf, snapshot } from "../play/events";
-import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
+import { Session, STEP_MS, guardOf, type Advance, type Partner } from "../play/session";
 import type { CoopLink } from "./relay";
-import { CardPace } from "./cardPace";
 import { partyRun, type Seat } from "./party";
 
 /** Steps kept in hand before playing them. */
@@ -20,7 +19,6 @@ export class CoopSession extends Session {
   readonly party: PartyRun;
   readonly me: number;
   private readonly link: CoopLink;
-  private readonly pace: CardPace;
   private used = 0;
   private sentStick = -1;
   private sentAt = 0;
@@ -32,7 +30,7 @@ export class CoopSession extends Session {
     const start = link.start!;
     const party = partyRun(start.dungeon, seats, start.seed, start.heroic, start.heat ?? {});
     super({ mode: "coop", seed: start.seed, day: null, hero: seats[me]!.hero, run: viewAs(party, me) });
-    this.party = party; this.me = me; this.link = link; this.pace = new CardPace(party, seats.every((s) => s.account?.cards === true));
+    this.party = party; this.me = me; this.link = link;
     this.refreshPartners();
   }
 
@@ -72,8 +70,7 @@ export class CoopSession extends Session {
   private get over(): boolean { return (this.party.run.phase as string) === "done"; }
 
   private stepOnce(out: Advance | null): void {
-    const inputs = this.pace.next(this.party, decodeInputs(this.link.frames[this.used++]!));
-    if (!inputs) return;
+    const inputs = decodeInputs(this.link.frames[this.used++]!);
     const run = viewAs(this.party, this.me);
     this.remember();
     this.prevPartners.clear();
@@ -97,13 +94,15 @@ export class CoopSession extends Session {
       if (i === this.me) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)) }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m) }];
     });
   }
 
-  override get alpha(): number { return this.playing ? this.pace.alpha(this.acc / STEP_MS) : 1; }
-  /** The world slows down for the cards (every phone in the party knows how). */
-  get slowCards(): boolean { return this.pace.on; }
+  override get alpha(): number { return this.playing ? Math.min(1, this.acc / STEP_MS) : 1; }
+  /** The fight never slows down for the cards when real people play. */
+  readonly slowCards = false;
+  /** Milliseconds until the game takes my middle card (it keeps the time itself: CARD_SHIELD); 0 when a phone in the party is too old to know it, and the cards wait. */
+  get cardMs(): number { const me = this.party.members[this.me]!; return this.party.shield ? Math.max(1, CARD_SHIELD.steps - (this.party.run.tick - (me.cardsAt ?? this.party.run.tick))) * STEP_MS : 0; }
 
   /** My cards on screen, or none. */
   get offers() { const me = this.party.members[this.me]!; return me.alive ? me.offers : []; }

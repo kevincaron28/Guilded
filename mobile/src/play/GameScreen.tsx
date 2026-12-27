@@ -112,7 +112,13 @@ const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party
   && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush) && sameBlitz(a.blitz, b.blitz);
 
 /** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
-interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number; /** The party's world slows down while the cards are up (coop/cardPace.ts): the middle one is taken when the time is out, as in a solo fight. */ slowCards: boolean }
+interface CoopCards {
+  offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number;
+  /** AI allies: the world slows down while the cards are up (coop/cardPace.ts), and the middle one is taken when the time is out, as in a solo fight. */
+  slowCards: boolean;
+  /** Real players: the game itself takes the middle card in this many ms, and I choose behind a shield (engine CARD_SHIELD); 0 otherwise. */
+  cardMs: number;
+}
 const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" ? (session as unknown as CoopCards) : null);
 
 /** How long the world holds on a level-up's burst before the cards are dealt. */
@@ -143,7 +149,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // one session per screen: makeSession is read once
   const session = useMemo(() => (makeSession ? makeSession() : new Session(init)), [init]);
   const coop = coopOf(session);
-  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[]; ms: number } | null>(null);
+  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[]; ms: number; shield: boolean } | null>(null);
   const [coopWaiting, setCoopWaiting] = useState(false);
   const fx = useMemo(() => new Fx(session.run), [session]);
   const decor = useMemo(() => decorFor(session.run), [session]);
@@ -446,7 +452,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const phase = run.phase as string;
         if (coop) {
           const key = coop.offersKey;
-          if (key && coopKey.current !== key) { coopKey.current = key; const ms = coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0; coopLeft.current = ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
           if (key && coopLeft.current > 0 && !coop.waitingPick) { coopLeft.current -= dtMs; if (coopLeft.current <= 0) coopPickRef.current(Math.min(1, coop.offers.length - 1), true); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
@@ -680,7 +686,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
       <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
     </View> : null}
-    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
+    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.shield ? w(lang, "coopShield") : coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
       picked={coopWaiting ? coopPicked.current : -1} onPick={(i) => coopPick(i)} onReroll={() => undefined} /> : null}
 
     {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}

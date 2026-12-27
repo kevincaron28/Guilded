@@ -1,2 +1,3 @@
-Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build 1.60.1.71346).
+Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build 1.60.1.71346), with Blizzard's hotfixes of 8 and 11 December 2026.
 Tables: SkillLineAbility, SpellEffect, SpellReagents, SpellName, ItemSparse. 2512 recipes; 0 abilities without reagents and 173 without an item or enchant effect were skipped.
+26 December 2026: the reagents of 217 recipes follow the hotfixes (docs/RECIPE_REAGENTS.md); the next full extraction reads them by itself.

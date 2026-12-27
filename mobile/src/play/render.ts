@@ -17,7 +17,7 @@ import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEP
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
 import { CHEST_MS, HIT_MS, LANDING_MS, SPENT_MS, type Fx } from "./fx";
 import { HEFT, MARK_MS, facesBlow, type Heft } from "./heft";
-import type { Session } from "./session";
+import { guardOf, type Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
@@ -25,7 +25,7 @@ import { STICK_RADIUS, type StickState } from "./stick";
 export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2 | 3; w: number; h: number; px: number };
+type Sprite = { sheet: 0 | 1 | 2 | 3; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
@@ -56,6 +56,8 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  // each sprite knows its own box: a frame draws hundreds, and looked every one up by name three times
+  for (const [k, e] of SPRITES) { const r = rects.get(k); if (r) e.rect = r; }
   return {
     rects,
     plain: paint(),
@@ -71,8 +73,26 @@ function make() {
     shaders: new Map<string, SkShader>()
   };
 }
-const c4 = (r: number, g: number, b: number, a: number): SkColor => Float32Array.of(r, g, b, a);
-const col = (hex: string, a = 1): SkColor => { const v = Skia.Color(hex); v[3] = a; return v; };
+/**
+ * Colours are reused from frame to frame, like the sprite transforms below: a big fight made six hundred small arrays a frame for
+ * them, and collecting that garbage showed as short stops. Skia copies a colour as it is given, so one is only good for the frame
+ * it was made in: never keep one.
+ */
+const COLORS: Float32Array[] = [];
+let colorAt = 0;
+const c4 = (r: number, g: number, b: number, a: number): SkColor => {
+  let c = COLORS[colorAt];
+  if (!c) { c = new Float32Array(4); COLORS[colorAt] = c; }
+  colorAt++;
+  c[0] = r; c[1] = g; c[2] = b; c[3] = a;
+  return c;
+};
+const HEX = new Map<string, SkColor>();
+const col = (hex: string, a = 1): SkColor => {
+  let v = HEX.get(hex);
+  if (!v) { v = Skia.Color(hex); HEX.set(hex, v); }
+  return c4(v[0]!, v[1]!, v[2]!, a);
+};
 
 /**
  * Sprite transforms are reused from frame to frame: a fresh Skia.RSXform per sprite made hundreds of native objects a frame
@@ -94,15 +114,16 @@ const xform = (scos: number, ssin: number, tx: number, ty: number): SkRSXform =>
  * reuse a handful of shaders.
  */
 const RADIALS = new Map<string, SkShader>();
-const q64 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 64) / 64;
+/** A colour's part in 64ths. */
+const q64 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 64 : Math.round(v * 64));
 function radial(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number, colors: SkColor[], pos: number[] | null): void {
   if (!(r > 0)) return;
-  let key = pos ? pos.join(",") : "-";
-  const qc = colors.map((c) => { const v = Float32Array.of(q64(c[0]!), q64(c[1]!), q64(c[2]!), q64(c[3]!)); key += `|${v[0]},${v[1]},${v[2]},${v[3]}`; return v; });
+  let key = pos ? `${pos[1]}` : "-";
+  for (let i = 0; i < colors.length; i++) { const c = colors[i]!; key += `|${((q64(c[0]!) * 128 + q64(c[1]!)) * 128 + q64(c[2]!)) * 128 + q64(c[3]!)}`; }
   let sh = RADIALS.get(key);
   if (!sh) {
     if (RADIALS.size > 600) RADIALS.clear();
-    sh = Skia.Shader.MakeRadialGradient(Skia.Point(0, 0), 1, qc, pos, TileMode.Clamp);
+    sh = Skia.Shader.MakeRadialGradient(Skia.Point(0, 0), 1, colors.map((c) => Float32Array.of(q64(c[0]!) / 64, q64(c[1]!) / 64, q64(c[2]!) / 64, q64(c[3]!) / 64)), pos, TileMode.Clamp);
     RADIALS.set(key, sh);
   }
   paint.setShader(sh);
@@ -116,7 +137,8 @@ function radial(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: numbe
 /**
  * The darkness: night colour at `amount`, multiplied down by every light's soft hole (fully open at the centre, 75% open at
  * 0.4 of its radius, closed at the edge). It used to be a saveLayer (a full-screen offscreen buffer) with one erasing gradient
- * per light, drawn twice a frame: the heaviest thing a frame asked of a phone's GPU.
+ * per light, drawn twice a frame: the heaviest thing a frame asked of a phone's GPU. The lights come packed at the front: the loop
+ * stops at the first empty one (most fights have three to six on screen, and every pixel used to look at all sixteen).
  */
 const MAX_LIGHTS = 16;
 const DARK_SKSL = `
@@ -126,7 +148,8 @@ half4 main(float2 p) {
   float a = night.a;
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     float3 l = lights[i];
-    if (l.z > 0.0) {
+    if (l.z <= 0.0) break;
+    {
       float d = distance(p, l.xy) / l.z;
       if (d < 1.0) {
         float e = d < 0.4 ? mix(1.0, 0.75, d / 0.4) : mix(0.75, 0.0, (d - 0.4) / 0.6);
@@ -178,14 +201,12 @@ class Batch {
   private n = 0;
   /** Empty again, keeping its arrays (a frame makes about ten batches; new ones each frame were garbage). */
   reset(): this { this.n = 0; return this; }
-  constructor(private readonly rects: Map<string, SkRect>) {}
-  /** Draw sprite `key` centred at (x, y) world units, `scale` times its sheet size (PX px per unit), rotated `a`. */
-  put(key: string, x: number, y: number, scale = 1, a = 0, color?: SkColor, anchorY = 0.5): boolean {
-    const r = this.rects.get(key);
-    const e = SPRITES.get(key);
-    if (!r || !e) return false;
+  /** Draw a sprite centred at (x, y) world units, `scale` times its sheet size (PX px per unit), rotated `a`. */
+  put(key: string | Sprite, x: number, y: number, scale = 1, a = 0, color?: SkColor, anchorY = 0.5): boolean {
+    const e = typeof key === "string" ? SPRITES.get(key) : key;
+    if (!e?.rect) return false;
     const s = scale / e.px, w = e.w, h = e.h;
-    const sc = s * Math.cos(a), ss = s * Math.sin(a);
+    const sc = a === 0 ? s : s * Math.cos(a), ss = a === 0 ? 0 : s * Math.sin(a);
     let seg = this.n ? this.segs[this.n - 1] : undefined;
     if (!seg || seg.sheet !== e.sheet) {
       seg = this.segs[this.n];
@@ -193,16 +214,16 @@ class Batch {
       else { seg = { sheet: e.sheet, srcs: [], dsts: [], colors: [] }; this.segs.push(seg); }
       this.n++;
     }
-    seg.srcs.push(r);
+    seg.srcs.push(e.rect);
     seg.dsts.push(xform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
     if (color) seg.colors.push(color);
     return true;
   }
-  /** Fit sprite `key` to `units` wide. */
-  fit(key: string, x: number, y: number, units: number, a = 0, color?: SkColor, anchorY = 0.5): boolean {
-    const e = SPRITES.get(key);
+  /** Fit a sprite to `units` wide. */
+  fit(key: string | Sprite, x: number, y: number, units: number, a = 0, color?: SkColor, anchorY = 0.5): boolean {
+    const e = typeof key === "string" ? SPRITES.get(key) : key;
     if (!e) return false;
-    return this.put(key, x, y, (units * e.px) / e.w, a, color, anchorY);
+    return this.put(e, x, y, (units * e.px) / e.w, a, color, anchorY);
   }
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
@@ -217,19 +238,42 @@ class Batch {
 
 const BATCHES: Batch[] = [];
 let batchAt = 0;
-const batch = (rects: Map<string, SkRect>): Batch => { let b = BATCHES[batchAt]; if (!b) { b = new Batch(rects); BATCHES[batchAt] = b; } batchAt++; return b.reset(); };
+const batch = (): Batch => { let b = BATCHES[batchAt]; if (!b) { b = new Batch(); BATCHES[batchAt] = b; } batchAt++; return b.reset(); };
 
-/** A monster's or boss's sprite key for a side and frame, and its natural width (units) when the sheet has it. */
-function unitKey(isBoss: boolean, id: string, side: "l" | "r", fr: number | string): [string, number | undefined] {
-  let key = `${isBoss ? "boss" : "m"}:${id}:${side}${fr}`;
-  let units = hasSprite(key) ? unitsOf(key) : undefined;
-  const look = isBoss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
-  if (look) { key = `m:${look.sprite}:${side}${fr}`; units = hasSprite(key) ? unitsOf(key) * look.scale : undefined; }
-  return [key, units];
+/** One picture of a monster or a boss: its sprite, its natural width (units), and whether the sheet has exactly this one. */
+interface Pose { sprite: Sprite | undefined; units: number | undefined; own: boolean }
+/** The frames a monster or a boss can have: two walking steps, struck, attacking, winding up, fallen. */
+type PoseId = 0 | 1 | "h" | "a" | "w" | "d";
+const POSE_AT: Record<PoseId, number> = { 0: 0, 1: 2, h: 4, a: 6, w: 8, d: 10 };
+const MONSTER_POSES = new Map<string, Pose[]>(), BOSS_POSES = new Map<string, Pose[]>();
+/** A monster's or boss's picture for a side and frame, worked out once each (a crowd asked for hundreds of names a frame). */
+function poseOf(isBoss: boolean, id: string, side: "l" | "r", fr: PoseId): Pose {
+  const all = isBoss ? BOSS_POSES : MONSTER_POSES;
+  let list = all.get(id);
+  if (!list) { list = []; all.set(id, list); }
+  const at = POSE_AT[fr] + (side === "r" ? 1 : 0);
+  let pose = list[at];
+  if (!pose) {
+    const own = SPRITES.get(`${isBoss ? "boss" : "m"}:${id}:${side}${fr}`);
+    const look = isBoss && !own ? BOSS_LOOKS[id] : undefined, sprite = look ? SPRITES.get(`m:${look.sprite}:${side}${fr}`) : own;
+    pose = { sprite, units: sprite ? (sprite.w / sprite.px) * (look ? look.scale : 1) : undefined, own: !!own };
+    list[at] = pose;
+  }
+  return pose;
 }
 
 /** The weapon glow by item quality (2 green, 3 blue, 4 purple). */
 const WEAPON_GLOW: Record<number, [number, number, number]> = { 2: [0.2, 1, 0.1], 3: [0.1, 0.5, 1], 4: [0.7, 0.3, 1] };
+
+/** Everyone's shots: mine, then each partner's (one list, filled again each frame). */
+const SHOTS: Shot[] = [];
+function shotsOf(session: Session): readonly Shot[] {
+  if (!session.partners.length) return session.run.shots;
+  SHOTS.length = 0;
+  for (const s of session.run.shots) SHOTS.push(s);
+  for (const p of session.partners) for (const s of p.shots) SHOTS.push(s);
+  return SHOTS;
+}
 
 /** Each spell's trail colour (additive, so these are light colours). */
 const TRAIL: Record<string, [number, number, number]> = {
@@ -239,7 +283,7 @@ const TRAIL: Record<string, [number, number, number]> = {
 
 /** An arrow beside the hero pointing along `ang`, in the goal's colour: the painted arrowhead, or a plain triangle without it. */
 function drawArrow(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, x: number, y: number, ang: number, scale: number, color: SkColor): void {
-  const head = batch(k.rects);
+  const head = batch();
   if (head.fit("fx:arrow", x, y, 32 * scale, ang, color)) { head.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate); return; }
   const tip = (d: number, a: number): [number, number] => [x + Math.cos(ang + a) * d * scale, y + Math.sin(ang + a) * d * scale];
   const [x1, y1] = tip(16, 0), [x2, y2] = tip(11, 2.5), [x3, y3] = tip(11, -2.5);
@@ -253,7 +297,7 @@ function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images
   const x = s.x / SUB, y = s.y / SUB, left = 1 - s.age / s.life, fade = Math.min(1, left * 4);
   const zapped = s.a && s.a.zap >= s.a.every - 4 ? 1 : 0; // just struck: the orb flares
   k.fill.setColor(c4(0, 0, 0, 0.35 * fade)); canvas.drawOval(Skia.XYWHRect(x - 13, y - 4, 26, 9), k.fill);
-  const post = batch(k.rects), painted = post.fit("shot:storm_totem", x, y, 52, 0, c4(1, 1, 1, fade), 0.96);
+  const post = batch(), painted = post.fit("shot:storm_totem", x, y, 52, 0, c4(1, 1, 1, fade), 0.96);
   if (painted) post.draw(canvas, images, k.plain, k.sampling);
   else {
     k.fill.setColor(c4(0.36, 0.23, 0.13, fade)); canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 6, y - 30, 12, 31), 3, 3), k.fill);
@@ -266,6 +310,18 @@ function drawTotem(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images
   radial(canvas, k.glow, x, orb, 16 + 10 * zapped, [c4(0.85, 0.95, 1, glow), c4(0.3, 0.55, 1, glow * 0.6), c4(0.2, 0.4, 1, 0)], [0, 0.45, 1]);
   k.glow.setShader(null);
   if (!painted) { k.fill.setColor(c4(0.85, 0.95, 1, fade)); canvas.drawCircle(x, orb, 4.5, k.fill); }
+}
+
+/** A damage number's figures, as sprites (the last few hundred numbers are remembered). */
+const DIGITS = new Map<number, Sprite[]>();
+function digitsOf(value: number): Sprite[] {
+  let out = DIGITS.get(value);
+  if (!out) {
+    if (DIGITS.size > 400) DIGITS.clear();
+    out = [...String(value)].flatMap((d) => SPRITES.get(`digit:${d}`) ?? []);
+    DIGITS.set(value, out);
+  }
+  return out;
 }
 
 const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
@@ -286,6 +342,18 @@ export function decorFor(run: RunState): Decor {
   return { decals };
 }
 
+/** What stands on the ground this frame, back to front: reused from frame to frame like the colours. */
+interface Item { y: number; sprite: Sprite | undefined; x: number; dy: number; units: number; a: number; hero: boolean; flash: boolean; tint: SkColor | undefined; rim: 0 | 1 | 2 }
+const ITEMS: Item[] = [], SPARE: Item[] = [];
+let itemAt = 0;
+function stand(sprite: Sprite | undefined, y: number, x: number, dy: number, units: number, a = 0, hero = false, flash = false, tint?: SkColor, rim: 0 | 1 | 2 = 0): void {
+  let it = SPARE[itemAt];
+  if (it) { it.y = y; it.sprite = sprite; it.x = x; it.dy = dy; it.units = units; it.a = a; it.hero = hero; it.flash = flash; it.tint = tint; it.rim = rim; }
+  else { it = { y, sprite, x, dy, units, a, hero, flash, tint, rim }; SPARE[itemAt] = it; }
+  itemAt++;
+  ITEMS.push(it);
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const frameOf = (t: number, fps: number, n: number, offset = 0) => Math.floor(t * fps + offset) % n;
 
@@ -297,6 +365,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const k = (made ??= make());
   xformAt = 0;
   batchAt = 0;
+  colorAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
   const zoom = view.width / viewUnits(view, !!run.blitz);
@@ -345,7 +414,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   canvas.drawRect(Skia.XYWHRect(-200, ARENA_UNITS, ARENA_UNITS + 400, 4), k.fill);
 
   // ---- ground: decals, slowing hazards, ground shots, warnings, auras ----
-  const ground = batch(k.rects);
+  const ground = batch();
   // decals sit back a little (dimmer, slightly see-through) so a skull on the floor never reads as a monster
   const decalTint = c4(0.78, 0.78, 0.84, 0.82);
   for (const d of decor.decals) if (onScreen(d.x, d.y, 60)) ground.put(d.key, d.x, d.y, d.s, d.a, decalTint);
@@ -388,9 +457,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
 
   fx.watch(run, now);
-  const groundFx = batch(k.rects);
+  const groundFx = batch();
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
-  const everyShot = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
+  const everyShot = shotsOf(session);
   for (const s of everyShot) if (s.ground && !s.a) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${ALL_WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
   groundFx.draw(canvas, images, k.plain, k.sampling);
   for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, images, s, t);
@@ -415,7 +484,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.glow.setShader(null);
   }
   // the painted circles, drawn at the effect's real reach (their rim is at 98% of the picture); the plain ones stay for a sheet without them
-  const rings = batch(k.rects), ringUnits = (r: number) => (r * 2) / 0.96;
+  const rings = batch(), ringUnits = (r: number) => (r * 2) / 0.96;
   for (const e of run.effects) {
     const x = e.x / SUB, y = e.y / SUB, r = e.r / SUB;
     if (e.k === "warn") {
@@ -521,7 +590,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
 
   // ---- shadows ----
-  const shadows = batch(k.rects);
+  const shadows = batch();
   for (const m of run.monsters) {
     const x = m.x / SUB, y = m.y / SUB, r = m.r / SUB;
     if (onScreen(x, y, r * 3)) shadows.fit("fx:shadow", x, y + r * 0.7, r * 2.4);
@@ -531,21 +600,22 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   shadows.draw(canvas, images, k.plain, k.sampling);
 
   // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
-  type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean; tint?: SkColor; rim?: 1 | 2 };
   // a monster's own slam or rush (d 1) does not make the boss glow
   const winding = run.effects.some((e) => e.k === "warn" && e.d !== 1);
   let warnLeft = -1;
   for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45), iceTint = c4(0.6, 0.88, 1, 0.6);
   const heft = HEFT[run.hero];
-  const items: Item[] = [];
+  const items = ITEMS;
+  items.length = 0;
+  itemAt = 0;
   for (const o of run.obstacles) {
     const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
     if (!onScreen(x, yb, w * 1.5)) continue;
     // the art's box is 1.4 times as tall as wide; its footprint is the bottom square
     const propArena = hasSprite(`env:${o.k}:${run.arena}`) ? run.arena : theme.props ?? "crypt";
     const envKey = hasSprite(`env:${o.k}:${propArena}`) ? `env:${o.k}:${propArena}` : `env:${o.k}:crypt`;
-    items.push({ y: yb - 2, key: envKey, x, dy: yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), units: o.k === "pillar" ? w * 1.04 : w * 1.1, anchor: 0.5, a: 0, flash: false });
+    stand(SPRITES.get(envKey), yb - 2, x, yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), o.k === "pillar" ? w * 1.04 : w * 1.1);
   }
   // objective stages: the gate across the map, the rune stones (glowing until claimed)
   for (const o of run.objs ?? []) {
@@ -553,14 +623,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (!hasSprite(key) || !onScreen(x, y, 140)) continue;
     const units = unitsOf(key);
     if (!o.got) radial(canvas, k.glow, x, y, units * 0.75, [o.k === "gate" ? c4(1, 0.75, 0.3, 0.35 + 0.1 * Math.sin(t * 3)) : c4(1, 0.85, 0.35, 0.3 + 0.12 * Math.sin(t * 4)), c4(1, 0.7, 0.3, 0)], null);
-    items.push({ y: y + units * 0.3, key, x, dy: y - units * 0.2 - (o.k === "relic" && !o.got ? 3 * Math.sin(t * 3) : 0), units, anchor: 0.5, a: 0, flash: false });
+    stand(SPRITES.get(key), y + units * 0.3, x, y - units * 0.2 - (o.k === "relic" && !o.got ? 3 * Math.sin(t * 3) : 0), units);
   }
   k.glow.setShader(null);
   run.shards.forEach((s, i) => {
     const x = s.x / SUB, y = s.y / SUB;
     if (!onScreen(x, y)) return;
     const key = s.v >= 20 ? "shard:large" : s.v >= 2 ? "shard:medium" : "shard:small";
-    items.push({ y, key, x, dy: y - 6 - 3 * Math.sin(t * 4 + i * 1.7), units: unitsOf(key), anchor: 0.5, a: 0, flash: false });
+    stand(SPRITES.get(key), y, x, y - 6 - 3 * Math.sin(t * 4 + i * 1.7), unitsOf(key));
   });
   const boss = BOSSES.find((b) => b.id === run.boss)!;
   const frameDt = fx.lastFrame ? Math.min(0.05, Math.max(0, (now - fx.lastFrame) / 1000)) : 0;
@@ -584,17 +654,17 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (!onScreen(x, y, r * 3)) continue;
     const side = shown.side;
     const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
-    const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
+    const fr: PoseId = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37) ? 1 : 0;
     // a raid boss with its own sheet shows its wind-up while the warning circles grow, and the blow as they land
     const warnTtl = m.boss ? warnLeft : -1;
     const pose = warnTtl > 10 ? "w" : warnTtl >= 0 ? "a" : "";
     const flashEnd = fx.flashes.get(m.id) ?? 0, hitNow = flashEnd > now;
     // a regular monster's painted poses: hurt while struck, its attack while it is on the hero (in bursts, not frozen mid-bite)
     const mPose = m.boss ? "" : hitNow ? "h" : Math.hypot(x - heroX, y - heroY) < r + 18 && Math.sin(t * 7 + m.id) > -0.3 ? "a" : "";
-    const [key, natural] = pose && hasSprite(`boss:${id}:${side}${pose}`) ? unitKey(true, id, side, pose)
-      : mPose && hasSprite(`m:${id}:${side}${mPose}`) ? unitKey(false, id, side, mPose) : unitKey(m.boss, id, side, fr);
+    let look = pose ? poseOf(true, id, side, pose) : mPose ? poseOf(false, id, side, mPose) : undefined;
+    if (!look?.own) look = poseOf(m.boss, id, side, fr);
     const pearl = m.ward && boss.id === "queen_velassa" && hasSprite("env:ward_pearl");
-    const units = pearl ? unitsOf("env:ward_pearl") : natural ?? r * 4;
+    const units = pearl ? unitsOf("env:ward_pearl") : look.units ?? r * 4;
     const moving = m.vx !== 0 || m.vy !== 0;
     const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
     // alive: a waddle while walking, breathing while still, a recoil away from the blow when struck
@@ -619,7 +689,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
     const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
     // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
-    items.push({ y, key: pearl ? "env:ward_pearl" : key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
+    stand(pearl ? SPRITES.get("env:ward_pearl") : look.sprite, y, x + ox, y - r * 0.25 - hop - drop + oy, units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, a, false,
+      hitNow || (enter < 1 && enter > 0.85) || !!tint, tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), m.elite && !m.boss ? 2 : 1);
   }
   {
     const age = now - fx.cast.at, strike = fx.cast.at && age >= 0 && age < heft.pose ? 1 - age / heft.pose : 0;
@@ -648,31 +719,31 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
     const wash = HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: struck || !!wash,
-      ...(wash && !struck ? { tint: c4(wash[0], wash[1], wash[2], wash[3]) } : {}) });
+    if (!(session.partners.length && !run.alive)) stand(SPRITES.get(heroKey), heroY, heroX + hx, heroY - 12 + breathe + hy, 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3]) : undefined);
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
-  const corpses = batch(k.rects), corpseFlash = batch(k.rects);
+  const corpses = batch(), corpseFlash = batch();
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
     const dur = c.boss ? 1600 : c.big ? 950 : 650, p = Math.max(0, now - c.at) / dur;
-    const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
+    const fallen = c.boss && poseOf(true, boss.id, c.side, "d").own;
     // a regular monster topples in its painted hurt pose when it has one
-    const hurt = !c.boss && hasSprite(`m:${c.monster}:${c.side}h`);
-    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : hurt ? "h" : 0);
+    const hurt = !c.boss && poseOf(false, c.monster, c.side, "h").own;
+    const { sprite: body, units: natural } = poseOf(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : hurt ? "h" : 0);
     const units = (natural ?? 40) * (c.big && !c.boss ? 1.1 : 1);
     const fall = Math.min(1, p * (c.boss ? 1.4 : 1.7)), ease = 1 - (1 - fall) * (1 - fall) * (1 - fall);
     const ang = fallen ? 0 : (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;
     const shake = c.boss && p < 0.5 ? Math.sin(now * 0.08) * 2 * (1 - p * 2) : 0;
     const q = Math.max(0, (p - 0.5) / 0.5), fade = 1 - q * q * (3 - 2 * q); // holds, then eases out to nothing
     const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
-    corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
+    if (!body) continue;
+    corpses.fit(body, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
     // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
     const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
-    if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
+    if (fl > 0) corpseFlash.fit(body, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
-  const ghosts = batch(k.rects);
+  const ghosts = batch();
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
   const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
   if (session.partners.length && !run.alive) ghosts.fit(`hero:${run.hero}:r0`, heroX, heroY - 2, 48, Math.PI / 2);
@@ -682,7 +753,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const def = HEROES.find((h) => h.id === p.hero)!;
     radial(canvas, k.glow, px, py + 8, 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null);
     const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
-    if (p.alive) items.push({ y: py, key: `hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`, x: px, dy: py - 12, units: 58, anchor: 0.5, a: 0, flash: false });
+    if (p.alive) stand(SPRITES.get(`hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - 12, 58, 0, true);
     else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
   }
   k.glow.setShader(null);
@@ -701,18 +772,19 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   corpses.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   corpseFlash.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
   items.sort((a, b) => a.y - b.y);
-  const bodies = batch(k.rects), flashes = batch(k.rects), outlines = batch(k.rects);
+  const bodies = batch(), flashes = batch(), outlines = batch();
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
   // readability: every monster sits on a dark rim (an elite on a pulsing gold one), so painted foes never melt into the floor
   const rim = c4(0.03, 0.02, 0.02, 0.9), eliteRim = c4(1, 0.78, 0.3, 0.65 + 0.25 * Math.sin(t * 6));
-  for (const it of items) if (it.rim) outlines.fit(it.key, it.x, it.dy + 1, it.units * (it.rim === 2 ? 1.13 : 1.08), it.a, it.rim === 2 ? eliteRim : rim, it.anchor);
+  for (const it of items) if (it.rim && it.sprite) outlines.fit(it.sprite, it.x, it.dy + 1, it.units * (it.rim === 2 ? 1.13 : 1.08), it.a, it.rim === 2 ? eliteRim : rim);
   outlines.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
   for (const it of items) {
-    bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
-    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.tint ?? (it.key.startsWith("hero") ? red : white), it.anchor);
+    if (!it.sprite) continue;
+    bodies.fit(it.sprite, it.x, it.dy, it.units, it.a);
+    if (it.flash) flashes.fit(it.sprite, it.x, it.dy, it.units, it.a, it.tint ?? (it.hero ? red : white));
   }
   // chests where an elite fell (or a shrine gave one): closed with a bounce, bursting open, open, gone; and the level-up burst behind the hero
-  const chests = batch(k.rects);
+  const chests = batch();
   for (const c of fx.chests) {
     if (!hasSprite("obj:chest") || !onScreen(c.x, c.y, 60)) continue;
     const age = now - c.at, bounce = age < 150 ? 0.7 + 0.3 * Math.sin((age / 150) * Math.PI * 0.5) + 0.12 * Math.sin((age / 150) * Math.PI) : 1;
@@ -726,10 +798,23 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   chests.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  // choosing a card behind a shield (a party of real players): the hero stands in a bubble that thins as it takes
+  // harm, clear enough to see through where five stand together
+  const guards = batch(), bubbleOn = (x: number, y: number, left: number, mine = false) => {
+    const beat = 0.5 + 0.5 * Math.sin(t * 9);
+    if (!guards.fit("fx:bubble", x, y - 12, 74 + 2 * beat, 0, c4(0.6, 0.88, 1, (mine ? 0.32 : 0.2) + 0.28 * left + 0.08 * beat))) {
+      softStroke(k.glowStroke, 0.45, 0.8, 1, 0.35 + 0.5 * left, 5, (p) => canvas.drawCircle(x, y - 12, 34 + beat, p));
+    }
+  };
+  if (session.partners.length) {
+    if (run.alive && run.guard) bubbleOn(heroX, heroY, guardOf(run), true);
+    for (const p of session.partners) if (p.alive && p.guard) { const [px, py] = partnerAt(p); if (onScreen(px, py, 60)) bubbleOn(px, py, p.guard); }
+    guards.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  }
   // the shielded boss inside its painted bubble
   const shielded = run.wards && hasSprite("fx:bubble") ? run.monsters.find((m) => m.boss) : undefined;
   if (shielded) {
-    const bubble = batch(k.rects), at = fx.shown.get(shielded.id), br = shielded.r / SUB;
+    const bubble = batch(), at = fx.shown.get(shielded.id), br = shielded.r / SUB;
     bubble.fit("fx:bubble", at?.x ?? shielded.x / SUB, (at?.y ?? shielded.y / SUB) - br * 0.4, br * 3.6 * (1 + 0.02 * Math.sin(t * 5)), 0, c4(1, 1, 1, 0.75 + 0.15 * Math.sin(t * 5)));
     bubble.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   }
@@ -743,9 +828,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
 
   // ---- in the air: shots, hazards, orbit shards, swings, chains ----
-  const air = batch(k.rects), trail = batch(k.rects);
-  const allShots = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
-  for (const s of allShots) {
+  const air = batch(), trail = batch();
+  for (const s of everyShot) {
     if (s.ground) continue;
     const x = (s.x + s.vx * alpha) / SUB, y = (s.y + s.vy * alpha) / SUB;
     if (!onScreen(x, y, 40)) continue;
@@ -792,7 +876,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   trail.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
   air.draw(canvas, images, k.plain, k.sampling);
 
-  const swings = batch(k.rects);
+  const swings = batch();
   for (const e of run.effects) {
     if (e.k === "swing") {
       const r = e.r / SUB, life = e.ttl / 8;
@@ -846,7 +930,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
 
   // ---- particles ----
-  const pAdd = batch(k.rects), pNorm = batch(k.rects);
+  const pAdd = batch(), pNorm = batch();
   for (const p of fx.particles) {
     if (!onScreen(p.x, p.y, 40)) continue;
     const life = p.life / p.max, size = p.size * (1 + p.grow * (1 - life));
@@ -877,7 +961,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   if (over > 0.02) darkness(over);
 
   // shrines (solo campaign), over the light so fog and night never hide them: a pillar of their colour while they stand, fading in its last five seconds, and an arrow when off screen
-  const altars = batch(k.rects), altar = (key: string, x: number, y: number, a: number) => altars.fit(key, x, y - 34, 84, 0, c4(1, 1, 1, a));
+  const altars = batch(), altar = (key: string, x: number, y: number, a: number) => altars.fit(key, x, y - 34, 84, 0, c4(1, 1, 1, a));
   // one just used: its light gone out, fading
   for (const s of fx.spent) { const age = (now - s.at) / SPENT_MS; if (onScreen(s.x, s.y, 100)) altar("obj:shrine_spent", s.x, s.y, Math.min(1, (1 - age) * 2)); }
   for (const sh of run.shrines ?? []) {
@@ -913,7 +997,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
 
   // warm torch glow and the torches themselves
-  const torches = batch(k.rects);
+  const torches = batch();
   for (const tc of run.torches) {
     const x = tc.x / SUB, y = tc.y / SUB;
     if (!onScreen(x, y, 200)) continue;
@@ -925,13 +1009,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   torches.draw(canvas, images, k.plain, k.sampling);
 
   // ---- damage numbers, above the light ----
-  const nums = batch(k.rects);
+  const nums = batch();
   for (const f of fx.floaters) {
     if (!onScreen(f.x, f.y)) continue;
     const life = f.life / f.max, pop = life > 0.75 ? 1 + (life - 0.75) * (f.big ? 4.4 : 3) : 1;
-    const text = String(f.value), h = (f.big ? 18 : 12) * pop, w = h * 0.62;
+    const text = digitsOf(f.value), h = (f.big ? 18 : 12) * pop, w = h * 0.62;
     const c = f.color, color = c4(c[0], c[1], c[2], Math.min(1, life * 2.2));
-    for (let i = 0; i < text.length; i++) nums.fit(`digit:${text[i]!}`, f.x + (i - (text.length - 1) / 2) * w, f.y, h, 0, color);
+    for (let i = 0; i < text.length; i++) nums.fit(text[i]!, f.x + (i - (text.length - 1) / 2) * w, f.y, h, 0, color);
   }
   nums.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
 

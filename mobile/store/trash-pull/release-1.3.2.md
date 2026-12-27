@@ -81,8 +81,8 @@ a phone reads when it is online. Changing that file moves a date without a Play 
 
 Real captures of the release build on the test emulator (24 and 25 December 2026, 1080 wide, the phone's status bar cut off), in the
 order to upload them, from `screens/launch/`: `1-home.jpg`, `2-pull.jpg`, `3-horde.jpg`, `4-elite.jpg`, `5-level-up.jpg`,
-`6-great-pull.jpg`, `7-classes.jpg`. The first and the sixth show the launch event's days left: retake both when The Great Pull
-ends. The sixth and seventh show the redone pages of #1955, so the public release is 1.3.2 or later. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
+`6-great-pull.jpg`, `7-classes.jpg`. The first and the sixth show the launch event's days left, which is wrong on every other day: use `great-pull-en.jpg` and
+`great-pull-fr.jpg` for the event instead (26 December 2026, 1080 x 1920, no days left). The sixth and seventh show the redone pages of #1955, so the public release is 1.3.2 or later. The banner at the top of the store page is `feature-en.jpg` and `feature-fr.jpg` (the painted heroes).
 
 ## Before the release click
 

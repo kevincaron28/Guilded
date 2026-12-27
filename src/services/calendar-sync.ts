@@ -604,7 +604,8 @@ function leaderName(raid: { leaderMemberId: string | null; leader?: { displayNam
 // How many of the nearest raids carry their signup list into the addon (keeps the standings file small).
 const SIGNUP_RAIDS = 8;
 
-// The upcoming Discord raids the addon can turn into in-game events.
+// The upcoming Discord raids for the addon. The caller splits off the private core raids (core-privacy.ts raidViewers): only the
+// public ones may become in-game events, which the whole guild sees.
 export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid"> & Partial<Pick<PrismaClient, "raidSamePerson">>, guildId: string, now = new Date(), timezone?: string | null) {
   const raids = await database.raid.findMany({
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },

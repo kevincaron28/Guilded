@@ -1,4 +1,6 @@
 import { serializeRaidPosts, syncRaidPosts } from "../services/raid-signup-posts.js";
+import { corePrivateChannel, isPrivateRaid, raidPostChannels } from "../services/core-privacy.js";
+import { privateRaidNote, stopRecruiting } from "../services/raid-recruit.js";
 import { queueRaidSpotPush } from "../services/mobile-notices.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "../services/discord-jobs.js";
 import {
@@ -341,15 +343,23 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const event = await prisma.discordEventLink.findUnique({ where: { guildId_sourceType_sourceId: { guildId, sourceType: "raid", sourceId: raidId } }, select: { discordId: true } });
 
     const settings = await guildService.getSettings(guildId);
-    const coreChannel = raid.coreId ? (await prisma.raidCore.findFirst({ where: { id: raid.coreId, guildId }, select: { signupChannelId: true } }))?.signupChannelId ?? null : null;
-    await syncRaidPosts(discordGuild, prisma, raid, settings?.raidSignupChannelId ?? null, coreChannel,
+    const coreChannels = raid.coreId ? await prisma.raidCore.findFirst({ where: { id: raid.coreId, guildId }, select: { signupChannelId: true, chatChannelId: true } }) : null;
+    // A core's raid stays in the core's own channel until an officer recruits for it (services/core-privacy.ts).
+    const privateRaid = isPrivateRaid(raid);
+    const channels = raidPostChannels(raid, coreChannels, settings);
+    const posted = await syncRaidPosts(discordGuild, prisma, raid, channels.main, channels.core,
       { embeds: [embed], components: signupButtons(raid.id, raid.status, lang, { ...signupExtrasOf(settings), lead: raid.open }), allowedMentions: { parse: [] } },
       signupLayout({
         ...input,
         signups: [...input.signups, ...declined.map((signup) => ({ memberId: signup.memberId, displayName: label(signup), role: signup.role, status: "CANCELLED" }))],
         guild: { name: discordGuild.name, iconUrl: discordGuild.iconURL({ size: 128 }) },
         eventUrl: event?.discordId && /^\d{15,22}$/.test(event.discordId) ? `https://discord.com/events/${discordGuild.id}/${event.discordId}` : null
-      }, signupButtons(raid.id, raid.status, lang, { ...signupExtrasOf(settings), lead: raid.open })));
+      }, signupButtons(raid.id, raid.status, lang, { ...signupExtrasOf(settings), lead: raid.open })), { privateRaid, recruiting: !!raid.coreId && !privateRaid });
+    if (posted === "public-post-deleted") {
+      // The recruiting post was deleted by hand: that ends the recruiting, and the next pass leaves only the core's own post.
+      await stopRecruiting(prisma, { guildId, raidId, by: "discord-post-deleted" });
+      await enqueueDiscordJob(prisma, guildId, `raid:${raidId}`, "RAID_POST", { raidId });
+    }
     failedSignupSyncs.get(guildId)?.delete(raidId);
     // The temporary raid role follows the same sign-ups; a failure never blocks the post.
     await syncRaidTempRole(discordGuild, prisma, raidId).catch((error: unknown) => console.warn("Temporary raid role failed", error));
@@ -490,7 +500,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
         ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après vos autres raids et cores; ajoutez core: pour le changer" : ""}`)
       : "";
     await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}. If that time looks wrong, fix it with \`/lead edit\`.`,
-      `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}. Si l'heure semble fausse, corrigez-la avec \`/lead edit\`.`) });
+      `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}. Si l'heure semble fausse, corrigez-la avec \`/lead edit\`.`)
+      + (core ? `\n${await privateRaidNote(prisma, context.guildId, core.id, lang)}` : "") });
     return;
   }
 
@@ -651,7 +662,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     } else {
       await interaction.editReply({ content: say(`Started raid **${raid.title}**.`, `Raid **${raid.title}** commencé.`) });
     }
-    await notify(interaction.guild, subcommand === "start" ? notifications.raidStarted(raid.title) : notifications.raidEnded(raid.title));
+    // The announcements channel is the whole guild's: a private core raid starts and ends without a word there.
+    if (!isPrivateRaid(raid)) await notify(interaction.guild, subcommand === "start" ? notifications.raidStarted(raid.title) : notifications.raidEnded(raid.title));
     if (subcommand === "end") {
       const next = await raidService.createNextRepeat(raidId, context.guildId);
       if (next) {
@@ -721,8 +733,8 @@ async function recordVoiceAttendance(interaction: ChatInputCommandInteraction, g
   await interaction.editReply({ content: voiceAttendanceSummary({ raid: raid.title, channel: channel.name, marked, kept: plan.kept.length + plan.mark.length - marked, strangers: plan.strangers, missing: plan.missing }), allowedMentions: { parse: [] } });
 }
 
-// /lead fill: a call for players in the guild's shared raid signup channel (everyone reads it),
-// with the free slots, the core members still missing and a link to the signup post. The core's
+// /lead fill: a call for players in the guild's shared raid signup channel (everyone reads it), or in the core's own
+// channel for a core raid nobody is recruiting for, with the free slots, the core members still missing and a link to the signup post. The core's
 // bench (its replacements) is pinged; nobody else is.
 async function postFillCall(interaction: ChatInputCommandInteraction, guildId: string, raidId: string): Promise<void> {
   const raid = await raidService.getStatus(raidId, guildId);
@@ -731,7 +743,7 @@ async function postFillCall(interaction: ChatInputCommandInteraction, guildId: s
   if (raid.status !== "PLANNED") throw new Error(tx(lang, "Signups are closed for this raid."));
   const everyone = await raidService.signups(raidId, guildId);
   const core = raid.coreId
-    ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, members: { select: { memberId: true, bench: true, member: { select: { discordUserId: true } } } } } })
+    ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, signupChannelId: true, chatChannelId: true, members: { select: { memberId: true, bench: true, member: { select: { discordUserId: true } } } } } })
     : null;
   const answered = new Set(everyone.map((signup) => signup.memberId));
   const free = openSpots({ TANK: raid.tankLimit, HEALER: raid.healerLimit, DPS: raid.dpsLimit }, everyone);
@@ -759,8 +771,11 @@ async function postFillCall(interaction: ChatInputCommandInteraction, guildId: s
     link ? t(lang, "fill.link", { link }) : t(lang, "fill.command"),
     ...(bench.length ? [`${t(lang, "fill.bench")} ${bench.map((id) => `<@${id}>`).join(" ")}`] : [])
   ];
-  // The guild's shared signup channel (read by everyone); else where the command was used.
-  const target = settings?.raidSignupChannelId ? await interaction.guild?.channels.fetch(settings.raidSignupChannelId).catch(() => null) : null;
+  // The guild's shared signup channel (read by everyone); else where the command was used. A private core raid's call stays
+  // in the core's own channel, and is refused when there is none.
+  const home = isPrivateRaid(raid) ? corePrivateChannel(core, settings) : settings?.raidSignupChannelId ?? null;
+  const target = home ? await interaction.guild?.channels.fetch(home).catch(() => null) : null;
+  if (isPrivateRaid(raid) && !target?.isTextBased()) throw new Error(tx(lang, "This core has no private channel of its own, so the call was not posted. Create its channels with /core edit first."));
   const channel = target?.isTextBased() ? target : interaction.channel;
   if (!channel?.isSendable()) throw new Error("I can't post in the raid signup channel. Check my permissions there.");
   await channel.send({ content: lines.join("\n").slice(0, 1900), allowedMentions: { users: bench.slice(0, 40), parse: [] } });

@@ -92,7 +92,7 @@ describe("mobile raid alerts", () => {
     expect(deviceUpdate).toHaveBeenCalledWith({ where: { id: "phone", generation: 1, expoPushToken: device.expoPushToken }, data: { enabled: false, expoPushToken: null, generation: { increment: 1 }, snapshot: {} } });
     // The snapshot remembers that this member signed up, for a cancellation after the raid is deleted.
     expect(deviceUpdate).toHaveBeenCalledWith({ where: { id: "phone", generation: 1, enabled: true }, data: { snapshot: { r: expect.objectContaining({ mine: true }) } } });
-    expect(database.raid.findMany.mock.calls[0]![0].include).toEqual({ signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } } });
+    expect(database.raid.findMany.mock.calls[0]![0].include).toEqual({ core: { select: { members: { select: { memberId: true } } } }, signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } } });
     policy.mockRestore();
   });
   it.each([[["u", "x"], true], [["x"], false]] as const)("asks Discord who is Interested in an event with a reminder due (%j)", async (interested, mine) => {

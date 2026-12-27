@@ -203,8 +203,8 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
         const list = (ids: string[]) => ids.map((id) => `<#${id}>`).join(", ");
         await refresh([
           membersOnly
-            ? "🔒 Members only: the signups and roster channel shows only to the core, its officers and leadership. Its raids still post in the guild's signup channel when one is set."
-            : "Members only is off: the guild can read the signups and roster channel again.",
+            ? "🔒 Members only: the signups and roster channel shows only to the core, its officers and leadership. Its raids stay there too, until an officer presses Recruit on one."
+            : "Members only is off: the guild can read the signups and roster channel again, so it can see this core's raids there. They still stay out of the guild's own signup channel until an officer presses Recruit.",
           failed.length ? `⚠️ I could not change ${list(failed)}: give my role "Manage Channels" and "Manage Roles", then press the button twice.` : "",
           shared.length ? `⚠️ ${list(shared)} stays visible: the guild or another core uses it too.` : ""
         ].filter(Boolean).join("\n"));

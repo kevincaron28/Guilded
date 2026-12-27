@@ -4,6 +4,7 @@ import { prisma } from "../database.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { hasPermission } from "../permissions.js";
 import { channelSpec } from "../setup-names.js";
+import { isPrivateRaid } from "../services/core-privacy.js";
 import { discordInvite, publicRaids } from "../services/public-raids.js";
 import { pugBoardPayload, refreshPugBoard } from "../services/pug-board.js";
 import { serializeRaidPosts } from "../services/raid-signup-posts.js";
@@ -45,6 +46,7 @@ export async function executePug(interaction: ChatInputCommandInteraction): Prom
     const invite = interaction.options.getString("invite") || raid.pugInviteUrl;
     if (open) {
       if (raid.isTest || raid.status !== "PLANNED" || raid.scheduledAt <= new Date()) throw new Error("Only upcoming, planned, non-test raids can be shared.");
+      if (isPrivateRaid(raid)) throw new Error("This raid is private to its core. Press Officer on its post, then Recruit, before sharing it. / Ce raid est privé à son core : appuie sur Officier, puis Recruter, avant de le partager.");
       if (!raid.signupChannelId || !raid.signupMessageId) throw new Error("Post the raid's Discord signup first.");
       if (!realm || !faction || !language || !invite || !discordInvite(invite)) throw new Error("Provide realm, faction, language and a https://discord.gg/… or https://discord.com/invite/… host invite.");
       if (![raid.tankLimit, raid.healerLimit, raid.dpsLimit].some(n => n !== null && n > 0)) throw new Error("Set role limits with /lead edit first so open spots can be counted.");

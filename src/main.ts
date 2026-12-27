@@ -350,7 +350,9 @@ async function repairCoreRaids(guild: import("discord.js").Guild, provision = fa
   await runTeamSchedules(prisma, record.id, reportJobError("Weekly dungeon/PvP teams"));
   const raids = await prisma.raid.findMany({ where: { guildId: record.id, coreId: { not: null }, OR: [
     // Only upcoming raids need missing signup posts recreated.
-    { status: "PLANNED", scheduledAt: { gt: new Date() }, ...(provision ? {} : { OR: [{ signupMessageId: null }, { mirrorSignupMessageId: null }] }) },
+    { status: "PLANNED", scheduledAt: { gt: new Date() }, ...(provision ? {} : { OR: [{ signupMessageId: null },
+      // Recruiting: one post in the guild's channel and one in the core's. Private: the core's only, so a second copy has to go.
+      { recruitingAt: { not: null }, mirrorSignupMessageId: null }, { recruitingAt: null, mirrorSignupMessageId: { not: null } }] }) },
     { id: { in: pendingSignupRaidIds(record.id) } }
   ] }, select: { id: true } });
   for (const raid of raids) await syncSignupEmbed(guild, record.id, raid.id);

@@ -47,7 +47,7 @@ describe("core card Officer menu", () => {
     await handleOfficerButton(menu as never, deps);
     expect(customIds(menu.reply.mock.calls[0])).toEqual([
       "offt:core:c1:roster", "offt:core:c1:players", "offt:core:c1:dates", "offt:core:c1:oneoff", "offt:core:c1:size",
-      "offt:core:c1:minimums", "offt:core:c1:edit", "offt:core:c1:appchan", "offt:core:c1:archive"]);
+      "offt:core:c1:minimums", "offt:core:c1:edit", "offt:core:c1:appchan", "offt:core:c1:back", "offt:core:c1:archive"]);
   });
 
   it("an archived core only offers its details row", async () => {
@@ -58,7 +58,7 @@ describe("core card Officer menu", () => {
   });
 
   it("refuses a plain member for every new action before reading the database", async () => {
-    for (const action of ["roster", "dates", "size", "oneoff", "minimums"] as const) {
+    for (const action of ["roster", "dates", "size", "oneoff", "minimums", "back"] as const) {
       const { db, deps } = setup({ core });
       const member = click(officerId("core", "c1", action), false);
       await handleOfficerButton(member as never, deps);

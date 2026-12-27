@@ -1,3 +1,4 @@
+import { isPrivateRaid } from "./core-privacy.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Routes, type APIGuildScheduledEvent, type Client, type GuildMember } from "discord.js";
@@ -199,6 +200,9 @@ async function liveMember(database: PrismaClient, client: Client, guildId: strin
   if (scope.memberRoleId && !member.permissions.has("Administrator") && !member.roles.cache.has(scope.memberRoleId)) return null;
   return member;
 }
+/** A core raid nobody is recruiting for reaches the phones of its core and of those who answered it only, wherever it is posted. */
+const maySeeCoreRaid = (raid: { coreId?: string | null; recruitingAt?: Date | null; signups?: { memberId?: string }[]; core?: { members: { memberId: string }[] } | null }, memberId: string): boolean =>
+  !isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) || [...(raid.core?.members ?? []), ...(raid.signups ?? [])].some(row => row.memberId === memberId);
 async function canSeeRaid(member: GuildMember, channelId: string | null): Promise<boolean> {
   if (!channelId) return true;
   const channel = await member.guild.channels.fetch(channelId);
@@ -237,10 +241,10 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
       if (!member) continue;
       if (!raidCache.has(owner.guildId)) raidCache.set(owner.guildId, database.raid.findMany({ where: { guildId: owner.guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } }, orderBy: { scheduledAt: "asc" }, take: 50,
-        include: { signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } } } }));
+        include: { signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } }, core: { select: { members: { select: { memberId: true } } } } } }));
       const raids = await raidCache.get(owner.guildId)!;
       const visible = [];
-      for (const raid of raids) if (await canSeeRaid(member, raid.signupChannelId)) visible.push(raid);
+      for (const raid of raids) if (maySeeCoreRaid(raid, owner.id) && await canSeeRaid(member, raid.signupChannelId)) visible.push(raid);
       if (!eventCache.has(owner.guild.discordId)) eventCache.set(owner.guild.discordId, client.rest.get(Routes.guildScheduledEvents(owner.guild.discordId)) as Promise<APIGuildScheduledEvent[]>);
       const events = [];
       for (const event of await eventCache.get(owner.guild.discordId)!) if (event.guild_id === owner.guild.discordId && await canSeeRaid(member, event.channel_id)) events.push(event);
@@ -299,9 +303,9 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       if (!member) { await drop(database, delivery.id); continue; }
       const discordEventId = alert.raidId.startsWith("discord:") ? alert.raidId.slice(8) : null;
       const event = discordEventId ? (await client.rest.get(Routes.guildScheduledEvents(owner.guild.discordId)) as APIGuildScheduledEvent[]).find(e => e.id === discordEventId && e.guild_id === owner.guild.discordId) : null;
-      const raid = discordEventId ? null : await database.raid.findFirst({ where: { id: alert.raidId, guildId: owner.guildId, isTest: false }, include: { signups: { where: { memberId: owner.id }, select: { status: true }, take: 1 } } });
+      const raid = discordEventId ? null : await database.raid.findFirst({ where: { id: alert.raidId, guildId: owner.guildId, isTest: false }, include: { signups: { where: { memberId: owner.id }, select: { status: true, memberId: true }, take: 1 }, core: { select: { members: { where: { memberId: owner.id }, select: { memberId: true } } } } } });
       if (event && !await canSeeRaid(member, event.channel_id)) { await drop(database, delivery.id); continue; }
-      if (raid && !await canSeeRaid(member, raid.signupChannelId)) { await drop(database, delivery.id); continue; }
+      if (raid && (!maySeeCoreRaid(raid, owner.id) || !await canSeeRaid(member, raid.signupChannelId))) { await drop(database, delivery.id); continue; }
       const valid = discordEventId
         ? alert.kind === "cancelled" ? !event || event.status === 4 : event?.status === 1 && new Date(event.scheduled_start_time).toISOString() === alert.state.at && event.name.slice(0, 30) === alert.state.title && Date.parse(alert.state.at) > now.getTime()
         : alert.kind === "cancelled" ? !raid || raid.status === "CANCELLED" : raid?.status === "PLANNED" && raid.scheduledAt.toISOString() === alert.state.at && raid.title.slice(0, 30) === alert.state.title && raid.scheduledAt > now;

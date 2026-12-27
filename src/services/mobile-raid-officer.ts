@@ -1,3 +1,4 @@
+import { isPrivateRaid } from "./core-privacy.js";
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { cleanCharacterName } from "./character-display.js";
@@ -52,7 +53,7 @@ type Db = Pick<PrismaClient, "raid" | "raidCoreMember" | "raidSignup" | "mobileD
 
 const loadRaid = (database: Db, guildId: string, raidId: string) => database.raid.findFirst({
   where: { id: raidId, guildId, isTest: false },
-  select: { id: true, title: true, scheduledAt: true, status: true, coreId: true, signupsCloseAt: true, tankLimit: true, healerLimit: true, dpsLimit: true,
+  select: { id: true, title: true, scheduledAt: true, status: true, coreId: true, recruitingAt: true, signupsCloseAt: true, tankLimit: true, healerLimit: true, dpsLimit: true,
     open: true, leaderMemberId: true, calendarUnlinked: true, leader: { select: { displayName: true } },
     core: { select: { name: true } },
     signups: { select: { memberId: true, status: true, role: true, late: true, spec: true, characterName: true, character: { select: { name: true, displayName: true, className: true } },
@@ -112,11 +113,13 @@ export function gamePlayers(entries: readonly string[] | null | undefined, known
 }
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
-export async function officerRaidRoster(database: Db, guildId: string, raidId: unknown, now = new Date(), { officer = true }: { officer?: boolean } = {}): Promise<RosterResult> {
+export async function officerRaidRoster(database: Db, guildId: string, raidId: unknown, now = new Date(), { officer = true, memberId }: { officer?: boolean; memberId?: string } = {}): Promise<RosterResult> {
   if (typeof raidId !== "string" || !RAID_ID.test(raidId)) return { status: "invalid" };
   const raid = await loadRaid(database, guildId, raidId);
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };
   const answered = new Set(raid.signups.map(signup => signup.memberId));
+  // A private core raid's sign-ups are the core's (core-privacy.ts): anyone else gets the answer of a raid that is not there.
+  if (!officer && isPrivateRaid(raid) && !(memberId && (answered.has(memberId) || await database.raidCoreMember.count({ where: { coreId: raid.coreId!, memberId } })))) return { status: "gone" };
   // A member's view skips the "has not answered" work entirely: nothing of it is sent to them.
   const expected = officer ? await expectedMembers(database, guildId, raid, now) : { from: "core" as const, members: new Map<string, string>() };
   const missing = [...expected.members].filter(([memberId]) => !answered.has(memberId));

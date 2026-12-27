@@ -1,3 +1,4 @@
+import { visibleRaidWhere } from "./core-privacy.js";
 import { cleanCharacterName } from "./character-display.js";
 import type { PrismaClient, RaidStatus } from "../generated/prisma/client.js";
 import { formatRaidTime } from "./raid-time.js";
@@ -26,13 +27,14 @@ export function raidStatusesFor(subcommand: string | null): RaidStatus[] {
 
 export async function raidChoices(
   database: Pick<PrismaClient, "raid">,
-  input: { guildId: string; query: string; statuses: RaidStatus[]; testOnly?: boolean; timeZone: string; language: string }
+  input: { guildId: string; query: string; statuses: RaidStatus[]; testOnly?: boolean; /** Not a leader: only the raids this member may see (core-privacy.ts). */ viewerId?: string | undefined; timeZone: string; language: string }
 ): Promise<Choice[]> {
   const raids = await database.raid.findMany({
     where: {
       guildId: input.guildId,
       status: { in: input.statuses },
       ...(input.testOnly ? { isTest: true } : {}),
+      ...(input.viewerId ? { AND: [visibleRaidWhere(input.viewerId)] } : {}),
       // Upcoming raids plus the last 60 days.
       scheduledAt: { gte: new Date(Date.now() - 60 * 86_400_000) }
     },

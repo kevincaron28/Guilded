@@ -426,6 +426,7 @@ local finalBossFallbacks = {
   [33] = 2755, [34] = 2760, [43] = 592, [47] = 2778, [48] = { 2910, 2767 }, [70] = 554, [90] = 2772, [129] = 2785,
   [2959] = 3303, [2998] = 3482, [2999] = 3354,
   [209] = 600, [349] = 429, [109] = { 3584, 493 }, [230] = 2790, [289] = 2801,
+  [189] = { 2779, 447, 448, 450 }, -- Scarlet Monastery: Thalnos, Doan, Herod, Whitemane (by id too, for clients in other languages)
   [229] = { 275, 3069 }, [429] = { 346, 361, 368 }, [329] = { 478, 484 },
   [2974] = 3334, -- Blackmaw Hold: Varrox Bleakhoof (the game's "Kill Varrox Bleakhoof" achievement)
   [3001] = 3502  -- Shaper's Terrace: Nanaya ("Kill Nanaya")

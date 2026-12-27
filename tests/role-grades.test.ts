@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy } from "../src/services/role-grades.js";
+import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BETA } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
-import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote } from "../src/services/role-board-web.js";
+import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote, betaNote } from "../src/services/role-board-web.js";
+import { roleBoardEmbed } from "../src/commands/role-board.js";
+import { readFileSync } from "node:fs";
 
 const player = (over: Partial<GradePlayer>): GradePlayer => ({ character: "X", class: "MAGE", role: "DPS", deaths: 0, presentSec: 1800, level: 52,
   meterDamage: null, meterHealing: null, meterTaken: null, meterInterrupts: 0, meterDispels: 0, ...over });
@@ -148,11 +150,11 @@ describe("role boards", () => {
 
 describe("(10.0) grades on the Discord run card and the addon's role page", () => {
   it("the card line reads grade / note, and nothing without a grade", () => {
-    expect(gradeLine({ roleGrade: 87 }, "en")).toBe("grade 87");
-    expect(gradeLine({ roleGrade: 0 }, "fr")).toBe("note 0");
+    expect(gradeLine({ roleGrade: 87 }, "en")).toBe("grade 87 (beta)");
+    expect(gradeLine({ roleGrade: 0 }, "fr")).toBe("note 0 (bêta)");
     expect(gradeLine({}, "en")).toBeUndefined();
-    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "en")).toBe("early grade 62");
-    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "fr")).toBe("note provisoire 62");
+    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "en")).toBe("early grade 62 (beta)");
+    expect(gradeLine({ roleGrade: 62, roleGradeEarly: true }, "fr")).toBe("note provisoire 62 (bêta)");
   });
   it("grades only the imported runs' dungeons before the post and puts each player's grade on the details", async () => {
     const seen: unknown[] = [];
@@ -217,6 +219,11 @@ describe("(10.0) grades on the website's character and run pages", () => {
     const grades = await publicRunGrades(db as never, { instanceId: 389, endedAt: new Date("2026-12-12T10:00:00Z") });
     expect([...grades]).toEqual([["kev", 88], ["amy", { early: 62 }]]);
     expect(where).toMatchObject({ run: { instanceId: 389, guildId: { in: ["g1"] } } });
+    // The same player's next Scarlet wing ended six minutes later on the same map: this run's grade is the one that finished with it.
+    const twoWings = { guildSettings: { findMany: async () => [{ guildId: "g1" }] }, dungeonRunPlayer: { findMany: async () => [
+      { character: "Kev", roleGrade: 40, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }, { character: "Kev", roleGrade: 90, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:00:02Z") } },
+      { character: "Late", roleGrade: 70, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }] } };
+    expect([...await publicRunGrades(twoWings as never, { instanceId: 189, endedAt: new Date("2026-12-12T10:00:00Z") })]).toEqual([["kev", 90]]);
     expect((await publicRunGrades({ guildSettings: { findMany: async () => [] } } as never, { instanceId: 1, endedAt: new Date() })).size).toBe(0);
   });
 });
@@ -362,5 +369,34 @@ describe("one clear, one run in the grades (27 December 2026)", () => {
     const gradeOf = (id: string) => writes.find((w) => w.ids.includes(id));
     for (let i = 0; i < 12; i += 1) expect(gradeOf(`c${i}-0-1`)?.grade).toBe(gradeOf(`c${i}-1-1`)?.grade); // both copies of a healer's clear
     expect(gradeOf("c0-0-1")?.of).toBe(12); // an early grade against 12 clears
+  });
+});
+
+describe("role grades are beta (27 December 2026)", () => {
+  const board = { role: "TANK" as const, since: new Date("2026-12-09T23:00:00Z"), rows: [], graded: 0 };
+  /** Lua strings in Locale.lua write non-ASCII letters as decimal byte escapes. */
+  const luaText = (raw: string) => Buffer.from(raw.replace(/\\(\d{1,3})/g, (_, n) => String.fromCharCode(Number(n))), "latin1").toString("utf8");
+  it("says so on the website's role boards, in English and French, with the same words", () => {
+    const en = roleBoardBody(board, { t: (en) => en, lang: "en" }), fr = roleBoardBody(board, { t: (_en, fr) => fr, lang: "fr" });
+    expect(en).toContain(">beta</span>"); expect(en).toContain(ROLE_GRADES_BETA.en);
+    expect(fr).toContain(">bêta</span>"); expect(fr).toContain(ROLE_GRADES_BETA.fr.replace(/'/g, "&#39;"));
+    expect(betaNote((en) => en)).toContain("timings and weights will be adjusted");
+  });
+  it("tells the phone app in roles.json", () => {
+    expect(roleBoardJson(board)).toMatchObject({ beta: true, betaNote: { en: ROLE_GRADES_BETA.en, fr: ROLE_GRADES_BETA.fr } });
+  });
+  it("marks the Discord board, with or without ranked players", () => {
+    const empty = roleBoardEmbed(board, "en").toJSON(), full = roleBoardEmbed({ ...board, rows: [{ character: "Kev", className: "WARRIOR", guild: null, grade: 80, best: 90, dungeons: 3, runs: 3 }] } as never, "fr").toJSON();
+    expect(empty.title).toBe("Role grades (beta): Tanks"); expect(empty.footer?.text).toBe(ROLE_GRADES_BETA.en);
+    expect(full.title).toBe("Notes par rôle (bêta) : Tanks"); expect(full.footer?.text).toContain(ROLE_GRADES_BETA.fr);
+  });
+  it("the addon's role page shows the same line, translated", () => {
+    const stats = readFileSync("addon/Guilded/Modules/DungeonStats.lua", "utf8");
+    expect(stats).toContain(`stats.ROLE_BETA = "${ROLE_GRADES_BETA.en}"`);
+    expect(stats).toContain("L(stats.ROLE_BETA)");
+    const locale = readFileSync("addon/Guilded/Locale.lua", "utf8");
+    const lines = locale.split("\n").filter((line) => line.includes(`["${ROLE_GRADES_BETA.en}"]`));
+    expect(lines).toHaveLength(3); // French, German, Spanish
+    expect(luaText(/= "(.*)",$/.exec(lines[0]!.trim())![1]!)).toBe(ROLE_GRADES_BETA.fr);
   });
 });

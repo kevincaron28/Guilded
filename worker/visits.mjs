@@ -3,7 +3,8 @@
 //
 // One Workers Analytics Engine data point per counted response, written to the optional SITE_VISITS binding. Without the
 // binding (it needs an owner step in the Cloudflare dashboard) this does nothing. Nothing personal is stored: no address,
-// no cookie, no user agent; only the kind, host, path without its query, language, country, a crawler flag and the ?ref= source tag.
+// no cookie, no user agent; only the kind, host, path without its query, language, country, a crawler flag, the ?ref= source tag
+// and whether the request looked like a browser's.
 
 const CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|bingpreview|headless|lighthouse|curl|wget|python|node-fetch|guilded-uptime/i;
 const DOWNLOAD = /^\/downloads\/[A-Za-z0-9._-]{1,120}$/;
@@ -11,6 +12,10 @@ const MAX_PATH = 200;
 // Marketing plan step 10 (12 December 2026): links Guilded puts outside the site carry ?ref=<source> (curseforge, discord-help,
 // x, facebook, ...). Only a short lower-case word is kept; anything else counts as no source.
 const REF = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+// Every browser since 2023 (Safari 16.4 was the last) says with each request how the page is being opened. Robots that only borrow a
+// browser's name mostly leave that out. (25 December 2026: 32,290 "visitor" pages, seven times a usual day, with the home page as quiet as ever.)
+const opener = headers => headers.get("sec-fetch-mode") || headers.get("sec-fetch-dest") ? "browser" : "plain";
 
 /** Pure: the ?ref= source tag of an address, or "" when it has none or it is not a short plain word. */
 export function refSource(url) {
@@ -31,7 +36,7 @@ export function visitEvent(request, response, url = new URL(request.url)) {
   const country = typeof request.cf?.country === "string" ? request.cf.country : "";
   return {
     indexes: [kind],
-    blobs: [kind, url.hostname, url.pathname.slice(0, MAX_PATH), french ? "fr" : "en", country, crawler ? "crawler" : "visitor", refSource(url)],
+    blobs: [kind, url.hostname, url.pathname.slice(0, MAX_PATH), french ? "fr" : "en", country, crawler ? "crawler" : "visitor", refSource(url), opener(request.headers)],
     doubles: [response.status]
   };
 }

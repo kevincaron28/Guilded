@@ -1,6 +1,6 @@
 import { currentEdition, withEdition } from "./edition-context.js";
 import { gameEditionOf } from "../../companion/game-edition.mjs";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { editionClasses } from "./edition-facts.js";
 import {
   authorizeUrl, checkCsrf, clearCookie, csrfToken, exchangeCode, hashToken, newToken, parseCookies, readStateCookie, safeReturnPath,
   sameOrigin, serializeCookie, SESSION_COOKIE, SESSION_DAYS, sign, STATE_COOKIE, stateCookie, unsign, type WebAuthConfig
@@ -220,7 +220,7 @@ export function createWebApp(deps: WebAppDeps) {
   // --- /recruitment/ ---------------------------------------------------------------------------
   async function recruitmentPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
-    const filters = readFilters(ctx.request.query);
+    const filters = readFilters(ctx.request.query, currentEdition());
     const count = (n: number) => n ? ` <span class="tag">(${n})</span>` : "";
     // With no filter set an empty list is simply empty: do not blame filters the visitor never chose.
     const filtered = JSON.stringify(filters) !== JSON.stringify(readFilters(new URLSearchParams()));
@@ -251,7 +251,7 @@ export function createWebApp(deps: WebAppDeps) {
     const any = { value: "", label: t("Any", "Tous") };
     return `<form class="filters" method="get" action="/recruitment/"><input type="hidden" name="lang" value="${lang}">`
       + `<div><label for="kind">${t("Show", "Afficher")}</label><select id="kind" name="kind">${options([{ value: "all", label: t("Everything", "Tout") }, { value: "guild", label: t("Guilds", "Guildes") }, { value: "core", label: t("Raid cores", "Cores de raid") }, { value: "raids", label: t("Open raid spots", "Places de raid") }, { value: "players", label: t("Players", "Joueurs") }], filters.kind)}</select></div>`
-      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
+      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...editionClasses(currentEdition()).map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
       + `<div><label for="role">${t("Role", "Rôle")}</label><select id="role" name="role">${options([any, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], filters.role)}</select></div>`
       + `<div><label for="faction">${t("Faction", "Faction")}</label><select id="faction" name="faction">${options([any, ...FACTIONS.map((value) => ({ value, label: factionLabel(value, lang) }))], filters.faction)}</select></div>`
       + `<div><label for="language">${t("Language", "Langue")}</label><select id="language" name="language">${options([any, { value: "en", label: languageLabel("en", lang) }, { value: "fr", label: languageLabel("fr", lang) }], filters.language)}</select></div>`
@@ -318,7 +318,7 @@ export function createWebApp(deps: WebAppDeps) {
       const form = ctx.form!;
       try {
         const character = characterName(form.get("character") ?? "");
-        const chosenClass = className(form.get("class") ?? "");
+        const chosenClass = className(form.get("class") ?? "", currentEdition());
         if (!chosenClass) throw new RecruitmentError(t("Choose your class.", "Choisissez votre classe."));
         const role = (ROLES as readonly string[]).includes(form.get("role") ?? "") ? form.get("role")! : null;
         if (!role) throw new RecruitmentError(t("Choose your role.", "Choisissez votre rôle."));
@@ -346,7 +346,7 @@ export function createWebApp(deps: WebAppDeps) {
       + (error ? `<p class="notice error">${escapeHtml(error)}</p>` : "")
       + `<form method="post" action="/recruitment/apply/${listing.id}"><input type="hidden" name="csrf" value="${escapeHtml(ctx.csrf ?? "")}"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${currentEdition()}">`
       + `<label for="character">${t("Character name", "Nom du personnage")}</label><input id="character" name="character" required maxlength="61" value="${escapeHtml(form?.get("character") ?? "")}">`
-      + `<label for="class">${t("Class", "Classe")}</label><select id="class" name="class" required>${options([{ value: "", label: "—" }, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], form?.get("class"))}</select>`
+      + `<label for="class">${t("Class", "Classe")}</label><select id="class" name="class" required>${options([{ value: "", label: "—" }, ...editionClasses(currentEdition()).map((name) => ({ value: name, label: classLabel(name, lang) }))], form?.get("class"))}</select>`
       + `<label for="role">${t("Role", "Rôle")}</label><select id="role" name="role" required>${options([{ value: "", label: "—" }, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], form?.get("role"))}</select>`
       + `<label for="message">${t("Message to the officers", "Message aux officiers")}</label><textarea id="message" name="message" required maxlength="${LIMITS.messageLength}">${escapeHtml(form?.get("message") ?? "")}</textarea>`
       + `<p class="tag">${t("The officers see your Discord name with the application. You will get their answer by Discord message when possible, and on your page.", "Les officiers voient votre nom Discord avec la candidature. Vous recevrez leur réponse par message Discord si possible, et sur votre page.")}</p>`
@@ -393,7 +393,7 @@ export function createWebApp(deps: WebAppDeps) {
       error ? `<p class="notice error">${escapeHtml(error)}</p>` : "",
       `<form method="post" action="/me/card"><input type="hidden" name="csrf" value="${escapeHtml(ctx.csrf ?? "")}"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${currentEdition()}">`
         + `<label for="character">${t("Character name", "Nom du personnage")}</label><input id="character" name="character" required maxlength="61" value="${escapeHtml(value("character"))}">`
-        + `<label for="className">${t("Class", "Classe")}</label><select id="className" name="className" required>${options([{ value: "", label: "—" }, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], value("className"))}</select>`
+        + `<label for="className">${t("Class", "Classe")}</label><select id="className" name="className" required>${options([{ value: "", label: "—" }, ...editionClasses(currentEdition()).map((name) => ({ value: name, label: classLabel(name, lang) }))], value("className"))}</select>`
         + `<label for="role">${t("Role", "Rôle")}</label><select id="role" name="role" required>${options([{ value: "", label: "—" }, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], value("role"))}</select>`
         + `<label for="level">${t("Level", "Niveau")}</label><input id="level" name="level" inputmode="numeric" maxlength="2" value="${escapeHtml(value("level"))}">`
         + `<label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="40" value="${escapeHtml(value("realm"))}">`
@@ -428,7 +428,7 @@ export function createWebApp(deps: WebAppDeps) {
     const recent = (cardSaves.get(ctx.account!.id) ?? []).filter((at) => ctx.now.getTime() - at < 3_600_000);
     try {
       if (recent.length >= LIMITS.cardSavesPerHour) throw new RecruitmentError(t("Too many changes in an hour. Try again later.", "Trop de modifications en une heure. Réessayez plus tard."));
-      const chosenClass = className(form.get("className") ?? "");
+      const chosenClass = className(form.get("className") ?? "", currentEdition());
       if (!chosenClass) throw new RecruitmentError(t("Choose your class.", "Choisissez votre classe."));
       const role = form.get("role") ?? "";
       if (!(ROLES as readonly string[]).includes(role)) throw new RecruitmentError(t("Choose your role.", "Choisissez votre rôle."));

@@ -1,7 +1,9 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { ApplicationStatus } from "../generated/prisma/client.js";
 import { createApplicationService } from "./application.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { CLASSES } from "../wow-data.js";
+import { editionClass, editionClasses } from "./edition-facts.js";
+import { guildEdition } from "./game-edition.js";
 
 // Phone app 1.0: apply to a guild from its public page, and officers review applications on the phone.
 // Applying needs only a signed-in Discord user (the applicant may not be in the guild yet); reviewing needs the officer check the
@@ -73,7 +75,7 @@ export async function applyFormFor(database: Db, discordUserId: string, input: {
   const roles = [...new Set(listings.flatMap((row) => row.roles.filter((r): r is RaidRole => (ROLES as string[]).includes(r))))];
   return {
     guildDiscordId: guild.discordId, guildName: guild.name, open: !!general || cores.length > 0, note: general?.note ?? listings.find((row) => row.note)?.note ?? null,
-    classes: classes.length ? classes : FOREVER_CLASSES, roles: roles.length ? roles : NO_FORM_ROLES, cores, general: !!general, pending: pending > 0
+    classes: classes.length ? classes : editionClasses(await guildEdition(database, guild.id)), roles: roles.length ? roles : NO_FORM_ROLES, cores, general: !!general, pending: pending > 0
   };
 }
 
@@ -88,7 +90,7 @@ export async function submitApplication(database: Db, discordUserId: string, bod
   const answers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? body.answers as { className?: unknown; spec?: unknown; experience?: unknown; availability?: unknown; notes?: unknown; role?: unknown; coreId?: unknown } : null;
   if (!answers) return { status: "invalid" };
   const character = text(body.character, 2, 60);
-  const className = typeof answers.className === "string" ? FOREVER_CLASSES.find((name) => name.toLowerCase() === (answers.className as string).trim().toLowerCase()) : undefined;
+  const className = typeof answers.className === "string" ? CLASSES.find((name) => name.toLowerCase() === (answers.className as string).trim().toLowerCase()) : undefined;
   const spec = text(answers.spec, 2, 40);
   const experience = text(answers.experience, 2, 500);
   const availability = text(answers.availability, 2, 200);
@@ -102,6 +104,8 @@ export async function submitApplication(database: Db, discordUserId: string, bod
   if (form.pending) return { status: "pending" };
   const guild = await guildFor(database, body, allows);
   if (!guild) return { status: "gone" };
+  // A class the guild's WoW version does not have (the form never offers one).
+  if (!editionClass(className, await guildEdition(database, guild.id))) return { status: "invalid" };
   // The application needs a member row. Someone not in the server yet gets an INACTIVE one: it opens nothing (every phone route needs ACTIVE).
   let member = await database.member.findFirst({ where: { guildId: guild.id, discordUserId }, select: { id: true } });
   if (!member) {

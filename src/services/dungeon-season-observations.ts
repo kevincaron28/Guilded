@@ -1,4 +1,5 @@
 import { calibrationSample, CALIBRATION_POLICY } from "./dungeon-calibration.js";
+import { missedBosses } from "./dungeon-boss-scoring.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import { characterId, fullClear, rateRun, type ScoreRun } from "./public-score.js";
@@ -8,6 +9,8 @@ import { characterId, fullClear, rateRun, type ScoreRun } from "./public-score.j
 // The numbers feed the Season 2 proposal (dungeon-season2.ts) and `/guilded-season observations`.
 // docs/DUNGEON_SEASON_2_PLAN.md explains what is counted and why.
 
+/** Runs of one route that left the same bosses alive, timed like full clears are (one time per crew and day). */
+export interface SkipObservation { missed: string[]; count: number; samples: number; crews: number; median: number | null }
 export interface RouteObservation {
   key: string; name: string; bracket: string; targetSec: number;
   /** Ranked, unpenalised full clears on this route (every accepted public run counts once, whoever uploaded it). */
@@ -24,6 +27,8 @@ export interface RouteObservation {
   unverifiedStart: number;
   /** Runs that would also be ranked under the stricter current-v2 evidence policy. */
   v2Count: number;
+  /** Skips seen on this route, the most run first. Present only when there are some. */
+  skips?: SkipObservation[];
 }
 export interface UnratedObservation { instanceId: number; name: string; count: number; median: number | null; levels: [number, number] | null }
 export interface SeasonObservations {
@@ -50,10 +55,13 @@ const startOf = (run: ScoreRun): { trigger: string; known: boolean } => {
   return { trigger: trigger === "peer" ? "first combat" : trigger, known: true };
 };
 
+const timed = (run: ScoreRun) => ({ id: run.runId, seconds: run.durationSec, endedAt: run.endedAt, crew: run.players.map(characterId), build: "season", startTrigger: startOf(run).trigger });
+
 /** Every run of one season window, summarised per rated route. Pure: pass the runs and the window's frozen rules. */
 export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Date, to: Date | null): SeasonObservations {
   const v2Rules = withIntegrityWindow({ ...rules, evidencePolicy: "current-v2" as const }, from, to);
   const byRoute = new Map<string, { run: ScoreRun; bracket: string; v2: boolean }[]>();
+  const skipped = new Map<string, Map<string, { missed: string[]; runs: ScoreRun[] }>>();
   const unrated = new Map<number, { name: string; times: number[]; levels: number[] }>();
   let ratedRuns = 0, penalisedRuns = 0, v2Runs = 0, totalRuns = 0, skipRuns = 0;
   for (const run of runs) {
@@ -74,7 +82,17 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     // A group above the route's levels finishes faster than the route's own audience: not a timing sample.
     if (verdict.score.penaltyPercent > 0) { penalisedRuns++; continue; }
     // A run that skipped bosses did not run the whole dungeon (Season 3, 26 December 2026): it would pull the target down.
-    if (!fullClear(run)) { skipRuns++; continue; }
+    // Runs that skipped the same bosses are timed together: enough of them give that skip its own target (dungeon-season2.ts proposeSkips).
+    if (!fullClear(run)) {
+      skipRuns++;
+      const missed = missedBosses(run.instanceId, run.evidence?.encounters);
+      if (missed?.length) {
+        const same = skipped.get(verdict.score.key) ?? new Map<string, { missed: string[]; runs: ScoreRun[] }>();
+        const id = [...missed].sort().join("|"), row = same.get(id) ?? { missed, runs: [] };
+        row.runs.push(run); same.set(id, row); skipped.set(verdict.score.key, same);
+      }
+      continue;
+    }
     const v2 = rateRun(run, v2Rules).score !== null;
     if (v2) v2Runs++;
     byRoute.set(verdict.score.key, [...byRoute.get(verdict.score.key) ?? [], { run, bracket: verdict.score.bracket, v2 }]);
@@ -84,10 +102,11 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     const rows = byRoute.get(route.dungeonKey) ?? [];
     const times = rows.map(r => r.run.durationSec);
     const starts = rows.map(r => startOf(r.run));
-    const sample = calibrationSample(rows.map((r, i) => ({
-      id: r.run.runId, seconds: r.run.durationSec, endedAt: r.run.endedAt,
-      crew: r.run.players.map(characterId), build: "season", startTrigger: starts[i]!.trigger
-    })));
+    const sample = calibrationSample(rows.map(r => timed(r.run)));
+    const skips = [...skipped.get(route.dungeonKey)?.values() ?? []].map((row): SkipObservation => {
+      const s = calibrationSample(row.runs.map(timed));
+      return { missed: row.missed, count: row.runs.length, samples: s.times.length, crews: s.crews, median: s.median };
+    }).sort((a, b) => b.count - a.count || a.missed.join().localeCompare(b.missed.join()));
     return {
       key: route.dungeonKey, name: names.get(route.dungeonKey) ?? route.dungeonKey, bracket: rules.routeBracket[route.dungeonKey] ?? "",
       targetSec: rules.targets[route.dungeonKey]!, count: rows.length,
@@ -96,7 +115,7 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
       independentMedian: sample.median, independentP25: sample.p25, independentP75: sample.p75, ready: sample.ready,
       otherStart: starts.filter(s => s.known && s.trigger !== "first combat").length,
       unverifiedStart: starts.filter(s => !s.known).length,
-      v2Count: rows.filter(r => r.v2).length
+      v2Count: rows.filter(r => r.v2).length, ...(skips.length ? { skips } : {})
     };
   });
   return {

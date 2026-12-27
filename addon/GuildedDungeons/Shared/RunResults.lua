@@ -261,7 +261,9 @@ local function seasonEstimate(run, model, route, rule)
   local skipped = model.killed and model.killed < model.bossTotal
   if skipped and skipShare then
     -- Boss rule 3 (Season 3, rule.skipShare): the target matches the bosses killed, so a skip run is only asked for the time it had left to do.
-    model.target = math.max(1, round(model.target * (1 - skipShare * (model.bossTotal - model.killed) / model.bossTotal)))
+    -- The first missed boss takes skipShare of its part, each further one rule.skipMore (skipShare when a board has none).
+    local more = type(rule.skipMore) == "number" and rule.skipMore >= 0 and rule.skipMore <= 1 and rule.skipMore or skipShare
+    model.target = math.max(1, round(model.target * (1 - (skipShare + more * (model.bossTotal - model.killed - 1)) / model.bossTotal)))
   end
   -- The season's curve (rule.curve, 12 Dec 2026): 200 x (target / time) ^ exponent; without it the exponent is 1.
   local exponent = type(rule.curve) == "number" and rule.curve >= 0.5 and rule.curve <= 1 and rule.curve or 1

@@ -151,8 +151,51 @@ def coop():
         if not walk.smoke.alive(PKG): say("FAILED co-op: the game is not running"); break
     p.wait(timeout=200); adb("pull", "/sdcard/c.mp4", os.path.join(OUT, "coop.mp4")); shot("coop-9-end"); say("end:", state())
 
+def opening():
+    """how long a fight shows an empty arena before its first picture, with nothing else running on this machine"""
+    animations(True); put("young"); launch(20)
+    for n in range(1, 5):
+        button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (540, 1560))
+        shell(f"input tap {button[0]} {button[1]}"); t0 = time.time(); seen = []
+        while time.time() - t0 < 9:
+            raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout; at = time.time() - t0
+            img = Image.open(io.BytesIO(raw)).convert("RGB"); mid = img.crop((100, 400, 980, 1150)).resize((40, 40)); px = list(mid.getdata())
+            green = sum(1 for r, g, b in px if g > r and g > b and g > 35) / len(px); dark = sum(1 for p in px if max(p) < 26) / len(px)
+            seen.append((round(at, 1), "fight" if green > 0.4 else "black" if dark > 0.9 else "other"))
+            if seen[-1][1] == "fight": break
+        say(f"fight {n} opened in {seen[-1][0]} s:", seen)
+        shell(f"input keyevent KEYCODE_BACK"); time.sleep(2); walk.tap_text("Leave the fight", W, H, 1); time.sleep(3)
+        shell(f"am start -a android.intent.action.VIEW -d trashpull://open/settings {PKG}"); time.sleep(3); shell("input keyevent KEYCODE_BACK"); time.sleep(4); shot(f"opening-{n}-home")
+def sound():
+    animations(True); shell("cmd media_session volume --stream 3 --set 15; media volume --stream 3 --set 15"); put("young"); launch(6)
+    rec = subprocess.Popen(["parec", "-s", os.environ["PULSE_SERVER"], "-d", "rec.monitor", "--file-format=wav", "--rate=44100", "--channels=2", os.path.join(OUT, "fight.wav")])
+    time.sleep(8); t0 = time.time(); tap(540, 1560)
+    for t in range(26):
+        swipe(t, ms=700); tap(960, 1690)
+        if t % 3 == 2: tap(540, 1290)
+    say("fight sound from 8 s to", round(time.time() - t0 + 8), "s"); rec.terminate()
+def winning():
+    saves["veteran"] = json.loads(json.dumps(saves["veteran"])); a = saves["veteran"]["trashpull.account.v1"]; a = json.loads(a) if isinstance(a, str) else a
+    a["hall"] = {"vigor": 5, "might": 5, "insight": 5, "greed": 5, "celerity": 5, "keen_eye": 5, "fleet": 3, "reach": 3, "mending": 3, "breadth": 3, "second_look": 2}; saves["veteran"]["trashpull.account.v1"] = a
+    animations(False)
+    for go, who in enumerate(("veteran", "young", "veteran", "young", "veteran"), 1):
+        put(who); launch(); button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (540, 1560)); tap(*button, 3); ended = None
+        for t in range(150):
+            # wide loops, so the red circles are left before they fill up
+            swipe(t // 2, reach=300, ms=700); tap(960, 1690)
+            if t % 2: tap(540, 1290)
+            if t > 20 and t % 6 == 0:
+                ended = next(((s, x, y) for s, x, y in texts() if s in walk.RESULT), None)
+                if ended: break
+        time.sleep(2); shot(f"win-{go}-{who}"); got = []; [got.append(t) for t, _, _ in texts() if t not in got]; say(f"try {go} ({who}):", " | ".join(got)[:300]); alive("win")
+        if ended and ended[0] == "NEXT PULL!":
+            time.sleep(2); shot(f"win-{go}-{who}-later"); tap(ended[1], ended[2], 6); shot(f"win-{go}-next"); say("WON; the next fight opened:", not any(t in walk.RESULT for t, _, _ in texts())); return
+
 offline(); adb("logcat", "-c"); shell("wm size 1080x1920; wm density 420")
 if MODE == "solo":
     for fn in (update, menus, settings, solo, win, background): part(fn)
+elif MODE == "again":
+    adb("install", "-r", "-g", APK); say("installed", version()); launch(25)
+    for fn in (opening, sound, winning): part(fn)
 else: part(coop)
 crashes()

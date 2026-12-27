@@ -1,0 +1,21 @@
+name: Trash Pull phone test, second round (temporary, never merged)
+on:
+  push:
+    branches: ["trash-pull-phone-run2"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  again:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { MODE: again, SOUND: "1" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 52162483525 -n apks -D apk
+      - run: pip install --user pillow || pip install --user --break-system-packages pillow
+      - run: bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-again
+      - if: always()
+        env: { T: "${{ github.token }}" }
+        run: bash scripts/phone-publish.sh again

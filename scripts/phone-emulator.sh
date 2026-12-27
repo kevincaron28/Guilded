@@ -29,7 +29,9 @@ echo no | avdmanager create avd -n smoke -k "$image" --force -p "$ANDROID_AVD_HO
 emulator -list-avds
 sound="-noaudio"
 if [ -n "${SOUND:-}" ]; then
-  sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=rec; pactl set-default-sink rec; sound="-audio pa"; pactl info | grep -i "default sink"
+  sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null; export PULSE_SERVER=unix:/tmp/pulse.sock
+  pulseaudio -n -D --exit-idle-time=-1 -L "module-native-protocol-unix socket=/tmp/pulse.sock auth-anonymous=1" -L "module-null-sink sink_name=rec"
+  sleep 2; pactl set-default-sink rec; pactl info | grep -i "default sink"; sound="-audio pa"
 fi
 nohup emulator -avd smoke -no-window -gpu swiftshader_indirect $sound -no-boot-anim -camera-back none \
   -no-snapshot -accel on >"$RUNNER_TEMP/emulator.log" 2>&1 &

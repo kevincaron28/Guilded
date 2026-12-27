@@ -29,7 +29,7 @@ export function ShieldShot() {
     void warmGame().catch(() => undefined);
     void loadGame().then((screen) => {
       const q = new URLSearchParams(location.search), size = Number(q.get("n") ?? 5), at = Number(q.get("d") ?? 3), seed = Number(q.get("seed") ?? 5);
-      const seats: Seat[] = WHO.slice(0, size).map((hero, i) => ({ name: NAMES[i]!, hero: HEROES.some((h) => h.id === hero) ? hero : HEROES[i]!.id, save: geared(hero, i + 1), account: seatAccountOf({ hall: {}, renown: 0 }) }));
+      const seats: Seat[] = WHO.slice(0, size).map((hero, i) => ({ name: NAMES[i]!, hero: HEROES.some((h) => h.id === hero) ? hero : HEROES[i]!.id, save: geared(hero, i + 1), account: seatAccountOf({ hall: {}, renown: 0, shield: true }) }));
       const stage = DUNGEONS[at]!.stage.id;
       let mine = { s: 0, p: -1 };
       const link = { frames: [] as number[][], start: { seed, dungeon: stage, heroic: false, heat: {}, in: 0 }, input: (s: number, p = -1) => { mine = { s, p: p >= 0 ? p : mine.p }; }, done: () => undefined };

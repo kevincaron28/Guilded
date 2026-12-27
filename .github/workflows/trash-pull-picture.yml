@@ -1,0 +1,27 @@
+name: Trash Pull shield picture (temporary, never merged)
+on:
+  push:
+    branches: ["claude/trash-pull-shield-picture"]
+permissions:
+  contents: read
+jobs:
+  picture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { APP_VARIANT: game, CI: "1", EXPO_PUBLIC_COOP_RELAY: "ws://127.0.0.1:9/never", EXPO_PUBLIC_GUILDED_WEB_URL: "http://127.0.0.1:9" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+        working-directory: mobile
+      - working-directory: mobile
+        run: mkdir -p public && cp node_modules/canvaskit-wasm/bin/full/canvaskit.wasm public/ && npx --no-install expo export --platform web --output-dir "$RUNNER_TEMP/web"
+      - run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.66.0 && npx playwright install --with-deps chromium
+      - run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          cd "$RUNNER_TEMP/pw"
+          node "$GITHUB_WORKSPACE/mobile/scripts/shield-shot.mjs" "$RUNNER_TEMP/web" "$RUNNER_TEMP/shots" "n=5&d=3" 4
+          ls "$RUNNER_TEMP/shots" | wc -l
+          ffmpeg -loglevel error -framerate 15 -i "$RUNNER_TEMP/shots/f%03d.jpg" -vf "scale=480:-2" -c:v libx264 -pix_fmt yuv420p -crf 24 "$RUNNER_TEMP/clip.mp4"
+          for f in clip.mp4 shots/f006.jpg shots/f014.jpg shots/f026.jpg shots/f034.jpg; do echo "THUMB-BEGIN $(basename $f)"; base64 -w 4000 "$RUNNER_TEMP/$f" | sed 's/^/THUMB /'; echo THUMB-END; done

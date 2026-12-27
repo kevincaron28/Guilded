@@ -28,6 +28,7 @@ import { otherServerWord, quickChoice, quickNote, quickTarget, quickTitle, runQu
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
 import { GameApp } from "./src/game/GameApp";
+import { ShieldShot } from "./src/play/ShieldShot";
 import { NewsScreen } from "./src/NewsScreen";
 import { StatsTab } from "./src/stats/StatsTab";
 import { t, type CopyKey } from "./src/i18n";
@@ -59,7 +60,7 @@ export default function App() {
     void prepareLaunchUpdate().catch(() => "unavailable").finally(() => { if (active) setLaunched(true); });
     return () => { active = false; };
   }, []);
-  return <SafeAreaProvider><CalmMotion><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></CalmMotion></SafeAreaProvider>;
+  return <SafeAreaProvider><CalmMotion><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? true ? <ShieldShot /> : <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></CalmMotion></SafeAreaProvider>;
 }
 
 function GuildedApp() {

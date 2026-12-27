@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { Canvas, Picture, createPicture, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -33,6 +33,7 @@ import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, Liv
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
+import { PRESS, pop } from "../game/motion";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -79,6 +80,9 @@ export function warmUp(): void {
   void loadGameImage(ATLAS_PNG).then(() => loadGameImage(CAMPAIGN_ATLAS_PNG));
   void readSoundOn().then((on) => { if (on) warmSounds(); });
 }
+
+/** The shop's sheet, for a player who wears a piece: the first fight then opens as fast as anyone's. */
+export function warmShopArt(): void { void loadGameImage(SHOP_ATLAS_PNG); }
 
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
@@ -185,8 +189,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
   const atlas4 = useGameImage(foeArt ? foeSheet : null);
-  // what the hero wears from the shop (game/shop.ts)
-  const shopArt = useMemo(() => Object.keys(HERO_LOOK.wear?.(session.run.hero) ?? {}).length > 0, [session]);
+  // what the hero and any partner wear from the shop (game/shop.ts)
+  const shopArt = useMemo(() => [HERO_LOOK.wear?.(session.run.hero), ...session.partners.map((p) => p.wear)].some((worn) => Object.keys(worn ?? {}).length > 0), [session]);
   const atlas5 = useGameImage(shopArt ? SHOP_ATLAS_PNG : null);
   const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
@@ -658,7 +662,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
-    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
+    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
       <Text style={styles.twistText}>{twist.text[lang]}</Text>
     </Animated.View> : null}
@@ -666,7 +670,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
-    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
+    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
       <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
@@ -675,21 +679,21 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
-    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
+    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
     </Animated.View> : null}
 
     {levelBeat ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-      <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
+      <Animated.Text entering={pop()} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
-    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
+    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
       <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
-    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
+    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={pop()} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
       <Image source={CHEST_PNG} style={styles.chestArt} />
       <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
       <View style={styles.chestRow}>
@@ -717,7 +721,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         <Text style={styles.omenName}>{omen.name[lang]}</Text>
         <Text style={styles.omenText}>{omen.text[lang]}</Text>
       </Animated.View> : null}
-      <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
+      <Animated.Text key={count} entering={pop()} exiting={FadeOut.duration(120)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
     </View> : null}
 
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
@@ -830,7 +834,7 @@ function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud[
 }
 
 function MenuButton({ label, onPress, primary, danger }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: 0.97 }] }]}>
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: PRESS }] }]}>
     <Text style={[styles.menuText, primary && { color: colors.ink }]}>{label}</Text>
   </Pressable>;
 }

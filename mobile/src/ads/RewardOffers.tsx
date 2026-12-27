@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInUp } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { common } from "../ui/common";
@@ -13,6 +13,7 @@ import { buyRemoveAds, restoreRemoveAds, useRemoveAds } from "./removeAds";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "./consent";
 import { aw } from "./gameWords";
 import { adsConfigOn } from "./policy";
+import { PRESS, appear } from "../game/motion";
 import Constants from "expo-constants";
 
 // Trash Pull's optional bonus buttons (gameRewards.ts). Each shows only when it can be taken right now: an ad is loaded, or
@@ -43,7 +44,7 @@ export function DoubleGoldOffer({ lang, gold, gaveUp, renownLevel, onGranted }: 
   const [state, setState] = useState<"offer" | "busy" | "done" | "failed">("offer");
   if (bonus <= 0) return null;
   if (state === "done") {
-    return <Animated.View entering={ZoomIn.springify().damping(9)} style={[st.box, st.doneBox]}>
+    return <Animated.View entering={appear()} style={[st.box, st.doneBox]}>
       <Text style={st.doneTitle}>{aw(lang, "goldDoubled")}</Text>
       <Money copper={bonus} />
     </Animated.View>;
@@ -58,7 +59,7 @@ export function DoubleGoldOffer({ lang, gold, gaveUp, renownLevel, onGranted }: 
   const free = offer.kind === "free";
   return <Animated.View entering={FadeInUp.delay(1800)}>
     <Pressable onPress={() => void claim()} disabled={state === "busy"} accessibilityRole="button" accessibilityLabel={`${aw(lang, "doubleGold")}, ${free ? aw(lang, "supporterFree") : aw(lang, "watchAd")}`}
-      style={({ pressed }) => [st.box, st.offer, pressed && { transform: [{ scale: 0.98 }] }, state === "busy" && { opacity: 0.6 }]}>
+      style={({ pressed }) => [st.box, st.offer, pressed && { transform: [{ scale: PRESS }] }, state === "busy" && { opacity: 0.6 }]}>
       <View style={{ flex: 1 }}>
         <Text style={st.offerTitle}>{aw(lang, "doubleGold")}</Text>
         <Text style={st.offerSub}>{free ? aw(lang, "supporterFree") : aw(lang, "watchAd")}{offer.kind !== "none" ? ` · ${aw(lang, "leftToday", { n: offer.left })}` : ""}</Text>
@@ -75,7 +76,7 @@ export function EmberCacheOffer({ lang, renownLevel, onGranted }: { lang: Lang; 
   const offer = useRewardOffer("emberCache", renownLevel);
   const [state, setState] = useState<"offer" | "busy" | "done" | "failed">("offer");
   const size = emberCacheSize(renownLevel);
-  if (state === "done") return <Animated.View entering={ZoomIn.springify().damping(9)} style={[st.box, st.doneBox]}><Text style={st.doneTitle}>{aw(lang, "emberCacheDone", { n: size })}</Text></Animated.View>;
+  if (state === "done") return <Animated.View entering={appear()} style={[st.box, st.doneBox]}><Text style={st.doneTitle}>{aw(lang, "emberCacheDone", { n: size })}</Text></Animated.View>;
   if (offer.kind === "none" && state !== "busy") return state === "failed" ? <Text style={st.note}>{aw(lang, "adFailed")}</Text> : null;
   const claim = async () => {
     setState("busy");
@@ -86,7 +87,7 @@ export function EmberCacheOffer({ lang, renownLevel, onGranted }: { lang: Lang; 
   const free = offer.kind === "free";
   return <Animated.View entering={FadeIn.duration(300)}>
     <Pressable onPress={() => void claim()} disabled={state === "busy"} accessibilityRole="button" accessibilityLabel={`${aw(lang, "emberCache")}, ${free ? aw(lang, "supporterFree") : aw(lang, "watchAd")}`}
-      style={({ pressed }) => [st.box, st.offer, pressed && { transform: [{ scale: 0.98 }] }, state === "busy" && { opacity: 0.6 }]}>
+      style={({ pressed }) => [st.box, st.offer, pressed && { transform: [{ scale: PRESS }] }, state === "busy" && { opacity: 0.6 }]}>
       <Image source={UPGRADE_ICON.heat} style={{ width: 36, height: 36, borderRadius: 6 }} />
       <View style={{ flex: 1 }}>
         <Text style={st.offerTitle}>{aw(lang, "emberCache")}</Text>
@@ -100,17 +101,23 @@ export function EmberCacheOffer({ lang, renownLevel, onGranted }: { lang: Lang; 
   </Animated.View>;
 }
 
+/** "Remove ads" for a screen that sells it (Settings, the shop): whether it shows, and what Google Play last answered in words. */
+export function useRemoveAdsOffer(): { ads: ReturnType<typeof useRemoveAds>; sell: boolean; note: "removeAdsPending" | "removeAdsFailed" | "removeAdsNothing" | null } {
+  const ads = useRemoveAds();
+  useEffect(() => { startGameRewards(); }, []);
+  const note = ads.owned ? null : ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
+  // "Remove ads" is only sold in a build that has ads (game-admob.js); an owner always sees their thanks.
+  return { ads, sell: ads.owned || (ads.price !== null && adsConfigOn(Constants.expoConfig?.extra)), note };
+}
+
 /**
  * Settings: "Remove ads" (shown once Google Play offers the product or this account owns it) and Google's ad privacy choices
  * where its consent form applies (EEA, UK and similar).
  */
 export function RemoveAdsSection({ lang }: { lang: Lang }) {
-  const ads = useRemoveAds();
+  const { ads, sell, note } = useRemoveAdsOffer();
   const [privacy, setPrivacy] = useState(false);
-  useEffect(() => { startGameRewards(); let live = true; void adPrivacyOptionsRequired().then((on) => { if (live) setPrivacy(on); }); return () => { live = false; }; }, []);
-  const note = ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
-  // "Remove ads" is only sold in a build that has ads (game-admob.js); an owner always sees their thanks.
-  const sell = ads.owned || (ads.price !== null && adsConfigOn(Constants.expoConfig?.extra));
+  useEffect(() => { let live = true; void adPrivacyOptionsRequired().then((on) => { if (live) setPrivacy(on); }); return () => { live = false; }; }, []);
   if (!sell && !privacy) return null;
   return <>
     {sell ? <>
@@ -126,7 +133,7 @@ export function RemoveAdsSection({ lang }: { lang: Lang }) {
             <Text style={st.link}>{aw(lang, "removeAdsRestore")}</Text>
           </Pressable>
         </>}
-        {note && !ads.owned ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{aw(lang, note)}</Text> : null}
+        {note ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{aw(lang, note)}</Text> : null}
       </View>
     </> : null}
     {privacy ? <Pressable onPress={() => void showAdPrivacyOptions()} accessibilityRole="button" style={{ marginTop: 14 }}>

@@ -4,7 +4,7 @@
 import { countPlay, fightEvents } from "../game/playCounter";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -50,6 +50,7 @@ import { firstFightOf, nextGoalOf } from "./firstFight";
 import { FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
 
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
+import { PRESS, appear } from "../game/motion";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain;
@@ -228,7 +229,7 @@ function KeyResult({ lang, outcome: o }: { lang: Lang; outcome: KeyOutcome }) {
   const up = o.after > o.played, down = o.after < o.played;
   return <Animated.View entering={FadeInUp.delay(1300)} style={[styles.rewardBox, { borderColor: up ? colors.gold : "#3a2c4c" }]}>
     <Text style={styles.rewardLabel}>{c(lang, "keysTitle").toUpperCase()}</Text>
-    <Animated.Text entering={ZoomIn.delay(1450).springify().damping(9)} style={[styles.keyBig, { color: up ? "#ffd36a" : down ? "#e0624f" : "#e0d4ee" }]}>
+    <Animated.Text entering={appear(1450)} style={[styles.keyBig, { color: up ? "#ffd36a" : down ? "#e0624f" : "#e0d4ee" }]}>
       {up ? c(lang, "keyUp", { a: o.played, b: o.after }) : down ? c(lang, "keyDown", { a: o.played, b: o.after }) : c(lang, "keyKept", { n: o.after })}
     </Animated.Text>
     {o.fast ? <Text style={styles.renownGain}>{c(lang, "keyFast")}</Text> : null}
@@ -316,17 +317,17 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
     {result.won ? <VictoryScene zone={found.zone.id} height={tall} /> : null}
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 24 }]}>
-      <Animated.View entering={ZoomIn.springify().damping(9)}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
+      <Animated.View entering={appear()}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={[styles.resultStage, result.won && styles.resultStageWon]}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
       {result.won ? <VictoryHero hero={hero} tier={gearTier(h.gear)} stars={result.stars} size={Math.round(Math.max(150, Math.min(300, tall * (short ? 0.25 : 0.29))))} /> : null}
-      {finished.fight ? <Animated.View entering={ZoomIn.delay(120)} style={styles.figures}>
+      {finished.fight ? <Animated.View entering={appear(120)} style={styles.figures}>
         <Figure n={finished.fight.kills} word={c(lang, "figKills")} color="#ffd23c" />
         {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
         {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
       </Animated.View> : null}
       {finished.fall ? <FallCard lang={lang} fall={finished.fall} gear={betterInBag} short={short} /> : null}
       {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
-      {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(494).springify().damping(8)} style={styles.levelBadge}>
+      {r.levels > 0 ? <Animated.View entering={appear(494)} style={styles.levelBadge}>
         <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
         {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
       </Animated.View> : null}
@@ -338,15 +339,15 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
       </Animated.View>
       {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
       {finished.account && more ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
-        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(570).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
+        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={appear(570)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         <SeasonLine lang={lang} gain={finished.season} />
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
-        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(608 + i * 250).springify().damping(12)} style={styles.rewardRow}>
+        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={appear(608 + i * 250)} style={styles.rewardRow}>
           <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Embers n={b.embers} prefix="+" style={styles.renownGain} />
         </Animated.View>)}
-        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(646 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
+        {finished.account.bountyBonus ? <Animated.Text entering={appear(646 + finished.account.bounties.length * 250)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
-        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(646 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
+        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={appear(646 + i * 250)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
       </Animated.View> : null}
       {goal && goalStage ? <Animated.View entering={FadeInUp.delay(684)} style={[styles.rewardBox, styles.goalBox]}>
         <Text style={styles.goalKicker}>{c(lang, "nextGoal").toUpperCase()}</Text>
@@ -378,7 +379,7 @@ function Figure({ n, word, color, prefix = "" }: { n: number; word: string; colo
 /** The result's one big button. It waits half a second, so a thumb still steering can't press it by accident. */
 function BigButton({ label, onPress }: { label: string; onPress: () => void }) {
   const born = useRef(Date.now());
-  return <Pressable onPress={() => { if (Date.now() - born.current > 500) onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.bigBtn, pressed && { transform: [{ scale: 0.96 }, { translateY: 3 }] }]}>
+  return <Pressable onPress={() => { if (Date.now() - born.current > 500) onPress(); }} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.bigBtn, pressed && { transform: [{ scale: PRESS }, { translateY: 2 }] }]}>
     <Outlined size={label.length > 14 ? 26 : 36} edge="#7a2c04" width={3}>{label}</Outlined>
   </Pressable>;
 }

@@ -9,12 +9,18 @@ import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
+import { PORTRAITS } from "../play/art";
 import { readable } from "../play/readable";
 import { UPGRADE_ICON } from "../campaign/uiArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { BUNDLE, FOR_EMBERS, PAID, SHOP, setTrial, triedToday, type ShopItem } from "./shop";
 import { PRODUCTS, ownsBundle, shopProduct } from "../ads/shopStore";
 import { useShop } from "../ads/useShop";
+import { aw } from "../ads/gameWords";
+import { useRemoveAdsOffer } from "../ads/RewardOffers";
+import { buyRemoveAds, restoreRemoveAds } from "../ads/removeAds";
+import { supporterPack } from "../ads/supporterPack";
+import { SupporterCard } from "./SupporterCard";
 import { buyWithEmbers, frameDef, newCosmetics, ownsShopItem, shownFrame, shownLook, shownOutfit, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
 import { GameTabs, GoldButton, NIGHT, Panel, Purse, RoundBack, say, useBreath } from "./gameKit";
 import { HeroFigure, SHOP_ART } from "./HeroFigure";
@@ -35,6 +41,7 @@ type Tab = "paid" | "embers" | "mine";
 
 export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The hero the player has on the home. */ hero: HeroId; onExit: () => void; /** Starts the next fight with this hero, the piece on. */ onTry: (hero: HeroId) => void }) {
   useShop();
+  const adFree = useRemoveAdsOffer();
   const insets = useSafeAreaInsets(), { width: screen } = useWindowDimensions(), width = Math.min(screen, 560);
   const [account, setAccount] = useState<Account | null>(null);
   const [tab, setTab] = useState<Tab>("paid"), [picked, setPicked] = useState<string>(PAID[0]!.id);
@@ -105,7 +112,17 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
           <Text style={say.body}>{sh(lang, "bundleNote")}</Text>
           <GoldButton quiet label={sh(lang, "bundle", { n: PAID.length, price: pack.price })} disabled={pack.busy} onPress={() => void shopProduct(BUNDLE.product).buy()} />
         </Panel> : null}
-        {tab !== "embers" ? <Pressable onPress={() => void (async () => { for (const p of PRODUCTS.values()) await p.restore(); })()} accessibilityRole="button" style={st.restore}><Text style={say.link}>{sh(lang, "restore")}</Text></Pressable> : null}
+        {/* the game's other two purchases, so everything sold is on one page (they stay in Settings too) */}
+        {tab === "paid" ? <>
+          {adFree.sell ? <Panel color="#a8782c" style={{ gap: 8 }}>
+            <Text style={st.name}>{aw(lang, "removeAdsTitle")}</Text>
+            <Text style={say.body}>{aw(lang, adFree.ads.owned ? "removeAdsOwned" : "removeAdsIntro")}</Text>
+            {adFree.ads.owned ? null : <GoldButton quiet label={aw(lang, "removeAdsBuy", { price: adFree.ads.price ?? "" })} disabled={adFree.ads.busy} onPress={() => void buyRemoveAds()} />}
+            {adFree.note ? <Text style={say.small} accessibilityLiveRegion="polite">{aw(lang, adFree.note)}</Text> : null}
+          </Panel> : null}
+          <SupporterCard lang={lang} account={account} portrait={PORTRAITS[hero]} change={change} inShop />
+        </> : null}
+        {tab !== "embers" ? <Pressable onPress={() => void (async () => { for (const p of [...PRODUCTS.values(), supporterPack]) await p.restore(); await restoreRemoveAds(); })()} accessibilityRole="button" style={st.restore}><Text style={say.link}>{sh(lang, "restore")}</Text></Pressable> : null}
       </View>
     </ScrollView>
   </View>;

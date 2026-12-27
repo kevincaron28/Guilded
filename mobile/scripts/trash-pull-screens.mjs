@@ -38,7 +38,9 @@ const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "S
 const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
 
 /** The online server, made up: my account, three friends, one open party. Never connects anywhere. */
-const online = (at, off) => (ws) => {
+const online = (at, off, party) => (ws) => {
+  let mine = null, sent = 0, clock = null;
+  const seats = () => [mine, ...(party ?? [["Tessaline", "priest"]]).map(([name, hero, wear]) => ({ name, hero, save: { ...mine.save, account: { ...mine.save.account, wear } } }))];
   const say = (msg) => ws.send(JSON.stringify(msg));
   ws.onMessage((raw) => {
     const m = JSON.parse(String(raw));
@@ -50,8 +52,19 @@ const online = (at, off) => (ws) => {
         { id: "f3", name: "Oakhollow", tag: "2054", state: "friend", st: "off", at: at - 7_200_000 }, { id: "f4", name: "Quillfeather", tag: "9032", state: "in" }, { id: "f5", name: "Pim", tag: "3309", state: "played" }] });
     } else if (m.t === "create") {
       say({ t: "room", code: "QWERT", seat: 0, token: "x", host: 0, phase: "lobby", dungeon: m.dungeon, heroic: false, heat: {}, public: true,
-        members: [{ name: m.name, hero: m.hero, save: m.save, ready: false, online: true }, { name: "Tessaline", hero: "priest", save: m.save, ready: true, online: true }] });
-    } else if (m.t === "save") say({ t: "saved", at });
+        members: (mine = { name: m.name, hero: m.hero, save: m.save, s: 0, p: -1 }, seats()).map((x, i) => ({ name: x.name, hero: x.hero, save: x.save, ready: i > 0, online: true })) });
+    } else if (m.t === "start") {
+      // the fight, stepped as the relay does: my stick and card come back in a step, the partners walk in slow circles and take their first card
+      say({ t: "start", seed: 20270203, dungeon: "brightvale-9", heroic: false, heat: {}, in: 1000, seats: seats().map(({ name, hero, save }) => ({ name, hero, save })) });
+      const from = Date.now() + 1000;
+      clock = setInterval(() => {
+        const due = Math.floor((Date.now() - from) * 30 / 1000), s = [], k = sent;
+        for (; sent < due && s.length < 6; sent++) { s.push(seats().map((_, i) => (i ? (((sent >> 5) + i * 5) % 16 + 1) * 4 + (sent % 20 === 0 ? 1 : 0) : mine.s * 4 + mine.p + 1))); mine.p = -1; }
+        if (s.length) try { say({ t: "f", k, s }); } catch { clearInterval(clock); }
+      }, 33);
+    } else if (m.t === "in") { mine.s = m.s; if (m.p !== undefined) mine.p = m.p; }
+    else if (m.t === "done" || m.t === "leave") clearInterval(clock);
+    else if (m.t === "save") say({ t: "saved", at });
     else if (m.t === "lobbies") say({ t: "lobbies", list: [{ room: "ABCD", fight: "brightvale-9", heroic: false, seats: 2, lo: 5, hi: 9, roles: { tank: 1, healer: 0, damage: 1 }, host: "Tessaline", friend: true }] });
   });
 };
@@ -88,6 +101,12 @@ const SCENES = {
   ...Object.fromEntries(["rogue", "warrior", "mage"].map((hero) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], shop: WORN }; }), ...CLOSED, "demo.owned": "bundle_crypt" }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(4000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
     await s.play(400000, { every: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `shop-fight-${hero}-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall(`shop-fall-${hero}`); await s.page.waitForTimeout(3500); await s.shot(`shop-result-${hero}`, { fold: true }); } }])),
+  // a group fight: partners wearing the shop's pieces, in the lobby's list and in the dungeon (the made-up relay above)
+  "shop-party": { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], party: [["Tessaline", "rogue", { set: "bandit_king", back: "ghostbone", finish: "grave_grab" }], ["Brix", "warrior", { set: "gravekeeper", pet: "scraps" }], ["Pim", "priest", undefined]],
+    store: () => ({ ...save("young", (c, a) => { c.heroes.mage.level = 14; a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { mage: "snowy_owl" }, pet: "scraps" } }; }), ...CLOSED, "demo.owned": "set_snowy_owl,pet_scraps" }), run: async (s) => {
+      await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("shop-party", { fold: true });
+      await s.page.getByText(/^(Start the run|Lancer la partie)$/).last().click(); await s.page.waitForTimeout(6000);
+      for (let i = 0; i < 8; i++) { await s.shot(`shop-party-fight-${i}`, { fold: true }); if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.page.waitForTimeout(7000); } } },
   // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
   "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");
@@ -194,7 +213,7 @@ async function scene(name, lang, size) {
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }
   }, { at, store: def.gifts ? def.store() : claimed(def.day, def.store()), lang });
-  await ctx.routeWebSocket(() => true, online(at, def.offline));
+  await ctx.routeWebSocket(() => true, online(at, def.offline, def.party));
   const page = await ctx.newPage();
   await page.route((url) => !url.href.startsWith(origin) && !/^(data|blob):/.test(url.href), (route) => {
     if (!def.offline && /daily-run\.json/.test(route.request().url())) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(world(def.day)) });

@@ -18,6 +18,7 @@ import { parseCodex, type CodexState } from "../game/codex";
 import { parseEvents, type EventRecord } from "../game/winterEvent";
 import { parseFestivals, type FestivalState } from "../game/events";
 import { gameDay } from "../game/unlocks";
+import type { Wear } from "../play/looks";
 
 export interface Account {
   v: 1;
@@ -245,6 +246,8 @@ export async function writeAccount(a: Account): Promise<void> { try { await Asyn
 /** What a co-op partner's phone needs to build my hero the same way: my Hall ranks and renown (the relay passes it on).
  * 1.3: also the title and nameplate frame I show in the party list (looks only: an older phone ignores them). */
 export interface SeatAccount { hall: Record<string, number>; renown: number; title?: string; frame?: string;
+  /** What my hero wears from the shop, for my partners' phones to draw (game/shop.ts seatWear checks it; looks only). */
+  wear?: Wear;
   /** 1.2: the new weapons are open on this phone (game/unlocks.ts): a party run has them only when every seat says so. */
   arsenal?: boolean;
   /** This game deals a party's level-up cards at full speed behind a shield (engine CARD_SHIELD): a party does only when every seat says so. */
@@ -252,6 +255,7 @@ export interface SeatAccount { hall: Record<string, number>; renown: number; tit
 const shortId = (v: unknown): string | undefined => (typeof v === "string" && /^[a-z_0-9-]{1,24}$/.test(v) ? v : undefined);
 export const seatAccountOf = (raw: unknown): SeatAccount => {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-  const title = shortId(r["title"]), frame = shortId(r["frame"]);
-  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["shield"] === true ? { shield: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
+  const title = shortId(r["title"]), frame = shortId(r["frame"]), w = r["wear"] && typeof r["wear"] === "object" ? r["wear"] as Record<string, unknown> : {}, wear: Wear = {};
+  for (const kind of ["set", "back", "pet", "finish"] as const) { const id = shortId(w[kind]); if (id) wear[kind] = id; }
+  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(Object.keys(wear).length ? { wear } : {}), ...(r["shield"] === true ? { shield: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
 };

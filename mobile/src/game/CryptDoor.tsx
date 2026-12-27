@@ -2,7 +2,7 @@
 // today's boss waits in its own hall, the omen of the day hangs over it, the nine classes stand in two rows, one big button.
 import type { ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { usePullToRefresh } from "../ui/Screen";
@@ -19,6 +19,7 @@ import { CRYPT_SCENE, HEADLINER_ART } from "./eventScenes";
 import { GamePage, GoldButton, Panel, Pill, PlateButton, useBreath } from "./gameKit";
 import { SHORT_PHONE, fitSize } from "./textFit";
 import { g } from "./words";
+import { PRESS, appear } from "./motion";
 
 export function CryptDoor({ lang, onExit, onRefresh, arena, boss, omen, left, streak, loading, hero, onHero, locked, chars, playAs, onPlayAs, main, second, note, error, done, board }: {
   lang: Lang; onExit: () => void; onRefresh: () => Promise<unknown>; arena: { id: string; name: string }; boss: { id: string; name: string }; omen?: { name: string; text: string } | undefined; /** Until the next crypt. */ left: string; streak: string | null; loading: boolean;
@@ -30,7 +31,7 @@ export function CryptDoor({ lang, onExit, onRefresh, arena, boss, omen, left, st
   return <GamePage scene={CRYPT_SCENE[arena.id] ?? CRYPT_SCENE["crypt"]!} title={g(lang, "medalCrypt")} back={g(lang, "back")} onBack={onExit} right={<Pill>{left}</Pill>} {...(refresh ? { refreshControl: refresh } : {})}
     stage={<View style={{ height: size + (small ? 8 : 34), alignItems: "center", justifyContent: "flex-end" }}>
       <View style={st.shadow} />
-      <Animated.View entering={ZoomIn.springify().damping(13)}><Animated.Image source={HEADLINER_ART[boss.id] ?? PORTRAITS[boss.id]} style={[{ width: size, height: size }, breath]} resizeMode="contain" /></Animated.View>
+      <Animated.View entering={appear()}><Animated.Image source={HEADLINER_ART[boss.id] ?? PORTRAITS[boss.id]} style={[{ width: size, height: size }, breath]} resizeMode="contain" /></Animated.View>
       {streak ? <View style={{ position: "absolute", left: 10, top: 8 }}><Pill><Glyph k="streak" size={16} /> {streak}</Pill></View> : null}
     </View>}>
     <View style={{ alignItems: "center" }} accessible accessibilityLabel={`${w(lang, "title")}. ${arena.name}. ${w(lang, "boss")}: ${boss.name}`}>
@@ -45,7 +46,7 @@ export function CryptDoor({ lang, onExit, onRefresh, arena, boss, omen, left, st
       {done}
       {chars.length ? <View style={st.chars}>{chars.slice(0, 6).map((ch) => {
         const d = HEROES.find((h) => h.id === ch.hero)!, on = playAs?.id === ch.id, shut = locked && ch.hero !== hero;
-        return <Pressable key={ch.id} disabled={shut} onPress={() => onPlayAs(ch)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => [st.char, { borderColor: on ? "#ffb52e" : "#5a4070" }, shut && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.96 }] }]}>
+        return <Pressable key={ch.id} disabled={shut} onPress={() => onPlayAs(ch)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => [st.char, { borderColor: on ? "#ffb52e" : "#5a4070" }, shut && { opacity: 0.4 }, pressed && { transform: [{ scale: PRESS }] }]}>
           <Image source={PORTRAITS[ch.hero]} style={{ width: 34, height: 34 }} /><Text style={[st.charName, { color: readable(d.color) }]} numberOfLines={1}>{ch.name}</Text>
         </Pressable>;
       })}</View> : null}

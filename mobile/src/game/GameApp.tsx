@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
-import { warmGame } from "../play/skiaReady";
+import { warmGame, warmShop } from "../play/skiaReady";
 import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
@@ -68,7 +68,7 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { eventArt, SEASON_ART } from "./eventArt";
-import { titleName } from "./cosmetics";
+import { shownOutfit, titleName } from "./cosmetics";
 import { hubFestivals } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
 import { gameDay, gameNow, justOpened, unlocked, type UnlockDef } from "./unlocks";
@@ -285,6 +285,9 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   useShop();
+  const dressed = Object.keys(shownOutfit(account, homeHero ?? save?.hero ?? "warrior")).length > 0;
+  // the shop's sheet, after the fight's own (warmGame): only for a hero that wears something
+  useEffect(() => { if (!dressed) return; const t = setTimeout(() => { void warmShop().catch(() => undefined); }, 4000); return () => clearTimeout(t); }, [dressed]);
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
   const omen = run.rush ? omenDef(run.rush.omen) : undefined;

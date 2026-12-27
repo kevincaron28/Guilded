@@ -41,8 +41,10 @@ import { fallbackFight, fallbackPhase } from "./quickFallback";
 import type { QueueFight } from "./relay";
 import { cw, type CoopWord } from "./words";
 import { COOP_RULES, sameRules } from "./rules";
-import { frameDef, shownFrame, shownTitle, titleName } from "../game/cosmetics";
+import { frameDef, shownFrame, shownOutfit, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
+import { SHOP_ART } from "../game/HeroFigure";
+import { seatWear } from "../game/shop";
 import { afterRun, seasonPreview } from "../game/seasonRun";
 import { finishTidebreak } from "../game/springEvents";
 import { gameDay, gameNow, raidGate, raidVeteran, unlocked } from "../game/unlocks";
@@ -112,8 +114,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   const myName = () => { const n = name.trim() || link.me?.name || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
   // 1.3: and the title and nameplate frame I show in the party list (looks only)
-  const shown = () => { const title = shownTitle(account), frame = shownFrame(account); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}) }; };
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, ...shown(), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
+  // and what each hero wears from the shop, for everyone in the fight to see
+  const shown = (id: HeroId) => { const title = shownTitle(account), frame = shownFrame(account), wear = shownOutfit(account, id); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}), ...(Object.keys(wear).length ? { wear } : {}) }; };
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, ...shown(id), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
@@ -168,7 +171,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (!hero) return;
     const found = FIGHTS.find((d) => d.stage.id === fight);
     if (!found) return;
-    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, ...(unlocked("arsenal") ? { arsenal: true } : {}) } };
+    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, wear: shownOutfit(account, hero), ...(unlocked("arsenal") ? { arsenal: true } : {}) } };
     const size = found.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon;
     setFinished(null);
     fightDay.current = gameDay();
@@ -310,8 +313,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       // 1.3: each member's nameplate frame and title, as their phone sent them (none from an older phone)
       const looks = seatAccountOf((room.members[i]?.save as unknown as Record<string, unknown> | null)?.["account"]);
       const title = titleName(lang, looks.title);
+      const worn = seatWear(looks.wear, m.hero).set;
       return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={!m.online && { opacity: 0.5 }}><Nameplate frame={frameDef(looks.frame)} radius={12} style={[st.member, frameDef(looks.frame) && { borderWidth: 0 }]}>
-        <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}><Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} /></View>
+        <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}>{worn ? <Image source={SHOP_ART[worn]} style={{ width: 84, height: 84, marginLeft: -22, marginTop: -2 }} /> : <Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} />}</View>
         <View style={{ flex: 1 }}>
           <Text style={[st.memberName, { color: readable(def.color) }]} numberOfLines={1}>{m.name}{i === room.seat ? <> <Glyph k="star" size={13} /></> : null}</Text>
           {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}

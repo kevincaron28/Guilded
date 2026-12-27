@@ -45,6 +45,9 @@ export const LANDING_MS = 250;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Where a hero's companion stands: it trots after the hero, drawing only. */
+export interface Pet { x: number; y: number; side: "l" | "r"; at: number }
+
 export class Fx {
   particles: Particle[] = [];
   floaters: Floater[] = [];
@@ -70,9 +73,9 @@ export class Fx {
   private standing = new Set<number>();
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
+  /** The shop's companions, by whose they are, where each was last drawn (render.ts). */
+  pets = new Map<string, Pet>();
   /** Fallen monsters, drawn toppling and fading where they died (world units, real time ms; `monster` is its id or "boss"). */
-  /** The shop's companion, where it was last drawn (render.ts). */
-  pet: { x: number; y: number; side: "l" | "r"; at: number } | null = null;
   corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
   /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
   recoil = new Map<number, [number, number]>();

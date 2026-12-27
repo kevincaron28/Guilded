@@ -58,15 +58,30 @@ Painted in Kevin's ChatGPT from the game's own heroes on flat magenta; cut and p
 one picture with two poses (standing, striking). The other six classes need one each. What a fight draws sits in one small sheet
 (`atlas-shop.webp`, 0.6 MB) that loads only while something is worn.
 
+## How it moves and what it costs a fight
+
+- The page follows the calm menus (`mobile/src/game/motion.ts`): fades, a slow float on the pedestal, no zoom.
+- `node mobile/scripts/perf/run.mjs --worn` dresses every hero in everything. The frame's own work stays the same within chance (0.4 to
+  0.7 ms alone, with three and with five heroes), with 3 to 12 more drawing calls on top of 106 to 129. The small sheet takes about 8 MB
+  unpacked, and only when someone in the fight wears a piece. It is loaded while the home is idle, like the other sheets.
+- Not measured: a real phone.
+
+## In a group fight
+
+Each phone sends what its hero wears with its title and frame (`campaign/account.ts SeatAccount.wear`). Every other phone draws it: outfit,
+wings and companion on that hero, the outfit in the party's list, and the finisher of whoever has one when the boss falls (your own first).
+A phone believes only pieces it knows, on the hero they are for; an older version ignores them. It never changes the fight
+(`mobile/src/coop/wear.test.ts`). The relay passes it on as it is, so the bot needs no change.
+
 ## Left to do
 
-- [ ] Kevin's yes to the looks, the prices and the date.
-- [ ] Outfits for the paladin, hunter, priest, shaman, warlock and druid (after his yes to the first three).
-- [ ] Partners see it in co-op: send the outfit, wings and companion with the title and frame, and draw them on partners. Until then only
-      the player sees them there, which is the first thing buyers will ask about.
+- [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). Prices and date are still his to confirm.
+- [ ] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted in his ChatGPT once WoW is closed, then six stills for him.
+- [x] Partners see it in co-op.
+- [x] Remove ads and the supporter pack are on the shop page too (they stay in Settings).
 - [ ] Crypts keep the plain hero (every player's run looks the same); say so in the shop, or change it.
-- [ ] Bring the supporter pack and Remove ads onto the shop page, one place for every purchase.
 - [ ] A phone check of the frame rate with everything worn.
+- [ ] Merge. Kevin's yes, after the 7 January launch version is out.
 - [ ] Play Console: the seven products, a test purchase on a phone, the store text's line on purchases (English and French), the content
       rating's purchase answer. Each waits for Kevin's yes.
 - [ ] **Put it on sale**: activate the products. Kevin's yes, on its own.

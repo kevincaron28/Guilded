@@ -11,3 +11,4 @@ export const loadGame = (): Promise<typeof GameScreen> =>
 
 /** The browser preview loads Skia itself first: nothing to get ready ahead. */
 export const warmGame = async (): Promise<void> => undefined;
+export const warmShop = async (): Promise<void> => undefined;

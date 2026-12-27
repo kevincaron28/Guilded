@@ -6,6 +6,7 @@ import { weekWindow } from "./dungeon-periods.js";
 import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
 import { bossTally } from "./dungeon-boss-scoring.js";
+import { wingBossName } from "./dungeon-bosses.js";
 
 // Public dungeon score (website, 7.1). The same time rating as guild seasons, with the release
 // season's provisional all-level rules: 200 x target / time per route (50-400), the over-level
@@ -130,10 +131,10 @@ export function rateRun(run: ScoreRun, rules: BracketedRules = publicRules(), pl
 }
 
 /** Scarlet Monastery wing from the boss kills' names; the map id for every other dungeon. */
-export function publicRouteKey(instanceId: number, kills: { name?: string | undefined; success: boolean }[]): string | null {
+export function publicRouteKey(instanceId: number, kills: { id?: number | undefined; kind?: string | undefined; name?: string | undefined; success: boolean }[]): string | null {
   const all = ROUTE_WINGS[instanceId];
   if (!all) return String(instanceId);
-  const names = new Set(kills.filter(k => k.success && k.name).map(k => k.name!.trim().normalize("NFC").toLowerCase()));
+  const names = new Set(kills.filter(k => k.success).flatMap(k => wingBossName(instanceId, k) ?? []).map(name => name.trim().normalize("NFC").toLowerCase()));
   const wings = all.filter(([, bosses]) => bosses.some(b => names.has(b)));
   return wings.length === 1 ? `${instanceId}:${wings[0]![0]}` : null;
 }

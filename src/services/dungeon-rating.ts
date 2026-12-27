@@ -11,6 +11,7 @@ import { bossAdjusted, bossTally, skipAdjustedSeconds, skipTarget, validTally, t
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
+import { wingBossName } from "./dungeon-bosses.js";
 
 // Version 1 remains readable forever. New seasons use a frozen version 3 copy.
 export const DUNGEON_RATING_RULES = { version: 1, model: "distinct-dungeons", pointsPerDungeon: 100,
@@ -32,8 +33,8 @@ export function validDungeonKey(key: string): boolean {
 export function ratingDungeonKey(run: RatingRun): string {
   const wings = ROUTE_WINGS[run.instanceId];
   if (!wings) return String(run.instanceId);
-  const encounters = (run.competitionData as { encounters?: { name?: string; success?: boolean }[] } | null)?.encounters;
-  const names = new Set((Array.isArray(encounters) ? encounters : []).filter(e => e?.success === true).map(e => e.name?.trim().normalize("NFC").toLowerCase()));
+  const encounters = (run.competitionData as { encounters?: { id?: number; kind?: string; name?: string; success?: boolean }[] } | null)?.encounters;
+  const names = new Set((Array.isArray(encounters) ? encounters : []).filter(e => e?.success === true).map(e => wingBossName(run.instanceId, e)?.trim().normalize("NFC").toLowerCase()));
   const matches = wings.filter(([, bosses]) => bosses.some(name => names.has(name)));
   return matches.length === 1 ? `${run.instanceId}:${matches[0]![0]}` : String(run.instanceId);
 }

@@ -41,11 +41,11 @@ export function PaintedPlate({ skin, back, height, style, children }: { skin: Sk
   const art = FRAME_ART[skin], k = height / 322, end = { width: Math.round(330 * k), height };
   return <View style={[{ height }, style]}>
     <View style={{ position: "absolute", left: 150 * k, right: 150 * k, top: 130 * k, bottom: 32 * k, backgroundColor: back, borderRadius: 40 * k }} />
-    <Image source={art.bar} resizeMode="stretch" style={{ position: "absolute", left: end.width - 1, right: end.width - 1, height }} />
+    <View style={{ position: "absolute", left: end.width - 1, right: end.width - 1, height }}><Image source={art.bar} resizeMode="stretch" style={{ width: "100%", height }} /></View>
     <Image source={art.end} style={[end, { position: "absolute", left: 0 }]} />
     <Image source={art.end} style={[end, { position: "absolute", right: 0, transform: [{ scaleX: -1 }] }]} />
     <View style={[st.crestRow, { top: 0 }]}><Image source={art.crest} style={{ width: 200 * k, height: 168 * k }} /></View>
-    <View style={{ position: "absolute", left: 186 * k, right: 186 * k, top: 142 * k, bottom: 42 * k, alignItems: "center", justifyContent: "center" }}>{children}</View>
+    <View style={{ position: "absolute", left: 180 * k, right: 180 * k, top: 142 * k, bottom: 42 * k, alignItems: "center", justifyContent: "center" }}>{children}</View>
   </View>;
 }
 

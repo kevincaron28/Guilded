@@ -458,6 +458,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // the weapon's quality glows softly around the hero (green, blue, purple)
   const wq = WEAPON_GLOW[HERO_LOOK.weapon];
   if (wq) radial(canvas, k.glow, heroX, heroY - 10, 46, [c4(wq[0], wq[1], wq[2], 0.22 + 0.06 * Math.sin(t * 3)), c4(wq[0], wq[1], wq[2], 0)], null);
+  // a painted set is dark and red like much of the crowd: a warm light on the ground keeps its hero easy to find
+  if (images.skin && !(session.partners.length && !run.alive)) radial(canvas, k.glow, heroX, heroY + 4, 52, [c4(1, 0.72, 0.28, 0.42), c4(1, 0.5, 0.15, 0.16), c4(1, 0.4, 0.1, 0)], [0, 0.55, 1]);
   k.glow.setShader(null);
 
 

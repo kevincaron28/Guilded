@@ -72,7 +72,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
           <View style={st.plateRow}>
             <Text style={st.plateLevel}>{r.level}</Text>
             <View style={{ flexShrink: 1 }}>
-              <Text style={st.plateTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
+              <Text style={[st.plateTitle, (title?.length ?? 0) > 11 && { fontSize: 11 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
               <View style={[st.track, st.plateTrack]}><View style={[st.fill, { height: 4, backgroundColor: "#ffb35a", width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
             </View>
           </View>
@@ -139,7 +139,7 @@ const st = StyleSheet.create({
   scene: { width: "100%", height: "100%" },
   top: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10 },
   account: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GLASS, borderRadius: 24, paddingRight: 12, paddingVertical: 3, paddingLeft: 3 },
-  plate: { flexGrow: 1, flexShrink: 1, maxWidth: 186, marginLeft: -6, marginTop: -6 },
+  plate: { width: 190, flexShrink: 1, minWidth: 136, marginLeft: -6, marginTop: -6 },
   plateRow: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
   plateLevel: { color: "#ffd98a", fontSize: 19, fontWeight: "900", ...TITLE },
   plateTitle: { color: "#ffcf7a", fontSize: 13, fontWeight: "800", ...TITLE },

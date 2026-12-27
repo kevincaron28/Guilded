@@ -67,7 +67,7 @@ export const characterCommand = new SlashCommandBuilder()
     .addUserOption((option) => option.setName("player").setDescription("New owner").setRequired(true)))
   .addSubcommand((subcommand) => subcommand
     .setName("autolink")
-    .setDescription("Link characters named like a member."))
+    .setDescription("Link by full name, ask about the rest."))
   .addSubcommand((subcommand) => subcommand
     .setName("claimdm")
     .setDescription("Claim DMs on or off")
@@ -308,8 +308,14 @@ ${PANEL_HINT}`,
     }
     if (subcommand === "autolink") {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      const linked = await autoLinkUnclaimed(interaction.guild!, prisma, context.guildId);
-      await interaction.editReply({ content: linked.length ? `Asked "Is this your character?" (nothing links unless they say yes): ${linked.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ")}.` : "Nothing new matched by name (a Discord nickname must be the character's name, e.g. \"Ray\" or \"[GOLD] Ray\"). Each owner can DM the bot their character's full name (First Last), or type it in the guild-invite channel; /officer character link does it for them." });
+      const matched = await autoLinkUnclaimed(interaction.guild!, prisma, context.guildId);
+      const list = (rows: typeof matched) => rows.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ");
+      const linked = matched.filter((row) => row.linked), asked = matched.filter((row) => !row.linked);
+      await interaction.editReply({ content: [
+        linked.length ? `Linked by full name, each told by private message: ${list(linked)}.` : "",
+        asked.length ? `Asked "Is this your character?" (nothing links unless they say yes): ${list(asked)}.` : "",
+        matched.length ? "" : "Nothing new matched by name. A Discord name that is the character's full name (First Last) links it; a looser match asks the member. Each owner can DM the bot their character's full name, or type it in the guild-invite channel; /officer character link does it for them."
+      ].filter(Boolean).join("\n").slice(0, 2000), allowedMentions: { parse: [] } });
       return;
     }
     const wanted = interaction.options.getString("name", true).trim();

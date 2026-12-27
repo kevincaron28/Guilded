@@ -65,6 +65,14 @@ export function linkUndoRows(lang: Lang, characters: readonly UndoCharacter[], b
   return rows;
 }
 
+/** The "Not mine" buttons of a link made from a Discord name (character-ask.ts tellNameLinked): the same confirm step and refusal. */
+export function notMineRow(lang: Lang, characters: readonly UndoCharacter[]): ActionRowBuilder<ButtonBuilder> {
+  const shown = characters.slice(0, MAX_NOT_MINE_BUTTONS);
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(shown.map((character) =>
+    new ButtonBuilder().setCustomId(`${NOT_MINE_BUTTON}${character.id}`).setStyle(ButtonStyle.Secondary)
+      .setLabel((shown.length === 1 ? t(lang, "ask.no") : `${t(lang, "ask.no")}: ${displayCharacterName(character)}`).slice(0, 80))));
+}
+
 /** One line per character: main first, full name, class and level. */
 export function linkedLines(lang: Lang, characters: readonly LinkedCharacter[], book: Parameters<typeof displayCharacterName>[1]): string {
   const ordered = [...characters].sort((a, b) => Number(b.isMain) - Number(a.isMain) || a.name.localeCompare(b.name));

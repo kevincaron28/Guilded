@@ -168,6 +168,7 @@ export function createGuildService(database: PrismaClient) {
       onboardingNudge?: boolean;
       gameReminderAuto?: boolean;
       linkReminderAuto?: boolean;
+      nameLinkEnabled?: boolean;
       gameRemindAllAt?: Date | null;
       farewellChannelId?: string | null;
       farewellMessageTemplate?: string | null;

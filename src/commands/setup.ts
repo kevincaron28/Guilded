@@ -27,7 +27,8 @@ import type { GuildSettings } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { config } from "../config.js";
 import { classLeaderRoleName, hasPermission, isPermissionRole, permissionRoleNames, roleNamesFor, type Permission } from "../permissions.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { currentEdition } from "../services/edition-context.js";
+import { editionClass, editionClasses } from "../services/edition-facts.js";
 import { commandVisibility } from "../services/command-visibility.js";
 import { inviteChannelCandidates, pickInviteChannel } from "../services/invite-extras.js";
 import { formatChecks, progressLine, publicSharingNotice, requiredProgress, setupChecks, setupComplete, setupErrorNote, type ChannelFact, type SetupFacts } from "../services/setup-status.js";
@@ -317,11 +318,12 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       button("create-optional-roles", T("Create optional roles ({count})", { count: missingOptional.length }), ButtonStyle.Secondary, missingOptional.length === 0),
       button("give-gm", T("Give me {gm}", { gm: roleName("guildMaster") }), ButtonStyle.Secondary, !has("guildMaster"))
     ]));
-    // One Class Leader role per class, picked from a menu (only the classes your guild plays).
+    // One Class Leader role per class, picked from a menu (only the classes your guild plays, from its WoW version).
+    const classes = editionClasses(currentEdition());
     components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
       .setCustomId("setup:class-leaders").setPlaceholder(T("Create a Class Leader role per class..."))
-      .setMinValues(1).setMaxValues(FOREVER_CLASSES.length)
-      .addOptions(FOREVER_CLASSES.map((className) => ({
+      .setMinValues(1).setMaxValues(classes.length)
+      .addOptions(classes.map((className) => ({
         label: classLeaderRoleName(className, lang),
         value: className,
         ...(guild.roles.cache.some((role) => role.name === classLeaderRoleName(className, "en") || role.name === classLeaderRoleName(className, "fr")) ? { description: T("Already exists") } : {})
@@ -707,7 +709,7 @@ async function createOptionalRoles(guild: DiscordGuild, lang: Lang): Promise<str
 async function createClassLeaderRoles(guild: DiscordGuild, lang: Lang, classes: string[]): Promise<string> {
   await guild.roles.fetch();
   const created: string[] = [];
-  for (const className of classes.filter((name) => (FOREVER_CLASSES as readonly string[]).includes(name))) {
+  for (const className of classes.filter((name) => editionClass(name, currentEdition()))) {
     const scope = currentGuildScope();
     if (scope?.permissionRoles) {
       const key = `classLeader:${className}`;

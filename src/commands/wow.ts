@@ -3,6 +3,7 @@ import { EDITION_LABELS, SYNCED_EDITIONS } from "../../companion/game-edition.mj
 import { prisma } from "../database.js";
 import { createGuildService } from "../services/guild.js";
 import { provisionWowGuild } from "../services/wow-guilds.js";
+import { serverClassesChanged } from "./edition-choices.js";
 import { interactionGuildScope, loadGuildScope, runInGuildScope } from "../services/guild-scope.js";
 import { hasPermission } from "../permissions.js";
 
@@ -45,6 +46,8 @@ export async function executeWow(interaction: ChatInputCommandInteraction): Prom
       ...(interaction.options.getRole("officers") ? { officer: interaction.options.getRole("officers")!.id } : {}),
       ...(interaction.options.getRole("members") ? { member: interaction.options.getRole("members")!.id } : {})
     });
+    // Its classes join the class lists of /apply and /character add in this server.
+    await serverClassesChanged(root.discordId).catch((error: unknown) => console.warn("Class lists not refreshed", error));
     await interaction.editReply(`Created **${space.name} · ${EDITION_LABELS[gameEdition]}**. ID: \`${space.scopeGuildId}\`. Use /character guild or /setup guild channel, then /setup start in that guild's channel.`);
     return;
   }

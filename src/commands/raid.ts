@@ -29,6 +29,7 @@ import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { SIGNUP_CHARACTER_SELECT, loadClassEmojis, cleanCharacterName, displayCharacterName } from "../services/character-display.js";
 import { guildLockouts, lockoutsOf, raidInstanceOf } from "../services/raid-progress.js";
+import { currentEdition } from "../services/edition-context.js";
 import { guildEdition } from "../services/game-edition.js";
 import { signupLayout } from "../services/signup-layout.js";
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
@@ -37,7 +38,7 @@ import { specDisplayName } from "../wow-specializations.js";
 import { expandBossList } from "../services/group-form.js";
 import { signupClassOf, signupDpsKind } from "../services/raid.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { editionClass, editionClasses } from "../services/edition-facts.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
@@ -226,7 +227,7 @@ async function specMenu(raidId: string, memberId: string, lang: Lang): Promise<A
   if (!signup || signup.status === "CANCELLED" || !character) return [];
   const specs = specsForRole(character.className, signup.role);
   if (specs.length < 2) return [];
-  const name = (spec: (typeof specs)[number]) => specDisplayName(spec, lang, true);
+  const name = (spec: (typeof specs)[number]) => specDisplayName(spec, lang, true, currentEdition());
   const own = specs.find(spec => spec.name === character.spec);
   const kindWord = (spec: (typeof specs)[number]) => {
     const kind = dpsKind(character.className, spec.name);
@@ -248,10 +249,10 @@ async function classMenu(raidId: string, guildId: string, memberId: string, lang
   const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } }, select: { status: true, member: { select: { signupClass: true } } } });
   if (!signup || signup.status === "CANCELLED") return none;
   if (await prisma.character.count({ where: { memberId, member: { guildId } } })) return none;
-  const picked = signup.member.signupClass;
+  const picked = signup.member.signupClass, classes = editionClasses(await guildEdition(prisma, guildId));
   return { unknown: !picked, rows: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${RAID_CLASS_PREFIX}${raidId}`).setPlaceholder(t(lang, "signup.classPrompt"))
-    .addOptions(FOREVER_CLASSES.map(value => ({ label: lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value, value, default: picked === value }))))] };
+    .addOptions(classes.map(value => ({ label: lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value, value, default: picked === value }))))] };
 }
 // The class menu (no saved character) and the spec menu under a signup reply.
 async function signupMenus(raidId: string, guildId: string, memberId: string, lang: Lang) {
@@ -884,7 +885,7 @@ export async function handleRaidSpecSelect(interaction: StringSelectMenuInteract
     const saved = await raidService.setSignupSpec(raidId, guild.id, member.id, value && value !== "current" ? value : null);
     await tellPromoted(interaction, saved.promoted);
     content = saved.chosen
-      ? t(lang, "reply.specSaved", { spec: specDisplayName(saved.chosen, lang), kind: saved.role === "DPS" && saved.kind ? t(lang, `role.${saved.kind}` as const) : t(lang, `role.${saved.role}` as const) })
+      ? t(lang, "reply.specSaved", { spec: specDisplayName(saved.chosen, lang, false, currentEdition()), kind: saved.role === "DPS" && saved.kind ? t(lang, `role.${saved.kind}` as const) : t(lang, `role.${saved.role}` as const) })
       : t(lang, "reply.specCleared");
   } catch (error) {
     if (!(error instanceof DpsKindFullError)) throw error;
@@ -934,9 +935,10 @@ async function classRolePanel(raidId: string, guildId: string, memberId: string,
   const current = active ?? await rememberedRaidRole(prisma, guildId, memberId, signup?.characterId);
   const classLabel = (value: string) => lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value;
   const rows: ActionRowBuilder<StringSelectMenuBuilder>[] = [];
+  const classes = own ? [] : editionClasses(await guildEdition(prisma, guildId));
   if (!own) rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${RAID_PREF_PREFIX}${raidId}:class`).setPlaceholder(t(lang, "signup.classPrompt"))
-    .addOptions(FOREVER_CLASSES.map(value => ({ label: classLabel(value), value, default: className === value })))));
+    .addOptions(classes.map(value => ({ label: classLabel(value), value, default: className === value })))));
   rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${RAID_PREF_PREFIX}${raidId}:role`).setPlaceholder(t(lang, "signup.rolePrompt"))
     .addOptions(rolesForClass(className).map(role => ({ label: t(lang, `role.${role}` as const), value: role, default: current === role })))));
@@ -982,7 +984,7 @@ export async function handleRaidPrefSelect(interaction: StringSelectMenuInteract
   const lines: string[] = [];
   let changed = false;
   if (kind === "class") {
-    if (!(FOREVER_CLASSES as readonly string[]).includes(value)) return;
+    if (!editionClass(value, await guildEdition(prisma, guild.id))) return;
     if (await prisma.character.count({ where: { memberId: member.id, member: { guildId: guild.id } } })) {
       lines.push(t(lang, "reply.hasCharacter"));
     } else {

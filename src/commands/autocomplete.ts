@@ -108,7 +108,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     } else if (focused.name === "race") {
       choices = raceSuggestions(query);
     } else if (focused.name === "spec") {
-      choices = specSuggestions(interaction.options.getString("class"), query);
+      choices = specSuggestions(interaction.options.getString("class"), query, currentEdition());
     } else if (focused.name === "availability") {
       choices = availabilitySuggestions(query);
     } else if (focused.name === "character" && command === "apply") {

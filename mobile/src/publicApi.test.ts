@@ -100,6 +100,9 @@ describe("(10.0) role grade boards", () => {
     const board = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3 }, players: [{ rank: 1, name: "Aye", class: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }, { rank: 2 }] });
     expect(board).toEqual({ role: "tank", minCohort: 20, minDungeons: 3, players: [{ rank: 1, name: "Aye", className: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }] });
     expect(parseRoleBoard({ role: "x", players: [] }).role).toBe("dps");
+    // (27 December 2026) Role grades are beta: the site's line in both languages, or none when it sends no complete one.
+    expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." } }).betaNote).toEqual({ en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." });
+    expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta only" } }).betaNote).toBeUndefined();
     expect(() => parseRoleBoard(null)).toThrow();
     expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
   });

@@ -26,6 +26,8 @@ export interface SignupEmbedInput {
   classEmojis?: ClassEmojis;
   now?: Date;
   core?: { name: string; members: CoreRow[] } | undefined;
+  // A private core raid (core-privacy.ts): its open spots are the core's, not the whole guild's.
+  coreOnly?: boolean | undefined;
   // Open raids (services/open-raid.ts): the loot method's label and the leader's name (null: one is wanted).
   openRaid?: { open: boolean; loot: string | null; leader: string | null } | undefined;
   // In-game calendar answers of characters not linked to Discord ("Name", "Name?" for tentative; services/calendar-sync.ts).
@@ -140,10 +142,10 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     embed.addFields({ name: t(lang, "signup.core"), value: `**${core.name}** — ${t(lang, "signup.coreLegend")}`, inline: false });
     if (missing.length) embed.addFields({ name: t(lang, "signup.coreMissing", { count: missing.length }), value: clip(missing.map((m) => `${label(m)} (${roleName(m.role)})`)), inline: false });
     if (benchFree.length) embed.addFields({ name: t(lang, "signup.benchFree", { count: benchFree.length }), value: clip(benchFree.map((m) => `🪑 ${label(m)} (${roleName(m.role)})`)), inline: false });
-    // Not enough core members for tonight: anyone in the guild can take the free slots.
+    // Not enough core members for tonight: anyone in the guild can take the free slots, unless the raid is still private to the core.
     const free = raid.status === "PLANNED" ? openSpots(caps, signups) : [];
     if (free.length) {
-      embed.addFields({ name: t(lang, "signup.openSpots"), value: free.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open} ${roleName(spot.role)}`).join(" · "), inline: false });
+      embed.addFields({ name: t(lang, input.coreOnly ? "signup.openSpotsCore" : "signup.openSpots"), value: free.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open} ${roleName(spot.role)}`).join(" · "), inline: false });
     }
   }
   if (signups.some(row => row.fromGame)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, "signup.gameLegend")}`.trim() });

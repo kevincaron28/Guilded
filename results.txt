@@ -1,0 +1,16 @@
+offline check: 1 packets transmitted, 0 received, 100% packet loss, time 0ms
+installed versionCode=30 versionName=1.3.3
+--- opening
+fight 1 opened in 9.6 s: [(3.1, 'other'), (4.2, 'black'), (9.6, 'fight')]
+fight 2 opened in 8.3 s: [(3.0, 'other'), (8.3, 'fight')]
+fight 3 opened in 8.9 s: [(3.7, 'other'), (8.9, 'fight')]
+fight 4 opened in 8.5 s: [(3.2, 'other'), (8.5, 'fight')]
+--- sound
+fight sound from 8 s to 42 s
+--- winning
+try 1 (veteran): OVERRUN! | Wolves at the Fence | 2894 | monsters | best PULL | x71 | best combo | 456 | Gnashfang the Pack Leader got you! | Gnashfang the Pack Leader had 22% Health left | Leave the red circles before they fill up. | +8,380 | 2 | 76 | 13 | +11 | +173 | Experience | Gold | Embers | Renown | REVENGE!
+try 2 (young): OVERRUN! | The Unbroken Boar | 1528 | monsters | best PULL | x65 | best combo | 448 | Tusker the Unbroken got you! | Tusker the Unbroken hadn't even arrived | Leave the red circles before they fill up. | +101 | 9 | 7 | +8 | +116 | Experience | Gold | Embers | Renown | ✓ Bounty done: Slay 1500 monste
+try 3 (veteran): OVERRUN! | Wolves at the Fence | 3722 | monsters | best PULL | x66 | best combo | 784 | Gnashfang the Pack Leader got you! | Gnashfang the Pack Leader had 49% Health left | Leave the red circles before they fill up. | +10,213 | 3 | 44 | 66 | +13 | +210 | Experience | Gold | Embers | Renown | REVENGE
+try 4 (young): OVERRUN! | The Unbroken Boar | 2473 | monsters | best PULL | x61 | best combo | 568 | Tusker the Unbroken got you! | Tusker the Unbroken had 76% Health left | Leave the red circles before they fill up. | +122 | 11 | 75 | +12 | +175 | Experience | Gold | Embers | Renown | ✓ Bounty done: Slay 1500 mon
+try 5 (veteran): OVERRUN! | Wolves at the Fence | 2505 | monsters | best PULL | x58 | best combo | 627 | Gnashfang the Pack Leader got you! | Gnashfang the Pack Leader had 65% Health left | Leave the red circles before they fill up. | +7,523 | 2 | 44 | 10 | +10 | +156 | Experience | Gold | Embers | Renown | REVENGE!
+crashes in the phone's log: 0

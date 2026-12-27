@@ -40,7 +40,20 @@ try {
     if (!here.length) continue;
     const required = list?.bosses.filter((b) => !b.optional) ?? [];
     console.log(`\n# ${key} ${list?.name ?? here[0]!.dungeonName} target ${rules.targets[key] ?? "none"} band ${band ? `${band.min}-${band.max}` : "none"}`);
-    if (list) console.log(`BOSSES ${list.bosses.map((b) => `${b.optional ? "opt" : required.indexOf(b) + 1}=${b.name} ${here.filter((r) => kills(r).some((k) => isBoss(b, k))).length}/${here.length}`).join("; ")}`);
+    // cost: seconds from the kill before it (or the start) to this boss's kill, in full clears only: middle and the middle half.
+    const cost = new Map<string, number[]>();
+    for (const run of here) {
+      const tally = bossTally(run.instanceId, run.evidence?.encounters);
+      if (!list || !tally || tally.killed < tally.total || !run.evidence?.startedAt) continue;
+      let last = run.evidence.startedAt.getTime() / 1000;
+      for (const kill of kills(run).filter((k) => typeof k.at === "number").sort((x, y) => x.at! - y.at!)) {
+        const boss = list.bosses.find((b) => isBoss(b, kill));
+        if (boss) cost.set(boss.name, [...cost.get(boss.name) ?? [], Math.max(0, Math.round(kill.at! - last))]);
+        last = kill.at!;
+      }
+    }
+    const spread = (name: string) => { const v = (cost.get(name) ?? []).sort((x, y) => x - y), q = (f: number) => v[Math.floor((v.length - 1) * f)]; return v.length ? ` cost ${q(0.5)} (${q(0.25)}-${q(0.75)}, ${v.length})` : ""; };
+    if (list) console.log(`BOSSES ${list.bosses.map((b) => `${b.optional ? "opt" : required.indexOf(b) + 1}=${b.name} ${here.filter((r) => kills(r).some((k) => isBoss(b, k))).length}/${here.length}${spread(b.name)}`).join("; ")}`);
     console.log(here.map((run) => {
       const verdict = rateRun(run, rules), tally = bossTally(run.instanceId, run.evidence?.encounters);
       const missed = required.map((b, i) => !b.final && !kills(run).some((k) => isBoss(b, k)) ? String(i + 1) : "").filter(Boolean).join("+");

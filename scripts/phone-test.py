@@ -168,15 +168,19 @@ def opening():
         shell(f"am start -a android.intent.action.VIEW -d trashpull://open/settings {PKG}"); time.sleep(3); shell("input keyevent KEYCODE_BACK"); time.sleep(4); shot(f"opening-{n}-home")
 def sound():
     animations(True); shell("cmd media_session volume --stream 3 --set 15; media volume --stream 3 --set 15"); put("young"); launch(6)
-    rec = subprocess.Popen(["parec", "-s", os.environ["PULSE_SERVER"], "-d", "rec.monitor", "--file-format=wav", "--rate=44100", "--channels=2", os.path.join(OUT, "fight.wav")])
     time.sleep(8); t0 = time.time(); tap(540, 1560)
     for t in range(26):
         swipe(t, ms=700); tap(960, 1690)
         if t % 3 == 2: tap(540, 1290)
-    say("fight sound from 8 s to", round(time.time() - t0 + 8), "s"); rec.terminate()
+    say("fight sound from 8 s to", round(time.time() - t0 + 8), "s after the game opened")
 def winning():
     saves["veteran"] = json.loads(json.dumps(saves["veteran"])); a = saves["veteran"]["trashpull.account.v1"]; a = json.loads(a) if isinstance(a, str) else a
     a["hall"] = {"vigor": 5, "might": 5, "insight": 5, "greed": 5, "celerity": 5, "keen_eye": 5, "fleet": 3, "reach": 3, "mending": 3, "breadth": 3, "second_look": 2}; saves["veteran"]["trashpull.account.v1"] = a
+    for who in ("veteran", "young"):
+        # a much stronger hero in the same looks: only the numbers on the gear change, so the script can live to the win screen
+        c = saves[who]["trashpull.campaign.v1"]; c = json.loads(c) if isinstance(c, str) else c
+        for h in c["heroes"].values(): h["gear"]["chest"]["stats"] = {"stamina": 6000, "power": 900}
+        saves[who]["trashpull.campaign.v1"] = c
     animations(False)
     for go, who in enumerate(("veteran", "young", "veteran", "young", "veteran"), 1):
         put(who); launch(); button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (540, 1560)); tap(*button, 3); ended = None
@@ -196,6 +200,6 @@ if MODE == "solo":
     for fn in (update, menus, settings, solo, win, background): part(fn)
 elif MODE == "again":
     adb("install", "-r", "-g", APK); say("installed", version()); launch(25)
-    for fn in (opening, sound, winning): part(fn)
+    part({"sound": sound}.get(os.environ.get("ONLY"), winning))
 else: part(coop)
 crashes()

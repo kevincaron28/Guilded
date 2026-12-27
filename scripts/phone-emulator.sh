@@ -29,9 +29,7 @@ echo no | avdmanager create avd -n smoke -k "$image" --force -p "$ANDROID_AVD_HO
 emulator -list-avds
 sound="-noaudio"
 if [ -n "${SOUND:-}" ]; then
-  sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null; export PULSE_SERVER=unix:/tmp/pulse.sock
-  pulseaudio -n -D --exit-idle-time=-1 -L "module-native-protocol-unix socket=/tmp/pulse.sock auth-anonymous=1" -L "module-null-sink sink_name=rec"
-  sleep 2; pactl set-default-sink rec; pactl info | grep -i "default sink"; sound="-audio pa"
+  emulator -help-audio || true; export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=/tmp/fight.wav QEMU_WAV_FREQUENCY=44100; sound="-audio wav"
 fi
 nohup emulator -avd smoke -no-window -gpu swiftshader_indirect $sound -no-boot-anim -camera-back none \
   -no-snapshot -accel on >"$RUNNER_TEMP/emulator.log" 2>&1 &
@@ -54,4 +52,5 @@ if [ "$MODE" = calendar ]; then
   grep -v "THUMB" /tmp/walk.txt > "$out/results.txt"
 else python3 "$here/phone-test.py" "$MODE" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$apk" ${OLD_APK:-} || status=$?; fi
 adb emu kill || true
+sleep 5; ls -l /tmp/*.wav "$PWD"/*.wav 2>/dev/null || true; [ -f /tmp/fight.wav ] && cp /tmp/fight.wav "$out/fight.wav" || true
 exit $status

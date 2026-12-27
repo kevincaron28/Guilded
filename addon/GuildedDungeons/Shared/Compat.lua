@@ -256,9 +256,11 @@ end
 -- One reading: { sec = meter seconds, sources = { [guid or name] = { guid =, name =, d =, h =, t =, i =, x =, a = } }, has = { a = true } },
 -- or nil when the meter is missing, the player is in combat, or any value of the five main stats is hidden. An extra stat
 -- (compat.meterExtraKeys) whose list is missing or holds a hidden value is left out (has[key] stays false) and the rest is kept.
+-- (10.4.0) Without a reading the second value says why: "off" (no meter in this client), "combat" or "hidden".
 -- Names are normalized like the run's player keys.
 function compat.readMeter()
-  if not compat.meterAvailable() or compat.inCombat() then return nil end
+  if not compat.meterAvailable() then return nil, "off" end
+  if compat.inCombat() then return nil, "combat" end
   local owners = petOwners()
   local sources, sec, has = {}, nil, {}
   -- The list of one stat as { [id] = { guid, name, amount } }, or nil when the list is missing, or false when a value is hidden.
@@ -297,7 +299,7 @@ function compat.readMeter()
   end
   for _, key in ipairs(compat.meterStatKeys) do
     local list = collect(key)
-    if list == false then return nil end
+    if list == false then return nil, "hidden" end
     if list then keep(key, list) end
   end
   for _, key in ipairs(compat.meterExtraKeys) do

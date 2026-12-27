@@ -5,6 +5,8 @@
 //   1. cd mobile
 //      (PowerShell) $env:EXPO_PUBLIC_GUILDED_WEB_URL = "http://127.0.0.1:8767"; npx.cmd expo export -p web --clear --output-dir <dir>
 //   2. node mobile/store/capture-screenshots.mjs <dir> <outDir> [en|fr] [featureHtmlPath]
+//      With GUILDED_SITE_SHOTS=1 it takes the website's three pictures that name a raid instead (site/images/phone/app-guild-raids,
+//      app-raid-prep and app-applications: save them as 360x640 webp). GUILDED_BROWSER is another Chromium browser to use, e.g. google-chrome.
 // Painted badges and header pictures are read from this repository's site/ folder.
 /* global WebSocket */
 import { spawn } from "node:child_process";
@@ -17,13 +19,16 @@ import { fileURLToPath } from "node:url";
 const [exportDir, outDir, lang = "en", featureHtml] = process.argv.slice(2);
 if (!exportDir || !outDir || !["en", "fr"].includes(lang)) throw new Error("usage: capture-screenshots.mjs <webExportDir> <outDir> [en|fr] [featureHtml]");
 mkdirSync(outDir, { recursive: true });
-const fr = lang === "fr";
+const fr = lang === "fr", siteShots = process.env.GUILDED_SITE_SHOTS === "1";
 const say = (en, french) => fr ? french : en;
 const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site");
 const APP_PORT = 8767;
 const ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 
-// ---- Made-up data. Names, guild, server, places and items are invented. ----
+/** The applications to a guild show to its officers only: the site pictures switch this on for that one. */
+let officerView = false;
+// ---- Made-up data. Names, guild, server, places and items are invented. Raids, bosses and dungeons keep one English name in the
+// French pictures too, as the app shows them. ----
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const at = (offset) => new Date(Date.now() + offset).toISOString();
 /** 20:00 local time, `days` from today: raid nights look like raid nights whenever the pictures are taken. */
@@ -40,23 +45,23 @@ const character = (id, name, className, spec, level, isMain, rank, role) => ({
 });
 const api = {
   "/api/v1/hub": () => ({
-    me: { officer: false, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
+    me: { officer: officerView, raidLeader: false }, updatedAt: at(-HOUR), guild: { name: "Northwind", edition: "forever" },
     characters: [character("char-aelira", "Aelira Dawnmere", "Priest", say("Holy", "Sacré"), 60, true, "Raider", "HEALER"), character("char-borin", "Borin Ashguard", "Warrior", say("Protection", "Protection"), 58, false, "Raider", "TANK")],
     reserves: { writable: false, list: null, items: [], mineCount: 0, cores: [] }
   }),
   "/api/v1/manage": () => ({ me: { officer: false, raidLeader: false }, updatedAt: at(-HOUR), edition: "forever", guildName: "Northwind", characters: [], cores: [] }),
   "/api/v1/standings": () => ({
     gameEdition: "forever", wowGuildName: "Northwind", updatedAt: at(-HOUR),
-    nextRaid: { id: RAID_1, title: say("Barrow Deeps", "Les Profondeurs"), scheduledAt: evening(1), core: say("Thursday", "Jeudi"), coreId: "core-thu",
+    nextRaid: { id: RAID_1, title: "Barrow Deeps", scheduledAt: evening(1), core: say("Thursday", "Jeudi"), coreId: "core-thu",
       players: [{ name: "Aelira-Stonehall", role: "HEALER" }, { name: "Borin-Stonehall", role: "TANK" }, { name: "Doran-Stonehall", role: "DPS" }], maybe: ["Cindra-Stonehall"] },
-    raids: [{ id: RAID_1, title: say("Barrow Deeps", "Les Profondeurs"), at: evening(1), core: say("Thursday", "Jeudi"), note: say("Bring flasks.", "Apportez vos flacons.") },
-      { id: RAID_2, title: say("Emberhold", "Fort-Braise"), at: evening(4), core: say("Sunday", "Dimanche"), note: "" }],
+    raids: [{ id: RAID_1, title: "Barrow Deeps", at: evening(1), core: say("Thursday", "Jeudi"), note: say("Bring flasks.", "Apportez vos flacons.") },
+      { id: RAID_2, title: "Emberhold", at: evening(4), core: say("Sunday", "Dimanche"), note: "" }],
     standings: [{ character: "Aelira-Stonehall", realm: "Stonehall", main: true, ep: 1400, gp: 220, pr: 6.36 }, { character: "Borin-Stonehall", realm: "Stonehall", main: false, ep: 800, gp: 300, pr: 2.67 }]
   }),
   "/api/v1/me/raid-signups": () => ({ raids: [{ raidId: RAID_1, status: "SIGNED_UP", role: "HEALER", late: false, closesAt: evening(1) }] }),
   "/api/v1/mobile/device": () => ({ enabled: true, helpCalls: true, raidSpots: true }),
   "/api/v1/me/guild-feed": () => ({ days: 14, items: [
-    { kind: "raidKill", at: evening(-1, 21, 40), actor: "Northwind", boss: say("The Ashen King", "Le Roi des cendres"), instance: say("Barrow Deeps", "Les Profondeurs") },
+    { kind: "raidKill", at: evening(-1, 21, 40), actor: "Northwind", boss: "The Ashen King", instance: "Barrow Deeps" },
     { kind: "donation", at: evening(-1, 20, 15), actor: "Borin", copper: 250000 },
     { kind: "join", at: evening(-1, 19, 5), actor: "Fenn" },
     { kind: "promote", at: evening(-2, 22, 10), actor: "Mira", target: "Cindra", rank: "Raider" },
@@ -91,18 +96,36 @@ const api = {
     { id: "char-aelira", name: "Aelira Dawnmere", isMain: true, trust: "confirmed", level: 60, className: "Priest", serverName: "Northwind", inGuild: true, guildRank: "Raider" },
     { id: "char-borin", name: "Borin Ashguard", isMain: false, trust: "confirmed", level: 58, className: "Warrior", serverName: "Northwind", inGuild: true, guildRank: "Raider" }
   ] }),
+  "/api/v1/mobile/raid-roster": () => ({
+    raid: { id: RAID_1, title: "Barrow Deeps", at: evening(1), core: say("Thursday", "Jeudi"), closesAt: evening(1), limits: { TANK: 2, HEALER: 2, DPS: 6 } },
+    signedUp: { TANK: [{ name: "Borin", role: "TANK", className: "WARRIOR", lead: true }, { name: "Mira", role: "TANK", className: "PALADIN" }],
+      HEALER: [{ name: "Aelira", role: "HEALER", className: "PRIEST" }, { name: "Elsa", role: "HEALER", className: "DRUID" }],
+      DPS: [{ name: "Doran", role: "DPS", className: "ROGUE", kind: "MELEE" }, { name: "Fenn", role: "DPS", className: "HUNTER", kind: "RANGED" }] },
+    maybe: [{ name: "Cindra", role: "DPS", className: "MAGE" }], waitlist: [], cantCome: [], unanswered: [], expected: "core", reachable: 0, officer: false, leader: "Borin", open: true }),
+  "/api/v1/me/raid-prep": () => ({
+    attunements: ["Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"],
+    characters: [{ name: "Aelira Dawnmere", className: "Priest", isMain: true, done: ["Barrow Deeps", "Onyxia's Lair"], missing: ["Hyjal Summit"] },
+      { name: "Borin Ashguard", className: "Warrior", isMain: false, done: ["Barrow Deeps", "Hyjal Summit", "Onyxia's Lair"], missing: [] }],
+    buffs: [{ id: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer", fr: "Cri de ralliement du tueur de dragons" } }],
+    drops: [{ id: "drop-1", buff: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer", fr: "Cri de ralliement du tueur de dragons" }, at: at(95 * 60_000), location: say("Capital", "Capitale"), note: null, mine: false }],
+    officerMissing: null
+  }),
+  "/api/v1/me/applications": () => ({ officer: true, mine: [], recent: [], pending: [
+    { id: "app-1", character: "Lysa Brightwater", className: "Shaman", spec: say("Restoration", "Restauration"), role: "HEALER", core: { id: "core-thu", name: say("Thursday", "Jeudi") }, status: "PENDING", createdAt: at(-5 * HOUR), mine: false,
+      experience: say("Cleared Barrow Deeps with two guilds; has led raids since launch.", "A terminé Barrow Deeps avec deux guildes; mène des raids depuis le lancement."),
+      availability: say("Tuesday to Sunday evening, from 7:30 pm.", "Du mardi au dimanche soir, dès 19 h 30."), notes: null }] }),
   "/api/v1/me/promotion": () => ({ servers: [] }),
   "/leaderboards/summary.json": () => ({ season, ratedRunsThisWeek: 128, guilds: 9, topRuns: [
-    { dungeon: say("Sample Caverns", "Cavernes d'exemple"), levels: "", time: "", score: 312 }, { dungeon: say("Sample Keep", "Donjon d'exemple"), levels: "", time: "", score: 296 }, { dungeon: say("Sample Depths", "Abîmes d'exemple"), levels: "", time: "", score: 281 }] }),
+    { dungeon: "Sample Caverns", levels: "", time: "", score: 312 }, { dungeon: "Sample Keep", levels: "", time: "", score: 296 }, { dungeon: "Sample Depths", levels: "", time: "", score: 281 }] }),
   "/leaderboards/boards.json": (url) => ({ season, seasonId: "s1", seasons: [{ id: "s1", label: season }],
     brackets: [{ key: "a", name: brackets[0], characters: people.map(([name, className, role], i) => ({ rank: i + 1, name, realm: "Stonehall", className, role, points: 640 - i * 23 })),
       guilds: [["Northwind", 2210], ["Silver Lantern", 1984], ["Oakshield", 1720]].map(([name, points], i) => ({ rank: i + 1, id: `g${i}`, name, slug: null, points, rated: 30 - i * 4 })) },
       { key: "b", name: brackets[1], characters: [], guilds: [] }],
     ...(url.searchParams.get("player") ? { player: {
       brackets: [{ key: "a", name: brackets[0], rank: 4, points: 571, of: 120 }, { key: "b", name: brackets[1], rank: 11, points: 402, of: 96 }],
-      runs: [{ dungeon: say("Sample Caverns", "Cavernes d'exemple"), bracket: brackets[0], points: 148, durationSec: 1385, endedAt: evening(-1, 21, 12) },
-        { dungeon: say("Sample Keep", "Donjon d'exemple"), bracket: brackets[0], points: 132, durationSec: 1710, endedAt: evening(-2, 19, 48) },
-        { dungeon: say("Sample Depths", "Abîmes d'exemple"), bracket: brackets[0], points: 117, durationSec: 2042, endedAt: evening(-3, 22, 5) }] } } : {}) }),
+      runs: [{ dungeon: "Sample Caverns", bracket: brackets[0], points: 148, durationSec: 1385, endedAt: evening(-1, 21, 12) },
+        { dungeon: "Sample Keep", bracket: brackets[0], points: 132, durationSec: 1710, endedAt: evening(-2, 19, 48) },
+        { dungeon: "Sample Depths", bracket: brackets[0], points: 117, durationSec: 2042, endedAt: evening(-3, 22, 5) }] } } : {}) }),
   "/leaderboards/duels.json": (url) => ({ season, seasons: [], duels: 214, players: [],
     ...(url.searchParams.get("player") ? { player: { rank: 7, rating: 1184, wins: 23, losses: 9, streak: 3, bestStreak: 8, ranked: true, lastDuelAt: at(-DAY) } } : {}) }),
   "/leaderboards/raids.json": () => ({ opensAt: null, open: true, totalKills: 0, guilds: [], firsts: [] }),
@@ -131,7 +154,7 @@ const server = createServer((request, response) => {
 });
 await new Promise((done, fail) => { server.once("error", fail); server.listen(APP_PORT, "127.0.0.1", done); });
 
-const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const EDGE = process.env.GUILDED_BROWSER || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PORT = 9333;
 const profile = mkdtempSync(join(tmpdir(), "guilded-shots-"));
 const edge = spawn(EDGE, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars",
@@ -164,7 +187,7 @@ try {
       if (await run(`Boolean(document.body) && (document.body.innerText.includes(${JSON.stringify(text)}) || [...document.querySelectorAll("[aria-label]")].some((node) => node.getAttribute("aria-label") === ${JSON.stringify(text)}))`)) return;
       await sleep(200);
     }
-    throw new Error(`never showed: ${text}`);
+    throw new Error(`never showed: ${text}. The page says: ${String(await run("document.body?.innerText ?? ''")).slice(0, 600)}. Not answered: ${[...unanswered].join(" ")}`);
   };
   const shot = async (name) => {
     await sleep(1500);
@@ -178,7 +201,7 @@ try {
     const point = await run(`(() => {
       const wanted = ${JSON.stringify(text)};
       const el = [...document.querySelectorAll("[role=tab],[role=button],div,span,input")].find((node) => node.getBoundingClientRect().height > 0 &&
-        (node.getAttribute("aria-label") === wanted || (node.children.length === 0 && node.textContent.trim() === wanted)));
+        (node.getAttribute("aria-label") === wanted || (node.children.length === 0 && node.textContent.trim().replace(/^[^\\p{L}\\d]+/u, "") === wanted)));
       if (!el) return null;
       el.scrollIntoView({ block: "center" });
       const r = el.getBoundingClientRect();
@@ -207,8 +230,28 @@ try {
     localStorage.setItem("guilded.mobile.reminders", "1");
     localStorage.setItem("guilded.mobile.intro.v1", "1");` });
   await send("Page.navigate", { url: ORIGIN + "/" });
-  await until("Aelira Dawnmere");
+  await until(siteShots ? "Barrow Deeps" : "Aelira Dawnmere");
 
+  if (siteShots) {
+    // The website's pictures that name a raid: the next raid, the attunements and an application.
+    await until("6/10");
+    await shot("app-guild-raids.png");
+    await tap(say("Raid prep", "Préparer le raid"));
+    await until(say("MY ATTUNEMENTS", "MES ACCÈS"));
+    await tap("Aelira Dawnmere · Priest");
+    await scrollTo(say("MY ATTUNEMENTS", "MES ACCÈS"));
+    await shot("app-raid-prep.png");
+    officerView = true;
+    await send("Page.navigate", { url: ORIGIN + "/" });
+    await until("Barrow Deeps");
+    await tap(say("Tools", "Outils"));
+    await tap(say("Applications", "Candidatures"));
+    await until("Lysa Brightwater");
+    await scrollTo(say("WAITING", "EN ATTENTE"));
+    await shot("app-applications.png");
+    ws.close();
+    if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));
+  } else {
   // 1 Guild activity
   await tap(say("Activity", "Activité"));
   await until("Borin");
@@ -216,7 +259,7 @@ try {
   await shot("01-guild-activity.png");
   // 2 Raids with sign-up
   await tap(say("Raids", "Raids"));
-  await scrollTo(say("Barrow Deeps", "Les Profondeurs"));
+  await scrollTo("Barrow Deeps");
   await shot("02-guild-raids.png");
   // 3 Crafting: search, then open one item
   await tap(say("Crafting", "Artisanat"));
@@ -244,7 +287,7 @@ try {
   await shot("06-alerts.png");
   // 7 Stats: this week and the public leaderboards
   await tap(say("Stats", "Stats"));
-  await until(say("Sample Caverns", "Cavernes d'exemple"));
+  await until("Sample Caverns");
   await shot("07-stats.png");
   // 8 Roster
   await tap(say("Guild", "Guilde"));
@@ -258,6 +301,7 @@ try {
   }
   ws.close();
   if (unanswered.size) console.log("not answered (404):", [...unanswered].join(" "));
+  }
 } finally {
   edge.kill();
   server.close();

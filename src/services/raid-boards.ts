@@ -51,7 +51,22 @@ export interface RaidBossLine {
   speed?: number | null;
 }
 export interface PerRaidRow<G> { guild: G; bosses: number; kills: RaidBossLine[]; /** Mean speed points over its timed bosses (Warcraft Logs style), or null with too few. */ speed?: number | null; /** When the last known boss fell, or null before a full clear. */ fullClearAt: Date | null; /** When the guild reached its boss count. */ progressAt: Date }
-export interface PerRaidBoard<G> { instanceId: number; instanceName: string; /** Bosses Guilded knows in this raid (the full clear count). */ knownBosses: number; rows: PerRaidRow<G>[] }
+/** One boss of a raid over every guild of the board: how often it fell, how many guilds killed it, the first kill and the fastest. */
+export interface RaidBossCount<G> { encounterId: number; bossName: string; kills: number; guilds: number; first: { guild: G; killedAt: Date }; bestSec: number | null }
+export interface PerRaidBoard<G> { instanceId: number; instanceName: string; /** Bosses Guilded knows in this raid (the full clear count). */ knownBosses: number; rows: PerRaidRow<G>[]; /** Bosses killed at least once: the ones most guilds killed first. */ bossCounts: RaidBossCount<G>[] }
+
+/** Pure: the raid's bosses, the ones most guilds killed on top, then the one that fell first. `killsOf` counts every kill, repeats included. */
+function countBosses<G extends { name: string }>(rows: readonly PerRaidRow<G>[], killsOf: ReadonlyMap<number, number>): RaidBossCount<G>[] {
+  const bosses = new Map<number, RaidBossCount<G>>();
+  for (const row of rows) for (const line of row.kills) {
+    const seen = bosses.get(line.encounterId);
+    if (!seen) { bosses.set(line.encounterId, { encounterId: line.encounterId, bossName: line.bossName, kills: killsOf.get(line.encounterId) ?? 1, guilds: 1, first: { guild: row.guild, killedAt: line.killedAt }, bestSec: line.bestSec ?? null }); continue; }
+    seen.guilds += 1;
+    if (line.killedAt < seen.first.killedAt || (line.killedAt.getTime() === seen.first.killedAt.getTime() && row.guild.name.localeCompare(seen.first.guild.name) < 0)) seen.first = { guild: row.guild, killedAt: line.killedAt };
+    if (line.bestSec && (!seen.bestSec || line.bestSec < seen.bestSec)) seen.bestSec = line.bestSec;
+  }
+  return [...bosses.values()].sort((a, b) => b.guilds - a.guilds || a.first.killedAt.getTime() - b.first.killedAt.getTime() || a.encounterId - b.encounterId);
+}
 
 /**
  * One board per raid. A boss counts once per guild whatever the difficulty; its line is the guild's first kill of it (the fight length
@@ -59,12 +74,13 @@ export interface PerRaidBoard<G> { instanceId: number; instanceName: string; /**
  * then by who reached their count first, then by name. Raids are in the order their first boss fell.
  */
 export function buildPerRaidBoards<G extends { name: string }>(kills: readonly PerRaidKillInput[], guilds: ReadonlyMap<string, G>, knownBosses: ReadonlyMap<number, number>): PerRaidBoard<G>[] {
-  const raids = new Map<number, { name: string; first: number; perGuild: Map<string, Map<number, RaidBossLine>> }>();
+  const raids = new Map<number, { name: string; first: number; perGuild: Map<string, Map<number, RaidBossLine>>; killsOf: Map<number, number> }>();
   for (const kill of kills) {
     if (!guilds.has(kill.guildId)) continue;
-    const raid = raids.get(kill.instanceId) ?? { name: kill.instanceName, first: kill.killedAt.getTime(), perGuild: new Map() };
+    const raid = raids.get(kill.instanceId) ?? { name: kill.instanceName, first: kill.killedAt.getTime(), perGuild: new Map(), killsOf: new Map() };
     raids.set(kill.instanceId, raid);
     raid.first = Math.min(raid.first, kill.killedAt.getTime());
+    raid.killsOf.set(kill.encounterId, (raid.killsOf.get(kill.encounterId) ?? 0) + 1);
     const mine = raid.perGuild.get(kill.guildId) ?? new Map<number, RaidBossLine>();
     raid.perGuild.set(kill.guildId, mine);
     const own = mine.get(kill.encounterId);
@@ -89,7 +105,7 @@ export function buildPerRaidBoards<G extends { name: string }>(kills: readonly P
       || (a.fullClearAt?.getTime() ?? Infinity) - (b.fullClearAt?.getTime() ?? Infinity)
       || a.progressAt.getTime() - b.progressAt.getTime()
       || a.guild.name.localeCompare(b.guild.name));
-    return { instanceId, instanceName: raid.name, knownBosses: Math.max(known, ...rows.map((row) => row.bosses)), rows };
+    return { instanceId, instanceName: raid.name, knownBosses: Math.max(known, ...rows.map((row) => row.bosses)), rows, bossCounts: countBosses(rows, raid.killsOf) };
   });
 }
 

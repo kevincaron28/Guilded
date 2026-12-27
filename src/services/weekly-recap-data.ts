@@ -1,3 +1,5 @@
+import { editionLevelCap } from "./edition-facts.js";
+import { guildEdition } from "./game-edition.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { HighlightKind } from "./dungeon-records.js";
 import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
@@ -39,6 +41,8 @@ export interface WeeklyRecapExtras {
   previousRaidBosses: number;
   nextRaid: NextRaid | null;
   newSixties: { name: string; className: string }[];
+  /** The level they reached: the cap of the guild's WoW version (60 when absent). */
+  levelCap?: number;
   joined: string[];
   promoted: { name: string; rank: string | null }[];
   pvp: { duels: number; topDueler: { name: string; wins: number } | null; bgPlayed: number; bgWon: number } | null;
@@ -66,6 +70,7 @@ export function raidNames(instanceId: number, encounterId: number, instanceName:
 }
 
 export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, start: Date, end: Date, now: Date): Promise<WeeklyRecapExtras> {
+  const edition = await guildEdition(db, guildId);
   const window = { gte: start, lt: end }, before = new Date(start.getTime() - 7 * 86_400_000);
   const [kills, earlier, lastWeek, pulls, next, sixties, events, duels, bgs, settings, highlights] = await Promise.all([
     quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: window }, orderBy: { killedAt: "asc" }, take: 300,
@@ -77,7 +82,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     quiet(db.raid ? () => db.raid!.findFirst({ where: { guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now } }, orderBy: { scheduledAt: "asc" },
       select: { title: true, scheduledAt: true, tankLimit: true, healerLimit: true, dpsLimit: true, _count: { select: { signups: { where: { status: "SIGNED_UP" } } } } } }) : null, null),
     quiet(db.raceHallEntry ? () => db.raceHallEntry!.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, orderBy: { order: "asc" }, take: 12, select: { name: true, className: true } }) : null, []),
-    quiet(db.guildEventEntry ? () => db.guildEventEntry!.findMany({ where: { guildId, gameEdition: "forever", at: window, kind: { in: ["join", "promote"] } }, orderBy: { at: "asc" }, take: 200,
+    quiet(db.guildEventEntry ? () => db.guildEventEntry!.findMany({ where: { guildId, gameEdition: edition, at: window, kind: { in: ["join", "promote"] } }, orderBy: { at: "asc" }, take: 200,
       select: { kind: true, actor: true, target: true, rank: true } }) : null, []),
     quiet(db.duelResult ? () => db.duelResult!.findMany({ where: { guildId, counted: true, archived: false, endedAt: window }, select: { winnerId: true, winnerCharacter: true }, take: 3000 }) : null, []),
     quiet(db.battlegroundReport ? () => db.battlegroundReport!.findMany({ where: { guildId, endedAt: window, status: { notIn: ["WITHDRAWN", "CONFLICT"] }, member: { status: "ACTIVE", battlegroundConsent: { guildStats: true } } },
@@ -140,6 +145,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     previousRaidBosses: new Set(lastWeek.map(key)).size,
     nextRaid: next ? { title: next.title, at: next.scheduledAt, signed: next._count?.signups ?? 0, seats: seats && seats > 0 ? seats : null } : null,
     newSixties: sixties.map((row) => ({ name: row.name, className: row.className })),
+    ...(edition === "forever" ? {} : { levelCap: editionLevelCap(edition) }),
     joined, promoted, pvp, records, donors
   };
 }

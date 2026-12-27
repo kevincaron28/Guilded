@@ -108,7 +108,8 @@ local function editBox(parent, w, x, y, onCommit)
   e:SetPoint("TOPLEFT", x, y)
   e:SetAutoFocus(false)
   -- What you type belongs to the row it was typed for (`typed`): it is never given to another row, and it goes when the
-  -- box closes under it. Returns true when there was something to apply.
+  -- box closes under it. Clicking elsewhere neither applies nor forgets it: Enter, a button of the editor or the big
+  -- button applies it, Escape or another row forgets it. Returns true when there was something to apply.
   function e:Commit()
     local row = self.typed
     self.typed = nil
@@ -119,7 +120,7 @@ local function editBox(parent, w, x, y, onCommit)
   e:SetScript("OnTextChanged", function(self, user) if user then self.typed = shownRow end end)
   e:SetScript("OnEnterPressed", function(self) self:Commit(); self:ClearFocus(); if ns.refresh then ns.refresh() end end)
   e:SetScript("OnEscapePressed", function(self) self.typed = nil; self:ClearFocus(); if ns.refresh then ns.refresh() end end)
-  e:SetScript("OnEditFocusLost", function(self) if self:IsVisible() == false then self.typed = nil else self:Commit() end end)
+  e:SetScript("OnEditFocusLost", function(self) if self:IsVisible() == false then self.typed = nil end end)
   return e
 end
 
@@ -412,8 +413,8 @@ local function fillEditor(row)
   local f = panel.editor
   local limits = ns.postEditLimits(row)
   local p = limits.prices
-  if not f.price:HasFocus() then f.price:SetText(row.price and ns.money(row.price, true) or "") end
-  if not f.qty:HasFocus() then f.qty:SetText(tostring(row.qty or 1)) end
+  if not f.price:HasFocus() and f.price.typed ~= row then f.price:SetText(row.price and ns.money(row.price, true) or "") end
+  if not f.qty:HasFocus() and f.qty.typed ~= row then f.qty:SetText(tostring(row.qty or 1)) end
   local commodity = row.commodity
   if commodity == nil then commodity = ns.isCommodity(row.id) end
   for _, b in ipairs({ f.minus, f.plus, f.all }) do b:SetEnabled(commodity == true) end
@@ -549,6 +550,9 @@ end
 function ns.openPostEdit(row)
   if not row or not ns.canEditPost(row) then return false end
   ns.detailRow = row
+  -- The big button follows the editor, as it does a click on the row (a row kept back has nothing to post until it
+  -- gets a price: ns.editPost picks it then).
+  if ns.pickRow then ns.pickRow(row) end
   ns.db().settings.detailPanel = true
   ns.openingEdit = true
   if row ~= shownRow then dropTyped(); listOffset = 0 end

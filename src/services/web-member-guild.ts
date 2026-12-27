@@ -1,13 +1,12 @@
 import type { Client } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { characterKey } from "../../companion/character-identity.mjs";
 import type { GuildDashboardAccess } from "./guild-dashboard-access.js";
 import { cachedOfficerCheck, meSection, type MeSectionSpec } from "./me-layout.js";
 import { announcementsFor, type AnnouncementRow } from "./mobile-announcements.js";
 import { feedDays, guildFeedFor, FEED_DAYS, FEED_DAYS_LONG, type FeedItem, type FeedKind } from "./mobile-guild-feed.js";
 import { pollsFor, votePoll, type PhonePoll, type VoteResult } from "./mobile-polls.js";
 import { personalWeeklyRecap } from "./personal-weekly-recap.js";
-import { guildLockouts, RAID_CATALOG } from "./raid-progress.js";
+import { guildLockouts, lockoutsOf, RAID_CATALOG } from "./raid-progress.js";
 import { markGuildChanged } from "./standings-feed.js";
 import type { WebContext, WebKit, WebResponse, WebRoute } from "./web-app.js";
 import { escapeHtml as h, link, SECURITY_HEADERS, utcDateTime, type Lang } from "./web-layout.js";
@@ -87,7 +86,7 @@ export function prismaWebMemberGuild(prisma: PrismaClient, client: Client | null
         personalWeeklyRecap(prisma, guild.id, discordUserId, now).catch(() => null)
       ]);
       return {
-        characters: characters.map((row) => ({ name: row.name, lockouts: lockouts.get(String(characterKey(row.name, "", "forever"))) ?? null })),
+        characters: characters.map((row) => ({ name: row.name, lockouts: lockoutsOf(lockouts, row.name) ?? null })),
         recap: recap ? { start: recap.start, end: recap.end, points: recap.netParticipationPoints, entries: recap.pointEntries,
           badges: [...recap.dungeonBadges.map((row) => row.key), ...recap.communityBadges.map((row) => row.code)], moreBadges: recap.moreBadges,
           signups: recap.signups.map((row) => ({ title: row.raid.title, at: row.raid.scheduledAt, status: row.status })) } : null

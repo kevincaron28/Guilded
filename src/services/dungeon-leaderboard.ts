@@ -1,6 +1,6 @@
 import { loadCardTimeZone } from "./card-format.js";
 import { cardAttachment } from "./card-alt.js";
-import type { Guild as DiscordGuild, Message } from "discord.js";
+import type { EmbedBuilder, Guild as DiscordGuild, Message } from "discord.js";
 import { prisma } from "../database.js";
 import { asLang } from "../i18n.js";
 import { leaderboard } from "./dungeon-stats.js";
@@ -14,6 +14,8 @@ import { classOf, loadClassBook, type ClassBook } from "./ladder-classes.js";
 import { classColor, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
 import { seasonLabel } from "./season-label.js";
+import { guildEdition } from "./game-edition.js";
+import { keystoneCard, keystoneEmbed, loadKeystoneBoard } from "./keystone-board.js";
 import { diagnoseDungeonBoard, emptyBoardNote } from "./dungeon-board-diagnosis.js";
 
 export const DUNGEON_BOARD_CARD_FILE = "dungeon-season.png";
@@ -83,6 +85,33 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     if (!channel?.isTextBased()) return false;
 
     const lang = asLang(settings.language);
+    const post = async (payload: { embeds: EmbedBuilder[]; components: never[]; files: ReturnType<typeof cardAttachment>[]; allowedMentions: { parse: never[] } }) => {
+      const botId = discordGuild.client.user?.id ?? "";
+      const saved = settings.dungeonLeaderboardMessageId
+        ? await channel.messages.fetch(settings.dungeonLeaderboardMessageId).catch(() => null)
+        : null;
+      // Other dungeon panels the bot left in this channel (an older board, the beta scoring guide). Only the bot's
+      // own messages with a known panel title are ever touched.
+      const older = [...(await channel.messages.fetch({ limit: 50 }).catch(() => null))?.values() ?? []]
+        .filter(message => message.id !== saved?.id && isPanelMessage(message, botId));
+      // A saved message that is gone is replaced by the newest older panel (edited in place), not by a new post.
+      const existing = saved?.author.id === botId ? saved : older.shift() ?? null;
+      let keep: Message;
+      if (existing?.editable) {
+        keep = await existing.edit({ ...payload, attachments: [] });
+      } else {
+        keep = await channel.send(payload);
+      }
+      if (keep.id !== settings.dungeonLeaderboardMessageId) await guildService.updateSettings(guild.id, { dungeonLeaderboardMessageId: keep.id });
+      for (const message of older) if (message.id !== keep.id && message.deletable) await message.delete().catch(() => undefined);
+      return true;
+    };
+    // A Retail guild's board is its Mythic+ keys (keystone-board.ts): the dungeon seasons rate WoW Forever only.
+    if (await guildEdition(prisma, guild.id) === "retail") {
+      const board = await loadKeystoneBoard(prisma, guild.id), words = lang === "fr" ? "fr" : "en";
+      const png = board.rows.length ? await scoreCardPng(keystoneCard(board, words, "season", new Date(), settings.timezone)).catch(() => null) : null;
+      return await post({ embeds: [keystoneEmbed(board, words, "season", Boolean(png))], components: [], files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] } });
+    }
     // 9.0.8: the active season is a plain read; the guild lock (held by an upload's import for up to
     // a minute) is only needed to create the first season, and then with a budget that outlasts the wait
     // (the 5 s default timed out behind an import: P2028, 9 November).
@@ -113,27 +142,7 @@ ${emptyNote}`.trim().slice(0, 4096));
     const png = ladderRows.length ? await scoreCardPng(dungeonSeasonCard(ladderRows, season.name, lang === "fr" ? "fr" : "en", Boolean(ratingRows), await loadClassBook(prisma, guild.id).catch(() => new Map<string, string>()), new Date(), moves, await loadCardTimeZone(prisma, guild.id))).catch(() => null) : null;
     // The picture lists the ranked rows: with it the rating embed keeps its rules and drops the same rows in text (no picture: unchanged).
     if (png && ratingRows) rating = ratingEmbed(ratingRows, season.name, lang, season.ratingRules, undefined, true);
-    const payload = { embeds: rating ? [rating, best] : [best], components: [], files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
-
-    const botId = discordGuild.client.user?.id ?? "";
-    const saved = settings.dungeonLeaderboardMessageId
-      ? await channel.messages.fetch(settings.dungeonLeaderboardMessageId).catch(() => null)
-      : null;
-    // Other dungeon panels the bot left in this channel (an older board, the beta scoring guide). Only the bot's
-    // own messages with a known panel title are ever touched.
-    const older = [...(await channel.messages.fetch({ limit: 50 }).catch(() => null))?.values() ?? []]
-      .filter(message => message.id !== saved?.id && isPanelMessage(message, botId));
-    // A saved message that is gone is replaced by the newest older panel (edited in place), not by a new post.
-    const existing = saved?.author.id === botId ? saved : older.shift() ?? null;
-    let keep: Message;
-    if (existing?.editable) {
-      keep = await existing.edit({ ...payload, attachments: [] });
-    } else {
-      keep = await channel.send(payload);
-    }
-    if (keep.id !== settings.dungeonLeaderboardMessageId) await guildService.updateSettings(guild.id, { dungeonLeaderboardMessageId: keep.id });
-    for (const message of older) if (message.id !== keep.id && message.deletable) await message.delete().catch(() => undefined);
-    return true;
+    return await post({ embeds: rating ? [rating, best] : [best], components: [], files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] } });
   } catch (error) {
     console.error("Failed to update dungeon leaderboard", error);
     return false;

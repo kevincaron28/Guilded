@@ -4,7 +4,9 @@ import { EmbedBuilder } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
 import { dateAfter, dayStart, participationDay } from "./participation-rules.js";
-import { dayGain, LEVEL_CAP } from "./race-board.js";
+import { dayGain } from "./race-board.js";
+import { editionLevelCap } from "./edition-facts.js";
+import { guildEdition } from "./game-edition.js";
 import { dungeonDisplayName } from "./dungeon-card.js";
 import { highlightText, type HighlightKind } from "./dungeon-records.js";
 import { classColor, type ScoreCard } from "./score-card.js";
@@ -23,6 +25,8 @@ export interface RecapLeveler { name: string; className: string; gain: number; l
 export interface RecapHighlight { kind: HighlightKind; label?: string; valueSec?: number; previousSec?: number; dungeonName: string; instanceId?: number }
 export interface DailyRecap {
   day: string;
+  /** The guild's WoW version (WoW Forever when absent): the level its race runs to. */
+  edition?: string;
   race: { gained: number; top: RecapLeveler[]; new60: { name: string; className: string }[] } | null;
   dungeons: { clears: number; dungeons: number; mostRuns: { name: string; runs: number } | null; highlights: RecapHighlight[] } | null;
   pvp: { duels: number; topDueler: { name: string; wins: number } | null; bgPlayed: number; bgWon: number } | null;
@@ -42,6 +46,7 @@ const GUILD_PLAYER = { OR: [{ memberId: { not: null } }, { inGuild: true }] };
 
 /** What the guild did during the server day `day` (YYYY-MM-DD). Sections with nothing in them are null. */
 export async function dailyRecap(db: RecapDb, guildId: string, day: string, timezone: string, options: { race?: boolean } = {}): Promise<DailyRecap> {
+  const edition = await guildEdition(db, guildId);
   const from = dayStart(day, timezone), to = dayStart(dateAfter(day, 1), timezone), window = { gte: from, lt: to };
   const [entries, sixties, runs, highlights, duels, bgs] = await Promise.all([
     options.race === false ? Promise.resolve([]) : db.levelRaceEntry.findMany({ where: { guildId, OR: [{ dayStartedAt: from }, { lastDayStartedAt: from }] },
@@ -87,8 +92,8 @@ export async function dailyRecap(db: RecapDb, guildId: string, day: string, time
     const book = await loadFullNameBook(db, guildId, dungeons?.mostRuns ? [dungeons.mostRuns.name] : []).catch(() => null);
     if (book) for (const row of [...(race?.top ?? []), ...(race?.new60 ?? []), ...(dungeons?.mostRuns ? [dungeons.mostRuns] : [])]) row.name = displayCharacterName(row.name, book);
   }
-  const worldPvp = db.worldPvpWeek && (race || dungeons || pvp) ? await worldPvpWeekLine(db as never, guildId, "forever", new Date(to.getTime() - 1)) : null;
-  return { day, race, dungeons, pvp, ...(worldPvp ? { worldPvp } : {}) };
+  const worldPvp = db.worldPvpWeek && (race || dungeons || pvp) ? await worldPvpWeekLine(db as never, guildId, edition, new Date(to.getTime() - 1)) : null;
+  return { day, ...(edition === "forever" ? {} : { edition }), race, dungeons, pvp, ...(worldPvp ? { worldPvp } : {}) };
 }
 
 function dayLabel(day: string, lang: Lang): string {
@@ -102,11 +107,11 @@ const seedOf = (text: string) => { let h = 2166136261; for (const c of text) h =
 
 /** The recap card: painted fortress scene, a stats strip and one frosted panel per section (recap layout in score-card.ts). */
 export function dailyRecapCard(recap: DailyRecap, lang: Lang, guildName: string): ScoreCard {
-  const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
+  const fr = lang === "fr", cap = editionLevelCap(recap.edition), t = (en: string, french: string) => fr ? french : en;
   const dungeonOf = (item: RecapHighlight) => dungeonDisplayName({ dungeonName: item.dungeonName, instanceId: item.instanceId }, lang);
   const stats: ScoreCard["stats"] = [];
   if (recap.race) stats.push({ label: t("Levels gained", "Niveaux gagnés"), value: String(recap.race.gained), accent: "gold" });
-  if (recap.race?.new60.length) stats.push({ label: t(`New level ${LEVEL_CAP}s`, `Nouveaux ${LEVEL_CAP}`), value: String(recap.race.new60.length), accent: "gold" });
+  if (recap.race?.new60.length) stats.push({ label: t(`New level ${cap}s`, `Nouveaux ${cap}`), value: String(recap.race.new60.length), accent: "gold" });
   if (recap.dungeons) stats.push({ label: t("Dungeon clears", "Donjons terminés"), value: String(recap.dungeons.clears), accent: "green" });
   if (recap.pvp?.duels) stats.push({ label: t("Duels", "Duels"), value: String(recap.pvp.duels), accent: "red" });
   // A figure on the strip is not repeated in a panel: the duel count and the battleground score each appear once.
@@ -114,8 +119,8 @@ export function dailyRecapCard(recap: DailyRecap, lang: Lang, guildName: string)
   if (recap.pvp?.bgPlayed && bgInStrip) stats.push({ label: t("Battlegrounds won", "Champs de bataille gagnés"), value: `${recap.pvp.bgWon}/${recap.pvp.bgPlayed}`, accent: "red" });
 
   const sections: NonNullable<ScoreCard["recap"]>["sections"] = [];
-  if (recap.race) sections.push({ title: t("Race to 60 · levels", "Course au 60 · niveaux"), rows: [
-    ...recap.race.new60.slice(0, 3).map(row => ({ name: row.name, color: classColor(row.className), sub: localClassName(row.className, lang), right: `${LEVEL_CAP} ★`, rightTone: "gold" as const })),
+  if (recap.race) sections.push({ title: t(`Race to ${cap} · levels`, `Course au ${cap} · niveaux`), rows: [
+    ...recap.race.new60.slice(0, 3).map(row => ({ name: row.name, color: classColor(row.className), sub: localClassName(row.className, lang), right: `${cap} ★`, rightTone: "gold" as const })),
     ...recap.race.top.slice(0, 5 - Math.min(3, recap.race.new60.length)).map(row => ({ name: row.name, color: classColor(row.className), sub: `${localClassName(row.className, lang)} · ${t("level", "niveau")} ${row.level}`, right: `+${row.gain}`, rightTone: "green" as const }))
   ] });
   if (recap.dungeons) {
@@ -162,11 +167,11 @@ function plainHighlight(item: RecapHighlight, lang: Lang): string {
 
 /** The text that goes with the card: the same facts, readable without the image. */
 export function dailyRecapEmbed(recap: DailyRecap, lang: Lang): EmbedBuilder {
-  const fr = lang === "fr";
+  const fr = lang === "fr", cap = editionLevelCap(recap.edition);
   const lines: string[] = [];
   if (recap.race) {
-    lines.push(`📈 **${fr ? "Course au 60" : "Race to 60"}** · ${plural(lang, recap.race.gained, ["level gained", "levels gained"], ["niveau gagné", "niveaux gagnés"])}`);
-    if (recap.race.new60.length) lines.push(`⭐ ${fr ? `Nouveaux ${LEVEL_CAP}` : `New level ${LEVEL_CAP}s`}: ${recap.race.new60.map(row => row.name).join(", ")}`);
+    lines.push(`📈 **${fr ? `Course au ${cap}` : `Race to ${cap}`}** · ${plural(lang, recap.race.gained, ["level gained", "levels gained"], ["niveau gagné", "niveaux gagnés"])}`);
+    if (recap.race.new60.length) lines.push(`⭐ ${fr ? `Nouveaux ${cap}` : `New level ${cap}s`}: ${recap.race.new60.map(row => row.name).join(", ")}`);
     if (recap.race.top[0]) lines.push(`🥇 ${fr ? "Le plus de niveaux" : "Most levels"}: ${recap.race.top.slice(0, 3).map(row => `${row.name} (+${row.gain})`).join(", ")}`);
   }
   if (recap.dungeons) {

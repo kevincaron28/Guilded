@@ -24,7 +24,7 @@ runs to appear):
 
 **Raid progress** (from 9 December)
 - [Guild] [X]/[Y] bosses, last kill [date]
-- World first on [boss]: [guild], [date time UTC]
+- First kill on Guilded of [boss]: [guild], [date time UTC]
 
 Full boards, updated live: https://guildedwow.com/leaderboards/ and https://guildedwow.com/leaderboards/raids/
 Want your guild on it? Install the Guilded addon and Windows companion, then an officer runs the public-sharing setup in Discord.
@@ -33,5 +33,6 @@ Want your guild on it? Install the Guilded addon and Windows companion, then an 
 
 Notes for you
 - Do not name or link private individuals beyond what the public boards already show; players who hid their profile are not on the boards.
-- Raid firsts are worldwide (WoW Forever has no regions). Times are UTC.
+- Never write "world first" or "worldwide": the board only knows guilds that use Guilded, and other guilds may have killed the boss earlier.
+  Times are UTC.
 - The weekly Discord card is opt-in per server: `/officer reports posts records-posts:true` (officers).

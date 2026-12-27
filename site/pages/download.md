@@ -22,3 +22,13 @@
 <h2 id="phone" class="step">4. Phone app (optional)</h2>
 <p>Guilded for Android: your guild, the leaderboards and raid reminders. On iPhone, open <a href="/webapp/">guildedwow.com/webapp/</a> in Safari and tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> (everything except notifications).</p>
 {{PLAY_BADGE}}
+
+<h2 id="questions">Common questions</h2>
+<div class="start-help">
+<details><summary>Which one do I need?</summary><p>Most players need only the addon. Add the companion on a Windows PC if you want your runs, duels and raid attendance in Discord and on the website after each session. The Discord bot is for the person who runs the server.</p></details>
+<details><summary>Windows says it protected my PC</summary><p>The direct .exe is not code-signed, so Windows warns the first time. Choose <strong>More info → Run anyway</strong>, or install the companion from the Microsoft Store, which does not show that warning.</p></details>
+<details><summary>How do I update?</summary><p>The CurseForge app updates the addon. The companion updates itself, and it keeps Guilded and Guilded Dungeons up to date while WoW is closed. With the .zip, delete the old <code>Guilded</code> folder and put the new one in its place.</p></details>
+<details><summary>I installed the addon and it is not in game</summary><p>Close WoW completely and open it again. The <code>Guilded</code> folder must be inside <code>_forever_\Interface\AddOns</code>. More help is in the <a href="/guide/install/">install guide</a>.</p></details>
+<details><summary>When does my data reach Discord?</summary><p>WoW saves addon data when you type <code>/reload</code> or log out. The companion sends it right after.</p></details>
+<details><summary>How do I remove Guilded?</summary><p>Delete the <code>Guilded</code> folder from <code>Interface\AddOns</code>, and uninstall the companion from the Windows settings. To erase what was sent, use <a href="/delete-my-data/">Delete my data</a>.</p></details>
+</div>

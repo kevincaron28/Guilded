@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { differentEditionFolders, folderEdition, isOtherEditionFolder } from "../companion/wow-folder.mjs";
+import { folderEdition, isOtherEditionFolder } from "../companion/wow-folder.mjs";
 import { checkInstalledAddon } from "../companion/addon-install.mjs";
 import { checkSavedFile } from "../companion/live-folder.mjs";
 
@@ -18,19 +18,12 @@ describe("game folders", () => {
     expect(folderEdition("_classic_era_")).toBe("classic-era");
     expect(folderEdition("_anniversary_")).toBe("classic-tbc");
     expect(folderEdition("_retail_")).toBe("retail");
-    // "_classic_" is ambiguous (Mists Classic and the live Forever client may both use it), so it is never judged.
+    // "_classic_" names no version: client-build.mjs reads what Battle.net installed in it (tests/companion-client-build.test.ts).
     for (const unnamed of ["_classic_", "World of Warcraft", ""]) expect(folderEdition(unnamed)).toBeNull();
   });
 
   it("skips no WoW version Guilded syncs", () => {
     for (const kept of ["_retail_", "_classic_era_", "_anniversary_", "_forever_", "_classic_beta_", "_classic_", "World of Warcraft", ""]) expect(isOtherEditionFolder(kept)).toBe(false);
-  });
-
-  it("tells two versions' folders apart, and a folder that names none matches any", () => {
-    expect(differentEditionFolders("_forever_", "_retail_")).toBe(true);
-    expect(differentEditionFolders("_classic_era_", "_anniversary_")).toBe(true);
-    expect(differentEditionFolders("_forever_", "_classic_beta_")).toBe(false);
-    expect(differentEditionFolders("_classic_", "_retail_")).toBe(false);
   });
 });
 

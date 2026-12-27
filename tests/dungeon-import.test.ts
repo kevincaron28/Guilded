@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearGuildMembershipCache } from "../src/services/guild-participants.js";
-import { importDungeonRuns } from "../src/services/dungeon-import.js";
+import { importDungeonRuns, medianMeterSec } from "../src/services/dungeon-import.js";
 import * as ratingService from "../src/services/dungeon-rating.js";
 import { bestEightBetaRules } from "../src/services/dungeon-beta-preset.js";
 import { provisionalSeasonRules } from "../src/services/dungeon-bracket-season.js";
@@ -106,6 +106,19 @@ describe("importDungeonRuns", () => {
     const legacy = fakeTx();
     await importDungeonRuns(legacy.tx, "g1", [run("legacy")], characters, "officer", null, now);
     expect(legacy.runs[0]).toMatchObject({ competitionData: { gameBuild: null, startTrigger: null } });
+  });
+  it("keeps the meter's seconds when an unfinished run comes back completed, so its players can be graded", async () => {
+    const { tx, runs } = fakeTx();
+    const meter = { damage: 1000, healing: 90_000, taken: 500, interrupts: 0, dispels: 2 };
+    const players = run("x").players.map((player) => ({ ...player, meter }));
+    await importDungeonRuns(tx, "g1", [run("late-boss", { state: "ABANDONED", completedBy: undefined, endReason: "left the dungeon" })], characters, "officer", null, now);
+    expect((runs[0] as unknown as { meterSec: number | null }).meterSec).toBeNull();
+    await importDungeonRuns(tx, "g1", [run("late-boss", { meterSec: 900, players })], characters, "officer", null, now);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ state: "COMPLETED", meterSec: 900 });
+    expect(runs[0]!.players[0]).toMatchObject({ meterHealing: 90_000 });
+    expect(medianMeterSec([{ players: [{}] }, { meterSec: 900, players: [{ meter }] }, { meterSec: 1000, players: [{ meter }] }])).toBe(950);
+    expect(medianMeterSec([{ meterSec: 900, players: [{}] }])).toBeUndefined();
   });
   it("refuses malformed v5 rules instead of falling back to legacy participation awards", async () => {
     const { tx, points, runs } = fakeTx({ id: "invalid-november", ratingRules: { ...novemberRulesFixture(), competitionLevel: 30 } });
@@ -379,10 +392,39 @@ describe("importDungeonRuns", () => {
       // The same points as a full clear, and the badge for a quick run record.
       expect(next.skip.playerDetails![0]!.participationMode).toBe("full");
       expect(next.achievements.some(row => row.key === "recordBreaker" && row.runId === "run-3")).toBe(true);
-      // Season 2 keeps one record for both.
+      // Before Season 3 a skip run holds no record, so it cannot hide the next full clear's (roadmap WS14). Points and badges are as before.
       const before = await play(reviseRules(base, { bossScoring: { version: 2 } }));
-      expect(before.skip).toMatchObject({ guildRecord: true, previousGuildBest: 1500 });
-      expect(before.fuller).toMatchObject({ guildRecord: false, guildRank: { rank: 3, of: 4 } });
+      expect(before.skip).toMatchObject({ guildRecord: false, previousGuildBest: null, personalRecords: [] });
+      expect(before.skip.guildRank).toBeUndefined();
+      expect(before.skip.playerDetails![0]!.participationMode).toBe("full");
+      expect(before.achievements.some(row => row.key === "recordBreaker" && row.runId === "run-2")).toBe(true);
+      expect(before.fuller).toMatchObject({ guildRecord: true, previousGuildBest: 1500, guildRank: { rank: 1, of: 2 } });
+      expect(before.fuller.personalRecords).toHaveLength(5);
+    } finally { spy.mockRestore(); }
+  });
+
+  it("holds Discord's guild record to the site's rule: ranked runs only, and guildmates without a linked Discord count (WS14)", async () => {
+    const spy = vi.spyOn(ratingService, "dungeonRating").mockResolvedValue([]);
+    try {
+      const rules = reviseRules(provisionalSeasonRules().rules, { bossScoring: { version: 2 }, fastReview: { version: 1, share: 0.4 } });
+      const target = rules.targets["389"]!;
+      const { tx, achievements } = fakeTx({ id: "s", startsAt: new Date(0), ratingRules: rules });
+      const go = async (id: string, offset: number, seconds: number, names: string[], inGuild: (name: string) => boolean) => (await importDungeonRuns(tx, "g1", [run(id, { instanceId: 389, name: "Ragefire Chasm", difficultyId: 0,
+        startedAt: start + offset, endedAt: start + offset + seconds, players: names.map(name => ({ character: name, realm: "Forever", deaths: 0, presentSec: seconds, inGuild: inGuild(name), level: 16, minLevel: 16 })),
+        encounters: [430, 2733, 2735].map((boss, i) => ({ id: boss, name: `Boss ${boss}`, startedAt: start + offset + 60 + i * 60, at: start + offset + 90 + i * 60, success: true })) })], characters, "officer", null, now)).results[0]!;
+      const linkedParty = characters.map(c => c.name), all = () => true;
+      // Shadowfang Keep: 21:02 by one guildmate with no linked Discord, then 31:07 was called the guild's record.
+      const pug = ["Pops", "Gus", "Ola", "Rex", "Tim"], best = Math.round(target * 0.6);
+      expect(await go("unlinked", 0, best, pug, name => name === "Pops")).toMatchObject({ guildRecord: false, previousGuildBest: null, guildRank: { rank: 1, of: 1 } });
+      expect(await go("slower", 3000, best + 300, linkedParty, all)).toMatchObject({ guildRecord: false, previousGuildBest: best, guildRank: { rank: 2, of: 2 } });
+      // Nobody of the guild was there: not the guild's time.
+      expect((await go("strangers", 6000, best - 60, pug, () => false)).guildRank).toBeUndefined();
+      // Scholomance: 21:34 is under 40% of the target, so it waits for an officer and is no record yet.
+      const held = await go("held", 9000, Math.round(target * 0.39), linkedParty, all);
+      expect(held).toMatchObject({ guildRecord: false, previousGuildBest: null, personalRecords: [] });
+      expect(held.guildRank).toBeUndefined();
+      expect(achievements.some(row => row.key === "recordBreaker" && row.runId === "run-4")).toBe(true);
+      expect(await go("faster", 12000, best - 30, linkedParty, all)).toMatchObject({ guildRecord: true, previousGuildBest: best, guildRank: { rank: 1, of: 3 } });
     } finally { spy.mockRestore(); }
   });
 

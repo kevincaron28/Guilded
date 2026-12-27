@@ -58,16 +58,17 @@ stored rows are still in the database (stage 7 was declined).
      rows per `scopeKey`, each with its `gameEdition`). Personal dungeon runs (website companions) and dungeon rules stay
      WoW Forever only. With this stage, a saved file uploaded through `/setup import` reaches the right in-game guild.
    - **S1b, companion** (same PR as S1a): `companion/wow-folder.mjs` names each game folder's version
-     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`; `_classic_` stays unjudged because Mists Classic and
-     the live Forever client can both save there). The companion finds and offers every version's saved file (WoW
-     Forever's first), never moves a connection to another version's file (`differentEditionFolders` in
+     (`_forever_`, `_classic_era_`, `_anniversary_`, `_retail_`). `_classic_` names none, so `companion/client-build.mjs`
+     reads what Battle.net installed there: the product in `_classic_\.flavor.info` and its version in `.build.info`
+     (5.5.x is Mists Classic, AN4); without those files it stays unjudged. The companion finds and offers every
+     version's saved file (WoW Forever's first), never moves a connection to another version's file (`gameFolderEdition` in
      `live-folder.mjs`), checks the installed addon against its folder's version, and installs that version's zip
      (`Guilded-vX.Y.Z-<edition>.zip`, the same for Guilded Dungeons and Guilded Duels). The connection itself
      belongs to one in-game guild, picked at sign-in (the picker shows each guild's version), and an upload from
      another version is refused by the bot. From the first release after 10.2.0, `site/releases.json` must list
      the checksums of every version's zips (`missingAddonZips` in `scripts/release-sign.mjs` fails without them).
-     Still open: a Mists Classic install in `_classic_` gets no addon install or update from the companion, and
-     the unsigned "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
+     A Mists Classic install in `_classic_` gets its addon installs and updates too (AN4). Still open: the unsigned
+     "zero setup" sync (`companion/device-sync.mjs`, `src/services/companion-device.ts`) stays WoW
      Forever only (it finds the server from Forever guilds and rosters): members of another version sign in with
      Discord.
    - **S2, features:** about 190 places in `src/` (90 files) say `"forever"`. Most are WoW Forever's own rules and
@@ -80,12 +81,22 @@ stored rows are still in the database (stage 7 was declined).
      - **S2b** (done): each version's raids as presets for raids and cores (`raid-presets.ts`: Classic Era, TBC
        Anniversary and Mists Classic by name, with the plain split of their size; Retail the generic sizes). Kills of
        raids `RAID_CATALOG` does not list are stored for the guild and kept off the public board, as before.
-     - **S2c** (next): boards and cards that still read WoW Forever's data only.
+     - **S2c** (built 26 December 2026): the levelling race, its Hall of Fame, `/character race`, the daily and weekly
+       recaps and the guild page's recap run to the guild's own level cap (`src/services/edition-facts.ts`: 60, 70 for TBC
+       Anniversary, 90 for Mists Classic and Retail) and carry its version's name; "since launch" stays WoW Forever
+       only. Raid saves of the other versions are kept (Forever still keeps only the raids the bot knows), found with or
+       without a realm on the name, and the raid sheet lists the bosses each core killed. Still nine classes to choose
+       from in raid sign-ups, applications and `/setup` (no Death Knight, Monk, Demon Hunter or Evoker).
    - **S3, website and phone app** (checked 22 December 2026): a guild's own website page (`guild-page.ts`, keyed by
      the guild's version) and the phone app (which reads the server's answers and names no version) show that
      guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever
      only, like dungeon scoring: the other versions' old sections still redirect there (`RETIRED_SECTIONS` in
      `site/nav.mjs`). Bringing them back is a separate decision.
+   - **Retail Mythic+** (built 26 December 2026, roadmap AN5): a Retail guild's dungeon leaderboard channel,
+     `/dungeon leaderboard`, `records` and `season`, and its public page show its finished keystones
+     (`src/services/keystone-board.ts`). Key points are Guilded's own: each dungeon's best key, 10 points a level in time,
+     two levels lower over the timer; practice keys do not count. They are not the game's Mythic+ rating and never enter
+     WoW Forever's dungeon scoring. The board covers the Retail season in the bot's calendar, else the last 12 weeks.
 
 ## Not yet seen in a real client
 

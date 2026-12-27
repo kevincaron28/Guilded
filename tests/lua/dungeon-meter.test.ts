@@ -130,6 +130,21 @@ describe("the game's damage meter in a dungeon run", () => {
     expect(meter(s, "Tester", "d")).toBe(1500);
   });
 
+  it("(10.4.0) a run whose first reading was missed counts from the first one it gets, and says why while there is none", () => {
+    const s = start();
+    // The value was hidden at the entrance: no zero point before the first pull.
+    s.run(`GuildedDB.dungeon.current.meterState = nil; HELD = METER.rows[0][1].totalAmount; METER.rows[0][1].totalAmount = SECRET
+      fire_event("PLAYER_REGEN_DISABLED"); fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(s.run("return tostring(GuildedDB.dungeon.current.state) .. tostring(GuildedDB.dungeon.current.meterState) .. tostring(GuildedDB.dungeon.current.meterWhy)")).toBe("ACTIVEnilhidden");
+    s.run(`METER.rows[0][1].totalAmount = HELD + 9000; METER.dur = 130; fire_event("PLAYER_REGEN_ENABLED")`); // the zero point now
+    expect(meter(s, "Tester", "d")).toBe(-1);
+    s.run(`add(0, "Player-1-00000001", 1200); add(2, "Player-1-00000002", 700); METER.dur = 190; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1200); // nothing from before the first reading
+    expect(meter(s, "Friend", "h")).toBe(700);
+    expect(Number(s.run("return GuildedDB.dungeon.current.meterSec"))).toBe(60);
+    expect(s.run("return tostring(GuildedDB.dungeon.current.meterWhy)")).toBe("nil");
+  });
+
   it("records nothing without the API, and the companion exports the numbers with the run", () => {
     const s = start();
     s.run(`C_DamageMeter = nil; fire_event("PLAYER_REGEN_DISABLED"); fire_event("PLAYER_REGEN_ENABLED")`);

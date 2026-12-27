@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 23 December / décembre 2026.
+Last updated / Dernière mise à jour : 26 December / décembre 2026.
 
 ## English
 
@@ -151,6 +151,12 @@ If enabled, the website's static pages count visits with Cloudflare Web Analytic
 page views, referring sites, countries and page speed, with no cookies, no
 fingerprinting and no cross-site tracking. Pages served by the bot (leaderboards,
 recruitment, profiles, guild pages and the companion) never load it.
+
+The website also counts, on Cloudflare, how many times each page is opened, bot
+pages included, and each file downloaded: the page's address without what follows
+"?", its language, the visitor's country, whether it looks like a search engine or
+other robot, and the source tag of a link we shared. No IP address, cookie or
+account is kept with it.
 
 ### Storage, recipients and security
 
@@ -460,6 +466,12 @@ visites des pages statiques du site : pages vues, sites d'origine, pays et vites
 des pages, sans témoin, sans empreinte numérique ni suivi entre sites. Les pages
 servies par le bot (classements, recrutement, profils, pages de guilde et compagnon)
 ne la chargent jamais.
+
+Le site compte aussi, chez Cloudflare, combien de fois chaque page est ouverte,
+pages du bot comprises, et chaque fichier téléchargé : l'adresse de la page sans ce
+qui suit le « ? », sa langue, le pays du visiteur, s'il semble s'agir d'un moteur de
+recherche ou d'un autre robot, et l'étiquette de provenance d'un lien que nous avons
+partagé. Aucune adresse IP, aucun témoin ni aucun compte n'y est associé.
 
 ### Conservation locale, destinataires et sécurité
 

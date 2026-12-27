@@ -67,7 +67,7 @@ export function weekIsEmpty(report: WeeklyReport): boolean {
  */
 export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: string): ScoreCard {
   const day = (date: Date) => cardDate(date, lang, timeZone);
-  const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
+  const fr = lang === "fr", cap = report.extras?.levelCap ?? 60, t = (en: string, french: string) => fr ? french : en;
   const num = (n: number) => n.toLocaleString(fr ? "fr-CA" : "en-US");
   const d = report.dungeons, x = report.extras ?? EMPTY_EXTRAS;
   type Tile = WeeklyRecapVisual["tiles"][number];
@@ -86,7 +86,7 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
       note: versus(report.guild.raids, report.previous.raids), ...trendOf(report.guild.raids, report.previous.raids) });
   }
   if (d.completed) tiles.push({ value: num(d.completed), label: t("dungeon clears", "donjons terminés"), tone: "green", note: versus(d.completed, d.previousCompleted), ...trendOf(d.completed, d.previousCompleted) });
-  if (x.newSixties.length) tiles.push({ value: String(x.newSixties.length), label: t("new level 60s", "nouveaux niveau 60"), tone: "blue", note: x.newSixties.slice(0, 2).map((row) => row.name).join(", ") + (x.newSixties.length > 2 ? "…" : "") });
+  if (x.newSixties.length) tiles.push({ value: String(x.newSixties.length), label: t(`new level ${cap}s`, `nouveaux niveau ${cap}`), tone: "blue", note: x.newSixties.slice(0, 2).map((row) => row.name).join(", ") + (x.newSixties.length > 2 ? "…" : "") });
   if (report.worldPvp?.kills) tiles.push({ value: num(report.worldPvp.kills), label: t("PvP kills", "victoires JcJ"), tone: "red", note: report.worldPvp.deaths ? t(`world PvP · ${report.worldPvp.deaths} deaths`, `monde ouvert · ${report.worldPvp.deaths} morts`) : t("world PvP", "monde ouvert") });
   else if (x.pvp?.duels) tiles.push({ value: num(x.pvp.duels), label: t("duels", "duels"), tone: "red" });
   const newcomers = x.joined.length || report.guild.newMembers;
@@ -140,8 +140,8 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
   if (x.pvp?.bgPlayed) pvp.push({ name: t("Battlegrounds", "Champs de bataille"), sub: t("won", "gagnés"), right: `${x.pvp.bgWon}/${x.pvp.bgPlayed}`, rightTone: "red" });
   if (pvp.length) panels.push({ key: "pvp", title: t("PvP", "JcJ"), tone: "red", rows: pvp });
 
-  if (x.newSixties.length) panels.push({ key: "levels", title: t("New level 60s", "Nouveaux niveau 60"), tone: "blue",
-    rows: x.newSixties.slice(0, 5).map((row) => ({ name: row.name, color: classColor(row.className), sub: localClassName(row.className, lang), right: "60", rightTone: "gold" as const })),
+  if (x.newSixties.length) panels.push({ key: "levels", title: t(`New level ${cap}s`, `Nouveaux niveau ${cap}`), tone: "blue",
+    rows: x.newSixties.slice(0, 5).map((row) => ({ name: row.name, color: classColor(row.className), sub: localClassName(row.className, lang), right: String(cap), rightTone: "gold" as const })),
     ...(x.newSixties.length > 5 ? { more: `+${plural(lang, x.newSixties.length - 5, ["more", "more"], ["autre", "autres"])}` } : {}) });
 
   const guildRows: CardRow[] = [];

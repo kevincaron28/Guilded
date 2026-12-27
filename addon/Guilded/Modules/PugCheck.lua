@@ -119,7 +119,10 @@ pump = function()
 end
 
 function pug.onInspectReady(guid)
-  if not current or (current.guid and guid and current.guid ~= guid) then return end
+  if not current then return end
+  -- The game hides the id of a player outside the group in an instance (another addon inspecting them): not ours, and not comparable.
+  local function hidden(value) return ns.isSecret and ns.isSecret(value) end
+  if hidden(guid) or (not hidden(current.guid) and current.guid and guid and current.guid ~= guid) then return end
   local name, unit = current.name, current.unit
   local r = pug.read(unit)
   results[name], checkedAt[name] = r, clock()

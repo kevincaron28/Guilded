@@ -596,6 +596,23 @@ function ns.shoppingList()
       out[#out + 1] = { id = id, need = stillNeed, have = total, buy = buy, cost = cost, how = how, where = where, usedBy = usedBy[id] }
     end
   end
+  -- Recipes that queued level up steps buy at the auction house (Learning.lua), until that character knows them.
+  local listed = {}
+  for _, e in ipairs(store().queue) do
+    local char = e.recipe and ns.db().chars[e.recipeFor or ""]
+    local known = false
+    for _, p in pairs(type(char) == "table" and type(char.prof) == "table" and char.prof or {}) do
+      if type(p) == "table" and type(p.known) == "table" and p.known[e.key] then known = true end
+    end
+    if char and not known and not listed[e.recipe] then
+      listed[e.recipe] = true
+      local total = ns.holdings(e.recipe, "house")
+      local price = ns.house().prices[e.recipe]
+      price = type(price) == "table" and number(price.min, 1) and price.min or ns.market(e.recipe)
+      out[#out + 1] = { id = e.recipe, need = 1, have = math.min(1, total), buy = total > 0 and 0 or 1, cost = price, how = "buy",
+        limit = price, where = {}, usedBy = { { key = e.key, n = e.n } } }
+    end
+  end
   table.sort(out, function(a, b) return (a.buy * (a.cost or 0)) > (b.buy * (b.cost or 0)) end)
   return out
 end
@@ -605,7 +622,7 @@ function ns.shoppingScanList()
   local list = {}
   for _, row in ipairs(ns.shoppingList()) do
     if row.buy > 0 and row.how ~= "merchant" then
-      local market = ns.market(row.id)
+      local market = row.limit or ns.market(row.id)
       if market then list[row.id] = { max = math.floor(market * 1.1 + 0.5), qty = row.buy, value = market } end
     end
   end

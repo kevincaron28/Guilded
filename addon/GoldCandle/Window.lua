@@ -83,6 +83,7 @@ ns.flatButton = function(parent, text, w, h, onClick) return flatButton(parent, 
 
 local data = {} -- rows of { icon, name, a, b, c, id, link, tint, onClick, onRightClick }
 
+local hovered = {} -- the line under the mouse: { row, data, enter }
 local function buildList(parent)
   local l = CreateFrame("Frame", nil, parent)
   l:SetPoint("TOPLEFT", 10, -96)
@@ -139,8 +140,10 @@ local function buildList(parent)
     r.c:SetWidth(118)
     r.c:SetJustifyH("RIGHT")
     r.c:SetWordWrap(false)
-    r:SetScript("OnEnter", function(self)
+    local enter
+    function enter(self)
       local d = self.data
+      hovered.row, hovered.data, hovered.enter = self, d, enter
       if not d or ns.inCombat() or not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local item = d.link or d.id
@@ -158,8 +161,9 @@ local function buildList(parent)
       elseif d.id then GameTooltip:SetItemByID(d.id) end
       if hint and not item then GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true) end
       GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function() ns.hoverHint = nil; if GameTooltip then GameTooltip:Hide() end end)
+    end
+    r:SetScript("OnEnter", enter)
+    r:SetScript("OnLeave", function() hovered.row, hovered.data, ns.hoverHint = nil, nil, nil; if GameTooltip then GameTooltip:Hide() end end)
     r:SetScript("OnClick", function(self, button)
       local d = self.data
       if not d then return end
@@ -226,6 +230,9 @@ function ns.drawList()
       r:Hide()
     end
   end
+  -- (0.8.0) The list moved under the mouse (the wheel, a new page): the tooltip follows the line that is there now.
+  local was, now = hovered.data, hovered.row and hovered.row.data
+  if now and (not was or now.id ~= was.id or now.link ~= was.link or now.hint ~= was.hint or now.name ~= was.name) then hovered.enter(hovered.row) end
   list.empty:SetText(#data == 0 and (list.emptyText or "") or "")
   if list.bar then
     local more = #data > ROWS
@@ -978,7 +985,7 @@ end
 local MAIL_KIND = {
   sale = { "|cff40c040", "Sale" }, expired = { "|cffe0a040", "Expired" }, cancelled = { "|cffe0a040", "Cancelled" },
   won = { "|cff40c0ff", "Won" }, outbid = { "|cff9d9d9d", "Outbid" }, cod = { "|cffe05050", "Cash on delivery" },
-  alt = { "|cffd4b038", "From an alt" }, other = { "|cffb0b0b0", "Mail" },
+  alt = { "|cffd4b038", "From an alt" }, guild = { "|cff40ff40", "From a guildmate" }, other = { "|cffb0b0b0", "Mail" },
 }
 local function kindTag(kind) local k = MAIL_KIND[kind] or MAIL_KIND.other; return k[1] .. L(k[2]) .. "|r" end
 
@@ -1006,7 +1013,7 @@ local function drawInbox()
       data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. shortChar(row.key) .. "|r  |cff9d9d9d" .. string.format(L("seen %s"), ns.ago(row.seen)) .. "|r" }
     end
     local first = m.items and m.items[1]
-    local label = kindTag(m.k) .. "  " .. (m.transit and ("|cff9d9d9d" .. L("on its way") .. "|r ") or "") .. (m.s or "")
+    local label = kindTag(ns.shownMailKind(m)) .. "  " .. (m.transit and ("|cff9d9d9d" .. L("on its way") .. "|r ") or "") .. (m.s or "")
     local count = 0
     for _, item in ipairs(m.items or {}) do count = count + (item[2] or 1) end
     local soon = m.exp and (m.m or 0) + count > 0 and not ns.mailGone(m) and m.exp - ns.now() < 3 * 86400
@@ -1028,7 +1035,7 @@ local function drawSent()
       for _, item in ipairs(e.items or {}) do count = count + (item[2] or 1) end
       local first = e.items and e.items[1]
       data[#data + 1] = { id = first and first[1] or nil, icon = not first and "Interface\\Icons\\INV_Letter_15" or nil,
-        name = string.format(L("%s to %s"), shortChar(e.c), e.to or "?") .. (e.alt and ("  |cffd4b038" .. L("alt") .. "|r") or ""),
+        name = string.format(L("%s to %s"), shortChar(e.c), e.to or "?") .. ((e.alt or ns.charByName(e.to)) and ("  |cffd4b038" .. L("alt") .. "|r") or ""),
         a = count > 0 and tostring(count) or "", b = (e.m or 0) > 0 and ns.money(e.m) or (e.cod and ("|cffe05050" .. ns.money(e.cod) .. "|r") or ""),
         c = ns.ago(e.t), hint = (e.j and (e.j .. "\n") or "") .. (count > 0 and itemsText(e.items) or L("No items.")) }
     end
@@ -1217,6 +1224,10 @@ local function drawShopping()
   drawLists()
 end
 
+local RECIPE_FROM_TEXT = {
+  cheapest = "Recipes from a merchant or the auction house, whichever is cheaper",
+  vendor = "Recipes from merchants only", auction = "Recipes from the auction house only",
+}
 local SOURCE_TAG = { trainer = "|cff40c0ff", vendor = "|cffffd100", auction = "|cffd4b038" }
 -- Level up shows the profession whose window is open (once each time one opens; the button below
 -- still switches), and otherwise the one last shown.
@@ -1244,22 +1255,42 @@ local function drawLevel()
   end
   local segments, totals = ns.levelRoute(craftProf)
   if footer.craftRoute then footer.craftRoute:SetLabel(string.format(L("Queue the whole route: %d steps"), #segments)) end
+  data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L(RECIPE_FROM_TEXT[ns.recipeFrom()]) .. "|r",
+    hint = L("Click to change where the route buys recipes. What a trainer teaches is always learned there."),
+    onClick = function() ns.cycleRecipeFrom(); craftPick = nil; ns.redraw() end }
+  local picked = craftPick ~= nil and craftPick.view == "level" and craftPick or nil
+  local function recipeTag(buy) return buy and ("  " .. (SOURCE_TAG[buy.how] or "") .. L(buy.how == "trainer" and "learn" or "buy recipe") .. "|r") or "" end
   for _, seg in ipairs(segments) do
     local key = seg.key
-    local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"
+    local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r" .. recipeTag(seg.buy)
     local hint = {}
-    if seg.buy then
-      name = name .. "  " .. (SOURCE_TAG[seg.buy.how] or "") .. L(seg.buy.how == "trainer" and "learn" or "buy recipe") .. "|r"
-      hint[#hint + 1] = ns.sourceText(seg.buy)
-    end
+    if seg.buy then hint[#hint + 1] = ns.sourceText(seg.buy) end
     hint[#hint + 1] = table.concat(ns.craftBreakdown(key), "\n")
+    if seg.swapped then name = name .. "  |cff9d9d9d" .. L("your choice") .. "|r"; hint[#hint + 1] = L("You swapped this craft in. Right-click: back to the cheapest.") end
     hint[#hint + 1] = "|cff9d9d9d" .. L("Cost: materials less what a merchant pays for the result, plus the recipe. Click to pick it, then Queue this step below.") .. "|r"
     local from = seg.from
+    local selected = picked ~= nil and picked.key == key and picked.from == from
+    if selected then picked.n, picked.seg = seg.crafts, seg end
     data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = name,
       a = seg.from .. "-" .. seg.to, b = "~" .. seg.crafts, c = ns.money(seg.cost + (seg.buy and seg.buy.price or 0)),
-      hint = table.concat(hint, "\n"), mark = seg.buy ~= nil,
-      selected = craftPick ~= nil and craftPick.view == "level" and craftPick.key == key and craftPick.from == from,
-      onClick = function() craftPick = { view = "level", key = key, n = seg.crafts, from = from }; ns.redraw() end }
+      hint = table.concat(hint, "\n"), mark = seg.buy ~= nil, selected = selected,
+      onClick = function() craftPick = { view = "level", key = key, n = seg.crafts, from = from, seg = seg }; ns.redraw() end,
+      onRightClick = seg.swapped and function() ns.swapCraft(craftProf, seg, nil); craftPick = nil; ns.redraw() end or nil }
+    -- The picked step opens its two next cheapest crafts: a click swaps one in and the route is worked out again.
+    for _, other in ipairs(selected and ns.levelBackups(craftProf, seg) or {}) do
+      local more = other.extra > 0 and ("+" .. ns.money(other.extra)) or other.extra < 0 and ns.money(other.extra) or L("same cost")
+      local lines = { other.buy and ns.sourceText(other.buy) or nil }
+      lines[#lines + 1] = table.concat(ns.craftBreakdown(other.key), "\n")
+      if other.to < seg.to then lines[#lines + 1] = string.format(L("It stops giving points at %d: the cheapest craft takes over there."), other.to) end
+      lines[#lines + 1] = "|cff9d9d9d" .. L("Click to use it for this step. The last column is what the whole route costs more.") .. "|r"
+      data[#data + 1] = { noIcon = true, indent = 40, name = L("or") .. " " .. ns.recipeName(other.key) .. recipeTag(other.buy),
+        b = "~" .. other.crafts, c = more, hint = table.concat(lines, "\n"),
+        onClick = function()
+          ns.swapCraft(craftProf, seg, other.key)
+          craftPick = { view = "level", key = other.key, n = other.crafts, from = from }
+          ns.redraw()
+        end }
+    end
   end
   if totals and totals.points > 0 then
     footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials (%s after selling what you make) and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.spend), ns.money(totals.materials), ns.money(totals.recipes)))
@@ -1459,7 +1490,7 @@ function ns.queuePicked(n)
   local pick = craftPick
   if not pick or pick.view ~= craftView then ns.tell(L("Click a recipe first, then press Queue.")); return nil end
   local count = pick.view == "level" and pick.n or n or 1
-  ns.queueCraft(pick.key, count)
+  if pick.view == "level" and pick.seg then ns.queueRouteSegment(pick.seg) else ns.queueCraft(pick.key, count) end
   ns.tell(string.format(L("Queued %d %s."), count, ns.recipeName(pick.key)))
   return count
 end
@@ -2599,7 +2630,10 @@ ns.on("MAIL_SHOW", function()
     ns.refreshMail()
   end)
   setBackdrop(mailButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
-  if OpenAllMail then mailButton:SetPoint("RIGHT", OpenAllMail, "LEFT", -6, 0)
+  -- Beside the window's own tabs: left of the game's Open All it covered the Prev button.
+  local tabs = MailFrame.numTabs or 2
+  local lastTab = _G["MailFrameTab" .. tabs] or MailFrameTab2
+  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", 8, 0)
   elseif InboxFrame then mailButton:SetPoint("BOTTOM", InboxFrame, "BOTTOM", 0, 92)
   else mailButton:SetPoint("TOP", MailFrame, "BOTTOM", 0, -4) end
   mailButton:SetScript("OnEnter", function(self)

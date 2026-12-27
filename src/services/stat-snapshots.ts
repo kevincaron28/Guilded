@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { guildEdition } from "./game-edition.js";
+import { editionLevelCap } from "./edition-facts.js";
 
 // 8.5 track G: one statistics row per guild per UTC day, the CSV feed built from those rows, and the
 // revocable feed key. Charts (the Statistics page, /report stats server) and Google Sheets read the same rows.
@@ -11,7 +12,9 @@ export const MAX_FEED_DAYS = 400;
 const DAY_MS = 86_400_000;
 
 export interface StatSnapshot {
-  day: string; discordMembers: number; activeMembers: number; linkedMembers: number; rosterSize: number; onlinePeak: number; level60: number;
+  day: string; discordMembers: number; activeMembers: number; linkedMembers: number; rosterSize: number; onlinePeak: number;
+  /** Characters at the level cap of the guild's WoW version (60 for WoW Forever, where the name comes from). */
+  level60: number;
   messages: number; voiceMinutes: number; raids: number; dungeonRuns: number;
   /** In-game roster size that day (Forever, still in the guild), and that day's joins and leaves from the game's event log; null before tracking began. */
   inGuildMembers?: number | null | undefined; joins?: number | null | undefined; leaves?: number | null | undefined;
@@ -53,9 +56,11 @@ export async function takeGuildSnapshot(db: Db, guildId: string, discordMembers:
   ]);
   const levelBands: Record<string, number> = Object.fromEntries(LEVEL_BANDS.map(band => [band, 0]));
   const classCounts: Record<string, number> = {};
-  let seen = 0;
+  const cap = editionLevelCap(edition);
+  let seen = 0, atCap = 0;
   for (const row of characters) {
     if (row.level) levelBands[levelBand(row.level)]! += 1;
+    if (row.level && row.level >= cap) atCap += 1;
     classCounts[row.className] = (classCounts[row.className] ?? 0) + 1;
     if (row.lastSeenAt && row.lastSeenAt >= since) seen += 1;
   }
@@ -65,7 +70,7 @@ export async function takeGuildSnapshot(db: Db, guildId: string, discordMembers:
     activeMembers: active, linkedMembers, rosterSize: characters.length,
     // Zero rows means no roster was ever uploaded: unknown, not an empty guild.
     inGuildMembers: inGuildMembers > 0 ? inGuildMembers : today?.inGuildMembers ?? null, joins: inGuildMembers > 0 ? joins : today?.joins ?? null, leaves: inGuildMembers > 0 ? leaves : today?.leaves ?? null,
-    onlinePeak: Math.max(seen, today?.onlinePeak ?? 0), level60: levelBands["60"]!,
+    onlinePeak: Math.max(seen, today?.onlinePeak ?? 0), level60: atCap,
     // Differences against the last earlier snapshot; the first snapshot has nothing to compare with.
     messages: previous ? Math.max(0, totalMessages - previous.totalMessages) : 0,
     voiceMinutes: previous ? Math.max(0, Math.round((totalVoiceSeconds - previous.totalVoiceSeconds) / 60)) : 0,

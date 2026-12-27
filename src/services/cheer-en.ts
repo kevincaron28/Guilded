@@ -185,20 +185,20 @@ export const ENGLISH_LINES: Record<VoiceEvent, readonly string[]> = {
   ],
   duelSummaryTitle: ["More duels", "More from the arena", "Blades kept swinging", "Tavern brawl report", "Meanwhile, in the park", "The next reel"],
   hallTitle: [
-    "🏆 #{order} to reach 60",
-    "🏆 #{order} to reach 60: ding!",
-    "🏆 #{order} to reach 60, epic!",
-    "🏆 #{order} to reach 60: sound the horns",
-    "🏆 #{order} to reach 60: park party",
-    "🏆 #{order} to reach 60: roll credits"
+    "🏆 #{order} to reach {cap}",
+    "🏆 #{order} to reach {cap}: ding!",
+    "🏆 #{order} to reach {cap}, epic!",
+    "🏆 #{order} to reach {cap}: sound the horns",
+    "🏆 #{order} to reach {cap}: park party",
+    "🏆 #{order} to reach {cap}: roll credits"
   ],
   hallHead: [
-    "**{n}** characters reached level 60, in arrival order.",
-    "**{n}** characters hit the cap, in arrival order. Ding after ding!",
-    "**{n}** heroes at level 60, in the order they got there.",
-    "**{n}** at level 60, in arrival order. The war camp keeps filling up.",
-    "**{n}** at level 60, in arrival order. The park is getting crowded with legends.",
-    "**{n}** at level 60, listed in order of appearance."
+    "**{n}** characters reached level {cap}, in arrival order.",
+    "**{n}** characters hit level {cap}, in arrival order. Ding after ding!",
+    "**{n}** heroes at level {cap}, in the order they got there.",
+    "**{n}** at level {cap}, in arrival order. The war camp keeps filling up.",
+    "**{n}** at level {cap}, in arrival order. The park is getting crowded with legends.",
+    "**{n}** at level {cap}, listed in order of appearance."
   ],
   anniversary: [
     "🎂 **{name}** turns {years}!",

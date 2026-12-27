@@ -278,3 +278,40 @@ describe("raid speed (Warcraft Logs style, 10 Dec 2026)", () => {
     expect(beta!.speed).toBe(100);
   });
 });
+
+describe("the raid pages' boss list, figures and links (WS12)", () => {
+  const T0 = Date.UTC(2026, 11, 10);
+  const guilds = new Map<string, BoardGuild>([["a", { id: "a", name: "Alpha <One>", slug: "alpha" }], ["b", { id: "b", name: "Beta", slug: null }]]);
+  const kill = (guildId: string, encounterId: number, hour: number, durationSec: number | null = null): BoardKill => ({ guildId, instanceId: 3052, instanceName: "Barrow Deeps", encounterId, bossName: encounterId === 3491 ? "Chillhowl" : "Elder Tangleclaw", difficultyId: 3, difficultyName: null, killedAt: new Date(T0 + hour * 3_600_000), reporters: 1, durationSec });
+  const board = buildRaidBoard([kill("a", 3491, 2, 300), kill("b", 3491, 1, 420), kill("a", 3491, 170, 250), kill("a", 3486, 3)], guilds, new Map([[3052, 8]]));
+  const ctx = (lang: "en" | "fr") => ({ t: (en: string, fr: string) => lang === "fr" ? fr : en, lang, now: new Date("2026-12-20T00:00:00Z") });
+
+  it("counts every kill of a boss, the guilds that did it, the first one and the fastest", () => {
+    expect(board.raids[0]!.bossCounts).toEqual([
+      { encounterId: 3491, bossName: "Chillhowl", kills: 3, guilds: 2, first: { guild: guilds.get("b"), killedAt: new Date(T0 + 3_600_000) }, bestSec: 250 },
+      { encounterId: 3486, bossName: "Elder Tangleclaw", kills: 1, guilds: 1, first: { guild: guilds.get("a"), killedAt: new Date(T0 + 3 * 3_600_000) }, bestSec: null }
+    ]);
+  });
+  it("lists every known boss of the raid, the ones still standing last, with guild names escaped", () => {
+    const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="ranking"'));
+    expect(list.match(/<tr><td>/g)).toHaveLength(8);
+    expect(list.indexOf("Chillhowl")).toBeLessThan(list.indexOf("Amethrax"));
+    expect(list).toContain("Not killed yet");
+    expect(html).toContain("<dd>2/8</dd>");
+    expect(html).not.toContain("Alpha <One>");
+    expect(singleRaidBody(board.raids[0]!, ctx("fr"))).toContain("Pas encore tué");
+  });
+  it.each(["en", "fr"] as const)("links only to parts that are on the page (%s)", (lang) => {
+    for (const html of [raidBoardBody(board, ctx(lang)), singleRaidBody(board.raids[0]!, ctx(lang))]) {
+      const nav = /<nav class="page-parts"[\s\S]*?<\/nav>/.exec(html)![0], targets = [...nav.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]!);
+      expect(targets.length).toBeGreaterThan(2);
+      for (const target of targets) expect(html.split(` id="${target}"`)).toHaveLength(2);
+    }
+  });
+  it("a guild search shows its results first, without the figures", () => {
+    expect(raidBoardBody(board, ctx("en"), "beta")).not.toContain("raid-stats");
+  });
+  it("Onyxia's Lair keeps its English name in French", () => {
+    expect(RAID_CATALOG[249]!.name.fr).toBe("Onyxia's Lair");
+  });
+});

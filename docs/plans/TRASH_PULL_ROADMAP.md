@@ -98,6 +98,11 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 | Bar icons: Heroes, Road, Fights, Hall, Friends (5) | `mobile/assets/game/home/nav-<name>.webp` | 192x192 |
 | The PULL button's mark: a hook and chain (1) | `mobile/assets/play/ui/pull.webp` | 384x384 |
 
+## Store pictures
+
+- [x] The Great Pull without its days left, in English and French (26 December 2026): `mobile/store/trash-pull/screens/launch/great-pull-en.jpg` and `-fr.jpg`.
+- [ ] The fight pictures with 1.3.3's top bar and shield, once 1.3.3 is complete. The branch `trash-pull-store-shots-2` (never merge it) takes every picture in both languages, offline, in about 30 minutes: merge the finished code into it and push.
+
 ## Uploads to Google Play without picking a file
 
 Kevin, 25 December 2026: "Automate next uploads". How it works and the setup: [TRASH_PULL_PLAY_UPLOAD.md](TRASH_PULL_PLAY_UPLOAD.md).

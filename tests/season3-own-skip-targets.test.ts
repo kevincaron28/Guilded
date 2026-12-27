@@ -64,7 +64,7 @@ describe("the target of a skip enough groups made", () => {
     expect(validBracketedRules(JSON.parse(JSON.stringify(rules)))).toBe(true);
     expect(rules.targets["429:north"]).toBe(1800);
     expect(skips).toEqual([{ dungeonKey: "429:north", missed: ["Captain Kromcrush"], part: 0.83, runs: 8 }]);
-    expect(rules.bossScoring).toEqual({ version: 3, share: 0.5, skips });
+    expect(rules.bossScoring).toEqual({ version: 3, share: 0.5, more: 0.75, skips });
     const points = (r: typeof rules, seconds: number, kills: number[]) => rateRun(run({ crew: 1, day: 1, seconds, kills, from: SEASON3 }), r).score!.points;
     const plain = reviseRules(rules, { bossScoring: { version: 3, share: 0.5 } });
     expect(points(rules, 1494, [GORDOK])).toBe(200);
@@ -93,7 +93,7 @@ describe("the target of a skip enough groups made", () => {
   });
   it("is measured again each season and never carried over, and Season 2's own rules have none", () => {
     const { rules } = season3([...tribute(8, 4), ...full(8)]);
-    expect(season2Proposal(rules, [], new Date("2027-04-01T23:00:00Z"), "current-v1").rules.bossScoring).toEqual({ version: 3, share: 0.5 });
+    expect(season2Proposal(rules, [], new Date("2027-04-01T23:00:00Z"), "current-v1").rules.bossScoring).toEqual({ version: 3, share: 0.5, more: 0.75 });
     expect(season2Proposal(running, observeSeason([...tribute(8, 4)], running, SEASON2, null).routes, SEASON3, "current-v1", undefined, { version: 2 })).toMatchObject({ skips: [], rules: { bossScoring: { version: 2 } } });
   });
   it("is said in the rules and in the owner's review only when there is one", () => {

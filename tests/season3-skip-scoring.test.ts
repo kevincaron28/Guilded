@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_SCORING_V3, seasonRuleTexts, skipTarget } from "../src/services/dungeon-boss-scoring.js";
+import { BOSS_SCORING_V3, SKIP_TARGET_MORE, SKIP_TARGET_SHARE, seasonRuleTexts, skipTarget } from "../src/services/dungeon-boss-scoring.js";
 import { createBracketedDungeonRules, reviseRules, validBracketedRules, type BracketedRules } from "../src/services/dungeon-november-rules.js";
 import { REVIEW_HOLD_REASON, calculateDungeonRating, frozenRating, type RatingRun } from "../src/services/dungeon-rating.js";
 import { recordLane } from "../src/services/dungeon-participation.js";
@@ -53,25 +53,25 @@ describe("boss rule 3: the target matches the bosses killed", () => {
     // The same time still pays a little more with every boss dead.
     expect(site(rules, 2000, ALL).score!.points).toBeGreaterThan(site(rules, 2000, ALL.slice(1)).score!.points);
   });
-  it("never pays a skip run up to twice its target less than the Season 2 rule does", () => {
+  it("never pays a skip run less than the Season 2 rule does when it beats the full dungeon's target", () => {
     const now = season({ bossScoring: { version: 2 }, curve }), next = season({ curve });
-    for (const seconds of [1000, 1800, 2400, 3600, 4800]) for (let killed = 1; killed < 6; killed++) {
+    for (const seconds of [1000, 1400, 1800, 2100, TARGET]) for (let killed = 1; killed < 6; killed++) {
       const ids = [...ALL.filter((id) => id !== 3479).slice(0, killed - 1), 3479];
       expect(site(next, seconds, ids).score!.points).toBeGreaterThanOrEqual(site(now, seconds, ids).score!.points);
     }
   });
   it("holds a run for review against its own shorter target", () => {
     const rules = season({ curve, fastReview });
-    // One boss of six: target 1400, so the hold starts under 560 seconds instead of 960.
+    // One boss of six: target 1000, so the hold starts under 400 seconds instead of 960.
     expect(site(rules, 700, [3479]).score).not.toBeNull();
-    expect(site(rules, 500, [3479])).toMatchObject({ score: null, reason: REVIEW_HOLD_REASON });
+    expect(site(rules, 390, [3479])).toMatchObject({ score: null, reason: REVIEW_HOLD_REASON });
     expect(site(rules, 700, ALL)).toMatchObject({ score: null, reason: REVIEW_HOLD_REASON });
   });
   it("scores the guild board and the public board the same, and a stored row checks out", () => {
     const rules = season({ curve, fastReview });
     for (const [seconds, ids] of [[1500, ALL], [1100, [3474, 3479]], [3600, [3474, 3475, 3479]]] as [number, number[]][]) {
       const kev = row(rules, seconds, ids), detail = kev.details![0]!;
-      expect(detail).toMatchObject({ points: site(rules, seconds, ids).score!.points, bossRule: 3, bossesKilled: ids.length, targetSec: skipTarget(TARGET, { killed: ids.length, total: 6 }) });
+      expect(detail).toMatchObject({ points: site(rules, seconds, ids).score!.points, bossRule: 3, bossesKilled: ids.length, targetSec: skipTarget(TARGET, { killed: ids.length, total: 6 }, SKIP_TARGET_SHARE, SKIP_TARGET_MORE) });
       expect(frozenRating([kev])).not.toBeNull();
       expect(frozenRating([{ ...kev, points: kev.points + 1, details: [{ ...detail, points: detail.points + 1 }] }])).toBeNull();
     }

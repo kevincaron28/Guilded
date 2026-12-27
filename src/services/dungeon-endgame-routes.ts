@@ -55,6 +55,13 @@ export const SEASON3_ROUTES: readonly EndgameRoute[] = [
   { planId: "shapers-terrace", key: "3001", instanceId: 3001, bracket: "60", min: 60, max: 60, minutes: 35, finalBoss: "Nanaya" }
 ];
 
+/**
+ * Level bands that change with the next season (Season 3). Season 2 rates Blackrock Depths at level 60 only, so a party with anyone under 58
+ * is not ranked: 2 of its runs counted, against 27 in Season 1. From Season 3 it is a 54-59 route of the 45-59 bracket, so with the season's
+ * window (2 under, 3 over) levels 52 to 60 all count and level 60 groups pay the usual level price.
+ */
+export const SEASON3_BANDS: Readonly<Record<string, { bracket: string; min: number; max: number }>> = { "230": { bracket: "45-59", min: 54, max: 59 } };
+
 /** Plan dungeons of levels 30-60 whose map id nobody has observed yet: no route can exist for them (a rated route needs its map id). */
 export const SEASON2_WAITING: readonly { id: string; reason: string }[] = ["blackmaw-hold", "shapers-terrace"]
   .map(id => ({ id, reason: "Map id known only after Season 2 started: rated from the next season" }));

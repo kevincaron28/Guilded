@@ -22,16 +22,18 @@ export function skipAdjustedSeconds(seconds: number, target: number, tally: Boss
 }
 /**
  * Version 3 (Season 3; Kevin, 26 December 2026: "not to penalise skips"): a run is rated against a target that matches the bosses it
- * killed. Each missed required boss takes `share` of its part of the target away: target x (1 - share x missed / required bosses).
- * No cap and no added time. The share is about how much time skipping a boss really saved on 334 ranked Season 2 runs (36 with a skip,
- * docs/plans/SEASON3_SCORING_2026-12-26.md): with it, a skip run and a full clear of one dungeon each score higher about half the time.
+ * killed. The first missed required boss takes `share` of its part of the target away, each further one `more` of its part:
+ * target x (1 - (share + more x (missed - 1)) / required bosses). No cap and no added time.
+ * Measured on 46 skip runs of 20 routes (27 December 2026, docs/plans/SEASON3_SCORING_2026-12-26.md): one skipped boss saved about half its
+ * part of the time, a run that left several out saved more of theirs (most likely one stretch of the dungeon the group never walks).
  */
 export const SKIP_TARGET_SHARE = 0.5;
-export const BOSS_SCORING_V3 = { version: 3 as const, share: SKIP_TARGET_SHARE };
+export const SKIP_TARGET_MORE = 0.75;
+export const BOSS_SCORING_V3 = { version: 3 as const, share: SKIP_TARGET_SHARE, more: SKIP_TARGET_MORE };
 /** The target a run is rated on under boss scoring version 3 (the whole target for a full clear, or when the bosses cannot be counted). */
-export function skipTarget(target: number, tally: BossTally | null | undefined, share: number = SKIP_TARGET_SHARE): number {
+export function skipTarget(target: number, tally: BossTally | null | undefined, share: number = SKIP_TARGET_SHARE, more: number = share): number {
   if (!tally || tally.killed >= tally.total || tally.total <= 0) return target;
-  return Math.max(1, Math.round(target * (1 - share * (tally.total - tally.killed) / tally.total)));
+  return Math.max(1, Math.round(target * (1 - (share + more * (tally.total - tally.killed - 1)) / tally.total)));
 }
 /**
  * A skip with its own target (ROADMAP WS16): once enough groups killed the same bosses of a route, their typical time is the target instead
@@ -41,9 +43,9 @@ export function skipTarget(target: number, tally: BossTally | null | undefined, 
 export interface SkipPart { dungeonKey: string; missed: string[]; part: number; runs: number }
 export const sameBosses = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
 /** The target of a run under boss rule 3: its own bosses' measured target when the season has one, else the shared share. */
-export function matchedTarget(target: number, run: { key: string; tally: BossTally | null; missed: readonly string[] | null }, rule: { share: number; skips?: readonly SkipPart[] | undefined }): number {
+export function matchedTarget(target: number, run: { key: string; tally: BossTally | null; missed: readonly string[] | null }, rule: { share: number; more?: number | undefined; skips?: readonly SkipPart[] | undefined }): number {
   const own = run.missed?.length ? rule.skips?.find((skip) => skip.dungeonKey === run.key && sameBosses(skip.missed, run.missed!)) : undefined;
-  return own ? Math.max(1, Math.round(target * own.part)) : skipTarget(target, run.tally, rule.share);
+  return own ? Math.max(1, Math.round(target * own.part)) : skipTarget(target, run.tally, rule.share, rule.more);
 }
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
 export const ON_TARGET_POINTS = 200;

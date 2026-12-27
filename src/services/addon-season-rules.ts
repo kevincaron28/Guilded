@@ -17,7 +17,7 @@ export function addonLevelRule(rules: BracketedRules) {
     // `skipShare` is boss rule 3 (Season 3). `bossRule` stays false with it: an addon or companion from before it then rates a skip run on the
     // whole target, a little high, instead of falling back to the old capped rule.
     // Only when the season carries them (an older board stays byte-identical): how skips count, the softer curve, the review hold.
-    ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 as const } : rules.bossScoring?.version === 3 ? { skipShare: rules.bossScoring.share } : {}), ...(rules.curve ? { curve: rules.curve.exponent } : {}),
+    ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 as const } : rules.bossScoring?.version === 3 ? { skipShare: rules.bossScoring.share, ...(rules.bossScoring.more === undefined ? {} : { skipMore: rules.bossScoring.more }) } : {}), ...(rules.curve ? { curve: rules.curve.exponent } : {}),
     ...(rules.fastReview ? { fastShare: rules.fastReview.share } : {})
   };
 }

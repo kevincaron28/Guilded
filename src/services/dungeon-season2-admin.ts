@@ -3,7 +3,8 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { observeSeason, type RouteObservation, type SeasonObservations } from "./dungeon-season-observations.js";
 import type { ScoreRun } from "./public-score.js";
-import { season2Proposal, SEASON2_NAME, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
+import { SEASON3_BANDS } from "./dungeon-endgame-routes.js";
+import { AFTER_SEASON2_START, season2Proposal, SEASON2_NAME, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, SeasonCalendarError, type OfficialWindow } from "./official-seasons.js";
@@ -33,7 +34,8 @@ export async function loadSeasonObservations(database: PrismaClient, now: Date):
  */
 export function addedRouteObservations(loaded: LoadedObservations, startsAt: Date): RouteObservation[] {
   if (!loaded.runs?.length) return [];
-  const known = new Set(loaded.rules.routes.map(r => r.dungeonKey));
+  // A route the next season rates at other levels (SEASON3_BANDS) is observed at those levels too: the last entry of a key wins.
+  const known = new Set(loaded.rules.routes.map(r => r.dungeonKey).filter(key => startsAt.getTime() < AFTER_SEASON2_START || !SEASON3_BANDS[key]));
   const preview = withIntegrityWindow(season2Proposal(loaded.rules, [], startsAt, "current-v1").rules, loaded.window.start, loaded.window.end);
   return observeSeason(loaded.runs, preview, loaded.window.start, loaded.window.end).routes.filter(r => !known.has(r.key));
 }
@@ -75,9 +77,11 @@ export async function reviewSeason2(database: PrismaClient, startsAt: Date, now:
 export function season2Embed(review: Season2Review): EmbedBuilder {
   const { proposal, loaded, startsAt } = review;
   const c = proposal.counts;
+  const movedNames = proposal.rows.filter(r => !r.added && loaded.rules.routeBracket[r.key] !== r.bracket)
+    .map(r => { const band = proposal.rules.levelBands[r.key]!; return `${r.name} (now levels ${band.min}-${band.max}, bracket ${r.bracket})`; });
   const embed = new EmbedBuilder().setColor(BRAND.colors.good).setTitle(`${SEASON2_NAME} · proposed targets (not active)`)
     .setDescription([
-      `Computed from ${loaded.window.name}'s observed times. Starts **<t:${Math.floor(startsAt.getTime() / 1000)}:f>**; evidence policy **${review.proposal.rules.evidencePolicy}**; levels, brackets, best-N and over-level penalty unchanged.`,
+      `Computed from ${loaded.window.name}'s observed times. Starts **<t:${Math.floor(startsAt.getTime() / 1000)}:f>**; evidence policy **${review.proposal.rules.evidencePolicy}**; levels, brackets, best-N and over-level penalty unchanged${movedNames.length ? `, except ${movedNames.join(", ")}` : ""}.`,
       `${c.measured} measured · ${c.blended} blended · ${proposal.rows.filter(r => r.basis === "carried" && !r.added).length} carried (kept at their ${loaded.window.name} estimate) · ${proposal.added} new routes. Measured: the median full clear, from ${TARGET_POLICY.minSamples} full clears by ${TARGET_POLICY.minCrews} groups. Blended: fewer clears, still an estimate. Runs that skipped a boss never set a target (${loaded.observations.skipRuns} left out). Each target is within ${TARGET_POLICY.floor}x–${TARGET_POLICY.ceiling}x of the old one and rounded to a minute.`,
       `Readiness for current-v2: **${loaded.observations.v2Runs} of ${loaded.observations.ratedRuns}** ranked runs so far also carry the stricter evidence (observed first-combat start, native boss checkpoint, known presence). If that share is low, hold Season 2 on current-v1 or wait for more addon updates.`,
       "Nothing is scheduled yet. `/guilded-season season2-activate` schedules the season and stores these targets; run it only after reviewing the attached rules."

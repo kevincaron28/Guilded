@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { vanguardMemory, vanguardTold } from "../storage";
+import { dragonfireMemory, dragonfireTold } from "../storage";
 import { playStore } from "./billing";
-import { SIGNUP_PRODUCT, signupReward, tellVanguard } from "./signupReward";
+import { SIGNUP_PRODUCT, signupReward, tellDragonfire } from "./signupReward";
 
 let started = false;
 
@@ -12,7 +12,7 @@ export function useSignupReward() {
   useEffect(() => {
     if (started) return;
     started = true;
-    void signupReward.start(playStore(SIGNUP_PRODUCT), vanguardMemory);
+    void signupReward.start(playStore(SIGNUP_PRODUCT), dragonfireMemory);
     AppState.addEventListener("change", (now) => { if (now === "active") void signupReward.refresh(); });
   }, []);
   return signupReward.useState();
@@ -22,7 +22,7 @@ export function useSignupReward() {
 export function useSignupNews(): [boolean, () => void] {
   const { owned } = useSignupReward();
   const [told, setTold] = useState<boolean | null>(null);
-  useEffect(() => { let live = true; void vanguardTold.read().then((yes) => { if (live) setTold(yes); }); return () => { live = false; }; }, []);
-  const close = useCallback(() => { setTold(true); void vanguardTold.save(true); }, []);
-  return [tellVanguard(owned, told), close];
+  useEffect(() => { let live = true; void dragonfireTold.read().then((yes) => { if (live) setTold(yes); }); return () => { live = false; }; }, []);
+  const close = useCallback(() => { setTold(true); void dragonfireTold.save(true); }, []);
+  return [tellDragonfire(owned, told), close];
 }

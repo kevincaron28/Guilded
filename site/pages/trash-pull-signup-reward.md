@@ -1,7 +1,7 @@
 <h1>Trash Pull sign-up reward: terms</h1>
 <p>These are the terms of the free reward for signing up (pre-registering) for <strong>Trash Pull: Raid Time Killer</strong> on Google Play before it launches. The reward and the game are made by Kevin Caron, the maker of Guilded. Google Play delivers the reward but does not run or sponsor it.</p>
 <h2>What you get</h2>
-<p>The <strong>Vanguard set</strong>, for use in the game only: the Vanguard title, the Vanguard nameplate frame and the Vanguard hero look. It changes how your player looks. It does not make you stronger. It is free, and signing up does not commit you to buy anything.</p>
+<p>The <strong>Dragonfire set</strong>, for use in the game only: the Dragonfire title, the Dragonfire nameplate frame and the Dragonfire hero look, a painted armor for each of the nine heroes. It changes how your player looks. It does not make you stronger. It is free, and signing up does not commit you to buy anything.</p>
 <h2>Who gets it</h2>
 <ul>
 <li>You signed up for the game on its Google Play page before its launch in your country, in a country where Google Play offered sign-ups and showed this reward.</li>

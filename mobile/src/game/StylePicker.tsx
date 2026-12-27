@@ -15,11 +15,12 @@ import { FRAMES, LOOKS, PULLS, chooseCosmetic, rgb, frameChoices, lookChoices, p
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
 import { Nameplate } from "./Nameplate";
+import { skinHero } from "./skins";
 import { SupporterCard } from "./SupporterCard";
 import { lockAccount } from "./seasonRun";
 import { sw } from "./seasonWords";
 
-export function StylePicker({ lang, account, portrait, heroColor, change, heading, shop }: { /** Ends with the supporter pack: Settings and the season page, never an event's page. */ shop?: boolean; /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
+export function StylePicker({ lang, account, hero, portrait, heroColor, change, heading, shop }: { /** Ends with the supporter pack: Settings and the season page, never an event's page. */ shop?: boolean; /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; hero: HeroId; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
   useSupporterPack(); // the choices grow when Google Play says the pack is owned
   useSignupReward(); // or the sign-up gift
   const title = shownTitle(account), pull = shownPull(account), pulls = pullChoices(), frame = shownFrame(account), look = shownLook(account);
@@ -33,8 +34,8 @@ export function StylePicker({ lang, account, portrait, heroColor, change, headin
       <Nameplate frame={frame} style={st.preview}>
         <View style={st.previewRow}>
           <View>
-            <Image source={portrait} style={st.previewImg} />
-            {look ? <Image source={portrait} style={[st.previewImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
+            <Image source={look?.skin ? skinHero(look.skin, hero) : portrait} style={look?.skin ? st.previewHero : st.previewImg} resizeMode="contain" />
+            {look && !look.skin ? <Image source={portrait} style={[st.previewImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[st.rewardName, { color: heroColor }]}>{hw(lang, "renownLevel", { n: renownLevel(account.renown).level })}</Text>
@@ -87,7 +88,7 @@ export function StyleSetting({ lang, heading }: { lang: Lang; heading?: ReactNod
   }, []);
   if (!account) return null;
   const change = (fn: (a: Account) => void) => { void lockAccount(async () => { const a = await readAccount(); fn(a); await writeAccount(a); setAccount(a); }); };
-  return <StylePicker lang={lang} account={account} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop {...(heading ? { heading } : {})} />;
+  return <StylePicker lang={lang} account={account} hero={hero} portrait={PORTRAITS[hero]!} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop {...(heading ? { heading } : {})} />;
 }
 
 const st = StyleSheet.create({
@@ -99,6 +100,7 @@ const st = StyleSheet.create({
   chipText: { color: colors.text, fontWeight: "700", fontSize: 14, ...TITLE },
   preview: { backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 14, padding: 10, marginVertical: 8 },
   previewRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  previewHero: { width: 84, height: 84 },
   previewImg: { width: 48, height: 48 },
   previewTitle: { color: "#fff3d0", fontWeight: "800", fontSize: 17, ...TITLE },
   rewardName: { color: colors.text, fontWeight: "700" }

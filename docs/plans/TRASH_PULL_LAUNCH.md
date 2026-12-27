@@ -21,7 +21,7 @@ Google approved 1.3.2 for the testers on 26 December, less than a day after it w
 | By | What | Who | Holds up the launch? |
 | --- | --- | --- | --- |
 | 27 December | The new age rating form, which says the game sells something (Remove ads) | Kevin reads the answers and presses Submit | Yes |
-| 27 December | The sign-up reward, the Vanguard set (#2005): his OK on the pictures, then it is made in Play Console | Kevin, then a PC session | Only the sign-ups |
+| 27 December | The sign-up reward, the Dragonfire set (#2005): his OK on the pictures, then it is made in Play Console | Kevin, then a PC session | Only the sign-ups |
 | 27 December | Merge the reward's code (#2005). The rest of 1.3.3 is in, on Kevin's yes of 27 December: smoother fights, the shield, this page | On Kevin's yes | Only with a reward |
 | 27 or 28 December | Store page and sign-ups sent to Google (both saved as drafts) | A PC session | The page does, the sign-ups don't |
 | 28 December | Build 1.3.3, `check`, then `testers` | On Kevin's yes | Yes |

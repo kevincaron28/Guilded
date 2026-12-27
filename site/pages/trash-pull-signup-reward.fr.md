@@ -1,7 +1,7 @@
 <h1>Récompense d’inscription Trash Pull : conditions</h1>
 <p>Voici les conditions de la récompense gratuite offerte à ceux qui s’inscrivent (préinscription) à <strong>Trash Pull: Raid Time Killer</strong> sur Google Play avant sa sortie. La récompense et le jeu sont faits par Kevin Caron, le créateur de Guilded. Google Play remet la récompense, mais ne l’organise pas et ne la commandite pas.</p>
 <h2>Ce que vous recevez</h2>
-<p>L’<strong>ensemble Avant-garde</strong>, à utiliser dans le jeu seulement : le titre Avant-garde, le cadre de nom Avant-garde et l’allure de héros Avant-garde. Il change l’apparence de votre joueur. Il ne vous rend pas plus fort. Il est gratuit, et l’inscription ne vous engage à aucun achat.</p>
+<p>L’<strong>ensemble Feu de dragon</strong>, à utiliser dans le jeu seulement : le titre Feu de dragon, le cadre de nom Feu de dragon et l’allure Feu de dragon, une armure peinte pour chacun des neuf héros. Il change l’apparence de votre joueur. Il ne vous rend pas plus fort. Il est gratuit, et l’inscription ne vous engage à aucun achat.</p>
 <h2>Qui le reçoit</h2>
 <ul>
 <li>Vous vous êtes inscrit au jeu sur sa page Google Play avant sa sortie dans votre pays, dans un pays où Google Play offrait l’inscription et affichait cette récompense.</li>

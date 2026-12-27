@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from "react-native";
+import { Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
@@ -9,7 +9,7 @@ import { warmGame } from "../play/skiaReady";
 import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
-import { GAME_FONT, HAS_GAME_FONT } from "../play/font";
+import { GAME_FONT, HAS_GAME_FONT, TITLE } from "../play/font";
 import { useFonts } from "expo-font";
 import { GameSignIn } from "./GameSignIn";
 import { WorldPage } from "./WorldPage";
@@ -63,8 +63,9 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { eventArt, SEASON_ART } from "./eventArt";
-import { VANGUARD, frameDef, lookDef, rgb, titleName, wearVanguard } from "./cosmetics";
-import { Nameplate } from "./Nameplate";
+import { DRAGONFIRE, titleName, wearDragonfire } from "./cosmetics";
+import { PaintedPlate } from "./Nameplate";
+import { skinHero } from "./skins";
 import { useSignupNews } from "../ads/useSignupReward";
 import { hubFestivals } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
@@ -158,7 +159,7 @@ export function GameApp({ origin }: { origin: string }) {
     await writeAccount(a);
     setAccount(a); setSheet({ given });
   });
-  const wearGift = () => void lockAccount(async () => { const a = await readAccount(); wearVanguard(a); await writeAccount(a); setAccount(a); });
+  const wearGift = () => void lockAccount(async () => { const a = await readAccount(); wearDragonfire(a); await writeAccount(a); setAccount(a); });
   // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
   useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
   // Tapping a crypt reminder opens today's crypt.
@@ -314,7 +315,7 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
     ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
   ];
   // one notice at a time, over the scene: the sign-up gift, a streak's gift, what is new, what just opened, the reminder's question
-  const notice = giftNews ? <VanguardNews lang={lang} portrait={PORTRAITS[heroId] ?? PORTRAITS["warrior"]!} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
+  const notice = giftNews ? <DragonfireNews lang={lang} hero={heroId} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
     <Text style={styles.giftText}><Glyph k="streak" size={16} /> {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
   </Pressable> : whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} />
     : opened ? <Notice kicker={ew(lang, "opened")} title={opened.name[lang]} art={GLYPHS.unlock}>
@@ -380,19 +381,19 @@ function Notice({ kicker, title, art, children }: { kicker?: string; title: stri
 }
 
 /** Said once, when Google Play has delivered the gift for signing up before the launch (ads/signupReward.ts): what it is, and putting it on. */
-function VanguardNews({ lang, portrait, onWear, onLater }: { lang: "en" | "fr"; portrait: number; onWear: () => void; onLater: () => void }) {
-  const look = lookDef(VANGUARD)!;
-  return <Notice kicker={sw(lang, "vanguardKicker")} title={sw(lang, "vanguardTitle")} art={GLYPHS.gift}>
-    <Nameplate frame={frameDef(VANGUARD)} style={styles.vanguard}>
-      <View>
-        <Image source={portrait} style={styles.vanguardFace} />
-        <Image source={portrait} style={[styles.vanguardFace, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} />
-      </View>
-      <Text style={say.name}>{titleName(lang, VANGUARD)}</Text>
-    </Nameplate>
-    <Text style={say.body}>{sw(lang, "vanguardText")}</Text>
-    <GoldButton label={sw(lang, "vanguardWear")} onPress={onWear} />
-    <GoldButton quiet label={sw(lang, "vanguardLater")} onPress={onLater} />
+function DragonfireNews({ lang, hero, onWear, onLater }: { lang: "en" | "fr"; hero: HeroId; onWear: () => void; onLater: () => void }) {
+  const [left, right] = (["warrior", "hunter", "mage"] as const).filter((h) => h !== hero);
+  const { width } = useWindowDimensions(), k = Math.min(1, (width - 62) / 368), side = { width: 144 * k, height: 144 * k, marginBottom: 12 };
+  return <Notice kicker={sw(lang, "dragonfireKicker")} title={sw(lang, "dragonfireTitle")} art={GLYPHS.gift}>
+    <View style={styles.dragonfire}>
+      <Image source={skinHero(DRAGONFIRE, left!)} style={[side, { marginRight: -50 * k }]} resizeMode="contain" />
+      <Image source={skinHero(DRAGONFIRE, hero)} style={{ width: 174 * k, height: 174 * k, zIndex: 2 }} resizeMode="contain" />
+      <Image source={skinHero(DRAGONFIRE, right!)} style={[side, { marginLeft: -44 * k }]} resizeMode="contain" />
+    </View>
+    <PaintedPlate skin={DRAGONFIRE} back="rgba(38,8,10,0.95)" height={64} style={styles.dragonfirePlate}><Text style={styles.dragonfireTitle} numberOfLines={1} adjustsFontSizeToFit>{titleName(lang, DRAGONFIRE)}</Text></PaintedPlate>
+    <Text style={say.body}>{sw(lang, "dragonfireText")}</Text>
+    <GoldButton label={sw(lang, "dragonfireWear")} onPress={onWear} />
+    <GoldButton quiet label={sw(lang, "dragonfireLater")} onPress={onLater} />
   </Notice>;
 }
 
@@ -429,7 +430,8 @@ const styles = StyleSheet.create({
   slate: { opacity: 0.55 },
   gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
   kicker: { color: "#ffd98a", fontSize: 11.5, fontWeight: "900", letterSpacing: 1.2 },
-  vanguard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(12,18,46,0.94)", padding: 10, marginVertical: 4, marginHorizontal: 4 },
-  vanguardFace: { width: 52, height: 52 },
+  dragonfire: { flexDirection: "row", justifyContent: "center", alignItems: "flex-end" },
+  dragonfirePlate: { alignSelf: "stretch", maxWidth: 300, marginHorizontal: 10, marginVertical: 6 },
+  dragonfireTitle: { color: "#ffcf7a", fontSize: 18, fontWeight: "900", ...TITLE },
   giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
 });

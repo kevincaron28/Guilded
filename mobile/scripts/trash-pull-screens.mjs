@@ -81,12 +81,15 @@ const SCENES = {
   "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.pull(); await s.blasts("supporter-pull", 3); } },
   // the gift for signing up before the launch, delivered: the news on the home, wearing it, then the picker in Settings and a fight
-  vanguard: { day: "2027-01-07", store: () => ({ ...save("young"), ...CLOSED, "demo.owned": "vanguard_set" }), run: async (s) => {
-    await s.shot("vanguard-news", { fold: true });
-    await s.tap("Wear it now", "Le porter maintenant"); await s.shot("vanguard-hub", { fold: true });
-    await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("vanguard-settings"); } },
-  "vanguard-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "vanguard", frame: "vanguard", look: "vanguard" }; }), ...CLOSED, "demo.owned": "vanguard_set", "trashpull.vanguard.told": "1" }), run: async (s) => {
-    await s.pull(); await s.page.waitForTimeout(5000); await s.shot("vanguard-fight", { fold: true }); } },
+  dragonfire: { day: "2027-01-07", store: () => ({ ...save("young"), ...CLOSED, "demo.owned": "dragonfire_set" }), run: async (s) => {
+    await s.shot("dragonfire-news", { fold: true });
+    await s.tap("Wear it now", "Le porter maintenant"); await s.shot("dragonfire-hub", { fold: true });
+    await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("dragonfire-settings"); } },
+  // the painted set on each of the nine heroes
+  "dragonfire-heroes": { day: "2027-01-07", sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
+    for (let i = 1; i <= 9; i++) { await s.shot(`dragonfire-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
+  "dragonfire-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000); for (let i = 1; i <= 4; i++) { await s.shot(`dragonfire-fight-${i}`, { fold: true }); await s.page.waitForTimeout(700); } } },
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
   heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
     await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },

@@ -18,6 +18,7 @@ import { portraitOf } from "./art";
 import { QUALITY_COLOR, QUALITY_NAME, SETS, SLOT_NAME, STATS, STAT_NAME, itemName, itemScore, itemStats, uniquePerk, type Item, type Slot } from "./gear";
 import { itemIcon } from "./uiArt";
 import { WIN_NIGHT, winArt } from "./winArt";
+import { skinWin } from "../game/skins";
 import { c } from "./words";
 
 /** A coin or a spark thrown from the middle: out in a direction, then down. */
@@ -60,7 +61,7 @@ export function VictoryScene({ zone, height }: { zone: string; height: number })
 
 /** The hero who won, large in the strike pose of the gear it wears, light turning behind it, coins thrown and its stars at its feet. */
 export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: number; stars: number; size: number }) {
-  const art = winArt(hero, tier), wash = HERO_LOOK.tint;
+  const art = HERO_LOOK.skin ? skinWin(HERO_LOOK.skin, hero) : winArt(hero, tier), wash = HERO_LOOK.tint;
   const bob = useSharedValue(0);
   useEffect(() => { bob.value = withDelay(700, withRepeat(withSequence(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.sin) })), -1)); }, [bob]);
   const breathe = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * bob.value }, { scale: 1 + 0.015 * bob.value }] }));

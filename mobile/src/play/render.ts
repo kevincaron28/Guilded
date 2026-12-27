@@ -379,7 +379,7 @@ const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && w
 
 /** What a walking hero leaves behind (the shop's trails): a few dozen small things a hero, used again and again. */
 const TRAIL_MS = 1300, TRAIL_MOST = 30;
-function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now: number, out: Batch): void {
+function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now: number, lights: Batch, out: Batch): void {
   const look = TRAIL_LOOKS[id];
   if (!look) return;
   let at = fx.trails.get(whose);
@@ -399,7 +399,7 @@ function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now
     const p = (now - d.at) / TRAIL_MS;
     if (p >= 1) continue;
     const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : (1 - p) / 0.88;
-    out.fit("fx:dot", d.x, d.y, d.size * 2.2, 0, c4(r, g, b, 0.22 * a));
+    lights.fit("fx:dot", d.x, d.y, d.size * 2.2, 0, c4(r, g, b, 0.22 * a));
     out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
   }
 }
@@ -669,9 +669,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- the shop's trails, on the ground under everyone ----
   if (heroWear?.trail || session.partners.some((p) => p.wear?.trail)) {
-    const trails = batch();
-    if (heroWear?.trail && run.alive) leaveTrail(fx, "me", heroWear.trail, heroX, heroY, now, trails);
-    for (const [i, p] of session.partners.entries()) if (p.wear?.trail && p.alive) leaveTrail(fx, `partner ${i}`, p.wear.trail, lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB, now, trails);
+    // the lights first and the things after: two sheets, so two calls and not one a piece
+    const lights = batch(), trails = batch();
+    if (heroWear?.trail && run.alive) leaveTrail(fx, "me", heroWear.trail, heroX, heroY, now, lights, trails);
+    for (const [i, p] of session.partners.entries()) if (p.wear?.trail && p.alive) leaveTrail(fx, `partner ${i}`, p.wear.trail, lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB, now, lights, trails);
+    lights.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
     trails.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   }
 

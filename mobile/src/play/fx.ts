@@ -221,7 +221,9 @@ export class Fx {
           const art = pullLookOf(run.hero);
           if (art) {
             // a PULL of the shop: its own colour, and its own things flying out (as many pieces as the usual one)
-            const [r, g, b] = art.color;
+            const [r, g, b] = art.color, room = this.cap - (this.lowEnd ? 50 : 100);
+            // the blows before it may have filled the screen: the oldest sparks make room, unseen in the flash
+            if (this.particles.length > room) this.particles.splice(0, this.particles.length - Math.max(0, room));
             this.ring(x, y, 420, [r, g, b, 1], 0.55); this.ring(x, y, 260, [1, 1, 1, 1], 0.4);
             this.burst(x, y, 1, { sprite: "fx:dot", color: [r * 0.5 + 0.5, g * 0.5 + 0.5, b * 0.5 + 0.5, 0.8], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
             this.burst(x, y, 36, { sprite: "fx:spark", color: [r, g, b, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });

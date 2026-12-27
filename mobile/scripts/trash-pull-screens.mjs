@@ -109,7 +109,10 @@ const SCENES = {
   ...Object.fromEntries([["rogue", "red_panda", "trail_paws", "pull_cherry_gust"], ["warrior", "royal_tomb", "trail_candles", "pull_vigil"], ["mage", "night_owl", "trail_snow", "pull_blizzard"], ["hunter", "moth_hunter", "trail_moths", "pull_moth_moon"], ["priest", "candle_keeper", "trail_candles", "pull_vigil"],
     ["druid", "autumn_stag", "trail_leaves", "pull_leaf_storm"], ["paladin", "bell_ringer", "trail_song", "pull_cherry_gust"], ["shaman", "toad_caller", "trail_bubbles", "pull_plague_toll"], ["warlock", "crow_doctor", "trail_feathers", "pull_plague_toll"]].map(([hero, set, trail, pull]) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
     store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { [hero]: set }, trail, pull } }; }), ...CLOSED }), run: async (s) => {
-    await s.pull(); await s.page.waitForTimeout(5000); await s.shot(`shop-fight-${hero}-0`, { fold: true }); await s.blasts(`shop-fight-${hero}`, 2); } }])),
+    await s.pull(); await s.page.waitForTimeout(5000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
+    // the walk, with what it leaves behind
+    for (const [i, dx, dy] of [[1, 90, 20], [2, -60, 80]]) { await s.page.mouse.move(215, 520); await s.page.mouse.down(); await s.page.mouse.move(215 + dx, 520 + dy, { steps: 4 }); await s.page.waitForTimeout(1500); await s.shot(`shop-walk-${hero}-${i}`, { fold: true }); await s.page.mouse.up(); }
+    await s.blasts(`shop-fight-${hero}`, 2); } }])),
   // a fight to its end, everything worn: the boss's finisher and what the run paid
   "shop-end": { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes.druid = clone(c.heroes.mage); c.hero = "druid"; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: WORN }; }), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(4000); await s.play(400000, { every: [1, 2, 3, 4].map((n) => `shop-end-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall("shop-end-fall"); await s.page.waitForTimeout(3500); await s.shot("shop-end-result", { fold: true }); } },

@@ -46,11 +46,11 @@ export const TRAIL_LOOKS: Readonly<Record<string, TrailLook>> = {
 export interface PullLook { bits: readonly string[]; color: Rgb }
 export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {
   pull_leaf_storm: { bits: LEAVES, color: [1, 0.55, 0.16] },
-  pull_blizzard: { bits: ["flake"], color: [0.59, 0.82, 1] },
-  pull_moth_moon: { bits: ["moth"], color: [0.8, 0.67, 1] },
+  pull_blizzard: { bits: ["flake"], color: [0.62, 0.88, 1] },
+  pull_moth_moon: { bits: ["moth"], color: [0.66, 0.42, 1] },
   pull_plague_toll: { bits: ["orb", "bubble"], color: [0.63, 1, 0.24] },
-  pull_vigil: { bits: ["flame"], color: [0.47, 0.71, 1] },
-  pull_cherry_gust: { bits: ["petal"], color: [1, 0.67, 0.82] }
+  pull_vigil: { bits: ["flame"], color: [0.26, 0.48, 1] },
+  pull_cherry_gust: { bits: ["petal"], color: [1, 0.42, 0.68] }
 };
 export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
 // `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight (a partner's comes with their seat: play/session.ts Partner).

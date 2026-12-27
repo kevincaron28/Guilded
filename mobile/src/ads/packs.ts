@@ -26,7 +26,7 @@ export interface PackStore {
   /** The server has it: the phone's own Google Play may forget it too, so the same pack can be bought again at once. */
   used(p: PackPurchase): Promise<void>;
 }
-/** The game's server: whether it can check purchases, and handing one over (false: not now, true: settled either way). */
+/** The game's server: whether it can check purchases, and handing one over (true: counted, now or before). */
 export interface PackServer { ready(): boolean; claim(p: PackPurchase): Promise<boolean> }
 
 export interface PacksState { prices: Record<string, string>; busy: boolean; note: "none" | "thanks" | "pending" | "failed" | "later" }

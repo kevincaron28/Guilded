@@ -87,6 +87,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
         <View style={{ flex: 1, alignItems: "center" }}><Outlined size={fitSize(sh(lang, "title").toUpperCase(), 30, width - 250)} color="#ffd23c" edge="#6a2a00">{sh(lang, "title").toUpperCase()}</Outlined></View>
         {item.embers && !purse ? <Purse icon={UPGRADE_ICON.heat!} n={account.embers} label={g(lang, "embers")} /> : <Pressable onPress={() => setPurse(!purse)} accessibilityRole="button" accessibilityLabel={`${sh(lang, "coins")}: ${coins}`} hitSlop={8} style={({ pressed }) => pressed && { opacity: 0.7 }}>
           <Purse icon={COIN} n={coins} label={sh(lang, "coins")} />
+          {purse ? null : <View style={st.plus}><Text style={st.plusText}>+</Text></View>}
         </Pressable>}
       </View>
       {purse ? <View style={[st.body, { paddingTop: 14 }]}>
@@ -131,10 +132,10 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
             <Image source={FALLEN} style={{ position: "absolute", width: size * 0.9, height: size * 0.9, left: size * 0.12, bottom: size * 0.12, opacity: 0.85, transform: [{ rotate: "-16deg" }] }} resizeMode="contain" />
             <Image source={SHOP_ART[item.id]!} style={{ width: size * 1.1, height: size * 1.1 }} resizeMode="contain" />
           </View> : <View>
-            {/* a blast stands behind the hero, a trail runs off at its feet */}
+            {/* a blast stands behind the hero, a trail lies before its feet */}
             {item.kind === "pull" ? <Image source={SHOP_ART[item.id]!} style={{ position: "absolute", width: size * 1.5, height: size * 1.5, left: -size * 0.25, bottom: -size * 0.2 }} resizeMode="contain" /> : null}
-            {item.kind === "trail" ? <Image source={SHOP_ART[item.id]!} style={{ position: "absolute", width: size * 1.1, height: size * 0.5, left: -size * 0.32, bottom: -size * 0.12 }} resizeMode="contain" /> : null}
             <Animated.View style={breath}><HeroFigure hero={on} size={item.kind === "pull" ? size * 0.8 : size} outfit={shownOutfit(account, on, item)} look={shownLook(account)} /></Animated.View>
+            {item.kind === "trail" ? <Image source={SHOP_ART[item.id]!} style={{ position: "absolute", width: size * 1.5, height: size * 0.66, left: -size * 0.3, bottom: -size * 0.24 }} resizeMode="contain" /> : null}
           </View>}
         </Animated.View>
       </View>
@@ -174,7 +175,7 @@ function Tile({ item, lang, lit, owned, worn, onPress }: { item: ShopItem; lang:
   const art = SHOP_ART[item.id], tag = worn ? sh(lang, "worn") : owned ? sh(lang, "owned") : String(item.shinies ?? item.embers);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name[lang]}. ${tag}`} accessibilityState={{ selected: lit }} style={[st.tile, lit && st.tileLit]}>
     {/* an outfit's tile shows the hero from the waist up */}
-    {art !== undefined ? <Image source={art} style={item.kind === "set" ? st.bust : st.thing} resizeMode="contain" />
+    {art !== undefined ? <Image source={art} style={item.kind === "set" ? st.bust : item.kind === "trail" ? st.long : st.thing} resizeMode="contain" />
       : <Nameplate frame={item.kind === "frame" ? frameDef(item.id) : null} radius={8} style={st.sample}><Text style={st.sampleText} numberOfLines={2}>{item.kind === "title" ? item.name[lang] : "Aa"}</Text></Nameplate>}
     <View style={st.tag}>{owned || worn ? null : <Image source={item.embers ? UPGRADE_ICON.heat! : COIN} style={{ width: 14, height: 14 }} />}<Text style={st.tagText}>{tag}</Text></View>
   </Pressable>;
@@ -208,6 +209,9 @@ const st = StyleSheet.create({
   tileLit: { borderColor: "#ffc94a", backgroundColor: "#4a2410" },
   bust: { width: 128, height: 128, marginTop: -4 },
   thing: { width: 72, height: 70, marginTop: 3 },
+  long: { width: 124, height: 62, marginTop: 8 },
+  plus: { position: "absolute", right: -4, bottom: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: "#ffb52e", alignItems: "center", justifyContent: "center" },
+  plusText: { color: "#4a1802", fontSize: 14, lineHeight: 17, fontWeight: "900" },
   sample: { width: 62, minHeight: 34, marginTop: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(12,6,20,0.9)" },
   sampleText: { color: "#fff3d0", fontSize: 13, lineHeight: 15, textAlign: "center", fontWeight: "800", ...TITLE },
   tag: { position: "absolute", left: 0, right: 0, bottom: 0, height: 22, flexDirection: "row", gap: 3, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(12,6,20,0.88)" },

@@ -444,6 +444,7 @@ export class FrameWatch {
   private slowFor = 0;
   constructor(public low = false) {}
   tick(dt: number): boolean {
+    if (dt < 9) return false; // shots branch only: pictures at full effects
     if (this.low) return true;
     if (dt > 1 / 45 && dt < 0.25) this.slowFor += dt; else this.slowFor = Math.max(0, this.slowFor - dt * 0.5);
     if (this.slowFor >= 3) this.low = true;

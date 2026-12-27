@@ -13,11 +13,12 @@ import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MON
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
+import { SKIN_SHEETS } from "./skin-sheets";
+import { HERO_LOOK } from "./looks";
 import { Fx, FrameMeter, FramePace, FrameWatch, StartGate } from "./fx";
 import { loadGameImage, useGameImage } from "./gameImages";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
-import { HERO_LOOK } from "./looks";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
 import { Sound, warmSounds } from "./sound";
 import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
@@ -192,6 +193,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // what the hero and any partner wear from the shop (game/shop.ts)
   const shopArt = useMemo(() => [HERO_LOOK.wear?.(session.run.hero), ...session.partners.map((p) => p.wear)].some((worn) => Object.keys(worn ?? {}).length > 0), [session]);
   const atlas5 = useGameImage(shopArt ? SHOP_ATLAS_PNG : null);
+  // the painted set my hero wears (looks.ts HERO_LOOK, set before the fight): the usual hero stands in until its sheet is read. An outfit from the shop goes over it
+  const skinSheet = useMemo(() => (HERO_LOOK.skin && !HERO_LOOK.wear?.(session.run.hero).set ? SKIN_SHEETS[HERO_LOOK.skin][session.run.hero] : null), [session]);
+  const skin = useGameImage(skinSheet);
   const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
@@ -351,7 +355,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- the frame loop ----
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5)) return;
-    const images: Images = { atlas, atlas2, atlas3, atlas4, atlas5, floor, wall };
+    const images: Images = { atlas, atlas2, atlas3, atlas4, atlas5, skin, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
@@ -524,7 +528,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, atlas5, raidArt, foeArt, shopArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
+  }, [atlas, atlas2, atlas3, atlas4, atlas5, skin, raidArt, foeArt, shopArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
   // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can

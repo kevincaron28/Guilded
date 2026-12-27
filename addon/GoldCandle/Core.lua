@@ -837,8 +837,22 @@ function ns.nameRealmKeys(chars, fallback)
   return keys, realms
 end
 
+local function filled(t) return type(t) == "table" and next(t) ~= nil end
+
+-- One profession saved twice: the rank comes from `new`; the recipes from the last time its window was read, because the
+-- game gives the rank at every login but the recipes only in that window.
+local function joinProfession(new, old)
+  if type(old) ~= "table" then return new end
+  if type(new) ~= "table" then return old end
+  if filled(old.known) and (not filled(new.known) or (tonumber(old.at) or 0) > (tonumber(new.at) or 0)) then
+    new.known, new.at = old.known, old.at
+  end
+  for field, value in pairs(old) do if new[field] == nil then new[field] = value end end
+  return new
+end
+
 -- One character saved twice: the one seen last wins, each place it holds things comes from the newest look at it, and
--- what only the other one knows (class, professions) is kept.
+-- what only the other one knows (class, professions, recipes) is kept. An empty table never replaces a filled one.
 local function joinCharacter(a, b)
   if type(b) ~= "table" then return a end
   if type(a) ~= "table" or a.placeholder then return b end
@@ -854,9 +868,19 @@ local function joinCharacter(a, b)
     end
   end
   if type(new.prof) == "table" and type(old.prof) == "table" then
-    for name, p in pairs(old.prof) do if new.prof[name] == nil then new.prof[name] = p end end
+    for name, p in pairs(old.prof) do new.prof[name] = joinProfession(new.prof[name], p) end
   end
+  if type(new.levelSwaps) == "table" and type(old.levelSwaps) == "table" then
+    for name, list in pairs(old.levelSwaps) do if not filled(new.levelSwaps[name]) then new.levelSwaps[name] = list end end
+  end
+  -- The mailbox and the auctions as last seen carry their own time.
+  for _, field in ipairs({ "inbox", "listings" }) do
+    local a, b = new[field], old[field]
+    if type(b) == "table" and (type(a) ~= "table" or (tonumber(b.at) or 0) > (tonumber(a.at) or 0)) then new[field] = b end
+  end
+  if filled(old.profSeen) and not filled(new.profSeen) and not new.noProf then new.profSeen = old.profSeen end
   for field, value in pairs(old) do if new[field] == nil then new[field] = value end end
+  if filled(new.profSeen) then new.noProf = nil end
   return new
 end
 
@@ -941,6 +965,7 @@ function ns.fixNameRealms()
     if type(value) == "table" and not NOT_KEYED[field] then renameKeys(value, keys) end
   end
   ns.inventoryRevision = (ns.inventoryRevision or 0) + 1
+  if ns.forgetKnown then ns.forgetKnown() end
   if ns.pricesChanged then ns.pricesChanged() end
   return count
 end

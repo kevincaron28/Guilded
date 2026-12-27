@@ -1,4 +1,5 @@
 import type { BillingStore } from "./oneTime";
+import { SIGNUP_PRODUCT } from "./signupReward";
 import { SUPPORTER_PRODUCT } from "./supporterPack";
 
 /** The prices the pictures show: what is proposed, not what Google Play charges. */
@@ -15,7 +16,8 @@ const demoOwned = (): string[] => {
 };
 
 export const demoStore = (productId: string): BillingStore => ({
-  async price() { return PRICES[productId] ?? "CA$3.99"; },
+  // the sign-up gift is never sold
+  async price() { return productId === SIGNUP_PRODUCT ? null : PRICES[productId] ?? "CA$3.99"; },
   async purchases() { return demoOwned().map((id) => ({ productId: id, state: "purchased" })); },
   async buy() { return "cancelled"; },
   async restore() { /* nothing was ever bought */ }

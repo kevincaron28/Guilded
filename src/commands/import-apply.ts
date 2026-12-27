@@ -74,12 +74,14 @@ export async function executeImportApply(interaction: ChatInputCommandInteractio
     }
   });
   const { autoLinked, calendar } = await followUpImport(interaction.guild, context.guildId, result);
+  const linkedByName = autoLinked.filter((row) => row.linked), askedByName = autoLinked.filter((row) => !row.linked);
+  const named = (rows: typeof autoLinked) => rows.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ");
   await interaction.reply({
     content: `Applied import \`${importId}\`: ${result.transactions.length} DKP transaction(s), `
       + (result.consumables ? `${result.consumables} consumable check(s), ` : "")
       + (result.crafting.recipeSets || result.crafting.cooldownSets ? `${result.crafting.recipes} recipe(s) from ${result.crafting.recipeSets} profession list(s) and ${result.crafting.cooldownSets} cooldown list(s), ` : "")
       + (result.reserves.applied ? `soft-reserve list updated (${result.reserves.entries} reserve(s)), ` : "")
-      + (result.discovery.discovered ? `${result.discovery.discovered} new character(s) discovered${autoLinked.length ? ` (asked "Is this your character?": ${autoLinked.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ")})` : ""}${result.discovery.discovered > autoLinked.length ? `, ${result.discovery.discovered - autoLinked.length} waiting for their owner to DM the bot the full name` : ""}, ` : "")
+      + (result.discovery.discovered ? `${result.discovery.discovered} new character(s) discovered${linkedByName.length ? ` (linked by full name: ${named(linkedByName)})` : ""}${askedByName.length ? ` (asked "Is this your character?": ${named(askedByName)})` : ""}${result.discovery.discovered > autoLinked.length ? `, ${result.discovery.discovered - autoLinked.length} waiting for their owner to DM the bot the full name` : ""}, ` : "")
       + `${result.epgpTransactions.length} EPGP transaction(s), ${result.readinessSnapshots.length} `
       + `readiness snapshot(s), and ${result.attunements.length} attunement update(s) recorded. `
       + `${result.skipped} ledger entr${result.skipped === 1 ? "y was" : "ies were"} already imported and skipped.`

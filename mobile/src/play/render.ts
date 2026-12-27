@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
-import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme, type Wear } from "./looks";
+import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, SKIN_CELL, SKIN_PITCH, SKIN_PX, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
@@ -23,11 +23,12 @@ import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
  * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run.
- * `atlas5` is what the hero wears from the shop (atlas-shop.ts), loaded only while something is worn. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; floor: SkImage; wall: SkImage }
+ * `atlas5` is what the hero wears from the shop (atlas-shop.ts), loaded only while something is worn.
+ * `skin` is the small sheet of the painted set my hero wears (looks.ts SKIN_CELL), loaded only while it is worn. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; skin?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2 | 3 | 4; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
+type Sprite = { sheet: 0 | 1 | 2 | 3 | 4 | 5; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
@@ -36,6 +37,9 @@ for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet
 // the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)
 for (const [k, [, , w, h]] of Object.entries(FOES_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 3, w, h, px: FOES_PX });
 for (const [k, [, , w, h]] of Object.entries(SHOP_ATLAS)) SPRITES.set(k, { sheet: 4, w, h, px: SHOP_PX });
+// a painted set's sheet holds one hero, so its names carry none: skin:<side><0-3, a the strike>
+const SKIN_AT: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`skin:${side}${f}`, i * SKIN_PITCH, row * SKIN_PITCH]));
+for (const [k] of SKIN_AT) SPRITES.set(k, { sheet: 5, w: SKIN_CELL, h: SKIN_CELL, px: SKIN_PX });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -60,6 +64,7 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(SHOP_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, x, y] of SKIN_AT) rects.set(k, Skia.XYWHRect(x, y, SKIN_CELL, SKIN_CELL));
   // each sprite knows its own box: a frame draws hundreds, and looked every one up by name three times
   for (const [k, e] of SPRITES) { const r = rects.get(k); if (r) e.rect = r; }
   return {
@@ -199,7 +204,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1 | 2 | 3 | 4; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: 0 | 1 | 2 | 3 | 4 | 5; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -232,7 +237,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet === 5 ? images.skin : seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
@@ -474,6 +479,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // the weapon's quality glows softly around the hero (green, blue, purple)
   const wq = WEAPON_GLOW[HERO_LOOK.weapon];
   if (wq) radial(canvas, k.glow, heroX, heroY - 10, 46, [c4(wq[0], wq[1], wq[2], 0.22 + 0.06 * Math.sin(t * 3)), c4(wq[0], wq[1], wq[2], 0)], null);
+  // a painted set is dark and red like much of the crowd: a warm light on the ground keeps its hero easy to find
+  if (images.skin && !(session.partners.length && !run.alive)) radial(canvas, k.glow, heroX, heroY + 4, 52, [c4(1, 0.72, 0.28, 0.42), c4(1, 0.5, 0.15, 0.16), c4(1, 0.4, 0.1, 0)], [0, 0.55, 1]);
   k.glow.setShader(null);
 
 
@@ -737,7 +744,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // co-op: my fallen hero lies faded until a partner raises them
     // a painted attack pose while the swing is strongest, and the gear tier's painted variant, when the sheet has them
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
-    const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
+    const heroKey = images.skin ? `skin:${side}${lunge > 0.35 || strike > 0 ? "a" : fr}` : (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
     const set = outfit(wear);
     const wash = set ? null : HERO_LOOK.tint, struck = fx.heroFlashUntil > now;

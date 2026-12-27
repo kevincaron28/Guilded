@@ -87,3 +87,18 @@ describe("raid signup without a saved character", () => {
     expect(i.followUp).not.toHaveBeenCalled();
   });
 });
+
+describe("an officer picks for someone else (/core edit, /core setup)", () => {
+  it("names the player instead of speaking to the officer", async () => {
+    findSettings.mockResolvedValue({ language: "en" });
+    findMany.mockResolvedValue([{ id: "1", name: "Storm", realm: "A", className: "Mage" }, { id: "2", name: "Vale", realm: "A", className: "Mage" }]);
+    const choice = { customId: "signupchar:choose", values: ["2"], isStringSelectMenu: () => true, update: vi.fn() };
+    const message = { id: "private", awaitMessageComponent: vi.fn().mockResolvedValueOnce(choice) };
+    const i = { user: { id: "owner" }, deferred: true, replied: false, followUp: vi.fn().mockResolvedValue(message), webhook: { editMessage: vi.fn() } };
+    const player = { guildId: "guild", core: { id: "c", name: "Core" }, memberId: "member", player: "Daisuke" };
+    expect(await pickSignupCharacter(i as never, "guild", "member", undefined, false, player)).toMatchObject({ id: "2" });
+    const screen = i.followUp.mock.calls[0]![0];
+    expect(screen.content).toBe("Which character does **Daisuke** bring? Choose its name and realm.");
+    expect(screen.components[0].toJSON().components[0].placeholder).toBe("Their character for this core");
+  });
+});

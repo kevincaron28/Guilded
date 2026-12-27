@@ -21,10 +21,12 @@ import { KIND_ICON, UPGRADE_ICON } from "../campaign/uiArt";
 import { quickPick } from "../campaign/quickPick";
 import { g } from "./words";
 import { shownFrame, shownLook, shownOutfit, shownTitle, titleName } from "./cosmetics";
+import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
 import { useShop } from "../ads/useShop";
 import { HeroFigure } from "./HeroFigure";
-import { Nameplate } from "./Nameplate";
+import { Nameplate, PaintedPlate } from "./Nameplate";
+import { skinHero } from "./skins";
 import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
 import { PRESS, appear, rise } from "./motion";
@@ -54,6 +56,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   const r = renownLevel(account?.renown ?? 0);
   useShop(); // and what the shop's purchases let the hero wear
   useSupporterPack(); // the supporter's title and frame, once the phone or Google Play says they are owned
+  useSignupReward(); // the same for the sign-up gift
   // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)
   const title = titleName(lang, shownTitle(account)), frame = shownFrame(account), look = shownLook(account);
   // a short phone keeps everything, smaller
@@ -70,7 +73,17 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
 
     {/* top: the account's level, the purses, settings */}
     <View style={[st.top, { paddingTop: insets.top + 8 }]}>
-      <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
+      {frame?.painted ? <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={st.plate}>
+        <PaintedPlate skin={frame.painted} back="rgba(38,8,10,0.92)" height={64}>
+          <View style={st.plateRow}>
+            <Text style={st.plateLevel}>{r.level}</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[st.plateTitle, (title?.length ?? 0) > 11 && { fontSize: width < 400 ? 9.5 : 11 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
+              <View style={[st.track, st.plateTrack]}><View style={[st.fill, { height: 4, backgroundColor: "#ffb35a", width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
+            </View>
+          </View>
+        </PaintedPlate>
+      </Pressable> : <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
         <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={[st.account, frame && { borderWidth: 0 }]}>
           <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
           <View style={{ flexShrink: 1 }}>
@@ -78,7 +91,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
             <View style={st.track}><View style={[st.fill, { width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
           </View>
         </Pressable>
-      </Nameplate>
+      </Nameplate>}
       <View style={{ flex: 1 }} />
       <Purse icon={UPGRADE_ICON.greed!} n={Math.floor((save?.gold ?? 0) / 10000)} label={g(lang, "gold")} />
       <Purse icon={UPGRADE_ICON.heat!} n={account?.embers ?? 0} label={g(lang, "embers")} />
@@ -96,7 +109,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
-        <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look} /></Animated.View>
+        <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look?.skin ? null : look} {...(look?.skin ? { plain: skinHero(look.skin, heroId) } : {})} /></Animated.View>
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
       <Pressable onPress={() => turn(1)} accessibilityRole="button" accessibilityLabel={g(lang, "nextHero")} hitSlop={10} style={[st.arrow, { right: 10 }]}><Text style={st.arrowText}>▶</Text></Pressable>
@@ -131,6 +144,11 @@ const st = StyleSheet.create({
   scene: { width: "100%", height: "100%" },
   top: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10 },
   account: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GLASS, borderRadius: 24, paddingRight: 12, paddingVertical: 3, paddingLeft: 3 },
+  plate: { width: 190, flexShrink: 1, minWidth: 136, marginLeft: -6, marginTop: -6 },
+  plateRow: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
+  plateLevel: { color: "#ffd98a", fontSize: 19, fontWeight: "900", ...TITLE },
+  plateTitle: { color: "#ffcf7a", fontSize: 13, fontWeight: "800", ...TITLE },
+  plateTrack: { width: 70, maxWidth: "100%", height: 4, marginTop: 1 },
   gem: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#4a2f7e", borderWidth: 3, borderColor: "#ffc94a", alignItems: "center", justifyContent: "center" },
   gemText: { color: "#fff", fontSize: 17, fontWeight: "900", ...TITLE },
   accountName: { color: "#ffedc8", fontSize: 13, fontWeight: "800", maxWidth: 96, ...TITLE },

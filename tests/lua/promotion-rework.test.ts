@@ -397,7 +397,7 @@ describe("manual helper and the alt rank in the way (19 Nov 2026)", () => {
 });
 
 describe("Ready to promote layout (20 Nov 2026)", () => {
-  it("keeps every row label on one line, narrower than the space left of its button, and sizes the window to its rows", () => {
+  it("keeps every row label on one line, narrower than the space left of its button when it has one, and sizes the window to its rows", () => {
     setup(); roster();
     s.run(`
       local original = CreateFrame
@@ -415,8 +415,11 @@ describe("Ready to promote layout (20 Nov 2026)", () => {
       for _, f in ipairs(FRAMES) do if rawget(f, "wrap") == false then out[#out + 1] = tostring(rawget(f, "width")) end end
       return "[" .. table.concat(out, ",") .. "]"`));
     expect(labels.length).toBe(3); // (9.6.3) rows are made when the list needs them: Amy and Bob ready, Dee waiting
-    // Labels start at x = 18 and the buttons at 370: label width + 18 must leave a gap.
-    for (const w of labels) expect(Number(w) + 18).toBeLessThanOrEqual(370);
+    // Labels start at x = 18 and the buttons at 366: a row with a button leaves a gap. Dee waits, without a button: that row has
+    // the whole line, 542 wide (27 Dec 2026, in-game test: "waiting (38 days le...").
+    for (const w of labels.slice(0, 2)) expect(Number(w) + 18).toBeLessThanOrEqual(366);
+    expect(Number(labels[2])).toBeGreaterThan(480);
+    expect(Number(labels[2]) + 18).toBeLessThanOrEqual(542);
     // Two ready members and one waiting: far shorter than the old fixed 12-row height (250 + 18 * 26 = 718).
     expect(Number(s.run(`local h = 9999 for _, f in ipairs(FRAMES) do local fh = rawget(f, "height"); if fh and fh > 150 and fh < h then h = fh end end return h`))).toBeLessThan(500);
   });

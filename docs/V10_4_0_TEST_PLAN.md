@@ -73,4 +73,10 @@ Only on a test build made after the promote button fix of 27 December (the build
 |---|---|---|---|
 | 26 December 2026 | 14 (seen by a guildmate on their own install, not on the test build) | After a finished Blackrock Spire run and the group's end, a red "unit menu ... secret string value" line in chat: the right-click menu compared a name the game was hiding. In every version since 9.6.0 | Pull request "Addon: no error on a player whose name the game hides" |
 | 27 December 2026 | Reported by Kevin from the released 10.3.0; the test build ae8df2c4 has it too | The Ready to promote button went away after the first of its three clicks, so people stayed in Mute | Pull request "Ready to promote: the button stays until the right rank is reached" |
+| 27 December 2026 | In-game test of build 9c73a20d: the pretend raid | `/guilded sim clear` after awards in a raid core with its own points would leave negative EP and GP, and it left the test raid's lines in the local event log | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Role grades page | "No graded members yet" was printed over the column titles | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Dungeons page of the group finder | "Best next improvement" ran into the line below; on its Guild board, "Last season" had no room | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Admin page | Points stayed at EP 0 and GP 0 after an award in a raid core with its own points | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Roster admin window | It stayed on top of every page chosen after it, and with the main window at 60% or 150% it was placed half over it | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Ready to promote | Long waiting rows were cut ("waiting (38 days le...") | Pull request "Addon: the six faults of the 10.4.0 game test" |
 | | | | |

@@ -15,15 +15,25 @@ This file covers what changed since 0.7.0.
 - **Detail panel**: click a row in Post, Cancel, Buy, Vendor or a Shopping scan (or on the Daily run) for its rule, buyout, deposit, floor, usual and highest prices, where the market price comes from, your last 30 days of sales and every listing GoldCandle saw, cheapest first. Its X hides it, **Details** brings it back.
 - **Edit post**: change a post's price, quantity and duration before it goes up, with quick buttons for the lowest listing, your floor, usual or highest price, or 1c under. It warns when you go under your floor and never goes under what a merchant pays. **Reset to GoldCandle's price** undoes it.
 
+## New: leveling and shopping
+
+- **Backup crafts**: in Craft > Level up, click a step to see its two next cheapest crafts, each with what the whole route would cost more. Click one to use it for that step; right-click the step goes back to the cheapest.
+- **Where recipes come from**: the first line of Level up picks a merchant, the auction house, or whichever is cheaper. A recipe from the auction house goes on the shopping list with its step.
+- **Paste a shopping list** (`/gc paste`, or Craft > Shopping > **Paste a list**). It shows what the list would buy before you keep it, and takes off what your characters already hold and recipes you know. The GoldCandle app's next version makes these lists.
+- **Shopping scans buy the exact amount**: what you buy counts at once, before you open the mailbox, so a second scan buys only what is still missing.
+- **Over your spend limits**: the Shopping tab says so before the first click, with what the list costs.
+- **Recipes follow Blizzard's December changes**: 217 recipes changed on December 8 and 11, nearly all to need less, and GoldCandle now counts the new amounts.
+
 ## Also new
 
+- **Open all asks before it takes gold from someone you don't know**, once per sender. Your own characters, guildmates, friends, people you mailed or traded with and auction house mail are never asked about. A switch in Settings turns it off.
 - **A lone listing far under the rest** is left out when posting and cancelling, so one cheap listing no longer drags your price down (`/gc lone off` matches it again).
 - **Streamer mode**: with the Guilded addon's streamer mode on (`/guilded streamer`), your own gold and profit show `***`. Auction prices stay.
 
 ## Fixes
 
 - **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first. **Open all** takes the gold of every mail even with full bags, and goes on past a mail that cannot be taken. Expired mail is no longer announced.
-- **Shopping lists** buy gear and recipes only up to the quantity you asked for, cheapest first.
+- **Shopping lists** buy gear and recipes only up to the quantity you asked for, cheapest first. If a listing is gone when you click, the next cheapest takes its place.
 - **Sniper** shows a skipped listing once instead of over and over, and stays out of the daily run.
 - **Start the daily run** always starts it, and **Stop the run** always stops it.
 - **Amounts with a thousands comma**, such as `10,000g`, are read as thousands.

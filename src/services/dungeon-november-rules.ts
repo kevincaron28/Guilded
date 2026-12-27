@@ -1,5 +1,7 @@
+import type { SkipPart } from "./dungeon-boss-scoring.js";
 import { z } from "zod";
 import { GAME_EDITIONS } from "../../companion/game-edition.mjs";
+import { wingBossName } from "./dungeon-bosses.js";
 
 // Version 5 is opt-in. No default preset, database access or season activation.
 export const novemberDungeonKey = (key: string): boolean => /^[1-9]\d{0,5}(?::[a-z][a-z0-9-]{0,39})?$/.test(key);
@@ -148,9 +150,13 @@ const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number()
 // `since` (optional) is the date the rule took effect when it was switched on in a running season; it only labels the rules.
 // Version 1 caps a skip run at the on-target score times the boss share; version 2 (12 Dec 2026 scoring review) adds time instead:
 // each missed required boss counts as 2 x target / required bosses of extra time, with no cap (dungeon-boss-scoring.ts).
-// Version 3 (Season 3, 26 Dec 2026) shortens the target instead: target x (1 - share x missed / required bosses).
+// Version 3 (Season 3, 26 Dec 2026) shortens the target instead: target x (1 - share x missed / required bosses); with `more`,
+// every missed boss after the first takes `more` instead of `share` (without it, `share`). `skips` (optional): skips
+// that enough groups made to have a measured target of their own, as a part of the route's whole target (dungeon-boss-scoring.ts SkipPart).
+const skipPartSchema = z.object({ dungeonKey: z.string().refine(novemberDungeonKey), missed: z.array(z.string().trim().min(1).max(60)).min(1).max(30),
+  part: z.number().min(0.1).max(1), runs: z.number().int().min(1).max(10000) });
 const bossScoringSchema = z.union([z.object({ version: z.union([z.literal(1), z.literal(2)]), since: z.string().datetime().optional() }),
-  z.object({ version: z.literal(3), share: z.number().min(0).max(1), since: z.string().datetime().optional() })]);
+  z.object({ version: z.literal(3), share: z.number().min(0).max(1), more: z.number().min(0).max(1).optional(), skips: z.array(skipPartSchema).max(200).optional(), since: z.string().datetime().optional() })]);
 // Softer score curve (12 Dec 2026 scoring review): points = 200 x (target / time) ^ exponent, still 50-400. Without it the exponent is 1.
 const curveSchema = z.object({ version: z.literal(1), exponent: z.number().min(0.5).max(1), since: z.string().datetime().optional() });
 // Review hold (12 Dec 2026 scoring review): a run faster than `share` of its target stays unranked ("Held for review") until an officer or
@@ -288,7 +294,7 @@ function bracketedInput(r: BracketedRules): Record<string, unknown> {
 }
 /** A scoring block to switch on (an object) or off (null). Only blocks that change how a run is scored can be revised. */
 export interface ScoringPatch {
-  bossScoring?: { version: 1 | 2; since?: string | undefined } | { version: 3; share: number; since?: string | undefined } | null;
+  bossScoring?: { version: 1 | 2; since?: string | undefined } | { version: 3; share: number; more?: number | undefined; skips?: SkipPart[] | undefined; since?: string | undefined } | null;
   curve?: { version: 1; exponent: number; since?: string | undefined } | null;
   fastReview?: { version: 1; share: number; since?: string | undefined } | null;
   /** The whole recalibration list (a change appends to the current one; its inverse is the previous list). Null removes it. */
@@ -331,7 +337,8 @@ export function resolveNovemberRoute(run: EvidenceRun, rules: { routes: November
   const all = (run.competitionData as { encounters?: Encounter[] } | null)?.encounters;
   if (!run.startedAt || !run.endedAt || !Array.isArray(all)) return unknown;
   const encounters = all.filter(e => e && e.success === true && Number.isInteger(e.at)
-    && e.at! >= run.startedAt!.getTime() / 1000 && e.at! <= run.endedAt!.getTime() / 1000);
+    && e.at! >= run.startedAt!.getTime() / 1000 && e.at! <= run.endedAt!.getTime() / 1000)
+    .map((e): Encounter => { const name = wingBossName(run.instanceId, e); return name === undefined || name === e.name ? e : { ...e, name }; });
   // Leniency: the addon's detected final boss is enough proof when the map has only one route.
   const lenientBoss = rules.leniency === 1 && rules.evidencePolicy !== "current-v2" && run.completedBy === "final boss"
     && rules.routes.filter(r => r.instanceId === run.instanceId && (run.difficultyId === undefined || r.participationBand.difficultyId === run.difficultyId)).length === 1;

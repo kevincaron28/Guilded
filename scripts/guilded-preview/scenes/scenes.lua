@@ -154,6 +154,32 @@ scene("page-loot-bids-long", page("Loot", function() NS.commandHandlers["bid"]({
   for i, name in ipairs({ "Alder Ashwood", "Mirabelle Songwind", "Thorga Wolfheart", "Bastien Mistral", "Oona Brackenfoot", "Petit Voleur", "Xalda Emberveil", "Grokdar Ironhide" }) do NS.bidding.addBid(name, 40 + (i * 7) % 5 * 15) end
   NS.windowState().lootRows.rows[1].button:GetScript("OnClick")(NS.windowState().lootRows.rows[1].button) end))
 scene("page-council-open", page("Council", function() NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.simulateCouncil() end))
+-- The in-game test of 10.4.0 (27 Dec 2026): each fault it found, as a scene. The core's own point pool stays on after page-epgp-core.
+scene("window-promotion-waiting", popup(function()
+  local p = GuildedPromotion
+  p.ready, p.steps[1].ready = {}, {}
+  p.waiting = { { name = ROSTER[16][1], daysLeft = 38 }, { name = ROSTER[21][1], daysLeft = 3, reason = "voice:40:180" }, { name = ROSTER[19][1], daysLeft = 5, reason = "level:18:20" } }
+  p.steps[1].waiting = { { name = ROSTER[10][1], daysLeft = 38, reason = "raids:1:4" } }
+  NS.promotion.open()
+end))
+scene("window-dungeons-small", function()
+  closeAll()
+  local v = NS.dungeonScorePanel
+  if not v.previewSmall then v.previewSmall = v.build(UIParent, true); v.previewSmall:SetPoint("CENTER", UIParent, "CENTER") end
+  -- The dungeon with the longest name is the suggestion.
+  for _, profile in ipairs(NS.getDb().dungeonBoard.profiles) do
+    for _, g in ipairs(profile.guidance and profile.guidance.routes or {}) do if g.next then g.next.durationSec = g.targetSec * (g.key == "109" and 1.5 or 1) end end
+  end
+  v.previewSmall.mode = "season"; v.previewSmall:Show(); v.previewSmall:Refresh(); RUN_TIMERS(1, 1)
+end)
+scene("window-dungeons-small-board", function() S["window-dungeons-small"](); NS.dungeonScorePanel.previewSmall.setTab("board"); RUN_TIMERS(1, 1) end)
+scene("window-roster-over-page", function() closeAll(); NS.openToolsPage("EPGP"); NS.openRosterAdmin(); RUN_TIMERS(1, 1) end)
+scene("window-roster-then-page", function() S["window-roster-over-page"](); NS.openToolsPage("Raid"); RUN_TIMERS(1, 1) end)
+scene("page-epgp-core", page("EPGP", function()
+  local core = NS.getLootRules().cores[1]
+  core.pool = true; NS.getSettings().activeCore = core.name
+  NS.runCommand("award \"" .. NS.playerName() .. "\" 50 Raid attendance"); NS.openToolsPage("EPGP")
+end))
 -- Last, because it changes the loot system: a core that decides by loot council has its own page, here closed and waiting for the officers.
 scene("page-council-rows", page("Council", function() NS.getSettings().lootMode = "COUNCIL"
   NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.council.addResponse("Oona Brackenfoot", "bis", "Helm of Wrath (76)"); NS.council.addResponse("Alder Ashwood", "bis", "Lionheart Helm (56)")

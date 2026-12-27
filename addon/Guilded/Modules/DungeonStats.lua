@@ -446,6 +446,7 @@ function stats.roleCells(index, row)
   return { tostring(index), (string.gsub(tostring(name), "|", "")), stats.gradeText(row.g), stats.gradeText(row.b), tostring(math.floor(tonumber(row.d) or 0)) }
 end
 
+stats.ROLE_BETA = "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change."
 local ROLE_COLUMNS = { { 0, 24, "RIGHT" }, { 34, 220, "LEFT" }, { 260, 70, "RIGHT" }, { 340, 70, "RIGHT" }, { 420, 80, "RIGHT" } }
 local rolePage = { role = "dps" }
 function stats.buildRolePage(page, ui)
@@ -462,11 +463,12 @@ function stats.buildRolePage(page, ui)
     at(b, page, (i - 1) * 96, -46) -- under three lines of intro (French)
     buttons[role] = b
   end
-  local heads = { "#", "Player", "Grade", "Best", "Dungeons" } -- newLabel translates them: twice turned German "Note" (grade) into "Notiz"
+  local heads, headLabels = { "#", "Player", "Grade", "Best", "Dungeons" }, {} -- newLabel translates them: twice turned German "Note" (grade) into "Notiz"
   for i, col in ipairs(ROLE_COLUMNS) do
     local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -78)
     if fs.SetWidth then fs:SetWidth(col[2]) end
     if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
+    headLabels[i] = fs
   end
   local rows = {}
   for r = 1, 10 do
@@ -479,6 +481,10 @@ function stats.buildRolePage(page, ui)
     end
     rows[r] = cells
   end
+  -- (27 December 2026) Role grades are in beta while their timings and weights are tuned: the same line as the website and Discord.
+  local beta = at(newLabel(page, "|cffe5cc80" .. L(stats.ROLE_BETA) .. "|r", "GameFontHighlightSmall"), page, 0, -96 - 10 * 18 - 8)
+  if beta.SetWidth then beta:SetWidth(ui.width or 560) end
+  if beta.SetWordWrap then beta:SetWordWrap(true) end
   local empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -82)
   if empty.SetWidth then empty:SetWidth(ui.width or 560) end
   if empty.SetWordWrap then empty:SetWordWrap(true) end
@@ -489,6 +495,8 @@ function stats.buildRolePage(page, ui)
       local cells = list[r] and stats.roleCells(r, list[r]) or nil
       for i = 1, #ROLE_COLUMNS do rows[r][i]:SetText(cells and cells[i] or "") end
     end
+    -- No column titles over an empty table: "No graded members yet" stands in their place (27 Dec 2026, in-game test).
+    for _, head in ipairs(headLabels) do if #list > 0 then head:Show() else head:Hide() end end
     empty:SetText(#list > 0 and "" or L("No graded members yet. A run counts here once 20 runs of the same role and dungeon compare (every guild counts), and a member shows here with such runs in 3 dungeons. From 10 runs, a run shows an early grade, marked ~."))
   end
   if page.HookScript then page:HookScript("OnShow", function() stats.refreshRolePage() end) end

@@ -4,6 +4,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { hasPermission } from "../permissions.js";
+import { currentEdition } from "../services/edition-context.js";
 import { classLabel, dayLabel, factionLabel, languageLabel, parseClasses, parseDays, parseRoles, RecruitmentError, roleLabel, shortText, type ListingFields } from "../services/recruitment.js";
 
 // /mod recruit: the structured listing on guildedwow.com/recruitment/ for the guild and
@@ -31,11 +32,11 @@ export interface ListingInput {
 }
 
 // Options left empty keep their saved value; "none" clears a text field.
-export function listingPatch(input: ListingInput): Partial<ListingFields> & { open: boolean } {
+export function listingPatch(input: ListingInput, edition = "forever"): Partial<ListingFields> & { open: boolean } {
   const clear = (value: string) => ["none", "-", "aucun"].includes(value.trim().toLowerCase());
   const text = (value: string | null | undefined, limit: number, label: string) => value == null ? undefined : clear(value) ? null : shortText(value, limit, label);
   const patch: Partial<ListingFields> & { open: boolean } = { open: input.open };
-  if (input.classes != null) patch.classes = parseClasses(input.classes);
+  if (input.classes != null) patch.classes = parseClasses(input.classes, edition);
   if (input.roles != null) patch.roles = parseRoles(input.roles);
   if (input.days != null) patch.raidDays = parseDays(input.days);
   const times = text(input.times, 60, "Times");
@@ -102,7 +103,7 @@ export async function executeRecruit(interaction: ChatInputCommandInteraction): 
       classes: interaction.options.getString("classes"), roles: interaction.options.getString("roles"), days: interaction.options.getString("days"),
       times: interaction.options.getString("times"), language: interaction.options.getString("language"), faction: interaction.options.getString("faction"),
       realm: interaction.options.getString("realm"), note: interaction.options.getString("note")
-    });
+    }, currentEdition());
     listing = await saveListing(prisma, guild.id, core, patch, interaction.user.id);
   } catch (error) {
     if (!(error instanceof RecruitmentError)) throw error;

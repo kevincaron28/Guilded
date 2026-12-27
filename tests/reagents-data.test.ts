@@ -36,6 +36,13 @@ describe("Reagents.lua", () => {
     for (const profession of ["Fishing", "Herbalism", "Skinning"]) expect((built.perProfession as Record<string, number>)[profession], profession).toBe(3);
     expect(built.text).toContain("[279967]={1,6291,1,3371,1},"); // Fish Bowl: Raw Brilliant Smallfish + Empty Vial
   });
+
+  it("has the reagents of Blizzard's hotfixes of 8 and 11 December 2026", () => {
+    const { text } = buildReagents();
+    expect(text).toContain("[13510]={1,8846,20,13423,6,13468,1,8925,1},"); // Flask of the Titans: 20 Gromsblood (was 30), 6 Stonescale Oil (was 10)
+    expect(text).toContain("[14046]={1,14048,5,8170,2,14341,1},"); // Runecloth Bag: no more dyes
+    expect(text).toContain("[-1248607]={1,248819,2,16203,6,7076,4,12808,4,20725,2,248820,2},"); // 2H Weapon - Mighty Spell Power: 2 of each crystal (was 4)
+  });
 });
 
 describe("adding or changing a recipe", () => {

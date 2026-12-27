@@ -1,6 +1,7 @@
 import { armoryAnchor } from "./armory-link.js";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { characterPath, runPath, leaderRun, hideRunPlayers, PUBLIC_RUN_SELECT, type LeaderRun } from "./public-leaderboard.js";
+import { mergeCopies } from "./public-run-merge.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
 import { scoreRun, publicRules } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
@@ -8,7 +9,7 @@ import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-
 import { formatDuration } from "./dungeon-rules.js";
 import { currentEdition } from "./edition-context.js";
 import { classLabel, roleLabel, ROLES } from "./recruitment.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { editionClass, editionClasses } from "./edition-facts.js";
 import { escapeHtml, link, options } from "./web-layout.js";
 import type { WebContext, WebRoute } from "./web-app.js";
 import { followButton, followedBox, followScriptRoute, withFollowScript } from "./follow-players.js";
@@ -40,7 +41,7 @@ export function readPlayerFilters(query: URLSearchParams, edition: string): Play
   const role = query.get("role") ?? "";
   return {
     q: text("q"), edition, realm: text("realm") || null, guild: text("guild") || null,
-    className: (FOREVER_CLASSES as readonly string[]).includes(className) ? className : null,
+    className: editionClass(className, edition),
     role: (ROLES as readonly string[]).includes(role) ? role : null
   };
 }
@@ -127,7 +128,7 @@ export function prismaProfileStore(database: PrismaClient, allows: (id: string) 
       const hidden = (await database.publicProfileHidden.findUnique({ where: { discordUserId: account.discordUserId }, select: { discordUserId: true } })) !== null;
       // Other players who hid their profile are anonymous in this profile's runs too (the owner's own name stays for the owner).
       const others = await loadHiddenIdentity(database, account.discordUserId);
-      return { id: account.id, name: account.displayName ?? account.username, public: true, ...(hidden ? { hidden: true } : {}), characters, runs: runs.map(leaderRun).map((run) => hideRunPlayers(run, others)) };
+      return { id: account.id, name: account.displayName ?? account.username, public: true, ...(hidden ? { hidden: true } : {}), characters, runs: mergeCopies(runs.map(leaderRun)).map((run) => hideRunPlayers(run, others)) };
     },
   };
 }
@@ -224,7 +225,7 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
       const any = { value: "", label: t("Any", "Tous") };
       const form = `<form class="filters" method="get" action="/players/"><input type="hidden" name="lang" value="${lang}">`
         + `<div><label for="q">${t("Character", "Personnage")}</label><input id="q" name="q" type="search" maxlength="${TEXT_MAX}" value="${escapeHtml(filters.q)}"></div>`
-        + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
+        + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...editionClasses(filters.edition).map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
         + `<div><label for="role">${t("Role", "Rôle")}</label><select id="role" name="role">${options([any, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], filters.role)}</select></div>`
         + `<div><label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="${TEXT_MAX}" value="${escapeHtml(filters.realm ?? "")}"></div>`
         + `<div><label for="guild">${t("Guild", "Guilde")}</label><input id="guild" name="guild" maxlength="${TEXT_MAX}" value="${escapeHtml(filters.guild ?? "")}"></div>`

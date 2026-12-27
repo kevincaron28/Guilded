@@ -1,8 +1,8 @@
 // The campaign's road in the home's look: the road itself (its zones as painted gates), a zone as a winding map of nine fights, and
 // the briefing of a fight or a keyed dungeon with its boss standing over the big button.
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { BOSSES, HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
@@ -29,6 +29,7 @@ import { HEROIC_LEVEL, MAX_HERO_LEVEL, goalOf, heroSave, heroicOpen, nextStage, 
 import { twistDef, type TwistDef, type TwistId } from "./twists";
 import { KIND_ICON, SLOT_ICON, UPGRADE_ICON } from "./uiArt";
 import { c } from "./words";
+import { PRESS, appear, rise } from "../game/motion";
 
 const minutes = (lang: Lang, stage: StageDef): string => (stage.length <= 75 ? g(lang, "oneMinute") : g(lang, "minutes", { n: Math.max(2, Math.round(stage.length / 60)) }));
 
@@ -54,7 +55,7 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
       <View style={st.heroRow}><Text style={st.level}>{c(lang, "level", { n: h.level })}</Text>
         <Bar style={{ width: 170 }} part={max ? 1 : h.xp / need} color="#7a5cf0" text={max ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`} /></View>
     </View>
-    {next ? <Animated.View entering={FadeInDown.springify().damping(15)} style={{ marginTop: 4, marginHorizontal: 4 }}>
+    {next ? <Animated.View entering={rise()} style={{ marginTop: 4, marginHorizontal: 4 }}>
       <PlateButton label={c(lang, "play").toUpperCase()} says={c(lang, "continue", { stage: next.name[lang] })} sub={next.name[lang]} art={face ?? KIND_ICON["hold"]!} icon={!face} ring={heroic ? "#b77bff" : "#ff6a3a"} tag={minutes(lang, next)} small={small} onPress={() => onStage(next.id)} />
     </Animated.View> : <Text style={st.say}>{c(lang, "allClear")}</Text>}
     <BountyBoard lang={lang} account={account} />
@@ -67,10 +68,10 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
       {ZONES.map((zone, i) => {
         const open = zoneOpen(h, zone, heroic), stars = zoneStars(h, zone, heroic), prev = ZONES[i - 1];
         const cleared = zone.stages.filter((s) => (heroic ? h.heroic : h.stars)[s.id]).length;
-        return <Animated.View key={zone.id} entering={FadeInDown.duration(200).delay(Math.min(i, 6) * 30)}>
+        return <Animated.View key={zone.id} entering={rise(Math.min(i, 6) * 30)}>
           {i > 0 ? <View style={st.trail}>{[0, 1, 2].map((n) => <View key={n} style={[st.step, { backgroundColor: open ? "#ffc94a" : "#4a3a62" }]} />)}</View> : null}
           <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityLabel={`${zone.name[lang]}. ${open ? `${stars}/27` : c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}`} accessibilityState={{ disabled: !open }}
-            style={({ pressed }) => [st.gate, { borderColor: open ? "#ffb52e" : "#4a3a62" }, pressed && { transform: [{ scale: 0.97 }] }]}>
+            style={({ pressed }) => [st.gate, { borderColor: open ? "#ffb52e" : "#4a3a62" }, pressed && { transform: [{ scale: PRESS }] }]}>
             <Image source={ZONE_BANNER[zone.id]} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }, !open && { opacity: 0.35 }]} resizeMode="cover" />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: open ? "rgba(8,4,14,0.28)" : "rgba(8,4,14,0.45)" }]} />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -120,9 +121,9 @@ export function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { 
         const ring = !open ? "#4a3a62" : got ? "#7fd67f" : stage.id === now ? "#ff6a3a" : "#ffc94a";
         return <Animated.View key={stage.id} entering={FadeIn.delay(Math.min(i, 6) * 40)} style={[st.fightRow, { top: at.y - STEP / 2 }]}>
           <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
-            style={({ pressed }) => [st.fight, left ? { flexDirection: "row", paddingLeft: Math.max(0, at.x - size / 2) } : { flexDirection: "row-reverse", paddingRight: Math.max(0, wide - at.x - size / 2) }, pressed && { transform: [{ scale: 0.96 }] }]}>
+            style={({ pressed }) => [st.fight, left ? { flexDirection: "row", paddingLeft: Math.max(0, at.x - size / 2) } : { flexDirection: "row-reverse", paddingRight: Math.max(0, wide - at.x - size / 2) }, pressed && { transform: [{ scale: PRESS }] }]}>
             <View accessibilityLabel={c(lang, `kind_${stage.kind}`)}>
-              <Pulse on={stage.id === now}><Ring art={portrait ?? badgeOf(stage)} size={size} color={ring} dim={!open} /></Pulse>
+              <Lit on={stage.id === now}><Ring art={portrait ?? badgeOf(stage)} size={size} color={ring} dim={!open} /></Lit>
               {!open ? <View style={st.badge}><Glyph k="lock" size={18} /></View> : portrait ? <Image source={badgeOf(stage)} style={[st.badge, { borderColor: ring }]} /> : null}
             </View>
             <View style={[st.sign, !open && { opacity: 0.75 }]}>
@@ -138,12 +139,9 @@ export function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { 
   </GamePage>;
 }
 
-/** The fight to play next beats like the big button. */
-function Pulse({ on, children }: { on: boolean; children: ReactNode }) {
-  const beat = useSharedValue(0);
-  useEffect(() => { if (on) beat.value = withRepeat(withSequence(withTiming(1, { duration: 420 }), withTiming(0, { duration: 700 }), withTiming(0, { duration: 300 })), -1); }, [on, beat]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * beat.value }] }));
-  return <Animated.View style={[style, on && st.lit]}>{children}</Animated.View>;
+/** The fight to play next stands in an orange light. */
+function Lit({ on, children }: { on: boolean; children: ReactNode }) {
+  return <View style={on && st.lit}>{children}</View>;
 }
 
 // ---- the briefing before a fight ----
@@ -155,7 +153,7 @@ function Briefing({ zone, stage, tag, title, big, onClose, start, startSub, onSt
   return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={st.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={g(lang, "back")} />
-      <Animated.View entering={ZoomIn.springify().damping(16)} style={[st.card, { width: wide }]}>
+      <Animated.View entering={appear()} style={[st.card, { width: wide }]}>
         <View style={[st.cardArt, { height: tall }]}>
           <Image source={ZONE_BANNER[zone.id]} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(10,5,18,0.35)" }]} />
@@ -216,7 +214,7 @@ function KeyLadder({ lang, save, hero, onKey }: { lang: Lang; save: CampaignSave
     {keyDungeons().map((stage) => {
       const zone = stageById(stage.id)!.zone, ready = (h.heroic[stage.id] ?? 0) > 0, best = keys.best[stage.id];
       return <Pressable key={stage.id} onPress={() => ready && onKey(stage.id)} disabled={!ready} accessibilityRole="button" accessibilityState={{ disabled: !ready }}
-        style={({ pressed }) => [st.keyRow, !ready && { opacity: 0.5 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+        style={({ pressed }) => [st.keyRow, !ready && { opacity: 0.5 }, pressed && { transform: [{ scale: PRESS }] }]}>
         <Ring art={portraitOf(stage.boss ?? "")} size={50} color={ready ? zone.color : "#4a3a62"} />
         <View style={{ flex: 1 }}>
           <Text style={st.name} numberOfLines={1}>{stage.name[lang]}</Text>

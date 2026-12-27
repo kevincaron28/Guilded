@@ -17,7 +17,7 @@ import { ENDGAME_WINGS } from "./dungeon-rating.js";
 // Krol'dok Stronghold: Blizzard's corrected range is 40-45 (Sep 2026). A rated band must sit inside its bracket (bracketPlanProblems), and 45 belongs to the 45-59 bracket, so the band is 40-44 in "30-44"; a level-45 character is rated in the 45-59 bracket.
 // NOT included: Blackmaw Hold (map 2974) and Shaper's Terrace (map 3001) (`SEASON2_WAITING`). Their map ids were unknown when Season 2 started
 // (9 December 2026); the client tables gave them on 11 December (data/dungeons/encounters.csv, boss lists in dungeon-bosses.ts), but a
-// running current-v2 season cannot gain routes, so they are rated from the next season unless the owner decides otherwise.
+// running current-v2 season cannot gain routes, so they are rated from the next season (SEASON3_ROUTES) unless the owner decides otherwise.
 export const ENDGAME_RUN_REF = "season-2-endgame-2026-11-16";
 
 export interface EndgameRoute {
@@ -46,6 +46,22 @@ export const SEASON2_ENDGAME_ROUTES: readonly EndgameRoute[] = [
   { planId: "stratholme-service", key: wing(329, "service"), instanceId: 329, bracket: "60", min: 60, max: 60, minutes: 45 }
 ];
 
+/**
+ * The two level 60 dungeons of Forever that Season 2 could not take: routes of the next season (Season 3, 27 January 2027). Minutes and levels
+ * are the bracket plan's (dungeon-bracket-plan.ts); the clears Season 2 recorded on them move the target from the first day.
+ */
+export const SEASON3_ROUTES: readonly EndgameRoute[] = [
+  { planId: "blackmaw-hold", key: "2974", instanceId: 2974, bracket: "60", min: 60, max: 60, minutes: 35, finalBoss: "Varrox Bleakhoof" },
+  { planId: "shapers-terrace", key: "3001", instanceId: 3001, bracket: "60", min: 60, max: 60, minutes: 35, finalBoss: "Nanaya" }
+];
+
+/**
+ * Level bands that change with the next season (Season 3). Season 2 rates Blackrock Depths at level 60 only, so a party with anyone under 58
+ * is not ranked: 2 of its runs counted, against 27 in Season 1. From Season 3 it is a 54-59 route of the 45-59 bracket, so with the season's
+ * window (2 under, 3 over) levels 52 to 60 all count and level 60 groups pay the usual level price.
+ */
+export const SEASON3_BANDS: Readonly<Record<string, { bracket: string; min: number; max: number }>> = { "230": { bracket: "45-59", min: 54, max: 59 } };
+
 /** Plan dungeons of levels 30-60 whose map id nobody has observed yet: no route can exist for them (a rated route needs its map id). */
 export const SEASON2_WAITING: readonly { id: string; reason: string }[] = ["blackmaw-hold", "shapers-terrace"]
   .map(id => ({ id, reason: "Map id known only after Season 2 started: rated from the next season" }));
@@ -57,9 +73,10 @@ const wingBosses = (route: EndgameRoute): readonly string[] => {
 };
 
 /** The Season 2 route definitions (version 6 route objects) for every endgame route. */
-export function season2EndgameRoutes(): BracketRoute[] {
+export const season2EndgameRoutes = (): BracketRoute[] => endgameRoutes(SEASON2_ENDGAME_ROUTES);
+export function endgameRoutes(specs: readonly EndgameRoute[]): BracketRoute[] {
   const names = new Map(novemberDungeonCatalog().routes.map(r => [r.id, r.name]));
-  return SEASON2_ENDGAME_ROUTES.map((spec): BracketRoute => {
+  return specs.map((spec): BracketRoute => {
     const bosses = spec.finalBoss ? [] : wingBosses(spec);
     if (!spec.finalBoss && !bosses.length) throw new Error(`Route ${spec.key} has no last-boss names`);
     const band = { min: spec.min, max: spec.max, difficultyId: 0 };

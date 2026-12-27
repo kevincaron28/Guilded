@@ -1131,6 +1131,19 @@ describe("window geometry that must not move (UI polish)", () => {
   });
 });
 
+// 27 December 2026 (in-game test of 10.4.0): the Admin page kept showing EP 0 and GP 0 after an award in a raid core with its own points.
+describe("the Admin page in a guild with points per raid core", () => {
+  it("shows the core's points and what this PC recorded for that core", () => {
+    const s = openWindow(0, "", ["Modules/Loot.lua"]);
+    s.run(`NS.loot.core = function() return { id = "c1", name = "Night Shift", pool = true } end
+      NS.runCommand("award Kev 50 Boss kill"); NS.runCommand("gp Kev 20 Sword")
+      NS.windowState().playerBox:SetText("Kev"); NS.windowState().selectTabByName("EPGP"); NS.commandHandlers["menu"](); NS.commandHandlers["menu"]()`);
+    const text = s.run("return NS.windowState().epgpInfo.text");
+    expect(text).toContain("Night Shift: EP 50   GP 20");
+    expect(text).toContain("Recorded on this PC:  EP 50   GP 20");
+  });
+});
+
 // Fresh-install test (22 December 2026): with Dungeon board open, Role grades and Duels on the Guild row's second
 // line did nothing. The locked pane moved 30 px up into the gap above the page, and it takes clicks, so it covered that line.
 describe("the locked dungeons pane under a two-line section row", () => {

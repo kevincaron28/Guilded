@@ -1,9 +1,9 @@
 // One run on the phone: the engine at 30 steps a second behind a time accumulator, the positions of the step before (so the
 // picture can be drawn between two steps at 60 frames a second or more), the step events and when to save a checkpoint.
 import {
-  STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
+  CARD_SHIELD, STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
-import { eventsOf, snapshot, type StepEvent } from "./events";
+import { eventsOf, snapshot, type Before, type StepEvent } from "./events";
 import { HERO_LOOK } from "./looks";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
@@ -32,7 +32,12 @@ export interface Partner {
   hp: number; maxHp: number; alive: boolean; shots: RunState["shots"]; weapons: RunState["weapons"];
   /** 0 to 1 while a partner stands by them (a fallen hero being raised). */
   raise: number;
+  /** What is left of the shield they choose a card behind, 0 to 1 (0: none). */
+  guard: number;
 }
+
+/** What is left of a hero's card shield, 0 to 1. */
+export const guardOf = (m: { guard?: number; maxHp: number }): number => (m.guard ? Math.min(1, m.guard / Math.max(1, (m.maxHp * CARD_SHIELD.pct) / 100)) : 0);
 
 export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
 
@@ -46,6 +51,8 @@ export class Session {
   /** Where the hero and each monster stood before the last step. */
   prevX: number; prevY: number;
   prevMonsters = new Map<number, number[]>();
+  /** The snapshot of the step before, filled again each step (events.ts). */
+  protected before: Before | undefined;
   private savedTick: number;
   readonly ghosts: Ghost[];
   private secondWind: boolean;
@@ -58,7 +65,7 @@ export class Session {
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
     // only a campaign stage dresses the hero in its gear (the campaign sets HERO_LOOK just before)
-    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.pull = null; }
+    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.pull = null; HERO_LOOK.skin = null; }
     this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
     if (init.run) this.run = init.run;
     else if (init.log) {
@@ -83,7 +90,7 @@ export class Session {
     while (this.acc >= STEP_MS && this.run.phase === "play") {
       this.acc -= STEP_MS;
       this.remember();
-      const before = snapshot(this.run);
+      const before = this.before = snapshot(this.run, this.before);
       const elites = this.run.elites;
       step(this.run, stick);
       out.steps++;
@@ -130,8 +137,12 @@ export class Session {
   protected remember(): void {
     this.prevX = this.run.x; this.prevY = this.run.y;
     const map = this.prevMonsters;
-    map.clear();
-    for (const m of this.run.monsters) map.set(m.id, [m.x, m.y]);
+    // each monster keeps its row from step to step; the rows of the slain go now and then (their ids never come back)
+    if (map.size > this.run.monsters.length + 80) map.clear();
+    for (const m of this.run.monsters) {
+      const at = map.get(m.id);
+      if (at) { at[0] = m.x; at[1] = m.y; } else map.set(m.id, [m.x, m.y]);
+    }
   }
 }
 

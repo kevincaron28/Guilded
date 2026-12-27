@@ -66,6 +66,7 @@ const W = {
   levelN: { en: "Level {n}", fr: "Niveau {n}" },
   newCard: { en: "New", fr: "Nouveau" },
   coopPick: { en: "Tap a card. The fight goes on!", fr: "Touche une carte. Le combat continue !" },
+  coopShield: { en: "Shielded while you choose", fr: "Bouclier pendant ton choix" },
   coopPicked: { en: "Taking it...", fr: "C'est pris..." },
   coopDown: { en: "You fell", fr: "Tu es tombé" },
   coopDownHint: { en: "A partner standing next to you for 3 seconds brings you back.", fr: "Un partenaire qui reste à côté de toi 3 secondes te relève." },

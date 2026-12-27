@@ -66,13 +66,17 @@ local function sameName(a, b)
   if not nameA or not nameB or nameA:gsub("%s+$", "") ~= nameB:gsub("%s+$", "") then return false end
   return realmA == "" or realmB == "" or realmA:gsub("%s", "") == realmB:gsub("%s", "")
 end
+-- Answers are kept until the guild list changes: every mail asks, and a guild may have a thousand names.
+local guildAnswer = {}
 local function inGuild(sender)
+  if guildAnswer[sender] ~= nil then return guildAnswer[sender] end
   if not (GetNumGuildMembers and GetGuildRosterInfo) then return false end
   local ok, n = pcall(GetNumGuildMembers)
   for i = 1, ok and number(n) and n or 0 do
     local read, name = pcall(GetGuildRosterInfo, i)
-    if read and sameName(name, sender) then return true end
+    if read and sameName(name, sender) then guildAnswer[sender] = true; return true end
   end
+  guildAnswer[sender] = false
   return false
 end
 local function isFriend(sender)
@@ -117,7 +121,13 @@ function ns.mailKind(sender, subject, cod)
   if m(subject, AUCTION_WON_MAIL_SUBJECT) then return "won" end
   if m(subject, AUCTION_OUTBID_MAIL_SUBJECT) then return "outbid" end
   if sender and ns.charByName(sender) then return "alt" end
+  if text(sender) and inGuild(sender) then return "guild" end
   return "other"
+end
+-- The kind to show: mail saved before its sender was known as one of your characters says so now.
+function ns.shownMailKind(mail)
+  if (mail.k == nil or mail.k == "other" or mail.k == "guild") and text(mail.s) and ns.charByName(mail.s) then return "alt" end
+  return mail.k
 end
 
 -- Reads the whole inbox into this character's saved mailbox.
@@ -240,11 +250,14 @@ ns.on("MAIL_FAILED", function() outgoing = nil end)
 local inboxPending, mailboxOpen
 ns.on("MAIL_SHOW", function() mailboxOpen = true end)
 ns.on("MAIL_CLOSED", function() mailboxOpen = false end)
-ns.on("MAIL_INBOX_UPDATE", function()
+local function readSoon()
   if inboxPending or not mailboxOpen then return end
   inboxPending = true
   ns.after(0.3, function() inboxPending = false; ns.readInbox(); if ns.refresh then ns.refresh() end end)
-end)
+end
+ns.on("MAIL_INBOX_UPDATE", readSoon)
+-- The guild list may arrive after the inbox was read: guildmates' mail is labelled then.
+ns.on("GUILD_ROSTER_UPDATE", function() guildAnswer = {}; readSoon() end)
 
 -- Banker: where each group's items go ----------------------------------------------------------
 

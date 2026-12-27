@@ -82,7 +82,8 @@ export async function verifyDungeonRatingPostgres(db: PrismaClient, guildId: str
     players: [
       { character: "RatingMain", realm: "ReleaseTest", inGuild: true, presentSec: 1000, deaths: 0, minLevel: level, level },
       { character: "RatingAlt", realm: "ReleaseTest", inGuild: true, presentSec: 700, deaths: 0, minLevel: 20, level: 20 }
-    ], encounters: [{ id: 1, name: boss, success: true, at: fairStart + offset + 1000 }]
+    ], // The whole wing: a run that skipped a boss holds no record (guild-records.ts).
+    encounters: [{ id: 2, name: boss === "Arcanist Doan" ? "Houndmaster Loksey" : "Interrogator Vishas", success: true, at: fairStart + offset + 500 }, { id: 1, name: boss, success: true, at: fairStart + offset + 1000 }]
   });
   const participation = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${guildId}, 0))`;

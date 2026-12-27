@@ -2,8 +2,10 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, type Clie
 import type { PrismaClient, UnclaimedCharacter } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { characterKey } from "../../companion/character-identity.mjs";
+import { linkedCharactersRow, notMineRow } from "./companion-link-dm.js";
 
-// "Is this your character?" (owner, 21 Dec 2026): a name match is never proof. Players reuse a first name across
+// "Is this your character?" (owner, 21 Dec 2026): a name match is never proof. The one exception is a full name, first and
+// last, that is exactly one member's Discord name: it links, and tellNameLinked below says so. Players reuse a first name across
 // characters ("Lebowski" and "Lebowski Holyroller"), so a Discord name that fits a character only asks its player, and
 // nothing links unless they press Yes. Proof still links without asking (the addon reporting the characters of the
 // player's own WoW account, a paired companion, an officer). Each character is asked once per member (an ASKED claim);
@@ -60,6 +62,39 @@ export async function askOwners(client: Pick<Client, "users"> | null | undefined
   } catch (error) {
     console.warn("Asking character owners failed", error);
     return 0;
+  }
+}
+
+type TellDb = Pick<PrismaClient, "guildSettings" | "character" | "memberLinkNotice">;
+
+/**
+ * A full Discord name linked characters without asking (character-autolink.ts): one private message per member names them, with
+ * a "Not mine" button each. It unlinks after a private confirm step and records the same refusal as the question's "Not mine"
+ * (companion-link-dm.ts), so no automation links it back. No answer keeps the link, and so do closed private messages.
+ * It says what was already done and carries the only undo, so the switches for the "Link these characters?" offers
+ * (GuildSettings.claimDmEnabled, Member.claimDmOff) don't hold it back, the same as the companion's link message. Never throws.
+ */
+export async function tellNameLinked(client: Pick<Client, "users"> | null | undefined, database: TellDb, place: { guildId: string; server: string },
+  links: readonly { memberId: string; discordUserId: string; character: { id: string; name: string; displayName: string | null } }[]): Promise<void> {
+  if (!client || !links.length) return;
+  try {
+    const lang = asLang((await database.guildSettings.findUnique({ where: { guildId: place.guildId }, select: { language: true } }))?.language);
+    const byMember = new Map<string, (typeof links)[number][]>();
+    for (const link of links) byMember.set(link.memberId, [...(byMember.get(link.memberId) ?? []), link]);
+    for (const [memberId, list] of byMember) {
+      // Told here: the companion's "newly linked" message (MemberLinkNotice) must not announce the same characters again.
+      const notice = await database.memberLinkNotice.findUnique({ where: { memberId } });
+      const known = notice ? notice.characterIds.split(",") : (await database.character.findMany({ where: { memberId }, select: { id: true } })).map((row) => row.id);
+      const characterIds = [...new Set([...known, ...list.map((link) => link.character.id)])].filter(Boolean).join(",");
+      await database.memberLinkNotice.upsert({ where: { memberId }, create: { memberId, characterIds }, update: { characterIds, notifiedAt: new Date() } });
+      const names = list.map((link) => `**${escapeMarkdown(label(link.character))}**`).join(", ");
+      await client.users.send(list[0]!.discordUserId, {
+        content: t(lang, "namelink.dm", { names, server: escapeMarkdown(place.server) }).slice(0, 1990),
+        components: [notMineRow(lang, list.map((link) => link.character)), linkedCharactersRow(lang)], allowedMentions: { parse: [] }
+      }).catch(() => undefined);
+    }
+  } catch (error) {
+    console.warn("Telling members about a name link failed", error);
   }
 }
 

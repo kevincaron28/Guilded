@@ -103,9 +103,12 @@ def main():
             tap(x, 1740, 3.2); tap(80, 140, 2.4)
     def fight_card():
         tap(324, 1740, 3); tap(540, 850, 4); shot("fight-card")
-    for name, secs, do in (("launch", 15, launch), ("heroes", 11, heroes), ("menus", 28, menus), ("card", 11, fight_card)):
-        try: film(name, secs, do)
-        except Exception as e: print("::warning::", name, repr(e), flush=True)
+    small = lambda n: Image.open(os.path.join(OUT, f"{LANG}-{n}.png")).resize((270, 480)).save(os.path.join(OUT, f"{LANG}-{n}.jpg"), quality=80)
+    def quick(n): shot(n); small(n); os.remove(os.path.join(OUT, f"{LANG}-{n}.png"))
+    for r in range(3):
+        start(DAY, "young")
+        for k in range(18): tap(990, 1085, 1.3); quick(f"hero-{r}-{k:02}")
+        for k in range(10): tap(540, 1740, 1.6); quick(f"fights-{r}-{k:02}"); tap(80, 140, 1.6); quick(f"home-{r}-{k:02}")
     n = len(os.listdir(OUT)); print("files:", n); sys.exit(0 if n > 3 else 1)
 
 

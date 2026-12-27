@@ -1,13 +1,14 @@
 # Trash Pull 1.3.3 (drafts)
 
 Prepared 26 December 2026. 1.3.2 (build 29) went to Google's review for the closed test that morning; this one follows it with everything
-Kevin approved since ("Merge both" and "Merge all", 26 December 2026). **Not built and not sent.** Both wait for Google's answer on 1.3.2
-and Kevin's yes to this version. Dates, the store text and the pictures' order are the ones in [release-1.3.2.md](release-1.3.2.md).
+Kevin approved since ("Merge both" and "Merge all", 26 December 2026; "merge everything", 27 December). **Not built and not sent.** Both wait for
+Kevin's yes to this version. Dates, the store text and the pictures' order are the ones in [release-1.3.2.md](release-1.3.2.md).
 
 ## What is in it
 
 - Heavier hits for each hero, a simpler top bar, and a win screen with your hero in the gear they wear (#1982).
-- The big level-up cards in co-op; the whole party slows down together (#1983).
+- The big level-up cards in co-op (#1983). In a party of real players nobody slows down: each hero picks behind a shield, two seconds at most (#2011).
+- Smoother fights: pictures and sounds load while the home is idle, and online play copes better with an uneven connection (#2011).
 - The world board, settings, sign-in, season, codex and Frostfall pages in the home's look (#1984).
 - No more white patches in the painted monsters and heroes (#1974).
 - The Remove ads price beside the bonus buttons, and the supporter pack, which stays hidden until it is on sale (#1977).
@@ -51,7 +52,8 @@ Trash Pull 1.3.3: hits you can feel!
 • Each hero strikes their own way, with new sounds
 • A simpler top bar: your health, the time and the boss
 • A new win screen with your hero in their gear
-• Co-op gets the big level-up cards, and the party slows down together
+• Smoother fights, with fewer stops
+• Co-op gets the big level-up cards, and a shield covers you while you choose
 • World board, settings, season and codex redone
 • Fixed: white patches on monsters and heroes
 Tell us how the hits feel and sound, and if a fight is ever slow on your phone.
@@ -62,20 +64,21 @@ Tell us how the hits feel and sound, and if a fight is ever slow on your phone.
 ```
 Trash Pull 1.3.3 : des coups qui se sentent !
 • Chaque héros frappe à sa façon, avec de nouveaux sons
-• Une barre du haut plus simple : ta santé, le temps et le boss
+• Barre du haut plus simple : santé, temps et boss
 • Un nouvel écran de victoire avec ton héros équipé
-• En coop, les grandes cartes de niveau, et le groupe ralentit ensemble
+• Des combats plus fluides
+• En coop, les grandes cartes de niveau, et un bouclier te protège pendant ton choix
 • Classement, réglages, saison et codex refaits
-• Corrigé : des taches blanches sur des monstres et des héros
+• Corrigé : taches blanches sur des monstres et héros
 Dis-nous si les coups sonnent bien et si un combat rame sur ton téléphone.
 ```
 
 ## Before it goes out
 
-1. Google has approved 1.3.2 (it sends all waiting changes together), and the live bot has #1976.
+1. Done: Google approved 1.3.2 on 26 December, and the live bot has #1976. The dates to keep are in [TRASH_PULL_LAUNCH.md](../../../docs/plans/TRASH_PULL_LAUNCH.md).
 2. Kevin's yes to building it: **Trash Pull store build** on `main`.
 3. Kevin's yes on Sidekick: Play Console > Test and release > Advanced settings > Play Games Sidekick, before the upload.
 4. **Trash Pull to Google Play**: `check`, then `draft` for the first bundle with Sidekick (see
    [TRASH_PULL_PLAY_GAMES.md](../../../docs/plans/TRASH_PULL_PLAY_GAMES.md)). `testers` only on Kevin's yes to this version.
-5. On a real phone, from Google Play: the new sounds, the Play Games sign-in, and Remove ads.
+5. On a real phone, from Google Play: the new sounds, the Play Games sign-in, Remove ads, a co-op fight with someone, and whether a fight ever stops.
 6. The store pictures of the fight show the old top bar. Retake `2-pull.jpg` to `5-level-up.jpg` from this build, on Kevin's yes.

@@ -93,6 +93,18 @@ Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Disc
 
 Still needs Kevin in game or Discord: once AN1 is out, the Raid page's raid night check on a real raid night (item icons and French item names, the scroll, Scan group with the raid gathered); and, unchanged: G1 meter numbers after a dungeon and G7 `/guilded probe meter`; an in-game calendar sign-up reaching Discord and back; a real `/gquit` on a second PC; the Guilded bot role above the honor roles; a look at streamer mode's top line and masked lines (SM6); G8 grade tuning from about 27 December.
 
+## Earn from the website — requested 27 December 2026 (Kevin: "we really need to monitixe this")
+
+guildedwow.com earns from AdSense on guides and articles only (`worker/ads.mjs`); Blizzard's API terms keep ads and our own promotions off every page that shows game data. AdSense said "low value content" on 22 December; the fixes (#1816, #1939) are live. Plan: `monetization/guildedwow-earn-now-2026-12-27.md` in the project's shared folder.
+
+| # | Item | Where | Effort | State |
+| --- | --- | --- | --- | --- |
+| EW1 | "Our games and apps" block (GoldCandle app, Trash Pull) on the home page, guides and articles, English and French; never on leaderboard pages (`site/apps.mjs`) | Website | Small | Built 27 December 2026, waits for Kevin's merge |
+| EW2 | Clearer home and download titles that name WoW Forever, for people searching "guilded" | Website | Small | Built 27 December 2026, waits for Kevin's merge |
+| EW3 | Written intro on the guild rankings page, English and French (`guildRankingsAbout` in `src/services/public-leaderboard.ts`) | Bot | Small | Built 27 December 2026, waits for Kevin's merge and a bot redeploy |
+| EW4 | Turn on the Trash Pull link: set `TRASH_PULL_SIGNUPS_OPEN = true` in `site/apps.mjs` once Trash Pull's Google Play listing takes sign-ups | Website | One line | Waits for Play sign-ups |
+| EW5 | Ask AdSense to review guildedwow.com again | AdSense | Small | Around 14 January 2027, on Kevin's word only |
+
 ## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
 
 **Kevin picked NV1 and NV2 for 10.4.0 on 24 December ("Build both"). Everything else waits for his pick, and no video is filmed or posted before it.** It sits on top of AN1 to AN5 above. Research read on 24 December: raiders' loudest complaint this month is the cost of flasks and food ([US forum](https://us.forums.blizzard.com/en/wow/t/my-core-is-falling-apart-because-of-raiding-cost/2450913), [EU forum](https://eu.forums.blizzard.com/en/wow/t/consumables-are-killing-raiding-big-time/651299)); Blizzard said on 16 December that it is discussing consumables and will talk about them on its January podcast ([post](https://eu.forums.blizzard.com/en/wow/t/wow-forever-additional-raid-adjustments-16-december/651499/1)); Hardcore opens on 4 February 2027 ([Blizzard Watch](https://blizzardwatch.com/2026/12/17/wow-forever-hardcore-mode-releases-february-4-2027/)). Boss plans and raid markers stay in Pullscript, not here.

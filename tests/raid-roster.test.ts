@@ -19,7 +19,7 @@ describe("next raid roster for the addon", () => {
     }));
     const result = await nextRaidRoster({ raid: { findFirst } } as never, "g", now);
     expect(result).toEqual({
-      id: "r1", title: "Molten Core", scheduledAt: "2026-10-01T23:00:00.000Z", core: "Tuesday", coreId: "c1",
+      id: "r1", title: "Molten Core", scheduledAt: "2026-10-01T23:00:00.000Z", core: "Tuesday", coreId: "c1", private: true,
       players: [{ name: "Amy", role: "TANK" }, { name: "Cy", role: "HEALER" }], maybe: ["Bob"]
     });
     const where = (findFirst.mock.calls[0] as unknown as [{ where: { scheduledAt: { gte: Date; lte: Date } } }])[0].where;

@@ -24,6 +24,10 @@ import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 import { parseUnlinkedAnswer } from "../services/calendar-sync.js";
 import { samePersonKey } from "../services/raid-same-person.js";
 import { runCorePlayerEditor } from "./core-players.js";
+import { hostedPilot } from "../hosted-pilot.js";
+import { isPrivateRaid } from "../services/core-privacy.js";
+import { privateRaidNote, recruitState, startRecruiting, stopRecruiting } from "../services/raid-recruit.js";
+import { recruitScreen, stoppedNote } from "./raid-recruit.js";
 
 // Officer buttons on the raid signup post and on a core's roster post (see services/officer-buttons.ts).
 // Every click and every modal submission re-checks the clicker's current Officer role and that the
@@ -31,6 +35,7 @@ import { runCorePlayerEditor } from "./core-players.js";
 // Nothing here messages anyone unless an officer picks the "cancel and ping" confirmation.
 
 type Db = typeof prisma;
+const allows = (id: string) => hostedPilot.allows(id);
 type OfficerInteraction = ButtonInteraction | ModalSubmitInteraction | StringSelectMenuInteraction;
 export interface OfficerDeps {
   db: Db;
@@ -131,8 +136,9 @@ async function audit(deps: OfficerDeps, guildId: string, actorId: string, action
 const raidLine = (raid: { title: string; status: string; scheduledAt: Date; signupsCloseAt: Date | null }, lang: "en" | "fr") =>
   `**${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:f> · ${raid.status}${raid.status === "PLANNED" && raid.signupsCloseAt && raid.signupsCloseAt.getTime() <= Date.now() ? ` · 🔒 ${pick(lang, "signups locked", "inscriptions verrouillées")}` : ""}`;
 
-function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signupsCloseAt: Date | null }, lang: "en" | "fr") {
-  if (raid.status === "CANCELLED") return [row(button(officerId("raid", raid.id, "reopen"), pick(lang, "Reopen raid", "Rouvrir le raid"), ButtonStyle.Success))];
+function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signupsCloseAt: Date | null; coreId?: string | null; recruitingAt?: Date | null; repeatWeekly?: boolean; weeklyOccurrence?: string | null }, lang: "en" | "fr") {
+  if (raid.status === "CANCELLED") return [row(button(officerId("raid", raid.id, "reopen"), pick(lang, "Reopen raid", "Rouvrir le raid"), ButtonStyle.Success),
+    ...(raid.weeklyOccurrence ? [] : [button(officerId("raid", raid.id, "reopen-w"), pick(lang, "🔁 Reopen every week", "🔁 Rouvrir chaque semaine"), ButtonStyle.Success)]))];
   if (raid.status !== "PLANNED") return [];
   const locked = Boolean(raid.signupsCloseAt && raid.signupsCloseAt.getTime() <= Date.now());
   return [row(
@@ -143,7 +149,10 @@ function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signups
     button(officerId("raid", raid.id, "cancel"), pick(lang, "Cancel raid", "Annuler le raid"), ButtonStyle.Danger),
     button(officerId("raid", raid.id, "missing"), pick(lang, "Not signed yet", "Pas encore inscrits")),
     button(officerId("raid", raid.id, "same"), pick(lang, "Same person", "Même personne"))
-  ), row(button(officerId("raid", raid.id, "sig"), pick(lang, "👥 Signups: remove, bench, move up", "👥 Inscrits : retirer, banc, faire monter")))];
+  ), row(button(officerId("raid", raid.id, "sig"), pick(lang, "👥 Signups: remove, bench, move up", "👥 Inscrits : retirer, banc, faire monter")),
+    // Only a core's raid is private, so only it has something to open to others.
+    ...(raid.coreId ? [button(officerId("raid", raid.id, "rec"), raid.recruitingAt ? pick(lang, "📣 Recruiting: change or stop", "📣 Recrutement : changer ou arrêter") : pick(lang, "📣 Recruit", "📣 Recruter"), ButtonStyle.Primary)] : []),
+    ...(raid.weeklyOccurrence ? [] : [button(officerId("raid", raid.id, "weekly"), raid.repeatWeekly ? pick(lang, "🔁 Every week: ON", "🔁 Chaque semaine : OUI") : pick(lang, "🔁 Every week: OFF", "🔁 Chaque semaine : NON"))]))];
 }
 
 // Everything an officer needs to run a core from its card (owner, 21 Dec 2026): the roster (add, move, bench, remove,
@@ -161,6 +170,7 @@ function coreMenu(core: CoreMenuRow, lang: "en" | "fr") {
   const details = [button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"))];
   if (!core.archivedAt) details.unshift(button(officerId("core", core.id, "minimums"), pick(lang, "🎯 Apply minimums", "🎯 Minimums candidatures")));
   if (!core.applicationChannelId) details.push(button(officerId("core", core.id, "appchan"), pick(lang, "Create application channel", "Créer le salon de candidatures")));
+  if (!core.archivedAt) details.push(button(officerId("core", core.id, "back"), pick(lang, "♻️ Cancelled raids", "♻️ Raids annulés")));
   details.push(core.archivedAt
     ? button(officerId("core", core.id, "unarchive"), pick(lang, "Unarchive", "Désarchiver"), ButtonStyle.Success)
     : button(officerId("core", core.id, "archive"), pick(lang, "Archive core", "Archiver"), ButtonStyle.Danger));
@@ -190,7 +200,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
     const refreshed = async () => deps.refreshRaid(interaction, guildId, raid.id);
     switch (id.action) {
       case "menu":
-        await interaction.reply({ content: raidLine(raid, lang), components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: `${raidLine(raid, lang)}${isPrivateRaid(raid) ? ` · ${pick(lang, "🔒 core only", "🔒 core seulement")}` : ""}`, components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
         return;
       case "edit": {
         if (raid.status !== "PLANNED") { await reply(interaction, pick(lang, "Only planned raids can be edited.", "Seuls les raids prévus peuvent être modifiés.")); return; }
@@ -232,14 +242,31 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
         await interaction.editReply({ content: `🚫 ${pick(lang, "Cancelled", "Annulé")}: **${cancelled.title}**${ping ? ` · ${pick(lang, `${pinged} member(s) pinged`, `${pinged} membre(s) mentionné(s)`)}` : ""}${next ? `\n${nextWeeklyText(lang, next)}` : ""}${stopRepeating ? `\n${pick(lang, "The weekly repeat is off.", "La répétition hebdomadaire est arrêtée.")}` : ""}`, components: [] });
         return;
       }
-      case "reopen": {
+      case "reopen":
+      case "reopen-w": {
+        const weekly = id.action === "reopen-w";
         if (raid.status !== "CANCELLED") { await reply(interaction, pick(lang, "This raid is not cancelled.", "Ce raid n'est pas annulé.")); return; }
-        if (raid.scheduledAt.getTime() <= Date.now()) { await reply(interaction, pick(lang, "The start time has passed: edit the time first with /lead edit, or create a new raid.", "L'heure est passée : crée un nouveau raid.")); return; }
+        if (!weekly && raid.scheduledAt.getTime() <= Date.now()) { await reply(interaction, pick(lang, "The start time has passed: reopen it every week, or create a new raid.", "L'heure est passée : rouvre-le chaque semaine, ou crée un nouveau raid.")); return; }
         await interaction.deferUpdate();
-        await deps.db.raid.update({ where: { id: raid.id }, data: { status: "PLANNED" } });
-        await audit(deps, guildId, actorId, "RAID_OFFICER", raid.id, { change: "reopen", title: raid.title });
+        let opened;
+        try { opened = await createRaidService(deps.db).reopen(raid.id, guildId, { weekly }); }
+        catch (error) { await interaction.editReply({ content: `⚠️ ${error instanceof Error ? error.message : String(error)}`, components: [] }); return; }
+        await audit(deps, guildId, actorId, "RAID_OFFICER", raid.id, { change: "reopen", title: raid.title, weekly });
         await refreshed();
-        await interaction.editReply({ content: `✅ ${pick(lang, "Reopened", "Rouvert")}: **${raid.title}**`, components: [] });
+        const repeats = weekly ? ` · ${pick(lang, "🔁 every week", "🔁 chaque semaine")}` : "";
+        await interaction.editReply({ content: `✅ ${pick(lang, "Reopened", "Rouvert")}: **${raid.title}** · <t:${Math.floor(opened.scheduledAt.getTime() / 1000)}:f>${repeats}${raid.coreId ? `\n${await privateRaidNote(deps.db, guildId, raid.coreId, lang)}` : ""}`, components: [] });
+        return;
+      }
+      case "weekly": {
+        if (raid.status !== "PLANNED") { await reply(interaction, pick(lang, "Only planned raids can repeat.", "Seuls les raids prévus peuvent se répéter.")); return; }
+        if (raid.weeklyOccurrence) { await reply(interaction, pick(lang, "This core's raid dates already repeat it.", "Les dates de raid du core le répètent déjà.")); return; }
+        await interaction.deferUpdate();
+        const on = !raid.repeatWeekly;
+        await deps.db.raid.update({ where: { id: raid.id }, data: { repeatWeekly: on } });
+        await audit(deps, guildId, actorId, "RAID_OFFICER", raid.id, { change: "weekly", on, title: raid.title });
+        await interaction.editReply({ content: on ? pick(lang, `🔁 **${raid.title}** now repeats every week: the next one is made when this one ends or is cancelled.${raid.coreId ? " Each week starts private to the core." : ""}`,
+          `🔁 **${raid.title}** revient maintenant chaque semaine : le suivant est créé quand celui-ci se termine ou est annulé.${raid.coreId ? " Chaque semaine commence privée au core." : ""}`)
+          : pick(lang, `**${raid.title}** no longer repeats.`, `**${raid.title}** ne revient plus.`), components: [] });
         return;
       }
       case "lock":
@@ -264,6 +291,30 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
       case "sig":
         await interaction.reply({ ...await signupsStart(deps, raid, lang), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         return;
+      case "rec":
+      case "rec-in":
+      case "rec-stop": {
+        if (!raid.coreId) { await reply(interaction, pick(lang, "This raid has no core: it is already open to the guild.", "Ce raid n'a pas de core : il est déjà ouvert à la guilde.")); return; }
+        if (id.action === "rec") {
+          const state = await recruitState(deps.db, guildId, raid.id, allows);
+          if (!state) { await reply(interaction, missing); return; }
+          await interaction.reply({ ...recruitScreen(state, lang), flags: MessageFlags.Ephemeral });
+          return;
+        }
+        await interaction.deferUpdate();
+        let note: string;
+        if (id.action === "rec-in") {
+          const result = await startRecruiting(deps.db, { guildId, raidId: raid.id, by: actorId });
+          note = result === "started" ? pick(lang, "✅ Recruiting is open in this Discord.", "✅ Le recrutement est ouvert dans ce Discord.")
+            : result === "no-channel" ? pick(lang, "⚠️ Pick a raid sign-up channel in `/setup` first.", "⚠️ Choisis d'abord un salon d'inscription dans `/setup`.") : "";
+        } else {
+          note = stoppedNote((await stopRecruiting(deps.db, { guildId, raidId: raid.id, by: actorId }, allows)).outsiders, lang);
+        }
+        await refreshed();
+        const state = await recruitState(deps.db, guildId, raid.id, allows);
+        await interaction.editReply(state ? recruitScreen(state, lang, note) : { content: note || missing, components: [] });
+        return;
+      }
       case "sig-out":
       case "sig-bench":
       case "sig-up": {
@@ -297,6 +348,23 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
     case "menu":
       await interaction.reply({ content: coreLine(core, lang), components: coreMenu(core, lang), flags: MessageFlags.Ephemeral });
       return;
+    case "back": {
+      // A cancelled raid's own post is removed after a day, or by hand: its core's card still brings it back.
+      const cancelled = await deps.db.raid.findMany({ where: { guildId, coreId: core.id, isTest: false, status: "CANCELLED", scheduledAt: { gte: new Date(Date.now() - 14 * 86_400_000) } },
+        orderBy: { scheduledAt: "asc" }, take: 25, select: { id: true, title: true, scheduledAt: true, weeklyOccurrence: true } });
+      const shown = cancelled.filter(raid => raid.scheduledAt.getTime() > Date.now() || !raid.weeklyOccurrence).slice(0, 5);
+      const timezone = (await guildService.getSettings(guildId))?.timezone ?? "America/Toronto";
+      await interaction.reply({ flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] },
+        content: shown.length ? pick(lang, `**${core.name}** · bring back a cancelled raid, once or every week. It comes back private to the core.`, `**${core.name}** · fais revenir un raid annulé, une fois ou chaque semaine. Il revient privé au core.`)
+          : pick(lang, `**${core.name}** has no cancelled raid to bring back.`, `**${core.name}** n'a aucun raid annulé à faire revenir.`),
+        components: shown.map(raid => {
+          const name = `${raid.title.slice(0, 40)} · ${formatRaidTime(raid.scheduledAt, timezone, lang)}`;
+          const past = raid.scheduledAt.getTime() <= Date.now();
+          return row(...(past ? [] : [button(officerId("raid", raid.id, "reopen"), name, ButtonStyle.Success)]),
+            ...(raid.weeklyOccurrence ? [] : [button(officerId("raid", raid.id, "reopen-w"), past ? `🔁 ${name}` : pick(lang, "🔁 Every week", "🔁 Chaque semaine"), ButtonStyle.Success)]));
+        }) });
+      return;
+    }
     case "players":
       // The officer or raid leader decides who plays what in a core (owner, 21 Dec 2026).
       await runCorePlayerEditor(interaction, guildId, core.id, lang, () => deps.refreshCore(interaction, guildId, core.id));
@@ -564,7 +632,7 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
       // Posted now in the core's signup channel, as the weekly dates editor does.
       const { runDiscordJobs } = await import("../services/discord-jobs.js");
       await runDiscordJobs(interaction.client).catch(() => undefined);
-      await interaction.editReply({ content: `✅ ${pick(lang, "Raid created", "Raid créé")}: **${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>\n-# ${pick(lang, "Posted in the core's signup channel; core members get priority, as on its weekly raids.", "Publié dans le salon d'inscriptions du core ; les membres du core ont la priorité, comme pour ses raids hebdomadaires.")}` });
+      await interaction.editReply({ content: `✅ ${pick(lang, "Raid created", "Raid créé")}: **${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>\n${await privateRaidNote(deps.db, guildId, core.id, lang)}\n-# ${pick(lang, "Core members get priority, as on its weekly raids.", "Les membres du core ont la priorité, comme pour ses raids hebdomadaires.")}` });
       return;
     }
     if (id.form === "minimums") {

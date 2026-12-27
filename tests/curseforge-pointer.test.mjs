@@ -29,6 +29,6 @@ describe("CurseForge pointer", () => {
     expect(forever.includes("10383078")).toBe(linked);
     expect(readFileSync("docs/RELEASE_CURSEFORGE.md", "utf8")).toContain("https://api.cfwidget.com/1712677");
     expect(readFileSync("scripts/curseforge-upload.mjs", "utf8")).toContain("api.cfwidget.com/1754138");
-    expect(readFileSync("scripts/curseforge-upload.mjs", "utf8")).toContain('game-version", "1.60.1"');
+    expect(readFileSync("scripts/curseforge-upload.mjs", "utf8")).toContain('forever: "1.60.1,1.60.2"');
   });
 });

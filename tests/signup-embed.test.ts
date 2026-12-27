@@ -78,6 +78,16 @@ describe("filling a core raid night", () => {
     expect(f["🛡️ Tank 1/2"]).toBe("⭐ Amy · Thrall");
   });
 
+  it("keeps the open spots of a private core raid for the core, in both languages", () => {
+    const input = { raid, signups: [signup("a", "Amy", "TANK")], core: { name: "C", members: [] }, coreOnly: true };
+    const en = fields(buildSignupEmbed({ lang: "en", ...input }));
+    expect(en["Open spots: for the core's members"]).toBe("🛡️ 1 Tank · 💚 3 Healer");
+    const fr = JSON.stringify(buildSignupEmbed({ lang: "fr", ...input }).toJSON());
+    expect(fr).toContain("pour les membres du core");
+    expect(JSON.stringify(en)).not.toContain("anyone in the guild");
+    expect(fr).not.toContain("tout membre de la guilde");
+  });
+
   it("shows no open spots once full, closed, or without a core", () => {
     const full = buildSignupEmbed({ lang: "en", raid: { ...raid, tankLimit: 1, healerLimit: 0 }, signups: [signup("a", "Amy", "TANK")], core: { name: "C", members: [] } });
     expect(fields(full)["Open spots: anyone in the guild can sign up to fill"]).toBeUndefined();

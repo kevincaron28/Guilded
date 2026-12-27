@@ -78,6 +78,7 @@ import { createAddonImportService } from "./services/addon-import.js";
 import { createEpgpService } from "./services/epgp.js";
 import { dungeonBoardCache, invalidateDungeonBoard } from "./services/dungeon-board-cache.js";
 import { nextRaidRoster } from "./services/raid-roster.js";
+import { maySeeRaid, raidViewers } from "./services/core-privacy.js";
 import { itemInsights } from "./services/item-insights.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
@@ -238,7 +239,7 @@ function privateJson(response: ServerResponse, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
-const standingsAuth = createStandingsAuthCache<{ guild: PrismaGuild; access: NonNullable<Awaited<ReturnType<typeof companionAccess>>> }>();
+const standingsAuth = createStandingsAuthCache<{ guild: PrismaGuild; access: NonNullable<Awaited<ReturnType<typeof companionAccess>>>; phone: boolean }>();
 
 import { allowCompanionRevocation, wellFormedCredential, clientAddress, isLockedOut, recordFailure, BodyTooLargeError, readBody } from "./companion-api-guard.js";
 export { allowCompanionRevocation, wellFormedCredential, clientAddress, isLockedOut, recordFailure, resetFailures, BodyTooLargeError, readBody } from "./companion-api-guard.js";
@@ -621,7 +622,11 @@ async function endedFromPhone(client: Client | undefined, guild: { id: string; d
   return { proposal };
 }
 
-export async function standingsParts(guild: { id: string; discordId: string }, access: { memberId: string; actorId: string; officer?: boolean }, client?: Client): Promise<FeedParts> {
+// Every addon that passes the next raid on to guildmates (OfficerBridge.lua) leaves out ids that start with "discord:". The addon reads
+// that id nowhere else, so the prefix keeps a private core raid from being passed on by addons older than this change too.
+const NOT_RELAYED = "discord:core:";
+
+export async function standingsParts(guild: { id: string; discordId: string }, access: { memberId: string; actorId: string; officer?: boolean; raidLeader?: boolean; phone?: boolean }, client?: Client): Promise<FeedParts> {
   // At most 4 s (hotfix 2): otherwise the member's last known events (discord-calendar.ts). 9.4: it is a Discord call, not a database
   // read, so it runs while the reads below do (it used to finish before they started, adding up to 4 s to every rebuild).
   const calendarRead = calendarEventsWithin(() => discordCalendarEvents(client, guild.discordId, access.actorId),
@@ -644,7 +649,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const lootRead = lootRulesForAddon(prisma, guild.id, async (coreId, coreBaseGp) =>
       (await createEpgpService(prisma).getGuildStandings(guild.id, coreBaseGp, coreId)).map((row) => ({ character: addonName(row.character, row.realm), ...(row.displayName ? { displayName: row.displayName } : {}), main: row.main, ep: row.ep, gp: row.gp })));
     lootRead.catch(() => undefined);
-    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups] = await Promise.all([
+    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers] = await Promise.all([
       lootRead,
       // Kept per guild (dungeon-board-cache.ts): scoring every run took 5-15 s and was repeated after every change of the guild.
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
@@ -664,11 +669,13 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       // The same for every member of the guild, and only ever in the guild's own members' feed.
       enemiesForAddon(prisma, guild.id),
       // (23 Dec 2026) The guild's open groups for the addon's Groups page (finder-addon.ts): the same list Discord and the phone show.
-      groupsForAddon(prisma, guild.id)
+      groupsForAddon(prisma, guild.id),
+      // (27 Dec 2026) Who may see each upcoming raid: a core's raid is the core's until an officer recruits for it (core-privacy.ts).
+      raidViewers(prisma, guild.id)
     ]);
-    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups };
+    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck, supplies] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -683,11 +690,29 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
     groupPostResults(prisma, guild.id, access.memberId),
     // (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (raid-check-addon.ts), read once per guild and shared.
-    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null),
-    // (24 Dec 2026) Every member: the next raid's flasks and food, read once per guild; then this member's own offer apart (raid-supplies.ts).
-    standingsFeed.shared(guild.id, "raidSupplies", () => raidSupplies(prisma, goldCandleData, guild.id)).then((list) => suppliesForAddon(list, access.memberId)).catch(() => null)
+    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null)
   ]);
-  const raids = mergeCalendarEvents(botRaids, scheduledEvents);
+  // Every addon turns each raid of `raids` into an in-game event that the whole guild sees, and passes the list on to guildmates without
+  // a companion. So a private core raid is never in it, whatever the addon's version: it goes apart (`coreRaids`), and only to
+  // its core, those who answered it, officers and raid leaders. The phone makes no events, so it gets one list.
+  const viewer = { memberId: access.memberId, leads: !!(access.officer || access.raidLeader) };
+  const privateIds = new Set(viewers.flatMap((raid) => raid.viewers ? [raid.id] : []));
+  const mayRead = new Set(viewers.flatMap((raid) => maySeeRaid(raid, viewer) ? [raid.id] : []));
+  // Only its maker's addon makes a core raid's in-game event (one event, not one per officer), and only it gets the names to invite.
+  const coreRaids = botRaids.filter((raid) => privateIds.has(raid.id) && mayRead.has(raid.id)).map((raid) => {
+    const made = viewers.find((row) => row.id === raid.id);
+    return access.phone || made?.createdBy !== access.actorId ? raid : { ...raid, make: true, invite: made?.invite ?? [] };
+  });
+  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id)), ...(access.phone ? coreRaids : [])], scheduledEvents);
+  // The next raid's group and supplies: this member's own next raid, which may be a private one the rest of the guild must not get.
+  const soonest = (withinMs: number) => viewers.find((raid) => mayRead.has(raid.id) && raid.at.getTime() <= Date.now() + withinMs);
+  const ownNext = soonest(36 * 3_600_000), ownSupplies = soonest(7 * 86_400_000);
+  const [coreNextRaid, supplies] = await Promise.all([
+    ownNext?.viewers ? standingsFeed.shared(guild.id, `nextRaid:${ownNext.id}`, () => nextRaidRoster(prisma, guild.id, new Date(), ownNext.id)).catch(() => null) : null,
+    // (24 Dec 2026) Every member: the next raid's flasks and food, read once per raid; then this member's own offer apart (raid-supplies.ts).
+    ownSupplies ? standingsFeed.shared(guild.id, `raidSupplies:${ownSupplies.id}`, () => raidSupplies(prisma, goldCandleData, guild.id, { raidId: ownSupplies.id }))
+      .then((list) => suppliesForAddon(list, access.memberId)).catch(() => null) : null
+  ]);
   // One snapshot per guild, shared like the reads above; only this member's ledger refs are read for them (they only grow, so reading
   // them just after the snapshot never makes the addon resend less than it should).
   const guildSnapshot = await standingsFeed.shared(guild.id, "snapshot", () => prisma.$transaction((transaction) => guildConsistentReads(transaction as unknown as PrismaClient, guild.id),
@@ -699,7 +724,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
     shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, ...(roleBoards ? { roleBoards } : {}), ...(enemies ? { enemies } : {}), groups, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
-    personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(cancelledRaids.length ? { cancelledRaids } : {}), ...(promotion ? { promotion } : {}),
+    personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(coreRaids.length && !access.phone ? { coreRaids } : {}), ...(coreNextRaid ? { nextRaid: access.phone ? coreNextRaid : { ...coreNextRaid, id: `${NOT_RELAYED}${coreNextRaid.id}` } } : {}), ...(cancelledRaids.length ? { cancelledRaids } : {}), ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       ...(access.officer && raidCheck ? { raidCheck } : {}),
@@ -1586,7 +1611,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         where: { ...(isMobileDevice ? credentialBySecret(header) : { tokenHash: hashCompanionSecret(header) }), revokedAt: null, member: { guild: { discordId: guildDiscordId }, status: "ACTIVE" } },
         // One query for the credential, its member and the guild with its Discord scope: companionAccess and the guild scope reuse it
         // (they each looked the same credential and guild up again: 2 of the 4 round trips of `auth` + `access`, 20 Nov 2026).
-        select: { memberId: true, member: { select: { discordUserId: true, guild: { include: { wowSpace: true } } } } }
+        select: { memberId: true, mobileDevice: { select: { id: true } }, member: { select: { discordUserId: true, guild: { include: { wowSpace: true } } } } }
       }) : null;
       const guild = credential?.member.guild;
       if (!guild) { json(response, 401, { error: "Pair this companion with /character link in the selected in-game guild." }); return; }
@@ -1594,7 +1619,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const scopeLoadedAt = Date.now();
       const access = cachedAuth ? cachedAuth.access : typeof header === "string" ? await companionAccess(prisma, client, guild.id, guild.discordId, header, isMobileDevice, { known: credential && "memberId" in credential && credential.memberId ? { memberId: credential.memberId, discordUserId: credential.member.discordUserId } : undefined, cacheMs: isImport ? 10_000 : 0 }) : null;
       const accessAt = Date.now();
-      if (isStandings && access && !cachedAuth && typeof header === "string") standingsAuth.set(header, guildDiscordId, { guild, access });
+      // Only the phone app ever registers a phone, so a companion can never pass for one (old companions name no version).
+      const phone = cachedAuth ? cachedAuth.phone : !!(credential && "mobileDevice" in credential && credential.mobileDevice);
+      if (isStandings && access && !cachedAuth && typeof header === "string") standingsAuth.set(header, guildDiscordId, { guild, access, phone });
       if (!access) {
         if (wellFormedCredential(header)) recordFailure(address);
         json(response, 401, { error: "Pair this companion with /character link. The shared upload token no longer grants access." }); return;
@@ -1615,7 +1642,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         const leads = Boolean(access.officer || access.raidLeader);
         if (!access.memberId || (isMobileRaidReminder && !leads)) { json(response, 403, { error: "Only officers and raid leaders can see this." }); return; }
         if (isMobileRaidRoster) {
-          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"), new Date(), { officer: leads });
+          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"), new Date(), { officer: leads, memberId: access.memberId });
           if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
           if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
           privateJson(response, outcome.roster);
@@ -1797,9 +1824,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         const ifNoneMatch = (typeof request.headers["if-none-match"] === "string" ? request.headers["if-none-match"] : null) ?? url.searchParams.get("since");
         const waitMs = Math.max(0, Math.min(15, Number(url.searchParams.get("wait")) || 0)) * 1000;
         const answer = await standingsFeed.get({
-          guildId: guild.id, memberKey: `${access.memberId}:${access.actorId}:${access.officer ? 1 : 0}`, ifNoneMatch, waitMs,
+          guildId: guild.id, memberKey: `${access.memberId}:${access.actorId}:${access.officer ? 1 : 0}${access.raidLeader ? "l" : ""}${phone ? "p" : ""}`, ifNoneMatch, waitMs,
           header: { protocolVersion: PROTOCOL_VERSION, ...compatFields(null), botVersion: BOT_VERSION, features: COMPANION_FEATURES, gameEdition: guild.gameEdition, wowGuildId: guild.id, wowGuildName: guild.name },
-          compose: () => standingsParts(guild, access, client)
+          compose: () => standingsParts(guild, { ...access, phone }, client)
         });
         response.setHeader("etag", answer.etag);
         response.setHeader("vary", "Accept-Encoding");

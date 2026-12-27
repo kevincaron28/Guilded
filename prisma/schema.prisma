@@ -1421,6 +1421,10 @@ model Raid {
   signupMessageId String?
   mirrorSignupChannelId String?
   mirrorSignupMessageId String?
+  // A core's raid is private: posted in the core's own channel only. Set when an officer presses Recruit (who, when), which
+  // also posts it in the guild's signup channel; cleared by Stop recruiting. Weekly successors start private again.
+  recruitingAt    DateTime?
+  recruitingBy    String?
   // Optional: no new signups or role changes after this; Can't come and Late still work.
   signupsCloseAt  DateTime?
   // When the day-before message went out (once per scheduled time).
@@ -2395,8 +2399,11 @@ model RaidCore {
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.
   archivedAt      DateTime?
   // "Members only" in /core edit: the category, signups and roster channels show only to the core's role,
-  // its officers and leadership, and the bot never reopens them to the guild. Off = readable by the guild.
-  membersOnly     Boolean          @default(false)
+  // its officers and leadership, and the bot never reopens them to the guild. On since 27 December 2026; off = readable by the guild.
+  membersOnly     Boolean          @default(true)
+  // The core's recruiting post (/officer panel, Recruit), kept so Stop recruiting can delete it.
+  recruitPostChannelId String?
+  recruitPostMessageId String?
   // Application minimums (owner, 21 Dec 2026), set from the core card's Officer menu. An application whose character is known
   // to be below one is refused with the reason; unknown data (no level, no gear check) lets it through, marked on the card.
   applyMinLevel     Int?

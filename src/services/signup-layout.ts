@@ -168,12 +168,12 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   list("🔒", "signup.section.saved", (input.saved ?? []).map(name => escapeMarkdown(name)), t(lang, "signup.savedNote"));
   list("🎮", "signup.section.gameOnly", (input.gameOnly ?? []).map(name => escapeMarkdown(name)), t(lang, "signup.gameOnlyNote"));
   list("⏳", "signup.section.pending", coreMembers.filter(m => !m.bench && !answered.has(m.memberId)).map(m => player(m, true)));
-  // Not enough core members for tonight: anyone in the guild can take the free seats.
+  // Not enough core members for tonight: anyone in the guild can take the free seats, unless the raid is still private to the core.
   const free = core && raid.status === "PLANNED" ? openSpots(caps, signups) : [];
   const freeKinds = core && raid.status === "PLANNED" ? openKindSpots(kindCaps, signups) : [];
   list("🙋", "signup.section.openSpots", [...free.map(spot => `${ROLE_ICON[spot.role]} ${spot.open} ${t(lang, `role.${spot.role}` as const)}`),
     ...freeKinds.map(spot => `${KIND_ICON[spot.kind]} ${spot.open} ${t(lang, `role.${spot.kind}` as const)}`)],
-    t(lang, "signup.openSpotsNote"), free.reduce((sum, spot) => sum + spot.open, 0));
+    t(lang, input.coreOnly ? "signup.openSpotsCoreNote" : "signup.openSpotsNote"), free.reduce((sum, spot) => sum + spot.open, 0));
 
   const footer = [
     raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }),

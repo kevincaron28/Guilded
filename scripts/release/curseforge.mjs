@@ -4,7 +4,7 @@
 // the environment; never printed), the game version and that every zip is in the release folder, and uploads nothing.
 //   node scripts/release/curseforge.mjs                  dry run
 //   node scripts/release/curseforge.mjs --apply          upload (CurseForge reviews each file before it is public)
-//   --dir <folder>  --game-version 1.60.1  --type release|beta|alpha  --editions forever,retail   passed through
+//   --dir <folder>  --game-version 1.60.1,1.60.2  --type release|beta|alpha  --editions forever,retail   passed through
 import { execute, parseArgs, releaseDir, runMain, step } from "./lib.mjs";
 
 /** @param {{ apply?: boolean, dir?: string, gameVersion?: string, type?: string, editions?: string }} [options] */

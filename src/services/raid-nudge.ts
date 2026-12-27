@@ -2,6 +2,7 @@ import { EmbedBuilder, type Client, type Guild } from "discord.js";
 import type { DiscordJob, PrismaClient } from "../generated/prisma/client.js";
 import { pilotGuildScope } from "../hosted-pilot.js";
 import { asLang, t, type Lang } from "../i18n.js";
+import { raidPingChannel } from "./core-privacy.js";
 import { deliverDiscordJob } from "./discord-jobs.js";
 
 // The day before a raid: one message in the signup channel for those who have not answered (a core raid's
@@ -77,7 +78,7 @@ export async function runRaidNudges(client: Client, database: PrismaClient, now 
     const settings = raid.guild.settings;
     if (settings?.raidNudge === false) continue;
     if (!isNudgeDue({ now, scheduledAt: raid.scheduledAt, createdAt: raid.createdAt, signupsCloseAt: raid.signupsCloseAt, sentAt: raid.nudgeSentAt })) continue;
-    if (!(raid.signupChannelId ?? settings?.raidSignupChannelId)) continue;
+    if (!raidPingChannel(raid, settings)) continue;
     try {
       const targets = nudgeTargets(raid.signups, raid.core?.members ?? []);
       // Nobody to chase when the window opens: done, so a later Maybe is not pinged minutes after answering.
@@ -105,7 +106,7 @@ export async function deliverRaidNudge(guild: Guild, database: PrismaClient, job
   const settings = raid.guild.settings;
   if (settings?.raidNudge === false) return;
   if (!isNudgeDue({ now, scheduledAt: raid.scheduledAt, createdAt: raid.createdAt, signupsCloseAt: raid.signupsCloseAt, sentAt: raid.nudgeSentAt })) return;
-  const channelId = raid.signupChannelId ?? settings?.raidSignupChannelId;
+  const channelId = raidPingChannel(raid, settings);
   const targets = nudgeTargets(raid.signups, raid.core?.members ?? []);
   if (!channelId || (!targets.unanswered.length && !targets.maybe.length)) return;
   const channel = await guild.channels.fetch(channelId);

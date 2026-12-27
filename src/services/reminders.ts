@@ -2,6 +2,7 @@ import { pilotGuildScope } from "../hosted-pilot.js";
 import { EmbedBuilder, type Client, type Guild } from "discord.js";
 import type { DiscordJob, PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t } from "../i18n.js";
+import { raidPingChannel } from "./core-privacy.js";
 import { deliverDiscordJob } from "./discord-jobs.js";
 
 // Due once the raid is within `minutes` of starting, until it starts, and
@@ -28,7 +29,7 @@ export async function runRaidReminders(client: Client, database: PrismaClient, n
     const settings = raid.guild.settings;
     const minutes = settings?.raidReminderMinutes ?? 60;
     if (!isReminderDue({ now, scheduledAt: raid.scheduledAt, minutes, sentAt: raid.reminderSentAt })) continue;
-    const channelId = raid.signupChannelId ?? settings?.raidSignupChannelId;
+    const channelId = raidPingChannel(raid, settings);
     if (!channelId || raid.signups.length === 0) continue;
     try {
       const key = `raid-reminder:${raid.id}:${raid.scheduledAt.toISOString()}`;
@@ -51,7 +52,7 @@ export async function deliverRaidReminder(guild: Guild, database: PrismaClient, 
   if (!raid || raid.status !== "PLANNED" || raid.guild.discordId !== guild.id || raid.scheduledAt.toISOString() !== payload.scheduledAt) return;
   const settings = raid.guild.settings;
   if (!isReminderDue({ now, scheduledAt: raid.scheduledAt, minutes: settings?.raidReminderMinutes ?? 60, sentAt: raid.reminderSentAt })) return;
-  const channelId = raid.signupChannelId ?? settings?.raidSignupChannelId;
+  const channelId = raidPingChannel(raid, settings);
   if (!channelId || !raid.signups.length) return;
   const channel = await guild.channels.fetch(channelId);
   if (!channel?.isTextBased()) throw new Error("Reminder channel unavailable");

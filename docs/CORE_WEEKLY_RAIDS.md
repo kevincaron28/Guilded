@@ -5,8 +5,8 @@ Owner preference: signups open six days before each raid night (changed from sev
 accepts the same format. Shared-day syntax `Tue/Thu 8pm` also works. Times use
 the server's configured IANA timezone (Québec Gold: America/Toronto).
 
-The bot prepares ordinary Guilded raid signup posts in the general raid channel
-and the core's channel. This does not create separate Discord native Scheduled
+The bot prepares ordinary Guilded raid signup posts in the core's own channel
+only; every week starts private (see [CORE_PRIVACY.md](CORE_PRIVACY.md)). This does not create separate Discord native Scheduled
 Events. Only starts within the next six local calendar days are generated.
 At startup and every five minutes it fills that rolling window, independently
 of `/lead end`. DST preserves the local hour; a nonexistent spring clock time

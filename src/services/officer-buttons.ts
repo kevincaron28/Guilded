@@ -15,6 +15,10 @@ export type OfficerAction =
   | "same" | "same-g" | "same-m" | "same-x"
   // (21 Dec 2026) Running a core from its card: the roster editor, weekly raid dates, size and roles, a one-off raid, application
   // minimums. A raid's signups (sig, then sig-out / sig-bench / sig-up on the picked player, the member id as a fifth part).
+  // (27 Dec 2026) Recruiting for a core raid: the screen, "Only our Discord", "Stop recruiting" (commands/raid-recruit.ts).
+  | "rec" | "rec-in" | "rec-stop"
+  // Weekly raids: reopen a cancelled raid as a weekly one, switch the repeat on or off, and a core's cancelled raids to bring back.
+  | "reopen-w" | "weekly" | "back"
   | "roster" | "dates" | "size" | "oneoff" | "minimums" | "sig" | "sig-p" | "sig-out" | "sig-bench" | "sig-up";
 
 export const officerId = (kind: OfficerKind, entityId: string, action: OfficerAction) => `${OFFICER_PREFIX}${kind}:${entityId}:${action}`;

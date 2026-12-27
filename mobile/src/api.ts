@@ -458,12 +458,16 @@ export function parseStandings(body: unknown): StandingsView {
       players,
       maybe: Array.isArray(next.maybe) ? next.maybe.flatMap((name) => typeof name === "string" ? [name.slice(0, 80)] : []) : []
     } : null,
-    raids: Array.isArray(row.raids) ? row.raids.flatMap((entry) => {
-      const raid = parseRaid(entry);
-      return raid ? [raid] : [];
-    }) : [],
+    raids: withCoreRaids(row.raids, row.coreRaids),
     standings
   };
+}
+
+/** The guild's raids and, apart since December 2026, the private raids of my own raid cores: one list on the phone, soonest first. */
+function withCoreRaids(guild: unknown, core: unknown): RaidEvent[] {
+  const read = (rows: unknown) => Array.isArray(rows) ? rows.flatMap((entry) => { const raid = parseRaid(entry); return raid ? [raid] : []; }) : [];
+  const raids = read(guild), own = read(core).filter((raid) => !raids.some((other) => other.id === raid.id));
+  return own.length ? [...raids, ...own].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : raids;
 }
 
 export function withMine(rows: StandingRow[], characters: { name: string; realm: string }[]): StandingRow[] {

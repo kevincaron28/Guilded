@@ -28,6 +28,7 @@ function setup(rows: { raid?: unknown; core?: unknown } = {}) {
     raidSignup: { findMany: vi.fn(async () => []) },
     auditLog: { create: vi.fn(async () => ({})) }
   };
+  Object.assign(db, { $transaction: async (work: (tx: unknown) => unknown) => work(db), $executeRaw: vi.fn(async () => 0) });
   const deps: OfficerDeps = {
     db: db as never, guildIdFor: async () => "g1", languageFor: async () => "en",
     refreshRaid: vi.fn(async () => undefined), refreshCore: vi.fn(async () => undefined)
@@ -124,10 +125,37 @@ describe("officer raid changes", () => {
   it("reopens a cancelled raid only while its start is in the future", async () => {
     const reopen = setup({ raid: { ...raid, status: "CANCELLED" } });
     await handleOfficerButton(click(officerId("raid", "r1", "reopen"), true) as never, reopen.deps);
-    expect(reopen.db.raid.update).toHaveBeenCalledWith({ where: { id: "r1" }, data: { status: "PLANNED" } });
+    expect(reopen.db.raid.update).toHaveBeenCalledWith({ where: { id: "r1" }, data: { status: "PLANNED", recruitingAt: null, recruitingBy: null, publicPug: false } });
     const past = setup({ raid: { ...raid, status: "CANCELLED", scheduledAt: new Date(Date.now() - 1000) } });
     await handleOfficerButton(click(officerId("raid", "r1", "reopen"), true) as never, past.deps);
     expect(past.db.raid.update).not.toHaveBeenCalled();
+  });
+
+  it("reopens a cancelled raid every week in one press, on its next week when its date has passed", async () => {
+    const start = Date.now() - 1000;
+    const { db, deps } = setup({ raid: { ...raid, status: "CANCELLED", repeatWeekly: false, scheduledAt: new Date(start) } });
+    db.raid.findFirst.mockImplementation((async (query: { where: { status?: unknown } }) => query.where.status ? null : { ...raid, status: "CANCELLED", repeatWeekly: false, scheduledAt: new Date(start) }) as never);
+    db.raid.update.mockImplementation((async ({ data }: { data: object }) => ({ ...raid, ...data })) as never);
+    await handleOfficerButton(click(officerId("raid", "r1", "reopen-w"), true) as never, deps);
+    expect(db.raid.update).toHaveBeenCalledWith({ where: { id: "r1" }, data: expect.objectContaining({ status: "PLANNED", repeatWeekly: true, recruitingAt: null, publicPug: false, scheduledAt: new Date(start + 7 * 86_400_000) }) });
+    expect(deps.refreshRaid).toHaveBeenCalled();
+  });
+
+  it("turns the weekly repeat of a planned raid on and off", async () => {
+    for (const repeatWeekly of [false, true]) {
+      const { db, deps } = setup({ raid: { ...raid, repeatWeekly } });
+      await handleOfficerButton(click(officerId("raid", "r1", "weekly"), true) as never, deps);
+      expect(db.raid.update).toHaveBeenCalledWith({ where: { id: "r1" }, data: { repeatWeekly: !repeatWeekly } });
+    }
+  });
+
+  it("a member can press none of the recruit and weekly buttons", async () => {
+    for (const action of ["rec", "rec-in", "rec-stop", "reopen-w", "weekly"] as const) {
+      const { db, deps } = setup({ raid });
+      await handleOfficerButton(click(officerId("raid", "r1", action), false) as never, deps);
+      expect(db.raid.findFirst).not.toHaveBeenCalled();
+      expect(db.raid.update).not.toHaveBeenCalled();
+    }
   });
 });
 

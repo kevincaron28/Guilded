@@ -112,7 +112,7 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
 - [x] The last 14: 5 wings (Moth, Crow, Snowy Owl, Maple, Candlelight), 5 companions (Lily the Toad, Quill the Crow, Professor Fluff,
       Wick the Moth, Sir Acorn) and 4 finishers (Bell Toll, Toad Gulp, Root Grasp, Murder of Crows), painted and in the game 27 December 2026.
       The toad leaps, the crow and the owl take off on the move, the moth always flies (looks.ts PET_MOVES); the bell falls from above, the toad
-      gulps, the crows carry the boss off (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
+      gulps, the crows whirl up into the sky (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
 - [ ] The server's key: a Google service account with access to orders, only Kevin can approve it in Play Console.
 
 - [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). Prices and date are still his to confirm.

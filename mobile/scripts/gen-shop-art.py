@@ -140,6 +140,7 @@ def pack():
         sheet.save(f"{SETS_OUT}{name}.webp", quality=85, method=4)
     for name in WINGS:
         wings = art(name); w = 84 * PX; h = w * wings.height / wings.width
+        if name != "ghostbone": wings = Image.merge("RGBA", (*(c.point(lambda v: round(v * 0.78)) for c in wings.split()[:3]), wings.getchannel("A")))   # full wings are darker in the fight, so the hero stands out before them
         for f, narrow in enumerate((1, 0.9, 0.8)): cells[f"shop:{name}:{f}"] = sized(wings, w * narrow, h * (1 + (1 - narrow) * 0.25))
     for name, wide in PETS.items():
         for f, w in enumerate(wide): im = art(name + "-run" * f); both(f"shop:{name}", f, sized(im, w * PX, w * PX * im.height / im.width))

@@ -12,6 +12,7 @@ import { SPEC_ROLE_EMOJI, specRole } from "../services/dps-kind.js";
 import { specDisplayName } from "../wow-specializations.js";
 import { t } from "../i18n.js";
 import { characterName } from "../services/character-display.js";
+import { currentEdition } from "../services/edition-context.js";
 import { checkCoreAccess } from "./core-access.js";
 
 // "Players: role & spec" (owner, 21 December 2026: "the officer or raid leader is the final boss that
@@ -43,7 +44,7 @@ const placeWord = (lang: Lang, place: Place) => ({
 
 function specLabel(lang: Lang, className: string, spec: string | null | undefined): string {
   const known = findClassSpec(className, spec);
-  return known ? specDisplayName(known, lang, true) : (spec ?? "");
+  return known ? specDisplayName(known, lang, true, currentEdition()) : (spec ?? "");
 }
 
 function spotLine(lang: Lang, spot: Spot): string {
@@ -95,7 +96,7 @@ export async function playersScreen(guildId: string, coreId: string, memberId: s
         .setPlaceholder(pick(lang, "Spec they play in this core", "Spé jouée dans ce core"))
         .addOptions(
           { label: (reported ? pick(lang, `Their own spec (now ${reported})`, `Leur propre spé (en ce moment ${reported})`) : pick(lang, "Their own spec (from the game)", "Leur propre spé (du jeu)")).slice(0, 100), value: OWN_SPEC, default: !spot.spec },
-          ...classSpecs(spot.character.className).map((spec) => ({ label: specDisplayName(spec, lang, true), description: t(lang, `role.${specRole(spec)}` as const),
+          ...classSpecs(spot.character.className).map((spec) => ({ label: specDisplayName(spec, lang, true, currentEdition()), description: t(lang, `role.${specRole(spec)}` as const),
             emoji: SPEC_ROLE_EMOJI[specRole(spec)], value: spec.name, default: spot.spec === spec.name }))
         )));
     }

@@ -19,7 +19,9 @@ import { applyOnboarding, guildedPrompts, onboardingAvailable, type SlotChoice }
 import { selfRoleProblem } from "../services/selfrole.js";
 import { classColor } from "../services/score-card.js";
 import { localClassName } from "../services/character-display.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { CLASSES } from "../wow-data.js";
+import { currentEdition } from "../services/edition-context.js";
+import { editionClass } from "../services/edition-facts.js";
 import type { Lang } from "../i18n.js";
 
 // Class and raid role menus (audit 3 Dec 2026, item 7 "medium"): one officer-posted message with two select
@@ -40,7 +42,8 @@ const SLOT_PICK = `${SELF_MENU_PREFIX}slot:`;
 const ROLE_PICK = `${SELF_MENU_PREFIX}role:`;
 
 type Slot = { key: string; kind: "class" | "raid"; en: string; fr: string; color?: string; aliases?: string[] };
-export const CLASS_SLOTS: Slot[] = FOREVER_CLASSES.map(name => ({ key: name.toLowerCase(), kind: "class", en: name, fr: localClassName(name, "fr"), color: classColor(name) }));
+/** Every class of every WoW version, so a posted panel always reads back; a guild is only offered its own version's. */
+export const CLASS_SLOTS: Slot[] = CLASSES.map(name => ({ key: name.toLowerCase(), kind: "class", en: name, fr: localClassName(name, "fr"), color: classColor(name) }));
 export const RAID_SLOTS: Slot[] = [
   { key: "tank", kind: "raid", en: "Tank", fr: "Tank" },
   // French players say "Heal" (owner, 7 Dec 2026); a server that already has the older "Soigneur" role keeps it.
@@ -48,6 +51,13 @@ export const RAID_SLOTS: Slot[] = [
   { key: "dps", kind: "raid", en: "DPS", fr: "DPS" }
 ];
 const ALL_SLOTS = [...CLASS_SLOTS, ...RAID_SLOTS];
+/** What a panel offers: the classes of the guild's WoW version, then the raid roles. A posted panel's own classes tell its version,
+ *  because its buttons belong to the whole Discord server and not to one in-game guild. */
+export function offeredSlots(onPanel?: Map<string, string>): Slot[] {
+  const has = (...keys: string[]) => keys.some(key => onPanel?.has(key));
+  const edition = has("demon hunter", "evoker") ? "retail" : has("death knight", "monk") ? "classic-mists" : currentEdition();
+  return ALL_SLOTS.filter(slot => slot.kind === "raid" || editionClass(slot.en, edition));
+}
 const slotByKey = (key: string) => ALL_SLOTS.find(slot => slot.key === key);
 // The most raid roles one member can hold from the menu (a druid can tank and heal); one main class.
 const RAID_MAX = RAID_SLOTS.length;
@@ -161,7 +171,7 @@ export async function postClassRolePanel(interaction: ChatInputCommandInteractio
   const botTop = me.roles.highest.position;
   const roles = new Map<string, string>();
   const created: string[] = [], used: string[] = [], left: string[] = [];
-  for (const slot of ALL_SLOTS) {
+  for (const slot of offeredSlots()) {
     const names = [slot.en, slot.fr, ...(slot.aliases ?? [])].map(name => name.toLowerCase());
     const found = existing.find(role => names.includes(role.name.toLowerCase()));
     if (found) {
@@ -219,7 +229,7 @@ export async function handleSelfMenuEdit(interaction: ButtonInteraction, lang: L
   if (!isOfficer(interaction)) return void await interaction.reply({ content: copy.officers, flags: MessageFlags.Ephemeral });
   const roles = panelRoles(interaction.message);
   const select = new StringSelectMenuBuilder().setCustomId(`${SLOT_PICK}${interaction.message.id}`).setPlaceholder(copy.pickSlot)
-    .addOptions(ALL_SLOTS.map(slot => ({ label: slotName(slot, lang), value: slot.key, ...(roles.has(slot.key) ? {} : { description: "—" }) })));
+    .addOptions(offeredSlots(roles).map(slot => ({ label: slotName(slot, lang), value: slot.key, ...(roles.has(slot.key) ? {} : { description: "—" }) })));
   await interaction.reply({ content: copy.pickSlot, components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)], flags: MessageFlags.Ephemeral });
 }
 

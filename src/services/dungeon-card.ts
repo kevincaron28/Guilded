@@ -105,10 +105,11 @@ export function meterLine(detail: Pick<Detail, "meter">, meterSec: number | unde
   return undefined;
 }
 
-/** (10.0) The player's role grade on the card: "grade 87" (note 87), or "early grade 62" while fewer than 20 runs compare. */
+/** (10.0) The player's role grade on the card: "grade 87 (beta)" (note 87 (bêta)), or "early grade 62 (beta)" while fewer than 20 runs compare. */
 export function gradeLine(detail: { roleGrade?: number | undefined; roleGradeEarly?: boolean | undefined }, lang: Lang): string | undefined {
   if (typeof detail.roleGrade !== "number") return undefined;
-  return `${detail.roleGradeEarly ? lang === "fr" ? "note provisoire" : "early grade" : lang === "fr" ? "note" : "grade"} ${detail.roleGrade}`;
+  // (27 December 2026) Beta while the timings and weights are tuned (role-grades.ts ROLE_GRADES_BETA).
+  return `${detail.roleGradeEarly ? lang === "fr" ? "note provisoire" : "early grade" : lang === "fr" ? "note" : "grade"} ${detail.roleGrade} ${lang === "fr" ? "(bêta)" : "(beta)"}`;
 }
 
 /** The party with duplicates removed, guild first. Without per-player details only names are known. */

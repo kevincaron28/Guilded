@@ -42,6 +42,14 @@ export const ROLE_GRADE_RULES = {
   }
 } as const;
 
+/** (27 December 2026, Kevin: "start the role grades as beta and say the timmings will be adjusted") Role grades show as beta wherever
+ * players see one, with this line, until the weights and timings are tuned on enough runs (roadmap G8). Same words on the website,
+ * Discord, the phone app (through roles.json) and the addon. */
+export const ROLE_GRADES_BETA = {
+  en: "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change.",
+  fr: "Bêta : les notes par rôle sont nouvelles. Leurs temps et leurs poids seront ajustés à mesure que d'autres parcours arrivent, alors les notes peuvent encore changer."
+} as const;
+
 export type GradeRole = "TANK" | "HEALER" | "DPS";
 export const GRADE_ROLES: readonly GradeRole[] = ["TANK", "HEALER", "DPS"];
 type Metric = "dps" | "hps" | "interrupts" | "dispels" | "survival" | "time" | "takenShare" | "avoidable";

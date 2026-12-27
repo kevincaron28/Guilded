@@ -539,6 +539,37 @@ describe("GoldCandle", () => {
       expect(run(`return tostring(NS.senderIs("Lebowski Assets")) .. "," .. #NS.myCharacters()`)).toBe("own,4");
       expect(run(`return NS.fixNameRealms()`)).toBe("0");
     });
+
+    it("joining two copies keeps the recipes, mail, auctions and level choices only the older one holds (game test, 27 December)", () => {
+      setup();
+      run(FOREVER);
+      // The old copy read the Blacksmithing window; the newer one, filed under the last name, only got the ranks at login.
+      run(`GoldCandleDB.chars = {
+          ["Lebowski Highspirits - PvP"] = { name = "Lebowski Highspirits", realm = "PvP", faction = "Horde", seen = 100,
+            prof = { Blacksmithing = { rank = 80, max = 150, at = 90, known = { [2862] = true, [2863] = true } }, Mining = { rank = 60, max = 75 },
+              Cooking = { rank = 10, at = 95, known = { [2679] = true, [6888] = true } }, Engineering = { rank = 20, at = 40, known = { [4357] = true } } },
+            profSeen = { Blacksmithing = true, Mining = true }, inbox = { at = 90, mails = { { s = "x" } } }, listings = { at = 95, list = { { id = 2589 } } },
+            levelSwaps = { Blacksmithing = { { from = 80, to = 90, key = 2863 } } } },
+          ["Lebowski Highspirits - Highspirits"] = { name = "Lebowski Highspirits", realm = "Highspirits", faction = "Horde", seen = 500,
+            prof = { Blacksmithing = { rank = 89, max = 150 }, Mining = { rank = 70, max = 75, known = {} }, Cooking = { rank = 12, at = 50, known = { [2679] = true } },
+              Engineering = { rank = 30, at = 450, known = { [4357] = true, [4358] = true } } },
+            profSeen = {}, inbox = { at = 10, mails = {} }, listings = { at = 450, list = {} }, levelSwaps = { Blacksmithing = {} } } }
+        fire_event("PLAYER_LOGIN")
+        C = GoldCandleDB.chars["Lebowski Highspirits - PvP"]
+        function KNOWN(p) local out = {}; for k in pairs(C.prof[p].known or {}) do out[#out + 1] = k end; table.sort(out); return C.prof[p].rank .. ":" .. table.concat(out, ",") end`);
+      expect(run(`local n = 0; for _ in pairs(GoldCandleDB.chars) do n = n + 1 end; return n`)).toBe("1");
+      // The newest rank with the recipes of the last window read, never the empty list.
+      expect(run(`return KNOWN("Blacksmithing")`)).toBe("89:2862,2863");
+      expect(run(`return KNOWN("Mining")`)).toBe("70:");
+      expect(run(`return KNOWN("Cooking")`)).toBe("12:2679,6888");
+      expect(run(`return KNOWN("Engineering")`)).toBe("30:4357,4358");
+      expect(run(`return tostring(NS.knownRecipes()[2863])`)).toBe("Blacksmithing");
+      expect(run(`return #C.inbox.mails .. "," .. C.listings.at .. "," .. #C.levelSwaps.Blacksmithing`)).toBe("1,450,1");
+      expect(run(`return NS.profText(NS.altsReport()[1].profs)`)).toBe("Blacksmithing 89, Mining 70");
+      // A second login changes nothing.
+      run(`fire_event("PLAYER_LOGIN")`);
+      expect(run(`return KNOWN("Blacksmithing")`)).toBe("89:2862,2863");
+    });
   });
 
   it("the hover text follows the line under the mouse when the list scrolls", () => {
@@ -1932,6 +1963,34 @@ describe("GoldCandle", () => {
     expect(run(`return #NS.debugLog`)).toBe("0");
   });
 
+  it("alts: professions and rested experience survive a logout, and come back for data saved empty (game test, 27 December)", () => {
+    setup();
+    run(`UnitLevel = function() return 52 end; GetXPExhaustion = function() return 5000 end; UnitXPMax = function() return 20000 end
+      PROFS = { "Blacksmithing" }
+      GetProfessions = function() if PROFS[1] then return 1 end end
+      GetProfessionInfo = function(i) return PROFS[i], "tex", 89, 150 end
+      function MINE() for _, t in ipairs(NS.altsReport()) do if t.key == NS.charKey() then return NS.profText(t.profs) .. "," .. tostring(t.rested) end end end
+      function OTHER() for _, t in ipairs(NS.altsReport()) do if t.name == "Amy Smith" then return NS.profText(t.profs) end end end
+      -- What an earlier version left behind at Amy's logout.
+      GoldCandleDB.chars["Amy Smith - TestRealm"] = { realm = "TestRealm", faction = "Horde", prof = { Mining = { rank = 120, max = 150 } }, profSeen = {} }
+      fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(run(`return MINE()`)).toBe("Blacksmithing 89,25");
+    expect(run(`return OTHER()`)).toBe("Mining 120");
+    // At logout the game already answers nothing; then the next login, before it has loaded the professions.
+    run(`PROFS = {}; GetXPExhaustion = function() end; fire_event("PLAYER_LOGOUT")`);
+    expect(run(`return MINE()`)).toBe("Blacksmithing 89,25");
+    run(`fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(run(`return MINE()`)).toMatch(/^Blacksmithing 89,/);
+    run(`PROFS = { "Blacksmithing" }; NS.runTimers()`);
+    expect(run(`return MINE()`)).toMatch(/^Blacksmithing 89,/);
+    // Really dropped: still nothing a few seconds later. Learning one again brings the list back.
+    run(`PROFS = {}; fire_event("SKILL_LINES_CHANGED"); NS.runTimers()`);
+    expect(run(`return MINE()`)).toMatch(/^no profession,/);
+    run(`PROFS = { "Blacksmithing" }; fire_event("SKILL_LINES_CHANGED")`);
+    expect(run(`return MINE()`)).toMatch(/^Blacksmithing 89,/);
+    expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
   it("sells junk at a merchant, 12 stacks a click, and only by itself when that switch is on", () => {
     setup();
     run(`ITEMS[3300] = { "Rabbit's Foot", 0, 20, 25 }
@@ -2141,6 +2200,11 @@ describe("GoldCandle", () => {
       expect(run(`local p = GoldCandleDB.chars[NS.charKey()].prof.Tailoring
         return p.rank .. "/" .. p.max .. "," .. tostring(p.known[4305]) .. "," .. tostring(p.known[4321]) .. "," .. tostring(p.known[-7418]) .. "," .. tostring(p.known[9999])`))
         .toBe("89/150,true,true,true,nil");
+      // Opened again before its recipes have loaded: what was read stays.
+      run(`ALL = C_TradeSkillUI.GetAllRecipeIDs; C_TradeSkillUI.GetAllRecipeIDs = function() return {} end; NS.readProfession("trade")
+        C_TradeSkillUI.GetAllRecipeIDs = ALL`);
+      expect(run(`return tostring(NS.char().prof.Tailoring.known[4305])`)).toBe("true");
+      run(`NS.readProfession("trade")`);
       // Only basic reagents count: the optional slot is left out.
       expect(run(`local m = GoldCandleDB.craft.mats[4305]; return table.concat(m, ",")`)).toBe("1,4306,4");
       expect(run(`return table.concat(GoldCandleDB.craft.mats[4321], ",")`)).toBe("1,4305,2");

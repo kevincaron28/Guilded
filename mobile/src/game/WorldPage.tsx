@@ -1,7 +1,7 @@
 // The boards (1.4: friends first): the day's three best standing on the podium of the square, then my friends' runs today, my
 // guild's board and the world board, each in its own panel.
 import { ActivityIndicator, Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -21,6 +21,7 @@ import { PlayGamesBoardsButton } from "./PlayGamesCard";
 import { fitWords } from "./textFit";
 import type { WorldView } from "./world";
 import { g } from "./words";
+import { appear } from "./motion";
 
 /** A number in the game's language, whatever the phone's own ("48,210" / "48 210"). */
 const num = (lang: Lang, n: number): string => n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
@@ -45,7 +46,7 @@ function Podium({ lang, rows }: { lang: Lang; rows: WorldView["rows"] }) {
       if (!r) return null;
       const hero = HEROES.find((h) => h.id === r.hero), size = step.tall * scale;
       return <View key={i} style={StyleSheet.absoluteFill} accessible accessibilityLabel={`${i + 1}. ${r.name}, ${num(lang, r.score)}`}>
-        {hero ? <Animated.View entering={ZoomIn.delay(120 + 140 * (2 - i)).springify().damping(11)} style={{ position: "absolute", left: at(step.x) - size / 2, top: step.y * scale - size * 0.97, width: size, height: size }}>
+        {hero ? <Animated.View entering={appear(120 + 140 * (2 - i))} style={{ position: "absolute", left: at(step.x) - size / 2, top: step.y * scale - size * 0.97, width: size, height: size }}>
           <Animated.Image source={HERO_ART[hero.id as HeroId]} style={[{ width: size, height: size }, i === 0 && breath]} />
         </Animated.View> : null}
         <View style={[st.plate, { left: Math.max(4, Math.min(width - room - 4, at(step.x) - room / 2)), width: room, top: (step.y + (i ? 20 : 74)) * scale, borderColor: MEDAL[i]! }]}>

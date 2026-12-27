@@ -21,6 +21,7 @@ import { PlayGamesCard } from "./PlayGamesCard";
 import { StyleSetting } from "./StylePicker";
 import { sw } from "./seasonWords";
 import { g } from "./words";
+import { PRESS } from "./motion";
 
 const HOUR_WORD: Record<ReminderHour, "hourNoon" | "hour18" | "hour20"> = { 12: "hourNoon", 18: "hour18", 20: "hour20" };
 
@@ -60,7 +61,7 @@ function FightSetting({ lang }: { lang: Lang }) {
   const [prefs, setPrefs] = useState<PlayPrefs>(playPrefs());
   useEffect(() => { void loadPrefs().then((p) => setPrefs({ ...p })); }, []);
   const change = (c: Partial<PlayPrefs>) => { void savePrefs(c); setPrefs({ ...playPrefs() }); };
-  const row = (label: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.switch, pressed && { transform: [{ scale: 0.98 }] }]}>
+  const row = (label: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [st.switch, pressed && { transform: [{ scale: PRESS }] }]}>
     <Text style={st.switchText}>{label}</Text><Text style={st.turn}>⇄</Text>
   </Pressable>;
   return <>

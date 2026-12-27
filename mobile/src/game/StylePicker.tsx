@@ -2,7 +2,7 @@
 // hub's plate on top. On the season page, on every event's page and in Settings.
 import { useEffect, useState, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { HEROES, type HeroId } from "../play/engine";
@@ -19,6 +19,7 @@ import { skinHero } from "./skins";
 import { SupporterCard } from "./SupporterCard";
 import { lockAccount } from "./seasonRun";
 import { sw } from "./seasonWords";
+import { appear } from "./motion";
 
 export function StylePicker({ lang, account, hero, portrait, heroColor, change, heading, shop }: { /** Ends with the supporter pack: Settings and the season page, never an event's page. */ shop?: boolean; /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; hero: HeroId; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
   useSupporterPack(); // the choices grow when Google Play says the pack is owned
@@ -30,7 +31,7 @@ export function StylePicker({ lang, account, hero, portrait, heroColor, change, 
   </Pressable>;
   return <>
     {heading ?? <Text style={st.section}>{sw(lang, "styleTitle").toUpperCase()}</Text>}
-    <Animated.View entering={ZoomIn.springify().damping(14)}>
+    <Animated.View entering={appear()}>
       <Nameplate frame={frame} style={st.preview}>
         <View style={st.previewRow}>
           <View>

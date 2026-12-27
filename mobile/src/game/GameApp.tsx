@@ -62,7 +62,9 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { eventArt, SEASON_ART } from "./eventArt";
-import { titleName } from "./cosmetics";
+import { VANGUARD, frameDef, lookDef, rgb, titleName, wearVanguard } from "./cosmetics";
+import { Nameplate } from "./Nameplate";
+import { useSignupNews } from "../ads/useSignupReward";
 import { hubFestivals } from "./events";
 import { loadCalendar, syncCalendar } from "./calendarSync";
 import { gameDay, gameNow, justOpened, unlocked, type UnlockDef } from "./unlocks";
@@ -155,6 +157,7 @@ export function GameApp({ origin }: { origin: string }) {
     await writeAccount(a);
     setAccount(a); setSheet({ given });
   });
+  const wearGift = () => void lockAccount(async () => { const a = await readAccount(); wearVanguard(a); await writeAccount(a); setAccount(a); });
   // Crypt reminders (1.1): planned again each time Home comes back, so a crypt just finished drops today's reminder.
   useEffect(() => { if (page === "home") void syncCryptReminders(guild.lang); }, [page, guild.lang]);
   // Tapping a crypt reminder opens today's crypt.
@@ -245,7 +248,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "signIn") body = <GameSignIn lang={lang} onExit={() => setPage("settings")} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} onExit={() => setPage("home")} />;
-  else body = <Home opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} friendsSub={link.me ? `${ow(lang, "onlineCount", { n: online })}${requests ? ` · ${ow(lang, requests === 1 ? "requestOne" : "requestCount", { n: requests })}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home wearGift={wearGift} opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} friendsSub={link.me ? `${ow(lang, "onlineCount", { n: online })}${requests ? ` · ${ow(lang, requests === 1 ? "requestOne" : "requestCount", { n: requests })}` : ""}` : ow(lang, "friendsSub")} />;
 
   // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
   if (!fontIn && !fontError) return <View style={styles.frame} />;
@@ -272,8 +275,9 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { /** Puts the sign-up gift on. */ wearGift: () => void; homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
+  const [giftNews, closeGiftNews] = useSignupNews();
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
   const omen = run.rush ? omenDef(run.rush.omen) : undefined;
@@ -305,8 +309,8 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
     ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
   ];
-  // one notice at a time, over the scene: a streak's gift, what is new, what just opened, the reminder's question
-  const notice = gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
+  // one notice at a time, over the scene: the sign-up gift, a streak's gift, what is new, what just opened, the reminder's question
+  const notice = giftNews ? <VanguardNews lang={lang} portrait={PORTRAITS[heroId] ?? PORTRAITS["warrior"]!} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>
     <Text style={styles.giftText}><Glyph k="streak" size={16} /> {g(lang, "streakGift", { n: gift.days, embers: gift.embers })}</Text>
   </Pressable> : whatsNew ? <WhatsNewCard lang={lang} entry={whatsNew} onClose={dropWhatsNew} />
     : opened ? <Notice kicker={ew(lang, "opened")} title={opened.name[lang]} art={GLYPHS.unlock}>
@@ -371,6 +375,23 @@ function Notice({ kicker, title, art, children }: { kicker?: string; title: stri
   </Panel>;
 }
 
+/** Said once, when Google Play has delivered the gift for signing up before the launch (ads/signupReward.ts): what it is, and putting it on. */
+function VanguardNews({ lang, portrait, onWear, onLater }: { lang: "en" | "fr"; portrait: number; onWear: () => void; onLater: () => void }) {
+  const look = lookDef(VANGUARD)!;
+  return <Notice kicker={sw(lang, "vanguardKicker")} title={sw(lang, "vanguardTitle")} art={GLYPHS.gift}>
+    <Nameplate frame={frameDef(VANGUARD)} style={styles.vanguard}>
+      <View>
+        <Image source={portrait} style={styles.vanguardFace} />
+        <Image source={portrait} style={[styles.vanguardFace, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} />
+      </View>
+      <Text style={say.name}>{titleName(lang, VANGUARD)}</Text>
+    </Nameplate>
+    <Text style={say.body}>{sw(lang, "vanguardText")}</Text>
+    <GoldButton label={sw(lang, "vanguardWear")} onPress={onWear} />
+    <GoldButton quiet label={sw(lang, "vanguardLater")} onPress={onLater} />
+  </Notice>;
+}
+
 /** Shown once after an update (whatsNew.ts): the version's highlights and one button to close it for good. */
 function WhatsNewCard({ lang, entry, onClose }: { lang: "en" | "fr"; entry: WhatsNewEntry; onClose: () => void }) {
   const { title, lines } = whatsNewLines(entry, lang);
@@ -404,5 +425,7 @@ const styles = StyleSheet.create({
   slate: { opacity: 0.55 },
   gift: { backgroundColor: "rgba(0,0,0,0.55)", borderColor: colors.gold, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
   kicker: { color: "#ffd98a", fontSize: 11.5, fontWeight: "900", letterSpacing: 1.2 },
+  vanguard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(12,18,46,0.94)", padding: 10, marginVertical: 4, marginHorizontal: 4 },
+  vanguardFace: { width: 52, height: 52 },
   giftText: { color: "#ffcf8a", fontWeight: "800", textAlign: "center" },
 });

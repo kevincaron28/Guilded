@@ -62,6 +62,12 @@ const S = {
   packPending: { en: "Google Play is waiting for the payment. The pack opens as soon as it clears.", fr: "Google Play attend le paiement. Le pack s'ouvre dès qu'il est confirmé." },
   packFailed: { en: "The purchase didn't go through. Nothing was charged.", fr: "L'achat n'a pas abouti. Rien n'a été facturé." },
   packNothing: { en: "This Google account hasn't bought it yet.", fr: "Ce compte Google ne l'a pas encore acheté." },
+  // the sign-up gift's news on the home (ads/signupReward.ts)
+  vanguardKicker: { en: "Thank you for signing up early", fr: "Merci de t'être inscrit si tôt" },
+  vanguardTitle: { en: "The Vanguard set is yours", fr: "L'ensemble Avant-garde est à toi" },
+  vanguardText: { en: "A title, a nameplate frame and a hero look, only for players who signed up before launch. You can change them any time in Settings.", fr: "Un titre, un cadre de nom et une allure de héros, réservés aux joueurs inscrits avant la sortie. Tu peux les changer quand tu veux dans les Réglages." },
+  vanguardWear: { en: "Wear it now", fr: "Le porter maintenant" },
+  vanguardLater: { en: "Later", fr: "Plus tard" },
   // codex
   codexAbout: { en: "Every monster you meet, boss you beat and weapon you use goes in the codex. Each first find pays a few embers (up to {cap} a day; the rest waits for the next days).", fr: "Chaque monstre croisé, boss vaincu et arme utilisée entre dans le codex. Chaque première trouvaille donne quelques braises (jusqu'à {cap} par jour ; le reste attend les jours suivants)." },
   codexMonsters: { en: "Monsters", fr: "Monstres" },

@@ -2,7 +2,7 @@
 // the big "x46" after one, and the level-up cards that fly in while the fight goes on in slow motion.
 import { memo, useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
@@ -12,6 +12,7 @@ import { cardChanges } from "./cards";
 import { TITLE } from "./font";
 import { w } from "./words";
 import { Glyph } from "./Glyph";
+import { PRESS, rise } from "../game/motion";
 
 /** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
 export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
@@ -155,9 +156,9 @@ function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; 
   const text = changes.length ? changes.slice(0, 2).join("\n") : evolve ? w(lang, "evolveText") : weapon?.text[lang] ?? "";
   const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
   const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
-  return <Animated.View entering={FadeInDown.springify().damping(15).stiffness(260).delay(index * 45)} style={{ flex: 1 }}>
+  return <Animated.View entering={rise(index * 45)} style={{ flex: 1 }}>
     <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
-      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />
       <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>

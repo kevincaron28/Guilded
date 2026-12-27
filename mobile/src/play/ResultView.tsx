@@ -5,7 +5,7 @@ import { cryptAfterRun, type SeasonGain } from "../game/seasonRun";
 import { seasonGainLine, sw } from "../game/seasonWords";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { asGold } from "./hud";
@@ -23,6 +23,7 @@ import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
 import { Glyph } from "./Glyph";
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
+import { appear, rise } from "../game/motion";
 
 
 export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number;
@@ -82,18 +83,18 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       <PageBanner source={run.won || (run.alive && !gaveUp) ? PAGE_BANNER.victory : PAGE_BANNER.defeat} bleed={22} inset={22} top={insetTop + 28} height={140 + insetTop}>
         <View />
         <View>
-          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontSize: 40, ...TITLE }]}>{title}</Animated.Text>
+          <Animated.Text entering={appear()} style={[styles.title, { color: tone, fontSize: 40, ...TITLE }]}>{title}</Animated.Text>
           {killer ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "slainBy", { name: killer })}</Text> : run.won ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "bossDown")}</Text> : null}
         </View>
       </PageBanner>
-      <Animated.View entering={FadeInDown.delay(250)} style={styles.scoreBox}>
+      <Animated.View entering={rise(250)} style={styles.scoreBox}>
         <Text style={styles.scoreLabel}>{w(lang, "score")}</Text>
         <Text style={styles.score}>{shown.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
         <Text style={styles.loot}>{w(lang, "loot", { gold: asGold(shown) })}</Text>
-        {newBest ? <Animated.Text entering={ZoomIn.delay(1500).springify()} style={styles.newBest}>{w(lang, "newBest")}</Animated.Text> : null}
+        {newBest ? <Animated.Text entering={appear(1500)} style={styles.newBest}>{w(lang, "newBest")}</Animated.Text> : null}
         {myRank > 0 ? <Animated.Text entering={FadeIn.delay(1500)} style={styles.rank}>{w(lang, "rank", { n: myRank })}</Animated.Text> : null}
       </Animated.View>
-      {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
+      {rush ? <Animated.View entering={rise(320)} style={styles.stripBox}>
         <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
         {streak > 0 ? <MarkLine k="streak" size={16} style={styles.streak}>{w(lang, "playStreak", { n: streak })}</MarkLine> : null}
         {season?.points ? <SeasonGainLine lang={lang} n={season.points} style={[styles.streak, { color: seasonGainLine(lang, season.points).color }]} /> : null}
@@ -101,11 +102,11 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
         <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
       </Animated.View> : null}
       <View style={styles.grid}>
-        {rows.map(([label, value], i) => <Animated.View key={label} entering={FadeInDown.delay(400 + i * 90)} style={styles.stat}>
+        {rows.map(([label, value], i) => <Animated.View key={label} entering={rise(400 + i * 90)} style={styles.stat}>
           <Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text>
         </Animated.View>)}
       </View>
-      {bestDef ? <Animated.View entering={FadeInDown.delay(800)} style={styles.best}>
+      {bestDef ? <Animated.View entering={rise(800)} style={styles.best}>
         <Image source={ICONS[bestDef.id]} style={{ width: 48, height: 48 }} />
         <View style={{ flex: 1 }}>
           <Text style={styles.statLabel}>{w(lang, "bestWeapon")}</Text>
@@ -114,7 +115,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
         <View style={styles.owned}>{run.weapons.map((x) => <Image key={x.id} source={ICONS[x.id]} style={{ width: 26, height: 26, opacity: 0.9 }} />)}</View>
       </Animated.View> : null}
 
-      {mode === "daily" ? <Animated.View entering={FadeInDown.delay(950)} style={styles.panel}>
+      {mode === "daily" ? <Animated.View entering={rise(950)} style={styles.panel}>
         {saveState === "saving" ? <View style={styles.saving}><ActivityIndicator color={colors.gold} /><Text style={styles.muted}>{w(lang, "saving")}</Text></View> : null}
         {saveState === "offline" || saveState === "refused" ? <View>
           <Text style={styles.muted}>{w(lang, "savedOffline")}</Text>
@@ -131,7 +132,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
         </View> : null}
       </Animated.View> : null}
 
-      <Animated.View entering={FadeInDown.delay(1100)}>
+      <Animated.View entering={rise(1100)}>
         <Pressable onPress={onDone} style={styles.primary} accessibilityRole="button"><Text style={styles.primaryText}>{w(lang, "done")}</Text></Pressable>
         <Pressable onPress={onAgain} style={styles.secondary} accessibilityRole="button"><Text style={styles.secondaryText}>{w(lang, "again")}</Text></Pressable>
       </Animated.View>

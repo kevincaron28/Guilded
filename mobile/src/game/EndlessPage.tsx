@@ -3,7 +3,7 @@
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -34,6 +34,7 @@ import { Confetti } from "./EventBanner";
 import { PAGE_SCENE } from "./eventScenes";
 import { GoldButton, NIGHT, Pill, PlateButton, RoundBack } from "./gameKit";
 import { SHORT_PHONE, fitSize, fitWords, twoLines } from "./textFit";
+import { appear } from "./motion";
 
 /** Kills counted toward renown and embers, so a long run pays well without flooding the account. */
 const KILLS_PAID = 600; // times five on screen: a one-minute fight's crowd is paid a fifth (campaign/blitz.ts paidKills)
@@ -86,7 +87,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
     <Image source={PAGE_SCENE.endless} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
     <ScrollView contentContainerStyle={{ minHeight: tall, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
       <View style={st.top}><RoundBack label={g(lang, "back")} onPress={onExit} /></View>
-      <Animated.View entering={ZoomIn.springify().damping(13)} style={{ alignItems: "center" }}><Outlined size={fitSize(title, small ? 40 : 50, room)} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{title}</Outlined></Animated.View>
+      <Animated.View entering={appear()} style={{ alignItems: "center" }}><Outlined size={fitSize(title, small ? 40 : 50, room)} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{title}</Outlined></Animated.View>
       <View style={{ flex: 1, minHeight: 170 }} />
       <View style={st.foot}>
         <Text style={st.say}>{g(lang, hero ? "endlessAbout" : "endlessNoHero")}</Text>
@@ -105,7 +106,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
         <Image source={PAGE_SCENE.endless} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: 0.4 }]} resizeMode="cover" />
         {done.newBest ? <Confetti count={30} height={760} /> : null}
         <View style={[st.result, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 14 }]}>
-          <Animated.View entering={ZoomIn.springify().damping(9)}>{twoLines(g(lang, done.newBest ? "endlessNewBest" : "endlessOver").toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 36 : 46, room)} color={done.newBest ? "#ffd23c" : "#fff"} edge="#6a2a00" width={4}>{line}</Outlined>)}</Animated.View>
+          <Animated.View entering={appear()}>{twoLines(g(lang, done.newBest ? "endlessNewBest" : "endlessOver").toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 36 : 46, room)} color={done.newBest ? "#ffd23c" : "#fff"} edge="#6a2a00" width={4}>{line}</Outlined>)}</Animated.View>
           <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
             <Outlined size={small ? 80 : 104} color="#ffd23c" edge="#6a2a00" width={5}>{clock(done.seconds)}</Outlined>
             <Pill>{g(lang, "endlessKills", { n: done.kills.toLocaleString() })} · +{done.embers} {g(lang, "embers")}</Pill>

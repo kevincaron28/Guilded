@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GAME_EDITIONS } from "../../companion/game-edition.mjs";
+import { wingBossName } from "./dungeon-bosses.js";
 
 // Version 5 is opt-in. No default preset, database access or season activation.
 export const novemberDungeonKey = (key: string): boolean => /^[1-9]\d{0,5}(?::[a-z][a-z0-9-]{0,39})?$/.test(key);
@@ -331,7 +332,8 @@ export function resolveNovemberRoute(run: EvidenceRun, rules: { routes: November
   const all = (run.competitionData as { encounters?: Encounter[] } | null)?.encounters;
   if (!run.startedAt || !run.endedAt || !Array.isArray(all)) return unknown;
   const encounters = all.filter(e => e && e.success === true && Number.isInteger(e.at)
-    && e.at! >= run.startedAt!.getTime() / 1000 && e.at! <= run.endedAt!.getTime() / 1000);
+    && e.at! >= run.startedAt!.getTime() / 1000 && e.at! <= run.endedAt!.getTime() / 1000)
+    .map((e): Encounter => { const name = wingBossName(run.instanceId, e); return name === undefined || name === e.name ? e : { ...e, name }; });
   // Leniency: the addon's detected final boss is enough proof when the map has only one route.
   const lenientBoss = rules.leniency === 1 && rules.evidencePolicy !== "current-v2" && run.completedBy === "final boss"
     && rules.routes.filter(r => r.instanceId === run.instanceId && (run.difficultyId === undefined || r.participationBand.difficultyId === run.difficultyId)).length === 1;

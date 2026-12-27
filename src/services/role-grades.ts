@@ -439,6 +439,14 @@ export async function characterRoleGrades(db: BoardDb, character: string, now = 
   return found.flat();
 }
 
+/** The rows that finished with `end`: those within two minutes of the closest one. Rows without a time are kept, last. */
+function closestEnd<T>(rows: readonly T[], end: Date, at: (row: T) => Date | null | undefined): T[] {
+  const gap = (row: T) => { const time = at(row); return time ? Math.abs(time.getTime() - end.getTime()) : Number.MAX_SAFE_INTEGER; };
+  const sorted = [...rows].sort((a, b) => gap(a) - gap(b));
+  const nearest = sorted.length ? gap(sorted[0]!) : 0;
+  return sorted.filter((row) => gap(row) <= nearest + 120_000 || !at(row));
+}
+
 /**
  * (10.0) The role grades of a public run's players (website run page), keyed by characterKeyOf: read from the guild copies of the same
  * clear (same dungeon, ended within ten minutes) in guilds that share their runs publicly.
@@ -449,10 +457,11 @@ export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" 
   const window = 10 * 60_000;
   const rows = await db.dungeonRunPlayer.findMany({
     where: { roleGrade: { not: null }, run: { valid: true, instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } } },
-    select: { character: true, roleGrade: true, roleGradeOf: true }, take: 200
+    select: { character: true, roleGrade: true, roleGradeOf: true, run: { select: { endedAt: true } } }, take: 200
   });
   const grades = new Map<string, RunGrade>();
-  for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
+  // The copies of this clear finish with it; a player's other wing of the same map can end within the ten minutes too (27 December 2026).
+  for (const row of closestEnd(rows, run.endedAt, (row) => row.run?.endedAt)) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
   return grades;
 }
 
@@ -468,7 +477,7 @@ export async function publicRunMetered(db: Pick<PrismaClient, "dungeonRun" | "gu
   const window = 10 * 60_000;
   const rows = await db.dungeonRun.findMany({
     where: { valid: true, state: "COMPLETED", instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } },
-    select: { meterSec: true }, take: 50
+    select: { meterSec: true, endedAt: true }, take: 50
   });
-  return rows.length ? rows.some((row) => (row.meterSec ?? 0) >= ROLE_GRADE_RULES.minMeterSec) : undefined;
+  return rows.length ? closestEnd(rows, run.endedAt, (row) => row.endedAt).some((row) => (row.meterSec ?? 0) >= ROLE_GRADE_RULES.minMeterSec) : undefined;
 }

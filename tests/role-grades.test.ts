@@ -217,6 +217,11 @@ describe("(10.0) grades on the website's character and run pages", () => {
     const grades = await publicRunGrades(db as never, { instanceId: 389, endedAt: new Date("2026-12-12T10:00:00Z") });
     expect([...grades]).toEqual([["kev", 88], ["amy", { early: 62 }]]);
     expect(where).toMatchObject({ run: { instanceId: 389, guildId: { in: ["g1"] } } });
+    // The same player's next Scarlet wing ended six minutes later on the same map: this run's grade is the one that finished with it.
+    const twoWings = { guildSettings: { findMany: async () => [{ guildId: "g1" }] }, dungeonRunPlayer: { findMany: async () => [
+      { character: "Kev", roleGrade: 40, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }, { character: "Kev", roleGrade: 90, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:00:02Z") } },
+      { character: "Late", roleGrade: 70, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }] } };
+    expect([...await publicRunGrades(twoWings as never, { instanceId: 189, endedAt: new Date("2026-12-12T10:00:00Z") })]).toEqual([["kev", 90]]);
     expect((await publicRunGrades({ guildSettings: { findMany: async () => [] } } as never, { instanceId: 1, endedAt: new Date() })).size).toBe(0);
   });
 });

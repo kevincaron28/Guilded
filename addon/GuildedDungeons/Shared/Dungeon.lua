@@ -28,6 +28,11 @@ local PROTOCOL_VERSION = 1
 local SCHEMA_VERSION = 1
 local ABANDON_AFTER_SECONDS = 15 * 60
 local TICK_SECONDS = 30
+-- (10.4.0) Maps that hold several dungeons behind one entrance: Blackrock Spire, Stratholme and Dire Maul, and Scarlet Monastery. A group
+-- can finish one wing and walk on to the next without leaving, so on these maps a finished run does not close the map: the next pull is the
+-- next wing's own run. A few seconds are left for the finished run's last events (a second kill event, a groupmate's END).
+local WING_MAPS = { [189] = true, [229] = true, [329] = true, [429] = true }
+local NEXT_WING_AFTER_SECONDS = 10
 local CHUNK_BYTES = 200
 -- (9.3.5) The game's text packing (C_EncodingUtil, as in LedgerSync.lua), or nil where this client has none.
 local function packer()
@@ -372,7 +377,7 @@ local function finalize(run)
   d.runs[run.id] = run
   d.current = nil
   -- Stay finished across zone notifications and /reload inside the same clear.
-  if run.state == "COMPLETED" then d.completedInstanceId = run.instanceId end
+  if run.state == "COMPLETED" then d.completedInstanceId, d.completedAt = run.instanceId, run.endedAt end
   pcall(dungeon.sendRun, run)
   -- Dungeon scores (Scores.lua) learn from every finished run.
   if ns.onDungeonRunFinished then pcall(ns.onDungeonRunFinished, run) end
@@ -382,6 +387,11 @@ local function finalize(run)
     run.durationSec and run.state == "COMPLETED" and string.format(T(" in %d:%02d"), math.floor(run.durationSec / 60), run.durationSec % 60) or ""))
   pcall(explainAbandoned, run)
   if ns.onDungeonChange then pcall(ns.onDungeonChange) end
+end
+
+local function killedABoss(run)
+  for _, encounter in ipairs(run.encounters or {}) do if encounter.success and not encounter.kind then return true end end
+  return false
 end
 
 local function finish(state, reason)
@@ -395,6 +405,12 @@ local function finish(state, reason)
   run.state = state
   run.endedAt = now()
   if state == "COMPLETED" then run.completedBy = reason else run.endReason = reason end
+  -- Trash pulled on the way out after a finished wing is not a run of the next one: forget it, nothing to tell or keep.
+  if state == "ABANDONED" and run.nextWing and not killedABoss(run) then
+    d.current = nil
+    if ns.onDungeonChange then pcall(ns.onDungeonChange) end
+    return
+  end
   -- Kills were recorded but none was recognised as the final boss: leave a trace (game ids and
   -- boss names only) so an unknown Forever dungeon id or name can be added to Compat.lua.
   -- (9.1.7) Kills were recorded but none was recognised as the final boss: leave a trace. Skipped only when the
@@ -436,6 +452,12 @@ local function activate(stamp, trigger)
   save(run)
   ns.message(string.format(T("Dungeon run started: %s. Good luck!"), run.name or "?"))
   if ns.onDungeonChange then pcall(ns.onDungeonChange) end
+end
+
+-- True inside a map with several wings once one of them was finished: the group may walk on to the next.
+local function nextWingOpen(d, instance)
+  return d.completedInstanceId ~= nil and instance ~= nil and instance.id == d.completedInstanceId and WING_MAPS[instance.id] == true
+    and ns.util.gameEdition() ~= "retail" and now() - (tonumber(d.completedAt) or 0) >= NEXT_WING_AFTER_SECONDS
 end
 
 -- Called on zone changes, login, and every tick.
@@ -480,11 +502,13 @@ local function evaluate()
     return
   end
 
-  if inDungeon and instance.id ~= d.completedInstanceId then
+  local nextWing = inDungeon and nextWingOpen(d, instance)
+  if inDungeon and (instance.id ~= d.completedInstanceId or nextWing) then
     local fresh = newRun(instance)
+    fresh.nextWing = nextWing or nil
     save(fresh)
     if fresh.recorder == me() then send(string.format("START|%s|%d", fresh.id, fresh.instanceId)) end
-    ns.message(string.format(T("Dungeon detected: %s. The timer starts on the first pull (or /guilded dungeon start)."), instance.name))
+    if not nextWing then ns.message(string.format(T("Dungeon detected: %s. The timer starts on the first pull (or /guilded dungeon start)."), instance.name)) end
     if ns.onDungeonChange then pcall(ns.onDungeonChange) end
   end
 end
@@ -1224,6 +1248,8 @@ local function onEvent(_, event, ...)
       save(d.current)
     end
   elseif event == "PLAYER_REGEN_DISABLED" then
+    -- A group that pulls the next wing before the next tick still gets its run.
+    if not d.current and nextWingOpen(d, compat.instance()) then evaluate() end
     local run = d.current
     if run and run.state == "ACTIVE" and run.inside and run.integrity and not run.integrity.combatAt then run.integrity.combatAt = now() end
     if run and run.state == "STARTING" and run.inside then activate() end
@@ -2400,7 +2426,7 @@ if C_Timer and C_Timer.NewTicker then
   C_Timer.NewTicker(TICK_SECONDS, function()
     if ns.moduleActive and not ns.moduleActive("dungeon") then return end
     local d = db()
-    if d and d.current then pcall(evaluate) end
+    if d and (d.current or WING_MAPS[d.completedInstanceId or 0]) then pcall(evaluate) end
   end)
 end
 

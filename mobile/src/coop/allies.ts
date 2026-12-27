@@ -136,7 +136,7 @@ export class AllySession extends Session {
     this.remember();
     this.prevPartners.clear();
     this.party.members.forEach((m, i) => { if (i !== 0) this.prevPartners.set(i, [m.x, m.y]); });
-    const before = snapshot(run);
+    const before = this.before = snapshot(run, this.before);
     stepParty(this.party, inputs);
     viewAs(this.party, 0);
     for (const e of eventsOf(before, this.run)) out.events.push(e);

@@ -78,7 +78,7 @@ export class CoopSession extends Session {
     this.remember();
     this.prevPartners.clear();
     this.party.members.forEach((m, i) => { if (i !== this.me) this.prevPartners.set(i, [m.x, m.y]); });
-    const before = out ? snapshot(run) : null;
+    const before = out ? this.before = snapshot(run, this.before) : null;
     stepParty(this.party, inputs);
     viewAs(this.party, this.me);
     if (out && before) for (const e of eventsOf(before, this.run)) out.events.push(e);

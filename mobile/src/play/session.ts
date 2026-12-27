@@ -3,7 +3,7 @@
 import {
   STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
-import { eventsOf, snapshot, type StepEvent } from "./events";
+import { eventsOf, snapshot, type Before, type StepEvent } from "./events";
 import { HERO_LOOK } from "./looks";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
@@ -46,6 +46,8 @@ export class Session {
   /** Where the hero and each monster stood before the last step. */
   prevX: number; prevY: number;
   prevMonsters = new Map<number, number[]>();
+  /** The snapshot of the step before, filled again each step (events.ts). */
+  protected before: Before | undefined;
   private savedTick: number;
   readonly ghosts: Ghost[];
   private secondWind: boolean;
@@ -83,7 +85,7 @@ export class Session {
     while (this.acc >= STEP_MS && this.run.phase === "play") {
       this.acc -= STEP_MS;
       this.remember();
-      const before = snapshot(this.run);
+      const before = this.before = snapshot(this.run, this.before);
       const elites = this.run.elites;
       step(this.run, stick);
       out.steps++;
@@ -130,8 +132,12 @@ export class Session {
   protected remember(): void {
     this.prevX = this.run.x; this.prevY = this.run.y;
     const map = this.prevMonsters;
-    map.clear();
-    for (const m of this.run.monsters) map.set(m.id, [m.x, m.y]);
+    // each monster keeps its row from step to step; the rows of the slain go now and then (their ids never come back)
+    if (map.size > this.run.monsters.length + 80) map.clear();
+    for (const m of this.run.monsters) {
+      const at = map.get(m.id);
+      if (at) { at[0] = m.x; at[1] = m.y; } else map.set(m.id, [m.x, m.y]);
+    }
   }
 }
 

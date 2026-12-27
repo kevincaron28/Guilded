@@ -54,12 +54,12 @@ const online = (at, off, party) => (ws) => {
       say({ t: "room", code: "QWERT", seat: 0, token: "x", host: 0, phase: "lobby", dungeon: m.dungeon, heroic: false, heat: {}, public: true,
         members: (mine = { name: m.name, hero: m.hero, save: m.save, s: 0, p: -1 }, seats()).map((x, i) => ({ name: x.name, hero: x.hero, save: x.save, ready: i > 0, online: true })) });
     } else if (m.t === "start") {
-      // the fight, stepped as the relay does: my stick and card come back in a step, the partners walk in slow circles and take their first card
+      // the fight, stepped as the relay does: my stick and card come back in a step, the partners walk in small circles beside me and take their first card
       say({ t: "start", seed: 20270203, dungeon: "brightvale-9", heroic: false, heat: {}, in: 1000, seats: seats().map(({ name, hero, save }) => ({ name, hero, save })) });
       const from = Date.now() + 1000;
       clock = setInterval(() => {
         const due = Math.floor((Date.now() - from) * 30 / 1000), s = [], k = sent;
-        for (; sent < due && s.length < 6; sent++) { s.push(seats().map((_, i) => (i ? (((sent >> 5) + i * 5) % 16 + 1) * 4 + (sent % 20 === 0 ? 1 : 0) : mine.s * 4 + mine.p + 1))); mine.p = -1; }
+        for (; sent < due && s.length < 6; sent++) { s.push(seats().map((_, i) => (i ? (((sent >> 3) + i * 5) % 16 + 1) * 4 + (sent % 20 === 0 ? 1 : 0) : mine.s * 4 + mine.p + 1))); mine.p = -1; }
         if (s.length) try { say({ t: "f", k, s }); } catch { clearInterval(clock); }
       }, 33);
     } else if (m.t === "in") { mine.s = m.s; if (m.p !== undefined) mine.p = m.p; }

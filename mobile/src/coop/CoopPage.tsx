@@ -43,7 +43,7 @@ import { cw, type CoopWord } from "./words";
 import { COOP_RULES, sameRules } from "./rules";
 import { frameDef, shownFrame, shownOutfit, shownTitle, titleName } from "../game/cosmetics";
 import { Nameplate } from "../game/Nameplate";
-import { SHOP_ART } from "../game/HeroFigure";
+import { OutfitFace } from "../game/HeroFigure";
 import { seatWear } from "../game/shop";
 import { afterRun, seasonPreview } from "../game/seasonRun";
 import { finishTidebreak } from "../game/springEvents";
@@ -315,7 +315,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat, veteran }: { ve
       const title = titleName(lang, looks.title);
       const worn = seatWear(looks.wear, m.hero).set;
       return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={!m.online && { opacity: 0.5 }}><Nameplate frame={frameDef(looks.frame)} radius={12} style={[st.member, frameDef(looks.frame) && { borderWidth: 0 }]}>
-        <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}>{worn ? <Image source={SHOP_ART[worn]} style={{ width: 84, height: 84, marginLeft: -22, marginTop: -2 }} /> : <Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} />}</View>
+        <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}>{worn ? <OutfitFace set={worn} size={44} /> : <Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} />}</View>
         <View style={{ flex: 1 }}>
           <Text style={[st.memberName, { color: readable(def.color) }]} numberOfLines={1}>{m.name}{i === room.seat ? <> <Glyph k="star" size={13} /></> : null}</Text>
           {title ? <Text style={st.memberTitle} numberOfLines={1}>{title}</Text> : null}

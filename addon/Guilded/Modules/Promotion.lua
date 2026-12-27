@@ -1334,7 +1334,7 @@ function module.refresh()
   local news = ready and module.newMembers() or {}
   if ready and #ready == 0 and #news == 0 then
     local row = readyRow(1); used = 1
-    place(row, y, 4); y = y - LINE
+    place(row, y, 4, true); y = y - LINE
     row.item = nil; row.label:SetText(L("Nobody is ready to promote yet.")); showRow(row, true); row.button:Hide(); row.done:Hide()
   end
   local actionable = 0
@@ -1420,7 +1420,7 @@ function module.refresh()
   window.altKeyed = altKeyed
   for i, e in ipairs(entries) do
     local row = altRow(i)
-    place(row, y, 2); y = y - LINE
+    place(row, y, 2, altKeyed or e.moving or (e.alt and e.alt.hint)); y = y - LINE
     row.item = not e.moving and e or nil; showRow(row, true)
     if e.moving then
       local m = e.moving
@@ -1461,7 +1461,7 @@ function module.refresh()
         else
           waitShown = waitShown + 1
           local row = readyRow(used + waitShown)
-          place(row, y, 4); y = y - LINE
+          place(row, y, 4, true); y = y - LINE -- no button: the whole line (27 Dec 2026: "waiting (38 days le...")
           local shown = { display = classColored(w.display, w.classFile), daysLeft = w.daysLeft, reason = w.reason, toRank = w.toRank }
           row.item = nil; row.label:SetText("   " .. waitingText(shown)); showRow(row, true); row.button:Hide(); row.done:Hide()
         end

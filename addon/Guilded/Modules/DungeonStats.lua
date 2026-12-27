@@ -462,11 +462,12 @@ function stats.buildRolePage(page, ui)
     at(b, page, (i - 1) * 96, -46) -- under three lines of intro (French)
     buttons[role] = b
   end
-  local heads = { "#", L("Player"), L("Grade"), L("Best"), L("Dungeons") }
+  local heads, headLabels = { "#", L("Player"), L("Grade"), L("Best"), L("Dungeons") }, {}
   for i, col in ipairs(ROLE_COLUMNS) do
     local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -78)
     if fs.SetWidth then fs:SetWidth(col[2]) end
     if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
+    headLabels[i] = fs
   end
   local rows = {}
   for r = 1, 10 do
@@ -493,6 +494,8 @@ function stats.buildRolePage(page, ui)
       local cells = list[r] and stats.roleCells(r, list[r]) or nil
       for i = 1, #ROLE_COLUMNS do rows[r][i]:SetText(cells and cells[i] or "") end
     end
+    -- No column titles over an empty table: "No graded members yet" stands in their place (27 Dec 2026, in-game test).
+    for _, head in ipairs(headLabels) do if #list > 0 then head:Show() else head:Hide() end end
     empty:SetText(#list > 0 and "" or L("No graded members yet. A run counts here once 20 runs of the same role and dungeon compare (every guild counts), and a member shows here with such runs in 3 dungeons. From 10 runs, a run shows an early grade, marked ~."))
   end
   if page.HookScript then page:HookScript("OnShow", function() stats.refreshRolePage() end) end

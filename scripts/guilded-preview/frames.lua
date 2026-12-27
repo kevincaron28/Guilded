@@ -95,7 +95,9 @@ local function new(kind, parent, extra)
 end
 
 -- ------------------------------------------------------------------ geometry (y grows upwards, as in the game)
+-- Rectangles are in screen units; sizes, offsets and fonts are in the frame's own scale (SetScale, passed down to its children).
 local rect
+local function scaleOf(o) local k = 1; while o do k = k * (o._scale or 1); o = o._parent end; return k end
 local function anchor(r, p)
   local x = p:find("LEFT") and r[1] or p:find("RIGHT") and r[3] or (r[1] + r[3]) / 2
   local y = p:find("TOP") and r[4] or p:find("BOTTOM") and r[2] or (r[2] + r[4]) / 2
@@ -103,16 +105,17 @@ local function anchor(r, p)
 end
 local function textWidthLimit(o)
   if o._width and o._width > 0 then return o._width end
+  local k = scaleOf(o)
   local l, r
   for _, p in ipairs(o._points) do
     local rel = p.rel or o._parent
     local rr = rel and rect(rel)
     if rr then
-      local x = anchor(rr, p.relPoint) + p.x
+      local x = anchor(rr, p.relPoint) + p.x * k
       if p.point:find("LEFT") then l = x elseif p.point:find("RIGHT") then r = x end
     end
   end
-  return l and r and math.max(1, r - l) or nil
+  return l and r and math.max(1, (r - l) / k) or nil
 end
 local function textLines(o)
   local size = fontOf(o)
@@ -132,10 +135,11 @@ rect = function(o)
   if o._rectStamp == STAMP then return o._rect end
   o._rectStamp, o._rect = STAMP, nil
   if not o._parent and #o._points == 0 then o._rect = { 0, 0, o._width or 0, o._height or 0 }; return o._rect end
+  local k = scaleOf(o)
   if o._scrollHost then
     local s = rect(o._scrollHost); if not s then return nil end
-    local w, h = o._width or (s[3] - s[1]), o._height or (s[4] - s[2])
-    local top = s[4] + (o._scrollHost._vscroll or 0)
+    local w, h = o._width and o._width * k or (s[3] - s[1]), o._height and o._height * k or (s[4] - s[2])
+    local top = s[4] + (o._scrollHost._vscroll or 0) * k
     o._rect = { s[1], top - h, s[1] + w, top }
     return o._rect
   end
@@ -144,7 +148,7 @@ rect = function(o)
     local rel = p.rel or o._parent or UIParent
     local rr = rect(rel)
     if rr then
-      local x, y = anchor(rr, p.relPoint); x, y = x + p.x, y + p.y
+      local x, y = anchor(rr, p.relPoint); x, y = x + p.x * k, y + p.y * k
       if p.point:find("LEFT") then l = x elseif p.point:find("RIGHT") then r = x else cx = x end
       if p.point:find("TOP") then t = y elseif p.point:find("BOTTOM") then b = y else cy = y end
     end
@@ -157,7 +161,7 @@ rect = function(o)
     if not w or w == 0 then w = 0; local size = fontOf(o); for line in ((o._text or "") .. "\n"):gmatch("(.-)\n") do w = math.max(w, lineWidth(line, size)) end end
     if not h or h == 0 then h = naturalHeight(o) end
   end
-  w, h = w or 0, h or 0
+  w, h = (w or 0) * k, (h or 0) * k
   -- A left (right) edge with a centre anchor: WoW mirrors; good enough to use the width.
   if l and r then elseif l then r = l + w elseif r then l = r - w elseif cx then l, r = cx - w / 2, cx + w / 2 else return nil end
   if t and b then elseif t then b = t - h elseif b then t = b + h elseif cy then b, t = cy - h / 2, cy + h / 2 else return nil end
@@ -208,14 +212,14 @@ end
 function methods.SetSize(self, w, h) sized(self, w, h or w) end
 function methods.SetWidth(self, w) sized(self, w) end
 function methods.SetHeight(self, h) sized(self, nil, h) end
-function methods.GetWidth(self) local r = rect(self); return r and r[3] - r[1] or self._width or 0 end
-function methods.GetHeight(self) local r = rect(self); return r and r[4] - r[2] or self._height or 0 end
+function methods.GetWidth(self) local r = rect(self); return r and (r[3] - r[1]) / scaleOf(self) or self._width or 0 end
+function methods.GetHeight(self) local r = rect(self); return r and (r[4] - r[2]) / scaleOf(self) or self._height or 0 end
 function methods.GetSize(self) return methods.GetWidth(self), methods.GetHeight(self) end
-function methods.GetLeft(self) local r = rect(self); return r and r[1] end
-function methods.GetRight(self) local r = rect(self); return r and r[3] end
-function methods.GetTop(self) local r = rect(self); return r and r[4] end
-function methods.GetBottom(self) local r = rect(self); return r and r[2] end
-function methods.GetCenter(self) local r = rect(self); if r then return (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 end end
+function methods.GetLeft(self) local r = rect(self); return r and r[1] / scaleOf(self) end
+function methods.GetRight(self) local r = rect(self); return r and r[3] / scaleOf(self) end
+function methods.GetTop(self) local r = rect(self); return r and r[4] / scaleOf(self) end
+function methods.GetBottom(self) local r = rect(self); return r and r[2] / scaleOf(self) end
+function methods.GetCenter(self) local r = rect(self); if r then local k = scaleOf(self); return (r[1] + r[3]) / 2 / k, (r[2] + r[4]) / 2 / k end end
 
 -- ------------------------------------------------------------------ visibility
 local function visible(o) while o do if not o._shown then return false end; o = o._parent end; return true end
@@ -256,8 +260,9 @@ function methods.GetFrameStrata(self) local o = self; while o do if o._strata th
 function methods.SetFrameLevel(self, l) self._level = l end
 function methods.GetFrameLevel(self) if self._level then return self._level end; return self._parent and methods.GetFrameLevel(self._parent) + 1 or 0 end
 function methods.Raise(self) self._level = methods.GetFrameLevel(self) + 50 end
-function methods.GetEffectiveScale() return 1 end
-function methods.GetScale() return 1 end
+function methods.SetScale(self, k) self._scale = k; dirty() end
+function methods.GetEffectiveScale(self) return scaleOf(self) end
+function methods.GetScale(self) return self._scale or 1 end
 function methods.IsProtected() return false end
 function methods.IsForbidden() return false end
 function methods.IsMouseOver() return false end
@@ -505,9 +510,10 @@ function DUMP()
             if c._kind == "text" then
               local lines, size, limit = textLines(c)
               local _, color, font = fontOf(c)
-              e.lines, e.size, e.color, e.font, e.limit, e.wrap, e.justifyH, e.justifyV, e.spacing, e.face, e.maxLines = lines, size, color, font, limit, c._wrap, c._justifyH, c._justifyV, c._spacing, c._face, c._maxLines
-              e.fixedHeight = c._height
-              local widths = {}; for i, line in ipairs(lines) do widths[i] = lineWidth(line, size) end; e.widths = widths
+              local k = scaleOf(c)
+              e.lines, e.size, e.color, e.font, e.limit, e.wrap, e.justifyH, e.justifyV, e.spacing, e.face, e.maxLines = lines, size * k, color, font, limit and limit * k, c._wrap, c._justifyH, c._justifyV, c._spacing and c._spacing * k, c._face, c._maxLines
+              e.fixedHeight = c._height and c._height * k
+              local widths = {}; for i, line in ipairs(lines) do widths[i] = lineWidth(line, size) * k end; e.widths = widths
             else
               e.color, e.texture, e.coord, e.vertex, e.blend, e.desat, e.gradient = c._color, c._texture ~= nil and tostring(c._texture) or nil, c._coord, c._vertex, c._blend, c._desat, c._gradient
             end
@@ -521,8 +527,8 @@ function DUMP()
       unskinned = (f._template == "UIPanelButtonTemplate" and not rawget(f, "guildedSkinParts")) or (f._template == "InputBoxTemplate" and not rawget(f, "guildedSkinParts")) or nil }
     if f._ftype == "EditBox" then
       local size, color = fontOf(f)
-      entry.text, entry.size, entry.color, entry.multi = f._text, size, color, f._multi
-      if f._multi then local r = rect(f); entry.lines = wrapText(f._text or "", size, r and r[3] - r[1] or nil) end
+      entry.text, entry.size, entry.color, entry.multi = f._text, size * scaleOf(f), color, f._multi
+      if f._multi then local r = rect(f); entry.lines = wrapText(f._text or "", size, r and (r[3] - r[1]) / scaleOf(f) or nil) end
     end
     if #regions > 0 then entry.regions = regions end
     out[#out + 1] = val(entry)

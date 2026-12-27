@@ -2,7 +2,7 @@
 // edge, drifting confetti while it is live, the days left and what is ready to claim. All drawn in code over the game's art.
 import { useEffect, useMemo } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { TITLE } from "../play/font";
 import { BOSSES } from "../play/engine";
@@ -15,6 +15,7 @@ import { eventArt } from "./eventArt";
 import { ew } from "./eventWords";
 import { shortDate } from "./seasonWords";
 import { addDays } from "./season";
+import { PRESS, rise } from "./motion";
 
 const CONFETTI = ["#ff5fa2", "#ffc94a", "#5fd0ff", "#7fe07f", "#c08bff"];
 
@@ -51,8 +52,8 @@ export function EventBanner({ view }: { view: BannerView }) {
   const { color } = view;
   const ids = view.faces.join();
   const faces = useMemo(() => { ensureCampaignVisuals(); return ids.split(",").map((id) => portraitOf(id)).filter((x) => x !== undefined); }, [ids]);
-  return <Animated.View entering={FadeInDown.delay(90).springify().damping(16)}>
-    <Pressable onPress={view.onPress} accessibilityRole="button" accessibilityLabel={`${view.name}. ${view.when}`} style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
+  return <Animated.View entering={rise(90)}>
+    <Pressable onPress={view.onPress} accessibilityRole="button" accessibilityLabel={`${view.name}. ${view.when}`} style={({ pressed }) => [pressed && { transform: [{ scale: PRESS }] }]}>
       <ImageBackground source={view.art} resizeMode="cover" style={[st.box, { borderColor: color, shadowColor: color }]} imageStyle={st.img}>
         <View style={st.shade} />
         {view.live ? <Confetti height={HEIGHT} /> : null}

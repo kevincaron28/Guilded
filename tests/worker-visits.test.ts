@@ -8,9 +8,16 @@ const get = (url: string, headers: Record<string, string> = {}) => new Request(u
 describe("site visit counts", () => {
   it("counts HTML page views with language, host and a crawler flag, and nothing personal", () => {
     const event = visitEvent(get("https://guildedwow.com/fr/forever/leaderboards/duels/?x=1", { "user-agent": "Mozilla/5.0", cookie: "secret=1" }), html());
-    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor", ""], doubles: [200] });
+    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor", "", "plain"], doubles: [200] });
     expect(JSON.stringify(event)).not.toContain("secret");
-    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler", ""]);
+    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler", "", "plain"]);
+  });
+
+  it("tells a page opened in a browser from a robot that only borrows a browser's name", () => {
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+    const open = (headers: Record<string, string>) => visitEvent(new Request("https://guildedwow.com/", { headers: { "user-agent": chrome, ...headers } }), html())!.blobs.slice(5);
+    expect(open({ "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" })).toEqual(["visitor", "", "browser"]);
+    expect(open({})).toEqual(["visitor", "", "plain"]);
   });
 
   it("keeps the ?ref= source tag of a marketing link, only as a short plain word", () => {

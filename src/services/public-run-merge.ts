@@ -1,6 +1,7 @@
 import { characterId } from "./public-score.js";
 import { cleanCharacterName, displayCharacterName, fullNameBook } from "./character-display.js";
 import { PUBLIC_LIMITS } from "./public-runs.js";
+import { integrityPresence, integrityStartReason, readPlayerIntegrity } from "./dungeon-integrity.js";
 import type { LeaderPlayer, LeaderRun } from "./public-leaderboard.js";
 
 // One run, one row; one player, one name (website leaderboards, 9.0.1).
@@ -110,20 +111,38 @@ const better = (a: LeaderRun, b: LeaderRun) =>
   Number(!!b.evidence) - Number(!!a.evidence) || b.confirmations - a.confirmations || b.players.length - a.players.length || a.runId.localeCompare(b.runId);
 
 const bossesKilled = (run: LeaderRun) => new Set(((run.evidence?.encounters ?? []) as { id?: unknown; success?: unknown; kind?: unknown }[]).filter((e) => e.success && e.kind !== "npc").map((e) => e.id)).size;
-/** Copies timed from different moments: a finished, full report first, then the shortest time. */
+/** The reporter's addon saw the start of the run (integrityStartReason: a season with current evidence scores no other report). */
+const sawStart = (run: LeaderRun) => !integrityStartReason(run.evidence?.integrity, run.evidence?.startedAt, run.durationSec);
+/** Copies timed from different moments: a finished, full report that saw the start first, then the shortest time. */
 const fuller = (a: LeaderRun, b: LeaderRun) =>
   Number(!!b.evidence) - Number(!!a.evidence) || Number(b.evidence?.completedBy === "final boss") - Number(a.evidence?.completedBy === "final boss")
-  || bossesKilled(b) - bossesKilled(a) || a.durationSec - b.durationSec || better(a, b);
+  || bossesKilled(b) - bossesKilled(a) || Number(sawStart(b)) - Number(sawStart(a)) || a.durationSec - b.durationSec || better(a, b);
+
+/**
+ * A player's presence on the kept report's own clock: seconds from a copy with a longer one would make someone who left look present.
+ * A player the kept report did not see for long enough, but another member's addon did, keeps what that addon saw inside the kept time.
+ */
+function presenceOn(primary: LeaderRun, rest: LeaderRun[], player: LeaderPlayer): LeaderPlayer {
+  const id = characterId(player), began = primary.endedAt.getTime() / 1000 - primary.durationSec, ended = primary.endedAt.getTime() / 1000;
+  const mine = primary.players.find((other) => characterId(other) === id);
+  const own = mine?.presentSec != null ? { ...player, presentSec: mine.presentSec } : player;
+  if (integrityPresence(own.integrity, primary.durationSec, began)) return own;
+  for (const copy of rest) {
+    const seen = readPlayerIntegrity(copy.players.find((other) => characterId(other) === id)?.integrity);
+    if (!seen?.knownIntervals) continue;
+    const knownIntervals = seen.knownIntervals.map(([from, to]): [number, number] => [Math.max(from, Math.ceil(began)), Math.min(to, Math.floor(ended))]).filter(([from, to]) => to > from);
+    const knownSec = knownIntervals.reduce((sum, [from, to]) => sum + to - from, 0);
+    const integrity = { ...seen, knownIntervals, knownSec, unknownSec: 0 };
+    if (integrityPresence(integrity, primary.durationSec, began)) return { ...own, integrity, presentSec: Math.max(own.presentSec ?? 0, knownSec) };
+  }
+  return own;
+}
 
 function mergeGroup(group: LeaderRun[], order: typeof better, ownPresence: boolean): LeaderRun {
   if (group.length === 1) return group[0]!;
   const [primary, ...rest] = [...group].sort(order) as [LeaderRun, ...LeaderRun[]];
   let players = dedupePlayers([...primary.players, ...rest.flatMap((run) => run.players)]);
-  // Presence is measured against the run's own clock: seconds from a copy with a longer one would make someone who left look present.
-  if (ownPresence) {
-    const mine = new Map(primary.players.map((player) => [characterId(player), player.presentSec] as const));
-    players = players.map((player) => mine.get(characterId(player)) != null ? { ...player, presentSec: mine.get(characterId(player))! } : player);
-  }
+  if (ownPresence) players = players.map((player) => presenceOn(primary, rest, player));
   // Each copy is another party member's own report of the clear.
   return { ...primary, players, confirmations: group.reduce((sum, run) => sum + run.confirmations, 0), mergedIds: group.flatMap((run) => run.mergedIds ?? [run.runId]).sort() };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { integrityPresence } from "../src/services/dungeon-integrity.js";
 import { normalizeLeaderRuns, sameFinish, sameRun } from "../src/services/public-run-merge.js";
 import { characterId } from "../src/services/public-score.js";
 import { onRoster, rankCharacters, type LeaderPlayer, type LeaderRun } from "../src/services/public-leaderboard.js";
@@ -155,6 +156,23 @@ describe("one clear timed from different moments is one run", () => {
     long.players[0]!.presentSec = sec(82, 0); short.players[0]!.presentSec = sec(62, 0);
     const [merged] = normalizeLeaderRuns([long, short]);
     expect(merged!.players.find((p) => p.character === "Aaa Bbb")!.presentSec).toBe(sec(62, 0));
+  });
+  it("a report whose addon saw the start wins over a shorter one that did not, and a member only another addon saw keeps their presence", () => {
+    const seen = (r: LeaderRun, combat: number): LeaderRun => {
+      const began = r.endedAt.getTime() / 1000 - r.durationSec, end = r.endedAt.getTime() / 1000;
+      return { ...r, evidence: { ...r.evidence!, integrity: { version: 2, startWitness: "unknown", observer: "Aaa Bbb", detectedAt: began, combatAt: began + combat, startTrigger: "first combat", continuous: true } },
+        players: r.players.map((p) => ({ ...p, integrity: { knownSec: end - began, unknownSec: 0, lockedRole: "DPS", mixedRole: false, knownIntervals: [[began, end]] } })) };
+    };
+    const long = seen(copy("long", sec(82, 0), 0, five), 3), short = seen(copy("short", sec(76, 0), 0, five), 3);
+    const unseen = { ...short, evidence: { ...short.evidence!, integrity: { ...(short.evidence!.integrity as object), detectedAt: short.endedAt.getTime() / 1000 - 60 } } };
+    expect(normalizeLeaderRuns([long, unseen])[0]).toMatchObject({ runId: "long", durationSec: sec(82, 0) });
+    // The kept report lost sight of one member; the other addon saw them all along.
+    short.players[2] = { ...short.players[2]!, presentSec: 600, integrity: { knownSec: 600, unknownSec: 0, mixedRole: false, knownIntervals: [[END.getTime() / 1000 - 600, END.getTime() / 1000]] } };
+    const [merged] = normalizeLeaderRuns([long, short]);
+    expect(merged!.runId).toBe("short");
+    const member = merged!.players.find((p) => p.character === "Eee Fff")!;
+    expect(member.presentSec).toBe(sec(76, 0));
+    expect(integrityPresence(member.integrity, merged!.durationSec, END.getTime() / 1000 - sec(76, 0))).toBe(true);
   });
   it("back-to-back clears, another party's finish, another difficulty and keystone runs stay apart", () => {
     const base = copy("x1", sec(6, 0), 0, five, 2);

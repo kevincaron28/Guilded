@@ -12,6 +12,7 @@ Kevin's yes to this version. Dates, the store text and the pictures' order are t
 - The world board, settings, sign-in, season, codex and Frostfall pages in the home's look (#1984).
 - No more white patches in the painted monsters and heroes (#1974).
 - The Remove ads price beside the bonus buttons, and the supporter pack, which stays hidden until it is on sale (#1977).
+- Calm menus and fight words: nothing swings or shakes any more, and a hero or a fight's card no longer stays invisible now and then (Kevin, 27 December).
 - Wins and losses counted by zone, without names, for the launch numbers (#1976). The bot must have its update first.
 - Play Games starts with the app, and Google's Sidekick button has a clear spot (#1989). Sidekick itself is a switch in Play Console.
 
@@ -54,7 +55,7 @@ Trash Pull 1.3.3: hits you can feel!
 • A new win screen with your hero in their gear
 • Smoother fights, with fewer stops
 • Co-op gets the big level-up cards, and a shield covers you while you choose
-• World board, settings, season and codex redone
+• Calmer menus; season, codex and settings redone
 • Fixed: white patches on monsters and heroes
 Tell us how the hits feel and sound, and if a fight is ever slow on your phone.
 ```
@@ -68,7 +69,7 @@ Trash Pull 1.3.3 : des coups qui se sentent !
 • Un nouvel écran de victoire avec ton héros équipé
 • Des combats plus fluides
 • En coop, les grandes cartes de niveau, et un bouclier te protège pendant ton choix
-• Classement, réglages, saison et codex refaits
+• Menus plus calmes ; saison et codex refaits
 • Corrigé : taches blanches sur des monstres et héros
 Dis-nous si les coups sonnent bien et si un combat rame sur ton téléphone.
 ```

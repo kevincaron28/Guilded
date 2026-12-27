@@ -1,7 +1,7 @@
 // The sign-in gifts on the hub (rules: game/dailyGifts.ts): a sheet that opens by itself the first time the hub shows on a day
 // with something to claim, and a row on the hub to open it again. One button claims everything; then the sheet says what came.
 import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { Account } from "../campaign/account";
 import { TITLE } from "../play/font";
@@ -19,6 +19,7 @@ import { Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
 import { PlateButton } from "./gameKit";
 import { fitSize } from "./textFit";
+import { PRESS, appear, rise } from "./motion";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
 
@@ -53,7 +54,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
   return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={st.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={dg(lang, "go")} />
-      <Animated.View entering={ZoomIn.springify().damping(16)} style={st.card}>
+      <Animated.View entering={appear()} style={st.card}>
         <ImageBackground source={PAGE_BANNER.gifts} style={st.head} resizeMode="cover">
           <View style={st.headShade} />
           {given ? <Confetti height={150} /> : null}
@@ -62,7 +63,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
         </ImageBackground>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={st.body}>
           {given ? <>
-            {gifts.map((x, i) => <Animated.View key={x.key} entering={FadeInDown.delay(120 + i * 160).springify().damping(14)} style={st.got}>
+            {gifts.map((x, i) => <Animated.View key={x.key} entering={rise(120 + i * 160)} style={st.got}>
               <RewardIcon r={x.gift} hero={portrait} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={st.gotName}>{rewardLabel(lang, x.gift)}</Text>
@@ -117,7 +118,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
 export function DailyRow({ lang, account, today, onOpen }: { lang: Lang; account: Account | null; today: string; onOpen: () => void }) {
   if (!account) return null;
   const open = giftsOpen(account, today), streak = streakNow(account.signIn, today), next = nextMilestone(streak);
-  return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.row, open && st.rowOpen, pressed && { transform: [{ scale: 0.98 }] }]}>
+  return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.row, open && st.rowOpen, pressed && { transform: [{ scale: PRESS }] }]}>
     <Glyph k="gift" size={36} />
     <View style={{ flex: 1 }}>
       <Text style={st.rowTitle} numberOfLines={1}>{open ? dg(lang, "waiting") : dg(lang, "title")}</Text>

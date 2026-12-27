@@ -2,7 +2,7 @@
 // the big "x46" after one, and the level-up cards that fly in while the fight goes on in slow motion.
 import { memo, useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
@@ -12,6 +12,7 @@ import { cardChanges } from "./cards";
 import { TITLE } from "./font";
 import { w } from "./words";
 import { Glyph } from "./Glyph";
+import { PRESS, pop, rise } from "../game/motion";
 
 /** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
 export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
@@ -77,7 +78,7 @@ export const FoeLine = memo(function FoeLine({ target, top }: { target: Target; 
 export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: number; top: number }) {
   if (n < 50) return null;
   const tier = n >= 500 ? 3 : n >= 200 ? 2 : n >= 50 ? 1 : 0;
-  return <Animated.View key={tier} entering={ZoomIn.duration(160)} style={[st.combo, { top }]} pointerEvents="none">
+  return <Animated.View key={tier} entering={pop()} style={[st.combo, { top }]} pointerEvents="none">
     <Text style={[st.comboN, { fontSize: 30 + tier * 5, color: ["#fff1d0", "#ffd36a", "#ff9a3a", "#ff5a3a"][tier] }]}>{n}</Text>
     <Text style={st.comboWord}>{w(lang, "comboWord")}</Text>
   </Animated.View>;
@@ -103,7 +104,7 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
 
 /** After a PULL: how many it took, big. */
 export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number }) {
-  return <Animated.View entering={ZoomIn.springify().damping(9).stiffness(220)} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
+  return <Animated.View entering={pop()} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
     <Text style={[st.countN, { fontSize: Math.min(110, 62 + n / 2) }]}>x{n}</Text>
     {n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
   </Animated.View>;
@@ -129,7 +130,7 @@ export const LiveCards = memo(function LiveCards({ lang, offers, owned, ms, hint
   useEffect(() => { if (ms) { left.value = 1; left.value = withTiming(0, { duration: ms, easing: Easing.linear }); } }, [ms, left]);
   const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: left.value }] }));
   return <Animated.View exiting={FadeOutDown.duration(140)} style={[st.cards, { bottom: cardsBottom(bottomInset) }]} pointerEvents="box-none">
-    <Animated.Text entering={ZoomIn.duration(180)} style={st.title}>{w(lang, "levelUpNow")}</Animated.Text>
+    <Animated.Text entering={pop()} style={st.title}>{w(lang, "levelUpNow")}</Animated.Text>
     {hint ? <Text style={st.hint}>{hint}</Text> : null}
     {ms ? <View style={st.timer}><Animated.View style={[st.timerFill, bar]} /></View> : null}
     <View style={st.row}>
@@ -155,9 +156,9 @@ function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; 
   const text = changes.length ? changes.slice(0, 2).join("\n") : evolve ? w(lang, "evolveText") : weapon?.text[lang] ?? "";
   const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
   const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
-  return <Animated.View entering={FadeInDown.springify().damping(15).stiffness(260).delay(index * 45)} style={{ flex: 1 }}>
+  return <Animated.View entering={rise(index * 45)} style={{ flex: 1 }}>
     <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
-      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />
       <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
@@ -168,7 +169,7 @@ function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; 
 
 /** A word thrown on the screen for a moment ("GO!"). */
 export function Shout({ text, small }: { text: string; small?: string }) {
-  return <Animated.View entering={ZoomIn.springify().damping(10).stiffness(240)} exiting={FadeOut.duration(220)} style={st.shout} pointerEvents="none">
+  return <Animated.View entering={pop()} exiting={FadeOut.duration(220)} style={st.shout} pointerEvents="none">
     <Text style={[st.shoutText, text.length > 6 && st.shoutLong]} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
     {small ? <Animated.Text entering={FadeIn} style={st.shoutSmall}>{small}</Animated.Text> : null}
   </Animated.View>;

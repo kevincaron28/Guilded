@@ -8,7 +8,8 @@
 //
 // Why no springs: `ZoomIn.springify().damping(14)` was written for reanimated 3, whose springs weighed 1 with a stiffness of 100.
 // Since version 4 they weigh 4 with a stiffness of 900: the same line overshot to 1.7 times the size and swung for two seconds.
-// The test phones never showed it, because their animations are turned off. calmMenus.test.ts keeps the menus this way.
+// The test phones never showed it, because their animations are turned off. And what came in with a zoom now and then stayed invisible
+// (2 of 106 page changes on an emulator with animations on, none of 106 with the fades). calmMenus.test.ts keeps the menus this way.
 //
 // A phone with animations turned off gets none of it: reanimated follows the phone's setting, and CalmMotion leaves out what comes in.
 import { Easing, FadeIn, FadeInDown } from "react-native-reanimated";

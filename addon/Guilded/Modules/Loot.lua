@@ -596,7 +596,10 @@ function loot.onLootEvent(event, ...)
     for slot = 1, GetNumLootItems() do
       local link = GetLootSlotLink(slot)
       if link and not (ns.isSecret and ns.isSecret(link)) then
+        -- Inside an instance the game can hide which creature a drop came from: the slot stands in, as when it says nothing. A
+        -- hidden value in the key could not be compared with the next drop's.
         local source = GetLootSourceInfo and GetLootSourceInfo(slot)
+        if ns.isSecret and ns.isSecret(source) then source = nil end
         local quality
         if GetLootSlotInfo then quality = select(5, GetLootSlotInfo(slot)) end
         loot.recordDrop(link, nil, string.format("%s|%s", tostring(source or slot), link), tonumber(quality))

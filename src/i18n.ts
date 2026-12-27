@@ -371,6 +371,10 @@ const STRINGS = {
   },
   "ask.intro": { en: "🔗 Is this your character? Your Discord name looks like:", fr: "🔗 Est-ce ton personnage? Ton nom Discord ressemble à :" },
   "ask.how": { en: "Nothing is linked unless you press Yes. Proof from the Guilded addon or companion links your characters without asking.", fr: "Rien n'est lié sans que tu appuies sur Oui. La preuve de l'addon ou du compagnon Guilded lie tes personnages sans te demander." },
+  "namelink.dm": {
+    en: "🔗 I linked {names} to you on **{server}**, because it's your Discord name.\nIf that's right, there's nothing to do. If it isn't yours, press **Not mine**: I'll unlink it and won't link it to you again.",
+    fr: "🔗 J'ai lié {names} à toi sur **{server}**, parce que c'est ton nom Discord.\nSi c'est bien ça, tu n'as rien à faire. Si ce n'est pas à toi, appuie sur **Pas à moi** : je le délie et je ne te le lierai plus."
+  },
   "ask.yes": { en: "Yes, {name} is mine", fr: "Oui, {name} est à moi" },
   "ask.no": { en: "Not mine", fr: "Pas à moi" },
   "ask.linked": { en: "Linked **{name}** to you.", fr: "**{name}** est maintenant lié à toi." },

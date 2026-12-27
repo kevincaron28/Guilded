@@ -116,6 +116,29 @@ describe("util.placeBeside", () => {
     expect(s!.run(`return tostring(GuildedRosterAdmin.level > 40)`)).toBe("true");
   });
 
+  // 27 Dec 2026 (in-game test of 10.4.0): Roster admin stayed on top of every page chosen after it.
+  it("choosing a page closes the officer window that lies over the main window, not one beside it", () => {
+    setup();
+    s!.run(`GuildedPanel = fake(60, 300, 590, 600, true); GuildedRosterAdmin = fake(60, 400, 520, 430, true); GuildedPromotionPanel = fake(660, 400, 480, 400, true)
+      NS.util.closeCovering()`);
+    expect(s!.run(`return tostring(GuildedRosterAdmin.shown) .. " " .. tostring(GuildedPromotionPanel.shown) .. " " .. tostring(GuildedPanel.shown)`)).toBe("false true true");
+  });
+
+  it("measures the main window in screen units at 60% and at 150%", () => {
+    setup();
+    // The game gives edges in the frame's own scale: 1000 to 2000 at 60% is 600 to 1200 on the screen.
+    s!.run(`UIParent.GetEffectiveScale = function() return 1 end
+      GuildedPanel = fake(1000, 500, 1000, 1000, true); GuildedPanel.GetEffectiveScale = function() return 0.6 end; GuildedRosterAdmin = fake(0, 0, 520, 400, false)
+      NS.util.placeBeside(GuildedRosterAdmin); GuildedRosterAdmin.shown = true`);
+    expect(s!.run(`return string.format("%.0f %.0f", GuildedRosterAdmin.l, GuildedRosterAdmin.b + GuildedRosterAdmin.h)`)).toBe("1208 900");
+    s!.run(`NS.util.closeCovering()`);
+    expect(s!.run(`return tostring(GuildedRosterAdmin.shown)`)).toBe("true");
+    // At 150%, 100 to 700 is 150 to 1050 on the screen: a window at 800 lies over it.
+    s!.run(`GuildedPanel = fake(100, 100, 600, 500, true); GuildedPanel.GetEffectiveScale = function() return 1.5 end; GuildedRosterAdmin = fake(800, 300, 520, 400, true)
+      NS.util.closeCovering()`);
+    expect(s!.run(`return tostring(GuildedRosterAdmin.shown)`)).toBe("false");
+  });
+
   it("does nothing when no other Guilded window is shown", () => {
     setup();
     s!.run(`GuildedRosterAdmin = fake(300, 100, 720, 580, false); GuildedPanel = fake(0, 0, 10, 10, false)`);

@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { CONFIG_FILE, findBuild, googleToken, nextReleases, playClient, sendToPlay, testerNotes } from "../scripts/play-upload.mjs";
+import { CONFIG_FILE, findBuild, googleToken, nextReleases, playClient, reviewStatus, sendToPlay, testerNotes } from "../scripts/play-upload.mjs";
 
 // Nothing here reaches Google: a small server on this machine plays its part, uploads that break off included.
 const notes = [{ language: "en-US", text: "New look" }, { language: "fr-CA", text: "Nouveau look" }];
@@ -18,7 +18,7 @@ beforeAll(() => writeFileSync(file, bytes));
 
 interface Play {
   releases?: object[]; bundles?: { versionCode: number; sha256: string }[]; code?: number; commit?: { status: number; body: object };
-  breaks?: number[]; validate?: { status: number; body: object };
+  summaries?: object[]; breaks?: number[]; validate?: { status: number; body: object };
 }
 let server: Server | null = null;
 afterEach(() => { server?.closeAllConnections(); server?.close(); server = null; });
@@ -55,6 +55,7 @@ async function fakePlay(play: Play = {}) {
     }
     seen.push(`${request.method} ${url.replace(app, "")}`);
     if (url.startsWith("/upload/")) return send(200, undefined, { location: `http://127.0.0.1:${(server!.address() as AddressInfo).port}/session` });
+    if (url === `${app}/tracks/alpha/releases`) return send(200, play.summaries ? { releases: play.summaries } : {});
     if (url.endsWith("/edits")) return send(200, { id: "e1" });
     if (url.endsWith("/bundles")) return send(200, play.bundles ? { bundles: play.bundles } : {});
     if (url.endsWith("/tracks/alpha") && request.method === "GET") return send(200, { track: "alpha", releases: play.releases ?? [live] });
@@ -68,7 +69,8 @@ async function fakePlay(play: Play = {}) {
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   const client = playClient({ token: "test-token", packageName: "top.kcaron.trashpull", api: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, pause: async () => {} });
   const go = (mode: string) => sendToPlay({ client, track: "alpha", code: 30, version: "1.3.3", file, size: bytes.length, sha256, notes, mode, log: () => {} });
-  return { go, seen, written: () => written, received: () => received };
+  const status = () => reviewStatus({ client, track: "alpha", code: 30 });
+  return { go, status, seen, written: () => written, received: () => received };
 }
 const commits = (seen: string[]) => seen.filter((row) => row.includes(":commit"));
 
@@ -85,6 +87,29 @@ describe("Trash Pull to Google Play", () => {
     const play = await fakePlay({ releases: [{ ...live, versionCodes: ["30"] }] });
     expect(await play.go("check")).toContain("sign-in to Google Play works");
     expect(play.seen).toEqual(["POST /edits", "GET /edits/e1/tracks/alpha", "DELETE /edits/e1"]);
+  });
+
+  it("status only reads where Google's review stands: one GET, no edit", async () => {
+    const summary = (code: number, name: string, state: string) => ({ releaseName: name, track: "alpha", releaseLifecycleState: `RELEASE_LIFECYCLE_STATE_${state}`, activeArtifacts: [{ versionCode: code }] });
+    const older = summary(29, "29 (1.3.2)", "PUBLISHED");
+    const read = async (summaries?: object[]) => {
+      server?.closeAllConnections(); server?.close();
+      const play = await fakePlay(summaries ? { summaries } : {});
+      const answer = await play.status();
+      expect(play.seen).toEqual(["GET /tracks/alpha/releases"]);
+      return answer;
+    };
+    expect(await read([older, summary(30, "30 (1.3.3)", "IN_REVIEW")])).toEqual({ state: "IN_REVIEW", text: "Trash Pull 30 (1.3.3) is in Google's review (IN_REVIEW)." });
+    expect((await read([summary(30, "30 (1.3.3)", "PUBLISHED")])).text).toContain("out to the testers");
+    expect((await read([summary(30, "30 (1.3.3)", "NOT_APPROVED"), older])).text).toContain("rejected");
+    expect((await read([summary(30, "", "SOMETHING_NEW")])).text).toBe("Trash Pull 30 is in a state this script doesn't know (SOMETHING_NEW).");
+    expect(await read([older])).toEqual({ state: "NOT_FOUND", text: "Google lists no version code 30 in the closed test. It lists: 29 (1.3.2)." });
+    expect((await read()).state).toBe("NOT_FOUND");
+    // "status" is no way to send: the sending code refuses it.
+    server?.closeAllConnections(); server?.close();
+    const play = await fakePlay();
+    await expect(play.go("status")).rejects.toThrow("Unknown mode");
+    expect(play.seen).toEqual([]);
   });
 
   it("testers sends one completed release to the closed test and never cancels a review", async () => {
@@ -153,9 +178,9 @@ describe("Trash Pull to Google Play", () => {
   });
 
   it("reads the testers' words from the release file, in each language, within Play's 500 characters", () => {
-    const real = testerNotes(readFileSync("mobile/store/trash-pull/release-1.3.2.md", "utf8"));
+    const real = testerNotes(readFileSync("mobile/store/trash-pull/release-1.3.3.md", "utf8"));
     expect(real.map((note) => note.language)).toEqual(["en-US", "fr-FR", "fr-CA"]);
-    expect(real[0]?.text).toMatch(/^Trash Pull 1\.3\.2: a new look/);
+    expect(real[0]?.text).toMatch(/^Trash Pull 1\.3\.3: hits you can feel/);
     expect(real[1]?.text).toBe(real[2]?.text);
     const release = (text: string, language = "en-US") => `# X\n\n## What's new for closed testing\n\n### ${language}\n\n\`\`\`\n${text}\n\`\`\`\n\n## Later\n\n### de-DE\n\n\`\`\`\nno\n\`\`\`\n`;
     expect(testerNotes(release("Hello"))).toEqual([{ language: "en-US", text: "Hello" }]);
@@ -203,6 +228,10 @@ describe("Trash Pull to Google Play", () => {
     expect(workflow).not.toMatch(/^\s+(push|pull_request|pull_request_target|schedule|workflow_run|workflow_call):/m);
     expect(workflow).not.toMatch(/secrets\./);
     expect(workflow).toContain("default: check");
+    // A status run gets one step of its own, and none of the steps that find, download or send a bundle.
+    const steps = workflow.split(/\n {6}- /).slice(1);
+    expect(steps.filter((step) => step.includes("if: inputs.mode == 'status'")).map((step) => /run: (.*)/.exec(step)?.[1])).toEqual(['node scripts/play-upload.mjs status --code "$VERSION_CODE"']);
+    for (const step of steps.filter((row) => /play-upload\.mjs (find|send)|gh run download/.test(row))) expect(step).toContain("if: inputs.mode != 'status'");
     // Inputs reach the shell as variables, never pasted into a command.
     for (const command of workflow.matchAll(/run: (?:\|\n((?: {10}.*\n)+)|(.*))/g)) expect(command[0]).not.toContain("${{");
     for (const line of workflow.split("\n").filter((row) => /uses: /.test(row))) expect(line, line).toMatch(/@[0-9a-f]{40} # v/);

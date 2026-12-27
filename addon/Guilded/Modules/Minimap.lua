@@ -548,7 +548,11 @@ local function buildRaidPage(page)
   at(newLabel(page, "Boss"), page, 0, -66)
   ui.bossName = at(newEdit(page, 170), page, 86, -62)
   at(newButton(page, "Target", 90, function()
-    if UnitExists("target") then ui.bossName:SetText((UnitName("target"))) else ns.message(L("Target the boss first.")) end
+    if not UnitExists("target") then ns.message(L("Target the boss first.")); return end
+    -- Inside an instance the game can hide a creature's name; in the box it would make Record kill fail.
+    local boss = UnitName("target")
+    if type(boss) ~= "string" or ns.isSecret(boss) then ns.message(L("The game hides this name here. Type the boss's name.")); return end
+    ui.bossName:SetText(boss)
   end), page, 266, -62)
   at(newButton(page, "Record kill", 80, function()
     local boss = ui.bossName:GetText()
@@ -2108,6 +2112,8 @@ local function activateTab(i)
   local tab = ui.tabs[i]
   if not tab then return end
   if tab.link then tab.link(); return end
+  -- An officer window that lies over this one (no room beside it) steps aside when a page is chosen.
+  if ns.util.closeCovering then ns.util.closeCovering() end
   selectTab(i)
 end
 
@@ -2389,7 +2395,6 @@ refresh = function()
     ui.raidInfo:SetText(raid and string.format(L("Active raid: |cffffffff%s|r (started %s, %d seen in group)"), raid.title,
       raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or L("No active raid."))
 
-    local account = name and db.epgp[name]
     local discord = name and ns.getStanding and ns.getStanding(name)
     if not name then
       ui.epgpInfo:SetText(L("Pick a player at the top (target them, or Me / Group...)."))
@@ -2398,13 +2403,20 @@ refresh = function()
       -- here that may not have been imported yet.
       local lines = { ns.displayName(name) }
       local source = ns.standingsSource and ns.standingsSource() or L("Connected snapshot")
-      if ns.isInGameOnly and ns.isInGameOnly() then
+      -- An award goes to the running core's own pool when it has one, so these lines read that pool.
+      local core = ns.loot and ns.loot.core and ns.loot.core()
+      local pool = core and core.pool and core.id or nil
+      if pool then
+        local row = ns.effectiveStanding(name, pool)
+        table.insert(lines, string.format("%s: EP %d   GP %d   PR %.2f", core.name or pool, row.ep, row.gp, row.pr))
+      elseif ns.isInGameOnly and ns.isInGameOnly() then
         local row = ns.effectiveStanding(name)
         table.insert(lines, string.format("%s: EP %d   GP %d   PR %.2f", source, row.ep, row.gp, row.pr))
       else
         table.insert(lines, discord and string.format("%s: EP %d   GP %d   PR %.2f", source, discord.ep, discord.gp, discord.pr) or L("No standings yet."))
       end
-      if account then table.insert(lines, string.format(L("Recorded on this PC:  EP %d   GP %d"), account.ep, account.gp)) end
+      local ep, gp = ns.recordedHere(name, pool)
+      if ep then table.insert(lines, string.format(L("Recorded on this PC:  EP %d   GP %d"), ep, gp)) end
       ui.epgpInfo:SetText(table.concat(lines, "\n"))
     end
 
@@ -3089,7 +3101,10 @@ selectTabByNameNow = function(name)
       if not panel:IsShown() then panel:Show(); ui.lastOfficer = nil; refresh() end
       -- 9.5.4: Roster admin is a window of its own; the entry opens the window, there is no page in between (Dungeons is a page again since 9.6.8).
       if tab.link and tabListed(tab, ns.isOfficer()) then tab.link(); return end
-      if tab.visible then selectTab(i) end
+      if tab.visible then
+        if ns.util.closeCovering then ns.util.closeCovering() end
+        selectTab(i)
+      end
       local pane = dungeonTab and ns.dungeonScorePanel and ns.dungeonScorePanel.embedded
       if pane and pane.setTab then pane.setTab(dungeonTab) end
       return

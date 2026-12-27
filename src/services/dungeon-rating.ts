@@ -7,10 +7,11 @@ import { foreverNameMatches, foreverSameName } from "../../companion/character-i
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { currentEdition } from "./edition-context.js";
 import type { Lang } from "../i18n.js";
-import { bossAdjusted, bossTally, skipAdjustedSeconds, skipTarget, validTally, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossAdjusted, bossTally, skipAdjustedSeconds, matchedTarget, missedBosses, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
+import { wingBossName } from "./dungeon-bosses.js";
 
 // Version 1 remains readable forever. New seasons use a frozen version 3 copy.
 export const DUNGEON_RATING_RULES = { version: 1, model: "distinct-dungeons", pointsPerDungeon: 100,
@@ -32,8 +33,8 @@ export function validDungeonKey(key: string): boolean {
 export function ratingDungeonKey(run: RatingRun): string {
   const wings = ROUTE_WINGS[run.instanceId];
   if (!wings) return String(run.instanceId);
-  const encounters = (run.competitionData as { encounters?: { name?: string; success?: boolean }[] } | null)?.encounters;
-  const names = new Set((Array.isArray(encounters) ? encounters : []).filter(e => e?.success === true).map(e => e.name?.trim().normalize("NFC").toLowerCase()));
+  const encounters = (run.competitionData as { encounters?: { id?: number; kind?: string; name?: string; success?: boolean }[] } | null)?.encounters;
+  const names = new Set((Array.isArray(encounters) ? encounters : []).filter(e => e?.success === true).map(e => wingBossName(run.instanceId, e)?.trim().normalize("NFC").toLowerCase()));
   const matches = wings.filter(([, bosses]) => bosses.some(name => names.has(name)));
   return matches.length === 1 ? `${run.instanceId}:${matches[0]![0]}` : String(run.instanceId);
 }
@@ -249,7 +250,8 @@ function baseVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   // Boss-skip scoring (only when the season's rules carry it): the bosses of this dungeon the run killed.
   const tally = rules.bossScoring && !reason && target ? bossTally(run.instanceId, data?.encounters) : null;
   const bossPart = tally ? { bosses: tally } : {};
-  const matched = (seconds: number) => rules.bossScoring?.version === 3 ? skipTarget(seconds, tally, rules.bossScoring.share) : seconds;
+  const missed = tally && tally.killed < tally.total ? missedBosses(run.instanceId, data?.encounters) : null;
+  const matched = (seconds: number) => rules.bossScoring?.version === 3 ? matchedTarget(seconds, { key: route.key, tally, missed }, rules.bossScoring) : seconds;
   if (scoring && !reason && band && target) {
     const below = Math.max(0, ...knownLevels(run).map(p => band.min - p.minLevel));
     const factor = Math.max(0.5, 1 - scoring.timePerLevel * overlevelBy(run, band) + scoring.timePerLevel * below);

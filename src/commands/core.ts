@@ -5,6 +5,7 @@ import { prisma } from "../database.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
 import { runCoreWizard } from "./core-wizard.js";
 import { runCoreEditor } from "./core-editor.js";
+import { addedText, linkedLine, withPlayerCharacter, type PickedCharacter, type PlayerPrompt } from "./core-link-character.js";
 import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { executeCoreItems } from "./core-items.js";
 import { executeCoreSheet } from "./core-sheet.js";
@@ -126,6 +127,14 @@ async function requireCoreManager(interaction: ChatInputCommandInteraction, guil
   throw new Error(DENIED);
 }
 
+// Who an officer is changing, for the message that asks for (or links) that player's character.
+async function playerPrompt(interaction: ChatInputCommandInteraction, guildId: string, memberId: string): Promise<PlayerPrompt> {
+  const user = interaction.options.getUser("player", true);
+  const member = interaction.options.getMember("player");
+  const core = await coreService.byIdOrName(guildId, interaction.options.getString("core", true));
+  return { guildId, core: { id: core.id, name: core.name }, memberId, player: member && "displayName" in member ? member.displayName : user.displayName ?? user.username };
+}
+
 export async function executeCore(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
   if (!context) return;
@@ -244,9 +253,15 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   if (subcommand === "add" || subcommand === "remove") {
     const user = interaction.options.getUser("player", true);
     const target = await guildService.ensureMember(guildId, user.id, user.username);
-    const core = subcommand === "add"
-      ? await coreService.addMember(guildId, interaction.options.getString("core", true), target.id, (interaction.options.getString("role") ?? "DPS") as RaidRole, interaction.options.getBoolean("bench") ?? false, interaction.options.getString("character"))
-      : await coreService.removeMember(guildId, interaction.options.getString("core", true), target.id);
+    const role = (interaction.options.getString("role") ?? "DPS") as RaidRole;
+    const bench = interaction.options.getBoolean("bench") ?? false;
+    // No fitting linked character: the officer is asked for one (or links it) and the add goes on with this role and bench.
+    const change = subcommand === "add"
+      ? await withPlayerCharacter(interaction, () => playerPrompt(interaction, guildId, target.id), interaction.options.getString("character"),
+        (character) => coreService.addMember(guildId, interaction.options.getString("core", true), target.id, role, bench, character))
+      : { result: await coreService.removeMember(guildId, interaction.options.getString("core", true), target.id), picked: null };
+    if (!change) return;
+    const { result: core, picked } = change;
     await syncCoreRoster(interaction.guild, prisma, guildId, core.id);
     // Being in several cores is fine: say where else they are, so nobody thinks it was a move.
     const spots = subcommand === "add" ? await coreService.spotsOf(guildId, target.id) : [];
@@ -254,6 +269,10 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     // Name the character the core got, also when the bot picked it (core's realm, then main).
     const added = spots.find((spot) => spot.coreId === core.id)?.character;
     const character = added ? displayCharacterName(added) : interaction.options.getString("character");
+    if (picked) {
+      await picked.done(addedText(picked, core.name, role, bench, others.map((spot) => `${spot.core.name}${spot.character ? ` (${displayCharacterName(spot.character)})` : ""}`).join(", ")));
+      return;
+    }
     await interaction.reply({
       content: subcommand === "add"
         ? `Added ${user.username} to **${core.name}**${character ? ` with ${character}` : ""}${interaction.options.getBoolean("bench") ? " (bench)" : ""}.`
@@ -271,6 +290,10 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     const name = interaction.options.getString("character");
     let content: string;
     let coreId: string;
+    // Asked (or linked) in a private message because the player had no fitting character: the result goes there.
+    let picked: PickedCharacter | null = null;
+    const say = (en: string, fr: string) => picked?.lang === "fr" ? fr : en;
+    const ask = <T>(run: (character: string | null) => Promise<T>) => withPlayerCharacter(interaction, () => playerPrompt(interaction, guildId, target.id), name, run);
     if (interaction.options.getBoolean("backup") || interaction.options.getBoolean("remove")) {
       if (!name) throw new Error("Pick the backup character.");
       if (interaction.options.getBoolean("remove")) {
@@ -279,18 +302,26 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
         coreId = core.id;
       } else {
         const role = (interaction.options.getString("role") ?? "DPS") as RaidRole;
-        const { core, character } = await coreService.addBackup(guildId, coreValue, target.id, name, role);
-        content = `${user.username} can also bring **${displayCharacterName(character)}** (${role}) to **${core.name}**.`;
+        const change = await ask((wanted) => coreService.addBackup(guildId, coreValue, target.id, wanted ?? name, role));
+        if (!change) return;
+        const { core, character } = change.result;
+        picked = change.picked;
+        content = say(`${user.username} can also bring **${displayCharacterName(character)}** (${role}) to **${core.name}**.`, `${user.username} peut aussi amener **${displayCharacterName(character)}** (${role}) dans **${core.name}**.`);
         coreId = core.id;
       }
     } else {
       // No character clears it: the roster then shows only their name.
-      const { core, character } = await coreService.setCharacter(guildId, coreValue, target.id, name);
-      content = character ? `${user.username} brings **${displayCharacterName(character)}** to **${core.name}**.` : `Cleared the character for ${user.username} in **${core.name}**.`;
+      const change = await ask((wanted) => coreService.setCharacter(guildId, coreValue, target.id, wanted));
+      if (!change) return;
+      const { core, character } = change.result;
+      picked = change.picked;
+      content = character ? say(`${user.username} brings **${displayCharacterName(character)}** to **${core.name}**.`, `${user.username} amène **${displayCharacterName(character)}** dans **${core.name}**.`)
+        : `Cleared the character for ${user.username} in **${core.name}**.`;
       coreId = core.id;
     }
     await syncCoreRoster(interaction.guild, prisma, guildId, coreId);
-    await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    if (picked) await picked.done(linkedLine(picked) + content);
+    else await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     return;
   }
 

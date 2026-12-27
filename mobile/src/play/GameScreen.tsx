@@ -3,9 +3,9 @@
 // is recorded each frame between the last two steps (src/play/render.ts) and shown by the Canvas on the UI thread.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
-import { Canvas, Picture, createPicture, useImage, type SkPicture } from "@shopify/react-native-skia";
+import { Canvas, Picture, createPicture, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -13,11 +13,14 @@ import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MON
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
-import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
+import { SKIN_SHEETS } from "./skin-sheets";
+import { HERO_LOOK } from "./looks";
+import { Fx, FrameMeter, FramePace, FrameWatch, StartGate } from "./fx";
+import { loadGameImage, useGameImage } from "./gameImages";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
-import { Sound } from "./sound";
+import { Sound, warmSounds } from "./sound";
 import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
@@ -31,6 +34,7 @@ import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, Liv
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
+import { PRESS, pop } from "../game/motion";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -70,6 +74,12 @@ const CHEST_PNG = require("../../assets/play/ui/chest.webp") as number;
 const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+
+/** Loads what every fight needs before the first one is opened (the home does this once it has settled). */
+export function warmUp(): void {
+  void loadGameImage(ATLAS_PNG).then(() => loadGameImage(CAMPAIGN_ATLAS_PNG));
+  void readSoundOn().then((on) => { if (on) warmSounds(); });
+}
 
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
@@ -112,7 +122,15 @@ const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party
   && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush) && sameBlitz(a.blitz, b.blitz);
 
 /** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
-interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number; /** The party's world slows down while the cards are up (coop/cardPace.ts): the middle one is taken when the time is out, as in a solo fight. */ slowCards: boolean }
+interface CoopCards {
+  offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number;
+  /** AI allies: the world slows down while the cards are up (coop/cardPace.ts), and the middle one is taken when the time is out, as in a solo fight. */
+  slowCards: boolean;
+  /** AI allies: the fight is on this phone alone, so it can wait for the 3-2-1 and for the picture. */
+  alone: boolean;
+  /** Real players: the game itself takes the middle card in this many ms, and I choose behind a shield (engine CARD_SHIELD); 0 otherwise. */
+  cardMs: number;
+}
 const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" ? (session as unknown as CoopCards) : null);
 
 /** How long the world holds on a level-up's burst before the cards are dealt. */
@@ -143,30 +161,36 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // one session per screen: makeSession is read once
   const session = useMemo(() => (makeSession ? makeSession() : new Session(init)), [init]);
   const coop = coopOf(session);
-  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[]; ms: number } | null>(null);
+  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[]; ms: number; shield: boolean } | null>(null);
   const [coopWaiting, setCoopWaiting] = useState(false);
   const fx = useMemo(() => new Fx(session.run), [session]);
   const decor = useMemo(() => decorFor(session.run), [session]);
   const sound = useMemo(() => new Sound(), []);
-  const watch = useMemo(() => new FrameWatch(), []);
+  // a phone already known to struggle starts light, instead of stuttering for three seconds first
+  const watch = useMemo(() => new FrameWatch(playPrefs().slow && playPrefs().crowd === "auto"), []);
+  // the fight waits for its first pictures to be on the screen (not online: the party does not wait)
+  const gate = useMemo(() => new StartGate(), []);
   const pace = useMemo(() => new FramePace(), []);
   const meter = useMemo(() => new FrameMeter(), []);
   const [meterOn, setMeterOn] = useState(false);
   const meterOnRef = useRef(false);
   const [meterText, setMeterText] = useState("");
   useEffect(() => { void readMeterOn().then((on) => { meterOnRef.current = on; setMeterOn(on); }); }, []);
-  const atlas = useImage(ATLAS_PNG);
+  const atlas = useGameImage(ATLAS_PNG);
   // the campaign's sprite sheet: campaign and co-op only (the crypt rush has mods too, but only daily-crypt monsters)
   const campaignArt = !!session.run.mods && !session.run.rush;
-  const atlas2 = useImage(campaignArt ? CAMPAIGN_ATLAS_PNG : null);
+  const atlas2 = useGameImage(campaignArt ? CAMPAIGN_ATLAS_PNG : null);
   const raidArt = RAID_ART.has(session.run.boss);
-  const atlas3 = useImage(raidArt ? RAID_ATLAS_PNG : null);
+  const atlas3 = useGameImage(raidArt ? RAID_ATLAS_PNG : null);
   // a painted named campaign foe: its zone's small sheet
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
-  const atlas4 = useImage(foeArt ? foeSheet : null);
-  const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
-  const wall = useImage(WALLS[session.run.arena] ?? WALLS.crypt!);
+  const atlas4 = useGameImage(foeArt ? foeSheet : null);
+  // the painted set my hero wears (looks.ts HERO_LOOK, set before the fight): the usual hero stands in until its sheet is read
+  const skinSheet = useMemo(() => (HERO_LOOK.skin ? SKIN_SHEETS[HERO_LOOK.skin][session.run.hero] : null), [session]);
+  const skin = useGameImage(skinSheet);
+  const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
+  const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const stick = useRef<StickState>(idleStick());
@@ -324,7 +348,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- the frame loop ----
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4)) return;
-    const images: Images = { atlas, atlas2, atlas3, atlas4, floor, wall };
+    const images: Images = { atlas, atlas2, atlas3, atlas4, skin, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
@@ -335,10 +359,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       const dtMs = last ? now - last : 16.7;
       last = now;
-      const lowEnd = watch.tick(dt);
+      const open = gate.open(now, dtMs);
+      const lowEnd = open ? watch.tick(dt) : watch.low;
       fx.lowEnd = lowEnd;
       const run = session.run;
-      const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";
+      const stepping = run.phase === "play" && (coop && !coop.alone ? uiRef.current !== "result" : open && (coop ? uiRef.current !== "result" && uiRef.current !== "countdown" : uiRef.current === "play"));
       if (stepping) {
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
         if (blitz) {
@@ -446,7 +471,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const phase = run.phase as string;
         if (coop) {
           const key = coop.offersKey;
-          if (key && coopKey.current !== key) { coopKey.current = key; const ms = coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0; coopLeft.current = ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
           if (key && coopLeft.current > 0 && !coop.waitingPick) { coopLeft.current -= dtMs; if (coopLeft.current <= 0) coopPickRef.current(Math.min(1, coop.offers.length - 1), true); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
@@ -496,7 +521,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
+  }, [atlas, atlas2, atlas3, atlas4, skin, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
   // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can
@@ -630,11 +655,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
     {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
 
-    {showHint && ui === "play" && !live ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
+    {showHint && ui === "play" && !live && !coopCards ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
-    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
+    {twist && twistIntro && ui === "play" && (says ?? "twist") === "twist" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
       <Text style={styles.twistText}>{twist.text[lang]}</Text>
     </Animated.View> : null}
@@ -642,7 +667,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
-    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
+    {shrineNote && shrineDef(shrineNote) && ui === "play" && (says ?? "shrine") === "shrine" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + (blitz ? 205 : 150) }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
       <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
@@ -651,21 +676,21 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
-    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
+    {banner && (says ?? "banner") === "banner" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
     </Animated.View> : null}
 
     {levelBeat ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-      <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
+      <Animated.Text entering={pop()} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
-    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
+    {awoke && ui === "play" && (says ?? "awoke") === "awoke" ? <Animated.View entering={pop()} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + (blitz ? 238 : 210) }]} pointerEvents="none">
       <Image source={ICONS[awoke]} style={styles.awokeIcon} />
       <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
       <Text style={styles.awokeName}>{weaponDef(awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
-    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
+    {chestGain && ui === "play" && (says ?? "chest") === "chest" ? <Animated.View entering={pop()} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + (blitz ? 205 : 170) }]} pointerEvents="none">
       <Image source={CHEST_PNG} style={styles.chestArt} />
       <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
       <View style={styles.chestRow}>
@@ -680,7 +705,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
       <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
     </View> : null}
-    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
+    {coop && coopCards && !down && ui !== "result" ? <LiveCards key={coopCards.key} lang={lang} offers={coopCards.offers} owned={run} ms={coopCards.ms} hint={coopCards.shield ? w(lang, "coopShield") : coopCards.ms ? null : w(lang, "coopPick")} rerolls={0} bottomInset={insets.bottom - PARTY_CARDS_DOWN}
       picked={coopWaiting ? coopPicked.current : -1} onPick={(i) => coopPick(i)} onReroll={() => undefined} /> : null}
 
     {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}
@@ -693,7 +718,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         <Text style={styles.omenName}>{omen.name[lang]}</Text>
         <Text style={styles.omenText}>{omen.text[lang]}</Text>
       </Animated.View> : null}
-      <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
+      <Animated.Text key={count} entering={pop()} exiting={FadeOut.duration(120)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
     </View> : null}
 
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
@@ -806,7 +831,7 @@ function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud[
 }
 
 function MenuButton({ label, onPress, primary, danger }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: 0.97 }] }]}>
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menuBtn, primary && styles.menuPrimary, danger && styles.menuDanger, pressed && { transform: [{ scale: PRESS }] }]}>
     <Text style={[styles.menuText, primary && { color: colors.ink }]}>{label}</Text>
   </Pressable>;
 }

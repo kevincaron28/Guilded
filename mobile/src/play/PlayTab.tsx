@@ -4,7 +4,7 @@
 import { readable } from "../play/readable";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { ActivityIndicator, ImageBackground, Modal, Pressable, Share, StyleSheet, Text, View, Image } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { GuildState } from "../useGuild";
 import { ApiError, DailyRunRefused, GuildedClient } from "../api";
@@ -35,6 +35,7 @@ import { bw, nameKey } from "../game/boards";
 import { gameNow } from "../game/unlocks";
 import { Glyph } from "./Glyph";
 import type { CryptDoor } from "../game/CryptDoor";
+import { PRESS, rise } from "../game/motion";
 
 /** The weekly crypt is Trash Pull's (1.2), not the Guilded app's Play tab. */
 const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
@@ -265,7 +266,7 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
 
     {loading ? <ActivityIndicator color={colors.gold} style={{ marginTop: 24 }} /> : <>
       {folded ? (() => { const h = HEROES.find((x) => x.id === hero)!; return <Pressable onPress={() => setClassOpen(true)} accessibilityRole="button" accessibilityLabel={`${playAs ? `${playAs.name}, ` : ""}${h.name[lang]}. ${dw(lang, "changeClass")}`}
-        style={({ pressed }) => [styles.fold, pressed && { transform: [{ scale: 0.98 }] }]}>
+        style={({ pressed }) => [styles.fold, pressed && { transform: [{ scale: PRESS }] }]}>
         <Image source={PORTRAITS[h.id]} style={styles.charImg} />
         <Text style={[styles.charName, { color: readable(h.color), flex: 1 }]} numberOfLines={1}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
         <Text style={styles.foldLink}>{dw(lang, "changeClass")}</Text>
@@ -278,7 +279,7 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
             const on = playAs?.id === c.id;
             const locked = door?.kind === "resume" && c.hero !== hero;
             return <Pressable key={c.id} disabled={locked} onPress={() => { setPlayAs(c); setHero(c.hero); if (GUILDED) setClassOpen(false); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              style={({ pressed }) => [styles.char, on && styles.charOn, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+              style={({ pressed }) => [styles.char, on && styles.charOn, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
               <Image source={PORTRAITS[c.hero]} style={styles.charImg} />
               <View style={{ flexShrink: 1 }}>
                 <Text style={[styles.charName, { color: readable(def.color) }]} numberOfLines={1}>{c.name}</Text>
@@ -293,9 +294,9 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
         {HEROES.map((h, i) => {
           const on = hero === h.id && !playAs;
           const locked = door?.kind === "resume" && h.id !== hero;
-          return <Animated.View key={h.id} entering={FadeInDown.delay(40 * i).springify().damping(16)} style={styles.heroCell}>
+          return <Animated.View key={h.id} entering={rise(40 * i)} style={styles.heroCell}>
             <Pressable onPress={() => { if (locked) return; setHero(h.id); setPlayAs(null); if (GUILDED) setClassOpen(false); }} disabled={locked} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+              style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
               <Image source={PORTRAITS[h.id]} style={styles.heroImg} />
               <Text style={[styles.heroName, { color: readable(h.color) }]} numberOfLines={1}>{h.name[lang]}</Text>
               <Text style={[styles.heroRole, { color: ROLE_COLOR[h.role] }]}><Glyph k={h.role} size={14} /> {w(lang, h.role)}</Text>
@@ -316,7 +317,7 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
         {GUILDED ? <Pressable onPress={shareToday} accessibilityRole="button" style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.7 }]}><Text style={styles.shareText}>{dw(lang, "shareToday")}</Text></Pressable> : null}
       </Card> : null}
       {door?.kind === "start" || door?.kind === "resume" ? <>
-        <Pressable onPress={startDaily} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <Pressable onPress={startDaily} accessibilityRole="button" style={({ pressed }) => [styles.cta, pressed && { transform: [{ scale: PRESS }] }]}>
           <Text style={styles.ctaText}>{door.kind === "start" ? w(lang, "start") : w(lang, "resume")}</Text>
           {door.kind === "resume" ? <Text style={styles.ctaSub}>{w(lang, "resumeAt", { time: clock(resumeSeconds) })}</Text> : null}
         </Pressable>
@@ -325,12 +326,12 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
       {why ? <Text style={[common.muted, { marginTop: 14 }]}>{w(lang, why)}</Text> : null}
       {error ? <Text style={common.error}>{error}</Text> : null}
 
-      <Pressable onPress={startPractice} accessibilityRole="button" style={({ pressed }) => [daily ? styles.practice : styles.cta, pressed && { transform: [{ scale: 0.98 }] }]}>
+      <Pressable onPress={startPractice} accessibilityRole="button" style={({ pressed }) => [daily ? styles.practice : styles.cta, pressed && { transform: [{ scale: PRESS }] }]}>
         <Text style={daily ? styles.practiceText : styles.ctaText}>{w(lang, "practice")}</Text>
         <Text style={daily ? styles.practiceSub : styles.ctaSub}>{best ? w(lang, "practiceBest", { score: best.toLocaleString() }) : w(lang, "practiceNote")}</Text>
       </Pressable>
 
-      {IS_GAME && weekly ? <Pressable onPress={startWeekly} accessibilityRole="button" style={({ pressed }) => [styles.practice, styles.weekly, pressed && { transform: [{ scale: 0.98 }] }]}>
+      {IS_GAME && weekly ? <Pressable onPress={startWeekly} accessibilityRole="button" style={({ pressed }) => [styles.practice, styles.weekly, pressed && { transform: [{ scale: PRESS }] }]}>
         <Text style={styles.practiceText}>{w(lang, "weekly")}</Text>
         <Text style={styles.practiceSub}>{weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
       </Pressable> : null}

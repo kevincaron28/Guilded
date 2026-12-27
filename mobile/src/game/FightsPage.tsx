@@ -2,12 +2,13 @@
 // the season, the codex and the boards as picture tiles. The home keeps the one big button.
 import type { ReactNode } from "react";
 import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { TITLE } from "../play/font";
 import { usePullToRefresh } from "../ui/Screen";
 import { GamePage } from "./gameKit";
 import { g } from "./words";
+import { rise } from "./motion";
 
 export interface Tile { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }
 
@@ -15,7 +16,7 @@ export function FightsPage({ lang, scene, onExit, reload, foot, banner, crypt, t
   crypt: { arena: string; boss: string; omen?: string; portrait: number; left: string; onPress: () => void }; tiles: Tile[] }) {
   const refreshControl = usePullToRefresh(reload);
   return <GamePage scene={scene} title={g(lang, "navFights")} back={g(lang, "back")} onBack={onExit} hold={0.02} {...(refreshControl ? { refreshControl } : {})}>
-    <Animated.View entering={FadeInDown.springify().damping(16)}>
+    <Animated.View entering={rise()}>
       <Pressable onPress={crypt.onPress} accessibilityRole="button" style={({ pressed }) => [st.crypt, pressed && st.pressed]}>
         <Image source={crypt.portrait} style={st.cryptBoss} />
         <View style={{ flex: 1 }}>
@@ -30,7 +31,7 @@ export function FightsPage({ lang, scene, onExit, reload, foot, banner, crypt, t
     </Animated.View>
     {banner}
     <View style={st.grid}>
-      {tiles.map((t, i) => <Animated.View key={t.key} entering={FadeInDown.delay(60 + i * 40).springify().damping(16)} style={[st.cell, tiles.length % 2 === 1 && i === tiles.length - 1 && st.cellWide]}>
+      {tiles.map((t, i) => <Animated.View key={t.key} entering={rise(60 + i * 40)} style={[st.cell, tiles.length % 2 === 1 && i === tiles.length - 1 && st.cellWide]}>
         <Pressable onPress={t.onPress} accessibilityRole="button" style={({ pressed }) => [pressed && st.pressed]}>
           <ImageBackground source={t.art} resizeMode="cover" style={st.tile} imageStyle={st.tileImg}>
             <View style={st.tileShade} />

@@ -24,7 +24,9 @@ talents). Built on 7 December 2026 after the campaign (docs/plans/TRASH_PULL_CAM
 - **Phone.** `mobile/src/coop/relay.ts` (link, reconnects), `session.ts` (steps from the relay's frames, keeps two in hand,
   plays faster when behind), `CoopPage.tsx` (hero, name, make or join a party, lobby, dungeon list, result). The game
   screen draws partners, their shots and swings, health and raise bars, party frames, and cards that do not pause the
-  fight. Rewards go to each player's own campaign save (own loot roll); a co-op clear never unlocks campaign stages and a
+  fight: each hero chooses behind a shield (`CARD_SHIELD`: two seconds, 15% of the hero's Health, three seconds between two)
+  and the middle card is taken when the time is out, by the engine, so every phone agrees. Every seat's game must know the
+  shield (`SeatAccount.shield`), or the party plays without it. Rewards go to each player's own campaign save (own loot roll); a co-op clear never unlocks campaign stages and a
   hero may not enter a dungeon more than 5 levels above them.
 
 ## Before release

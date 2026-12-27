@@ -53,11 +53,18 @@ function castDir(run: RunState, weapon: string, hits: StepEvent[]): number | nul
   return null;
 }
 
-export function snapshot(run: RunState): Before {
-  const monsters = new Map<number, [number, number, number, number, number]>();
-  for (const m of run.monsters) monsters.set(m.id, [m.x, m.y, m.hp, m.k, m.boss ? 2 : m.elite ? 1 : 0]);
-  return { hp: run.hp, level: run.level, kills: run.kills, elites: run.elites, shards: run.shards.length, xp: run.xp, bossSpawned: run.bossSpawned, phase: run.phase, chests: run.chests, monsters, pullAt: run.blitz?.pullAt ?? 0, ready: pullReady(run), tick: run.tick, mainCd: mainOf(run)?.cd ?? 0, combo: run.blitz?.combo ?? 0 };
+/** `again` is a snapshot that is no longer needed: its table and rows are filled again (a crowd's worth of them thirty times a second was a lot to throw away). */
+export function snapshot(run: RunState, again?: Before): Before {
+  const table: Before["monsters"] = again?.monsters ?? new Map();
+  for (const row of table.values()) SPARE.push(row);
+  table.clear();
+  for (const m of run.monsters) {
+    const rank = m.boss ? 2 : m.elite ? 1 : 0, row = SPARE.pop();
+    if (row) { row[0] = m.x; row[1] = m.y; row[2] = m.hp; row[3] = m.k; row[4] = rank; table.set(m.id, row); } else table.set(m.id, [m.x, m.y, m.hp, m.k, rank]);
+  }
+  return { hp: run.hp, level: run.level, kills: run.kills, elites: run.elites, shards: run.shards.length, xp: run.xp, bossSpawned: run.bossSpawned, phase: run.phase, chests: run.chests, monsters: table, pullAt: run.blitz?.pullAt ?? 0, ready: pullReady(run), tick: run.tick, mainCd: mainOf(run)?.cd ?? 0, combo: run.blitz?.combo ?? 0 };
 }
+const SPARE: [number, number, number, number, number][] = [];
 
 export function eventsOf(before: Before, run: RunState): StepEvent[] {
   const out: StepEvent[] = [];

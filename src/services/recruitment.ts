@@ -1,4 +1,5 @@
-import { FOREVER_CLASSES, WEEKDAYS } from "../wow-data.js";
+import { WEEKDAYS } from "../wow-data.js";
+import { editionClasses } from "./edition-facts.js";
 import { sameRealm } from "./realm-check.js";
 
 // Recruitment listings (7.0, roadmap request 5): the structured fields officers set with
@@ -14,7 +15,8 @@ export type ListingRole = typeof LISTING_ROLES[number];
 
 const FRENCH_CLASSES: Record<string, string> = {
   guerrier: "Warrior", paladin: "Paladin", chasseur: "Hunter", voleur: "Rogue", pretre: "Priest", pretresse: "Priest",
-  chaman: "Shaman", mage: "Mage", demoniste: "Warlock", druide: "Druid"
+  chaman: "Shaman", mage: "Mage", demoniste: "Warlock", druide: "Druid",
+  "chevalier de la mort": "Death Knight", moine: "Monk", moniale: "Monk", "chasseur de demons": "Demon Hunter", evocateur: "Evoker", evocatrice: "Evoker"
 };
 const ROLE_WORDS: Record<string, ListingRole> = {
   tank: "TANK", tanks: "TANK", heal: "HEALER", heals: "HEALER", healer: "HEALER", healers: "HEALER", soigneur: "HEALER", soigneurs: "HEALER",
@@ -32,24 +34,26 @@ const NONE = new Set(["", "any", "all", "none", "-", "tous", "toutes", "aucun"])
 
 export class RecruitmentError extends Error {}
 
-export function className(text: string): string | null {
-  const key = plain(text);
-  const english = FOREVER_CLASSES.find((name) => plain(name) === key || plain(name).replace(/\s/g, "") === key.replace(/\s/g, ""));
-  return english ?? FRENCH_CLASSES[key] ?? null;
+/** A class typed in English or French, or null when the guild's WoW version does not have it. */
+export function className(text: string, edition = "forever"): string | null {
+  const key = plain(text), classes = editionClasses(edition);
+  const english = classes.find((name) => plain(name) === key || plain(name).replace(/\s/g, "") === key.replace(/\s/g, ""));
+  const french = FRENCH_CLASSES[key];
+  return english ?? (french && classes.includes(french) ? french : null);
 }
 
 // "Warrior, prêtre / mage" -> ["Warrior", "Priest", "Mage"]; "any" -> [] (every class).
-export function parseClasses(text: string): string[] {
+export function parseClasses(text: string, edition = "forever"): string[] {
   if (NONE.has(plain(text))) return [];
   // "Warrior Priest" (spaces only) is two classes.
   const names = words(text).flatMap((part) => {
-    const name = className(part);
+    const name = className(part, edition);
     if (name) return [name];
-    const each = part.split(/\s+/).map(className);
+    const each = part.split(/\s+/).map((word) => className(word, edition));
     if (each.every(Boolean)) return each as string[];
     throw new RecruitmentError(`Unknown class: ${part}. Use names such as Warrior, Priest, Mage (or French).`);
   });
-  return FOREVER_CLASSES.filter((name) => names.includes(name));
+  return editionClasses(edition).filter((name) => names.includes(name));
 }
 
 export function parseRoles(text: string): ListingRole[] {
@@ -104,14 +108,14 @@ export interface PublicCard {
 
 export interface Filters { kind: "all" | "guild" | "core" | "players" | "raids"; className: string | null; role: Role | null; faction: string | null; language: string | null; realm: string | null }
 
-export function readFilters(query: URLSearchParams): Filters {
+export function readFilters(query: URLSearchParams, edition = "forever"): Filters {
   const kind = query.get("kind");
   const role = query.get("role")?.toUpperCase();
   const faction = query.get("faction")?.toUpperCase();
   const language = query.get("language");
   return {
     kind: kind === "guild" || kind === "core" || kind === "players" || kind === "raids" ? kind : "all",
-    className: query.get("class") ? className(query.get("class")!) : null,
+    className: query.get("class") ? className(query.get("class")!, edition) : null,
     role: (ROLES as readonly string[]).includes(role ?? "") ? role as Role : null,
     faction: (FACTIONS as readonly string[]).includes(faction ?? "") ? faction! : null,
     language: language === "en" || language === "fr" ? language : null,

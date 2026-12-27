@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ownedSignupCharacter } from "../src/services/signup-character.js";
+import { CharacterNeededError, officerCharacterText, ownedSignupCharacter } from "../src/services/signup-character.js";
 import { buildSignupEmbed } from "../src/services/signup-embed.js";
 import { channelSpec, categoryNames } from "../src/setup-names.js";
 import { PermissionFlagsBits as F } from "discord.js";
@@ -20,6 +20,19 @@ describe("character identities in signups", () => {
     const error = await ownedSignupCharacter(db as never, "g", "m").catch(error => error);
     expect(error).toBe(dbError);
     expect(isMemberAnswer(error)).toBe(false);
+  });
+  it("tells a player with no character from a name that isn't theirs, so an officer reads which one it is", async () => {
+    const reason = async (rows: unknown[], value?: string) => {
+      const error = await ownedSignupCharacter({ character: { findMany: vi.fn().mockResolvedValue(rows) } } as never, "g", "m", value).catch((caught: unknown) => caught);
+      return error instanceof CharacterNeededError ? error.reason : error;
+    };
+    const ann = { id: "a", name: "Ann", realm: "A" };
+    expect(await reason([])).toBe("none");
+    expect(await reason([], "Ann")).toBe("none");
+    expect(await reason([ann], "Bob")).toBe("unmatched");
+    expect(await reason([ann, { ...ann, id: "b", realm: "B" }], "Ann")).toBe("ambiguous");
+    expect(officerCharacterText("Daisuke", "none")).toMatch(/^Daisuke has no linked character yet[\s\S]*Daisuke n'a pas encore/);
+    expect(officerCharacterText("Daisuke", "unmatched")).toMatch(/Daisuke's own linked characters/);
   });
   const characters = [{ id: "a", name: "Ann", realm: "Quebec", memberId: "m" }, { id: "b", name: "Ann", realm: "Toronto", memberId: "m" }];
   const findMany = vi.fn().mockResolvedValue(characters);

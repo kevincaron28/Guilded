@@ -2,7 +2,7 @@
 // wait in two rows under them, and the big button plays (or starts) the one who stands there.
 import { useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
@@ -21,6 +21,7 @@ import { effectiveIlvl } from "./gear";
 import { MAX_HERO_LEVEL, nextStage, xpToLevel, type CampaignSave } from "./progress";
 import { KIND_ICON, SLOT_ICON } from "./uiArt";
 import { c } from "./words";
+import { appear } from "../game/motion";
 
 export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onGear: (hero: HeroId) => void; onExit: () => void }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
@@ -54,7 +55,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
           <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON.weapon!, color: "#5fd0ff", onPress: () => onGear(id) }} /></View>
         </> : null}
         <View style={st.shadow} />
-        <Animated.View key={id} entering={ZoomIn.springify().damping(14)} style={{ width: size, height: size }} pointerEvents="none">
+        <Animated.View key={id} entering={appear()} style={{ width: size, height: size }} pointerEvents="none">
           <Animated.Image source={HERO_ART[id]} style={[{ width: size, height: size }, breath]} resizeMode="contain" />
         </Animated.View>
       </View>

@@ -955,6 +955,9 @@ model GuildSettings {
   rankRolesEnabled Boolean @default(true)
   // One-click claim DMs (device-claim-offer.ts): on unless an officer turns them off (/officer character claimdm).
   claimDmEnabled Boolean @default(true)
+  // A character whose first AND last name is exactly one member's Discord name is linked without asking, with a private message
+  // and a "Not mine" button (character-autolink.ts): on unless an officer turns it off (/setup start step 7).
+  nameLinkEnabled Boolean @default(true)
   // Private channel for Discord community officers (not the WoW officers' log): reviews and approvals.
   adminChannelId String?
   // New targeted alerts remain held until audience/channel/cadence approval.

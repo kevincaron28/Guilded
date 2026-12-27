@@ -11,6 +11,8 @@ import { postToLogChannel } from "../services/housekeeping.js";
 import { hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
+import { guildEdition } from "../services/game-edition.js";
+import { pickedClass } from "./edition-choices.js";
 import { characterLinkHelp } from "../services/character-link-prompt.js";
 import { unlinkCharacter } from "../services/character-verify.js";
 import { asLang, t, type Lang } from "../i18n.js";
@@ -65,7 +67,7 @@ export const characterCommand = new SlashCommandBuilder()
     .addUserOption((option) => option.setName("player").setDescription("New owner").setRequired(true)))
   .addSubcommand((subcommand) => subcommand
     .setName("autolink")
-    .setDescription("Link characters named like a member."))
+    .setDescription("Link by full name, ask about the rest."))
   .addSubcommand((subcommand) => subcommand
     .setName("claimdm")
     .setDescription("Claim DMs on or off")
@@ -306,8 +308,14 @@ ${PANEL_HINT}`,
     }
     if (subcommand === "autolink") {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      const linked = await autoLinkUnclaimed(interaction.guild!, prisma, context.guildId);
-      await interaction.editReply({ content: linked.length ? `Asked "Is this your character?" (nothing links unless they say yes): ${linked.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ")}.` : "Nothing new matched by name (a Discord nickname must be the character's name, e.g. \"Ray\" or \"[GOLD] Ray\"). Each owner can DM the bot their character's full name (First Last), or type it in the guild-invite channel; /officer character link does it for them." });
+      const matched = await autoLinkUnclaimed(interaction.guild!, prisma, context.guildId);
+      const list = (rows: typeof matched) => rows.map((row) => `${cleanCharacterName(row.character)} to ${row.member}`).join(", ");
+      const linked = matched.filter((row) => row.linked), asked = matched.filter((row) => !row.linked);
+      await interaction.editReply({ content: [
+        linked.length ? `Linked by full name, each told by private message: ${list(linked)}.` : "",
+        asked.length ? `Asked "Is this your character?" (nothing links unless they say yes): ${list(asked)}.` : "",
+        matched.length ? "" : "Nothing new matched by name. A Discord name that is the character's full name (First Last) links it; a looser match asks the member. Each owner can DM the bot their character's full name, or type it in the guild-invite channel; /officer character link does it for them."
+      ].filter(Boolean).join("\n").slice(0, 2000), allowedMentions: { parse: [] } });
       return;
     }
     const wanted = interaction.options.getString("name", true).trim();
@@ -324,7 +332,7 @@ ${PANEL_HINT}`,
     memberId: context.memberId,
     name: interaction.options.getString("name", true),
     realm: interaction.options.getString("realm") ?? await defaultRealm(context.guildId),
-    className: interaction.options.getString("class", true),
+    className: pickedClass(interaction.options.getString("class", true), await guildEdition(prisma, context.guildId)),
     isMain: interaction.options.getBoolean("main", true)
   };
   const spec = interaction.options.getString("spec");

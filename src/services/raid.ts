@@ -14,7 +14,8 @@ import { SIGNUP_CHARACTER_SELECT } from "./character-display.js";
 import { raidPreset } from "./raid-presets.js";
 import { dpsKind, signupSpec, specsForRole, type DpsKind } from "./dps-kind.js";
 import { fittingCoreSpec } from "./core-spec.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { editionClass } from "./edition-facts.js";
+import { guildEdition } from "./game-edition.js";
 import { applyAbsencesToRaid } from "./mobile-absences.js";
 
 const activeSignupStatuses: RaidSignupStatus[] = ["SIGNED_UP"];
@@ -464,7 +465,7 @@ export function createRaidService(database: PrismaClient) {
     // The class picked under the signup reply by a member with no saved character. A damage player whose melee or
     // ranged group turns out to be full moves to the waitlist, as if they had signed up knowing it.
     async setSignupClass(raidId: string, guildId: string, memberId: string, className: string) {
-      if (!(FOREVER_CLASSES as readonly string[]).includes(className)) throw new Error("Unknown class.");
+      if (!editionClass(className, await guildEdition(database, guildId))) throw new Error("Unknown class.");
       return locked(raidId, async tx => {
         const raid = await getRaid(raidId, guildId, tx);
         if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");

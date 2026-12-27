@@ -4,7 +4,7 @@
 import { readable } from "../play/readable";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { crowdThin } from "../play/save";
 import { paidKills } from "../campaign/blitz";
@@ -43,6 +43,7 @@ import { Outlined } from "../play/Outlined";
 import { GLASS, GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
 import { SHORT_PHONE, fitSize, twoLines } from "./textFit";
 import { SeasonGainLine } from "./SeasonGainLine";
+import { PRESS, appear, rise } from "./motion";
 
 interface Done { won: boolean; first: boolean; boss: string; art: number | undefined; kills: number; xp: number; gold: number; embers: number; renown: number; level: number | null; points: number }
 
@@ -141,7 +142,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
         </View>
         <View style={st.head}>
           <Text style={st.tag}>{def.tag[lang].toUpperCase()}</Text>
-          <Animated.View entering={ZoomIn.springify().damping(13)}><Outlined size={titleSize} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{name}</Outlined></Animated.View>
+          <Animated.View entering={appear()}><Outlined size={titleSize} color="#ffd23c" edge="#6a2a00" width={small ? 3 : 4}>{name}</Outlined></Animated.View>
           {live && twist ? <Text style={st.twist}>{twist.text[lang]}</Text> : null}
         </View>
 
@@ -151,10 +152,10 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           {live && goal ? <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "prize", label: ew(lang, claims.length ? "claim" : "nextPrize"), sub: `${short(Math.min(metricValue(state, goal.metric), goal.need))}/${short(goal.need)}`, art: GLYPHS.gift, color: "#ffc94a", hot: claims.length > 0, onPress: toPrizes }} /></View> : null}
           {starBoss ? <>
             <View style={st.shadow} />
-            <Animated.View entering={ZoomIn.springify().damping(12)} style={{ width: bossSize, height: bossSize }} pointerEvents="none">
+            <Animated.View entering={appear()} style={{ width: bossSize, height: bossSize }} pointerEvents="none">
               <Animated.Image source={HEADLINER_ART[starBoss.id] ?? portraitOf(starBoss.id)} style={[{ width: bossSize, height: bossSize }, breath, phase === "soon" && { tintColor: "#1a0c24" }]} resizeMode="contain" />
             </Animated.View>
-            {beaten ? <Animated.View entering={ZoomIn.delay(200).springify().damping(9)} style={st.stampBig}><Outlined size={small ? 26 : 32} color="#9be08a" edge="#12330c">{`✓ ${ew(lang, "beaten").toUpperCase()}`}</Outlined></Animated.View> : null}
+            {beaten ? <Animated.View entering={appear(200)} style={st.stampBig}><Outlined size={small ? 26 : 32} color="#9be08a" edge="#12330c">{`✓ ${ew(lang, "beaten").toUpperCase()}`}</Outlined></Animated.View> : null}
           </> : null}
         </View> : <View style={{ height: 40 }} />}
 
@@ -190,7 +191,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
             {def.parade.map((stage, i) => {
               const isOpen = open.includes(stage), won = state.stamps.includes(stage), boss = bossOf(stage), date = shortDate(lang, addDays(def.start, i));
               return <Pressable key={stage} onPress={() => start(stage)} disabled={!isOpen || !hero || !Game} accessibilityRole="button" accessibilityLabel={isOpen || won ? `${boss?.name[lang]}${won ? `. ${ew(lang, "beaten")}` : ""}` : ew(lang, "opensOn", { date })}
-                style={({ pressed }) => [st.cell, pressed && { transform: [{ scale: 0.93 }] }]}>
+                style={({ pressed }) => [st.cell, pressed && { transform: [{ scale: PRESS }] }]}>
                 <View style={[st.ring, { borderColor: won ? "#7fd67f" : isOpen ? (stage === head ? "#ff6a3a" : "#ffc94a") : "#4a3a62" }]}><Image source={portraitOf(boss?.id ?? "")} style={[st.ringImg, !isOpen && !won && { opacity: 0.22 }]} /></View>
                 {won ? <View style={[st.mark, { backgroundColor: "#3fa04a" }]}><Text style={st.markText}>✓</Text></View> : !isOpen && live ? <View style={st.mark}><Glyph k="lock" size={15} /></View> : null}
                 <Text style={[st.cellText, won ? { color: "#9be08a" } : isOpen ? null : { color: "#a99bc0" }]} numberOfLines={1} adjustsFontSizeToFit>{won ? ew(lang, "beaten") : isOpen ? ew(lang, "fight") : live ? date : " "}</Text>
@@ -213,7 +214,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
           </View>)}
         </> : null}
 
-        <StylePicker lang={lang} account={account} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
+        <StylePicker lang={lang} account={account} hero={hero ?? "warrior"} portrait={portrait} heroColor={heroDef?.color ?? colors.gold} change={change} heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
       </View>
     </ScrollView>
 
@@ -230,7 +231,7 @@ function GoalRow({ lang, goal, portrait, value, state, canClaim, delay, color, o
   const name = k === "title" ? titleName(lang, id) : k === "frame" ? frameDef(id)?.name[lang] : lookDef(id)?.name[lang];
   const kind = sw(lang, k === "frame" ? "kindFrame" : k === "look" ? "kindLook" : "kindTitle");
   const look = k === "look" ? lookDef(id) : null;
-  return <Animated.View entering={FadeInDown.delay(delay)} style={[st.goal, canClaim && st.goalReady, state === "claimed" && { borderColor: "#3f7a44" }]}>
+  return <Animated.View entering={rise(delay)} style={[st.goal, canClaim && st.goalReady, state === "claimed" && { borderColor: "#3f7a44" }]}>
     <View style={[st.prize, { borderColor: canClaim ? "#ffe08a" : state === "claimed" ? "#7fd67f" : color }]}>
       {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} style={st.goalPlate}><View /></Nameplate>
         : look ? <View style={st.prizeImg}><Image source={portrait} style={st.prizeImg} /><Image source={portrait} style={[st.prizeImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /></View>
@@ -256,14 +257,14 @@ function EventResult({ lang, def, done, canGo, onAgain, onBack }: { lang: Lang; 
     <Image source={eventScene(def.id)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: done.won ? 1 : 0.45 }]} resizeMode="cover" />
     {done.won ? <Confetti count={30} height={760} /> : null}
     <View style={[st.result, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 14 }]}>
-      <Animated.View entering={ZoomIn.springify().damping(9)}>{lines.map((line) => <View key={line} style={{ marginBottom: -6 }}><Outlined size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#ffd23c" : "#ff7a6a"} edge={done.won ? "#6a2a00" : "#2a0808"} width={4}>{line}</Outlined></View>)}</Animated.View>
+      <Animated.View entering={appear()}>{lines.map((line) => <View key={line} style={{ marginBottom: -6 }}><Outlined size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#ffd23c" : "#ff7a6a"} edge={done.won ? "#6a2a00" : "#2a0808"} width={4}>{line}</Outlined></View>)}</Animated.View>
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        {done.art !== undefined ? <Animated.Image entering={ZoomIn.springify().damping(11)} source={done.art} style={{ width: size, height: size, opacity: done.won ? 1 : 0.75 }} resizeMode="contain" /> : null}
+        {done.art !== undefined ? <Animated.Image entering={appear()} source={done.art} style={{ width: size, height: size, opacity: done.won ? 1 : 0.75 }} resizeMode="contain" /> : null}
         {done.first ? <Text style={st.firstWin}>{ew(lang, "firstWin", { name: done.boss })}</Text> : null}
       </View>
       <Outlined size={small ? 48 : 60} color="#ffd23c" edge="#6a2a00" width={4}>{done.kills.toLocaleString()}</Outlined>
       <Text style={[st.goalName, { marginTop: -8 }]}>{ew(lang, "cleared")}</Text>
-      {done.level !== null ? <Animated.View entering={ZoomIn.delay(200).springify().damping(8)}><Outlined size={28} color="#9be08a" edge="#12330c">{ew(lang, "levelUp", { n: done.level })}</Outlined></Animated.View> : null}
+      {done.level !== null ? <Animated.View entering={appear(200)}><Outlined size={28} color="#9be08a" edge="#12330c">{ew(lang, "levelUp", { n: done.level })}</Outlined></Animated.View> : null}
       <Pill style={{ marginTop: 8 }}>{ew(lang, "gain", { x: done.xp.toLocaleString(), e: done.embers, r: done.renown })}</Pill>
       {done.gold ? <Money copper={done.gold} /> : null}
       {done.points ? <SeasonGainLine lang={lang} n={done.points} style={[st.small, { color: seasonGainLine(lang, done.points).color }]} /> : null}

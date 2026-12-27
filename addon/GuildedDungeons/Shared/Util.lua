@@ -97,7 +97,13 @@ local function anchorFractions(point)
 end
 local function cardRect(f)
   local l, r, t, b = f.GetLeft and f:GetLeft(), f.GetRight and f:GetRight(), f.GetTop and f:GetTop(), f.GetBottom and f:GetBottom()
-  if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number" then return l, r, t, b end
+  if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number" then
+    -- The game gives a frame's edges in its own scale: the main window at 60% or 150% (/guilded menu scale) is measured in
+    -- the screen's units, or the windows beside it land on top of it (150%) or far from it (60%).
+    local own, screen = f.GetEffectiveScale and f:GetEffectiveScale(), UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    local k = type(own) == "number" and type(screen) == "number" and screen > 0 and own / screen or 1
+    return l * k, r * k, t * k, b * k
+  end
   -- Not laid out yet: from its first anchor to UIParent and its size.
   if not (f.GetPoint and f.GetWidth and f.GetHeight and UIParent and UIParent.GetWidth and UIParent.GetHeight) then return end
   local ok, point, rel, relPoint, x, y = pcall(f.GetPoint, f, 1)
@@ -216,6 +222,17 @@ local function placeOnce(frame, gap)
     end
     if frame.Raise then frame:Raise() end
   end)
+end
+-- (27 Dec 2026, in-game test) Roster admin stayed on top of every page chosen after it. Choosing a page in the main window
+-- closes the officer windows that lie over it; one that stands beside it, or was dragged clear of it, stays.
+function util.closeCovering()
+  local main = _G.GuildedPanel
+  if not (main and main.IsShown and main:IsShown()) then return end
+  local l, r, t, b = cardRect(main)
+  if not l then return end
+  for _, o in ipairs(shownOfficerWindows(main)) do
+    if o.l < r and o.r > l and o.b < t and o.t > b and o.frame.Hide then o.frame:Hide() end
+  end
 end
 function util.placeBeside(frame, gap)
   if not (frame and frame.GetWidth and UIParent and UIParent.GetWidth) then return false end
@@ -859,7 +876,7 @@ end
 -- A party invite now. Returns true when the game took it without refusing; false (nothing sent) in combat, in a
 -- group I do not lead, after a refusal on this build, or when the player switched direct invites off.
 function util.partyInvite(name, why, allowRaid)
-  if type(name) ~= "string" or name == "" or isSecret(name) or name:find("[|%c]") then return false end
+  if type(name) ~= "string" or isSecret(name) or name == "" or name:find("[|%c]") then return false end
   if util.inCombat() or not util.directInviteOn() or not util.canPartyInvite(allowRaid) then return false end
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
   if type(invite) ~= "function" then return false end
@@ -877,7 +894,7 @@ end
 -- known-good path: a refusal is remembered per client build (state.refusedGuild) and the button shows the copy box from
 -- then on. Never in combat, never without CanGuildInvite, and the name has no realm part.
 function util.guildInvite(name)
-  if type(name) ~= "string" or name == "" or isSecret(name) or name:find("[|%c]") then return false end
+  if type(name) ~= "string" or isSecret(name) or name == "" or name:find("[|%c]") then return false end
   if util.inCombat() or not util.directInviteOn("guild") then return false end
   -- (9.5.2) Owner test of 23 Nov 2026: WoW Forever refuses C_GuildInfo.Invite even from the click of a plain button ("Guilded has
   -- been blocked from an action only available to the Blizzard UI", then the copy box). So on Forever the API is not called at

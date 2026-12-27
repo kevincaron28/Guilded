@@ -156,12 +156,27 @@ local function playerGUID()
   local guid = UnitGUID and UnitGUID("player")
   return usable(guid) and guid or nil
 end
+-- The Forever client gives a character's LAST name where other clients give the realm (UnitFullName's second return), so
+-- earlier versions filed each character under a "realm" of its own: "Lebowski Banker - Banker". That is no realm.
+local FOREVER_REALM = "Forever" -- used when the game names no realm and no earlier data does either
+local function isLastName(name, realm)
+  return usable(name) and usable(realm) and #name > #realm + 1 and name:sub(-#realm - 1) == " " .. realm
+end
+local function splitKey(key)
+  if type(key) ~= "string" then return nil end
+  return key:match("^(.-) %- (.+)$")
+end
+local function ownLastName()
+  if not UnitName then return nil end
+  local _, last = UnitName("player")
+  return usable(last) and last or nil
+end
 local function clientRealm()
   local realm = GetRealmName and GetRealmName()
   if not usable(realm) and GetNormalizedRealmName then realm = GetNormalizedRealmName() end
   if not usable(realm) and UnitFullName then
     local _, fullRealm = UnitFullName("player")
-    realm = fullRealm
+    realm = not (usable(fullRealm) and fullRealm == ownLastName()) and fullRealm or nil
   end
   return usable(realm) and realm ~= "Unknown" and realm or nil
 end
@@ -171,9 +186,9 @@ local function legacyRealm()
   local settings = type(db.settings) == "table" and db.settings or {}
   if usable(settings.realm) and settings.realm ~= "Unknown" then return settings.realm end
   local only
-  for _, c in pairs(type(db.chars) == "table" and db.chars or {}) do
+  for key, c in pairs(type(db.chars) == "table" and db.chars or {}) do
     local r = type(c) == "table" and c.realm
-    if usable(r) and r ~= "Unknown" then
+    if usable(r) and r ~= "Unknown" and not isLastName(splitKey(key), r) then
       if only and only ~= r then return nil end
       only = r
     end
@@ -184,12 +199,13 @@ function ns.realmName()
   local realm, guid = clientRealm(), playerGUID()
   local saved = ns.db().settings.realmByCharacter
   if realm and guid then saved[guid] = realm end
+  if guid and usable(saved[guid]) and saved[guid] == ownLastName() then saved[guid] = nil end
   if not realm and guid and usable(saved[guid]) then realm = saved[guid] end
   if not realm then
     -- WoW Forever often names no realm. Data saved before 0.3 used the realm last named
     -- (settings.realm) or the one TSM keyed every character with; keep using it so this
     -- character's ledger and prices stay where they are. /gc realm changes it.
-    realm = legacyRealm()
+    realm = legacyRealm() or (ownLastName() and FOREVER_REALM) or nil
     if realm and guid then saved[guid] = realm end
   end
   return realm or "Unknown"
@@ -794,6 +810,166 @@ function ns.fixUnknownRealm()
   -- Unknown house prices have no trustworthy realm provenance and stay isolated.
 end
 
+-- Which keys of `chars` are filed under a last name instead of a realm, and where they belong: the realm the same
+-- character was saved under before, else `fallback`. Returns { [wrong key] = right key }, { [last name] = right realm }.
+function ns.nameRealmKeys(chars, fallback)
+  local realms, before = {}, {}
+  for key in pairs(chars) do
+    local name, realm = splitKey(key)
+    if isLastName(name, realm) then realms[realm] = fallback end
+  end
+  if not next(realms) then return {}, realms end
+  for key in pairs(chars) do
+    local name, realm = splitKey(key)
+    if name and not realms[realm] and realm ~= "Unknown" then
+      before[name] = before[name] == nil and realm or before[name] == realm and realm or false
+    end
+  end
+  local keys = {}
+  for key in pairs(chars) do
+    local name, realm = splitKey(key)
+    if name and realms[realm] then
+      local right = before[name] or fallback
+      keys[key] = name .. " - " .. right
+      if isLastName(name, realm) then realms[realm] = right end
+    end
+  end
+  return keys, realms
+end
+
+local function filled(t) return type(t) == "table" and next(t) ~= nil end
+
+-- One profession saved twice: the rank comes from `new`; the recipes from the last time its window was read, because the
+-- game gives the rank at every login but the recipes only in that window.
+local function joinProfession(new, old)
+  if type(old) ~= "table" then return new end
+  if type(new) ~= "table" then return old end
+  if filled(old.known) and (not filled(new.known) or (tonumber(old.at) or 0) > (tonumber(new.at) or 0)) then
+    new.known, new.at = old.known, old.at
+  end
+  for field, value in pairs(old) do if new[field] == nil then new[field] = value end end
+  return new
+end
+
+-- One character saved twice: the one seen last wins, each place it holds things comes from the newest look at it, and
+-- what only the other one knows (class, professions, recipes) is kept. An empty table never replaces a filled one.
+local function joinCharacter(a, b)
+  if type(b) ~= "table" then return a end
+  if type(a) ~= "table" or a.placeholder then return b end
+  if b.placeholder then return a end
+  local new, old = a, b
+  if (tonumber(b.seen) or 0) > (tonumber(a.seen) or 0) then new, old = b, a end
+  for _, where in ipairs({ "bags", "bank", "mail", "auctions" }) do
+    local at = where .. "At"
+    local newAt, oldAt = tonumber(new[at]), tonumber(old[at])
+    local empty = type(new[where]) ~= "table" or next(new[where]) == nil
+    if type(old[where]) == "table" and ((oldAt and oldAt > (newAt or 0)) or (empty and not newAt)) then
+      new[where], new[at] = old[where], old[at]
+    end
+  end
+  if type(new.prof) == "table" and type(old.prof) == "table" then
+    for name, p in pairs(old.prof) do new.prof[name] = joinProfession(new.prof[name], p) end
+  end
+  if type(new.levelSwaps) == "table" and type(old.levelSwaps) == "table" then
+    for name, list in pairs(old.levelSwaps) do if not filled(new.levelSwaps[name]) then new.levelSwaps[name] = list end end
+  end
+  -- The mailbox and the auctions as last seen carry their own time.
+  for _, field in ipairs({ "inbox", "listings" }) do
+    local a, b = new[field], old[field]
+    if type(b) == "table" and (type(a) ~= "table" or (tonumber(b.at) or 0) > (tonumber(a.at) or 0)) then new[field] = b end
+  end
+  if filled(old.profSeen) and not filled(new.profSeen) and not new.noProf then new.profSeen = old.profSeen end
+  for field, value in pairs(old) do if new[field] == nil then new[field] = value end end
+  if filled(new.profSeen) then new.noProf = nil end
+  return new
+end
+
+-- `rename` of a characters table: joins what ends up under one key.
+function ns.renameCharacters(chars, keys)
+  for wrong, right in pairs(keys) do
+    local c = chars[wrong]
+    chars[wrong] = nil
+    if type(c) == "table" then
+      local joined = joinCharacter(c, chars[right])
+      if joined.realm ~= nil or not joined.placeholder then joined.realm = select(2, splitKey(right)) end
+      chars[right] = joined
+    end
+  end
+end
+
+-- The other house's prices: averages stay with the house that was scanned whole, the latest search updates what is listed.
+local function joinHouse(into, from)
+  into.prices = type(into.prices) == "table" and into.prices or {}
+  local whole = (tonumber(from.lastFullScan) or 0) > (tonumber(into.lastFullScan) or 0)
+  for id, e in pairs(type(from.prices) == "table" and from.prices or {}) do
+    local mine = into.prices[id]
+    if type(mine) ~= "table" then into.prices[id] = e
+    elseif type(e) == "table" and (tonumber(e.seen) or 0) > (tonumber(mine.seen) or 0) then
+      if whole then into.prices[id] = e else mine.seen, mine.min, mine.qty = e.seen, e.min, e.qty end
+    end
+  end
+  if whole then into.lastFullScan = from.lastFullScan end
+  for field, value in pairs(from) do if into[field] == nil then into[field] = value end end
+end
+
+-- Every other place that names a character by its key (ledger rows, sent mail, roles, the craft queue, daily runs).
+local function renameKeys(t, keys)
+  local moved
+  for k, v in pairs(t) do
+    if type(v) == "table" then renameKeys(v, keys) elseif keys[v] then t[k] = keys[v] end
+    if keys[k] then moved = moved or {}; moved[#moved + 1] = k end
+  end
+  for _, k in ipairs(moved or {}) do
+    if t[keys[k]] == nil then t[keys[k]] = t[k] end
+    t[k] = nil
+  end
+end
+
+-- Puts characters filed under their last name back under their realm, with their gold history, prices and ledger. Runs at
+-- every login and does nothing once the data is right.
+local NOT_KEYED = { chars = true, gold = true, realms = true, names = true, items = true, vendor = true, recovery = true, legacyLedger = true }
+function ns.fixNameRealms()
+  if ns.unsupportedSchema() then return 0 end
+  local db = ns.db()
+  local keys, realms = ns.nameRealmKeys(db.chars, legacyRealm() or FOREVER_REALM)
+  if not next(realms) then return 0 end
+  local saved, count = db.settings.realmByCharacter, 0
+  for wrong, right in pairs(keys) do
+    local c, name, realm = db.chars[wrong], splitKey(wrong)
+    if isLastName(name, realm) then count = count + 1 end
+    if type(c) == "table" and usable(c.guid) then saved[c.guid] = select(2, splitKey(right)) end
+    local log = db.gold[wrong]
+    if type(log) == "table" then
+      if type(db.gold[right]) ~= "table" then db.gold[right] = log
+      else
+        for _, point in ipairs(log) do
+          if type(point) == "table" and type(point[1]) == "number" then ns.recordGold(right, point[2], point[1] * 3600, db) end
+        end
+      end
+      db.gold[wrong] = nil
+    end
+  end
+  for guid, realm in pairs(saved) do if realms[realm] then saved[guid] = nil end end
+  ns.renameCharacters(db.chars, keys)
+  for last, realm in pairs(realms) do
+    for _, faction in ipairs({ "Horde", "Alliance", "Neutral" }) do
+      local wrong, right = last .. " - " .. faction, realm .. " - " .. faction
+      local house = db.realms[wrong]
+      if type(house) == "table" then
+        if type(db.realms[right]) == "table" then joinHouse(db.realms[right], house) else db.realms[right] = house end
+        db.realms[wrong] = nil
+      end
+    end
+  end
+  for field, value in pairs(db) do
+    if type(value) == "table" and not NOT_KEYED[field] then renameKeys(value, keys) end
+  end
+  ns.inventoryRevision = (ns.inventoryRevision or 0) + 1
+  if ns.forgetKnown then ns.forgetKnown() end
+  if ns.pricesChanged then ns.pricesChanged() end
+  return count
+end
+
 local function hasData(db)
   if type(db) ~= "table" then return false end
   for _, key in ipairs({"realms", "chars", "groups", "items", "gold", "names"}) do
@@ -878,6 +1054,7 @@ ns.on("PLAYER_LOGIN", function()
     ns.tell(L("Saved data uses a newer GoldCandle version. Changes in this session will not be saved."))
   end
   db.settings.nativeLogin = true
+  ns.fixNameRealms()
   ns.fixUnknownRealm()
   local c = ns.char()
   c.name, c.realm, c.faction, c.guid = ns.playerName(), ns.realmName(), ns.faction(), playerGUID()

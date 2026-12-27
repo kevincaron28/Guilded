@@ -144,7 +144,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
           let authorized = true;
           const character = settings?.characterSignups ? await pickSignupCharacter(i, guildId, member.id, async choice => {
             authorized = await checkCoreAccess(choice, core.id); return authorized;
-          }) : null;
+          }, false, { guildId, core, memberId: member.id, player: person.displayName }) : null;
           if (!authorized) return;
           if (settings?.characterSignups && !character) continue;
           await coreService.addMember(guildId, core.id, member.id, addingMode.role, addingMode.bench, character?.id);

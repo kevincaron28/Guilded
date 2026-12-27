@@ -203,7 +203,7 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
           if (!person || person.user.bot) continue;
           const member = await guildService.ensureMember(guildId, userId, person.displayName);
           const settings = await guildService.getSettings(guildId);
-          const character = settings?.characterSignups ? await pickSignupCharacter(i, guildId, member.id) : null;
+          const character = settings?.characterSignups ? await pickSignupCharacter(i, guildId, member.id, undefined, false, { guildId, core, memberId: member.id, player: person.displayName }) : null;
           if (settings?.characterSignups && !character) continue;
           await coreService.addMember(guildId, coreId, member.id, mode.role, mode.bench, character?.id);
           added.push(person.displayName);

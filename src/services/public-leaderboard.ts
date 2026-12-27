@@ -62,7 +62,7 @@ import { weekKeyOf } from "./world-pvp.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
 import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
-import { earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
+import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
 
 // Public dungeon leaderboards (7.0, roadmap request 6; 7.1 season pages). Layout inspired by
@@ -1290,6 +1290,15 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   }
 
   /** The guild rankings, optionally scoped to one realm or faction (their own addresses; the filter form still works from there). */
+  /** The written part of the guild rankings page (Kevin, 27 December 2026): what the list is, how it is scored and how a guild gets on it. Main board only. */
+  function guildRankingsAbout(ctx: WebContext): string {
+    const { t, lang } = ctx;
+    return `<section class="about-rankings"><h2>${t("About these rankings", "À propos de ce classement")}</h2>`
+      + `<p>${t(`Guilded ranks WoW Forever guilds by their dungeon runs. Each finished run is scored by comparing the group's time with that route's target time, and a player's best routes count toward their score. A guild's score in a level bracket adds up its ${GUILD_COUNT} best players there, so a small, active guild can rank next to a much bigger one.`, `Guilded classe les guildes de WoW Forever selon leurs donjons. Chaque essai terminé reçoit un score en comparant le temps du groupe au temps cible de ce parcours, et les meilleurs parcours d'un joueur comptent dans son score. Le score d'une guilde dans une tranche de niveaux additionne ses ${GUILD_COUNT} meilleurs joueurs de cette tranche : une petite guilde active peut donc se classer à côté d'une guilde beaucoup plus grande.`)}</p>`
+      + `<p>${t("Level brackets keep guilds of different levels apart: a guild that is still levelling is compared with other levelling guilds, not with level 60 raiders. The Season tab covers the whole season, and This week shows the current week only, which is the place to spot a guild on the rise.", "Les tranches de niveaux séparent les guildes de niveaux différents : une guilde qui monte encore de niveau est comparée aux autres guildes en montée, pas aux raideurs de niveau 60. L'onglet Saison couvre toute la saison, et Cette semaine montre seulement la semaine en cours, l'endroit pour repérer une guilde qui monte.")}</p>`
+      + `<p>${t("Want your guild on the list? Install the free Guilded addon, link your characters, and have an officer publish your runs with /mod leaderboard in Discord. Guilds that don't use Guilded can still show up from public runs once at least two of their characters are seen.", "Vous voulez voir votre guilde dans la liste? Installez l'addon gratuit Guilded, liez vos personnages et demandez à un officier de publier vos essais avec /mod leaderboard dans Discord. Les guildes qui n'utilisent pas Guilded peuvent quand même apparaître grâce aux essais publics, dès qu'au moins deux de leurs personnages sont vus.")}</p>`
+      + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("Dungeon runs guide →", "Guide des donjons →")}</a></p></section>`;
+  }
   async function guildsBoard(request: WebContext, kit: WebKit, scope?: { realm?: string; faction?: string; title: string }): Promise<WebResponse> {
     const ctx: WebContext = scope ? { ...request, request: { ...request.request, query: new URLSearchParams([...[...request.request.query].filter(([key]) => key !== "realm" && key !== "faction"), ...(scope.realm ? [["realm", scope.realm]] : []), ...(scope.faction ? [["faction", scope.faction]] : [])] as [string, string][]) } } : request;
     const { t, lang } = ctx;
@@ -1302,6 +1311,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const base = "/leaderboards/guilds/";
     const body = PAGE_CSS + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), scope ? link("/leaderboards/guilds/", lang) : null], ...(scope ? [[scope.title, null] as [string, null]] : [])], escapeHtml)
       + `${sectionArt("guilds")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${scope?.title ?? t("Guild rankings", "Classement des guildes")}</h1>`
+      + (scope ? "" : `<p class="lead">${t("The strongest guilds on WoW Forever, ranked by the dungeon runs their members finish. The rankings update as new runs come in, so check back after your guild's next dungeon night.", "Les guildes les plus fortes de WoW Forever, classées selon les donjons que leurs membres terminent. Le classement se met à jour à chaque nouvel essai : revenez après la prochaine soirée de donjons de votre guilde.")}</p>`)
       + `<p class="muted">${t(`A guild's score in a level bracket is its ${GUILD_COUNT} best members' scores added up. Guilds that use Guilded count their linked characters. Other guilds are listed from public runs, by the in-game guild their players' clients showed (at least two characters), and count those players.`, `Le score d'une guilde dans une tranche de niveaux additionne les scores de ses ${GUILD_COUNT} meilleurs membres. Les guildes qui utilisent Guilded comptent leurs personnages liés. Les autres guildes sont listées à partir des essais publics, selon la guilde en jeu affichée par le client de leurs joueurs (au moins deux personnages), et comptent ces joueurs.`)}</p>`
       + periodDates(ctx, period) + views(ctx, "guilds", filters)
       + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link(base, lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link(base, lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>`
@@ -1309,7 +1319,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<h2>${t("By level bracket", "Par tranche de niveaux")}</h2>`
       + bracketSwitch(ctx, periodRules(period).brackets, (chosenBracket(periodRules(period).brackets, filters.bracket))?.key ?? null, (key) => link(base, lang, { season: filters.season, period: filters.week ? "week" : null, bracket: key }))
       + periodRules(period).brackets.filter((b) => b.key === (chosenBracket(periodRules(period).brackets, filters.bracket)?.key ?? b.key)).slice(0, 1).map((b) => `<section><h3>${escapeHtml(bracketName(ctx, b.key))}</h3>${guildTable(ctx, ranks.filter((r) => r.bracket === b.key), 50)}</section>`).join("")
-      + `<p class="muted">${t("Officers publish their guild's runs with /mod leaderboard in Discord.", "Les officiers publient les essais de leur guilde avec /mod leaderboard dans Discord.")}</p>`;
+      + `<p class="muted">${t("Officers publish their guild's runs with /mod leaderboard in Discord.", "Les officiers publient les essais de leur guilde avec /mod leaderboard dans Discord.")}</p>`
+      + (scope ? "" : guildRankingsAbout(ctx));
     return kit.page(200, scope?.title ?? t("Guild rankings", "Classement des guildes"), body, { shareImage: "/images/social/og-guilds.jpg", description: t("WoW Forever guild rankings by dungeon score: each guild's five best members per level bracket.", "Classement des guildes WoW Forever par score de donjon : les cinq meilleurs membres de chaque guilde par tranche de niveaux.") });
   }
 
@@ -1719,7 +1730,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // (10.0) Role grades this season: a separate badge from the time-based score (role-grades.ts).
     const myGrades = me && deps.store.characterGrades ? await cached(`grades:${characterId(me)}`, () => deps.store.characterGrades!(me.character)).catch(() => []) : [];
     const gradeRole = (role: string) => role === "TANK" ? t("Tank", "Tank") : role === "HEALER" ? t("Healer", "Soigneur") : t("DPS", "DPS");
-    const roleGradesHtml = myGrades.length ? `<h2>${t("Role grades", "Notes par rôle")}</h2>`
+    const roleGradesHtml = myGrades.length ? `<h2>${t("Role grades", "Notes par rôle")} ${betaTag(t)}</h2>${betaNote(t)}`
       + table([t("Role", "Rôle"), t("Grade", "Note"), t("Best", "Meilleure"), t("Dungeons", "Donjons")], myGrades.map((g) => `<tr><td>${roleEmblem(g.role)}${escapeHtml(gradeRole(g.role))}</td><td class="num">${gradeHtml(g.early ? { early: g.grade } : g.grade, t)}</td><td class="num">${gradeHtml(g.early ? { early: g.best } : g.best, t)}</td><td class="num">${g.dungeons}</td></tr>`), [1, 2, 3])
       + (myGrades.some((g) => g.early) ? `<p class="muted grade-note">${escapeHtml(earlyText(t))}</p>` : "")
       + `<p class="muted">${t("0 to 100 against the same role in the same dungeon this season, from the game's damage meter. It never changes the score above.", "De 0 à 100 face au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais le score ci-dessus.")} <a href="${link("/leaderboards/roles/", lang)}">${t("Role boards", "Classements par rôle")}</a></p>`
@@ -1893,7 +1904,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, RunGrade>()) : new Map<string, RunGrade>();
     const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : grades.get(gradeKeyOf(p.character)) ?? (p.displayName ? grades.get(gradeKeyOf(p.displayName)) : undefined);
     const showGrades = run.players.some((p) => gradeOf(p) !== undefined);
-    const partyTable = table([t("Character", "Personnage"), t("Class", "Classe"), t("Role", "Rôle"), t("Level", "Niveau"), ...(showGrades ? [t("Grade", "Note")] : [])],
+    const partyTable = table([t("Character", "Personnage"), t("Class", "Classe"), t("Role", "Rôle"), t("Level", "Niveau"), ...(showGrades ? [`${t("Grade", "Note")} ${betaTag(t)}`] : [])],
       run.players.map((p) => { const grade = gradeOf(p); return `<tr><td>${who(ctx, p)}</td><td class="c-${classSlug(p.className)}">${p.className ? escapeHtml(classLabel(p.className, lang)) : ""}</td><td>${roleEmblem(p.role)}${p.role ? escapeHtml(roleLabel(p.role, lang)) : ""}</td><td class="num">${p.level ?? "?"}</td>${showGrades ? `<td class="num">${grade === undefined ? "" : gradeHtml(grade, t)}</td>` : ""}</tr>`; }), showGrades ? [3, 4] : [3]);
     // Why someone in the party has no grade, or only an early one (a missing grade used to say nothing and looked broken).
     const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
@@ -1903,7 +1914,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
       + (verdict.reason ? `<p>${escapeHtml(unrankedText(ctx, verdict.reason))}</p>` : "")
-      + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + gradeHint
+      + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
       + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd, noindex: true });

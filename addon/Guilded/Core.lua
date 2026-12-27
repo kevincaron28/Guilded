@@ -596,6 +596,20 @@ function ns.effectiveStanding(rawName, coreId)
   return { ep = ep, gp = gp, pr = ep / math.max(1, gp + math.max(0, baseGp)) }
 end
 
+-- What this PC recorded for a character in one pool: a raid core's own pool, or the guild's (coreId nil).
+-- (27 Dec 2026, in-game test of 10.4.0) account.ep and account.gp only hold the guild pool, so a guild with points per raid
+-- core saw "EP 0 GP 0" after an award.
+function ns.recordedHere(rawName, coreId)
+  local account = db and db.epgp and db.epgp[normalizeName(rawName) or ""]
+  if not account then return nil end
+  if not coreId then return account.ep or 0, account.gp or 0 end
+  local ep, gp = 0, 0
+  for _, entry in ipairs(account.ledger or {}) do
+    if entry.coreId == coreId and not entry.voided then ep, gp = ep + (entry.epAmount or 0), gp + (entry.gpAmount or 0) end
+  end
+  return ep, gp
+end
+
 local function changeEpgp(rawName, rawAmount, reason, kind, quiet)
   local spec = EPGP_KINDS[kind]
   local name = normalizeName(rawName)
@@ -635,7 +649,7 @@ local function changeEpgp(rawName, rawAmount, reason, kind, quiet)
     id = id, pending = true, coreId = coreId, epAmount = epAmount, gpAmount = gpAmount, type = spec.type or kind, reason = reason,
     at = now(), by = playerName(), raid = activeRaid and activeRaid.id
   })
-  logEvent(spec.type or kind, { name = name, epAmount = epAmount, gpAmount = gpAmount, reason = reason })
+  logEvent(spec.type or kind, { id = id, raid = activeRaid and activeRaid.id, name = name, epAmount = epAmount, gpAmount = gpAmount, reason = reason })
   -- Other officers in the group count it at once (handlePeerLedger).
   local channel = util.groupChannel()
   if channel then comm.send(PREFIX, string.format("LEDGER|%s|%s|%d|%d|%s", id, name, epAmount, gpAmount, coreId or ""), channel, nil, nil, "interactive") end

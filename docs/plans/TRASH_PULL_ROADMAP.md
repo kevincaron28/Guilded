@@ -24,6 +24,8 @@ Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
 
+**What is left before the launch, in order, and what could move the date: [TRASH_PULL_LAUNCH.md](TRASH_PULL_LAUNCH.md)** (checked 26 December 2026).
+
 ## Purchases and rewards (plan of 25 December 2026)
 
 The rule: sell looks and thanks, never strength. Embers, gold and gear are never for sale, nothing paid is random, and no ad or offer pops up by itself.
@@ -67,8 +69,9 @@ answer it, because each phone reports its own first day, "back the day after" an
 
 - [x] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Connected and live since 26 December 2026, 4:36 AM; the numbers fill in from the launch.
 - [x] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`), merged 26 December 2026 (#1963). A branch made before it still reaches the live game when its tests run: merge main into it first.
+- [x] The launch day on the dashboard is 7 January 2027, the same as the Great Pull's first day. Google decides the real day, so the dashboard gets a field to change it (owner-dashboard, 26 December 2026).
 - [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
-- [ ] **Where players lose**: built 26 December 2026 (branch `trash-pull-loss-zones`, dashboard branch `claude/trash-pull-loss-zones`). One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win. Order: deploy the dashboard, then the bot, then release a game version that sends them (after 1.3.2).
+- [x] **Where players lose**: merged and on the live bot and dashboard, 26 December 2026; it fills from the first game version after 1.3.2. One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win.
 
 ## The redesign: what is left for after the launch
 

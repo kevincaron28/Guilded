@@ -33,6 +33,18 @@ export function skipTarget(target: number, tally: BossTally | null | undefined, 
   if (!tally || tally.killed >= tally.total || tally.total <= 0) return target;
   return Math.max(1, Math.round(target * (1 - share * (tally.total - tally.killed) / tally.total)));
 }
+/**
+ * A skip with its own target (ROADMAP WS16): once enough groups killed the same bosses of a route, their typical time is the target instead
+ * of the shared share. `part` is that time as a part of the route's whole target, so it follows level differences and later corrections of
+ * the target. Example: a Dire Maul North tribute run leaves Captain Kromcrush alive on purpose and still takes most of a full clear.
+ */
+export interface SkipPart { dungeonKey: string; missed: string[]; part: number; runs: number }
+export const sameBosses = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+/** The target of a run under boss rule 3: its own bosses' measured target when the season has one, else the shared share. */
+export function matchedTarget(target: number, run: { key: string; tally: BossTally | null; missed: readonly string[] | null }, rule: { share: number; skips?: readonly SkipPart[] | undefined }): number {
+  const own = run.missed?.length ? rule.skips?.find((skip) => skip.dungeonKey === run.key && sameBosses(skip.missed, run.missed!)) : undefined;
+  return own ? Math.max(1, Math.round(target * own.part)) : skipTarget(target, run.tally, rule.share);
+}
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
 export const ON_TARGET_POINTS = 200;
 
@@ -45,6 +57,14 @@ export interface BossTally { killed: number; total: number }
  * with fewer than two required bosses, no encounters at all, or a Scarlet Monastery run whose wing cannot be told.
  */
 export function bossTally(instanceId: number, encounters: unknown): BossTally | null {
+  const read = readBosses(instanceId, encounters);
+  return read && { killed: read.killed, total: read.total };
+}
+/** The required bosses this run left alive, by name: empty for a full clear, null when they cannot be named (no tally, or a kill the list does not know). */
+export function missedBosses(instanceId: number, encounters: unknown): string[] | null {
+  return readBosses(instanceId, encounters)?.missed ?? null;
+}
+function readBosses(instanceId: number, encounters: unknown): (BossTally & { missed: string[] | null }) | null {
   const routes = routesOfInstance(instanceId);
   if (!routes.length || !Array.isArray(encounters)) return null;
   const events = encounters.filter((raw): raw is { id?: unknown; name?: unknown; kind?: unknown; success?: unknown } => !!raw && typeof raw === "object");
@@ -57,13 +77,14 @@ export function bossTally(instanceId: number, encounters: unknown): BossTally | 
   if (!route) return null;
   const required = route.bosses.filter((boss) => !boss.optional);
   if (required.length < 2) return null;
-  const matched = required.filter((boss) => boss.final || kills.some((e) => isBoss(boss, e))).length;
-  if (!route.unverified) return { killed: matched, total: required.length };
+  const missed = required.filter((boss) => !boss.final && !kills.some((e) => isBoss(boss, e))).map((boss) => boss.name);
+  const matched = required.length - missed.length;
+  if (!route.unverified) return { killed: matched, total: required.length, missed };
   // An unverified list (Season 2 endgame, no Forever ids yet): a kill that matches no boss of the list is a boss we cannot name (a French
   // client, a renamed boss), and counts toward the required ones. Each distinct unknown kill counts once; never above the total.
   const unknown = new Set(kills.filter((e) => !route.bosses.some((boss) => isBoss(boss, e)))
     .map((e) => typeof e.id === "number" ? `#${e.id}` : `n:${String(e.name ?? "").toLowerCase()}`)).size;
-  return { killed: Math.min(required.length, matched + unknown), total: required.length };
+  return { killed: Math.min(required.length, matched + unknown), total: required.length, missed: unknown ? null : missed };
 }
 
 /** The lowest score of a counted run (the shared floor of the rating). */
@@ -83,6 +104,10 @@ export const BOSS_RULE_TEXT_V3 = {
   en: "Skipping bosses is fine: every run is rated against a target that matches the bosses it killed. A run that kills every boss gets the full target; each boss a run skips makes its target a little shorter, because the run has less to do. Skip runs keep the same badges and weekly bonus, and have their own quick run record beside the full clear record.",
   fr: "Sauter des boss est permis : chaque essai est évalué contre une cible qui correspond aux boss tués. Un essai qui tue tous les boss a la cible complète; chaque boss sauté raccourcit un peu la cible, car il y a moins à faire. Ces essais gardent les mêmes badges et le même bonus hebdomadaire, et ont leur propre record de run rapide à côté du record de donjon complet."
 } as const;
+const OWN_TARGET_TEXT = {
+  en: " Where enough groups skip the same bosses, their usual time is the target.",
+  fr: " Là où assez de groupes sautent les mêmes boss, leur temps habituel sert de cible."
+} as const;
 /** The rule in plain words, for "How scores work" (public pages and the Discord guide). */
 export const BOSS_RULE_TEXT = {
   en: "Bosses count: a run that kills every boss of the dungeon keeps its full time score. A run that skips bosses is rated against the same target, but its time score is capped at the on-target score (200) and multiplied by the share of bosses killed, so skipping never beats a full clear.",
@@ -90,9 +115,9 @@ export const BOSS_RULE_TEXT = {
 } as const;
 
 /** The rule text, with the date it took effect when it was switched on in a running season. */
-export function bossRuleText(lang: "en" | "fr", rule: { version?: number; since?: string | undefined } | undefined): string {
+export function bossRuleText(lang: "en" | "fr", rule: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined): string {
   const day = rule?.since ? rule.since.slice(0, 10) : null;
-  return (rule?.version === 3 ? BOSS_RULE_TEXT_V3 : rule?.version === 2 ? BOSS_RULE_TEXT_V2 : BOSS_RULE_TEXT)[lang] + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
+  return (rule?.version === 3 ? BOSS_RULE_TEXT_V3 : rule?.version === 2 ? BOSS_RULE_TEXT_V2 : BOSS_RULE_TEXT)[lang] + (rule?.version === 3 && rule.skips?.length ? OWN_TARGET_TEXT[lang] : "") + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
 }
 
 export function validTally(killed: unknown, total: unknown): boolean {
@@ -103,7 +128,7 @@ export function validTally(killed: unknown, total: unknown): boolean {
  * Every optional scoring rule a season carries, in plain words (12 Dec 2026 scoring review): the boss rule, the softer curve and the review
  * hold. Empty when the season has none of them.
  */
-export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }): string[] {
+export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }): string[] {
   const fr = lang === "fr";
   const out: string[] = [];
   if (rules.bossScoring) out.push(bossRuleText(lang, rules.bossScoring));

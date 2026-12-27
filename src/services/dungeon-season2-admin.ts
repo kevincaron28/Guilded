@@ -88,6 +88,8 @@ export function season2Embed(review: Season2Review): EmbedBuilder {
       r.added ? `${r.name} · **${minutes(r.targetSec)}** · ${r.basis === "carried" ? "provisional, no data" : `new route, ${r.basis} (${r.samples})`}`
         : `${r.name} · ${minutes(r.previousSec)} → **${minutes(r.targetSec)}** · ${r.basis}${r.basis === "carried" ? "" : ` (${r.samples})`}`).join("\n").slice(0, 1024) });
   }
+  if (proposal.skips.length) embed.addFields({ name: "Skips with their own target", value: proposal.skips.map(s =>
+    `${proposal.rows.find(r => r.key === s.dungeonKey)!.name} without ${s.missed.join(", ")} · **${minutes(Math.round(proposal.rows.find(r => r.key === s.dungeonKey)!.targetSec * s.part))}** (${s.runs})`).join("\n").slice(0, 1024) });
   const o = loaded.observations;
   const routed = new Set(proposal.rules.routes.map(r => r.instanceId));
   const unrated = o.unrated.filter(u => !routed.has(u.instanceId));

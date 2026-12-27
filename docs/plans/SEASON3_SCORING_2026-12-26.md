@@ -41,7 +41,14 @@ The bot measures them again from its own runs when the season is activated.
    its own end-of-run card; the bot's score is always the real one.
 3. `/guilded-season season2-review`, then `/guilded-season season2-activate date:2027-01-27`. Never before this change is live.
 
-## Later
+## Skips with their own target (ROADMAP WS16, built 27 December 2026)
 
-A Dire Maul North tribute run leaves Captain Kromcrush alive on purpose. Once a route has 8 runs that killed the same bosses, their own
-median could replace the shared formula (ROADMAP WS16).
+A Dire Maul North tribute run leaves Captain Kromcrush alive on purpose. Once 8 runs by 3 groups (one time per group and day, the same
+evidence as a full clear target) left the same bosses of a route alive, their median is the target of that skip, in place of the shared
+share. It is stored as a part of the route's whole target (`bossScoring.skips`), so level differences and later corrections of the target
+still apply, and it stays between half the target and the whole target. Every other skip keeps the shared share. The bot measures these
+when the season is reviewed or activated, from the season that ends, and never carries them over. `season2-review` lists them. The addon's
+own end-of-run card still estimates with the shared share; the bot's score is the real one.
+
+Blackmaw Hold and Shaper's Terrace are routes of Season 3 (`SEASON3_ROUTES`: level 60, 35 minutes from the bracket plan, moved by the clears
+Season 2 recorded). Season 2 does not change.

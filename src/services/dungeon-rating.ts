@@ -7,7 +7,7 @@ import { foreverNameMatches, foreverSameName } from "../../companion/character-i
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { currentEdition } from "./edition-context.js";
 import type { Lang } from "../i18n.js";
-import { bossAdjusted, bossTally, skipAdjustedSeconds, skipTarget, validTally, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossAdjusted, bossTally, skipAdjustedSeconds, matchedTarget, missedBosses, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
@@ -249,7 +249,8 @@ function baseVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   // Boss-skip scoring (only when the season's rules carry it): the bosses of this dungeon the run killed.
   const tally = rules.bossScoring && !reason && target ? bossTally(run.instanceId, data?.encounters) : null;
   const bossPart = tally ? { bosses: tally } : {};
-  const matched = (seconds: number) => rules.bossScoring?.version === 3 ? skipTarget(seconds, tally, rules.bossScoring.share) : seconds;
+  const missed = tally && tally.killed < tally.total ? missedBosses(run.instanceId, data?.encounters) : null;
+  const matched = (seconds: number) => rules.bossScoring?.version === 3 ? matchedTarget(seconds, { key: route.key, tally, missed }, rules.bossScoring) : seconds;
   if (scoring && !reason && band && target) {
     const below = Math.max(0, ...knownLevels(run).map(p => band.min - p.minLevel));
     const factor = Math.max(0.5, 1 - scoring.timePerLevel * overlevelBy(run, band) + scoring.timePerLevel * below);

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { classLabel, shownEdition, specClassLabel } from "./i18n";
 
 describe("classLabel", () => {
+  it("names the classes of Mists Classic and Retail in both languages", () => {
+    expect([classLabel("DEATHKNIGHT", "en"), classLabel("Death Knight", "fr"), classLabel("Demon Hunter", "fr"), classLabel("monk", "fr"), classLabel("Evoker", "fr")])
+      .toEqual(["Death Knight", "Chevalier de la mort", "Chasseur de démons", "Moine", "Évocateur"]);
+  });
   it("reads the server's capitals and lower case as a class name, in the member's language", () => {
     expect(classLabel("PALADIN", "en")).toBe("Paladin");
     expect(classLabel("warlock", "fr")).toBe("Démoniste");
     expect(classLabel("Priest", "fr")).toBe("Prêtre");
-    expect(classLabel("Death Knight", "en")).toBe("Death knight");
+    expect(classLabel("Time Walker", "en")).toBe("Time walker");
   });
   it("shows nothing for a missing class", () => {
     expect(classLabel(null, "en")).toBe("");

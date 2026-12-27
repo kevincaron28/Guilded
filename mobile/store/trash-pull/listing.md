@@ -23,7 +23,7 @@ retire pour de bon. Un pack mécène ajoute du style, jamais de puissance. Aucun
 
 Roguelite dungeon crawler RPG: pull the trash, drop the boss, raid with friends.
 
-**Full description (4000 max, 3,502 used):**
+**Full description (4000 max, 3,515 used):**
 
 Waiting for the raid to form? Kill the time in a dungeon. Trash Pull is a fast action RPG and roguelite dungeon crawler made for raid nights, lunch breaks and the bus ride home.
 
@@ -33,7 +33,7 @@ THE DAILY CRYPT
 One new crypt every day, the same for every player in the world. One minute, one omen that changes the rules, one Crypt Lord at the end. Chain kills for combo points, climb the daily leaderboard, then share your result as a spoiler-free strip of coloured squares.
 
 THE GREAT PULL: OUR LAUNCH EVENT
-Over 18 days, 16 headliner bosses arrive one a day, each with a giant horde, matched to your hero's level. Missed one? It stays open to the end. Win titles, frames and hero looks to keep. Nothing in the event makes you stronger, and nothing in it is for sale.
+It opens with the game: over 18 days, 16 headliner bosses arrive one a day, each with a giant horde, matched to your hero's level. Missed one? It stays open to the end. Win titles, frames and hero looks to keep. Every prize for beating them is for show, and nothing in the event is for sale.
 
 A CAMPAIGN FROM LEVEL 1 TO 60
 Eight zones, from the green hills of Brightvale to the rust and rot of Blightmarch. Hunt named monsters, hold the line, beat elites and clear eight dungeons, from the Candle Mine to the Tomb of the Sand King. Your hero keeps their level, gear and talents. Clear it all and Heroic dungeons open.
@@ -54,7 +54,7 @@ THE HALL
 Every campaign and co-op run earns renown and embers, win or lose. Spend them in the Hall on upgrades shared by all your heroes, and move them around for free whenever you like.
 
 FEELS LIKE RAID NIGHT
-An MMO-style screen with an action bar, nameplates, boss shouts, loot colours and gold, silver and copper. Painted monsters, music and sound effects made for the game.
+An MMO-style screen with an action bar, nameplates, boss shouts, loot colours and gold, silver and copper. Painted monsters and an orchestral score.
 
 PLAY YOUR WAY
 • Play offline any time: practice on a random crypt, no connection needed
@@ -79,7 +79,7 @@ Trash Pull is an original game by the maker of Guilded. It is not affiliated wit
 
 Donjon rogue-lite : pull les trash, tombe le boss, fais des raids entre amis.
 
-**Description complète (4000 max, 3,874 utilisés) :**
+**Description complète (4000 max, 3,908 utilisés) :**
 
 Le raid tarde à se former ? Tue le temps dans un donjon. Trash Pull est un RPG d'action et un jeu de donjon rogue-lite, rapide, fait pour les soirs de raid, la pause du midi et le trajet en bus.
 
@@ -89,7 +89,7 @@ LA CRYPTE DU JOUR
 Une nouvelle crypte chaque jour, la même pour tous les joueurs du monde. Une minute, un présage qui change les règles, un Seigneur de la crypte au bout. Enchaîne les victimes pour le combo, grimpe au classement du jour, puis partage ton résultat en petits carrés de couleur, sans rien divulgâcher.
 
 LE GRAND MÉNAGE : L'ÉVÉNEMENT DE LANCEMENT
-En 18 jours, 16 têtes d'affiche arrivent une par jour, chacune avec une horde géante, au niveau de ton héros. Tu en manques une ? Elle reste ouverte jusqu'à la fin. Gagne des titres, des cadres et des allures à garder. Rien dans l'événement ne te rend plus fort, et rien n'y est à vendre.
+Il commence avec la sortie du jeu : en 18 jours, 16 têtes d'affiche arrivent une par jour, chacune avec une horde géante, au niveau de ton héros. Tu en manques une ? Elle reste ouverte jusqu'à la fin. Gagne des titres, des cadres et des allures à garder. Les prix gagnés contre elles sont purement décoratifs, et rien n'est à vendre dans l'événement.
 
 UNE CAMPAGNE DU NIVEAU 1 AU NIVEAU 60
 Huit zones, des collines vertes de Clairval à la rouille de la Marche-Rouille. Chasse des monstres nommés, tiens la position, bats des élites et vide huit donjons, de la mine aux chandelles au tombeau du Roi des sables. Ton héros garde son niveau, son équipement et ses talents. Finis tout et les donjons héroïques s'ouvrent.
@@ -110,7 +110,7 @@ LE HALL
 Chaque partie de campagne et de coop rapporte de la renommée et des braises, victoire ou défaite. Dépense-les au Hall en améliorations partagées par tous tes héros, et déplace-les gratuitement quand tu veux.
 
 COMME UN SOIR DE RAID
-Un écran façon MMO avec barre d'action, plaques de nom, cris de boss, couleurs du butin et or, argent et cuivre. Des monstres peints, de la musique et des effets sonores créés pour le jeu.
+Un écran façon MMO avec barre d'action, plaques de nom, cris de boss, couleurs du butin et or, argent et cuivre. Des monstres peints et une musique orchestrale.
 
 JOUE COMME TU VEUX
 • Entraînement hors ligne à tout moment sur une crypte au hasard

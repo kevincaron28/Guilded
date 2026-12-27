@@ -1,7 +1,7 @@
-// Level-up cards in a party, the way the one-minute fight deals them: the whole party levels on the same step (experience is
-// shared), so the world slows down for everyone at once while the cards are up. The relay keeps sending 30 steps a second; while
-// the cards are up only one in four moves the world. Every phone gets the same steps and counts them the same way from the party's
-// own state, never from a clock, so they stay in step. It is on only when every seat says its game knows it (SeatAccount.cards).
+// Level-up cards beside AI allies, the way the one-minute fight deals them: the world slows down while my cards are up, only one
+// step in four moves it, and it goes on as soon as I choose. A party of real players never slows down (with five, nearly every
+// stretch ran its full two seconds waiting for the last to choose): there the cards come at full speed behind a shield (engine
+// CARD_SHIELD). Counted from the party's own state, never from a clock.
 import { type PartyInput, type PartyRun } from "../play/engine";
 
 /** One step of the world for this many of the relay's while the cards are up, for at most this many (2.2 seconds, as in a solo fight). */

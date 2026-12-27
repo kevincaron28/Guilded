@@ -9,6 +9,7 @@ import { heroPower, heroSave, judge, newSave, reward, stageRun } from "../mobile
 import { bountyDay } from "../mobile/src/campaign/bounties.js";
 import { grantRun, hallPrice, HALL, heatOf, buyHall, newAccount, renownLevel, withAccount } from "../mobile/src/campaign/account.js";
 import { claimDaily } from "../mobile/src/game/dailyGifts.js";
+import { openWallet, shinies } from "../mobile/src/game/shinies.js";
 import { play, upkeep } from "./trash-pull-balance-sim.js";
 
 const arg = (name: string, or: string) => (process.argv.indexOf(name) > 0 ? process.argv[process.argv.indexOf(name) + 1]! : or);
@@ -20,6 +21,7 @@ const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) +
 for (const def of HEROES.filter((h) => !only.length || only.includes(h.id))) {
   const save = newSave(), hero = def.id;
   let account = newAccount(), at = 0, seed = Number(arg("--seed", "1")) * 1_000_003 + HEROES.indexOf(def) * 7919;
+  openWallet(account); // the shop is open from the first day
   for (let d = 0; d < days; d++) {
     const day = addDay("2027-04-01", d), start = account.embers;
     account = claimDaily(account, day).account;
@@ -46,6 +48,6 @@ for (const def of HEROES.filter((h) => !only.length || only.includes(h.id))) {
     }
     for (let i = 0; i < 50; i++) { const next = HALL.filter((x) => (account.hall[x.id] ?? 0) < x.ranks).sort((a, b) => hallPrice(a, (account.hall[a.id] ?? 0) + 1) - hallPrice(b, (account.hall[b.id] ?? 0) + 1)).find((x) => buyHall(account, x.id)); if (!next) break; }
     const b = account.bounty!;
-    writeSync(1, `${JSON.stringify({ hero, day: d + 1, fights: n, wins, minutes: Math.round(secs / 6) / 10, runs: run$, bounties: bounty$, gifts, done: b.paid.filter(Boolean).length, kinds: b.list.map((x, i) => `${x.kind}${x.need}${b.paid[i] ? "" : "-"}`), doneAt, stage: at, renown: renownLevel(account.renown).level })}\n`);
+    writeSync(1, `${JSON.stringify({ hero, day: d + 1, shinies: shinies(account), fights: n, wins, minutes: Math.round(secs / 6) / 10, runs: run$, bounties: bounty$, gifts, done: b.paid.filter(Boolean).length, kinds: b.list.map((x, i) => `${x.kind}${x.need}${b.paid[i] ? "" : "-"}`), doneAt, stage: at, renown: renownLevel(account.renown).level })}\n`);
   }
 }

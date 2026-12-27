@@ -66,6 +66,8 @@ export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: n
   const wear = HERO_LOOK.wear?.(hero) ?? {}, dressed = !!(wear.set ?? wear.back ?? wear.pet);
   const art = HERO_LOOK.skin ? skinWin(HERO_LOOK.skin, hero) : winArt(hero, tier), wash = HERO_LOOK.tint;
   const float = useBreath();
+  // an outfit stands taller than its box (hats, antlers): a little smaller, so it stays under the stage's name
+  const figure = wear.set ? size * 0.86 : size;
   const star = Math.round(size * 0.2);
   return <View style={[st.hero, { height: size + star * 0.45 }]}>
     <View style={[st.center, { top: size * 0.5 }]} pointerEvents="none"><Rays color="#ffe08a" big={size * 1.35} /></View>
@@ -73,7 +75,7 @@ export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: n
     <View style={[st.ground, { width: size * 0.8, top: size * 0.9 }]} />
     <Animated.View entering={appear()}>
       <Animated.View style={float}>
-        {dressed ? <HeroFigure hero={hero} size={size} outfit={wear} strike {...(wear.set ? {} : { plain: art })} /> : <Image source={art} style={{ width: size, height: size }} />}
+        {dressed ? <View style={{ marginTop: size - figure }}><HeroFigure hero={hero} size={figure} outfit={wear} strike {...(wear.set ? {} : { plain: art })} /></View> : <Image source={art} style={{ width: size, height: size }} />}
         {wash && !wear.set ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] }]} /> : null}
       </Animated.View>
     </Animated.View>

@@ -39,6 +39,12 @@ done
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
+if [ -n "${STORE_SHOTS:-}" ]; then
+  adb install -r "$apk"
+  status=0; python3 "$here/trash-pull-store-shots.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$STORE_SHOTS" || status=$?
+  adb emu kill || true
+  exit $status
+fi
 status=0
 python3 "$here/android-smoke.py" "$apk" "$pkg" "$out" || status=$?
 # Trash Pull: the same build on the days its calendar opens things (events, raids, the season).

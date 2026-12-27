@@ -815,11 +815,11 @@ end
 local function targetFullName()
   if ns.util and ns.util.unitKey then
     local ok, full = pcall(ns.util.unitKey, "target")
-    if ok and type(full) == "string" and full ~= "" and not (ns.isSecret and ns.isSecret(full)) and full:find(" ", 1, true) then return full end
+    if ok and type(full) == "string" and not (ns.isSecret and ns.isSecret(full)) and full ~= "" and full:find(" ", 1, true) then return full end
   end
   if not UnitName then return nil end
   local ok, first, second = pcall(UnitName, "target")
-  if not ok or type(first) ~= "string" or first == "" or (ns.isSecret and ns.isSecret(first)) then return nil end
+  if not ok or type(first) ~= "string" or (ns.isSecret and ns.isSecret(first)) or first == "" then return nil end
   if not first:find(" ", 1, true) and type(second) == "string" and not (ns.isSecret and ns.isSecret(second)) and second:match("^%S+$") then
     return first .. " " .. second
   end
@@ -858,13 +858,13 @@ function targetInfo(opponent)
     local guild
     if GetGuildInfo then
       local okGuild, text = pcall(GetGuildInfo, "target")
-      if okGuild and type(text) == "string" and text ~= "" and not (ns.isSecret and ns.isSecret(text)) then guild = text end
+      if okGuild and type(text) == "string" and not (ns.isSecret and ns.isSecret(text)) and text ~= "" then guild = text end
     end
     -- The opponent's own realm (UnitFullName gives none for a player of my realm): never assume it is mine.
     local realm
     if UnitFullName then
       local okRealm, _, text = pcall(UnitFullName, "target")
-      if okRealm and type(text) == "string" and text ~= "" and #text <= 60 and not (ns.isSecret and ns.isSecret(text)) and not text:find("[|%c]") then realm = text:gsub("%s", "") end
+      if okRealm and type(text) == "string" and not (ns.isSecret and ns.isSecret(text)) and text ~= "" and #text <= 60 and not text:find("[|%c]") then realm = text:gsub("%s", "") end
     end
     return { name = name, level = level and level > 0 and level or nil, class = type(file) == "string" and file:match("^%u+$") or nil, guild = guild, realm = realm }
   end)

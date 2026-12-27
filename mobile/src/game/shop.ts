@@ -12,8 +12,8 @@ export interface ShopItem { id: string; kind: ShopKind; name: Text; text: Text; 
 export const SHOP: readonly ShopItem[] = [
   { id: "bandit_king", kind: "set", hero: "rogue", product: "set_bandit_king", name: t("Bandit King", "Roi des bandits"),
     text: t("If it shines, it's already in his bag. The crown too.", "Si ça brille, c'est déjà dans son sac. La couronne aussi.") },
-  { id: "ashen_sovereign", kind: "set", hero: "warrior", product: "set_ashen_sovereign", name: t("Ashen Sovereign", "Souverain de cendre"),
-    text: t("Forged in a dead volcano. It didn't stay dead.", "Forgé dans un volcan éteint. Il ne l'est pas resté.") },
+  { id: "gravekeeper", kind: "set", hero: "warrior", product: "set_gravekeeper", name: t("Gravekeeper", "Gardien des tombes"),
+    text: t("Graves dug, graves guarded. Knocking from inside is extra.", "Tombes creusées, tombes gardées. Frapper de l'intérieur, c'est en plus.") },
   { id: "snowy_owl", kind: "set", hero: "mage", product: "set_snowy_owl", name: t("Snowy Owl Sage", "Sage harfang"),
     text: t("He sees everything. He judges most of it.", "Il voit tout. Il juge presque tout.") },
   { id: "ghostbone", kind: "back", product: "back_ghostbone", name: t("Ghostbone Wings", "Ailes d'os spectrales"),

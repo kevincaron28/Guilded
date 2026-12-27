@@ -113,7 +113,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
 
 /** One piece on the shelf: its picture and its price, or a mark when it is owned or worn. */
 function Tile({ item, lang, lit, owned, worn, price, onPress }: { item: ShopItem; lang: Lang; lit: boolean; owned: boolean; worn: boolean; price: string | null; onPress: () => void }) {
-  const art = SHOP_ART[item.id], tag = worn ? "✓✓" : owned ? "✓" : item.embers ? String(item.embers) : price ?? "";
+  const art = SHOP_ART[item.id], tag = worn ? sh(lang, "worn") : owned ? sh(lang, "owned") : item.embers ? String(item.embers) : price ?? "";
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name[lang]}. ${tag}`} accessibilityState={{ selected: lit }} style={[st.tile, lit && st.tileLit]}>
     {/* an outfit's tile shows the hero from the waist up */}
     {art !== undefined ? <Image source={art} style={item.kind === "set" ? st.bust : st.thing} resizeMode="contain" />

@@ -37,7 +37,7 @@ Prices are proposals; Kevin decides.
 | Piece | French | For | Price | Product |
 | --- | --- | --- | --- | --- |
 | Bandit King | Roi des bandits | Rogue outfit | CA$3.99 | `set_bandit_king` |
-| Ashen Sovereign | Souverain de cendre | Warrior outfit | CA$3.99 | `set_ashen_sovereign` |
+| Gravekeeper | Gardien des tombes | Warrior outfit | CA$3.99 | `set_gravekeeper` |
 | Snowy Owl Sage | Sage harfang | Mage outfit | CA$3.99 | `set_snowy_owl` |
 | Ghostbone Wings | Ailes d'os spectrales | Every hero | CA$2.99 | `back_ghostbone` |
 | Scraps the Raccoon | Grappille le raton | Every hero | CA$2.99 | `pet_scraps` |

@@ -3,6 +3,8 @@ import type { Lang } from "../i18n";
 
 const S = {
   title: { en: "Shop", fr: "Boutique" },
+  owned: { en: "Yours", fr: "À toi" },
+  worn: { en: "Worn", fr: "Porté" },
   tabPaid: { en: "Collection", fr: "Collection" },
   tabEmbers: { en: "For embers", fr: "En braises" },
   tabMine: { en: "Mine", fr: "À moi" },

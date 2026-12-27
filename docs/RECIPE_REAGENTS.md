@@ -28,6 +28,16 @@ Field Guide, Trapper's Workbench), Centaur Hoofwarmers (Leatherworking) is new, 
 Skywall Souffle, SAF-T Tabs, SAF-T Copper Bomb). `recipes.csv` also has `yellow` and `grey`, the skill where a recipe turns yellow
 and grey. The skill that learns a recipe is not in the client tables (trainers are server data), so it is not there.
 
+**Hotfixes.** Blizzard also changes recipes between builds, and a build's own tables don't show it. On 8 December 2026 191 recipes
+changed, most of them sold for reputation and nearly all cheaper (Tailoring 101, Leatherworking 35, Blacksmithing 32, Enchanting 18,
+Engineering 5), and on 11 December 26 Alchemy recipes. The extractor now asks wago.tools for the tables with hotfixes applied
+(`useHotfixes=1`). On 26 December the 217 recipes were corrected without a new extraction: 207 from the hotfixed tables that
+Trading-Wow keeps in `src/data/recipes.json` (build 1.60.1.71427; every other recipe that file has already matched), and 10 enchants
+it leaves out from the list of changes wow.gg published. Blizzard's notes give the amounts of the Alchemy recipes. Only reagents
+changed: how many a craft makes and the yellow and grey skills stay. Not checked against the hotfixed tables: the other 170
+enchants, 26 Poisons and 3 Engineering tinkers, which that file leaves out (no published change names them). Build 71427 also has six recipes this list lacks (they make items 266144 to 266147, 266149
+and 266150): the next extraction adds them.
+
 Dungeons: `npm run dungeons:extract` writes `data/dungeons/encounters.csv` (every dungeon and raid of the client with its boss
 encounter ids, from Map and DungeonEncounter). `tests/dungeon-encounters-data.test.ts` fails when a boss list in
 `src/services/dungeon-bosses.ts` misses a boss or id the client has, or when an addon final-boss id is not a list's final boss.

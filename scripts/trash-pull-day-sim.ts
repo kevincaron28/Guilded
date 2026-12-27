@@ -7,7 +7,7 @@ import { HEROES } from "../mobile/src/play/engine.js";
 import { ZONES, ensureCampaignContent } from "../mobile/src/campaign/content.js";
 import { heroPower, heroSave, judge, newSave, reward, stageRun } from "../mobile/src/campaign/progress.js";
 import { bountyDay } from "../mobile/src/campaign/bounties.js";
-import { grantRun, hallPrice, HALL, buyHall, newAccount, renownLevel, withAccount } from "../mobile/src/campaign/account.js";
+import { grantRun, hallPrice, HALL, heatOf, buyHall, newAccount, renownLevel, withAccount } from "../mobile/src/campaign/account.js";
 import { claimDaily } from "../mobile/src/game/dailyGifts.js";
 import { play, upkeep } from "./trash-pull-balance-sim.js";
 
@@ -32,12 +32,14 @@ for (const def of HEROES.filter((h) => !only.length || only.includes(h.id))) {
       // forward through the campaign; a big fight already won once when the day asks for one; any won fight once all are won
       const cleared = stages.slice(0, at), bigs = cleared.filter((s) => s.kind === "zone" || s.kind === "dungeon");
       const stage = big && bigs.length ? bigs[bigs.length - 1]! : at < stages.length ? stages[at]! : stages[(seed * 31) % stages.length]!;
+      // Heat is a switch the player turns on: one point of it when the day asks for a win with Heat
+      const heat: Record<string, number> = at > 0 && open.list.some((b, i) => b.kind === "heat" && !open.paid[i]) ? { fury: 1 } : {};
       const h = heroSave(save, hero), power = heroPower(hero, h);
       const run = stageRun(hero, h, stage.id, seed++, false, undefined, {});
-      run.mods = withAccount(run.mods!, 0, {}, account.renown, {}); // the cards still locked by renown; the Hall is left out
+      run.mods = withAccount(run.mods!, 0, {}, account.renown, heat); // the cards still locked by renown; the Hall is left out
       const t = play(run, "person", seed, power.secondWind), result = judge(run, stage);
       reward(save, hero, stage.id, run, result, false);
-      const g = grantRun(account, run, stage, result.won, 0, day);
+      const g = grantRun(account, run, stage, result.won, heatOf(heat), day);
       run$ += g.embers; bounty$ += g.bounties.reduce((s, b) => s + b.embers, 0) + g.bountyBonus;
       secs += t.secs; if (result.won) { wins++; if (stage === stages[at]) at++; }
       if (g.bountyBonus && !doneAt) doneAt = n + 1;

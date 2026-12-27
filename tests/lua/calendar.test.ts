@@ -637,3 +637,66 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     expect(t.run("return TRIES")).toBe("1");
   });
 });
+
+// (27 Dec 2026, owner: "make sure they dont also sync to everyones calendar in game but only to those that are supposed to see")
+describe("Calendar.lua private core raids", () => {
+  const CORE = (extra = "") => `GuildedCoreRaids = { { id = "c1", title = "Core night", at = "2026-10-03T18:00:00.000Z", core = "Pull", note = ""${extra} } }
+    CREATEDKINDS = {}
+    C_Calendar.CreatePlayerEvent = function() CREATED = { kind = "player" } end
+    C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title, description = OPENED.description } or nil end
+    C_Calendar.EventCanEdit = function() return OPENED and OPENED.mine == true end
+    C_Calendar.EventInvite = function(name) INVITES = INVITES or {}; INVITES[#INVITES + 1] = name; OPENED.invites[#OPENED.invites + 1] = { name = name, inviteStatus = 0 } end
+    C_Calendar.EventSetInviteStatus = function() STATUS_SET = true end
+    C_Calendar.AddEvent = function()
+      CREATEDKINDS[#CREATEDKINDS + 1] = CREATED.kind
+      EVENTS[3] = EVENTS[3] or {}
+      table.insert(EVENTS[3], { title = CREATED.title, description = CREATED.description, mine = true, invites = {}, calendarType = CREATED.kind == "player" and "PLAYER" or "GUILD_EVENT", eventID = 700,
+        startTime = { year = 2026, month = 10, monthDay = 3, hour = 21, minute = 0 } })
+    end`;
+
+  it("never makes a guild event of one, on any officer's click or by hand", () => {
+    const s = withCalendar();
+    s.run(CORE());
+    cmd(s, "sync");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil");
+    cmd(s, "create");
+    s.run("NS.calendar.createMissing()");
+    expect(s.run("return #CREATEDKINDS")).toBe("0");
+    expect(s.run("return #NS.calendar.discordRaids() .. '/' .. #NS.calendar.coreRaids()")).toBe("0/1");
+  });
+
+  it("the maker's addon adds one event of their own and invites the core, once each, without answering for them", () => {
+    const s = withCalendar({ officer: false });
+    s.run(`NS.sendsToDiscord = function() return true end; ${CORE(', make = true, invite = { "Thrall", "Jaina" }')}`);
+    s.run("NS.calendar.sync(true, true)");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("created");
+    expect(s.run("return table.concat(CREATEDKINDS, ',') .. '|' .. CREATED.description:match('%[.-%]')")).toBe("player|[Guilded raid:c1]");
+    expect(last(s)).toContain("the guild does not see it");
+    s.run("NS.calendar.sync(true, true)");
+    s.run("for i = 1, 12 do NS.calendar.onWorldClick(NOW_UTC + 60 + i * 20) end");
+    expect(s.run("return table.concat(INVITES, ',')")).toBe("Thrall,Jaina");
+    expect(s.run("return #CREATEDKINDS .. tostring(STATUS_SET)")).toBe("1nil");
+    // Deleted by hand: not made again.
+    s.run("EVENTS[3] = {}; NS.calendar.sync(true, true)");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 900))`)).toBe("nil");
+  });
+
+  it("reads the core raid's event for its players, and no other private invitation", () => {
+    const s = withCalendar();
+    s.run(`${CORE()}
+      EVENTS[3] = { { title = "Core night", description = "[Guilded raid:c1]", calendarType = "PLAYER", eventID = 700, startTime = { year = 2026, month = 10, monthDay = 3, hour = 21, minute = 0 }, invites = { { name = "Ann", inviteStatus = 1 } } },
+        { title = "Core night", description = "just drinks", calendarType = "PLAYER", eventID = 701, startTime = { year = 2026, month = 10, monthDay = 3, hour = 22, minute = 0 }, invites = { { name = "Bob", inviteStatus = 1 } } } }`);
+    cmd(s, "sync");
+    expect(s.run("local t = {}; for _, e in ipairs(DB.calendarEvents.events) do t[#t + 1] = e.ref end; return table.concat(t, ',')")).toBe("501,700");
+  });
+
+  it("remembers a client that refuses it, apart from guild events", () => {
+    const s = withCalendar();
+    s.run(`${CORE(', make = true, invite = {}')}; NS.util.clientBuild = function() return "77" end
+      C_Calendar.AddEvent = function() TRIES = (TRIES or 0) + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
+    cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("create-refused");
+    s.run(`NS.calendar.onWorldClick(NOW_UTC + 120)`);
+    expect(s.run("return TRIES .. DB.calendarCoreRefused .. tostring(DB.calendarCreateRefused)")).toBe("177nil");
+  });
+});

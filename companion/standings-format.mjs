@@ -427,9 +427,15 @@ export function standingsToLua(data, shape = null) {
     "-- Upcoming Discord raids (next three weeks): the addon can make in-game calendar events from them.",
     ...((data.raids ?? []).length ? [
       "GuildedRaids = {",
-      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
+      ...data.raids.map(raidToLua),
       "}"
     ] : ["GuildedRaids = nil"]),
+    // (10.4.0) Raids of the player's own raid cores, private until an officer recruits: apart, so no addon makes a guild event of one or passes it on.
+    ...(Array.isArray(data.coreRaids) && data.coreRaids.length ? [
+      "GuildedCoreRaids = {",
+      ...data.coreRaids.slice(0, 50).map(raidToLua),
+      "}"
+    ] : ["GuildedCoreRaids = nil"]),
     // (9.6.5) Raids cancelled on Discord: an officer's addon removes their in-game calendar events.
     ...(Array.isArray(data.cancelledRaids) && data.cancelledRaids.length
       ? [`GuildedCancelledRaids = { ${data.cancelledRaids.filter((id) => typeof id === "string" && /^[\w-]{1,40}$/.test(id)).slice(0, 20).map(luaString).join(", ")} }`]
@@ -540,6 +546,15 @@ export function raidSignupsToLua(signups) {
     .filter((row) => row && typeof row.name === "string" && row.name)
     .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")} }`);
   return rows.length ? `, signups = { ${rows.join(", ")} }` : "";
+}
+
+// One upcoming raid of GuildedRaids or GuildedCoreRaids. `make` and `invite` (core raids only): this player's addon makes the invite-only
+// in-game event, for these characters.
+const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidInviteToLua(raid)} },`;
+function raidInviteToLua(raid) {
+  if (raid.make !== true || !Array.isArray(raid.invite)) return "";
+  const names = raid.invite.filter((name) => typeof name === "string" && name).slice(0, 60).map((name) => luaString(name.slice(0, 40)));
+  return `, make = true, invite = { ${names.join(", ")} }`;
 }
 
 // The names of who answered "can't come" (8 Dec 2026): the addon sets that player's own in-game calendar answer to Declined.

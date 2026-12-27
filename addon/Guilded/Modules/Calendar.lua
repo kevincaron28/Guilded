@@ -368,6 +368,34 @@ function calendar.readDetails(event, info)
   end
 end
 
+-- The core raids this player may see now, and the ones whose event this player's addon made (kept so a cancelled one is still found).
+local function coreEvents()
+  local db = ns.getDb and ns.getDb()
+  if not db then return {} end
+  db.calendarCoreEvents = type(db.calendarCoreEvents) == "table" and db.calendarCoreEvents or {}
+  for id, made in pairs(db.calendarCoreEvents) do
+    if type(made) ~= "table" or (tonumber(made.at) or 0) < serverNow() - 30 * 86400 then db.calendarCoreEvents[id] = nil end
+  end
+  return db.calendarCoreEvents
+end
+local function isCoreRaid(id)
+  if coreEvents()[id] then return true end
+  for _, raid in ipairs(calendar.coreRaids()) do if raid.id == id then return true end end
+  return false
+end
+-- A player event is opened only when its title is a core raid's: other people's private invitations are never read.
+local function maybeCoreEvent(event)
+  local title = string.lower(tostring(event.title or ""))
+  -- "CANCELLED - Molten Core" is still Molten Core's (a longer title is cut there, so its start is enough).
+  if isMarked(event.title) then
+    local rest = title:match("^%S+ %- (.+)$") or ""
+    for _, made in pairs(coreEvents()) do if type(made) == "table" and rest ~= "" and string.sub(string.lower(tostring(made.title or "")), 1, #rest) == rest then return true end end
+  end
+  for _, raid in ipairs(calendar.coreRaids()) do if string.lower(string.sub(raid.title, 1, 30)) == title then return true end end
+  for _, made in pairs(coreEvents()) do if type(made) == "table" and string.lower(tostring(made.title or "")) == title then return true end end
+  return false
+end
+
 local function scanEvents(done)
   if scanning or replying then return end
   if not (C_Calendar and has("GetNumDayEvents") and has("GetDayEvent")) then
@@ -391,7 +419,8 @@ local function scanEvents(done)
       local monthOffset = (day.year - now.year) * 12 + (day.month - now.month)
       for index = 1, (C_Calendar.GetNumDayEvents(monthOffset, day.monthDay) or 0) do
         local event = C_Calendar.GetDayEvent(monthOffset, day.monthDay, index)
-        if event and tostring(event.calendarType) == "GUILD_EVENT" then
+        local kind = event and tostring(event.calendarType)
+        if kind == "GUILD_EVENT" or (kind == "PLAYER" and maybeCoreEvent(event, offset)) then
           local at = eventEpoch(event.startTime or { year = day.year, month = day.month, monthDay = day.monthDay }, offset)
           if at then
             table.insert(found, {
@@ -401,6 +430,7 @@ local function scanEvents(done)
               wall = calendar.wallText(event.startTime),
               -- (11 Dec 2026) The event type the officer picked: the bot makes a Discord raid only for a raid.
               kind = EVENT_KINDS[tonumber(event.eventType) or -1],
+              personal = kind == "PLAYER" or nil,
               monthOffset = monthOffset, day = day.monthDay, index = index
             })
           end
@@ -420,6 +450,13 @@ local function scanEvents(done)
     onOpened = nil
     pcall(function() openFrame:UnregisterEvent("CALENDAR_OPEN_EVENT") end)
     pcall(function() openFrame:UnregisterEvent("CALENDAR_UPDATE_INVITE_LIST") end)
+    -- A player's own event is kept only when it is a core raid's (its Guilded tag says so): nothing else of theirs is saved or sent.
+    for i = #found, 1, -1 do
+      if found[i].personal then
+        if not (found[i].botRaidId and isCoreRaid(found[i].botRaidId)) then editable[found[i].ref] = nil; table.remove(found, i)
+        else found[i].personal = nil end
+      end
+    end
     pcall(removeCancelled, found)
     lastScanAt = serverNow()
     for _, event in ipairs(found) do
@@ -495,7 +532,7 @@ function calendar.reply(ref, answer, done)
       local monthOffset = (day.year - now.year) * 12 + (day.month - now.month)
       for index = 1, (C_Calendar.GetNumDayEvents(monthOffset, day.monthDay) or 0) do
         local event = C_Calendar.GetDayEvent(monthOffset, day.monthDay, index)
-        if event and tostring(event.calendarType) == "GUILD_EVENT" and tostring(event.eventID) == tostring(ref) then
+        if event and (event.calendarType == "GUILD_EVENT" or event.calendarType == "PLAYER") and tostring(event.eventID) == tostring(ref) then
           target = { monthOffset, day.monthDay, index }
           return
         end
@@ -552,11 +589,10 @@ calendar.sync = syncEvents
 -- Discord raids -> the in-game calendar
 -- ---------------------------------------------------------------------
 
--- The upcoming raids the bot wrote next to the standings (GuildedRaids).
-function calendar.discordRaids()
+local function readRaids(list, coreOnly)
   local out = {}
-  if type(GuildedRaids) ~= "table" then return out end
-  for _, raid in ipairs(GuildedRaids) do
+  if type(list) ~= "table" then return out end
+  for _, raid in ipairs(list) do
     local at = type(raid) == "table" and isoEpoch(raid.at)
     if at and at >= serverNow() then local core = type(raid.core) == "string" and raid.core ~= "" and raid.core or nil
       local note = type(raid.note) == "string" and raid.note ~= "" and raid.note or nil
@@ -571,8 +607,23 @@ function calendar.discordRaids()
         signups = type(raid.signups) == "table" and raid.signups or nil,
         open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead,
         -- Who said "can't come" on Discord (names; 8 Dec 2026, missing from an older companion).
-        out = type(raid.out) == "table" and raid.out or nil }) end
+        out = type(raid.out) == "table" and raid.out or nil,
+        coreOnly = coreOnly, make = coreOnly and raid.make == true or nil, invite = coreOnly and type(raid.invite) == "table" and raid.invite or nil }) end
   end
+  table.sort(out, function(a, b) return a.at < b.at end)
+  return out
+end
+
+-- The upcoming raids the bot wrote next to the standings (GuildedRaids): the whole guild may see these.
+function calendar.discordRaids() return readRaids(GuildedRaids) end
+
+-- (27 Dec 2026, owner: "make sure they dont also sync to everyones calendar in game but only to those that are supposed to see")
+-- Raids of this player's own raid cores that no officer recruits for (GuildedCoreRaids). Never a guild event, never passed on to
+-- guildmates. The addon of whoever made the raid (`make`) adds one event only the invited players see, then invites the core.
+function calendar.coreRaids() return readRaids(GuildedCoreRaids, true) end
+function calendar.allRaids()
+  local out = calendar.discordRaids()
+  for _, raid in ipairs(calendar.coreRaids()) do out[#out + 1] = raid end
   table.sort(out, function(a, b) return a.at < b.at end)
   return out
 end
@@ -633,19 +684,20 @@ function calendar.createEvent(raid)
   if not raid then return false, L("No upcoming Discord raid to create.") end
   if scanning then return false, "Calendar scan in progress; try again when it finishes." end
   if InCombatLockdown and InCombatLockdown() then return false, "Sync calendar events outside combat." end
-  if not (C_Calendar and has("CreateGuildSignUpEvent") and has("EventSetTitle") and has("EventSetDate")
+  if not (C_Calendar and has(raid.coreOnly and "CreatePlayerEvent" or "CreateGuildSignUpEvent") and has("EventSetTitle") and has("EventSetDate")
     and has("EventSetTime") and has("AddEvent")) then
     return false, L("This game client cannot create calendar events for addons.")
   end
   if raid.at < serverNow() - 3600 then return false, L("That raid is in the past.") end
-  if alreadyInGame(raid) then return false, L("That raid is already in the game calendar.") end
+  if raid.coreOnly and coreEvents()[raid.id] or alreadyInGame(raid) then return false, L("That raid is already in the game calendar.") end
   local ref = raid.id ~= "" and raid.id or (raid.title .. "|" .. raid.at)
   if pendingCreates[ref] and serverNow() - pendingCreates[ref] < 30 then return false, "Waiting for the calendar to confirm this event. Try again shortly." end
   if has("CanAddEvent") and not C_Calendar.CanAddEvent() then return false, "This character cannot add calendar events right now." end
   local ok, err = pcall(function()
     if has("OpenCalendar") then C_Calendar.OpenCalendar() end
     local clock = serverClock(raid.cal or raid.at)
-    C_Calendar.CreateGuildSignUpEvent()
+    -- A core raid's event is a player event: only the players invited to it see it, never the guild.
+    if raid.coreOnly then C_Calendar.CreatePlayerEvent() else C_Calendar.CreateGuildSignUpEvent() end
     C_Calendar.EventSetTitle(string.sub(raid.title, 1, 30))
     if has("EventSetDescription") then
       local description = raid.note or ("Guilded raid" .. (raid.core and (" - " .. raid.core) or ""))
@@ -661,6 +713,7 @@ function calendar.createEvent(raid)
   end)
   if not ok then return false, tostring(err) end
   pendingCreates[ref] = serverNow()
+  if raid.coreOnly and createAttempt ~= "refused" then coreEvents()[raid.id] = { title = string.sub(raid.title, 1, 30), at = raid.at } end
   return true
 end
 
@@ -844,12 +897,26 @@ function calendar.nextInvite()
     if event.startsAt > serverNow() and event.startsAt - serverNow() <= AUTO_CREATE_AHEAD then refs[#refs + 1] = ref end
   end
   table.sort(refs, function(a, b) return editable[a].startsAt < editable[b].startsAt end)
-  local raids = calendar.discordRaids()
+  local raids = calendar.allRaids()
   local me = UnitName and shortName(UnitName("player")) or nil
   for _, ref in ipairs(refs) do
     local event = editable[ref]
     local raid = raidOfEvent(ref, event, raids)
-    for _, row in ipairs(raid and raid.signups or {}) do
+    -- A core raid's event: the core's characters, then whoever else signed up. They are invited and answer for themselves.
+    if raid and raid.coreOnly then
+      local wantedNames = {}
+      for _, name in ipairs(raid.invite or {}) do wantedNames[#wantedNames + 1] = name end
+      for _, row in ipairs(raid.make and raid.signups or {}) do if type(row) == "table" and (tonumber(row[5]) or 0) > 0 then wantedNames[#wantedNames + 1] = row[1] end end
+      for _, wantedName in ipairs(wantedNames) do
+        local name = calendar.guildName(wantedName)
+        local key = name and (tostring(ref) .. ":" .. shortName(name))
+        local state = key and inviteState[key]
+        if name and shortName(name) ~= me and not (state and state.step == "done") and not event.names[shortName(name)] then
+          return { ref = ref, title = event.title, name = name, key = key, only = true }
+        end
+      end
+    end
+    for _, row in ipairs(raid and not raid.coreOnly and raid.signups or {}) do
       local fresh = type(row) == "table" and type(row[1]) == "string" and (tonumber(row[5]) or 0) > 0
       local name = fresh and calendar.guildName(row[1]) or nil
       local wanted = name and INVITE_STATUS[row[4] or "S"]
@@ -860,7 +927,7 @@ function calendar.nextInvite()
       end
     end
     -- Said "can't come" on Discord but still coming on the event's list: marked Out, so the game list matches Discord.
-    for _, outName in ipairs(raid and raid.out or {}) do
+    for _, outName in ipairs(raid and not raid.coreOnly and raid.out or {}) do
       local name = calendar.guildName(outName)
       local key = name and (tostring(ref) .. ":out:" .. shortName(name))
       local listed = name and event.names[shortName(name)]
@@ -883,7 +950,7 @@ function calendar.nextMove()
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
   if db.calendarMarkRefused == build then return nil end
-  local raids = calendar.discordRaids()
+  local raids = calendar.allRaids()
   for ref, event in pairs(editable) do
     if event.raidId and not movedTried[ref] then
       for _, raid in ipairs(raids) do
@@ -968,6 +1035,13 @@ function calendar.autoWork()
       end
     end
   end
+  -- The maker of a core raid, officer or not: its invite-only event, once.
+  local coreBuild = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  if db.calendarCoreRefused ~= coreBuild and has("CreatePlayerEvent") then
+    for _, raid in ipairs(calendar.coreRaids()) do
+      if raid.make and raid.id ~= "" and raid.at - serverNow() <= AUTO_CREATE_AHEAD and not coreEvents()[raid.id] and not alreadyInGame(raid) then return "create", raid end
+    end
+  end
   local move = calendar.nextMove()
   if move then return "move", move end
   local invite = calendar.nextInvite()
@@ -1006,7 +1080,7 @@ local function inviteStep(item, now)
     end
   elseif listed then
     state.step = "done"
-    if listed.status == INVITED and has("EventSetInviteStatus") then
+    if not item.only and listed.status == INVITED and has("EventSetInviteStatus") then
       ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (Discord sign-up)" }
       ok = pcall(C_Calendar.EventSetInviteStatus, listed.index, item.wanted)
     end
@@ -1086,13 +1160,19 @@ function calendar.onWorldClick(now)
   ns.guardedCall = nil
   local refused = createAttempt == "refused"
   createAttempt = false
+  if refused and item.coreOnly then
+    db.calendarCoreRefused = build
+    coreEvents()[item.id] = nil
+    ns.message(string.format(L("The game refused to add the core raid %s to the calendar by itself. Make a player event and invite the core by hand."), item.title))
+    return "create-refused"
+  end
   if refused then
     db.calendarCreateRefused = build
     ns.message(L("The game refused to add Discord raids to the calendar by itself. Use /guilded calendar create."))
     return "create-refused"
   end
   if not ok then return nil, problem end
-  ns.message(string.format(L("Added %s to the guild calendar (from Discord)."), item.title))
+  ns.message(string.format(item.coreOnly and L("Added %s to your calendar. Only the core is invited: the guild does not see it.") or L("Added %s to the guild calendar (from Discord)."), item.title))
   if ns.onCalendarChange then pcall(ns.onCalendarChange) end
   return "created"
 end

@@ -1,9 +1,10 @@
 // The menus and the words over a fight move calmly (motion.ts): no zoom, no spring, and outside a fight no loop that changes a size.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { FLOAT, POP_FROM, PRESS, RISE } from "./motion";
+import { COME_IN, FLOAT, POP_FROM, POP_MS, PRESS, RISE, pop, rise } from "./motion";
 
-vi.mock("react-native-reanimated", () => ({ Easing: {}, FadeIn: {}, FadeInDown: {}, Keyframe: class {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
+vi.mock("react-native-reanimated", () => ({ Easing: {}, FadeIn: { duration: (ms: number) => ({ ms, delay: (wait: number) => ({ ms, wait }) }) }, FadeInDown: {}, Keyframe: class {} }));
 
 const src = new URL("../", import.meta.url);
 const pages = ["game", "campaign", "play", "ads"].flatMap((d) => readdirSync(new URL(`${d}/`, src)).filter((f) => f.endsWith(".tsx")).map((f) => `${d}/${f}`));
@@ -16,6 +17,10 @@ describe("calm menus", () => {
     expect(PRESS).toBeGreaterThanOrEqual(0.98);
     expect(Math.max(FLOAT, RISE)).toBeLessThanOrEqual(8);
     expect(POP_FROM).toBeGreaterThanOrEqual(0.7);
+  });
+  it("only fades in a browser, where anything else would leave the page's flow", () => {
+    expect(rise(80)).toEqual({ ms: COME_IN, wait: 80 });
+    expect(pop()).toMatchObject({ ms: POP_MS });
   });
   it.each(pages)("%s has no zoom, spring or bounce", (f) => {
     expect(read(f)).not.toMatch(/ZoomIn|ZoomOut|BounceIn|springify|withSpring|Easing\.(back|elastic|bounce)/);

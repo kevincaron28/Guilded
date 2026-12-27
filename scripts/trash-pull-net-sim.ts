@@ -19,7 +19,7 @@ const NETS: Record<string, { ms: number; jitter: number; spike: number; every: n
 };
 const realNow = Date.now;
 function play(size: number, net: { ms: number; jitter: number; spike: number; every: number }) {
-  let s = 99; const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  let s = 99 + size; const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; };
   let now = 1_000_000; Date.now = () => now;
   const relay = new CoopRelay({ now: () => now, random: rnd });
   type Wire = { at: number; text: string }[];
@@ -30,7 +30,7 @@ function play(size: number, net: { ms: number; jitter: number; spike: number; ev
     const link = { frames: [] as number[][], start: null as { seed: number } | null, input: (st: number, pick = -1) => say(pick >= 0 ? { t: "in", s: st, p: pick } : { t: "in", s: st }), done: () => undefined };
     const say = (m: object) => { lastUp = Math.max(lastUp, now + delay()); up.push({ at: lastUp, text: JSON.stringify(m) }); };
     const hero = HEROES[(i * 2) % HEROES.length]!.id, save = { ...newHero(hero), level: 12 };
-    return { i, down, up, conn, link, say, hero, save, session: null as CoopSession | null, code: "", moved: [] as number[], lag: [] as number[], stick: 1, turned: 0, startAt: 0 };
+    return { i, down, up, conn, link, say, hero, save, session: null as CoopSession | null, code: "", moved: [] as number[], lag: [] as number[], stick: 1, turned: 0, waits: false, startAt: 0 };
   });
   const seats: Seat[] = phones.map((p) => ({ name: `P${p.i}`, hero: p.hero, save: p.save, account: seatAccountOf({ hall: {}, renown: 0 }) }));
   phones[0]!.say({ t: "create", name: "P0", hero: phones[0]!.hero, save: phones[0]!.save, dungeon: DUNGEONS[0]!.stage.id });
@@ -50,28 +50,28 @@ function play(size: number, net: { ms: number; jitter: number; spike: number; ev
     if (joined && !readied && phones.every((p) => p.code)) { readied = true; for (const p of phones.slice(1)) p.say({ t: "ready", on: true }); }
     if (readied && !begun && relay.where && phones.every((p) => p.code) && now > 1_002_000) { begun = true; phones[0]!.say({ t: "start" }); }
     // the bot's timer: every 66 ms, late by a few when the bot is busy
-    if (now >= nextTick) { relay.tick(); nextTick = now + 66 + (rnd() < 0.05 ? 25 * rnd() : 2 * rnd()); }
+    if (now >= nextTick) { relay.tick(); nextTick = now + Number(process.env.TICK ?? 66) + (rnd() < 0.05 ? 25 * rnd() : 2 * rnd()); }
     if (now >= nextFrame) {
       nextFrame += 1000 / 60;
       for (const p of phones) {
-        if (!p.session || now < p.startAt) continue;
+        if (!p.session?.playing || now < p.startAt) continue;
         const run = p.session.party;
         for (const m of run.members) { m.hp = m.maxHp; }
-        if (now - p.turned > 900) { p.stick = (p.stick % 16) + 1; p.turned = now; }
+        if (now - p.turned > 930 && !p.waits) { p.stick = (p.stick % 16) + 1; p.turned = now; p.waits = true; }
         const pos = (x: CoopSession) => x.party.run.tick - 1 + x.alpha;
         const was = pos(p.session);
         p.session.advance(1000 / 60, p.stick);
         if (p.session.offers.length) p.session.choose(0);
         p.moved.push((pos(p.session) - was) * 2); // 1: the right speed (30 steps a second, 60 frames)
-        if (p.turned && p.session.party.members[p.i]!.moving && p.link.frames.length) { const f = p.link.frames[Math.max(0, p.link.frames.length - 1 - p.session.behind)]; if (f && f[p.i]! >> 2 === p.stick && p.turned > 0) { p.lag.push(now - p.turned); p.turned = -p.turned; } }
-        if (p.turned < 0 && now + p.turned > 900) { p.stick = (p.stick % 16) + 1; p.turned = now; }
+        const played = p.link.frames[p.link.frames.length - p.session.behind - 1];
+        if (p.waits && played && played[p.i]! >> 2 === p.stick) { p.lag.push(now - p.turned); p.waits = false; }
       }
     }
   }
   Date.now = realNow;
   return phones.map((p) => { const m = p.moved.slice(120); let still = 0, times = 0, run = 0; for (const x of m) { if (x < 0.1) { still++; if (++run === 2) times++; } else run = 0; }
     const mean = m.reduce((a, b) => a + b, 0) / m.length, uneven = Math.sqrt(m.reduce((a, b) => a + (b - mean) ** 2, 0) / m.length);
-    return { still: (still / 60) * 1000 * (3600 / m.length), times: times * (3600 / m.length), uneven, lag: p.lag.reduce((a, b) => a + b, 0) / Math.max(1, p.lag.length) }; });
+    return { still: (still / 60) * 1000 * (3600 / m.length), times: times * (3600 / m.length), uneven, lag: p.lag.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, p.lag.length - 3) }; });
 }
 for (const [name, net] of Object.entries(NETS)) for (const size of sizes) {
   const r = play(size, net), avg = (k: keyof (typeof r)[number]) => r.reduce((n, x) => n + x[k], 0) / r.length;

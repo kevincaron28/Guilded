@@ -3,7 +3,7 @@
 // is recorded each frame between the last two steps (src/play/render.ts) and shown by the Canvas on the UI thread.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
-import { Canvas, Picture, createPicture, useImage, type SkPicture } from "@shopify/react-native-skia";
+import { Canvas, Picture, createPicture, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,11 +13,12 @@ import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MON
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
-import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
+import { Fx, FrameMeter, FramePace, FrameWatch, StartGate } from "./fx";
+import { loadGameImage, useGameImage } from "./gameImages";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
-import { Sound } from "./sound";
+import { Sound, warmSounds } from "./sound";
 import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
@@ -71,6 +72,12 @@ const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 
+/** Loads what every fight needs before the first one is opened (the home does this once it has settled). */
+export function warmUp(): void {
+  void loadGameImage(ATLAS_PNG).then(() => loadGameImage(CAMPAIGN_ATLAS_PNG));
+  void readSoundOn().then((on) => { if (on) warmSounds(); });
+}
+
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
 
@@ -116,6 +123,8 @@ interface CoopCards {
   offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number;
   /** AI allies: the world slows down while the cards are up (coop/cardPace.ts), and the middle one is taken when the time is out, as in a solo fight. */
   slowCards: boolean;
+  /** AI allies: the fight is on this phone alone, so it can wait for the 3-2-1 and for the picture. */
+  alone: boolean;
   /** Real players: the game itself takes the middle card in this many ms, and I choose behind a shield (engine CARD_SHIELD); 0 otherwise. */
   cardMs: number;
 }
@@ -154,25 +163,28 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const fx = useMemo(() => new Fx(session.run), [session]);
   const decor = useMemo(() => decorFor(session.run), [session]);
   const sound = useMemo(() => new Sound(), []);
-  const watch = useMemo(() => new FrameWatch(), []);
+  // a phone already known to struggle starts light, instead of stuttering for three seconds first
+  const watch = useMemo(() => new FrameWatch(playPrefs().slow && playPrefs().crowd === "auto"), []);
+  // the fight waits for its first pictures to be on the screen (not online: the party does not wait)
+  const gate = useMemo(() => new StartGate(), []);
   const pace = useMemo(() => new FramePace(), []);
   const meter = useMemo(() => new FrameMeter(), []);
   const [meterOn, setMeterOn] = useState(false);
   const meterOnRef = useRef(false);
   const [meterText, setMeterText] = useState("");
   useEffect(() => { void readMeterOn().then((on) => { meterOnRef.current = on; setMeterOn(on); }); }, []);
-  const atlas = useImage(ATLAS_PNG);
+  const atlas = useGameImage(ATLAS_PNG);
   // the campaign's sprite sheet: campaign and co-op only (the crypt rush has mods too, but only daily-crypt monsters)
   const campaignArt = !!session.run.mods && !session.run.rush;
-  const atlas2 = useImage(campaignArt ? CAMPAIGN_ATLAS_PNG : null);
+  const atlas2 = useGameImage(campaignArt ? CAMPAIGN_ATLAS_PNG : null);
   const raidArt = RAID_ART.has(session.run.boss);
-  const atlas3 = useImage(raidArt ? RAID_ATLAS_PNG : null);
+  const atlas3 = useGameImage(raidArt ? RAID_ATLAS_PNG : null);
   // a painted named campaign foe: its zone's small sheet
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
-  const atlas4 = useImage(foeArt ? foeSheet : null);
-  const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
-  const wall = useImage(WALLS[session.run.arena] ?? WALLS.crypt!);
+  const atlas4 = useGameImage(foeArt ? foeSheet : null);
+  const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
+  const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const stick = useRef<StickState>(idleStick());
@@ -341,10 +353,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       const dtMs = last ? now - last : 16.7;
       last = now;
-      const lowEnd = watch.tick(dt);
+      const open = gate.open(now, dtMs);
+      const lowEnd = open ? watch.tick(dt) : watch.low;
       fx.lowEnd = lowEnd;
       const run = session.run;
-      const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";
+      const stepping = run.phase === "play" && (coop && !coop.alone ? uiRef.current !== "result" : open && (coop ? uiRef.current !== "result" && uiRef.current !== "countdown" : uiRef.current === "play"));
       if (stepping) {
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
         if (blitz) {
@@ -502,7 +515,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
+  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
   // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can

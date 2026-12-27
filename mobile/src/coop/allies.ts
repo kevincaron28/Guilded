@@ -100,6 +100,7 @@ export class AllySession extends Session {
   /** The world slows down for the cards: everyone here is on this phone. */
   readonly slowCards = true;
   readonly cardMs = 0;
+  readonly alone = true;
   private pickedFrom: string | null = null;
   private prevPartners = new Map<number, [number, number]>();
 

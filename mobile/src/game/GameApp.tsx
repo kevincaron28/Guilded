@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
+import { warmGame } from "../play/skiaReady";
 import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
@@ -206,6 +207,9 @@ export function GameApp({ origin }: { origin: string }) {
   // 1.1 anonymous play counts (playCounter.ts): an open counts once a day; Home sends what is queued.
   useEffect(() => { void countOpen(); }, []);
   useEffect(() => { if (page === "home") void flushCounts(origin); }, [page, origin]);
+
+  // once the home has settled: the fight's big pictures and its forty sound players, so the first fight opens at once
+  useEffect(() => { const t = setTimeout(() => { void warmGame().catch(() => undefined); }, 2500); return () => clearTimeout(t); }, []);
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
   useEffect(() => {

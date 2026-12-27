@@ -137,7 +137,8 @@ function radial(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: numbe
 /**
  * The darkness: night colour at `amount`, multiplied down by every light's soft hole (fully open at the centre, 75% open at
  * 0.4 of its radius, closed at the edge). It used to be a saveLayer (a full-screen offscreen buffer) with one erasing gradient
- * per light, drawn twice a frame: the heaviest thing a frame asked of a phone's GPU.
+ * per light, drawn twice a frame: the heaviest thing a frame asked of a phone's GPU. The lights come packed at the front: the loop
+ * stops at the first empty one (most fights have three to six on screen, and every pixel used to look at all sixteen).
  */
 const MAX_LIGHTS = 16;
 const DARK_SKSL = `
@@ -147,7 +148,8 @@ half4 main(float2 p) {
   float a = night.a;
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     float3 l = lights[i];
-    if (l.z > 0.0) {
+    if (l.z <= 0.0) break;
+    {
       float d = distance(p, l.xy) / l.z;
       if (d < 1.0) {
         float e = d < 0.4 ? mix(1.0, 0.75, d / 0.4) : mix(0.75, 0.0, (d - 0.4) / 0.6);

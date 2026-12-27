@@ -31,6 +31,8 @@ import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, Liv
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
+import * as probe from "./perfProbe";
+import { allyInput } from "../coop/allies";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -325,13 +327,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4)) return;
     const images: Images = { atlas, atlas2, atlas3, atlas4, floor, wall };
+    if (probe.ON) probe.images();
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       // on a fast screen that cannot keep up, a steady 60 (FramePace)
       if (!pace.draw(now, last ? (now - last) / 1000 : 0, lastWork)) return;
-      const began = performance.now();
+      const began = performance.now(); let stepMs = 0;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       const dtMs = last ? now - last : 16.7;
       last = now;
@@ -355,7 +358,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }
         }
         fx.calm = playPrefs().calm;
-        const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
+        let dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
+        if (probe.ON) { run.hp = run.maxHp; const all = (session as unknown as { party?: Parameters<typeof allyInput>[0] }).party; if (all) { for (const m of all.members) m.hp = m.maxHp; }
+          dir = 1 + (Math.floor(run.tick / 20) % 16); if (blitz && run.tick % 60 === 0 && session.pull()) sound.play("suck"); }
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
@@ -371,7 +376,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         }
         const held = heldOf(run);
         // co-op never slows time: every phone must keep the relay's pace
+        const s0 = performance.now();
         const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current * cardPace.current), dir);
+        stepMs = performance.now() - s0;
         if (out.events.length) fx.react(out.events, run, now, (cue, rate) => sound.play(cue, rate));
         const say = (moment: "arrive" | "half" | "enrage" | "fall") => {
           if (said.current.has(moment)) return;
@@ -482,6 +489,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         if (!sameHud(hudStore.get(), next)) hudStore.set(next);
         if (!!next.down !== downRef.current) { downRef.current = !!next.down; setDown(!!next.down); }
       }
+      const d0 = performance.now();
       const pic = createPicture((canvas) => drawFrame(canvas, {
         images, session, fx, decor, now, lowEnd, stick: uiRef.current === "play" ? stick.current : idleStick(),
         view: { width: size.width, height: size.height, top: insets.top, bottom: insets.bottom }
@@ -492,6 +500,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       pictures.push(pic);
       if (pictures.length > 4) { try { pictures.shift()!.dispose(); } catch { /* already gone */ } }
       lastWork = performance.now() - began;
+      if (probe.ON) probe.frame(now, dtMs, lastWork, stepMs, performance.now() - d0, session.run.tick);
       if (meterOnRef.current && meter.add(now, dtMs, lastWork, pace.cap60)) setMeterText(meter.text);
     };
     raf = requestAnimationFrame(frame);

@@ -28,12 +28,12 @@ function Starburst({ size }: { size: number }) {
   </View>;
 }
 
-export function SupporterCard({ lang, account, portrait, change }: { lang: Lang; account: Account; portrait: number; change: (fn: (a: Account) => void) => void }) {
+export function SupporterCard({ lang, account, portrait, change, inShop }: { lang: Lang; account: Account; portrait: number; change: (fn: (a: Account) => void) => void; /** The shop spaces its cards itself and has one restore link for everything. */ inShop?: boolean }) {
   const pack = useSupporterPack();
   if (!pack.owned && pack.price === null) return null;
   const worn = pack.owned && wearsSupporter(account);
   const note = pack.owned ? null : pack.note === "pending" ? "packPending" : pack.note === "failed" ? "packFailed" : pack.note === "nothingToRestore" ? "packNothing" : null;
-  return <View style={st.box}>
+  return <View style={[st.box, inShop && { marginTop: 0 }]}>
     <Text style={st.title} accessibilityRole="header">{sw(lang, "packTitle")}</Text>
     <View style={st.row}>
       <Nameplate frame={frameDef(SUPPORTER)} style={st.plate}>
@@ -52,9 +52,9 @@ export function SupporterCard({ lang, account, portrait, change }: { lang: Lang;
       <Pressable onPress={() => void supporterPack.buy()} disabled={pack.busy} accessibilityRole="button" accessibilityState={{ disabled: pack.busy, busy: pack.busy }} style={[st.button, pack.busy && { opacity: 0.6 }]}>
         <Text style={st.buttonText}>{sw(lang, "packBuy", { price: pack.price ?? "" })}</Text>
       </Pressable>
-      <Pressable onPress={() => void supporterPack.restore()} disabled={pack.busy} accessibilityRole="button" style={st.restore}>
+      {inShop ? null : <Pressable onPress={() => void supporterPack.restore()} disabled={pack.busy} accessibilityRole="button" style={st.restore}>
         <Text style={st.link}>{sw(lang, "packRestore")}</Text>
-      </Pressable>
+      </Pressable>}
     </>}
     {note ? <Text style={st.text} accessibilityLiveRegion="polite">{sw(lang, note)}</Text> : null}
   </View>;

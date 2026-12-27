@@ -2,6 +2,7 @@
 // piece costs and who wears it. Looks only, never strength. Two ways to get a piece: a one-time Google Play purchase (ads/shopStore.ts
 // answers what is owned; it is never written into the save, so a refund takes it back), or embers, which nobody can buy.
 import type { Text, HeroId } from "../play/engine";
+import type { Wear } from "../play/looks";
 
 const t = (en: string, fr: string): Text => ({ en, fr });
 
@@ -68,12 +69,22 @@ export const wears = (w: ShopWear | undefined, item: ShopItem): boolean =>
   item.kind === "set" ? w?.sets?.[item.hero!] === item.id : item.kind === "back" || item.kind === "pet" || item.kind === "finish" ? w?.[item.kind] === item.id : false;
 
 /** What shows on a hero: only what is owned, plus the piece being tried. */
-export interface Outfit { set?: string; back?: string; pet?: string; finish?: string }
+export type Outfit = Wear;
 export function outfitOf(w: ShopWear | undefined, hero: HeroId, owns: (id: string) => boolean, trying?: ShopItem | null): Outfit {
   const out: Outfit = {}, set = w?.sets?.[hero];
   if (set && owns(set)) out.set = set;
   for (const kind of ["back", "pet", "finish"] as const) { const id = w?.[kind]; if (id && owns(id)) out[kind] = id; }
   if (trying && (trying.kind === "back" || trying.kind === "pet" || trying.kind === "finish" || (trying.kind === "set" && trying.hero === hero))) out[trying.kind] = trying.id;
+  return out;
+}
+
+/** What a co-op partner's phone says their hero wears: only pieces this phone knows, on the hero they are for. */
+export function seatWear(raw: unknown, hero: HeroId): Outfit {
+  const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {}, out: Outfit = {};
+  for (const kind of ["set", "back", "pet", "finish"] as const) {
+    const item = typeof r[kind] === "string" ? shopItem(r[kind] as string) : null;
+    if (item?.kind === kind && (kind !== "set" || item.hero === hero)) out[kind] = item.id;
+  }
   return out;
 }
 

@@ -7,6 +7,8 @@ import { heroPower, stageMods, stageWaves, type HeroSave } from "../campaign/pro
 import { heatWaves, withAccount, type SeatAccount } from "../campaign/account";
 import { stageTwist, type TwistId } from "../campaign/twists";
 import { heroDef } from "../play/engine";
+import { seatWear } from "../game/shop";
+import type { Wear } from "../play/looks";
 
 export const MAX_PARTY = 5;
 /** The dungeons a party can run: each zone's last stage. */
@@ -15,6 +17,9 @@ export const DUNGEONS: { zone: ZoneDef; stage: StageDef }[] = ZONES.map((zone) =
 export const RAID_BOSSES: { zone: ZoneDef; stage: StageDef }[] = RAIDS.flatMap((zone) => zone.stages.map((stage) => ({ zone, stage })));
 
 export interface Seat { name: string; hero: HeroId; save: HeroSave; /** Their account's Hall and renown (absent: none). */ account?: SeatAccount }
+
+/** What a seat's hero wears from the shop, as the fight asks for it (HERO_LOOK.wear). */
+export const wornBy = (seat: Seat): ((hero: string) => Wear) => { const wear = seatWear(seat.account?.wear, seat.hero); return () => wear; };
 
 /** How much tougher the world gets per extra hero: monsters' Health, the boss's Health and the number of monsters. */
 export const PARTY_SCALE = { foeHp: 0.65, bossHp: 0.9, count: 0.3 };

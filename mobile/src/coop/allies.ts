@@ -6,7 +6,8 @@ import { HEROES, SUB, STEPS_PER_SECOND, dirOf, isqrt, stepParty, viewAs, type He
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
 import { CardPace } from "./cardPace";
-import { partyRun, type Seat } from "./party";
+import { partyRun, wornBy, type Seat } from "./party";
+import { HERO_LOOK } from "../play/looks";
 
 /** Seats a party of this many heroes (me included) for a dungeon or a raid. */
 export const ALLY_PARTY = { dungeon: 3, raid: 5 } as const;
@@ -32,7 +33,7 @@ export function allyHeroes(mine: HeroId, size: number): HeroId[] {
 
 /** My seat and my allies' seats: each ally is my own hero's level and gear on another class, with my Hall and renown. */
 export function allySeats(me: Seat, size: number, allyName: (hero: HeroId) => string): Seat[] {
-  return [me, ...allyHeroes(me.hero, size).map((hero): Seat => ({ name: allyName(hero), hero, save: JSON.parse(JSON.stringify(me.save)) as Seat["save"], ...(me.account ? { account: me.account } : {}) }))];
+  return [me, ...allyHeroes(me.hero, size).map((hero): Seat => ({ name: allyName(hero), hero, save: JSON.parse(JSON.stringify(me.save)) as Seat["save"], ...(me.account ? { account: { ...me.account, wear: {} } } : {}) }))];
 }
 
 /** How far an ally keeps from monsters, and how far it strays from the leader before coming back. */
@@ -108,6 +109,7 @@ export class AllySession extends Session {
     const party = partyRun(fight, seats, seed, heroic, heat);
     super({ mode: "coop", seed, day: null, hero: seats[0]!.hero, run: viewAs(party, 0) });
     this.party = party; this.pace = new CardPace(party, true);
+    HERO_LOOK.wear = wornBy(seats[0]!);
     this.refreshPartners();
   }
 

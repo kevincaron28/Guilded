@@ -6,7 +6,9 @@ import { CARD_SHIELD, STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from 
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, guardOf, type Advance, type Partner } from "../play/session";
 import type { CoopLink } from "./relay";
-import { partyRun, type Seat } from "./party";
+import { partyRun, wornBy, type Seat } from "./party";
+import { HERO_LOOK, type Wear } from "../play/looks";
+import { seatWear } from "../game/shop";
 
 /** Steps kept in hand before playing them: this many on a steady line, up to MOST on one that comes in bursts. */
 const BUFFER = 2, MOST = 6;
@@ -31,12 +33,16 @@ export class CoopSession extends Session {
   /** The offers I picked from (so one card is sent once). */
   private pickedFrom: string | null = null;
   private prevPartners = new Map<number, [number, number]>();
+  /** What each seat's hero wears from the shop. */
+  private worn: Wear[] = [];
 
   constructor(link: CoopLink, seats: Seat[], me: number) {
     const start = link.start!;
     const party = partyRun(start.dungeon, seats, start.seed, start.heroic, start.heat ?? {});
     super({ mode: "coop", seed: start.seed, day: null, hero: seats[me]!.hero, run: viewAs(party, me) });
     this.party = party; this.me = me; this.link = link;
+    this.worn = seats.map((s) => seatWear(s.account?.wear, s.hero));
+    HERO_LOOK.wear = wornBy(seats[me]!);
     this.refreshPartners();
   }
 
@@ -108,7 +114,7 @@ export class CoopSession extends Session {
       if (i === this.me) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m) }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m), wear: this.worn[i] }];
     });
   }
 

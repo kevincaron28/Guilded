@@ -2,13 +2,15 @@
 // real engine, events, effects and drawing code over a drawing library that only counts (skia-stub.mjs). Run it interpreted
 // (node --jitless), which is how Hermes runs the game on a phone; the times compare two versions of the code on the same
 // computer, they are not a phone's times.
-// Usage: node mobile/scripts/perf/run.mjs [--fights solo,party3,party5,raid5] [--label before] [--same]
+// Usage: node mobile/scripts/perf/run.mjs [--fights solo,party3,party5,raid5] [--label before] [--same] [--worn]
+// --worn: every hero wears an outfit, wings, a companion and a finisher from the shop (game/shop.ts)
 import { performance } from "node:perf_hooks";
 import { canvas, count, image, reset, trace } from "./skia-stub.mjs";
 import { HEROES, choose, pullReady, type HeroId, type RunState } from "../../src/play/engine";
 import { Fx } from "../../src/play/fx";
 import { decorFor, drawFrame } from "../../src/play/render";
 import { Session } from "../../src/play/session";
+import { HERO_LOOK, type Wear } from "../../src/play/looks";
 import { idleStick } from "../../src/play/stick";
 import { AllySession } from "../../src/coop/allies";
 import { DUNGEONS, RAID_BOSSES, type Seat } from "../../src/coop/party";
@@ -58,11 +60,14 @@ let small = 0;
   Floats.of = (...v: number[]) => { small++; return of(...v); };
   Object.assign(globalThis, { Float32Array: proxies.get(Floats), Map: proxies.get(Tables), Set: proxies.get(Sets) });
 }
+const WORN: Wear | null = process.argv.includes("--worn") ? { set: "gravekeeper", back: "ghostbone", pet: "scraps", finish: "grave_grab" } : null;
 const gc = (globalThis as { gc?: () => void }).gc;
 
 for (const fight of fights) {
   const session = sessionOf(fight), run: RunState = session.run, fx = new Fx(run), decor = decorFor(run);
-  const images = { atlas: image("atlas"), atlas2: image("atlas2"), atlas3: image("atlas3"), atlas4: image("atlas4"), floor: image("floor"), wall: image("wall") } as never;
+  const images = { atlas: image("atlas"), atlas2: image("atlas2"), atlas3: image("atlas3"), atlas4: image("atlas4"), atlas5: image("atlas5"), floor: image("floor"), wall: image("wall") } as never;
+  if (WORN) HERO_LOOK.wear = () => WORN;
+  const calls: number[] = [];
   const work: number[] = [], step: number[] = [], draw: number[] = [], objects: number[] = [], monsters: number[] = [], arrays: number[] = [];
   let now = 1000;
   gc?.();
@@ -81,16 +86,17 @@ for (const fight of fights) {
     const a = performance.now();
     const out = session.advance(1000 / 60, stick);
     if (out.events.length) fx.react(out.events, session.run, now, () => {});
+    if (WORN) for (const p of session.partners) p.wear = WORN;
     const b = performance.now();
     fx.ambient(1 / 60, session.run, 200, 400);
     fx.update(1 / 60, session.run.x / 16, session.run.y / 16, session.run.face, session.run.moving);
     drawFrame(canvas as never, { images, session, fx, decor, now, lowEnd: false, stick: idleStick(), view: { width: 411, height: 860, top: 30, bottom: 20 } });
     const c = performance.now();
     if (f < 60) continue;
-    work.push(c - a); if (out.steps) step.push(b - a); draw.push(c - b); objects.push(count.objects); arrays.push(small); monsters.push(session.run.monsters.length);
+    work.push(c - a); if (out.steps) step.push(b - a); draw.push(c - b); objects.push(count.objects); calls.push(count.calls); arrays.push(small); monsters.push(session.run.monsters.length);
   }
   if (same) { console.log(`${fight.padEnd(7)} drawn ${(trace.hash >>> 0).toString(16)} in ${work.length} frames`); continue; }
   const ms = (x: number) => x.toFixed(2).padStart(6);
   console.log(`${arg("--label", "now").padEnd(7)} ${fight.padEnd(7)} frames ${String(work.length).padStart(4)}  monsters ${mean(monsters).toFixed(0).padStart(3)} (most ${Math.max(...monsters)})  frame ms: mean ${ms(mean(work))} p95 ${ms(pct(work, 0.95))} p99 ${ms(pct(work, 0.99))} worst ${ms(Math.max(...work))}`
-    + `  | step ${ms(mean(step))} draw ${ms(mean(draw))}  | native objects a frame ${mean(objects).toFixed(0)} (most ${Math.max(...objects)})  | small arrays a frame ${mean(arrays).toFixed(0)} (most ${Math.max(...arrays)})`);
+    + `  | drawing calls ${mean(calls).toFixed(0)}  | step ${ms(mean(step))} draw ${ms(mean(draw))}  | native objects a frame ${mean(objects).toFixed(0)} (most ${Math.max(...objects)})  | small arrays a frame ${mean(arrays).toFixed(0)} (most ${Math.max(...arrays)})`);
 }

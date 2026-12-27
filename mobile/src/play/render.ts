@@ -11,7 +11,7 @@ import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
-import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
+import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
@@ -345,6 +345,23 @@ export function decorFor(run: RunState): Decor {
   }
   return { decals };
 }
+
+/** The shop's companion trots after its hero (drawing only: it blocks nothing and nothing sees it). */
+function companion(fx: Fx, whose: string, id: string, x: number, y: number, face: number, t: number, now: number): void {
+  const back = Math.cos((face / 64) * Math.PI * 2) < -0.05 ? 1 : -1, tx = x + back * 34, ty = y + 12;
+  let pet = fx.pets.get(whose);
+  if (!pet || Math.hypot(tx - pet.x, ty - pet.y) > 260) { pet = { x: tx, y: ty, side: back > 0 ? "l" : "r", at: now }; fx.pets.set(whose, pet); }
+  const gap = Math.hypot(tx - pet.x, ty - pet.y), pull = 1 - Math.exp(-Math.min(0.05, Math.max(0, (now - pet.at) / 1000)) * 6);
+  if (gap > 14) { if (Math.abs(tx - pet.x) > 6) pet.side = tx < pet.x ? "l" : "r"; pet.x += (tx - pet.x) * pull; pet.y += (ty - pet.y) * pull; }
+  pet.at = now;
+  const runs = gap > 18, hop = runs ? Math.abs(Math.sin(t * 11)) * 3 : 0;
+  stand(SPRITES.get("fx:shadow"), pet.y - 0.01, pet.x, pet.y + 8, 24);
+  stand(SPRITES.get(`shop:${id}:${pet.side}${runs ? 1 : 0}`), pet.y, pet.x, pet.y - 4 - hop, runs ? 35 : 32, runs ? Math.sin(t * 11) * 0.05 : 0);
+}
+/** The frame of the shop's wings: folding a little with each step, a slow beat at rest. */
+const wingFrame = (moving: boolean, t: number): number => (moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0);
+/** The outfit a hero wears, when this version has its picture. */
+const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && hasSprite(`shop:${wear.set}:r0`) ? wear.set : null);
 
 /** What stands on the ground this frame, back to front: reused from frame to frame like the colours. */
 interface Item { y: number; sprite: Sprite | undefined; x: number; dy: number; units: number; a: number; hero: boolean; flash: boolean; tint: SkColor | undefined; rim: 0 | 1 | 2 }
@@ -722,25 +739,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
     const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
-    const set = wear?.set && hasSprite(`shop:${wear.set}:r0`) ? wear.set : null;
+    const set = outfit(wear);
     const wash = set ? null : HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
     const upright = !(session.partners.length && !run.alive);
     // the shop's wings sit behind the shoulders, folding a little with each step; its outfit takes the plain hero's place, a fifth larger in its box so the body keeps its size
-    if (upright && wear?.back) stand(SPRITES.get(`shop:${wear.back}:${run.moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0}`), heroY - 0.01, heroX + hx, heroY - 21 + breathe + hy, 82, ha * 0.6);
+    if (upright && wear?.back) stand(SPRITES.get(`shop:${wear.back}:${wingFrame(run.moving, t)}`), heroY - 0.01, heroX + hx, heroY - 21 + breathe + hy, 82, ha * 0.6);
     if (upright) stand(SPRITES.get(set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey), heroY, heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3]) : undefined);
   }
-  // the shop's companion trots after the hero (drawing only: it blocks nothing and nothing sees it)
-  if (wear?.pet && run.alive) {
-    const back = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? 1 : -1, tx = heroX + back * 34, ty = heroY + 12;
-    let pet = fx.pet;
-    if (!pet || Math.hypot(tx - pet.x, ty - pet.y) > 260) pet = fx.pet = { x: tx, y: ty, side: back > 0 ? "l" : "r", at: now };
-    const gap = Math.hypot(tx - pet.x, ty - pet.y), pull = 1 - Math.exp(-Math.min(0.05, Math.max(0, (now - pet.at) / 1000)) * 6);
-    if (gap > 14) { if (Math.abs(tx - pet.x) > 6) pet.side = tx < pet.x ? "l" : "r"; pet.x += (tx - pet.x) * pull; pet.y += (ty - pet.y) * pull; }
-    pet.at = now;
-    const runs = gap > 18, hop = runs ? Math.abs(Math.sin(t * 11)) * 3 : 0;
-    stand(SPRITES.get("fx:shadow"), pet.y - 0.01, pet.x, pet.y + 8, 24);
-    stand(SPRITES.get(`shop:${wear.pet}:${pet.side}${runs ? 1 : 0}`), pet.y, pet.x, pet.y - 4 - hop, runs ? 35 : 32, runs ? Math.sin(t * 11) * 0.05 : 0);
-  }
+  if (wear?.pet && run.alive) companion(fx, "me", wear.pet, heroX, heroY, run.face, t, now);
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(), corpseFlash = batch();
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
@@ -763,26 +769,30 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(body, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
-  // the shop's finisher: a hand of bone closes over the fallen boss and takes it down with it
+  // the shop's finisher (mine, else a partner's): a hand of bone closes over the fallen boss and takes it down with it
   const hands = batch();
-  if (wear?.finish) for (const c of fx.corpses) {
+  const finish = wear?.finish ?? session.partners.find((p) => p.wear?.finish)?.wear?.finish;
+  if (finish) for (const c of fx.corpses) {
     if (!c.boss || now < c.at || !onScreen(c.x, c.y, 160)) continue;
     const p = Math.min(1, (now - c.at) / 1600), rise = 1 - (1 - Math.min(1, p / 0.22)) ** 3, sink = Math.max(0, (p - 0.68) / 0.32);
     const big = Math.max(120, (poseOf(true, boss.id, c.side, 0).units ?? 80) * 1.15) * (0.35 + 0.65 * rise) * (1 - 0.55 * sink * sink);
-    hands.fit(`shop:${wear.finish}`, c.x, c.y + 26 + 22 * sink, big, 0, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - sink * sink)), 1);
+    hands.fit(`shop:${finish}`, c.x, c.y + 26 + 22 * sink, big, 0, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - sink * sink)), 1);
   }
   const ghosts = batch();
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
   const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
-  if (session.partners.length && !run.alive) ghosts.fit(`hero:${run.hero}:r0`, heroX, heroY - 2, 48, Math.PI / 2);
-  for (const p of session.partners) {
+  if (session.partners.length && !run.alive) { const set = outfit(wear); ghosts.fit(set ? `shop:${set}:r0` : `hero:${run.hero}:r0`, heroX, heroY - 2, set ? 58 : 48, Math.PI / 2); }
+  for (const [i, p] of session.partners.entries()) {
     const [px, py] = partnerAt(p);
     if (!onScreen(px, py, 60)) continue;
     const def = HEROES.find((h) => h.id === p.hero)!;
     radial(canvas, k.glow, px, py + 8, 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null);
     const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
-    if (p.alive) stand(SPRITES.get(`hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - 12, 58, 0, true);
-    else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
+    const set = outfit(p.wear), sprite = set ? `shop:${set}` : `hero:${p.hero}`;
+    if (!p.alive) { ghosts.fit(`${sprite}:${side}0`, px, py - 2, set ? 55 : 46, Math.PI / 2); continue; }
+    if (p.wear?.back) stand(SPRITES.get(`shop:${p.wear.back}:${wingFrame(p.moving, t)}`), py - 0.01, px, py - 20, 79);
+    stand(SPRITES.get(`${sprite}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - (set ? 18 : 12), set ? 69.6 : 58, 0, true);
+    if (p.wear?.pet) companion(fx, `partner ${i}`, p.wear.pet, px, py, p.face, t, now);
   }
   k.glow.setShader(null);
   // guildmates' ghosts: their own run of today, see-through, with a soft halo in their class colour

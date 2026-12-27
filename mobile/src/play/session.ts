@@ -4,7 +4,7 @@ import {
   CARD_SHIELD, STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type Before, type StepEvent } from "./events";
-import { HERO_LOOK } from "./looks";
+import { HERO_LOOK, type Wear } from "./looks";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
 export type Mode = "daily" | "practice" | "campaign" | "coop";
@@ -34,6 +34,8 @@ export interface Partner {
   raise: number;
   /** What is left of the shield they choose a card behind, 0 to 1 (0: none). */
   guard: number;
+  /** What their hero wears from the shop. */
+  wear?: Wear | undefined;
 }
 
 /** What is left of a hero's card shield, 0 to 1. */

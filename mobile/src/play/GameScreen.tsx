@@ -81,6 +81,9 @@ export function warmUp(): void {
   void readSoundOn().then((on) => { if (on) warmSounds(); });
 }
 
+/** The shop's sheet, for a player who wears a piece: the first fight then opens as fast as anyone's. */
+export function warmShopArt(): void { void loadGameImage(SHOP_ATLAS_PNG); }
+
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
 
@@ -186,8 +189,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
   const atlas4 = useGameImage(foeArt ? foeSheet : null);
-  // what the hero wears from the shop (game/shop.ts)
-  const shopArt = useMemo(() => Object.keys(HERO_LOOK.wear?.(session.run.hero) ?? {}).length > 0, [session]);
+  // what the hero and any partner wear from the shop (game/shop.ts)
+  const shopArt = useMemo(() => [HERO_LOOK.wear?.(session.run.hero), ...session.partners.map((p) => p.wear)].some((worn) => Object.keys(worn ?? {}).length > 0), [session]);
   const atlas5 = useGameImage(shopArt ? SHOP_ATLAS_PNG : null);
   const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);

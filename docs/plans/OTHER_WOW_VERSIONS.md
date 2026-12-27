@@ -45,7 +45,7 @@ stored rows are still in the database (stage 7 was declined).
    per version (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`), each listing only its own
    interfaces, with TOC notes that drop the companion leaderboard and duel ladder lines and an `EDITION.txt` saying it
    works in game only. `scripts/release/build-zips.mjs` gathers them, and `scripts/curseforge-upload.mjs` files each one
-   under its own CurseForge game version (defaults 1.60.1, 1.15.9, 2.5.6, 5.5.4, 12.1.7; `--game-version-<edition>`
+   under its own CurseForge game versions (defaults 1.60.1 and 1.60.2, 1.15.9, 2.5.6, 5.5.4, 12.1.7; `--game-version-<edition>`
    changes one, `--editions` picks some). They ship with the next version after 10.1.2, on the owner's yes; the dry run
    (`node scripts/release/curseforge.mjs`) checks that each game version name exists on CurseForge first. The
    companion still installs and updates the Forever zip only.

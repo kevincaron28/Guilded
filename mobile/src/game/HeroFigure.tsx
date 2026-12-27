@@ -33,3 +33,11 @@ export function HeroFigure({ hero, size, outfit, look, strike, plain }: { hero: 
     {pet ? <Image source={pet} style={{ position: "absolute", width: small, height: small * PET_TALL, left: size * 0.72, bottom: -size * 0.07 }} resizeMode="contain" /> : null}
   </View>;
 }
+
+/** Where each outfit's face is in its picture, as shares of its side. */
+const FACE: Record<string, readonly [number, number]> = { bandit_king: [0.6, 0.31], gravekeeper: [0.565, 0.27], snowy_owl: [0.535, 0.4] };
+/** An outfit's face for a round frame of this size (the party's list). */
+export function OutfitFace({ set, size }: { set: string; size: number }) {
+  const [x, y] = FACE[set] ?? [0.55, 0.32], big = size / 0.34;
+  return <View style={{ width: size, height: size, overflow: "hidden" }}><Image source={SHOP_ART[set]!} style={{ position: "absolute", width: big, height: big, left: size / 2 - x * big, top: size / 2 - y * big }} /></View>;
+}

@@ -128,7 +128,7 @@ export class CoopLink {
   stopFinding(): void { this.queueMsg = null; this.queue = null; this.send({ t: "unqueue" }); this.changed(); }
   saveCloud(data: string): void { this.send({ t: "save", data }); }
   loadCloud(): void { this.cloud = null; this.send({ t: "load" }); }
-  /** Hands a paid pack to the server. True once the server has settled it (counted now, before, or refused for good); false: try again later. */
+  /** Hands a paid pack to the server. True once the server has counted it (now or before); false: not now, or Google said it is not paid. */
   claimPack(product: string, token: string): Promise<boolean> {
     if (!this.me || this.state !== "open") return Promise.resolve(false);
     this.claims.get(token)?.(false);

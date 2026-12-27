@@ -134,7 +134,7 @@ const SCENES = {
   // a whole headliner fight from the event's big button to its own result
   "event-fight": { day: "2027-01-12", slow: true, sizes: ["large"], store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => {
     await s.tap("The Great Pull", "Le Grand Ménage"); await s.page.getByRole("button", { name: /^(Fight|Combattre)\. / }).click({ timeout: 15000 }); await s.page.waitForTimeout(3000);
-    await s.play(300000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
+    await s.play(420000, { until: s.over }); await s.page.waitForTimeout(2500); await s.shot("event-result", { fold: true }); } },
   "event-horde": { day: "2027-01-30", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Horde Weeks", "Les semaines de la Horde"); await s.shot("event-horde"); } },
   "event-frost": { day: "2027-02-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.tap("Frostfall", "Tombée du givre"); await s.shot("event-frostfall"); } },
   // the one-minute fight from the one button: the opening, the fight, a level-up in slow motion, the end, and the next one

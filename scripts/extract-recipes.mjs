@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes data/recipes/recipes.csv: every crafting recipe of the WoW Forever client with its reagents, read from the
-// game's own tables (the DB2 exports wago.tools serves for each build, for example product "wowf" 1.60.1.71037).
+// game's own tables (the DB2 exports wago.tools serves for each build, for example product "wowf" 1.60.1.71037), with
+// Blizzard's hotfixes applied.
 //
 //   node scripts/extract-recipes.mjs                         latest wowf build
 //   node scripts/extract-recipes.mjs --build 1.60.1.71037    a named build
@@ -44,10 +45,14 @@ export function parseCsv(text) {
   return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ""])));
 }
 
+// Where the downloaded tables are kept: one folder per build and day, as hotfixes change them without a new build.
+export const tablesDir = (build) => join(tmpdir(), `guilded-recipes-${build}-hotfixes-${new Date().toISOString().slice(0, 10)}`);
+
 export async function table(name, build, dir) {
   const file = join(dir, `${name}.csv`);
   if (!existsSync(file)) {
-    const res = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}`);
+    // The build's own tables miss what Blizzard changes between builds (8 and 11 December 2026: 217 recipes got cheaper).
+    const res = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}&useHotfixes=1`);
     if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
     writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   }
@@ -66,7 +71,7 @@ const csvField = (value) => (/[",\n;]/.test(value) ? `"${value.replace(/"/g, '""
 
 async function main() {
   const build = opt("build") || (opt("dir") ? "local" : await latestBuild());
-  const dir = opt("dir") || join(tmpdir(), `guilded-recipes-${build}`);
+  const dir = opt("dir") || tablesDir(build);
   mkdirSync(dir, { recursive: true });
   console.log(`Build ${build}, tables in ${dir}`);
   const [abilities, effects, reagents, spellNames, items] = await Promise.all(
@@ -118,7 +123,7 @@ async function main() {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, lines.join("\n") + "\n");
   writeFileSync(join(root, "data", "recipes", "SOURCE.txt"),
-    `Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build ${build}).\n` +
+    `Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build ${build}, hotfixes of ${new Date().toISOString().slice(0, 10)} applied).\n` +
     `Tables: SkillLineAbility, SpellEffect, SpellReagents, SpellName, ItemSparse. ${rows.length} recipes; ${noReagents} abilities without reagents and ${noEffect} without an item or enchant effect were skipped.\n`);
   const per = {};
   for (const r of rows) per[r.profession] = (per[r.profession] || 0) + 1;

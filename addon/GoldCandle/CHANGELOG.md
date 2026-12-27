@@ -6,6 +6,7 @@
 - **Level up: backup crafts.** Click a step and its two next cheapest crafts open under it, each with what the whole route would cost more. Click one to use it for that step: the rest of the route is worked out again. Right-click the step to go back to the cheapest.
 - **Level up: where recipes come from.** The first line picks a merchant, the auction house, or whichever is cheaper. Queue a step that needs a recipe from the auction house and the recipe goes on the shopping list too.
 - **Over your spend limits?** When a list costs more than your limit a scan, or wants more units of an item than it allows, the Shopping tab says so before the first click, with what it costs. Click the line to change the limits.
+- **Recipes follow Blizzard's December changes.** 217 recipes changed on December 8 and 11, nearly all to need less, and GoldCandle still counted the old amounts for a recipe your characters hadn't opened. Profit, the craft queue, shopping lists and Level up now use the new ones.
 
 # GoldCandle 0.8.0 beta (24 December 2026)
 

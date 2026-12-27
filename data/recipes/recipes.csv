@@ -9,7 +9,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 249409,Alchemy,1249630,1,Cerulean Dye,249399:2;3371:1,"Frilled Lichen x2; Empty Vial x1",50,90
 250332,Alchemy,1250781,1,Cleric's Elixir,3819:2;4625:2;3372:1,"Wintersbite x2; Firebloom x2; Leaded Vial x1",150,155
 247240,Alchemy,1244646,1,Discolored Healing Potion,3372:1;2453:1;730:1,"Leaded Vial x1; Bruiseweed x1; Murloc Eye x1",135,175
-246948,Alchemy,1244421,1,Distilled Firewater,3819:4;8846:2;3372:1,"Wintersbite x4; Gromsblood x2; Leaded Vial x1",260,270
+246948,Alchemy,1244421,1,Distilled Firewater,3819:4;8846:1;3372:1,"Wintersbite x4; Gromsblood x1; Leaded Vial x1",260,270
 250953,Alchemy,1251751,1,Dragonfire Potion,13465:2;4625:2;8925:1,"Mountain Silversage x2; Firebloom x2; Crystal Vial x1",250,255
 9233,Alchemy,11478,1,Draught of Detect Demon,8846:2;8925:1,"Gromsblood x2; Crystal Vial x1",265,305
 3828,Alchemy,3453,1,Draught of Detect Lesser Invisibility,3358:1;3818:1;3372:1,"Khadgar's Whisker x1; Fadeleaf x1; Leaded Vial x1",215,255
@@ -25,18 +25,18 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 233977,Alchemy,1213571,1,Elixir of Alacrity,13463:2;234012:2;234011:1;8925:1,"Dreamfoil x2; Hive Thistle x2; item 234011 x1; Crystal Vial x1",315,330
 13453,Alchemy,17557,1,Elixir of Brute Force,8846:2;13466:2;8925:1,"Gromsblood x2; Plaguebloom x2; Crystal Vial x1",290,330
 210708,Alchemy,426607,1,Elixir of Coalesced Regret,3820:5;3372:1;3369:5;11083:1,"Stranglekelp x5; Leaded Vial x1; Grave Moss x5; Soul Dust x1",90,110
-250328,Alchemy,1250777,1,Elixir of Cunning,13463:3;8846:2;8925:1,"Dreamfoil x3; Gromsblood x2; Crystal Vial x1",280,285
+250328,Alchemy,1250777,1,Elixir of Cunning,13463:3;8846:1;8925:1,"Dreamfoil x3; Gromsblood x1; Crystal Vial x1",280,285
 8951,Alchemy,11450,1,Elixir of Defense,3355:1;3821:1;3372:1,"Wild Steelbloom x1; Goldthorn x1; Leaded Vial x1",215,255
-250350,Alchemy,1250799,1,Elixir of Ferocity,8846:3;8845:1;8925:1,"Gromsblood x3; Ghost Mushroom x1; Crystal Vial x1",280,285
+250350,Alchemy,1250799,1,Elixir of Ferocity,8846:2;8845:1;8925:1,"Gromsblood x2; Ghost Mushroom x1; Crystal Vial x1",280,285
 6373,Alchemy,7845,1,Elixir of Fire Power,6371:2;3356:1;3372:1,"Fire Oil x2; Kingsblood x1; Leaded Vial x1",165,205
 250334,Alchemy,1250783,1,Elixir of Fortitude,3821:4;3372:1,"Goldthorn x4; Leaded Vial x1",155,160
 17708,Alchemy,21923,1,Elixir of Frost Power,3819:2;3358:1;3372:1,"Wintersbite x2; Khadgar's Whisker x1; Leaded Vial x1",210,250
 6662,Alchemy,8240,1,Elixir of Giant Growth,6522:1;2449:1;3371:1,"Deviate Fish x1; Earthroot x1; Empty Vial x1",120,160
 9187,Alchemy,11467,1,Elixir of Greater Agility,8838:1;3821:1;8925:1,"Sungrass x1; Goldthorn x1; Crystal Vial x1",255,295
 13445,Alchemy,17554,1,Elixir of Greater Defense,13423:2;8838:1;8925:1,"Stonescale Oil x2; Sungrass x1; Crystal Vial x1",280,320
-250335,Alchemy,1250784,1,Elixir of Greater Fortitude,8838:4;8925:1,"Sungrass x4; Crystal Vial x1",205,210
+250335,Alchemy,1250784,1,Elixir of Greater Fortitude,8838:3;8925:1,"Sungrass x3; Crystal Vial x1",205,210
 9179,Alchemy,11465,1,Elixir of Greater Intellect,8839:1;3358:1;8925:1,"Blindweed x1; Khadgar's Whisker x1; Crystal Vial x1",250,290
-250347,Alchemy,1250796,1,Elixir of Greater Spirit,8836:3;8831:2;8925:1,"Arthas' Tears x3; Purple Lotus x2; Crystal Vial x1",170,175
+250347,Alchemy,1250796,1,Elixir of Greater Spirit,8836:2;8831:2;8925:1,"Arthas' Tears x2; Purple Lotus x2; Crystal Vial x1",170,175
 9206,Alchemy,11472,1,Elixir of Greater Strength,8838:1;8846:1;8925:1,"Sungrass x1; Gromsblood x1; Crystal Vial x1",260,300
 21546,Alchemy,26277,1,Elixir of Holy Power,6371:3;4625:3;8925:1,"Fire Oil x3; Firebloom x3; Crystal Vial x1",265,305
 250354,Alchemy,1250802,1,Elixir of Intellect,3358:3;3372:1,"Khadgar's Whisker x3; Leaded Vial x1",140,145
@@ -51,22 +51,22 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 2458,Alchemy,2334,1,Elixir of Minor Fortitude,2449:2;2447:1;3371:1,"Earthroot x2; Peacebloom x1; Empty Vial x1",80,120
 250344,Alchemy,1250793,1,Elixir of Minor Spirit,2449:2;2447:1;3371:1,"Earthroot x2; Peacebloom x1; Empty Vial x1",20,25
 2454,Alchemy,2329,1,Elixir of Minor Strength,2449:1;765:1;3371:1,"Earthroot x1; Silverleaf x1; Empty Vial x1",55,95
-250343,Alchemy,1250792,1,Elixir of Nature Power,13464:4;8838:2;8925:1,"Golden Sansam x4; Sungrass x2; Crystal Vial x1",290,295
+250343,Alchemy,1250792,1,Elixir of Nature Power,13464:3;8838:1;8925:1,"Golden Sansam x3; Sungrass x1; Crystal Vial x1",290,295
 3391,Alchemy,3188,1,Elixir of Ogre Strength,2449:1;3356:1;3372:1,"Earthroot x1; Kingsblood x1; Leaded Vial x1",175,215
-250338,Alchemy,1250787,1,Elixir of Sages,13463:4;13464:2;18256:1,"Dreamfoil x4; Golden Sansam x2; Imbued Vial x1",280,285
-9264,Alchemy,11476,1,Elixir of Shadow Power,8845:3;8925:1,"Ghost Mushroom x3; Crystal Vial x1",265,305
+250338,Alchemy,1250787,1,Elixir of Sages,13463:3;13464:2;8925:1,"Dreamfoil x3; Golden Sansam x2; Crystal Vial x1",280,285
+9264,Alchemy,11476,1,Elixir of Shadow Power,8845:2;8925:1,"Ghost Mushroom x2; Crystal Vial x1",265,305
 250346,Alchemy,1250795,1,Elixir of Spirit,3358:3;3356:1;3372:1,"Khadgar's Whisker x3; Kingsblood x1; Leaded Vial x1",120,125
 250349,Alchemy,1250798,1,Elixir of Strength,3355:3;3821:1;3372:1,"Wild Steelbloom x3; Goldthorn x1; Leaded Vial x1",155,160
-250351,Alchemy,1250800,1,Elixir of the Grizzly,8846:3;8839:1;8925:1,"Gromsblood x3; Blindweed x1; Crystal Vial x1",305,310
+250351,Alchemy,1250800,1,Elixir of the Grizzly,8846:2;8839:1;8925:1,"Gromsblood x2; Blindweed x1; Crystal Vial x1",305,310
 233967,Alchemy,1213559,1,Elixir of the Honey Badger,13465:2;234012:2;234011:1;8925:1,"Mountain Silversage x2; Hive Thistle x2; item 234011 x1; Crystal Vial x1",315,330
 233969,Alchemy,1213565,1,Elixir of the Ironside,13467:2;234012:2;234011:1;8925:1,"Icecap x2; Hive Thistle x2; item 234011 x1; Crystal Vial x1",315,330
 233968,Alchemy,1213563,1,Elixir of the Mage-Lord,13466:2;234012:2;234011:1;8925:1,"Plaguebloom x2; Hive Thistle x2; item 234011 x1; Crystal Vial x1",315,330
 13452,Alchemy,17571,1,Elixir of the Mongoose,13465:2;13466:2;8925:1,"Mountain Silversage x2; Plaguebloom x2; Crystal Vial x1",295,335
-250337,Alchemy,1250786,1,Elixir of the Owl,13463:4;13465:2;18256:1,"Dreamfoil x4; Mountain Silversage x2; Imbued Vial x1",285,290
-250329,Alchemy,1250778,1,Elixir of the Phalanx,13464:2;8838:4;8925:1,"Golden Sansam x2; Sungrass x4; Crystal Vial x1",255,260
+250337,Alchemy,1250786,1,Elixir of the Owl,13463:3;13465:2;8925:1,"Dreamfoil x3; Mountain Silversage x2; Crystal Vial x1",285,290
+250329,Alchemy,1250778,1,Elixir of the Phalanx,13464:2;8838:2;8925:1,"Golden Sansam x2; Sungrass x2; Crystal Vial x1",255,260
 13447,Alchemy,17555,1,Elixir of the Sages,13463:1;13466:2;8925:1,"Dreamfoil x1; Plaguebloom x2; Crystal Vial x1",285,325
-250348,Alchemy,1250797,1,Elixir of the Whale,13463:3;8846:1;8925:1,"Dreamfoil x3; Gromsblood x1; Crystal Vial x1",280,285
-250336,Alchemy,1250785,1,Elixir of Wicked Regeneration,13464:3;13463:2;8925:1,"Golden Sansam x3; Dreamfoil x2; Crystal Vial x1",290,295
+250348,Alchemy,1250797,1,Elixir of the Whale,13463:2;8846:1;8925:1,"Dreamfoil x2; Gromsblood x1; Crystal Vial x1",280,285
+250336,Alchemy,1250785,1,Elixir of Wicked Regeneration,13464:3;13463:1;8925:1,"Golden Sansam x3; Dreamfoil x1; Crystal Vial x1",290,295
 3383,Alchemy,3171,1,Elixir of Wisdom,785:1;2450:2;3371:1,"Mageroyal x1; Briarthorn x2; Empty Vial x1",120,160
 7082,Alchemy,17562,1,Essence of Air,7080:1,Essence of Water x1,275,290
 7076,Alchemy,17560,1,Essence of Earth,7078:1,Essence of Fire x1,275,290
@@ -77,8 +77,8 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 6371,Alchemy,7837,2,Fire Oil,6359:2;3371:1,"Firefin Snapper x2; Empty Vial x1",150,170
 6049,Alchemy,7257,1,Fire Protection Potion,4402:1;6371:1;3372:1,"Small Flame Sac x1; Fire Oil x1; Leaded Vial x1",210,250
 233964,Alchemy,1213546,1,Flask of Ancient Knowledge,16203:1;234011:1;13512:1;8925:1,"Greater Eternal Essence x1; item 234011 x1; Flask of Supreme Power x1; Crystal Vial x1",315,330
-13513,Alchemy,17638,1,Flask of Chromatic Resistance,13467:30;13465:10;13468:1;8925:1,"Icecap x30; Mountain Silversage x10; Black Lotus x1; Crystal Vial x1",315,330
-13511,Alchemy,17636,1,Flask of Distilled Wisdom,13463:30;13467:10;13468:1;8925:1,"Dreamfoil x30; Icecap x10; Black Lotus x1; Crystal Vial x1",315,330
+13513,Alchemy,17638,1,Flask of Chromatic Resistance,13467:20;13465:6;13468:1;8925:1,"Icecap x20; Mountain Silversage x6; Black Lotus x1; Crystal Vial x1",315,330
+13511,Alchemy,17636,1,Flask of Distilled Wisdom,13463:20;13467:6;13468:1;8925:1,"Dreamfoil x20; Icecap x6; Black Lotus x1; Crystal Vial x1",315,330
 221024,Alchemy,446226,1,Flask of Everlasting Nightmares,221021:10;220688:1;8925:1,"item 221021 x10; item 220688 x1; Crystal Vial x1",250,260
 233962,Alchemy,1213552,1,Flask of Madness,16203:1;234010:1;13513:1;8925:1,"Greater Eternal Essence x1; item 234010 x1; Flask of Chromatic Resistance x1; Crystal Vial x1",315,330
 274273,Alchemy,1293559,1,Flask of Natural Accuracy,248822:1;248821:12;13464:9;18256:1,"Death Lotus x1; Demonsage x12; Golden Sansam x9; Imbued Vial x1",320,330
@@ -87,9 +87,9 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 274276,Alchemy,1293562,1,Flask of Natural Swiftness,248822:1;248823:18;13467:6;18256:1,"Death Lotus x1; Marefoil x18; Icecap x6; Imbued Vial x1",320,330
 13506,Alchemy,17634,1,Flask of Petrification,13423:30;13465:10;13468:1;8925:1,"Stonescale Oil x30; Mountain Silversage x10; Black Lotus x1; Crystal Vial x1",315,330
 222952,Alchemy,448085,1,Flask of Restless Dreams,221021:10;220688:1;8925:1,"item 221021 x10; item 220688 x1; Crystal Vial x1",250,260
-13512,Alchemy,17637,1,Flask of Supreme Power,13463:30;13465:10;13468:1;8925:1,"Dreamfoil x30; Mountain Silversage x10; Black Lotus x1; Crystal Vial x1",315,330
+13512,Alchemy,17637,1,Flask of Supreme Power,13463:20;13465:6;13468:1;8925:1,"Dreamfoil x20; Mountain Silversage x6; Black Lotus x1; Crystal Vial x1",315,330
 233965,Alchemy,1213548,1,Flask of the Old Gods,16203:1;234006:1;13510:1;8925:1,"Greater Eternal Essence x1; item 234006 x1; Flask of the Titans x1; Crystal Vial x1",315,330
-13510,Alchemy,17635,1,Flask of the Titans,8846:30;13423:10;13468:1;8925:1,"Gromsblood x30; Stonescale Oil x10; Black Lotus x1; Crystal Vial x1",315,330
+13510,Alchemy,17635,1,Flask of the Titans,8846:20;13423:6;13468:1;8925:1,"Gromsblood x20; Stonescale Oil x6; Black Lotus x1; Crystal Vial x1",315,330
 233966,Alchemy,1213544,1,Flask of Unyielding Sorrow,16203:1;234012:1;13511:1;8925:1,"Greater Eternal Essence x1; Hive Thistle x1; Flask of Distilled Wisdom x1; Crystal Vial x1",315,330
 5634,Alchemy,6624,1,Free Action Potion,6370:2;3820:1;3372:1,"Blackmouth Oil x2; Stranglekelp x1; Leaded Vial x1",175,215
 250940,Alchemy,1251737,1,Frenzy Potion,3818:2;2450:2;3372:1,"Fadeleaf x2; Briarthorn x2; Leaded Vial x1",145,150
@@ -99,16 +99,16 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 9088,Alchemy,11466,1,Gift of Arthas,8836:1;8839:1;8925:1,"Arthas' Tears x1; Blindweed x1; Crystal Vial x1",255,295
 9061,Alchemy,11456,2,Goblin Rocket Fuel,4625:1;9260:1;3372:1,"Firebloom x1; Volatile Rum x1; Leaded Vial x1",225,265
 5633,Alchemy,6618,1,Great Rage Potion,5637:1;3356:1;3372:1,"Large Fang x1; Kingsblood x1; Leaded Vial x1",195,235
-13454,Alchemy,17573,1,Greater Arcane Elixir,13463:3;13465:1;8925:1,"Dreamfoil x3; Mountain Silversage x1; Crystal Vial x1",300,340
+13454,Alchemy,17573,1,Greater Arcane Elixir,13463:2;13465:1;8925:1,"Dreamfoil x2; Mountain Silversage x1; Crystal Vial x1",300,340
 13461,Alchemy,17577,1,Greater Arcane Protection Potion,11176:1;13463:1;8925:1,"Dream Dust x1; Dreamfoil x1; Crystal Vial x1",305,345
-250333,Alchemy,1250782,1,Greater Cleric's Elixir,8836:3;8831:1;8925:1,"Arthas' Tears x3; Purple Lotus x1; Crystal Vial x1",200,205
+250333,Alchemy,1250782,1,Greater Cleric's Elixir,8836:2;8831:1;8925:1,"Arthas' Tears x2; Purple Lotus x1; Crystal Vial x1",200,205
 247241,Alchemy,1244647,1,Greater Discolored Healing Potion,3372:1;3356:1;730:1,"Leaded Vial x1; Kingsblood x1; Murloc Eye x1",175,215
 20002,Alchemy,24366,1,Greater Dreamless Sleep Potion,13463:2;13464:1;8925:1,"Dreamfoil x2; Golden Sansam x1; Crystal Vial x1",290,330
 13457,Alchemy,17574,1,Greater Fire Protection Potion,7068:1;13463:1;8925:1,"Elemental Fire x1; Dreamfoil x1; Crystal Vial x1",305,345
 250941,Alchemy,1251738,1,Greater Frenzy Potion,4625:3;3818:2;3372:1,"Firebloom x3; Fadeleaf x2; Leaded Vial x1",195,200
 13456,Alchemy,17575,1,Greater Frost Protection Potion,7070:1;13463:1;8925:1,"Elemental Water x1; Dreamfoil x1; Crystal Vial x1",305,345
 13460,Alchemy,17579,1,Greater Holy Protection Potion,7069:1;13463:1;8925:1,"Elemental Air x1; Dreamfoil x1; Crystal Vial x1",305,345
-250341,Alchemy,1250790,1,Greater Mageblood Elixir,8839:3;8836:2;8925:1,"Blindweed x3; Arthas' Tears x2; Crystal Vial x1",180,185
+250341,Alchemy,1250790,1,Greater Mageblood Elixir,8839:2;8836:1;8925:1,"Blindweed x2; Arthas' Tears x1; Crystal Vial x1",180,185
 6149,Alchemy,11448,1,Greater Mana Potion,3358:1;3821:1;3372:1,"Khadgar's Whisker x1; Goldthorn x1; Leaded Vial x1",220,260
 250947,Alchemy,1251744,1,Greater Mender's Potion,8836:2;8831:1;8925:1,"Arthas' Tears x2; Purple Lotus x1; Crystal Vial x1",185,190
 13458,Alchemy,17576,1,Greater Nature Protection Potion,7067:1;13463:1;8925:1,"Elemental Earth x1; Dreamfoil x1; Crystal Vial x1",305,345
@@ -140,16 +140,16 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 249430,Alchemy,1249631,1,Magenta Dye,249424:2;3372:1,"Rosecap x2; Leaded Vial x1",130,155
 9036,Alchemy,11453,1,Magic Resistance Potion,3358:1;8831:1;8925:1,"Khadgar's Whisker x1; Purple Lotus x1; Crystal Vial x1",225,265
 241650,Alchemy,1231583,1,Major Discolored Healing Potion,8925:1;13466:1;730:1,"Crystal Vial x1; Plaguebloom x1; Murloc Eye x1",290,330
-250943,Alchemy,1251740,1,Major Frenzy Potion,13466:3;8839:2;18256:1,"Plaguebloom x3; Blindweed x2; Imbued Vial x1",295,300
-13444,Alchemy,17580,1,Major Mana Potion,13463:3;13467:2;8925:1,"Dreamfoil x3; Icecap x2; Crystal Vial x1",310,350
-250949,Alchemy,1251747,1,Major Mender's Potion,13463:3;8838:1;18256:1,"Dreamfoil x3; Sungrass x1; Imbued Vial x1",285,290
+250943,Alchemy,1251740,1,Major Frenzy Potion,13466:2;8839:2;8925:1,"Plaguebloom x2; Blindweed x2; Crystal Vial x1",295,300
+13444,Alchemy,17580,1,Major Mana Potion,13463:2;13467:1;8925:1,"Dreamfoil x2; Icecap x1; Crystal Vial x1",310,350
+250949,Alchemy,1251747,1,Major Mender's Potion,13463:2;8838:1;8925:1,"Dreamfoil x2; Sungrass x1; Crystal Vial x1",285,290
 18253,Alchemy,22732,1,Major Rejuvenation Potion,10286:1;13464:4;13463:4;18256:1,"Heart of the Wild x1; Golden Sansam x4; Dreamfoil x4; Imbued Vial x1",310,330
-250937,Alchemy,1251734,1,Major Spellblasting Potion,13463:2;13465:1;18256:1,"Dreamfoil x2; Mountain Silversage x1; Imbued Vial x1",290,295
+250937,Alchemy,1251734,1,Major Spellblasting Potion,13463:2;13465:1;8925:1,"Dreamfoil x2; Mountain Silversage x1; Crystal Vial x1",290,295
 20004,Alchemy,24368,1,Major Troll's Blood Elixir,8846:1;13466:2;8925:1,"Gromsblood x1; Plaguebloom x2; Crystal Vial x1",305,345
 3827,Alchemy,3452,1,Mana Potion,3820:1;3356:1;3372:1,"Stranglekelp x1; Kingsblood x1; Leaded Vial x1",180,220
 279956,Alchemy,1230564,1,Mana Well,2447:1;3371:1,"Peacebloom x1; Empty Vial x1",20,20
 250946,Alchemy,1251743,1,Mender's Potion,3819:2;4625:2;3372:1,"Wintersbite x2; Firebloom x2; Leaded Vial x1",135,140
-13442,Alchemy,17552,1,Mighty Rage Potion,8846:3;8925:1,"Gromsblood x3; Crystal Vial x1",270,310
+13442,Alchemy,17552,1,Mighty Rage Potion,8846:2;8925:1,"Gromsblood x2; Crystal Vial x1",270,310
 215162,Alchemy,435971,5,Mildly Irradiated Rejuvenation Potion,213371:1;2456:1;215430:3;8925:5,"Crate of Tainted Gniodine Solution x1; Minor Rejuvenation Potion x1; Gnomeregan Fallout x3; Crystal Vial x5",225,235
 247754,Alchemy,1245246,1,Minor Arcane Elixir,2447:1;3371:1,"Peacebloom x1; Empty Vial x1",10,15
 250330,Alchemy,1250779,1,Minor Cleric's Elixir,785:2;2453:1;3371:1,"Mageroyal x2; Bruiseweed x1; Empty Vial x1",50,55
@@ -183,7 +183,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 249410,Alchemy,1249633,1,Sulfuric Acid,249391:2;3371:1,"Pyrite x2; Empty Vial x1",50,90
 247242,Alchemy,1244648,1,Superior Discolored Healing Potion,8925:1;8838:1;730:1,"Crystal Vial x1; Sungrass x1; Murloc Eye x1",230,270
 250942,Alchemy,1251739,1,Superior Frenzy Potion,8839:3;4625:2;8925:1,"Blindweed x3; Firebloom x2; Crystal Vial x1",245,250
-13443,Alchemy,17553,1,Superior Mana Potion,8838:2;8839:2;8925:1,"Sungrass x2; Blindweed x2; Crystal Vial x1",275,315
+13443,Alchemy,17553,1,Superior Mana Potion,8838:1;8839:1;8925:1,"Sungrass x1; Blindweed x1; Crystal Vial x1",275,315
 250948,Alchemy,1251745,1,Superior Mender's Potion,8838:2;8836:1;8925:1,"Sungrass x2; Arthas' Tears x1; Crystal Vial x1",235,240
 250936,Alchemy,1251733,1,Superior Spellblasting Potion,3819:2;3358:2;3372:1,"Wintersbite x2; Khadgar's Whisker x2; Leaded Vial x1",240,245
 2459,Alchemy,2335,1,Swiftness Potion,2452:1;2450:1;3371:1,"Swiftthistle x1; Briarthorn x1; Empty Vial x1",90,130
@@ -335,9 +335,9 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 12618,Blacksmithing,16745,1,Enchanted Thorium Breastplate,12360:8;12655:24;7076:4;7080:4;12364:2;12800:2,"Arcanite Bar x8; Enchanted Thorium Bar x24; Essence of Earth x4; Essence of Water x4; Huge Emerald x2; Azerothian Diamond x2",320,340
 12620,Blacksmithing,16742,1,Enchanted Thorium Helm,12360:6;12655:16;7076:6;12799:2;12800:1,"Arcanite Bar x6; Enchanted Thorium Bar x16; Essence of Earth x6; Large Opal x2; Azerothian Diamond x1",320,340
 12619,Blacksmithing,16744,1,Enchanted Thorium Leggings,12360:10;12655:20;7080:6;12361:2;12364:1,"Arcanite Bar x10; Enchanted Thorium Bar x20; Essence of Water x6; Blue Sapphire x2; Huge Emerald x1",320,340
-250595,Blacksmithing,1252344,1,Enriched Thorium Breastplate,251290:8;251291:24;7082:4;7078:4;249726:4,"Legionite Bar x8; Heavy Thorium Bar x24; Essence of Air x4; Essence of Fire x4; Azerothium Bar x4",320,340
-250597,Blacksmithing,1252346,1,Enriched Thorium Helm,251290:6;251291:16;7078:6;249726:3,"Legionite Bar x6; Heavy Thorium Bar x16; Essence of Fire x6; Azerothium Bar x3",320,340
-250596,Blacksmithing,1252345,1,Enriched Thorium Leggings,251290:10;251291:20;7082:6;249726:3,"Legionite Bar x10; Heavy Thorium Bar x20; Essence of Air x6; Azerothium Bar x3",320,340
+250595,Blacksmithing,1252344,1,Enriched Thorium Breastplate,251290:8;251291:16;7082:4;7078:4;249726:4,"Legionite Bar x8; Heavy Thorium Bar x16; Essence of Air x4; Essence of Fire x4; Azerothium Bar x4",320,340
+250597,Blacksmithing,1252346,1,Enriched Thorium Helm,251290:6;251291:10;7078:6;249726:3,"Legionite Bar x6; Heavy Thorium Bar x10; Essence of Fire x6; Azerothium Bar x3",320,340
+250596,Blacksmithing,1252345,1,Enriched Thorium Leggings,251290:10;251291:12;7082:6;249726:3,"Legionite Bar x10; Heavy Thorium Bar x12; Essence of Air x6; Azerothium Bar x3",320,340
 279262,Blacksmithing,1306536,1,Evergreen Shield,274030:2;251290:1;251291:10,"Malleable Essence of Nature x2; Legionite Bar x1; Heavy Thorium Bar x10",310,325
 220740,Blacksmithing,446188,1,Fearmonger's Shoulderguards,221021:10;220688:1,"item 221021 x10; item 220688 x1",250,260
 16989,Blacksmithing,20872,1,Fiery Chain Girdle,11371:6;17010:3;17011:3,"Dark Iron Bar x6; Fiery Core x3; Lava Core x3",290,310
@@ -459,12 +459,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 234459,Blacksmithing,1214270,1,Jagged Obsidian Shield,22203:8;22202:24;12655:8;7076:4,"Large Obsidian Shard x8; Small Obsidian Shard x24; Enchanted Thorium Bar x8; Essence of Earth x4",320,340
 250560,Blacksmithing,1252309,1,Justicar's Belt,3575:6;3486:2;7079:2,"Iron Bar x6; Heavy Grinding Stone x2; Globe of Water x2",155,155
 250550,Blacksmithing,1252299,1,Justicar's Boots,3859:4;3486:4;7079:4,"Steel Bar x4; Heavy Grinding Stone x4; Globe of Water x4",205,205
-250570,Blacksmithing,1252319,1,Justicar's Gauntlet,3859:10;3486:4;249432:4;249410:2;7079:4,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Globe of Water x4",200,225
+250570,Blacksmithing,1252319,1,Justicar's Gauntlet,3859:10;3486:4;249432:4;249410:2;7079:2,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Globe of Water x2",200,225
 250555,Blacksmithing,1252304,1,Justicar's Gloves,12359:8;7966:4;7079:4,"Thorium Bar x8; Solid Grinding Stone x4; Globe of Water x4",255,255
-250580,Blacksmithing,1252329,1,Justicar's Pauldrons,3860:20;7966:2;249432:6;249410:4;7079:8;11139:1,"Mithril Bar x20; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Globe of Water x8; Large Glowing Shard x1",230,250
-250565,Blacksmithing,1252314,1,Justicar's Sabatons,12359:20;7966:3;249432:4;249410:4;7079:6;249427:4,"Thorium Bar x20; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Globe of Water x6; Pristine Leather x4",260,280
-250575,Blacksmithing,1252324,1,Justicar's Waistguard,12359:24;7966:4;249432:6;249410:6;7079:10,"Thorium Bar x24; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Globe of Water x10",270,290
-250585,Blacksmithing,1252334,1,Justicar's Wristguards,12359:16;7966:2;249432:6;249410:4;7079:6;11139:1,"Thorium Bar x16; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Globe of Water x6; Large Glowing Shard x1",250,275
+250580,Blacksmithing,1252329,1,Justicar's Pauldrons,3860:12;7966:2;249432:6;249410:4;7079:4;11139:1,"Mithril Bar x12; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Globe of Water x4; Large Glowing Shard x1",230,250
+250565,Blacksmithing,1252314,1,Justicar's Sabatons,12359:12;7966:3;249432:4;249410:4;7079:3;249427:4,"Thorium Bar x12; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Globe of Water x3; Pristine Leather x4",260,280
+250575,Blacksmithing,1252324,1,Justicar's Waistguard,12359:16;7966:4;249432:6;249410:6;7079:5,"Thorium Bar x16; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Globe of Water x5",270,290
+250585,Blacksmithing,1252334,1,Justicar's Wristguards,12359:10;7966:2;249432:6;249410:4;7079:3;11139:1,"Thorium Bar x10; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Globe of Water x3; Large Glowing Shard x1",250,275
 273914,Blacksmithing,1292951,1,Justice Epaulets,274030:3;12360:2;251291:12;18567:1,"Malleable Essence of Nature x3; Arcanite Bar x2; Heavy Thorium Bar x12; Elemental Flux x1",320,330
 273909,Blacksmithing,1292946,1,Justice Gauntlets,274030:3;12360:2;251291:12;18567:1,"Malleable Essence of Nature x3; Arcanite Bar x2; Heavy Thorium Bar x12; Elemental Flux x1",320,330
 273913,Blacksmithing,1292950,1,Justice Gloves,274030:3;12360:2;251291:12;18567:1,"Malleable Essence of Nature x3; Arcanite Bar x2; Heavy Thorium Bar x12; Elemental Flux x1",320,330
@@ -478,7 +478,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 273910,Blacksmithing,1292947,1,Justice Spaulders,274030:3;12360:2;251291:12;18567:1,"Malleable Essence of Nature x3; Arcanite Bar x2; Heavy Thorium Bar x12; Elemental Flux x1",320,330
 273915,Blacksmithing,1292952,1,Justice Treads,274030:3;12360:2;251291:12;18567:1,"Malleable Essence of Nature x3; Arcanite Bar x2; Heavy Thorium Bar x12; Elemental Flux x1",320,330
 273948,Blacksmithing,1292985,1,Legguards of Glory,274030:5;12360:4;251291:18;18567:1,"Malleable Essence of Nature x5; Arcanite Bar x4; Heavy Thorium Bar x18; Elemental Flux x1",320,330
-250619,Blacksmithing,1252368,1,Legionite Glaive,251290:15;251291:8;249726:10;248820:4;248822:1,"Legionite Bar x15; Heavy Thorium Bar x8; Azerothium Bar x10; Torbernite x4; Death Lotus x1",320,340
+250619,Blacksmithing,1252368,1,Legionite Glaive,251290:15;251291:6;249726:10;248820:4;248822:1,"Legionite Bar x15; Heavy Thorium Bar x6; Azerothium Bar x10; Torbernite x4; Death Lotus x1",320,340
 273944,Blacksmithing,1292981,1,Legplates of Glory,274030:5;12360:4;251291:18;18567:1,"Malleable Essence of Nature x5; Arcanite Bar x4; Heavy Thorium Bar x18; Elemental Flux x1",320,330
 22195,Blacksmithing,27588,1,Light Obsidian Belt,22202:14;12810:4,"Small Obsidian Shard x14; Enchanted Leather x4",320,340
 234321,Blacksmithing,1213748,1,Light Obsidian Belt,22202:14;12810:6;19726:4,"Small Obsidian Shard x14; Enchanted Leather x6; Bloodvine x4",320,340
@@ -520,10 +520,10 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 250546,Blacksmithing,1252295,1,Officer's Boots,3859:4;3486:4;1529:4,"Steel Bar x4; Heavy Grinding Stone x4; Jade x4",205,205
 250566,Blacksmithing,1252315,1,Officer's Gauntlet,3859:10;3486:4;249432:4;249410:2;1529:4,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Jade x4",200,225
 250551,Blacksmithing,1252300,1,Officer's Gloves,12359:8;7966:4;1529:4,"Thorium Bar x8; Solid Grinding Stone x4; Jade x4",255,255
-250576,Blacksmithing,1252325,1,Officer's Pauldrons,3860:20;7966:2;249432:6;249410:4;1529:8;11139:1,"Mithril Bar x20; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Jade x8; Large Glowing Shard x1",230,250
-250561,Blacksmithing,1252310,1,Officer's Sabatons,12359:20;7966:3;249432:4;249410:4;1529:6;249427:4,"Thorium Bar x20; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Jade x6; Pristine Leather x4",260,280
-250571,Blacksmithing,1252320,1,Officer's Waistguard,12359:24;7966:4;249432:6;249410:6;1529:10,"Thorium Bar x24; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Jade x10",270,290
-250581,Blacksmithing,1252330,1,Officer's Wristguards,12359:16;7966:2;249432:6;249410:4;1529:6;11139:1,"Thorium Bar x16; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Jade x6; Large Glowing Shard x1",250,275
+250576,Blacksmithing,1252325,1,Officer's Pauldrons,3860:12;7966:2;249432:6;249410:4;1529:8;11139:1,"Mithril Bar x12; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Jade x8; Large Glowing Shard x1",230,250
+250561,Blacksmithing,1252310,1,Officer's Sabatons,12359:12;7966:3;249432:4;249410:4;1529:6;249427:4,"Thorium Bar x12; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Jade x6; Pristine Leather x4",260,280
+250571,Blacksmithing,1252320,1,Officer's Waistguard,12359:16;7966:4;249432:6;249410:6;1529:10,"Thorium Bar x16; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Jade x10",270,290
+250581,Blacksmithing,1252330,1,Officer's Wristguards,12359:10;7966:2;249432:6;249410:4;1529:6;11139:1,"Thorium Bar x10; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Jade x6; Large Glowing Shard x1",250,275
 7929,Blacksmithing,9957,1,Orcish War Leggings,3860:12;7067:1,"Mithril Bar x12; Elemental Earth x1",225,245
 7936,Blacksmithing,9979,1,Ornate Mithril Boots,3860:14;6037:2;4304:4;7966:1;7909:1,"Mithril Bar x14; Truesilver Bar x2; Thick Leather x4; Solid Grinding Stone x1; Aquamarine x1",240,260
 7935,Blacksmithing,9972,1,Ornate Mithril Breastplate,3860:16;6037:6;7077:1;7966:1,"Mithril Bar x16; Truesilver Bar x6; Heart of Fire x1; Solid Grinding Stone x1",235,255
@@ -538,14 +538,14 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 22384,Blacksmithing,27830,1,Persuader,12360:15;11371:10;12808:20;20520:20;15417:10;12753:2,"Arcanite Bar x15; Dark Iron Bar x10; Essence of Undeath x20; Dark Rune x20; Devilsaur Leather x10; Skin of Shadow x2",320,340
 7961,Blacksmithing,10007,1,Phantom Blade,3860:28;7081:6;6037:8;3823:2;7909:6;7966:4;4304:2,"Mithril Bar x28; Breath of Wind x6; Truesilver Bar x8; Lesser Invisibility Potion x2; Aquamarine x6; Solid Grinding Stone x4; Thick Leather x2",245,270
 3846,Blacksmithing,3513,1,Polished Steel Boots,3859:8;3864:1;1705:1;3486:2,"Steel Bar x8; Citrine x1; Lesser Moonstone x1; Heavy Grinding Stone x2",185,210
-250559,Blacksmithing,1252308,1,Prefect's Belt,3575:6;3486:2;13926:2,"Iron Bar x6; Heavy Grinding Stone x2; Golden Pearl x2",155,155
-250549,Blacksmithing,1252298,1,Prefect's Boots,3859:4;3486:4;13926:4,"Steel Bar x4; Heavy Grinding Stone x4; Golden Pearl x4",205,205
-250569,Blacksmithing,1252318,1,Prefect's Gauntlet,3859:10;3486:4;249432:4;249410:2;13926:4,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Golden Pearl x4",200,225
-250554,Blacksmithing,1252303,1,Prefect's Gloves,12359:8;7966:4;13926:4,"Thorium Bar x8; Solid Grinding Stone x4; Golden Pearl x4",255,255
-250579,Blacksmithing,1252328,1,Prefect's Pauldrons,3860:20;7966:2;249432:6;249410:4;13926:8;11139:1,"Mithril Bar x20; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Golden Pearl x8; Large Glowing Shard x1",230,250
-250564,Blacksmithing,1252313,1,Prefect's Sabatons,12359:20;7966:3;249432:4;249410:4;13926:6;249427:4,"Thorium Bar x20; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Golden Pearl x6; Pristine Leather x4",260,280
-250574,Blacksmithing,1252323,1,Prefect's Waistguard,12359:24;7966:4;249432:6;249410:6;13926:10,"Thorium Bar x24; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Golden Pearl x10",270,290
-250584,Blacksmithing,1252333,1,Prefect's Wristguards,12359:16;7966:2;249432:6;249410:4;13926:6;11139:1,"Thorium Bar x16; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Golden Pearl x6; Large Glowing Shard x1",250,275
+250559,Blacksmithing,1252308,1,Prefect's Belt,3575:6;3486:2;13926:1,"Iron Bar x6; Heavy Grinding Stone x2; Golden Pearl x1",155,155
+250549,Blacksmithing,1252298,1,Prefect's Boots,3859:4;3486:4;13926:1,"Steel Bar x4; Heavy Grinding Stone x4; Golden Pearl x1",205,205
+250569,Blacksmithing,1252318,1,Prefect's Gauntlet,3859:10;3486:4;249432:4;249410:2;13926:1,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Golden Pearl x1",200,225
+250554,Blacksmithing,1252303,1,Prefect's Gloves,12359:8;7966:4;13926:1,"Thorium Bar x8; Solid Grinding Stone x4; Golden Pearl x1",255,255
+250579,Blacksmithing,1252328,1,Prefect's Pauldrons,3860:12;7966:2;249432:6;249410:4;13926:1;11139:1,"Mithril Bar x12; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Golden Pearl x1; Large Glowing Shard x1",230,250
+250564,Blacksmithing,1252313,1,Prefect's Sabatons,12359:12;7966:3;249432:4;249410:4;13926:1;249427:4,"Thorium Bar x12; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Golden Pearl x1; Pristine Leather x4",260,280
+250574,Blacksmithing,1252323,1,Prefect's Waistguard,12359:16;7966:4;249432:6;249410:6;13926:1,"Thorium Bar x16; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Golden Pearl x1",270,290
+250584,Blacksmithing,1252333,1,Prefect's Wristguards,12359:10;7966:2;249432:6;249410:4;13926:1;11139:1,"Thorium Bar x10; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Golden Pearl x1; Large Glowing Shard x1",250,275
 250505,Blacksmithing,1252254,1,Protector's Boots,2841:12;3478:2;249427:4;818:5,"Bronze Bar x12; Coarse Grinding Stone x2; Pristine Leather x4; Tigerseye x5",115,145
 250515,Blacksmithing,1252264,1,Protector's Chain Belt,2840:12;3470:4;249427:2;818:2,"Copper Bar x12; Rough Grinding Stone x4; Pristine Leather x2; Tigerseye x2",85,125
 250500,Blacksmithing,1252249,1,Protector's Chain Helm,2841:8;3478:2;818:6,"Bronze Bar x8; Coarse Grinding Stone x2; Tigerseye x6",130,130
@@ -606,10 +606,10 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 250547,Blacksmithing,1252296,1,Sentinel's Boots,3859:4;3486:4;8831:4,"Steel Bar x4; Heavy Grinding Stone x4; Purple Lotus x4",205,205
 250567,Blacksmithing,1252316,1,Sentinel's Gauntlet,3859:10;3486:4;249432:4;249410:2;8831:4,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Purple Lotus x4",200,225
 250552,Blacksmithing,1252301,1,Sentinel's Gloves,12359:8;7966:4;8831:4,"Thorium Bar x8; Solid Grinding Stone x4; Purple Lotus x4",255,255
-250577,Blacksmithing,1252326,1,Sentinel's Pauldrons,3860:20;7966:2;249432:6;249410:4;8831:8;11139:1,"Mithril Bar x20; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Purple Lotus x8; Large Glowing Shard x1",230,250
-250562,Blacksmithing,1252311,1,Sentinel's Sabatons,12359:20;7966:3;249432:4;249410:4;8831:6;249427:4,"Thorium Bar x20; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Purple Lotus x6; Pristine Leather x4",260,280
-250572,Blacksmithing,1252321,1,Sentinel's Waistguard,12359:24;7966:4;249432:6;249410:6;8831:10,"Thorium Bar x24; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Purple Lotus x10",270,290
-250582,Blacksmithing,1252331,1,Sentinel's Wristguards,12359:16;7966:2;249432:6;249410:4;8831:6;11139:1,"Thorium Bar x16; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Purple Lotus x6; Large Glowing Shard x1",250,275
+250577,Blacksmithing,1252326,1,Sentinel's Pauldrons,3860:12;7966:2;249432:6;249410:4;8831:8;11139:1,"Mithril Bar x12; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Purple Lotus x8; Large Glowing Shard x1",230,250
+250562,Blacksmithing,1252311,1,Sentinel's Sabatons,12359:12;7966:3;249432:4;249410:4;8831:6;249427:4,"Thorium Bar x12; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Purple Lotus x6; Pristine Leather x4",260,280
+250572,Blacksmithing,1252321,1,Sentinel's Waistguard,12359:16;7966:4;249432:6;249410:6;8831:10,"Thorium Bar x16; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Purple Lotus x10",270,290
+250582,Blacksmithing,1252331,1,Sentinel's Wristguards,12359:10;7966:2;249432:6;249410:4;8831:6;11139:1,"Thorium Bar x10; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Purple Lotus x6; Large Glowing Shard x1",250,275
 12781,Blacksmithing,16983,1,Serenity,12655:6;12360:2;12804:4;12799:2;12361:2;12364:1,"Enchanted Thorium Bar x6; Arcanite Bar x2; Powerful Mojo x4; Large Opal x2; Blue Sapphire x2; Huge Emerald x1",285,310
 3856,Blacksmithing,3500,1,Shadow Crescent Axe,3859:10;3466:2;3486:3;3864:2;3824:1;4234:3,"Steel Bar x10; Strong Flux x2; Heavy Grinding Stone x3; Citrine x2; Shadow Oil x1; Heavy Leather x3",200,225
 279944,Blacksmithing,1230171,1,Sharpening Wheel,2835:1;2840:1,"Rough Stone x1; Copper Bar x1",20,20
@@ -662,8 +662,8 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 12406,Blacksmithing,16643,1,Thorium Belt,12359:12;11186:4,"Thorium Bar x12; Red Power Crystal x4",245,265
 12409,Blacksmithing,16652,1,Thorium Boots,12359:20;8170:8;11185:4,"Thorium Bar x20; Rugged Leather x8; Green Power Crystal x4",275,295
 12408,Blacksmithing,16644,1,Thorium Bracers,12359:12;11184:4,"Thorium Bar x12; Blue Power Crystal x4",250,270
-250614,Blacksmithing,1252363,1,Thorium Cestus,12359:20;251291:8;7082:4;249726:10;12644:1,"Thorium Bar x20; Heavy Thorium Bar x8; Essence of Air x4; Azerothium Bar x10; Dense Grinding Stone x1",270,290
-250613,Blacksmithing,1252362,1,Thorium Greatmace,12359:30;251291:4;7076:4;249726:10;12644:2,"Thorium Bar x30; Heavy Thorium Bar x4; Essence of Earth x4; Azerothium Bar x10; Dense Grinding Stone x2",270,290
+250614,Blacksmithing,1252363,1,Thorium Cestus,12359:12;251291:6;7082:4;249726:10;12644:1,"Thorium Bar x12; Heavy Thorium Bar x6; Essence of Air x4; Azerothium Bar x10; Dense Grinding Stone x1",270,290
+250613,Blacksmithing,1252362,1,Thorium Greatmace,12359:18;251291:4;7076:4;249726:10;12644:2,"Thorium Bar x18; Heavy Thorium Bar x4; Essence of Earth x4; Azerothium Bar x10; Dense Grinding Stone x2",270,290
 12764,Blacksmithing,16960,1,Thorium Greatsword,12359:16;12644:2;8170:4,"Thorium Bar x16; Dense Grinding Stone x2; Rugged Leather x4",260,285
 12410,Blacksmithing,16653,1,Thorium Helm,12359:24;7910:1;11188:4,"Thorium Bar x24; Star Ruby x1; Yellow Power Crystal x4",275,295
 12414,Blacksmithing,16662,1,Thorium Leggings,12359:26;11186:4,"Thorium Bar x26; Red Power Crystal x4",295,315
@@ -689,12 +689,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 227872,Blacksmithing,461739,1,Warcrest of the Great Chief,12359:40;12655:4;8168:60;12799:6;12364:2,"Thorium Bar x40; Enchanted Thorium Bar x4; Jet Black Feather x60; Large Opal x6; Huge Emerald x2",320,340
 250558,Blacksmithing,1252307,1,Warder's Belt,3575:6;3486:2;7971:2,"Iron Bar x6; Heavy Grinding Stone x2; Black Pearl x2",155,155
 250548,Blacksmithing,1252297,1,Warder's Boots,3859:4;3486:4;7971:4,"Steel Bar x4; Heavy Grinding Stone x4; Black Pearl x4",205,205
-250568,Blacksmithing,1252317,1,Warder's Gauntlet,3859:10;3486:4;249432:4;249410:2;7971:4,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Black Pearl x4",200,225
+250568,Blacksmithing,1252317,1,Warder's Gauntlet,3859:10;3486:4;249432:4;249410:2;7971:2,"Steel Bar x10; Heavy Grinding Stone x4; Sandpaper x4; Sulfuric Acid x2; Black Pearl x2",200,225
 250553,Blacksmithing,1252302,1,Warder's Gloves,12359:8;7966:4;7971:4,"Thorium Bar x8; Solid Grinding Stone x4; Black Pearl x4",255,255
-250578,Blacksmithing,1252327,1,Warder's Pauldrons,3860:20;7966:2;249432:6;249410:4;7971:8;11139:1,"Mithril Bar x20; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Black Pearl x8; Large Glowing Shard x1",230,250
-250563,Blacksmithing,1252312,1,Warder's Sabatons,12359:20;7966:3;249432:4;249410:4;7971:6;249427:4,"Thorium Bar x20; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Black Pearl x6; Pristine Leather x4",260,280
-250573,Blacksmithing,1252322,1,Warder's Waistguard,12359:24;7966:4;249432:6;249410:6;7971:10,"Thorium Bar x24; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Black Pearl x10",270,290
-250583,Blacksmithing,1252332,1,Warder's Wristguards,12359:16;7966:2;249432:6;249410:4;7971:6;11139:1,"Thorium Bar x16; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Black Pearl x6; Large Glowing Shard x1",250,275
+250578,Blacksmithing,1252327,1,Warder's Pauldrons,3860:12;7966:2;249432:6;249410:4;7971:4;11139:1,"Mithril Bar x12; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Black Pearl x4; Large Glowing Shard x1",230,250
+250563,Blacksmithing,1252312,1,Warder's Sabatons,12359:12;7966:3;249432:4;249410:4;7971:3;249427:4,"Thorium Bar x12; Solid Grinding Stone x3; Sandpaper x4; Sulfuric Acid x4; Black Pearl x3; Pristine Leather x4",260,280
+250573,Blacksmithing,1252322,1,Warder's Waistguard,12359:16;7966:4;249432:6;249410:6;7971:5,"Thorium Bar x16; Solid Grinding Stone x4; Sandpaper x6; Sulfuric Acid x6; Black Pearl x5",270,290
+250583,Blacksmithing,1252332,1,Warder's Wristguards,12359:10;7966:2;249432:6;249410:4;7971:3;11139:1,"Thorium Bar x10; Solid Grinding Stone x2; Sandpaper x6; Sulfuric Acid x4; Black Pearl x3; Large Glowing Shard x1",250,275
 12633,Blacksmithing,16724,1,Whitesoul Helm,12359:20;12655:4;6037:6;3577:6;12800:2,"Thorium Bar x20; Enchanted Thorium Bar x4; Truesilver Bar x6; Gold Bar x6; Azerothian Diamond x2",310,330
 7943,Blacksmithing,9997,1,Wicked Mithril Blade,3860:14;6037:4;7966:1;4304:2,"Mithril Bar x14; Truesilver Bar x4; Solid Grinding Stone x1; Thick Leather x2",225,250
 13935,Cooking,18247,1,Baked Salmon,13889:1;3713:1,"Raw Whitescale Salmon x1; Soothing Spices x1",315,355
@@ -838,7 +838,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 228980,Enchanting,463869,1,Conductive Shield Coating,16204:2;4625:1;8925:1,"Illusion Dust x2; Firebloom x1; Crystal Vial x1",285,305
 249473,Enchanting,1249114,1,Dormant Heart of the Mountain,11382:1;7080:1;14343:3,"Blood of the Mountain x1; Essence of Water x1; Small Brilliant Shard x3",285,325
 249234,Enchanting,1248509,1,Dreambough Wand,11174:2;11137:1;11291:1,"Lesser Nether Essence x2; Vision Dust x1; Star Wood x1",235,275
-249454,Enchanting,1249064,1,Dreamstaff,11178:4;11177:4;11291:4;11175:6;11176:8;249409:2;249430:4,"Large Radiant Shard x4; Small Radiant Shard x4; Star Wood x4; Greater Nether Essence x6; Dream Dust x8; Cerulean Dye x2; Magenta Dye x4",225,265
+249454,Enchanting,1249064,1,Dreamstaff,11178:4;11177:2;11291:4;11175:6;11176:8;249409:2;249430:2,"Large Radiant Shard x4; Small Radiant Shard x2; Star Wood x4; Greater Nether Essence x6; Dream Dust x8; Cerulean Dye x2; Magenta Dye x2",225,265
 -27837,Enchanting,27837,1,Enchant 2H Weapon - Agility,14344:10;16203:6;16204:14;7082:4,"Large Brilliant Shard x10; Greater Eternal Essence x6; Illusion Dust x14; Essence of Air x4",310,350
 -1231139,Enchanting,1231139,1,Enchant 2H Weapon - Grand Arcanist,14344:10;12811:4;20725:4;12938:1,"Large Brilliant Shard x10; Righteous Orb x4; Nexus Crystal x4; Blood of Heroes x1",305,310
 -1232172,Enchanting,1232172,1,Enchant 2H Weapon - Grand Inquisitor,14344:10;12811:6;20725:4;12938:1,"Large Brilliant Shard x10; Righteous Orb x6; Nexus Crystal x4; Blood of Heroes x1",305,310
@@ -852,7 +852,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 -20036,Enchanting,20036,1,Enchant 2H Weapon - Major Intellect,16203:12;14344:2,"Greater Eternal Essence x12; Large Brilliant Shard x2",320,360
 -20035,Enchanting,20035,1,Enchant 2H Weapon - Major Spirit,16203:12;14344:2,"Greater Eternal Essence x12; Large Brilliant Shard x2",320,360
 -1248636,Enchanting,1248636,1,Enchant 2H Weapon - Mighty Healing Power,248819:4;16203:6;249726:4;249274:4;20725:4;248820:4,"Fel Crystal x4; Greater Eternal Essence x6; Azerothium Bar x4; Stranglevine x4; Nexus Crystal x4; Torbernite x4",320,360
--1248607,Enchanting,1248607,1,Enchant 2H Weapon - Mighty Spell Power,248819:4;16203:6;7076:4;12808:4;20725:4;248820:2,"Fel Crystal x4; Greater Eternal Essence x6; Essence of Earth x4; Essence of Undeath x4; Nexus Crystal x4; Torbernite x2",320,360
+-1248607,Enchanting,1248607,1,Enchant 2H Weapon - Mighty Spell Power,248819:2;16203:6;7076:4;12808:4;20725:2;248820:2,"Fel Crystal x2; Greater Eternal Essence x6; Essence of Earth x4; Essence of Undeath x4; Nexus Crystal x2; Torbernite x2",320,360
 -7745,Enchanting,7745,1,Enchant 2H Weapon - Minor Impact,10940:1;10978:1,"Strange Dust x1; Small Glimmering Shard x1",130,170
 -1219580,Enchanting,1219580,1,Enchant 2H Weapon - Spellblasting,20725:3;16204:24;12938:1;8831:6,"Nexus Crystal x3; Illusion Dust x24; Blood of Heroes x1; Purple Lotus x6",320,360
 -1248668,Enchanting,1248668,1,Enchant 2H Weapon - Strength,14344:8;16203:10;16204:8;12363:4,"Large Brilliant Shard x8; Greater Eternal Essence x10; Illusion Dust x8; Arcane Crystal x4",295,300
@@ -950,7 +950,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 -13841,Enchanting,13841,1,Enchant Gloves - Advanced Mining,11137:2;6037:1,"Vision Dust x2; Truesilver Bar x1",235,275
 -1248528,Enchanting,1248528,1,Enchant Gloves - Advanced Skinning,11176:2;15407:1,"Dream Dust x2; Cured Rugged Hide x1",270,310
 -13815,Enchanting,13815,1,Enchant Gloves - Agility,11137:1,Vision Dust x1,230,270
--1213626,Enchanting,1213626,1,Enchant Gloves - Arcane Power,20725:2;14344:5;12753:2,"Nexus Crystal x2; Large Brilliant Shard x5; Skin of Shadow x2",320,360
+-1213626,Enchanting,1213626,1,Enchant Gloves - Arcane Power,20725:2;14344:5;12753:1,"Nexus Crystal x2; Large Brilliant Shard x5; Skin of Shadow x1",320,360
 -25078,Enchanting,25078,1,Enchant Gloves - Fire Power,20725:2;14344:10;7078:4,"Nexus Crystal x2; Large Brilliant Shard x10; Essence of Fire x4",320,360
 -13620,Enchanting,13620,1,Enchant Gloves - Fishing,11083:1;6370:1,"Soul Dust x1; Blackmouth Oil x1",170,210
 -25074,Enchanting,25074,1,Enchant Gloves - Frost Power,20725:3;14344:10;7080:4,"Nexus Crystal x3; Large Brilliant Shard x10; Essence of Water x4",320,360
@@ -958,7 +958,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 -20013,Enchanting,20013,1,Enchant Gloves - Greater Strength,16203:4;16204:4,"Greater Eternal Essence x4; Illusion Dust x4",315,355
 -25079,Enchanting,25079,1,Enchant Gloves - Healing Power,20725:3;14344:8;12811:1,"Nexus Crystal x3; Large Brilliant Shard x8; Righteous Orb x1",320,360
 -13617,Enchanting,13617,1,Enchant Gloves - Herbalism,11083:1;3356:1,"Soul Dust x1; Kingsblood x1",170,210
--1213622,Enchanting,1213622,1,Enchant Gloves - Holy Power,20725:2;14344:5;13180:5;12735:2,"Nexus Crystal x2; Large Brilliant Shard x5; Stratholme Holy Water x5; Frayed Abomination Stitching x2",320,360
+-1213622,Enchanting,1213622,1,Enchant Gloves - Holy Power,20725:2;14344:5;13180:2;12735:1,"Nexus Crystal x2; Large Brilliant Shard x5; Stratholme Holy Water x2; Frayed Abomination Stitching x1",320,360
 -1294054,Enchanting,1294054,1,Enchant Gloves - Lotus Claw,248822:1;14343:2;16204:12;16202:4,"Death Lotus x1; Small Brilliant Shard x2; Illusion Dust x12; Lesser Eternal Essence x4",295,300
 -13612,Enchanting,13612,1,Enchant Gloves - Mining,11083:1;2772:1,"Soul Dust x1; Iron Ore x1",170,210
 -13948,Enchanting,13948,1,Enchant Gloves - Minor Haste,11178:1;8153:1,"Large Radiant Shard x1; Wildvine x1",270,310
@@ -968,13 +968,13 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 -13698,Enchanting,13698,1,Enchant Gloves - Skinning,11137:1;7392:1,"Vision Dust x1; Green Whelp Scale x1",220,260
 -13887,Enchanting,13887,1,Enchant Gloves - Strength,11174:1;11137:2,"Lesser Nether Essence x1; Vision Dust x2",245,285
 -25080,Enchanting,25080,1,Enchant Gloves - Superior Agility,20725:3;14344:8;7082:4,"Nexus Crystal x3; Large Brilliant Shard x8; Essence of Air x4",320,360
--1248640,Enchanting,1248640,1,Enchant Gloves - Superior Strength,20725:4;16203:8;7076:4,"Nexus Crystal x4; Greater Eternal Essence x8; Essence of Earth x4",320,360
+-1248640,Enchanting,1248640,1,Enchant Gloves - Superior Strength,20725:4;16203:8;7076:2,"Nexus Crystal x4; Greater Eternal Essence x8; Essence of Earth x2",320,360
 -25072,Enchanting,25072,1,Enchant Gloves - Threat,20725:4;14344:6;18512:8,"Nexus Crystal x4; Large Brilliant Shard x6; Larval Acid x8",320,360
--1249059,Enchanting,1249059,1,Enchant Necklace - Agility,11175:2;11178:8;11176:6;249410:4;249430:4,"Greater Nether Essence x2; Large Radiant Shard x8; Dream Dust x6; Sulfuric Acid x4; Magenta Dye x4",225,265
--1249060,Enchanting,1249060,1,Enchant Necklace - Deflection,11175:8;11178:2;11176:2;249409:4;249430:4,"Greater Nether Essence x8; Large Radiant Shard x2; Dream Dust x2; Cerulean Dye x4; Magenta Dye x4",225,265
--1249058,Enchanting,1249058,1,Enchant Necklace - Healing Power,11175:3;11178:5;11176:4;249391:4;249424:4,"Greater Nether Essence x3; Large Radiant Shard x5; Dream Dust x4; Pyrite x4; Rosecap x4",225,265
--1249057,Enchanting,1249057,1,Enchant Necklace - Spell Power,11175:5;11178:3;11176:8;249409:4;249430:4,"Greater Nether Essence x5; Large Radiant Shard x3; Dream Dust x8; Cerulean Dye x4; Magenta Dye x4",225,265
--1249019,Enchanting,1249019,1,Enchant Necklace - Strength,11175:4;11178:4;11176:10;249410:4;249425:4,"Greater Nether Essence x4; Large Radiant Shard x4; Dream Dust x10; Sulfuric Acid x4; Bauxite x4",225,265
+-1249059,Enchanting,1249059,1,Enchant Necklace - Agility,11175:2;11178:2;11176:6;249410:4;249430:2,"Greater Nether Essence x2; Large Radiant Shard x2; Dream Dust x6; Sulfuric Acid x4; Magenta Dye x2",225,265
+-1249060,Enchanting,1249060,1,Enchant Necklace - Deflection,11175:8;11178:2;11176:2;249409:2;249430:2,"Greater Nether Essence x8; Large Radiant Shard x2; Dream Dust x2; Cerulean Dye x2; Magenta Dye x2",225,265
+-1249058,Enchanting,1249058,1,Enchant Necklace - Healing Power,11175:3;11178:2;11176:4;249391:4;249424:4,"Greater Nether Essence x3; Large Radiant Shard x2; Dream Dust x4; Pyrite x4; Rosecap x4",225,265
+-1249057,Enchanting,1249057,1,Enchant Necklace - Spell Power,11175:5;11178:2;11176:8;249409:2;249430:2,"Greater Nether Essence x5; Large Radiant Shard x2; Dream Dust x8; Cerulean Dye x2; Magenta Dye x2",225,265
+-1249019,Enchanting,1249019,1,Enchant Necklace - Strength,11175:4;11178:2;11176:10;249410:4;249425:4,"Greater Nether Essence x4; Large Radiant Shard x2; Dream Dust x10; Sulfuric Acid x4; Bauxite x4",225,265
 -1219578,Enchanting,1219578,1,Enchant Off-Hand - Excellent Spirit,20725:2;16204:18;7080:2,"Nexus Crystal x2; Illusion Dust x18; Essence of Water x2",320,360
 -1219577,Enchanting,1219577,1,Enchant Off-Hand - Superior Intellect,20725:2;16204:18;7082:2,"Nexus Crystal x2; Illusion Dust x18; Essence of Air x2",320,360
 -1219579,Enchanting,1219579,1,Enchant Off-Hand - Wisdom,14344:6;16204:18;7082:1;7080:1,"Large Brilliant Shard x6; Illusion Dust x18; Essence of Air x1; Essence of Water x1",320,360
@@ -1012,7 +1012,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 -7786,Enchanting,7786,1,Enchant Weapon - Minor Beastslayer,10940:2;10939:1,"Strange Dust x2; Greater Magic Essence x1",120,160
 -7788,Enchanting,7788,1,Enchant Weapon - Minor Striking,10940:1;10938:1;10978:1,"Strange Dust x1; Lesser Magic Essence x1; Small Glimmering Shard x1",120,160
 -1248760,Enchanting,1248760,1,Enchant Weapon - Recovery,11083:6;11084:4;11082:6;249391:4;2775:4,"Soul Dust x6; Large Glimmering Shard x4; Greater Astral Essence x6; Pyrite x4; Silver Ore x4",140,180
--1248805,Enchanting,1248805,1,Enchant Weapon - Revelation,11083:8;11084:6;11082:2;249409:4;249410:4,"Soul Dust x8; Large Glimmering Shard x6; Greater Astral Essence x2; Cerulean Dye x4; Sulfuric Acid x4",140,180
+-1248805,Enchanting,1248805,1,Enchant Weapon - Revelation,11083:8;11084:6;11082:2;249409:2;249410:4,"Soul Dust x8; Large Glimmering Shard x6; Greater Astral Essence x2; Cerulean Dye x2; Sulfuric Acid x4",140,180
 -22749,Enchanting,22749,1,Enchant Weapon - Spell Power,14344:4;16203:12;7078:4;7080:4;7082:4;13926:2,"Large Brilliant Shard x4; Greater Eternal Essence x12; Essence of Fire x4; Essence of Water x4; Essence of Air x4; Golden Pearl x2",320,360
 -23799,Enchanting,23799,1,Enchant Weapon - Strength,14344:6;16203:6;16204:4;7076:2,"Large Brilliant Shard x6; Greater Eternal Essence x6; Illusion Dust x4; Essence of Earth x2",310,350
 -13693,Enchanting,13693,1,Enchant Weapon - Striking,11135:1;11139:1,"Greater Mystic Essence x1; Large Glowing Shard x1",215,255
@@ -1037,7 +1037,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 234469,Enchanting,1216022,1,Idol of Feline Ferocity,20725:2;234012:20;12810:3;234011:4;234010:4,"Nexus Crystal x2; Hive Thistle x20; Enchanted Leather x3; item 234011 x4; item 234010 x4",320,360
 234474,Enchanting,1216020,1,Idol of Sidereal Wrath,20725:2;234012:20;12810:3;234011:4;234010:4,"Nexus Crystal x2; Hive Thistle x20; Enchanted Leather x3; item 234011 x4; item 234010 x4",320,360
 279250,Enchanting,1306524,1,Idol of Swiftness,274030:1;20725:1;16203:2;16204:12,"Malleable Essence of Nature x1; Nexus Crystal x1; Greater Eternal Essence x2; Illusion Dust x12",310,325
-220606,Enchanting,1249128,1,Idol of the Dream,14344:2;16203:4;16204:6;249431:8;249430:4;249409:2;11291:4,"Large Brilliant Shard x2; Greater Eternal Essence x4; Illusion Dust x6; Viridian Dye x8; Magenta Dye x4; Cerulean Dye x2; Star Wood x4",320,360
+220606,Enchanting,1249128,1,Idol of the Dream,14344:2;16203:4;16204:6;249431:4;249430:2;249409:2;11291:4,"Large Brilliant Shard x2; Greater Eternal Essence x4; Illusion Dust x6; Viridian Dye x4; Magenta Dye x2; Cerulean Dye x2; Star Wood x4",320,360
 279251,Enchanting,1306525,1,Idol of the Ursine Twins,274030:1;20725:1;16203:2;16204:12,"Malleable Essence of Nature x1; Nexus Crystal x1; Greater Eternal Essence x2; Illusion Dust x12",310,325
 234468,Enchanting,1216024,1,Idol of Ursin Power,20725:2;234012:20;12810:3;234011:4;234010:4,"Nexus Crystal x2; Hive Thistle x20; Enchanted Leather x3; item 234011 x4; item 234010 x4",320,360
 249232,Enchanting,1248505,1,Lesser Eternal Wand,16202:1;11176:1;11291:1,"Lesser Eternal Essence x1; Dream Dust x1; Star Wood x1",265,305
@@ -1045,9 +1045,9 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 20747,Enchanting,25127,1,Lesser Mana Oil,11176:1;8831:1;8925:1,"Dream Dust x1; Purple Lotus x1; Crystal Vial x1",260,280
 11289,Enchanting,14809,1,Lesser Mystic Wand,11291:1;11134:1,"Star Wood x1; Lesser Mystic Essence x1",175,215
 20746,Enchanting,25126,1,Lesser Wizard Oil,11137:1;17035:2;3372:1,"Vision Dust x1; Stranglethorn Seed x2; Leaded Vial x1",210,230
-228175,Enchanting,1249152,1,Libram of Holy Alacrity,14344:4;16203:3;16204:4;249431:8;249430:4;249409:2;10308:4,"Large Brilliant Shard x4; Greater Eternal Essence x3; Illusion Dust x4; Viridian Dye x8; Magenta Dye x4; Cerulean Dye x2; Scroll of Intellect IV x4",320,360
+228175,Enchanting,1249152,1,Libram of Holy Alacrity,14344:4;16203:3;16204:4;249431:4;249430:2;249409:2;10308:4,"Large Brilliant Shard x4; Greater Eternal Essence x3; Illusion Dust x4; Viridian Dye x4; Magenta Dye x2; Cerulean Dye x2; Scroll of Intellect IV x4",320,360
 279248,Enchanting,1306522,1,Libram of Infusion,274030:1;20725:1;16203:2;16204:12,"Malleable Essence of Nature x1; Nexus Crystal x1; Greater Eternal Essence x2; Illusion Dust x12",310,325
-249442,Enchanting,1249006,1,Libram of Invocation,11178:3;11175:3;11176:4;249430:2;249409:1;2289:4,"Large Radiant Shard x3; Greater Nether Essence x3; Dream Dust x4; Magenta Dye x2; Cerulean Dye x1; Scroll of Strength II x4",225,265
+249442,Enchanting,1249006,1,Libram of Invocation,11178:2;11175:3;11176:4;249430:2;249409:1;2289:4,"Large Radiant Shard x2; Greater Nether Essence x3; Dream Dust x4; Magenta Dye x2; Cerulean Dye x1; Scroll of Strength II x4",225,265
 234477,Enchanting,1216005,1,Libram of Righteousness,20725:3;234008:10;234003:2;12810:4,"Nexus Crystal x3; item 234008 x10; item 234003 x2; Enchanted Leather x4",320,360
 234476,Enchanting,1216010,1,Libram of Sanctity,20725:3;234008:10;234003:2;12810:4,"Nexus Crystal x3; item 234008 x10; item 234003 x2; Enchanted Leather x4",320,360
 234475,Enchanting,1216007,1,Libram of the Exorcist,20725:3;234008:10;234003:2;12810:4,"Nexus Crystal x3; item 234008 x10; item 234003 x2; Enchanted Leather x4",320,360
@@ -1062,7 +1062,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 249394,Enchanting,1248745,1,Orb of Mystic Insight,10978:2;11082:2;10940:5,"Small Glimmering Shard x2; Greater Astral Essence x2; Strange Dust x5",140,180
 249395,Enchanting,1248748,1,Orb of Souls,10978:2;11082:2;11083:2,"Small Glimmering Shard x2; Greater Astral Essence x2; Soul Dust x2",140,180
 249398,Enchanting,1248755,1,Polished Driftwood Icon,11084:1;10939:2;10940:3;4470:1,"Large Glimmering Shard x1; Greater Magic Essence x2; Strange Dust x3; Simple Wood x1",140,180
-249453,Enchanting,1249061,1,Radiant Staff,11178:6;11177:2;11291:4;11175:4;11176:6;249409:2;249430:4,"Large Radiant Shard x6; Small Radiant Shard x2; Star Wood x4; Greater Nether Essence x4; Dream Dust x6; Cerulean Dye x2; Magenta Dye x4",225,265
+249453,Enchanting,1249061,1,Radiant Staff,11178:4;11177:2;11291:4;11175:4;11176:6;249409:2;249430:2,"Large Radiant Shard x4; Small Radiant Shard x2; Star Wood x4; Greater Nether Essence x4; Dream Dust x6; Cerulean Dye x2; Magenta Dye x2",225,265
 233994,Enchanting,1213603,1,Ruby-Encrusted Broach,234007:10;234010:5;20725:6;234003:10;234012:10;234011:10,"item 234007 x10; item 234010 x5; Nexus Crystal x6; item 234003 x10; Hive Thistle x10; item 234011 x10",320,360
 16207,Enchanting,20051,1,Runed Arcanite Rod,16206:1;13926:1;16204:10;16203:4;14343:4;14344:2,"Arcanite Rod x1; Golden Pearl x1; Illusion Dust x10; Greater Eternal Essence x4; Small Brilliant Shard x4; Large Brilliant Shard x2",310,350
 6218,Enchanting,7421,1,Runed Copper Rod,6217:1;247786:1,"Copper Rod x1; Mote of Magic x1",5,10
@@ -1080,13 +1080,13 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 233991,Enchanting,1213595,1,Tear of the Dreamer,234006:10;234010:10;20725:4;234003:10;234012:10,"item 234006 x10; item 234010 x10; Nexus Crystal x4; item 234003 x10; Hive Thistle x10",320,360
 249397,Enchanting,1248754,1,Tenets of the Silver Hand,11084:1;10939:1;10940:2;3013:5,"Large Glimmering Shard x1; Greater Magic Essence x1; Strange Dust x2; Scroll of Protection x5",140,180
 279246,Enchanting,1306520,1,Torch of Light,274030:2;20725:1;14344:6;16202:5,"Malleable Essence of Nature x2; Nexus Crystal x1; Large Brilliant Shard x6; Lesser Eternal Essence x5",310,325
-249443,Enchanting,1249015,1,Totem of Ancestral Protection,11178:4;11175:2;11176:2;249432:4;249410:2;11291:2,"Large Radiant Shard x4; Greater Nether Essence x2; Dream Dust x2; Sandpaper x4; Sulfuric Acid x2; Star Wood x2",225,265
+249443,Enchanting,1249015,1,Totem of Ancestral Protection,11178:2;11175:2;11176:2;249432:4;249410:2;11291:2,"Large Radiant Shard x2; Greater Nether Essence x2; Dream Dust x2; Sandpaper x4; Sulfuric Acid x2; Star Wood x2",225,265
 234479,Enchanting,1216018,1,Totem of Flowing Magma,20725:3;234012:10;234003:2;12810:3,"Nexus Crystal x3; Hive Thistle x10; item 234003 x2; Enchanted Leather x3",320,360
 234480,Enchanting,1216014,1,Totem of Pyroclastic Thunder,20725:3;234012:10;234003:2;12810:3,"Nexus Crystal x3; Hive Thistle x10; item 234003 x2; Enchanted Leather x3",320,360
-228176,Enchanting,1249154,1,Totem of Thunder,14344:1;16203:8;16204:10;249431:8;249430:4;249409:2;11291:4,"Large Brilliant Shard x1; Greater Eternal Essence x8; Illusion Dust x10; Viridian Dye x8; Magenta Dye x4; Cerulean Dye x2; Star Wood x4",320,360
+228176,Enchanting,1249154,1,Totem of Thunder,14344:1;16203:8;16204:10;249431:4;249430:2;249409:2;11291:4,"Large Brilliant Shard x1; Greater Eternal Essence x8; Illusion Dust x10; Viridian Dye x4; Magenta Dye x2; Cerulean Dye x2; Star Wood x4",320,360
 234478,Enchanting,1216016,1,Totem of Thunderous Strikes,20725:3;234012:10;234003:2;12810:3,"Nexus Crystal x3; Hive Thistle x10; item 234003 x2; Enchanted Leather x3",320,360
 279249,Enchanting,1306523,1,Totem of Urgency,274030:1;20725:1;16203:2;16204:12,"Malleable Essence of Nature x1; Nexus Crystal x1; Greater Eternal Essence x2; Illusion Dust x12",310,325
-249455,Enchanting,1249069,1,Truesilver Conduit,11178:3;11177:1;11291:2;11175:2;11176:3;249409:1;249430:2,"Large Radiant Shard x3; Small Radiant Shard x1; Star Wood x2; Greater Nether Essence x2; Dream Dust x3; Cerulean Dye x1; Magenta Dye x2",225,265
+249455,Enchanting,1249069,1,Truesilver Conduit,11178:3;11177:2;11291:2;11175:2;11176:3;249409:1;249430:2,"Large Radiant Shard x3; Small Radiant Shard x2; Star Wood x2; Greater Nether Essence x2; Dream Dust x3; Cerulean Dye x1; Magenta Dye x2",225,265
 249144,Enchanting,1248461,1,Twisted Nether Wand,11174:1;11176:1;11291:1,"Lesser Nether Essence x1; Dream Dust x1; Star Wood x1",205,245
 249456,Enchanting,1249070,1,Twisting Essence Jar,6037:4;11175:12;11135:12;249409:1;249430:2,"Truesilver Bar x4; Greater Nether Essence x12; Greater Mystic Essence x12; Cerulean Dye x1; Magenta Dye x2",225,265
 20750,Enchanting,25128,1,Wizard Oil,16204:3;4625:2;8925:1,"Illusion Dust x3; Firebloom x2; Crystal Vial x1",285,305
@@ -1165,7 +1165,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 4376,Engineering,3944,1,Flame Deflector,4375:1;4402:1,"Whirring Bronze Gizmo x1; Small Flame Sac x1",125,175
 4852,Engineering,8243,1,Flash Bomb,4611:1;4377:1;4306:1,"Blue Pearl x1; Heavy Blasting Powder x1; Silk Cloth x1",185,225
 16007,Engineering,19833,1,Flawless Arcanite Rifle,12360:10;16000:2;7078:2;7076:2;12800:2;12810:2,"Arcanite Bar x10; Thorium Tube x2; Essence of Fire x2; Essence of Earth x2; Azerothian Diamond x2; Enchanted Leather x2",320,340
-280310,Engineering,1308183,1,Floppy Goggles,5507:1;4389:1;4339:4,"Ornate Spyglass x1; Gyrochronatom x1; Bolt of Mageweave x4",205,210
+280310,Engineering,1308183,1,Floppy Goggles,5507:1;4389:1;4339:2,"Ornate Spyglass x1; Gyrochronatom x1; Bolt of Mageweave x2",205,210
 4368,Engineering,3934,1,Flying Tiger Goggles,2318:6;818:2,"Light Leather x6; Tigerseye x2",130,160
 18168,Engineering,22797,1,Force Reactive Disk,12360:6;16006:2;7082:8;12803:12;7076:8,"Arcanite Bar x6; Delicate Arcanite Converter x2; Essence of Air x8; Living Essence x12; Essence of Earth x8",320,340
 233987,Engineering,1213586,1,G00 DV-1B3 Generator,234005:20;234012:30;234009:8;234011:8;234010:8;234007:8,"item 234005 x20; Hive Thistle x30; item 234009 x8; item 234011 x8; item 234010 x8; item 234007 x8",315,330
@@ -1324,7 +1324,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 10502,Engineering,12615,1,Spellpower Goggles Xtreme,4304:4;7910:2,"Thick Leather x4; Star Ruby x2",245,265
 15999,Engineering,19794,1,Spellpower Goggles Xtreme Plus,10502:1;7910:4;12810:2;14047:8,"Spellpower Goggles Xtreme x1; Star Ruby x4; Enchanted Leather x2; Runecloth x8",290,310
 4406,Engineering,3978,1,Standard Scope,4371:1;1206:1,"Bronze Tube x1; Moss Agate x1",135,160
-260827,Engineering,1266940,1,Stealthman 52,7082:6;16204:6;248820:2;251290:2;248823:4,"Essence of Air x6; Illusion Dust x6; Torbernite x2; Legionite Bar x2; Marefoil x4",320,340
+260827,Engineering,1266940,1,Stealthman 52,15994:2;16204:2;15992:2,"Thorium Widget x2; Illusion Dust x2; Dense Blasting Powder x2",320,340
 22728,Engineering,28327,1,Steam Tonk Controller,15994:2;10561:1;10558:1,"Thorium Widget x2; Mithril Casing x1; Gold Power Core x1",295,315
 280312,Engineering,1308185,1,Stuckbutton Goggles,5507:1;4389:1;4234:8,"Ornate Spyglass x1; Gyrochronatom x1; Heavy Leather x8",205,210
 274387,Engineering,1293849,200,Swiftfeather Arrow,251291:8;17056:5;7069:1,"Heavy Thorium Bar x8; Light Feather x5; Elemental Air x1",310,320
@@ -1349,10 +1349,10 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 18631,Engineering,23071,1,Truesilver Transformer,6037:2;7067:2;7069:1,"Truesilver Bar x2; Elemental Earth x2; Elemental Air x1",270,280
 233988,Engineering,1213588,1,Tuned Force Reactive Disk,18168:1;234007:4;234003:8;234005:5,"Force Reactive Disk x1; item 234007 x4; item 234003 x8; item 234005 x5",315,330
 18639,Engineering,23082,1,Ultra-Flash Shadow Reflector,11371:8;18631:4;12803:6;12808:4;12800:2;12799:2,"Dark Iron Bar x8; Truesilver Transformer x4; Living Essence x6; Essence of Undeath x4; Azerothian Diamond x2; Large Opal x2",320,340
-260825,Engineering,1266938,1,Ultralight Goblin Glider,249431:2;249726:2;249429:8;12359:8,"Viridian Dye x2; Azerothium Bar x2; Pristine Scale x8; Thorium Bar x8",320,340
-260822,Engineering,1266935,1,Ultrasafe Rechargeable Battery,249410:2;249426:1;249431:1;12359:3;3860:1;248822:1,"Sulfuric Acid x2; Pitchblende x1; Viridian Dye x1; Thorium Bar x3; Mithril Bar x1; Death Lotus x1",320,340
+260825,Engineering,1266938,1,Ultralight Goblin Glider,249431:2;249726:2;249429:8;12359:6,"Viridian Dye x2; Azerothium Bar x2; Pristine Scale x8; Thorium Bar x6",320,340
+260822,Engineering,1266935,1,Ultrasafe Rechargeable Battery,249410:2;249426:1;249431:1;12359:2;3860:1;248822:1,"Sulfuric Acid x2; Pitchblende x1; Viridian Dye x1; Thorium Bar x2; Mithril Bar x1; Death Lotus x1",320,340
 18986,Engineering,23489,1,Ultrasafe Transporter: Gadgetzan,3860:12;18631:2;7075:4;7079:2;7909:4;9060:1,"Mithril Bar x12; Truesilver Transformer x2; Core of Earth x4; Globe of Water x2; Aquamarine x4; Inlaid Mithril Cylinder x1",285,305
-284869,Engineering,1317270,3,Unsanctified Grenade,18631:1;12655:2;15992:3;14047:2,"Truesilver Transformer x1; Enchanted Thorium Bar x2; Dense Blasting Powder x3; Runecloth x2",280,300
+284869,Engineering,1317270,3,Unsanctified Grenade,18631:1;12359:1;15992:3;14047:2,"Truesilver Transformer x1; Thorium Bar x1; Dense Blasting Powder x3; Runecloth x2",280,300
 10560,Engineering,12591,1,Unstable Trigger,3860:1;4338:1;10505:1,"Mithril Bar x1; Mageweave Cloth x1; Solid Blasting Powder x1",200,240
 16009,Engineering,19819,1,Voice Amplification Modulator,16006:2;10558:1;15994:1;12799:1,"Delicate Arcanite Converter x2; Gold Power Core x1; Thorium Widget x1; Large Opal x1",310,330
 221025,Engineering,446236,1,Void-Powered Invoker's Vambraces,221021:10;220688:1;220689:1;10558:2;15994:2,"item 221021 x10; item 220688 x1; item 220689 x1; Gold Power Core x2; Thorium Widget x2",250,260
@@ -1829,19 +1829,19 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 252535,Leatherworking,1255058,1,Skulker's Leather Shoulder,4304:10;4236:3;249428:4;4291:2;3182:3;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Spider's Silk x3; Pristine Leather x2",230,250
 252474,Leatherworking,1255034,1,Skulker's Leather Waistguard,8170:12;8172:4;249428:10;8343:2;3182:8;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Spider's Silk x8; Pristine Leather x5",270,290
 252522,Leatherworking,1255076,1,Skycaller's Leather Belt,4234:8;4233:2;7070:1,"Heavy Leather x8; Cured Medium Hide x2; Elemental Water x1",155,155
-252471,Leatherworking,1255044,1,Skycaller's Leather Boots,4304:16;8172:2;249428:8;8343:2;7070:6;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Water x6; Pristine Leather x4",255,275
-252542,Leatherworking,1255051,1,Skycaller's Leather Bracers,4304:12;4236:4;249428:6;8343:2;7070:4;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Water x4; Pristine Leather x3",245,265
-252550,Leatherworking,1255037,1,Skycaller's Leather Gauntlets,4304:16;8172:2;7070:4,"Thick Leather x16; Cured Thick Hide x2; Elemental Water x4",255,255
-252529,Leatherworking,1255066,1,Skycaller's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7070:2;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Water x2; Pristine Leather x1",195,215
+252471,Leatherworking,1255044,1,Skycaller's Leather Boots,4304:16;8172:2;249428:8;8343:2;7070:2;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Water x2; Pristine Leather x4",255,275
+252542,Leatherworking,1255051,1,Skycaller's Leather Bracers,4304:12;4236:4;249428:6;8343:2;7070:2;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Water x2; Pristine Leather x3",245,265
+252550,Leatherworking,1255037,1,Skycaller's Leather Gauntlets,4304:16;8172:2;7070:2,"Thick Leather x16; Cured Thick Hide x2; Elemental Water x2",255,255
+252529,Leatherworking,1255066,1,Skycaller's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7070:1;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Water x1; Pristine Leather x1",195,215
 252532,Leatherworking,1255061,1,Skycaller's Leather Shoes,4234:8;4233:2;7070:2,"Heavy Leather x8; Cured Medium Hide x2; Elemental Water x2",205,205
-252537,Leatherworking,1255056,1,Skycaller's Leather Shoulders,4304:10;4236:3;249428:4;4291:2;7070:3;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Water x3; Pristine Leather x2",230,250
-252476,Leatherworking,1255032,1,Skycaller's Leather Waistguard,8170:12;8172:4;249428:10;8343:2;7070:8;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Water x8; Pristine Leather x5",270,290
-252589,Leatherworking,1254984,1,Skycaller's Mail Belt,8170:12;8172:4;249428:10;8343:2;7070:8;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Water x8; Pristine Leather x5",270,290
+252537,Leatherworking,1255056,1,Skycaller's Leather Shoulders,4304:10;4236:3;249428:4;4291:2;7070:1;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Water x1; Pristine Leather x2",230,250
+252476,Leatherworking,1255032,1,Skycaller's Leather Waistguard,8170:12;8172:4;249428:10;8343:2;7070:3;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Water x3; Pristine Leather x5",270,290
+252589,Leatherworking,1254984,1,Skycaller's Mail Belt,8170:12;8172:4;249428:10;8343:2;7070:3;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Water x3; Pristine Leather x5",270,290
 252563,Leatherworking,1255010,1,Skycaller's Mail Boots,4234:8;4233:2;7070:2,"Heavy Leather x8; Cured Medium Hide x2; Elemental Water x2",205,205
-252571,Leatherworking,1255002,1,Skycaller's Mail Bracers,4304:12;4236:4;249428:6;8343:2;7070:4;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Water x4; Pristine Leather x3",220,240
-252585,Leatherworking,1254988,1,Skycaller's Mail Gauntlets,4304:16;8172:2;7070:4,"Thick Leather x16; Cured Thick Hide x2; Elemental Water x4",255,255
-252577,Leatherworking,1254996,1,Skycaller's Mail Sabatons,4304:16;8172:2;249428:8;8343:2;7070:6;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Water x6; Pristine Leather x4",255,275
-252567,Leatherworking,1255006,1,Skycaller's Mail Shoulders,4304:10;4236:3;249428:4;4291:2;7070:3;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Water x3; Pristine Leather x2",220,240
+252571,Leatherworking,1255002,1,Skycaller's Mail Bracers,4304:12;4236:4;249428:6;8343:2;7070:1;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Water x1; Pristine Leather x3",220,240
+252585,Leatherworking,1254988,1,Skycaller's Mail Gauntlets,4304:16;8172:2;7070:2,"Thick Leather x16; Cured Thick Hide x2; Elemental Water x2",255,255
+252577,Leatherworking,1254996,1,Skycaller's Mail Sabatons,4304:16;8172:2;249428:8;8343:2;7070:2;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Water x2; Pristine Leather x4",255,275
+252567,Leatherworking,1255006,1,Skycaller's Mail Shoulders,4304:10;4236:3;249428:4;4291:2;7070:1;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Water x1; Pristine Leather x2",220,240
 7279,Leatherworking,9062,1,Small Leather Ammo Pouch,2318:3;2320:4,"Light Leather x3; Coarse Thread x4",55,85
 276541,Leatherworking,1299917,1,Spiritcaller Boots,274030:3;15407:2;248825:18;14341:8,"Malleable Essence of Nature x3; Cured Rugged Hide x2; Fel Leather x18; Rune Thread x8",320,330
 273938,Leatherworking,1292975,1,Spiritcaller Epaulets,274030:3;15407:2;248825:18;14341:8,"Malleable Essence of Nature x3; Cured Rugged Hide x2; Fel Leather x18; Rune Thread x8",320,330
@@ -1862,23 +1862,23 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 20480,Leatherworking,24847,1,Spitfire Gauntlets,20500:2;20498:30;7078:2;15407:1,"Light Silithid Carapace x2; Silithid Chitin x30; Essence of Fire x2; Cured Rugged Hide x1",305,325
 234302,Leatherworking,1213728,1,Spitfire Gauntlets,20500:3;20498:30;7078:2;15407:2;19726:6,"Light Silithid Carapace x3; Silithid Chitin x30; Essence of Fire x2; Cured Rugged Hide x2; Bloodvine x6",320,340
 252521,Leatherworking,1255079,1,Stalker's Leather Belt,4234:8;4233:2;7069:1,"Heavy Leather x8; Cured Medium Hide x2; Elemental Air x1",155,155
-252526,Leatherworking,1255069,1,Stalker's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7069:2;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Air x2; Pristine Leather x1",195,215
-252588,Leatherworking,1254985,1,Stalker's Mail Belt,8170:12;8172:4;249428:10;8343:2;7069:8;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Air x8; Pristine Leather x5",270,290
+252526,Leatherworking,1255069,1,Stalker's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7069:1;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Air x1; Pristine Leather x1",195,215
+252588,Leatherworking,1254985,1,Stalker's Mail Belt,8170:12;8172:4;249428:10;8343:2;7069:3;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Air x3; Pristine Leather x5",270,290
 252562,Leatherworking,1255011,1,Stalker's Mail Boots,4234:8;4233:2;7069:2,"Heavy Leather x8; Cured Medium Hide x2; Elemental Air x2",205,205
-252570,Leatherworking,1255003,1,Stalker's Mail Bracers,4304:12;4236:4;249428:6;8343:2;7069:4;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Air x4; Pristine Leather x3",220,240
-252584,Leatherworking,1254989,1,Stalker's Mail Gauntlets,4304:16;8172:2;7069:4,"Thick Leather x16; Cured Thick Hide x2; Elemental Air x4",255,255
-252576,Leatherworking,1254997,1,Stalker's Mail Sabatons,4304:16;8172:2;249428:8;8343:2;7069:6;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Air x6; Pristine Leather x4",255,275
-252566,Leatherworking,1255007,1,Stalker's Mail Shoulders,4304:10;4236:3;249428:4;4291:2;7069:3;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Air x3; Pristine Leather x2",220,240
+252570,Leatherworking,1255003,1,Stalker's Mail Bracers,4304:12;4236:4;249428:6;8343:2;7069:1;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Air x1; Pristine Leather x3",220,240
+252584,Leatherworking,1254989,1,Stalker's Mail Gauntlets,4304:16;8172:2;7069:2,"Thick Leather x16; Cured Thick Hide x2; Elemental Air x2",255,255
+252576,Leatherworking,1254997,1,Stalker's Mail Sabatons,4304:16;8172:2;249428:8;8343:2;7069:2;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Air x2; Pristine Leather x4",255,275
+252566,Leatherworking,1255007,1,Stalker's Mail Shoulders,4304:10;4236:3;249428:4;4291:2;7069:1;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Air x1; Pristine Leather x2",220,240
 12632,Leatherworking,16661,1,Storm Gauntlets,8170:20;12810:4;7080:4;12361:4;14341:1,"Rugged Leather x20; Enchanted Leather x4; Essence of Water x4; Blue Sapphire x4; Rune Thread x1",290,310
 252492,Leatherworking,1255132,1,Stormrider's Leather Armor,2318:16;4231:2;249409:1,"Light Leather x16; Cured Light Hide x2; Cerulean Dye x1",80,80
 252432,Leatherworking,1255138,1,Stormrider's Leather Belt,2318:10;4231:2;249427:2;2320:1;249409:1,"Light Leather x10; Cured Light Hide x2; Pristine Leather x2; Coarse Thread x1; Cerulean Dye x1",90,120
-252443,Leatherworking,1255117,1,Stormrider's Leather Boots,2318:14;4231:4;249427:3;2321:1;249409:3,"Light Leather x14; Cured Light Hide x4; Pristine Leather x3; Fine Thread x1; Cerulean Dye x3",110,135
-252498,Leatherworking,1255126,1,Stormrider's Leather Gloves,2318:12;4231:3;249427:2;2321:1;249409:2,"Light Leather x12; Cured Light Hide x3; Pristine Leather x2; Fine Thread x1; Cerulean Dye x2",100,125
-252514,Leatherworking,1255089,1,Stormrider's Leather Helm,2319:12;4233:2;249409:3,"Medium Leather x12; Cured Medium Hide x2; Cerulean Dye x3",130,130
-252506,Leatherworking,1255105,1,Stormrider's Leather Hood,2319:8;4233:2;249427:4;2321:2;249409:4,"Medium Leather x8; Cured Medium Hide x2; Pristine Leather x4; Fine Thread x2; Cerulean Dye x4",125,150
-252518,Leatherworking,1255083,1,Stormrider's Leather Kilt,2319:12;4233:4;249427:8;2321:3;249409:8,"Medium Leather x12; Cured Medium Hide x4; Pristine Leather x8; Fine Thread x3; Cerulean Dye x8",150,170
-252502,Leatherworking,1255111,1,Stormrider's Leather Pants,2319:8;4231:4;249409:2,"Medium Leather x8; Cured Light Hide x4; Cerulean Dye x2",105,105
-252510,Leatherworking,1255098,1,Stormrider's Leather Tunic,2319:10;4233:3;249427:6;2321:3;249409:6,"Medium Leather x10; Cured Medium Hide x3; Pristine Leather x6; Fine Thread x3; Cerulean Dye x6",135,160
+252443,Leatherworking,1255117,1,Stormrider's Leather Boots,2318:14;4231:4;249427:3;2321:1;249409:1,"Light Leather x14; Cured Light Hide x4; Pristine Leather x3; Fine Thread x1; Cerulean Dye x1",110,135
+252498,Leatherworking,1255126,1,Stormrider's Leather Gloves,2318:12;4231:3;249427:2;2321:1;249409:1,"Light Leather x12; Cured Light Hide x3; Pristine Leather x2; Fine Thread x1; Cerulean Dye x1",100,125
+252514,Leatherworking,1255089,1,Stormrider's Leather Helm,2319:12;4233:2;249409:1,"Medium Leather x12; Cured Medium Hide x2; Cerulean Dye x1",130,130
+252506,Leatherworking,1255105,1,Stormrider's Leather Hood,2319:8;4233:2;249427:4;2321:2;249409:1,"Medium Leather x8; Cured Medium Hide x2; Pristine Leather x4; Fine Thread x2; Cerulean Dye x1",125,150
+252518,Leatherworking,1255083,1,Stormrider's Leather Kilt,2319:12;4233:4;249427:8;2321:3;249409:1,"Medium Leather x12; Cured Medium Hide x4; Pristine Leather x8; Fine Thread x3; Cerulean Dye x1",150,170
+252502,Leatherworking,1255111,1,Stormrider's Leather Pants,2319:8;4231:4;249409:1,"Medium Leather x8; Cured Light Hide x4; Cerulean Dye x1",105,105
+252510,Leatherworking,1255098,1,Stormrider's Leather Tunic,2319:10;4233:3;249427:6;2321:3;249409:1,"Medium Leather x10; Cured Medium Hide x3; Pristine Leather x6; Fine Thread x3; Cerulean Dye x1",135,160
 15056,Leatherworking,19079,1,Stormshroud Armor,8170:16;7080:3;7082:3;15407:1;14341:1,"Rugged Leather x16; Essence of Water x3; Essence of Air x3; Cured Rugged Hide x1; Rune Thread x1",280,300
 21278,Leatherworking,26279,1,Stormshroud Gloves,12810:6;7080:4;7082:4;15407:2;14227:2,"Enchanted Leather x6; Essence of Water x4; Essence of Air x4; Cured Rugged Hide x2; Ironweb Spider Silk x2",310,330
 15057,Leatherworking,19067,1,Stormshroud Pants,8170:16;7080:2;7082:2;14341:1,"Rugged Leather x16; Essence of Water x2; Essence of Air x2; Rune Thread x1",270,290
@@ -1911,13 +1911,13 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 252560,Leatherworking,1255018,1,Tooled Leather Pants,8170:18;14341:1;6261:1;15407:1,"Rugged Leather x18; Rune Thread x1; Orange Dye x1; Cured Rugged Hide x1",300,320
 252435,Leatherworking,1255133,1,Totemic Leather Armor,2318:16;4231:2;249410:1,"Light Leather x16; Cured Light Hide x2; Sulfuric Acid x1",80,80
 252431,Leatherworking,1255139,1,Totemic Leather Belt,2318:10;4231:2;249427:2;2320:1;249410:1,"Light Leather x10; Cured Light Hide x2; Pristine Leather x2; Coarse Thread x1; Sulfuric Acid x1",90,120
-252442,Leatherworking,1255118,1,Totemic Leather Boots,2318:14;4231:4;249427:3;2321:1;249410:3,"Light Leather x14; Cured Light Hide x4; Pristine Leather x3; Fine Thread x1; Sulfuric Acid x3",110,135
-252497,Leatherworking,1255127,1,Totemic Leather Gloves,2318:12;4231:3;249427:2;2321:1;249410:2,"Light Leather x12; Cured Light Hide x3; Pristine Leather x2; Fine Thread x1; Sulfuric Acid x2",100,125
+252442,Leatherworking,1255118,1,Totemic Leather Boots,2318:14;4231:4;249427:3;2321:1;249410:2,"Light Leather x14; Cured Light Hide x4; Pristine Leather x3; Fine Thread x1; Sulfuric Acid x2",110,135
+252497,Leatherworking,1255127,1,Totemic Leather Gloves,2318:12;4231:3;249427:2;2321:1;249410:1,"Light Leather x12; Cured Light Hide x3; Pristine Leather x2; Fine Thread x1; Sulfuric Acid x1",100,125
 252456,Leatherworking,1255090,1,Totemic Leather Helm,2319:12;4233:2;249410:3,"Medium Leather x12; Cured Medium Hide x2; Sulfuric Acid x3",130,130
-252448,Leatherworking,1255106,1,Totemic Leather Hood,2319:8;4233:2;249427:4;2321:2;249410:4,"Medium Leather x8; Cured Medium Hide x2; Pristine Leather x4; Fine Thread x2; Sulfuric Acid x4",125,150
-252458,Leatherworking,1255084,1,Totemic Leather Leggings,2319:12;4233:4;249427:8;2321:3;249410:8,"Medium Leather x12; Cured Medium Hide x4; Pristine Leather x8; Fine Thread x3; Sulfuric Acid x8",150,170
+252448,Leatherworking,1255106,1,Totemic Leather Hood,2319:8;4233:2;249427:4;2321:2;249410:2,"Medium Leather x8; Cured Medium Hide x2; Pristine Leather x4; Fine Thread x2; Sulfuric Acid x2",125,150
+252458,Leatherworking,1255084,1,Totemic Leather Leggings,2319:12;4233:4;249427:8;2321:3;249410:4,"Medium Leather x12; Cured Medium Hide x4; Pristine Leather x8; Fine Thread x3; Sulfuric Acid x4",150,170
 252446,Leatherworking,1255112,1,Totemic Leather Pants,2319:8;4231:4;249410:2,"Medium Leather x8; Cured Light Hide x4; Sulfuric Acid x2",105,105
-252451,Leatherworking,1255099,1,Totemic Leather Tunic,2319:10;4233:3;249427:6;2321:3;249410:6,"Medium Leather x10; Cured Medium Hide x3; Pristine Leather x6; Fine Thread x3; Sulfuric Acid x6",135,160
+252451,Leatherworking,1255099,1,Totemic Leather Tunic,2319:10;4233:3;249427:6;2321:3;249410:3,"Medium Leather x10; Cured Medium Hide x3; Pristine Leather x6; Fine Thread x3; Sulfuric Acid x3",135,160
 8209,Leatherworking,10554,1,Tough Scorpid Boots,4304:12;8154:12;4291:6,"Thick Leather x12; Scorpid Scale x12; Silken Thread x6",230,250
 8205,Leatherworking,10533,1,Tough Scorpid Bracers,4304:10;8154:4;4291:2,"Thick Leather x10; Scorpid Scale x4; Silken Thread x2",215,235
 8203,Leatherworking,10525,1,Tough Scorpid Breastplate,4304:12;8154:12;4291:4,"Thick Leather x12; Scorpid Scale x12; Silken Thread x4",215,235
@@ -1954,13 +1954,13 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 252485,Leatherworking,1255013,1,Warbear Helm,8170:20;15419:20;14341:4;15407:2;249429:10;248825:20,"Rugged Leather x20; Warbear Leather x20; Rune Thread x4; Cured Rugged Hide x2; Pristine Scale x10; Fel Leather x20",320,340
 15065,Leatherworking,19080,1,Warbear Woolies,8170:24;15419:14;14341:1,"Rugged Leather x24; Warbear Leather x14; Rune Thread x1",280,300
 252460,Leatherworking,1255078,1,Warden's Leather Belt,4234:8;4233:2;7067:1,"Heavy Leather x8; Cured Medium Hide x2; Elemental Earth x1",155,155
-252470,Leatherworking,1255045,1,Warden's Leather Boots,4304:16;8172:2;249428:8;8343:2;7067:6;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Earth x6; Pristine Leather x4",255,275
-252541,Leatherworking,1255052,1,Warden's Leather Bracers,4304:12;4236:4;249428:6;8343:2;7067:4;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Earth x4; Pristine Leather x3",245,265
-252549,Leatherworking,1255038,1,Warden's Leather Gauntlets,4304:16;8172:2;7067:4,"Thick Leather x16; Cured Thick Hide x2; Elemental Earth x4",255,255
-252527,Leatherworking,1255068,1,Warden's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7067:2;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Earth x2; Pristine Leather x1",195,215
+252470,Leatherworking,1255045,1,Warden's Leather Boots,4304:16;8172:2;249428:8;8343:2;7067:2;249427:4,"Thick Leather x16; Cured Thick Hide x2; Pristine Hide x8; Heavy Silken Thread x2; Elemental Earth x2; Pristine Leather x4",255,275
+252541,Leatherworking,1255052,1,Warden's Leather Bracers,4304:12;4236:4;249428:6;8343:2;7067:2;249427:3,"Thick Leather x12; Cured Heavy Hide x4; Pristine Hide x6; Heavy Silken Thread x2; Elemental Earth x2; Pristine Leather x3",245,265
+252549,Leatherworking,1255038,1,Warden's Leather Gauntlets,4304:16;8172:2;7067:2,"Thick Leather x16; Cured Thick Hide x2; Elemental Earth x2",255,255
+252527,Leatherworking,1255068,1,Warden's Leather Gloves,4234:16;4236:2;249428:2;4291:2;7067:1;249427:1,"Heavy Leather x16; Cured Heavy Hide x2; Pristine Hide x2; Silken Thread x2; Elemental Earth x1; Pristine Leather x1",195,215
 252466,Leatherworking,1255062,1,Warden's Leather Shoes,4234:8;4233:2;7067:2,"Heavy Leather x8; Cured Medium Hide x2; Elemental Earth x2",205,205
-252536,Leatherworking,1255057,1,Warden's Leather Shoulders,4304:10;4236:3;249428:4;4291:2;7067:3;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Earth x3; Pristine Leather x2",230,250
-252475,Leatherworking,1255033,1,Warden's Leather Waistguard,8170:12;8172:4;249428:10;8343:2;7067:8;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Earth x8; Pristine Leather x5",270,290
+252536,Leatherworking,1255057,1,Warden's Leather Shoulders,4304:10;4236:3;249428:4;4291:2;7067:1;249427:2,"Thick Leather x10; Cured Heavy Hide x3; Pristine Hide x4; Silken Thread x2; Elemental Earth x1; Pristine Leather x2",230,250
+252475,Leatherworking,1255033,1,Warden's Leather Waistguard,8170:12;8172:4;249428:10;8343:2;7067:3;249427:5,"Rugged Leather x12; Cured Thick Hide x4; Pristine Hide x10; Heavy Silken Thread x2; Elemental Earth x3; Pristine Leather x5",270,290
 2311,Leatherworking,2163,1,White Leather Jerkin,2318:8;2320:2;2324:1,"Light Leather x8; Coarse Thread x2; Bleach x1",70,100
 15085,Leatherworking,19098,1,Wicked Leather Armor,8170:20;15407:2;14256:6;2325:4;14341:2,"Rugged Leather x20; Cured Rugged Hide x2; Felcloth x6; Black Dye x4; Rune Thread x2",300,320
 15088,Leatherworking,19092,1,Wicked Leather Belt,8170:14;2325:2;14341:2,"Rugged Leather x14; Black Dye x2; Rune Thread x2",295,315
@@ -2061,9 +2061,9 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 2578,Tailoring,2395,1,Barbaric Linen Vest,2996:4;2318:1;2321:1,"Bolt of Linen Cloth x4; Light Leather x1; Fine Thread x1",65,100
 18405,Tailoring,22866,1,Belt of the Archmage,14048:16;9210:8;14342:8;7080:10;7078:10;14344:4;14341:6;249431:10,"Bolt of Runecloth x16; Ghost Dye x8; Mooncloth x8; Essence of Water x10; Essence of Fire x10; Large Brilliant Shard x4; Rune Thread x6; Viridian Dye x10",310,340
 22249,Tailoring,27660,1,Big Bag of Enchantment,14048:6;14344:4;12810:4;14227:4,"Bolt of Runecloth x6; Large Brilliant Shard x4; Enchanted Leather x4; Ironweb Spider Silk x4",270,300
-254043,Tailoring,1257447,1,Black Cord,4339:28;8343:4;249430:6;249409:4;7971:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Black Pearl x12",195,195
-254101,Tailoring,1257476,1,Black Gloves,14048:8;8343:4;249430:4;249409:4;7971:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Black Pearl x4",240,240
-254027,Tailoring,1257439,1,Black Handwraps,4339:12;8343:4;249430:2;249409:1;7971:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Black Pearl x4",185,215
+254043,Tailoring,1257447,1,Black Cord,4339:8;8343:4;249430:3;249409:2;7971:6,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Black Pearl x6",195,195
+254101,Tailoring,1257476,1,Black Gloves,14048:8;8343:4;249430:2;249409:2;7971:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Black Pearl x4",240,240
+254027,Tailoring,1257439,1,Black Handwraps,4339:6;8343:4;249430:2;249409:1;7971:2,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Black Pearl x2",185,215
 10026,Tailoring,12073,1,Black Mageweave Boots,4339:3;8343:2;4304:2,"Bolt of Mageweave x3; Heavy Silken Thread x2; Thick Leather x2",205,235
 10003,Tailoring,12053,1,Black Mageweave Gloves,4339:2;8343:2,"Bolt of Mageweave x2; Heavy Silken Thread x2",195,225
 10024,Tailoring,12072,1,Black Mageweave Headband,4339:3;8343:2,"Bolt of Mageweave x3; Heavy Silken Thread x2",205,235
@@ -2073,11 +2073,11 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 10027,Tailoring,12074,1,Black Mageweave Shoulders,4339:3;8343:2,"Bolt of Mageweave x3; Heavy Silken Thread x2",205,235
 9998,Tailoring,12048,1,Black Mageweave Vest,4339:2;4291:3,"Bolt of Mageweave x2; Silken Thread x3",185,215
 217246,Tailoring,439086,1,Black Mageweave Vest,4339:2;4291:3,"Bolt of Mageweave x2; Silken Thread x3",220,250
-254113,Tailoring,1257482,1,Black Sandals,14048:10;8343:4;249430:10;249409:6;7971:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Black Pearl x14; Pristine Leather x4",250,280
+254113,Tailoring,1257482,1,Black Sandals,14048:6;8343:4;249430:6;249409:4;7971:6;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Black Pearl x6; Pristine Leather x4",250,280
 5765,Tailoring,6695,1,Black Silk Pack,4305:6;2325:1;2321:4,"Bolt of Silk Cloth x6; Black Dye x1; Fine Thread x4",170,200
-254007,Tailoring,1257429,1,Black Slippers,4339:8;8343:4;249430:2;249409:2;7971:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Black Pearl x2",145,145
+254007,Tailoring,1257429,1,Black Slippers,4339:8;8343:4;249430:1;249409:1;7971:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x1; Cerulean Dye x1; Black Pearl x2",145,145
 4336,Tailoring,3873,1,Black Swashbuckler's Shirt,4305:5;2325:1;4291:1,"Bolt of Silk Cloth x5; Black Dye x1; Silken Thread x1",175,185
-254087,Tailoring,1257469,1,Black Waistcord,14048:8;8343:4;249430:8;249409:5;7971:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Black Pearl x12",230,260
+254087,Tailoring,1257469,1,Black Waistcord,14048:4;8343:4;249430:4;249409:4;7971:6,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Black Pearl x6",230,260
 19684,Tailoring,24093,1,Bloodvine Boots,14342:3;19726:3;12810:4;14048:4;14227:4,"Mooncloth x3; Bloodvine x3; Enchanted Leather x4; Bolt of Runecloth x4; Ironweb Spider Silk x4",315,345
 19683,Tailoring,24092,1,Bloodvine Leggings,14342:4;19726:4;12804:4;14048:4;14227:2,"Mooncloth x4; Bloodvine x4; Powerful Mojo x4; Bolt of Runecloth x4; Ironweb Spider Silk x2",315,345
 19682,Tailoring,24091,1,Bloodvine Vest,14342:3;19726:5;12804:4;14048:4;14227:2,"Mooncloth x3; Bloodvine x5; Powerful Mojo x4; Bolt of Runecloth x4; Ironweb Spider Silk x2",315,345
@@ -2097,7 +2097,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 217253,Tailoring,439097,1,Boots of the Enchanter,4305:4;4291:1;4337:2,"Bolt of Silk Cloth x4; Silken Thread x1; Thick Spider's Silk x2",195,225
 14156,Tailoring,18455,1,Bottomless Bag,14048:8;14342:12;14344:2;249429:5;249428:5;249431:8;14341:2,"Bolt of Runecloth x8; Mooncloth x12; Large Brilliant Shard x2; Pristine Scale x5; Pristine Hide x5; Viridian Dye x8; Rune Thread x2",315,345
 228994,Tailoring,463972,1,Bottomless Bag,14048:8;14342:12;14344:2;17012:2;14341:2,"Bolt of Runecloth x8; Mooncloth x12; Large Brilliant Shard x2; Core Leather x2; Rune Thread x2",315,345
-254139,Tailoring,1257495,1,Bottomless Reagent Bag,14048:8;14342:12;14344:2;249427:5;14341:2;249428:5;249429:5,"Bolt of Runecloth x8; Mooncloth x12; Large Brilliant Shard x2; Pristine Leather x5; Rune Thread x2; Pristine Hide x5; Pristine Scale x5",315,345
+254139,Tailoring,1257495,1,Bottomless Reagent Bag,14048:8;14342:4;14344:2;249427:5;14341:2;249428:5;249429:5,"Bolt of Runecloth x8; Mooncloth x4; Large Brilliant Shard x2; Pristine Leather x5; Rune Thread x2; Pristine Hide x5; Pristine Scale x5",315,345
 4332,Tailoring,3869,1,Bright Yellow Shirt,4305:1;4341:1;2321:1,"Bolt of Silk Cloth x1; Yellow Dye x1; Fine Thread x1",120,130
 14103,Tailoring,18420,1,Brightcloth Cloak,14048:4;3577:2;14341:1,"Bolt of Runecloth x4; Gold Bar x2; Rune Thread x1",245,275
 14101,Tailoring,18415,1,Brightcloth Gloves,14048:4;3577:2;14341:1,"Bolt of Runecloth x4; Gold Bar x2; Rune Thread x1",240,270
@@ -2187,36 +2187,36 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 14112,Tailoring,18453,1,Felcloth Shoulders,14048:7;14256:6;12662:4;8170:4;14341:2,"Bolt of Runecloth x7; Felcloth x6; Demonic Rune x4; Rugged Leather x4; Rune Thread x2",280,310
 21154,Tailoring,26403,1,Festival Dress,14048:4;4625:2;2604:2;14341:1,"Bolt of Runecloth x4; Firebloom x2; Red Dye x2; Rune Thread x1",220,250
 21542,Tailoring,26407,1,Festival Suit,14048:4;4625:2;2604:2;14341:1,"Bolt of Runecloth x4; Firebloom x2; Red Dye x2; Rune Thread x1",220,250
-254041,Tailoring,1257446,1,Fiery Cord,4339:28;8343:4;249430:6;249409:4;7077:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Heart of Fire x12",195,195
-254099,Tailoring,1257475,1,Fiery Gloves,14048:8;8343:4;249430:4;249409:4;7077:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Heart of Fire x4",240,240
-254025,Tailoring,1257438,1,Fiery Handwraps,4339:12;8343:4;249430:2;249409:1;7077:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Heart of Fire x4",185,215
-254111,Tailoring,1257481,1,Fiery Sandals,14048:10;8343:4;249430:10;249409:6;7077:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Heart of Fire x14; Pristine Leather x4",250,280
-254005,Tailoring,1257428,1,Fiery Slippers,4339:8;8343:4;249430:2;249409:2;7077:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Heart of Fire x2",145,145
-254085,Tailoring,1257468,1,Fiery Waistcord,14048:8;8343:4;249430:8;249409:5;7077:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Heart of Fire x12",230,260
-253979,Tailoring,1257415,1,Filigreed Flame Circlet,4305:8;2321:4;249409:2;6371:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Fire Oil x6",130,130
-253905,Tailoring,1257378,1,Filigreed Flame Gown,2997:8;2321:4;249409:2;6371:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Fire Oil x2",80,80
-253941,Tailoring,1257396,1,Filigreed Flame Leggings,4305:8;2321:4;249409:2;6371:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Fire Oil x4",105,105
-253983,Tailoring,1257417,1,Filigreed Pearly Circlet,4305:8;2321:4;249409:2;5498:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Small Lustrous Pearl x6",130,130
-253909,Tailoring,1257380,1,Filigreed Pearly Gown,2997:8;2321:4;249409:2;5498:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Small Lustrous Pearl x2",80,80
-253945,Tailoring,1257398,1,Filigreed Pearly Leggings,4305:8;2321:4;249409:2;5498:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Small Lustrous Pearl x4",105,105
-253975,Tailoring,1257413,1,Filigreed Pristine Circlet,4305:8;2321:4;249409:2;249427:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Pristine Leather x6",130,130
-253901,Tailoring,1257376,1,Filigreed Pristine Gown,2997:8;2321:4;249409:2;249427:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Pristine Leather x2",80,80
-253937,Tailoring,1257394,1,Filigreed Pristine Leggings,4305:8;2321:4;249409:2;249427:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Pristine Leather x4",105,105
-253981,Tailoring,1257416,1,Filigreed Shadow Circlet,4305:8;2321:4;249409:2;1210:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Shadowgem x6",130,130
-253907,Tailoring,1257379,1,Filigreed Shadow Gown,2997:8;2321:4;249409:2;1210:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Shadowgem x2",80,80
-253943,Tailoring,1257397,1,Filigreed Shadow Leggings,4305:8;2321:4;249409:2;1210:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Shadowgem x4",105,105
-253985,Tailoring,1257418,1,Filigreed Shining Circlet,4305:8;2321:4;249409:2;249391:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Pyrite x6",130,130
-253911,Tailoring,1257381,1,Filigreed Shining Gown,2997:8;2321:4;249409:2;249391:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Pyrite x2",80,80
-253947,Tailoring,1257399,1,Filigreed Shining Leggings,4305:8;2321:4;249409:2;249391:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Pyrite x4",105,105
-253977,Tailoring,1257414,1,Filigreed Silky Circlet,4305:8;2321:4;249409:2;3182:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Spider's Silk x6",130,130
-253903,Tailoring,1257377,1,Filigreed Silky Gown,2997:8;2321:4;249409:2;3182:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x2; Spider's Silk x2",80,80
-253939,Tailoring,1257395,1,Filigreed Silky Leggings,4305:8;2321:4;249409:2;3182:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x2; Spider's Silk x4",105,105
+254041,Tailoring,1257446,1,Fiery Cord,4339:8;8343:4;249430:3;249409:2;7077:6,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Heart of Fire x6",195,195
+254099,Tailoring,1257475,1,Fiery Gloves,14048:8;8343:4;249430:2;249409:2;7077:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Heart of Fire x4",240,240
+254025,Tailoring,1257438,1,Fiery Handwraps,4339:6;8343:4;249430:2;249409:1;7077:2,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Heart of Fire x2",185,215
+254111,Tailoring,1257481,1,Fiery Sandals,14048:6;8343:4;249430:6;249409:4;7077:6;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Heart of Fire x6; Pristine Leather x4",250,280
+254005,Tailoring,1257428,1,Fiery Slippers,4339:8;8343:4;249430:2;249409:1;7077:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Heart of Fire x2",145,145
+254085,Tailoring,1257468,1,Fiery Waistcord,14048:4;8343:4;249430:4;249409:4;7077:6,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Heart of Fire x6",230,260
+253979,Tailoring,1257415,1,Filigreed Flame Circlet,4305:8;2321:4;249409:1;6371:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Fire Oil x6",130,130
+253905,Tailoring,1257378,1,Filigreed Flame Gown,2997:8;2321:4;249409:1;6371:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Fire Oil x2",80,80
+253941,Tailoring,1257396,1,Filigreed Flame Leggings,4305:8;2321:4;249409:1;6371:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Fire Oil x4",105,105
+253983,Tailoring,1257417,1,Filigreed Pearly Circlet,4305:8;2321:4;249409:1;5498:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Small Lustrous Pearl x6",130,130
+253909,Tailoring,1257380,1,Filigreed Pearly Gown,2997:8;2321:4;249409:1;5498:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Small Lustrous Pearl x2",80,80
+253945,Tailoring,1257398,1,Filigreed Pearly Leggings,4305:8;2321:4;249409:1;5498:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Small Lustrous Pearl x4",105,105
+253975,Tailoring,1257413,1,Filigreed Pristine Circlet,4305:8;2321:4;249409:1;249427:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Pristine Leather x6",130,130
+253901,Tailoring,1257376,1,Filigreed Pristine Gown,2997:8;2321:4;249409:1;249427:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Pristine Leather x2",80,80
+253937,Tailoring,1257394,1,Filigreed Pristine Leggings,4305:8;2321:4;249409:1;249427:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Pristine Leather x4",105,105
+253981,Tailoring,1257416,1,Filigreed Shadow Circlet,4305:8;2321:4;249409:1;1210:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Shadowgem x6",130,130
+253907,Tailoring,1257379,1,Filigreed Shadow Gown,2997:8;2321:4;249409:1;1210:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Shadowgem x2",80,80
+253943,Tailoring,1257397,1,Filigreed Shadow Leggings,4305:8;2321:4;249409:1;1210:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Shadowgem x4",105,105
+253985,Tailoring,1257418,1,Filigreed Shining Circlet,4305:8;2321:4;249409:1;249391:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Pyrite x6",130,130
+253911,Tailoring,1257381,1,Filigreed Shining Gown,2997:8;2321:4;249409:1;249391:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Pyrite x2",80,80
+253947,Tailoring,1257399,1,Filigreed Shining Leggings,4305:8;2321:4;249409:1;249391:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Pyrite x4",105,105
+253977,Tailoring,1257414,1,Filigreed Silky Circlet,4305:8;2321:4;249409:1;3182:6,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Spider's Silk x6",130,130
+253903,Tailoring,1257377,1,Filigreed Silky Gown,2997:8;2321:4;249409:1;3182:2,"Bolt of Woolen Cloth x8; Fine Thread x4; Cerulean Dye x1; Spider's Silk x2",80,80
+253939,Tailoring,1257395,1,Filigreed Silky Leggings,4305:8;2321:4;249409:1;3182:4,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x1; Spider's Silk x4",105,105
 253893,Tailoring,1257372,1,Flame Boots,2997:8;2321:2;249409:2;6371:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Fire Oil x1",85,120
-253953,Tailoring,1257402,1,Flame Circlet,4305:10;4291:2;249409:4;6371:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Fire Oil x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253917,Tailoring,1257384,1,Flame Gloves,2997:6;2321:4;249409:3;6371:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Fire Oil x2",100,135
-253965,Tailoring,1257408,1,Flame Gown,4305:12;4291:2;249409:6;6371:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Fire Oil x6; Silver Bar x2; Greater Astral Essence x2",130,160
-253991,Tailoring,1257421,1,Flame Leggings,4305:14;2321:3;249409:8;6371:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Fire Oil x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253929,Tailoring,1257390,1,Flame Sash,4305:8;2321:4;249409:3;6371:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Fire Oil x3",110,145
+253953,Tailoring,1257402,1,Flame Circlet,4305:6;4291:2;249409:2;6371:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Fire Oil x4; Silver Bar x1",125,160
+253917,Tailoring,1257384,1,Flame Gloves,2997:6;2321:4;249409:2;6371:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Fire Oil x2",100,135
+253965,Tailoring,1257408,1,Flame Gown,4305:6;4291:2;249409:4;6371:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Fire Oil x6; Silver Bar x2",130,160
+253991,Tailoring,1257421,1,Flame Leggings,4305:8;2321:3;249409:4;6371:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Fire Oil x8; Silver Bar x2",145,175
+253929,Tailoring,1257390,1,Flame Sash,4305:4;2321:4;249409:2;6371:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Fire Oil x3",110,145
 16979,Tailoring,20849,1,Flarecore Gloves,14048:8;17010:6;7078:4;12810:2;14341:2,"Bolt of Runecloth x8; Fiery Core x6; Essence of Fire x4; Enchanted Leather x2; Rune Thread x2",315,345
 19165,Tailoring,23667,1,Flarecore Leggings,14342:8;17010:5;17011:3;7078:10;14227:4,"Mooncloth x8; Fiery Core x5; Lava Core x3; Essence of Fire x10; Ironweb Spider Silk x4",315,345
 16980,Tailoring,20848,1,Flarecore Mantle,14048:12;17010:4;17011:4;12810:6;14341:2,"Bolt of Runecloth x12; Fiery Core x4; Lava Core x4; Enchanted Leather x6; Rune Thread x2",315,345
@@ -2231,12 +2231,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 236705,Tailoring,1223770,1,Frosty Gloves,236656:5;14048:4;7080:4;14227:4,"item 236656 x5; Bolt of Runecloth x4; Essence of Water x4; Ironweb Spider Silk x4",315,345
 236706,Tailoring,1223768,1,Frosty Vest,236656:7;14048:8;7080:6;14227:8,"item 236656 x7; Bolt of Runecloth x8; Essence of Water x6; Ironweb Spider Silk x8",315,345
 236704,Tailoring,1223772,1,Frosty Wrists,236656:4;14048:2;7080:2;14227:4,"item 236656 x4; Bolt of Runecloth x2; Essence of Water x2; Ironweb Spider Silk x4",315,345
-254039,Tailoring,1257445,1,Frothing Cord,4339:28;8343:4;249430:6;249409:4;7079:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Globe of Water x12",195,195
-254097,Tailoring,1257474,1,Frothing Gloves,14048:8;8343:4;249430:4;249409:4;7079:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Globe of Water x4",240,240
-254023,Tailoring,1257437,1,Frothing Handwraps,4339:12;8343:4;249430:2;249409:1;7079:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Globe of Water x4",185,215
-254109,Tailoring,1257480,1,Frothing Sandals,14048:10;8343:4;249430:10;249409:6;7079:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Globe of Water x14; Pristine Leather x4",250,280
-254003,Tailoring,1257427,1,Frothing Slippers,4339:8;8343:4;249430:2;249409:2;7079:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Globe of Water x2",145,145
-254083,Tailoring,1257467,1,Frothing Waistcord,14048:8;8343:4;249430:8;249409:5;7079:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Globe of Water x12",230,260
+254039,Tailoring,1257445,1,Frothing Cord,4339:8;8343:4;249430:3;249409:2;7079:6,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Globe of Water x6",195,195
+254097,Tailoring,1257474,1,Frothing Gloves,14048:8;8343:4;249430:2;249409:2;7079:2,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Globe of Water x2",240,240
+254023,Tailoring,1257437,1,Frothing Handwraps,4339:6;8343:4;249430:2;249409:1;7079:2,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Globe of Water x2",185,215
+254109,Tailoring,1257480,1,Frothing Sandals,14048:6;8343:4;249430:6;249409:4;7079:6;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Globe of Water x6; Pristine Leather x4",250,280
+254003,Tailoring,1257427,1,Frothing Slippers,4339:8;8343:4;249430:1;249409:1;7079:1,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x1; Cerulean Dye x1; Globe of Water x1",145,145
+254083,Tailoring,1257467,1,Frothing Waistcord,14048:4;8343:4;249430:4;249409:4;7079:6,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Globe of Water x6",230,260
 22660,Tailoring,28210,1,Gaea's Embrace,19726:1;14342:2;12803:4;14227:4,"Bloodvine x1; Mooncloth x2; Living Essence x4; Ironweb Spider Silk x4",315,345
 14143,Tailoring,18410,1,Ghostweave Belt,14048:3;9210:2;14227:1;14341:1,"Bolt of Runecloth x3; Ghost Dye x2; Ironweb Spider Silk x1; Rune Thread x1",235,265
 254129,Tailoring,1257490,1,Ghostweave Boots,14048:4;9210:2;14227:1;8170:2;14341:1,"Bolt of Runecloth x4; Ghost Dye x2; Ironweb Spider Silk x1; Rugged Leather x2; Rune Thread x1",265,295
@@ -2246,12 +2246,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 254127,Tailoring,1257489,1,Ghostweave Mantle,14048:5;9210:3;14227:1;14341:1,"Bolt of Runecloth x5; Ghost Dye x3; Ironweb Spider Silk x1; Rune Thread x1",265,295
 14144,Tailoring,18441,1,Ghostweave Pants,14048:6;9210:4;14341:1,"Bolt of Runecloth x6; Ghost Dye x4; Rune Thread x1",260,290
 14141,Tailoring,18416,1,Ghostweave Vest,14048:6;9210:4;14227:1;14341:1,"Bolt of Runecloth x6; Ghost Dye x4; Ironweb Spider Silk x1; Rune Thread x1",240,270
-254037,Tailoring,1257444,1,Gilded Cord,4339:28;8343:4;249430:6;249409:4;3577:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Gold Bar x12",195,195
-254095,Tailoring,1257473,1,Gilded Gloves,14048:8;8343:4;249430:4;249409:4;3577:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Gold Bar x4",240,240
-254021,Tailoring,1257436,1,Gilded Handwraps,4339:12;8343:4;249430:2;249409:1;3577:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Gold Bar x4",185,215
-254107,Tailoring,1257479,1,Gilded Sandals,14048:10;8343:4;249430:10;249409:6;3577:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Gold Bar x14; Pristine Leather x4",250,280
-254001,Tailoring,1257426,1,Gilded Slippers,4339:8;8343:4;249430:2;249409:2;3577:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Gold Bar x2",145,145
-254081,Tailoring,1257466,1,Gilded Waistcord,14048:8;8343:4;249430:8;249409:5;3577:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Gold Bar x12",230,260
+254037,Tailoring,1257444,1,Gilded Cord,4339:8;8343:4;249430:3;249409:2;3577:6,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Gold Bar x6",195,195
+254095,Tailoring,1257473,1,Gilded Gloves,14048:8;8343:4;249430:2;249409:2;3577:2,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Gold Bar x2",240,240
+254021,Tailoring,1257436,1,Gilded Handwraps,4339:6;8343:4;249430:2;249409:1;3577:4,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Gold Bar x4",185,215
+254107,Tailoring,1257479,1,Gilded Sandals,14048:6;8343:4;249430:6;249409:4;3577:6;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Gold Bar x6; Pristine Leather x4",250,280
+254001,Tailoring,1257426,1,Gilded Slippers,4339:8;8343:4;249430:1;249409:1;3577:1,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x1; Cerulean Dye x1; Gold Bar x1",145,145
+254081,Tailoring,1257466,1,Gilded Waistcord,14048:4;8343:4;249430:4;249409:4;3577:6,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Gold Bar x6",230,260
 22658,Tailoring,28208,1,Glacial Cloak,22682:5;14048:4;7080:2;14227:4,"Frozen Rune x5; Bolt of Runecloth x4; Essence of Water x2; Ironweb Spider Silk x4",315,345
 236690,Tailoring,1223762,1,Glacial Cloak,236656:5;14048:4;7080:2;14227:4,"item 236656 x5; Bolt of Runecloth x4; Essence of Water x2; Ironweb Spider Silk x4",315,345
 22654,Tailoring,28205,1,Glacial Gloves,22682:5;14048:4;7080:4;14227:4,"Frozen Rune x5; Bolt of Runecloth x4; Essence of Water x4; Ironweb Spider Silk x4",315,345
@@ -2264,12 +2264,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 4318,Tailoring,3852,1,Gloves of Meditation,2997:4;2321:3;3383:1,"Bolt of Woolen Cloth x4; Fine Thread x3; Elixir of Wisdom x1",125,155
 14146,Tailoring,18454,1,Gloves of Spell Mastery,14048:10;14342:8;9210:8;13926:4;12364:4;12810:6;14341:2;249431:10,"Bolt of Runecloth x10; Mooncloth x8; Ghost Dye x8; Golden Pearl x4; Huge Emerald x4; Enchanted Leather x6; Rune Thread x2; Viridian Dye x10",310,340
 215111,Tailoring,435610,1,Gneuro-Linked Arcano-Filament Monocle,213379:5;213369:1;213372:1;11137:10;4339:10,"Hyperconductive Arcano-Filament x5; Faintly Glowing Leather x1; item 213372 x1; Vision Dust x10; Bolt of Mageweave x10",225,235
-254045,Tailoring,1257448,1,Golden Cord,4339:28;8343:4;249430:6;249409:4;13926:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Golden Pearl x12",195,195
-254103,Tailoring,1257477,1,Golden Gloves,14048:8;8343:4;249430:4;249409:4;13926:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Golden Pearl x4",240,240
-254029,Tailoring,1257440,1,Golden Handwraps,4339:12;8343:4;249430:2;249409:1;13926:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Golden Pearl x4",185,215
-254115,Tailoring,1257483,1,Golden Sandals,14048:10;8343:4;249430:10;249409:6;13926:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Golden Pearl x14; Pristine Leather x4",250,280
-254009,Tailoring,1257430,1,Golden Slippers,4339:8;8343:4;249430:2;249409:2;13926:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Golden Pearl x2",145,145
-254089,Tailoring,1257470,1,Golden Waistcord,14048:8;8343:4;249430:8;249409:5;13926:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Golden Pearl x12",230,260
+254045,Tailoring,1257448,1,Golden Cord,4339:8;8343:4;249430:3;249409:2;13926:1,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Golden Pearl x1",195,195
+254103,Tailoring,1257477,1,Golden Gloves,14048:8;8343:4;249430:2;249409:2;13926:1,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Golden Pearl x1",240,240
+254029,Tailoring,1257440,1,Golden Handwraps,4339:6;8343:4;249430:2;249409:1;13926:1,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Golden Pearl x1",185,215
+254115,Tailoring,1257483,1,Golden Sandals,14048:6;8343:4;249430:6;249409:4;13926:2;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Golden Pearl x2; Pristine Leather x4",250,280
+254009,Tailoring,1257430,1,Golden Slippers,4339:8;8343:4;249430:1;249409:1;13926:1,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x1; Cerulean Dye x1; Golden Pearl x1",145,145
+254089,Tailoring,1257470,1,Golden Waistcord,14048:4;8343:4;249430:4;249409:4;13926:2,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Golden Pearl x2",230,260
 18258,Tailoring,22813,1,Gordok Ogre Suit,14048:2;8170:4;18240:1;14341:1,"Bolt of Runecloth x2; Rugged Leather x4; Ogre Tannin x1; Rune Thread x1",285,295
 2585,Tailoring,2403,1,Gray Woolen Robe,2997:4;2321:3;4340:1,"Bolt of Woolen Cloth x4; Fine Thread x3; Gray Dye x1",105,140
 2587,Tailoring,2406,1,Gray Woolen Shirt,2997:2;2321:1;4340:1,"Bolt of Woolen Cloth x2; Fine Thread x1; Gray Dye x1",90,110
@@ -2313,7 +2313,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 217252,Tailoring,439094,1,Long Silken Cloak,4305:4;3827:1;4291:1,"Bolt of Silk Cloth x4; Mana Potion x1; Silken Thread x1",205,235
 279959,Tailoring,1263080,1,Loom,273131:1;14048:4;4470:4,"Bottled Screams x1; Bolt of Runecloth x4; Simple Wood x4",300,300
 10050,Tailoring,12065,1,Mageweave Bag,4339:4;4291:2,"Bolt of Mageweave x4; Silken Thread x2",205,235
-254035,Tailoring,1257443,1,Mageweave Reagent Bag,4339:4;8343:2;249430:1;249409:1,"Bolt of Mageweave x4; Heavy Silken Thread x2; Magenta Dye x1; Cerulean Dye x1",205,215
+254035,Tailoring,1257443,1,Mageweave Reagent Bag,4339:2;8343:2;249430:1;249409:1,"Bolt of Mageweave x2; Heavy Silken Thread x2; Magenta Dye x1; Cerulean Dye x1",205,215
 279267,Tailoring,1306541,1,Mana-infused Cord,274030:2;14342:2;14048:7,"Malleable Essence of Nature x2; Mooncloth x2; Bolt of Runecloth x7",310,325
 273907,Tailoring,1292944,1,Manaflare Boots,274030:3;14342:2;14048:16;14341:8,"Malleable Essence of Nature x3; Mooncloth x2; Bolt of Runecloth x16; Rune Thread x8",320,330
 273905,Tailoring,1292942,1,Manaflare Gloves,274030:3;14342:2;14048:16;14341:8,"Malleable Essence of Nature x3; Mooncloth x2; Bolt of Runecloth x16; Rune Thread x8",320,330
@@ -2332,51 +2332,51 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 18486,Tailoring,22902,1,Mooncloth Robe,14048:6;14342:4;13926:2;14341:2,"Bolt of Runecloth x6; Mooncloth x4; Golden Pearl x2; Rune Thread x2",290,320
 14139,Tailoring,18448,1,Mooncloth Shoulders,14048:5;14342:5;14341:1,"Bolt of Runecloth x5; Mooncloth x5; Rune Thread x1",290,320
 14138,Tailoring,18447,1,Mooncloth Vest,14048:6;14342:4;14341:1,"Bolt of Runecloth x6; Mooncloth x4; Rune Thread x1",285,315
-254065,Tailoring,1257458,1,Netherflame Cuffs,4339:18;8343:3;249430:6;249409:4;7077:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Heart of Fire x10; Greater Nether Essence x4",220,250
-254053,Tailoring,1257452,1,Netherflame Shoulders,4339:16;8343:3;249430:4;249409:3;7077:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Heart of Fire x8; Greater Nether Essence x2",210,240
-254063,Tailoring,1257457,1,Netherfroth Cuffs,4339:18;8343:3;249430:6;249409:4;7079:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Globe of Water x10; Greater Nether Essence x4",220,250
-254051,Tailoring,1257451,1,Netherfroth Shoulders,4339:16;8343:3;249430:4;249409:3;7079:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Globe of Water x8; Greater Nether Essence x2",210,240
-254061,Tailoring,1257456,1,Nethergeld Cuffs,4339:18;8343:3;249430:6;249409:4;3577:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Gold Bar x10; Greater Nether Essence x4",220,250
-254049,Tailoring,1257450,1,Nethergeld Shoulders,4339:16;8343:3;249430:4;249409:3;3577:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Gold Bar x8; Greater Nether Essence x2",210,240
-254071,Tailoring,1257461,1,Netherlight Cuffs,4339:18;8343:3;249430:6;249409:4;11178:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Large Radiant Shard x10; Greater Nether Essence x4",220,250
-254059,Tailoring,1257455,1,Netherlight Shoulders,4339:16;8343:3;249430:4;249409:3;11178:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Large Radiant Shard x8; Greater Nether Essence x2",210,240
-254067,Tailoring,1257459,1,Netherpearl Cuffs,4339:18;8343:3;249430:6;249409:4;7971:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Black Pearl x10; Greater Nether Essence x4",220,250
-254055,Tailoring,1257453,1,Netherpearl Shoulders,4339:16;8343:3;249430:4;249409:3;7971:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Black Pearl x8; Greater Nether Essence x2",210,240
-254069,Tailoring,1257460,1,Nethershine Cuffs,4339:18;8343:3;249430:6;249409:4;13926:10;11175:4,"Bolt of Mageweave x18; Heavy Silken Thread x3; Magenta Dye x6; Cerulean Dye x4; Golden Pearl x10; Greater Nether Essence x4",220,250
-254057,Tailoring,1257454,1,Nethershine Shoulders,4339:16;8343:3;249430:4;249409:3;13926:8;11175:2,"Bolt of Mageweave x16; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x3; Golden Pearl x8; Greater Nether Essence x2",210,240
+254065,Tailoring,1257458,1,Netherflame Cuffs,4339:10;8343:3;249430:4;249409:2;7077:6,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Heart of Fire x6",220,250
+254053,Tailoring,1257452,1,Netherflame Shoulders,4339:8;8343:3;249430:2;249409:2;7077:4,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Heart of Fire x4",210,240
+254063,Tailoring,1257457,1,Netherfroth Cuffs,4339:10;8343:3;249430:4;249409:2;7079:6,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Globe of Water x6",220,250
+254051,Tailoring,1257451,1,Netherfroth Shoulders,4339:8;8343:3;249430:2;249409:2;7079:4,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Globe of Water x4",210,240
+254061,Tailoring,1257456,1,Nethergeld Cuffs,4339:10;8343:3;249430:4;249409:2;3577:6,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Gold Bar x6",220,250
+254049,Tailoring,1257450,1,Nethergeld Shoulders,4339:8;8343:3;249430:2;249409:2;3577:4,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Gold Bar x4",210,240
+254071,Tailoring,1257461,1,Netherlight Cuffs,4339:10;8343:3;249430:4;249409:2;11178:2,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Large Radiant Shard x2",220,250
+254059,Tailoring,1257455,1,Netherlight Shoulders,4339:8;8343:3;249430:2;249409:2;11178:2,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Large Radiant Shard x2",210,240
+254067,Tailoring,1257459,1,Netherpearl Cuffs,4339:10;8343:3;249430:4;249409:2;7971:6,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Black Pearl x6",220,250
+254055,Tailoring,1257453,1,Netherpearl Shoulders,4339:8;8343:3;249430:2;249409:2;7971:4,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Black Pearl x4",210,240
+254069,Tailoring,1257460,1,Nethershine Cuffs,4339:10;8343:3;249430:4;249409:2;13926:1,"Bolt of Mageweave x10; Heavy Silken Thread x3; Magenta Dye x4; Cerulean Dye x2; Golden Pearl x1",220,250
+254057,Tailoring,1257454,1,Nethershine Shoulders,4339:8;8343:3;249430:2;249409:2;13926:1,"Bolt of Mageweave x8; Heavy Silken Thread x3; Magenta Dye x2; Cerulean Dye x2; Golden Pearl x1",210,240
 253885,Tailoring,1257368,1,Novice Arcanist's Sash,2996:8;2321:2;2455:2,"Bolt of Linen Cloth x8; Fine Thread x2; Minor Mana Potion x2",55,55
-253887,Tailoring,1257369,1,Novice Ardent's Sash,2996:12;2321:2;118:2,"Bolt of Linen Cloth x12; Fine Thread x2; Minor Healing Potion x2",55,55
+253887,Tailoring,1257369,1,Novice Ardent's Sash,2996:8;2321:2;118:2,"Bolt of Linen Cloth x8; Fine Thread x2; Minor Healing Potion x2",55,55
 10056,Tailoring,12061,1,Orange Mageweave Shirt,4339:1;6261:1;8343:1,"Bolt of Mageweave x1; Orange Dye x1; Heavy Silken Thread x1",185,195
 10052,Tailoring,12064,1,Orange Martial Shirt,4339:2;6261:2;8343:1,"Bolt of Mageweave x2; Orange Dye x2; Heavy Silken Thread x1",190,200
 273920,Tailoring,1292957,1,Pants of Conviction,274030:5;14342:3;14048:22;14341:8,"Malleable Essence of Nature x5; Mooncloth x3; Bolt of Runecloth x22; Rune Thread x8",320,330
 273926,Tailoring,1292963,1,Pauldrons of Conviction,274030:3;14342:2;14048:16;14341:8,"Malleable Essence of Nature x3; Mooncloth x2; Bolt of Runecloth x16; Rune Thread x8",320,330
 5542,Tailoring,6521,1,Pearl-clasped Cloak,2997:3;2321:2;5498:1,"Bolt of Woolen Cloth x3; Fine Thread x2; Small Lustrous Pearl x1",95,130
 253897,Tailoring,1257374,1,Pearly Boots,2997:8;2321:2;249409:2;5498:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Small Lustrous Pearl x1",85,120
-253957,Tailoring,1257404,1,Pearly Circlet,4305:10;4291:2;249409:4;5498:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Small Lustrous Pearl x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253921,Tailoring,1257386,1,Pearly Gloves,2997:6;2321:4;249409:3;5498:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Small Lustrous Pearl x2",100,135
-253969,Tailoring,1257410,1,Pearly Gown,4305:12;4291:2;249409:6;5498:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Small Lustrous Pearl x6; Silver Bar x2; Greater Astral Essence x2",130,160
-253995,Tailoring,1257423,1,Pearly Leggings,4305:14;2321:3;249409:8;5498:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Small Lustrous Pearl x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253933,Tailoring,1257392,1,Pearly Sash,4305:8;2321:4;249409:3;5498:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Small Lustrous Pearl x3",110,145
+253957,Tailoring,1257404,1,Pearly Circlet,4305:6;4291:2;249409:2;5498:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Small Lustrous Pearl x4; Silver Bar x1",125,160
+253921,Tailoring,1257386,1,Pearly Gloves,2997:6;2321:4;249409:2;5498:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Small Lustrous Pearl x2",100,135
+253969,Tailoring,1257410,1,Pearly Gown,4305:6;4291:2;249409:4;5498:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Small Lustrous Pearl x6; Silver Bar x2",130,160
+253995,Tailoring,1257423,1,Pearly Leggings,4305:8;2321:3;249409:4;5498:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Small Lustrous Pearl x8; Silver Bar x2",145,175
+253933,Tailoring,1257392,1,Pearly Sash,4305:4;2321:4;249409:2;5498:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Small Lustrous Pearl x3",110,145
 210781,Tailoring,428424,1,Phoenix Bindings,2997:6;814:2;2321:2,"Bolt of Woolen Cloth x6; Flask of Oil x2; Fine Thread x2",125,150
 4331,Tailoring,3868,1,Phoenix Gloves,2997:4;5500:1;2321:4;2324:2,"Bolt of Woolen Cloth x4; Iridescent Pearl x1; Fine Thread x4; Bleach x2",125,160
 4317,Tailoring,3851,1,Phoenix Pants,2997:6;5500:1;2321:3,"Bolt of Woolen Cloth x6; Iridescent Pearl x1; Fine Thread x3",125,160
 10055,Tailoring,12080,1,Pink Mageweave Shirt,4339:3;10290:1;8343:1,"Bolt of Mageweave x3; Pink Dye x1; Heavy Silken Thread x1",200,210
 253889,Tailoring,1257370,1,Pristine Boots,2997:8;2321:2;249409:2;249427:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Pristine Leather x1",85,120
-253949,Tailoring,1257400,1,Pristine Circlet,4305:10;4291:2;249409:4;249427:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Pristine Leather x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253913,Tailoring,1257382,1,Pristine Gloves,2997:6;2321:4;249409:3;249427:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Pristine Leather x2",100,135
-253961,Tailoring,1257406,1,Pristine Gown,4305:12;4291:2;249409:6;249427:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Pristine Leather x6; Silver Bar x2; Greater Astral Essence x2",130,160
-253987,Tailoring,1257419,1,Pristine Leggings,4305:14;2321:3;249409:8;249427:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Pristine Leather x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253925,Tailoring,1257388,1,Pristine Sash,4305:8;2321:4;249409:3;249427:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Pristine Leather x3",110,145
+253949,Tailoring,1257400,1,Pristine Circlet,4305:6;4291:2;249409:2;249427:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Pristine Leather x4; Silver Bar x1",125,160
+253913,Tailoring,1257382,1,Pristine Gloves,2997:6;2321:4;249409:2;249427:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Pristine Leather x2",100,135
+253961,Tailoring,1257406,1,Pristine Gown,4305:6;4291:2;249409:4;249427:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Pristine Leather x6; Silver Bar x2",130,160
+253987,Tailoring,1257419,1,Pristine Leggings,4305:8;2321:3;249409:4;249427:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Pristine Leather x8; Silver Bar x2",145,175
+253925,Tailoring,1257388,1,Pristine Sash,4305:4;2321:4;249409:2;249427:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Pristine Leather x3",110,145
 233958,Tailoring,1213536,1,Qiraji Silk Cape,234009:9;234007:8;15407:4;12810:8;14341:1,"item 234009 x9; item 234007 x8; Cured Rugged Hide x4; Enchanted Leather x8; Rune Thread x1",320,340
 233959,Tailoring,1213538,1,Qiraji Silk Cloak,234009:9;234007:8;15407:4;12810:8;14341:1,"item 234009 x9; item 234007 x8; Cured Rugged Hide x4; Enchanted Leather x8; Rune Thread x1",320,340
 233960,Tailoring,1213540,1,Qiraji Silk Drape,234009:9;234007:8;15407:4;12810:8;14341:1,"item 234009 x9; item 234007 x8; Cured Rugged Hide x4; Enchanted Leather x8; Rune Thread x1",320,340
 233956,Tailoring,1213534,1,Qiraji Silk Scarf,234009:9;234007:8;15407:4;12810:8;14341:1,"item 234009 x9; item 234007 x8; Cured Rugged Hide x4; Enchanted Leather x8; Rune Thread x1",320,340
-254047,Tailoring,1257449,1,Radiant Cord,4339:28;8343:4;249430:6;249409:4;11178:12,"Bolt of Mageweave x28; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Large Radiant Shard x12",195,195
-254105,Tailoring,1257478,1,Radiant Gloves,14048:8;8343:4;249430:4;249409:4;11178:4,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Large Radiant Shard x4",240,240
-254031,Tailoring,1257441,1,Radiant Handwraps,4339:12;8343:4;249430:2;249409:1;11178:4,"Bolt of Mageweave x12; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Large Radiant Shard x4",185,215
-254117,Tailoring,1257484,1,Radiant Sandals,14048:10;8343:4;249430:10;249409:6;11178:14;249427:4,"Bolt of Runecloth x10; Heavy Silken Thread x4; Magenta Dye x10; Cerulean Dye x6; Large Radiant Shard x14; Pristine Leather x4",250,280
-254011,Tailoring,1257431,1,Radiant Slippers,4339:8;8343:4;249430:2;249409:2;11178:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Large Radiant Shard x2",145,145
-254091,Tailoring,1257471,1,Radiant Waistcord,14048:8;8343:4;249430:8;249409:5;11178:12,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x8; Cerulean Dye x5; Large Radiant Shard x12",230,260
+254047,Tailoring,1257449,1,Radiant Cord,4339:8;8343:4;249430:3;249409:2;11178:2,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x3; Cerulean Dye x2; Large Radiant Shard x2",195,195
+254105,Tailoring,1257478,1,Radiant Gloves,14048:8;8343:4;249430:2;249409:2;11178:1,"Bolt of Runecloth x8; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x2; Large Radiant Shard x1",240,240
+254031,Tailoring,1257441,1,Radiant Handwraps,4339:6;8343:4;249430:2;249409:1;11178:2,"Bolt of Mageweave x6; Heavy Silken Thread x4; Magenta Dye x2; Cerulean Dye x1; Large Radiant Shard x2",185,215
+254117,Tailoring,1257484,1,Radiant Sandals,14048:6;8343:4;249430:6;249409:4;11178:2;249427:4,"Bolt of Runecloth x6; Heavy Silken Thread x4; Magenta Dye x6; Cerulean Dye x4; Large Radiant Shard x2; Pristine Leather x4",250,280
+254011,Tailoring,1257431,1,Radiant Slippers,4339:8;8343:4;249430:1;249409:1;11178:1,"Bolt of Mageweave x8; Heavy Silken Thread x4; Magenta Dye x1; Cerulean Dye x1; Large Radiant Shard x1",145,145
+254091,Tailoring,1257471,1,Radiant Waistcord,14048:4;8343:4;249430:4;249409:4;11178:2,"Bolt of Runecloth x4; Heavy Silken Thread x4; Magenta Dye x4; Cerulean Dye x4; Large Radiant Shard x2",230,260
 5762,Tailoring,6686,1,Red Linen Bag,2996:4;2321:1;2604:1,"Bolt of Linen Cloth x4; Fine Thread x1; Red Dye x1",75,110
 2572,Tailoring,2389,1,Red Linen Robe,2996:3;2320:2;2604:2,"Bolt of Linen Cloth x3; Coarse Thread x2; Red Dye x2",50,85
 2575,Tailoring,2392,1,Red Linen Shirt,2996:2;2320:1;2604:1,"Bolt of Linen Cloth x2; Coarse Thread x1; Red Dye x1",50,85
@@ -2401,7 +2401,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 14136,Tailoring,18436,1,Robe of Winter Night,14048:10;14256:12;12808:4;7080:4;14341:1,"Bolt of Runecloth x10; Felcloth x12; Essence of Undeath x4; Essence of Water x4; Rune Thread x1",260,290
 5770,Tailoring,6692,1,Robes of Arcana,4305:4;2321:2;3182:2,"Bolt of Silk Cloth x4; Fine Thread x2; Spider's Silk x2",145,175
 279266,Tailoring,1306540,1,Robes of Fiery Devastation,274030:3;14342:3;14048:9,"Malleable Essence of Nature x3; Mooncloth x3; Bolt of Runecloth x9",310,325
-14046,Tailoring,18405,1,Runecloth Bag,14048:5;8170:2;14341:1;249430:4;249409:2,"Bolt of Runecloth x5; Rugged Leather x2; Rune Thread x1; Magenta Dye x4; Cerulean Dye x2",230,260
+14046,Tailoring,18405,1,Runecloth Bag,14048:5;8170:2;14341:1,"Bolt of Runecloth x5; Rugged Leather x2; Rune Thread x1",230,260
 13856,Tailoring,18402,1,Runecloth Belt,14048:3;14341:1,"Bolt of Runecloth x3; Rune Thread x1",225,255
 13864,Tailoring,18423,1,Runecloth Boots,14048:4;14227:2;8170:4;14341:1,"Bolt of Runecloth x4; Ironweb Spider Silk x2; Rugged Leather x4; Rune Thread x1",250,280
 13860,Tailoring,18409,1,Runecloth Cloak,14048:4;14227:1;14341:1,"Bolt of Runecloth x4; Ironweb Spider Silk x1; Rune Thread x1",240,270
@@ -2409,7 +2409,7 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 13863,Tailoring,18417,1,Runecloth Gloves,14048:4;8170:4;14341:1,"Bolt of Runecloth x4; Rugged Leather x4; Rune Thread x1",245,275
 13866,Tailoring,18444,1,Runecloth Headband,14048:4;14227:2;14341:1,"Bolt of Runecloth x4; Ironweb Spider Silk x2; Rune Thread x1",265,295
 13865,Tailoring,18438,1,Runecloth Pants,14048:6;14227:2;14341:1,"Bolt of Runecloth x6; Ironweb Spider Silk x2; Rune Thread x1",255,285
-254079,Tailoring,1257465,1,Runecloth Reagent Bag,14048:5;8170:2;14341:1;249431:1,"Bolt of Runecloth x5; Rugged Leather x2; Rune Thread x1; Viridian Dye x1",230,260
+254079,Tailoring,1257465,1,Runecloth Reagent Bag,14048:4;8170:2;14341:1;249431:1,"Bolt of Runecloth x4; Rugged Leather x2; Rune Thread x1; Viridian Dye x1",230,260
 13858,Tailoring,18406,1,Runecloth Robe,14048:5;14227:1;14341:1,"Bolt of Runecloth x5; Ironweb Spider Silk x1; Rune Thread x1",230,260
 13867,Tailoring,18449,1,Runecloth Shoulders,14048:7;14227:2;8170:4;14341:1,"Bolt of Runecloth x7; Ironweb Spider Silk x2; Rugged Leather x4; Rune Thread x1",275,305
 13857,Tailoring,18407,1,Runecloth Tunic,14048:5;14227:1;14341:1,"Bolt of Runecloth x5; Ironweb Spider Silk x1; Rune Thread x1",230,260
@@ -2426,12 +2426,12 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 238269,Tailoring,1224612,1,Scarlet Augur's Strap,12811:1;14048:10,"Righteous Orb x1; Bolt of Runecloth x10",260,305
 238266,Tailoring,1224609,1,Scarlet Augur's Vestments,12938:1;12811:1;14048:12,"Blood of Heroes x1; Righteous Orb x1; Bolt of Runecloth x12",285,305
 253895,Tailoring,1257373,1,Shadow Boots,2997:8;2321:2;249409:2;1210:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Shadowgem x1",85,120
-253955,Tailoring,1257403,1,Shadow Circlet,4305:10;4291:2;249409:4;1210:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Shadowgem x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253919,Tailoring,1257385,1,Shadow Gloves,2997:6;2321:4;249409:3;1210:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Shadowgem x2",100,135
-253967,Tailoring,1257409,1,Shadow Gown,4305:12;4291:2;249409:6;1210:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Shadowgem x6; Silver Bar x2; Greater Astral Essence x2",130,160
+253955,Tailoring,1257403,1,Shadow Circlet,4305:6;4291:2;249409:2;1210:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Shadowgem x4; Silver Bar x1",125,160
+253919,Tailoring,1257385,1,Shadow Gloves,2997:6;2321:4;249409:2;1210:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Shadowgem x2",100,135
+253967,Tailoring,1257409,1,Shadow Gown,4305:6;4291:2;249409:4;1210:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Shadowgem x6; Silver Bar x2",130,160
 4323,Tailoring,3858,1,Shadow Hood,4305:4;4291:1;3824:1,"Bolt of Silk Cloth x4; Silken Thread x1; Shadow Oil x1",155,185
-253993,Tailoring,1257422,1,Shadow Leggings,4305:14;2321:3;249409:8;1210:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Shadowgem x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253931,Tailoring,1257391,1,Shadow Sash,4305:8;2321:4;249409:3;1210:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Shadowgem x3",110,145
+253993,Tailoring,1257422,1,Shadow Leggings,4305:8;2321:3;249409:4;1210:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Shadowgem x8; Silver Bar x2",145,175
+253931,Tailoring,1257391,1,Shadow Sash,4305:4;2321:4;249409:2;1210:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Shadowgem x3",110,145
 10031,Tailoring,12082,1,Shadoweave Boots,4339:6;10285:6;8343:3;4304:2,"Bolt of Mageweave x6; Shadow Silk x6; Heavy Silken Thread x3; Thick Leather x2",215,245
 10023,Tailoring,12071,1,Shadoweave Gloves,4339:5;10285:5;8343:2,"Bolt of Mageweave x5; Shadow Silk x5; Heavy Silken Thread x2",205,235
 10025,Tailoring,12086,1,Shadoweave Mask,4339:2;10285:8;8343:2,"Bolt of Mageweave x2; Shadow Silk x8; Heavy Silken Thread x2",215,245
@@ -2439,20 +2439,20 @@ key,profession,spell,count,name,reagents,reagent_names,yellow,grey
 10004,Tailoring,12055,1,Shadoweave Robe,4339:3;10285:2;8343:1,"Bolt of Mageweave x3; Shadow Silk x2; Heavy Silken Thread x1",195,225
 10028,Tailoring,12076,1,Shadoweave Shoulders,4339:5;10285:4;8343:2,"Bolt of Mageweave x5; Shadow Silk x4; Heavy Silken Thread x2",210,240
 253899,Tailoring,1257375,1,Shining Boots,2997:8;2321:2;249409:2;249391:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Pyrite x1",85,120
-253959,Tailoring,1257405,1,Shining Circlet,4305:10;4291:2;249409:4;249391:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Pyrite x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253923,Tailoring,1257387,1,Shining Gloves,2997:6;2321:4;249409:3;249391:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Pyrite x2",100,135
-253971,Tailoring,1257411,1,Shining Gown,4305:12;4291:2;249409:6;249391:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Pyrite x6; Silver Bar x2; Greater Astral Essence x2",130,160
-253997,Tailoring,1257424,1,Shining Leggings,4305:14;2321:3;249409:8;249391:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Pyrite x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253935,Tailoring,1257393,1,Shining Sash,4305:8;2321:4;249409:3;249391:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Pyrite x3",110,145
+253959,Tailoring,1257405,1,Shining Circlet,4305:6;4291:2;249409:2;249391:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Pyrite x4; Silver Bar x1",125,160
+253923,Tailoring,1257387,1,Shining Gloves,2997:6;2321:4;249409:2;249391:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Pyrite x2",100,135
+253971,Tailoring,1257411,1,Shining Gown,4305:6;4291:2;249409:4;249391:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Pyrite x6; Silver Bar x2",130,160
+253997,Tailoring,1257424,1,Shining Leggings,4305:8;2321:3;249409:4;249391:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Pyrite x8; Silver Bar x2",145,175
+253935,Tailoring,1257393,1,Shining Sash,4305:4;2321:4;249409:2;249391:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Pyrite x3",110,145
 220751,Tailoring,446195,1,Shoulderpads of the Deranged,221021:10;220688:1;14256:6;7080:1;14048:3,"item 221021 x10; item 220688 x1; Felcloth x6; Essence of Water x1; Bolt of Runecloth x3",250,260
 7050,Tailoring,8762,1,Silk Headband,4305:3;2321:2,"Bolt of Silk Cloth x3; Fine Thread x2",135,145
 253973,Tailoring,1257412,1,Silk Reagent Bag,4305:3;4234:2;2321:3;249409:3,"Bolt of Silk Cloth x3; Heavy Leather x2; Fine Thread x3; Cerulean Dye x3",135,140
 253891,Tailoring,1257371,1,Silky Boots,2997:8;2321:2;249409:2;3182:1,"Bolt of Woolen Cloth x8; Fine Thread x2; Cerulean Dye x2; Spider's Silk x1",85,120
-253951,Tailoring,1257401,1,Silky Circlet,4305:10;4291:2;249409:4;3182:4;2842:1;11082:2,"Bolt of Silk Cloth x10; Silken Thread x2; Cerulean Dye x4; Spider's Silk x4; Silver Bar x1; Greater Astral Essence x2",125,160
-253915,Tailoring,1257383,1,Silky Gloves,2997:6;2321:4;249409:3;3182:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x3; Spider's Silk x2",100,135
-253963,Tailoring,1257407,1,Silky Gown,4305:12;4291:2;249409:6;3182:6;2842:2;11082:2,"Bolt of Silk Cloth x12; Silken Thread x2; Cerulean Dye x6; Spider's Silk x6; Silver Bar x2; Greater Astral Essence x2",130,160
-253989,Tailoring,1257420,1,Silky Leggings,4305:14;2321:3;249409:8;3182:8;2842:2;11082:3,"Bolt of Silk Cloth x14; Fine Thread x3; Cerulean Dye x8; Spider's Silk x8; Silver Bar x2; Greater Astral Essence x3",145,175
-253927,Tailoring,1257389,1,Silky Sash,4305:8;2321:4;249409:3;3182:3,"Bolt of Silk Cloth x8; Fine Thread x4; Cerulean Dye x3; Spider's Silk x3",110,145
+253951,Tailoring,1257401,1,Silky Circlet,4305:6;4291:2;249409:2;3182:4;2842:1,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x2; Spider's Silk x4; Silver Bar x1",125,160
+253915,Tailoring,1257383,1,Silky Gloves,2997:6;2321:4;249409:2;3182:2,"Bolt of Woolen Cloth x6; Fine Thread x4; Cerulean Dye x2; Spider's Silk x2",100,135
+253963,Tailoring,1257407,1,Silky Gown,4305:6;4291:2;249409:4;3182:6;2842:2,"Bolt of Silk Cloth x6; Silken Thread x2; Cerulean Dye x4; Spider's Silk x6; Silver Bar x2",130,160
+253989,Tailoring,1257420,1,Silky Leggings,4305:8;2321:3;249409:4;3182:8;2842:2,"Bolt of Silk Cloth x8; Fine Thread x3; Cerulean Dye x4; Spider's Silk x8; Silver Bar x2",145,175
+253927,Tailoring,1257389,1,Silky Sash,4305:4;2321:4;249409:2;3182:3,"Bolt of Silk Cloth x4; Fine Thread x4; Cerulean Dye x2; Spider's Silk x3",110,145
 10053,Tailoring,12077,1,Simple Black Dress,4339:3;2325:1;8343:1;2324:1,"Bolt of Mageweave x3; Black Dye x1; Heavy Silken Thread x1; Bleach x1",200,210
 6786,Tailoring,8465,1,Simple Dress,2996:2;2320:1;6260:1;2324:1,"Bolt of Linen Cloth x2; Coarse Thread x1; Blue Dye x1; Bleach x1",50,85
 10047,Tailoring,12046,1,Simple Kilt,2996:4;2321:1,"Bolt of Linen Cloth x4; Fine Thread x1",75,110

@@ -62,6 +62,7 @@ const online = (at, off, party) => (ws) => {
         for (; sent < due && s.length < 6; sent++) { s.push(seats().map((_, i) => (i ? (((sent >> 3) + i * 5) % 16 + 1) * 4 + (sent % 20 === 0 ? 1 : 0) : mine.s * 4 + mine.p + 1))); mine.p = -1; }
         if (s.length) try { say({ t: "f", k, s }); } catch { clearInterval(clock); }
       }, 33);
+      clock.unref(); // it must not keep the script alive once the page is gone
     } else if (m.t === "in") { mine.s = m.s; if (m.p !== undefined) mine.p = m.p; }
     else if (m.t === "done" || m.t === "leave") clearInterval(clock);
     else if (m.t === "save") say({ t: "saved", at });

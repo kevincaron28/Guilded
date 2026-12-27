@@ -127,7 +127,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   const goalAt = claims[0] ?? def.goals.findIndex((_, i) => goalState(state, def, i) === "open"), goal = def.goals[goalAt];
   const toPrizes = () => scroller.current?.scrollTo({ y: Math.max(0, prizesAt.current - insets.top - 12), animated: true });
   const name = def.name[lang].toUpperCase(), titleSize = fitSize(name, small ? 40 : 50, room - 12);
-  const badge: string | null = left < -99 ? "" : null;   // store picture only: no countdown
+  const badge = live ? (left <= 1 ? ew(lang, "lastDay") : ew(lang, "daysLeft", { n: left })) : null;
 
   return <View style={st.root} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
     <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>

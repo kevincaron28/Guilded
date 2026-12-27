@@ -32,11 +32,7 @@ import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, Liv
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
-<<<<<<< HEAD
-import { PRESS } from "../game/motion";
-=======
 import { PRESS, pop } from "../game/motion";
->>>>>>> trash-pull-calm-menus
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;

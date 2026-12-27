@@ -2,11 +2,7 @@
 // the big "x46" after one, and the level-up cards that fly in while the fight goes on in slow motion.
 import { memo, useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-<<<<<<< HEAD
-import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, ZoomIn, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
-=======
 import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
->>>>>>> trash-pull-calm-menus
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
@@ -16,11 +12,7 @@ import { cardChanges } from "./cards";
 import { TITLE } from "./font";
 import { w } from "./words";
 import { Glyph } from "./Glyph";
-<<<<<<< HEAD
-import { PRESS, rise } from "../game/motion";
-=======
 import { PRESS, pop, rise } from "../game/motion";
->>>>>>> trash-pull-calm-menus
 
 /** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
 export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;

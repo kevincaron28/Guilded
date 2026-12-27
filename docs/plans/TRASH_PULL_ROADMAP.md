@@ -96,11 +96,7 @@ Original art only, in the game's own hand-painted style, with no text in the pic
 
 ## How menus move (Kevin, 27 December 2026: "the zoom in and out type shake is very intense")
 
-<<<<<<< HEAD
-Every page outside a fight, the shop included, takes its motion from `mobile/src/game/motion.ts`:
-=======
 Every page and every word over a fight, the shop included, takes its motion from `mobile/src/game/motion.ts`:
->>>>>>> trash-pull-calm-menus
 
 | Moment | Motion |
 | --- | --- |
@@ -108,20 +104,12 @@ Every page and every word over a fight, the shop included, takes its motion from
 | A hero or boss stands on a scene | `useBreath()`: floats 3 points, 2.2 s each way, same size |
 | A button stands | Still |
 | A button is pressed | `PRESS`: 98% of its size |
-<<<<<<< HEAD
-=======
 | A word over a fight (the count, GO!, a chest, a new power) | `pop()`: one 0.17 s pop from 75% of its size, with a fade. "Calm them a bit" (Kevin) |
->>>>>>> trash-pull-calm-menus
 | Never | A zoom, a spring, a bounce, a loop that changes a size |
 
 The shake was a library change: the springs in the code were written for reanimated 3, and version 4's are far stronger, so things grew to 1.7 times
 their size and swung for two seconds. The test phones have animations off, so no check saw it; `calmMenus.test.ts` now refuses it.
 
-<<<<<<< HEAD
-- [ ] The words over a fight (the count, GO!, chests, a new power) still use the old springs, in `GameScreen.tsx` and `BlitzHud.tsx`. Kevin asked about menus only.
-
-=======
->>>>>>> trash-pull-calm-menus
 ## Launch numbers
 
 Kevin, 25 December 2026: "Start all five" (new players and how many come back, on his dashboard). The counts of #1795 already
@@ -173,11 +161,7 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 ## Store pictures
 
 - [x] The Great Pull without its days left, in English and French (26 December 2026): `mobile/store/trash-pull/screens/launch/great-pull-en.jpg` and `-fr.jpg`.
-<<<<<<< HEAD
-- [ ] The fight pictures with 1.3.3's top bar and shield, once 1.3.3 is complete. The branch `trash-pull-store-shots-2` (never merge it) takes every picture in both languages, offline, in about 30 minutes: merge the finished code into it and push.
-=======
 - [x] The fight pictures with 1.3.3's top bar and shield: taken 27 December 2026 in both languages, ten to choose from, for the sign-ups page. The branch `trash-pull-store-shots-2` (never merge it) takes them all again, offline, in about 30 minutes: merge the finished code into it and push.
->>>>>>> trash-pull-calm-menus
 
 ## Uploads to Google Play without picking a file
 

@@ -136,8 +136,7 @@ def memory(pkg, when, kind):
         print(f"  memory {when}: can't be read")
         return
     mb = (int(kb["RssAnon"]) + int(kb.get("VmSwap", 0))) // 1024
-    bitmaps = [l.strip() for l in shell(f"dumpsys meminfo {pkg}").splitlines() if "itmap" in l or l.strip().startswith(("Graphics:", "GL mtrack"))]
-    print(f"  memory {when}: {mb} MB, {kind} (Google's limit {MEMORY_MB[kind]} MB)" + "".join("\n    " + re.sub(r"\s+", " ", l) for l in bitmaps[:4]))
+    print(f"  memory {when}: {mb} MB, {kind} (Google's limit {MEMORY_MB[kind]} MB)")
     if mb > MEMORY_MB[kind]:
         print(f"::warning::{when}: the game keeps {mb} MB {kind}, over Google's {MEMORY_MB[kind]} MB")
 

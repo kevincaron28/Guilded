@@ -62,5 +62,6 @@ release goes first: waiting for them costs more than they bring.
 - 25 January: the Great Pull's paragraph and picture come off the store page.
 - 15 February 2027: Google starts measuring memory. A game may use up to 2.25 GB on a 4 GB phone, and pictures up to 200 MB in the background
   ([Google](https://support.google.com/googleplay/android-developer/answer/18852573)). Look at Android vitals in the last week of January, once real phones have reported.
-  The emulator test prints what the game uses after a fight and once it is in the background, and warns above those limits.
+  Measured on the test phone on 26 December: at most 336 MB in use and 327 MB in the background, far under. The share taken by pictures alone can't be
+  read there. The test prints this on every change of the game and warns above the limits.
   The rule on optimized code is only for games with more than 50 MB of it.

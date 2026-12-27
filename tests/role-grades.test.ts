@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf } from "../src/services/role-grades.js";
+import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
 import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote } from "../src/services/role-board-web.js";
 
@@ -316,5 +316,56 @@ describe("why a run has no grade yet (26 December 2026)", () => {
     expect(await publicRunMetered(pub([{ meterSec: null }]), at, now)).toBe(false);
     expect(await publicRunMetered(pub([]), at, now)).toBeUndefined();
     expect(await publicRunMetered(pub([{ meterSec: 900 }]), { ...at, endedAt: new Date("2026-12-01") }, now)).toBeUndefined();
+  });
+});
+
+describe("one clear, one run in the grades (27 December 2026)", () => {
+  const at = (minute: number, second = 0) => new Date(Date.UTC(2026, 11, 25, 20, minute, second));
+  /** One party's clear as one member's addon reported it: own run id, own clock, same finish. */
+  const copy = (ref: string, endedAt: Date, over: { names?: string[]; metered?: number; reporters?: number; dungeonKey?: string } = {}) => {
+    const base = run(ref, 1, over.dungeonKey ? { dungeonKey: over.dungeonKey } : {});
+    const names = over.names ?? ["Kev Tank", "Holy Roller", "Big Mage", "Sneaky Pete", "Arrow Annie"];
+    return { ...base, endedAt, reporters: over.reporters ?? 1,
+      players: base.players.map((p, i) => ({ ...p, character: names[i]!, ...(i >= (over.metered ?? 5) ? { meterDamage: null, meterHealing: null, meterTaken: null } : {}) })) };
+  };
+
+  it("reads copies of one dungeon that finish within two minutes with the same party as one clear", () => {
+    expect(sameClearCopy(copy("a", at(30)), copy("b", at(31, 50)))).toBe(true);
+    expect(sameClearCopy(copy("a", at(30)), copy("b", at(32, 30)))).toBe(false); // finishes too far apart
+    expect(sameClearCopy(copy("a", at(30)), copy("b", at(30), { dungeonKey: "289" }))).toBe(false); // another dungeon
+    expect(sameClearCopy(copy("a", at(30)), copy("b", at(30), { names: ["Other Tank", "Other Heals", "Big Mage", "Some One", "No One"] }))).toBe(false); // another party
+    expect(sameClearCopy(copy("a", at(30)), { ...copy("b", at(30)), endedAt: null })).toBe(false); // no finish known
+  });
+  it("matches an older upload's first names to the full names of the other copies", () => {
+    expect(sameClearCopy(copy("a", at(30)), copy("b", at(30, 40), { names: ["Kev", "Holy", "Big", "Sneaky", "Arrow"] }))).toBe(true);
+  });
+  it("keeps the copy whose meter covers the most players, and points every copy at it", () => {
+    const { kept, gradedBy } = oneCopyPerClear([copy("a", at(30), { metered: 3, reporters: 2 }), copy("b", at(31), { metered: 5 }), copy("c", at(29, 30), { metered: 4 }), copy("d", at(50))]);
+    expect(kept.map((r) => r.runRef).sort()).toEqual(["b", "d"]);
+    expect(Object.fromEntries(gradedBy)).toEqual({ a: "b", b: "b", c: "b", d: "d" });
+  });
+  it("two clears in a row by the same party stay two runs", () => {
+    expect(oneCopyPerClear([copy("a", at(10)), copy("b", at(45))]).kept).toHaveLength(2);
+  });
+  it("counts a dungeon's healers once per clear and gives every copy's rows the same grade", async () => {
+    const now = new Date("2026-12-26T10:00:00Z"), season = { findFirst: async () => ({ startsAt: new Date("2026-12-09T23:00:00Z") }) };
+    clearGradeProgress();
+    // 12 clears of Blackrock Depths, each reported by two party members: 24 stored runs.
+    const rows = Array.from({ length: 12 }, (_, i) => [0, 1].map((side) => {
+      const ref = `c${i}-${side}`, base = run(ref, i);
+      const names = [`Tank${i}`, `Heals${i}`, `Mage${i}`, `Rogue${i}`, `Hunter${i}`];
+      return { ...base, instanceId: 230, competitionData: null, reporters: 1, endedAt: new Date(Date.UTC(2026, 11, 20, i, 30, side * 40)), durationSec: 1800 + side * 200,
+        players: base.players.map((p, j) => ({ ...p, character: names[j]!, id: `${ref}-${j}`, roleGrade: null, roleGradeOf: null })) };
+    })).flat();
+    const writes: { ids: string[]; grade: number | null; of: number | null }[] = [];
+    const db = { officialSeason: season, dungeonRun: { findMany: async () => rows },
+      dungeonRunPlayer: { updateMany: async (args: { where: { id: { in: string[] } }; data: { roleGrade: number | null; roleGradeOf: number | null } }) => {
+        writes.push({ ids: args.where.id.in, grade: args.data.roleGrade, of: args.data.roleGradeOf }); return { count: args.where.id.in.length }; }, findMany: async () => [] } } as never;
+    const result = await regradeRoleGrades(db, now);
+    expect(result.runs).toBe(12);
+    expect(gradableRuns("HEALER", "230")).toBe(12); // not 24
+    const gradeOf = (id: string) => writes.find((w) => w.ids.includes(id));
+    for (let i = 0; i < 12; i += 1) expect(gradeOf(`c${i}-0-1`)?.grade).toBe(gradeOf(`c${i}-1-1`)?.grade); // both copies of a healer's clear
+    expect(gradeOf("c0-0-1")?.of).toBe(12); // an early grade against 12 clears
   });
 });

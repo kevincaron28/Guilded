@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 import { newAccount, parseAccount } from "../campaign/account";
-import { DRAGONFIRE, chooseCosmetic, dressHero, frameChoices, frameDef, lookChoices, lookDef, pullChoices, shownFrame, shownLook, shownTitle, titleChoices, titleName, wearDragonfire } from "../game/cosmetics";
+import { DRAGONFIRE, chooseCosmetic, dressHero, frameChoices, frameDef, lookChoices, pullChoices, shownFrame, shownLook, shownTitle, titleChoices, titleName, wearDragonfire } from "../game/cosmetics";
 import { sw } from "../game/seasonWords";
 import { HERO_LOOK } from "../play/looks";
 import type { BillingStore, Memory, StorePurchase } from "./oneTime";

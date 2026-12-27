@@ -72,7 +72,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
           <View style={st.plateRow}>
             <Text style={st.plateLevel}>{r.level}</Text>
             <View style={{ flexShrink: 1 }}>
-              <Text style={[st.plateTitle, (title?.length ?? 0) > 11 && { fontSize: 11 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
+              <Text style={[st.plateTitle, (title?.length ?? 0) > 11 && { fontSize: width < 400 ? 9.5 : 11 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
               <View style={[st.track, st.plateTrack]}><View style={[st.fill, { height: 4, backgroundColor: "#ffb35a", width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
             </View>
           </View>

@@ -79,8 +79,43 @@ class Music {
 }
 export const music = new Music();
 
+/** A few players for one cue, so a burst never cuts itself off. */
+interface Pool { players: AudioPlayer[]; rates: number[]; /** Started before, and never paused since. */ live: boolean[]; next: number }
+/**
+ * Every fight's players, made once and kept. There are some forty, and on Android each one holds up the game and the screen while
+ * it is made: made together as a fight opened (and freed as it closed), they were a freeze at both ends. Now they are made one at
+ * a time with a pause between, first the ones a fight needs first; a cue whose player is not there yet is silent.
+ */
+const BANK = new Map<string, Pool>();
+const FIRST = ["go", "tap", "hit", "slice", "kill", "shard0", "whoosh", "flip", "pick", "leather", "hurt", "suck", "boom", "ready", "levelup", "horn", "beep"];
+/** The pause between two (ms): longer once a fight is on, so no two frames in a row are late. */
+const PLAYER_GAP = { home: 40, fight: 160 };
+let filling = false, fighting = false;
+let castOf: HeroId | null = null;
+const pause = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+
+async function fillBank(): Promise<void> {
+  if (filling) return;
+  filling = true;
+  try {
+    for (const name of [...FIRST, ...Object.keys(FILES).filter((n) => !FIRST.includes(n))]) {
+      let pool = BANK.get(name);
+      if (!pool) { pool = { players: [], rates: [], live: [], next: 0 }; BANK.set(name, pool); }
+      while (pool.players.length < (POOL[name] ?? 1)) {
+        const p = createAudioPlayer(FILES[name]!);
+        p.volume = VOLUME[name] ?? 0.8;
+        pool.players.push(p); pool.rates.push(1); pool.live.push(false);
+        await pause(fighting ? PLAYER_GAP.fight : PLAYER_GAP.home);
+      }
+    }
+  } catch { /* no sound on this phone, or no more players: the ones made so far play */ }
+  filling = false;
+}
+/** Makes the fight's players ahead of the first fight, while nothing else is going on. */
+export const warmSounds = (): void => { void fillBank(); };
+
 export class Sound {
-  private pools = new Map<string, { players: AudioPlayer[]; rates: number[]; /** Started before, and never paused since. */ live: boolean[]; next: number }>();
+  private pools = BANK;
   private lastCue = new Map<string, number>();
   private lastCrowd = 0;
   private turn = 0;
@@ -95,22 +130,23 @@ export class Sound {
       await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers", shouldPlayInBackground: false });
     } catch { /* the defaults are fine */ }
     try {
-      if (hero) {
+      if (hero && hero !== castOf) {
+        const old = BANK.get("cast");
         const players = [0, 1].map(() => { const p = createAudioPlayer(CASTS[hero]); p.volume = CAST_VOLUME[hero]; return p; });
-        this.pools.set("cast", { players, rates: [1, 1], live: [false, false], next: 0 });
+        BANK.set("cast", { players, rates: [1, 1], live: [false, false], next: 0 });
+        castOf = hero;
+        for (const p of old?.players ?? []) { try { p.remove(); } catch { /* gone */ } }
       }
-      for (const [name, file] of Object.entries(FILES)) {
-        const players: AudioPlayer[] = [];
-        for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
-        this.pools.set(name, { players, rates: players.map(() => 1), live: players.map(() => false), next: 0 });
-      }
-      this.ready = true;
+      // the phone pauses every player when the app leaves the screen
+      for (const pool of BANK.values()) pool.live.fill(false);
+      this.ready = true; fighting = true;
+      if (on) void fillBank();
     } catch { this.ready = false; }
   }
 
   setOn(on: boolean): void {
     this.on = on;
-    if (!on) music.pause(); else this.music(true);
+    if (!on) music.pause(); else { void fillBank(); this.music(true); }
   }
 
   /** The fight's music: the dungeon loop, or the boss theme once the boss is up. */
@@ -158,7 +194,7 @@ export class Sound {
 
   private fire(name: string, rate = 1): void {
     const pool = this.pools.get(name);
-    if (!pool) return;
+    if (!pool?.players.length) return;
     const at = pool.next, player = pool.players[at]!;
     pool.next = (at + 1) % pool.players.length;
     try {
@@ -183,10 +219,10 @@ export class Sound {
     } catch { /* no haptics on this phone */ }
   }
 
+  /** The fight is over: its music goes, its players stay for the next one. */
   stop(): void {
-    for (const pool of this.pools.values()) for (const p of pool.players) { try { p.remove(); } catch { /* gone */ } }
     music.play(this.on ? music.idle : null);
-    this.pools.clear(); this.ready = false;
+    this.ready = false; fighting = false;
   }
 }
 

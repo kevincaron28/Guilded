@@ -123,6 +123,24 @@ def tap_text(want, w, h, tries=4):
     return False
 
 
+# Google measures this from 15 February 2027 (support.google.com/googleplay/android-developer/answer/18852573): the memory a game
+# keeps for itself (RssAnon + VmSwap), at most 2.25 GB in use and 2 GB in the background on a 4 GB phone, the smallest it judges.
+MEMORY_MB = {"in use": 2304, "in the background": 2048}
+
+
+def memory(pkg, when, kind):
+    """Prints the memory the game keeps for itself, and a warning above Google's limit. Never fails the walk: an emulator isn't a phone."""
+    pid = (shell(f"pidof {pkg}").split() or [""])[0]
+    kb = dict(re.findall(r"^(RssAnon|VmSwap):\s+(\d+) kB", shell(f"cat /proc/{pid}/status") if pid else "", re.M))
+    if "RssAnon" not in kb:
+        print(f"  memory {when}: can't be read")
+        return
+    mb = (int(kb["RssAnon"]) + int(kb.get("VmSwap", 0))) // 1024
+    print(f"  memory {when}: {mb} MB, {kind} (Google's limit {MEMORY_MB[kind]} MB)")
+    if mb > MEMORY_MB[kind]:
+        print(f"::warning::{when}: the game keeps {mb} MB {kind}, over Google's {MEMORY_MB[kind]} MB")
+
+
 def in_fight():
     """A fight fills the screen: neither the event page's words nor its buttons are left on it."""
     return not any(t in ("‹ Back", "PRIZES", "Fight", "Enter the crypt", "Go", BROKEN) for t, _, _ in texts())
@@ -398,6 +416,11 @@ def main():
                 shell(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.25)} 400")
                 time.sleep(2)
                 shot(out, f"cal-{day}-event2", width=300)
+        memory(pkg, f"{day}, at the end", "in use")
+        if fight:
+            shell("input keyevent KEYCODE_HOME")
+            time.sleep(8)
+            memory(pkg, f"{day}, after a fight", "in the background")
         if not smoke.alive(pkg):
             problems.append(f"{day}: the game is not running any more")
     log = adb("logcat", "-d", "-v", "threadtime", check=False)

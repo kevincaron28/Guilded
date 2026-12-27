@@ -446,6 +446,7 @@ function stats.roleCells(index, row)
   return { tostring(index), (string.gsub(tostring(name), "|", "")), stats.gradeText(row.g), stats.gradeText(row.b), tostring(math.floor(tonumber(row.d) or 0)) }
 end
 
+stats.ROLE_BETA = "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change."
 local ROLE_COLUMNS = { { 0, 24, "RIGHT" }, { 34, 220, "LEFT" }, { 260, 70, "RIGHT" }, { 340, 70, "RIGHT" }, { 420, 80, "RIGHT" } }
 local rolePage = { role = "dps" }
 function stats.buildRolePage(page, ui)
@@ -479,6 +480,10 @@ function stats.buildRolePage(page, ui)
     end
     rows[r] = cells
   end
+  -- (27 December 2026) Role grades are in beta while their timings and weights are tuned: the same line as the website and Discord.
+  local beta = at(newLabel(page, "|cffe5cc80" .. L(stats.ROLE_BETA) .. "|r", "GameFontHighlightSmall"), page, 0, -96 - 10 * 18 - 8)
+  if beta.SetWidth then beta:SetWidth(ui.width or 560) end
+  if beta.SetWordWrap then beta:SetWordWrap(true) end
   local empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -82)
   if empty.SetWidth then empty:SetWidth(ui.width or 560) end
   if empty.SetWordWrap then empty:SetWordWrap(true) end

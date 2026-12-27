@@ -47,6 +47,9 @@ Prices are proposals; Kevin decides.
 | Lantern frame | Cadre de la lanterne | Name frame | 400 embers | |
 | Ghostfire frame | Cadre de feu spectral | Name frame | 800 embers | |
 
+The warrior set was first a black and lava armour (Ashen Sovereign). It was set aside on 27 December: the free Dragonfire set that
+sign-ups get has the same colours, and a paid piece must never look like a copy of a free one.
+
 The all-in-one shows only to players who own none of the six, so nobody pays twice for a piece.
 
 ## Art

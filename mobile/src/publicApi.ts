@@ -146,13 +146,14 @@ export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: str
 /** (10.0) One role's grade board (GET /leaderboards/roles.json?role=tank|healer|dps): grades 0-100 from the game's damage meter. */
 export type GradeRoleKey = "tank" | "healer" | "dps";
 export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number }
-export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; players: RoleGradeRow[] }
+export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; players: RoleGradeRow[]; /** (27 December 2026) The beta line in both languages, when the site sends one. */ betaNote?: { en: string; fr: string } }
 export function parseRoleBoard(body: unknown): RoleGradeBoard {
   const data = obj(body);
   if (!data) throw new Error("The role board answer was not understood.");
   const rules = obj(data.rules);
   const role = data.role === "tank" || data.role === "healer" ? data.role : "dps";
-  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3,
+  const note = obj(data.betaNote), noteEn = str(note?.en), noteFr = str(note?.fr);
+  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3, ...(noteEn && noteFr ? { betaNote: { en: noteEn, fr: noteFr } } : {}),
     players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons) }] : []; }) };
 }
 export const fetchRoleBoard = async (origin: string, role: GradeRoleKey): Promise<RoleGradeBoard> => parseRoleBoard(await getJson(`${origin}/leaderboards/roles.json?role=${role}`));

@@ -1,6 +1,7 @@
 import type { RaidRole } from "../generated/prisma/client.js";
 import { WOW_SPECIALIZATIONS, canonicalSpecialization, type WowClass, type WowSpecialization } from "../wow-specializations.js";
 import { canonicalClass } from "./character-display.js";
+import { currentEdition } from "./edition-context.js";
 
 // Melee or ranged damage, worked out from the class and spec the addon records (or the spec a
 // player picked for one raid). Survival Hunters are melee on Retail only; every other spec plays
@@ -42,10 +43,10 @@ export function dpsKind(className: string | null | undefined, spec: string | nul
 }
 
 /** The specs of a class that fit a raid role, for the "Playing a different spec?" menu. */
-export function specsForRole(className: string | null | undefined, role: RaidRole): WowSpecialization[] {
+export function specsForRole(className: string | null | undefined, role: RaidRole, edition: string = currentEdition()): WowSpecialization[] {
   const name = canonicalClass(className);
   if (!name) return [];
-  return WOW_SPECIALIZATIONS.filter(spec => spec.className === name && forever(spec)
+  return WOW_SPECIALIZATIONS.filter(spec => spec.className === name && inEdition(spec, edition)
     && (role === "DPS" ? ["MELEE", "RANGED"].includes(specRole(spec)) : specRole(spec) === role));
 }
 
@@ -53,7 +54,9 @@ export function specsForRole(className: string | null | undefined, role: RaidRol
 // Evokers do not exist (the class list is checked by the caller). The Feral tree tanks in bear form and deals
 // damage in cat form, so the Druid "Guardian" entry stays as the bear tank pick (shown as Feral (bear), see
 // specDisplayName); without it a Druid had no tank spec to pick (owner, 22 December 2026).
-function forever(spec: WowSpecialization): boolean {
+// Only Retail has Outlaw (in place of Combat) and the newest Demon Hunter and Evoker specs.
+function inEdition(spec: WowSpecialization, edition: string): boolean {
+  if (edition === "retail") return spec.key !== "Rogue:Combat";
   return !["Rogue:Outlaw", "Demon Hunter:Devourer", "Evoker:Augmentation"].includes(spec.key);
 }
 

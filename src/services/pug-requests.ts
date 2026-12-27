@@ -1,5 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { FOREVER_CLASSES } from "../wow-data.js";
+import { editionClass } from "./edition-facts.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
 
 // Cross-guild PUG board (opt-in). A request belongs to one raid of one guild; every guild that
@@ -186,9 +186,8 @@ export interface PugSignupInput {
   characterName: string; characterClass?: string | null; note?: string | null; sourceGuild?: string | null;
 }
 
-export function normalizeClass(value: string | null | undefined): string | null {
-  const text = clean(value, 20).toLowerCase();
-  return FOREVER_CLASSES.find(name => name.toLowerCase() === text) ?? null;
+export function normalizeClass(value: string | null | undefined, edition = "forever"): string | null {
+  return editionClass(clean(value, 20), edition);
 }
 
 /** Members of the requesting guild use its normal signup; members of a guild it blocked cannot sign up either. */
@@ -212,7 +211,7 @@ export async function signUpForPug(db: Db, input: PugSignupInput, allows: Allows
   try {
     signup = await db.pugSignup.create({ data: {
       requestId: request.id, discordUserId: input.discordUserId, displayName: clean(input.displayName, 40) || "Player",
-      sourceGuild: clean(input.sourceGuild, 60) || null, characterName, characterClass: normalizeClass(input.characterClass), role, note: clean(input.note, 120) || null
+      sourceGuild: clean(input.sourceGuild, 60) || null, characterName, characterClass: normalizeClass(input.characterClass, request.edition), role, note: clean(input.note, 120) || null
     } });
   } catch (error) {
     if (isUniqueViolation(error)) throw new PugError("You already signed up for this request.");

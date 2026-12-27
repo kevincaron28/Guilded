@@ -420,12 +420,28 @@ export const HIT_MS = 130;
 
 export class FrameWatch {
   private slowFor = 0;
-  low = false;
+  constructor(public low = false) {}
   tick(dt: number): boolean {
     if (this.low) return true;
     if (dt > 1 / 45 && dt < 0.25) this.slowFor += dt; else this.slowFor = Math.max(0, this.slowFor - dt * 0.5);
     if (this.slowFor >= 3) this.low = true;
     return this.low;
+  }
+}
+
+/**
+ * Holds the fight back until the phone shows it evenly: the first picture unpacks the sheets, and a one-minute fight that ran on
+ * behind that freeze had lost its first second. Open after four frames in a row came on time, or after a second and a half.
+ */
+export class StartGate {
+  private from = 0;
+  private even = 0;
+  private opened = false;
+  open(now: number, dtMs: number): boolean {
+    if (this.opened) return true;
+    if (!this.from) { this.from = now; return false; }
+    this.even = dtMs < 40 ? this.even + 1 : 0;
+    return (this.opened = this.even >= 4 || now - this.from > 1500);
   }
 }
 

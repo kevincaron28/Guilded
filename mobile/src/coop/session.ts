@@ -2,15 +2,16 @@
 // The relay sends steps 30 times a second; the phone keeps two or three in hand so a late message never stops the picture,
 // plays a little faster when more arrive, and fast-forwards after a lost signal. My stick goes to the relay; my card pick
 // goes too and is taken when the step that carries it comes back, the same step on every phone.
-import { STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from "../play/engine";
+import { CARD_SHIELD, STEPS_PER_SECOND, stepParty, viewAs, type PartyRun } from "../play/engine";
 import { eventsOf, snapshot } from "../play/events";
-import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
+import { Session, STEP_MS, guardOf, type Advance, type Partner } from "../play/session";
 import type { CoopLink } from "./relay";
-import { CardPace } from "./cardPace";
 import { partyRun, type Seat } from "./party";
 
-/** Steps kept in hand before playing them. */
-const BUFFER = 2;
+/** Steps kept in hand before playing them: this many on a steady line, up to MOST on one that comes in bursts. */
+const BUFFER = 2, MOST = 6;
+/** Out of steps for this long (ms) shows as a stop: more in hand from then on, by as much as was missing (at most this many). Steady again: one fewer after each STEADY_MS. */
+const SHOWS = 20, RAISE = 2, STEADY_MS = 8000;
 /** More than this in hand: the phone is behind (a lost signal) and plays them all at once, without effects. */
 const BEHIND = 45;
 
@@ -20,8 +21,11 @@ export class CoopSession extends Session {
   readonly party: PartyRun;
   readonly me: number;
   private readonly link: CoopLink;
-  private readonly pace: CardPace;
   private used = 0;
+  /** Steps this phone aims to have in hand, from how its line has behaved (the first seconds teach it). */
+  private cushion = BUFFER;
+  private steady = 0;
+  private dry = 0;
   private sentStick = -1;
   private sentAt = 0;
   /** The offers I picked from (so one card is sent once). */
@@ -32,7 +36,7 @@ export class CoopSession extends Session {
     const start = link.start!;
     const party = partyRun(start.dungeon, seats, start.seed, start.heroic, start.heat ?? {});
     super({ mode: "coop", seed: start.seed, day: null, hero: seats[me]!.hero, run: viewAs(party, me) });
-    this.party = party; this.me = me; this.link = link; this.pace = new CardPace(party, seats.every((s) => s.account?.cards === true));
+    this.party = party; this.me = me; this.link = link;
     this.refreshPartners();
   }
 
@@ -56,9 +60,17 @@ export class CoopSession extends Session {
       this.afterSteps();
       return out;
     }
-    // a little faster when more than the buffer is in hand, a little slower when it runs short
-    const pace = ready > BUFFER + 2 ? 1.25 : ready < BUFFER ? 0.8 : 1;
+    // a step in hand to spare: play a hair faster; short of the cushion: a hair slower. The further off, the more, so the eye never
+    // catches the change (it used to jump between a fifth slower and a quarter faster)
+    const off = ready - this.acc / STEP_MS - this.cushion;
+    const pace = off > 1 ? 1 + Math.min(0.3, (off - 1) * 0.06) : off < -0.5 ? Math.max(0.85, 1 + (off + 0.5) * 0.08) : 1;
     this.acc = Math.min(this.acc + Math.max(0, ms) * pace, STEP_MS * 4);
+    if (ready === 0 && this.acc >= STEP_MS && this.used > STEPS_PER_SECOND) { this.dry += ms; this.steady = 0; }
+    else {
+      if (this.dry > SHOWS) this.cushion = Math.min(MOST, this.cushion + Math.min(RAISE, this.dry / STEP_MS));
+      this.dry = 0; this.steady += ms;
+      if (this.steady > STEADY_MS) { this.steady = 0; this.cushion = Math.max(BUFFER, this.cushion - 1); }
+    }
     while (this.acc >= STEP_MS && this.used < this.link.frames.length && !this.over) {
       this.acc -= STEP_MS;
       this.stepOnce(out);
@@ -72,13 +84,12 @@ export class CoopSession extends Session {
   private get over(): boolean { return (this.party.run.phase as string) === "done"; }
 
   private stepOnce(out: Advance | null): void {
-    const inputs = this.pace.next(this.party, decodeInputs(this.link.frames[this.used++]!));
-    if (!inputs) return;
+    const inputs = decodeInputs(this.link.frames[this.used++]!);
     const run = viewAs(this.party, this.me);
     this.remember();
     this.prevPartners.clear();
     this.party.members.forEach((m, i) => { if (i !== this.me) this.prevPartners.set(i, [m.x, m.y]); });
-    const before = out ? snapshot(run) : null;
+    const before = out ? this.before = snapshot(run, this.before) : null;
     stepParty(this.party, inputs);
     viewAs(this.party, this.me);
     if (out && before) for (const e of eventsOf(before, this.run)) out.events.push(e);
@@ -97,13 +108,16 @@ export class CoopSession extends Session {
       if (i === this.me) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)) }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m) }];
     });
   }
 
-  override get alpha(): number { return this.playing ? this.pace.alpha(this.acc / STEP_MS) : 1; }
-  /** The world slows down for the cards (every phone in the party knows how). */
-  get slowCards(): boolean { return this.pace.on; }
+  override get alpha(): number { return this.playing ? Math.min(1, this.acc / STEP_MS) : 1; }
+  /** The fight never slows down for the cards when real people play. */
+  readonly slowCards = false;
+  readonly alone = false;
+  /** Milliseconds until the game takes my middle card (it keeps the time itself: CARD_SHIELD); 0 when a phone in the party is too old to know it, and the cards wait. */
+  get cardMs(): number { const me = this.party.members[this.me]!; return this.party.shield ? Math.max(1, CARD_SHIELD.steps - (this.party.run.tick - (me.cardsAt ?? this.party.run.tick))) * STEP_MS : 0; }
 
   /** My cards on screen, or none. */
   get offers() { const me = this.party.members[this.me]!; return me.alive ? me.offers : []; }

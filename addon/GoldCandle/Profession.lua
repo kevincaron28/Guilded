@@ -22,6 +22,7 @@ local hooked = {}          -- game frames already followed
 local rowTexts = setmetatable({}, { __mode = "k" }) -- recipe list line -> its profit text
 local rowCache = {}        -- recipe id -> the text of its line, until the next refresh
 local shown                -- { stats, recipe } the panel shows
+local tipFor               -- the recipe the panel's hover text is about, while the mouse is on it
 
 local function number(v) return not ns.secret(v) and type(v) == "number" and v == v and v > -math.huge and v < math.huge end
 -- Asks a game frame something; nil when it cannot answer.
@@ -205,8 +206,9 @@ local function build(f)
   ui.brand:SetPoint("BOTTOMRIGHT", -PAD, 3)
   ui.brand:SetText("|cffd4b038GoldCandle|r")
   panel:EnableMouse(true)
-  panel:SetScript("OnEnter", function(self)
+  function ui.tip(self)
     if not GameTooltip or not shown or ns.inCombat() then return end
+    tipFor = shown.recipe.key
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local head, value = ns.professionHead(shown.stats)
     GameTooltip:AddDoubleLine(head, value, 1, 0.82, 0, 1, 1, 1)
@@ -214,12 +216,13 @@ local function build(f)
       if line[2] then GameTooltip:AddDoubleLine(line[1], line[2], 0.80, 0.74, 0.62, 1, 1, 1) else GameTooltip:AddLine(line[1], 1, 1, 1, true) end
     end
     GameTooltip:Show()
-  end)
-  panel:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  end
+  panel:SetScript("OnEnter", ui.tip)
+  panel:SetScript("OnLeave", function() tipFor = nil; if GameTooltip then GameTooltip:Hide() end end)
 end
 
 local function hide()
-  shown = nil
+  shown, tipFor = nil, nil
   if panel then panel:Hide() end
 end
 
@@ -278,6 +281,7 @@ local function draw()
   end
   ui.source:SetText(ns.professionSource(s))
   panel:Show()
+  if tipFor and tipFor ~= r.key then ui.tip(panel) end -- another recipe under the mouse: its own hover text
 end
 
 -- The recipe list --------------------------------------------------------------------------------

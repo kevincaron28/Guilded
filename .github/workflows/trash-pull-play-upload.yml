@@ -11,9 +11,10 @@ on:
         type: string
         required: true
       mode:
-        description: check changes nothing on Play, draft waits in Play Console, testers goes to the closed test
+        description: status only reads Google's review, check changes nothing on Play, draft waits in Play Console, testers goes to the closed test
         type: choice
         options:
+          - status
           - check
           - draft
           - testers
@@ -43,7 +44,7 @@ jobs:
     steps:
       - name: Check what was asked
         run: |
-          if [ "$MODE" != "check" ] && [ "$NOTHING_ELSE_WAITING" != "true" ]; then
+          if [ "$MODE" != "check" ] && [ "$MODE" != "status" ] && [ "$NOTHING_ELSE_WAITING" != "true" ]; then
             echo "::error::Look at Play Console > Publishing overview first. Google sends every waiting change with this release, store page included. Tick the box once nothing else waits."
             exit 1
           fi
@@ -53,18 +54,24 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Read what Google says about this version
+        if: inputs.mode == 'status'
+        run: node scripts/play-upload.mjs status --code "$VERSION_CODE"
       - name: Find the build
+        if: inputs.mode != 'status'
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/play-upload.mjs find --code "$VERSION_CODE"
       - name: Download the bundle
+        if: inputs.mode != 'status'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ steps.build.outputs.run }}
           ARTIFACT: ${{ steps.build.outputs.artifact }}
         run: gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir "$RUNNER_TEMP/bundle"
       - name: Send it to Google Play
+        if: inputs.mode != 'status'
         env:
           VERSION: ${{ steps.build.outputs.version }}
         run: node scripts/play-upload.mjs send --code "$VERSION_CODE" --version "$VERSION" --mode "$MODE" --file "$RUNNER_TEMP/bundle/trash-pull.aab"

@@ -163,4 +163,48 @@ describe("role grades page", () => {
       .toBe("1;Aye;|cffa335ee87.5|r;|cffe268a899|r;4");
     expect(s.run(`return NS.dungeonStats.gradeText(100) .. NS.dungeonStats.gradeText(10) .. NS.dungeonStats.gradeText(-1)`)).toBe("|cffe5cc80100|r|cff9d9d9d10|r");
   });
+
+  // 27 Dec 2026 (in-game test of 10.4.0): "No graded members yet" was printed over the column titles.
+  it("shows the column titles only above a list", () => {
+    const s = setup();
+    s.run(`TITLES = {}
+      local function frame(text) local f = CreateFrame(); f.text = text; return f end
+      NS.dungeonStats.buildRolePage(frame(), { newButton = function(_, text) return frame(text) end, at = function(f) return f end, width = 560,
+        newLabel = function(_, text) local f = frame(text); if text == "Player" or text == "Grade" then TITLES[#TITLES + 1] = f end return f end })`);
+    const titles = () => s.run(`return #TITLES .. tostring(TITLES[1].shown) .. tostring(TITLES[2].shown)`);
+    expect(titles()).toBe("2falsefalse");
+    s.run(standingsToLua({ updatedAt: "stamp", standings: [], roleBoards: { tank: [], healer: [], dps: [{ n: "Zed", g: 100, b: 100, d: 3 }] } }));
+    s.run("NS.dungeonStats.refreshRolePage()");
+    expect(titles()).toBe("2truetrue");
+  });
+});
+
+// 27 Dec 2026 (in-game test of 10.4.0): the page inside the game's group finder.
+describe("the small dungeons window", () => {
+  const suggestion = (lang: string, perLetter: number) => {
+    const s = setup(lang);
+    s.run(`function VISIBLE(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+      P.width = 440; P.nextLine.GetUnboundedStringWidth = function(self) return #VISIBLE(self.text) * ${perLetter} end
+      local view = NS.dungeonScorePanel; local old = view.model
+      view.model = function(...) local m = old(...); m.cards = { { name = "Temple of Atal'Hakkar (Sunken Temple)", dungeonKey = "109", instanceId = 109, guidance = { fit = "ok", targetSec = 3600, next = { durationSec = 3500, gain = 160 } } } }; return m end
+      P:Refresh()`);
+    return s.run("return VISIBLE(P.nextLine.text)");
+  };
+  it("keeps the best next improvement on one line: the hint goes first, then the second name", () => {
+    expect(suggestion("en", 4)).toBe("Best next improvement: Temple of Atal'Hakkar (Sunken Temple) (+160). Hover for the scenario.");
+    expect(suggestion("en", 6)).toBe("Best next improvement: Temple of Atal'Hakkar (Sunken Temple) (+160).");
+    expect(suggestion("en", 7)).toBe("Best next improvement: Temple of Atal'Hakkar (+160).");
+    expect(suggestion("fr", 6)).toContain("Temple of Atal'Hakkar (+160).");
+  });
+
+  it("gives every column of the guild board its room, and none overlaps the next", () => {
+    const s = setup();
+    for (const width of [408, 588]) {
+      const ends = s.run(`local c = NS.dungeonScorePanel.boardColumns(${width}); local out, x = {}, 0
+        for _, k in ipairs({ "name", "score", "week", "last", "level" }) do out[#out + 1] = tostring(c[k].x >= x and c[k].w >= 40); x = c[k].x + c[k].w end
+        return table.concat(out, ",") .. "," .. tostring(x <= ${width})`);
+      expect(ends).toBe("true,true,true,true,true,true");
+    }
+    expect(Number(s.run("return NS.dungeonScorePanel.boardColumns(408).last.w"))).toBeGreaterThanOrEqual(70);
+  });
 });

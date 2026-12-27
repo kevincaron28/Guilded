@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createWishlistService } from "./wishlist.js";
 import { createItemValueService, parseItemValues } from "./item-values.js";
 import { createRaidCoreService } from "./raid-core.js";
+import { CharacterNeededError, officerCharacterText } from "./signup-character.js";
 import { effectiveRules, LOOT_MODES } from "./core-rules.js";
 import { DECEMBER_RULES, decemberPricing, PRICING_SLOTS, pricingSlotsSchema, readPricingPolicy } from "./raid-pricing.js";
 import { priority } from "./epgp.js";
@@ -20,6 +21,11 @@ export interface ManageAccess { memberId: string; actorId: string; officer: bool
 export class ManageError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
+
+// A leader changes someone else's spot here: a missing character is that player's, not the leader's own.
+const forPlayer = <T>(player: string, change: Promise<T>): Promise<T> => change.catch((error: unknown) => {
+  throw error instanceof CharacterNeededError ? new ManageError(officerCharacterText(player, error.reason)) : error;
+});
 
 const LEADERS_ONLY = "Only Raid Leaders, Officers, Guild Masters, or Administrators can change this.";
 const STALE = "Someone else changed this core since you opened it. Reload, then make your change again.";
@@ -279,7 +285,7 @@ export function createCompanionManage(database: PrismaClient) {
       const done = (message: string, detail: string): ManageResult => ({ message, rosterCoreId: core.id, audit: { coreId: core.id, memberId: member.id, change: detail } });
 
       if (action.action === "core.member.set") {
-        await cores.addMember(guildId, core.id, member.id, action.role as RaidRole, action.bench, action.character ?? null);
+        await forPlayer(member.displayName, cores.addMember(guildId, core.id, member.id, action.role as RaidRole, action.bench, action.character ?? null));
         return done(`${member.displayName} is in ${core.name} (${action.role}${action.bench ? ", bench" : ""}).`, `set ${action.role}${action.bench ? " bench" : ""}`);
       }
       if (action.action === "core.member.remove") {
@@ -287,11 +293,11 @@ export function createCompanionManage(database: PrismaClient) {
         return done(`Removed ${member.displayName} from ${core.name}.`, "removed");
       }
       if (action.action === "core.character") {
-        const { character } = await cores.setCharacter(guildId, core.id, member.id, action.character);
+        const { character } = await forPlayer(member.displayName, cores.setCharacter(guildId, core.id, member.id, action.character));
         return done(character ? `${member.displayName} brings ${displayCharacterName(character)} to ${core.name}.` : `Cleared the character of ${member.displayName} in ${core.name}.`, `character ${character?.name ?? "cleared"}`);
       }
       if (action.action === "core.backup.set") {
-        const { character } = await cores.addBackup(guildId, core.id, member.id, action.character, action.role as RaidRole);
+        const { character } = await forPlayer(member.displayName, cores.addBackup(guildId, core.id, member.id, action.character, action.role as RaidRole));
         return done(`${member.displayName} can also bring ${displayCharacterName(character)} (${action.role}) to ${core.name}.`, `backup ${character.name} ${action.role}`);
       }
       const { character } = await cores.removeBackup(guildId, core.id, member.id, action.character);

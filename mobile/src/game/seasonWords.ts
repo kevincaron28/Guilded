@@ -45,7 +45,7 @@ const S = {
   styleFrameNone: { en: "No frame", fr: "Aucun cadre" },
   styleLookNone: { en: "Plain look", fr: "Allure normale" },
   styleNote: { en: "Your title and frame show on the hub and in party lists; your hero look shows in campaign, Endless Horde and Frostfall fights (the crypts and co-op show the plain hero).", fr: "Ton titre et ton cadre s'affichent sur l'accueil et dans les listes de groupe ; ton allure s'affiche dans la campagne, la Horde sans fin et la Tombée du givre (les cryptes et la coop montrent le héros normal)." },
-  lookSoon: { en: "A look is a wash of colour over your hero.", fr: "Une allure est un voile de couleur sur ton héros." },
+  lookSoon: { en: "A look dresses your hero: a wash of colour, or a whole painted set.", fr: "Une allure habille ton héros : un voile de couleur, ou un ensemble peint au complet." },
   kindPull: { en: "PULL blast", fr: "Explosion du PULL" },
   stylePullNone: { en: "Usual blast", fr: "Explosion normale" },
   // the supporter pack (game/SupporterCard.tsx)
@@ -62,6 +62,12 @@ const S = {
   packPending: { en: "Google Play is waiting for the payment. The pack opens as soon as it clears.", fr: "Google Play attend le paiement. Le pack s'ouvre dès qu'il est confirmé." },
   packFailed: { en: "The purchase didn't go through. Nothing was charged.", fr: "L'achat n'a pas abouti. Rien n'a été facturé." },
   packNothing: { en: "This Google account hasn't bought it yet.", fr: "Ce compte Google ne l'a pas encore acheté." },
+  // the sign-up gift's news on the home (ads/signupReward.ts)
+  dragonfireKicker: { en: "Thank you for signing up early", fr: "Merci de t'être inscrit si tôt" },
+  dragonfireTitle: { en: "The Dragonfire set is yours", fr: "L'ensemble Feu de dragon est à toi" },
+  dragonfireText: { en: "Dragon armor for all nine heroes, a dragon nameplate and a title, only for players who signed up before launch. Change them any time in Settings.", fr: "Une armure de dragon pour les neuf héros, un cadre de nom et un titre, réservés aux joueurs inscrits avant la sortie. Change-les quand tu veux dans les Réglages." },
+  dragonfireWear: { en: "Wear it now", fr: "Le porter maintenant" },
+  dragonfireLater: { en: "Later", fr: "Plus tard" },
   // codex
   codexAbout: { en: "Every monster you meet, boss you beat and weapon you use goes in the codex. Each first find pays a few embers (up to {cap} a day; the rest waits for the next days).", fr: "Chaque monstre croisé, boss vaincu et arme utilisée entre dans le codex. Chaque première trouvaille donne quelques braises (jusqu'à {cap} par jour ; le reste attend les jours suivants)." },
   codexMonsters: { en: "Monsters", fr: "Monstres" },

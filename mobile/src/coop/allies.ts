@@ -99,6 +99,8 @@ export class AllySession extends Session {
   private readonly pace: CardPace;
   /** The world slows down for the cards: everyone here is on this phone. */
   readonly slowCards = true;
+  readonly cardMs = 0;
+  readonly alone = true;
   private pickedFrom: string | null = null;
   private prevPartners = new Map<number, [number, number]>();
 
@@ -136,7 +138,7 @@ export class AllySession extends Session {
     this.remember();
     this.prevPartners.clear();
     this.party.members.forEach((m, i) => { if (i !== 0) this.prevPartners.set(i, [m.x, m.y]); });
-    const before = snapshot(run);
+    const before = this.before = snapshot(run, this.before);
     stepParty(this.party, inputs);
     viewAs(this.party, 0);
     for (const e of eventsOf(before, this.run)) out.events.push(e);
@@ -147,7 +149,7 @@ export class AllySession extends Session {
       if (i === 0) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)) }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: 0 }];
     });
   }
 

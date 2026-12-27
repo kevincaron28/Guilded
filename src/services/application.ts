@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { ApplicationStatus, type PrismaClient, type RaidRole } from "../generated/prisma/client.js";
-import { ownedSignupCharacter } from "./signup-character.js";
+import { CharacterNeededError, officerCharacterText, ownedSignupCharacter } from "./signup-character.js";
 import { checkCoreMinimums, hasMinimums, minimumsRefusal } from "./core-minimums.js";
 import { MemberAnswerError } from "./member-answer.js";
 
@@ -100,14 +100,17 @@ export function createApplicationService(database: PrismaClient) {
     },
 
     async transition(guildId: string, id: string, status: ApplicationStatus, reviewedBy: string) {
-      const application = await database.application.findFirst({ where: { guildId, id } });
+      const application = await database.application.findFirst({ where: { guildId, id }, include: { member: { select: { displayName: true } } } });
       if (!application) throw new Error("Application not found");
       if (application.status !== ApplicationStatus.PENDING && application.status !== ApplicationStatus.TRIAL) {
         throw new Error("This application cannot be changed");
       }
       const settings = await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } });
       if (settings?.characterSignups && application.coreId && status !== ApplicationStatus.REJECTED) {
-        await ownedSignupCharacter(database, guildId, application.memberId, application.characterId ?? application.character);
+        // Read by the officer deciding, not by the applicant: name the player.
+        await ownedSignupCharacter(database, guildId, application.memberId, application.characterId ?? application.character).catch((error: unknown) => {
+          throw error instanceof CharacterNeededError ? new MemberAnswerError(officerCharacterText(application.member?.displayName ?? "This player", error.reason)) : error;
+        });
       }
       return database.application.update({
         where: { id },

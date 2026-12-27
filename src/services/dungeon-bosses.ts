@@ -399,6 +399,16 @@ export const isBoss = (boss: RouteBoss, event: { id?: unknown; name?: unknown })
   return !!name && [boss.name, ...(boss.aliases ?? [])].some((known) => bossKillNormalName(known) === name);
 };
 
+const WING_FINALS = new Map<string, string>(ROUTE_BOSSES.filter((route) => route.key.includes(":"))
+  .flatMap((route) => route.bosses.filter((boss) => boss.final).flatMap((boss) => boss.ids.map((id): [string, string] => [`${route.instanceId}:${id}`, boss.name]))));
+/**
+ * The name to tell a wing by. A wing (Scarlet Monastery, Blackrock Spire, Dire Maul, Stratholme) is told by the name of its last boss, in
+ * English or French; a client in another language names that boss its own way, but sends the same encounter id: then the English name is
+ * used, so a German or Spanish run finds its wing too. Any other boss keeps the name it came with.
+ */
+export const wingBossName = (instanceId: number, event: { id?: unknown; name?: unknown; kind?: unknown }): string | undefined =>
+  (typeof event.id === "number" && event.kind !== "npc" ? WING_FINALS.get(`${instanceId}:${event.id}`) : undefined) ?? (typeof event.name === "string" ? event.name : undefined);
+
 /** The boss that ends this dungeon, or null when the bot has no (single) boss list for it. */
 export const finalBossOf = (instanceId: number): RouteBoss | null => routeBosses(instanceId)?.bosses.find((boss) => boss.final) ?? null;
 

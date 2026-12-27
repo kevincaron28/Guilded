@@ -90,7 +90,7 @@ export function SeasonPage({ lang, onExit }: { lang: Lang; onExit: () => void })
       </Panel></Animated.View>;
     })}
 
-    <StylePicker lang={lang} account={account} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
+    <StylePicker lang={lang} account={account} hero={hero} portrait={portrait} heroColor={HEROES.find((h) => h.id === hero)?.color ?? colors.gold} change={change} shop heading={<SectionTitle>{sw(lang, "styleTitle")}</SectionTitle>} />
 
     <SectionTitle>{sw(lang, "howTitle")}</SectionTitle>
     <Panel style={{ gap: 5 }}>

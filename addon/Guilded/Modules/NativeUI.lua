@@ -264,14 +264,17 @@ function native.menuName(context)
   -- The unit's own "First Last" (Forever's UnitName gives the surname as its second value).
   if type(unit) == "string" and util and util.unitKey then
     local ok, key = pcall(util.unitKey, unit)
-    if ok and type(key) == "string" and key:find(" ", 1, true) and not secret(key) then return key end
+    if ok and type(key) == "string" and not secret(key) and key:find(" ", 1, true) then return key end
   end
-  local name = context.name
-  if (type(name) ~= "string" or name == "") and type(unit) == "string" and UnitName then
+  -- (10.4.0) A hidden name is dropped before anything looks at it: even name == "" is an error on one. Seen on 26 December 2026 in
+  -- Blackrock Spire: right after the group disbanded, the game hid the name of a former member still in the dungeon.
+  local function shown(value) return type(value) == "string" and not secret(value) and value ~= "" and value or nil end
+  local name = shown(context.name)
+  if not name and type(unit) == "string" and UnitName then
     local ok, unitName = pcall(UnitName, unit)
-    name = ok and unitName or nil
+    name = ok and shown(unitName) or nil
   end
-  if type(name) ~= "string" or name == "" or secret(name) then return nil end
+  if not name then return nil end
   local server = context.server
   if type(server) ~= "string" or secret(server) then server = nil end
   if not server and not name:find(" ", 1, true) then

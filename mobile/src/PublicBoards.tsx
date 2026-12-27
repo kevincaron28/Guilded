@@ -30,7 +30,10 @@ const words = {
   bench: { en: "bench", fr: "banc" },
   trial: { en: "trial", fr: "essai" },
   roleGrades: { en: "Role grades", fr: "Notes par rôle" },
-  roleGradesLink: { en: "Best tanks, healers and DPS", fr: "Meilleurs tanks, soigneurs et DPS" },
+  roleGradesLink: { en: "Best tanks, healers and DPS (beta)", fr: "Meilleurs tanks, soigneurs et DPS (bêta)" },
+  // (27 December 2026) Same words as the website and Discord (role-grades.ts ROLE_GRADES_BETA); the board's own betaNote wins when sent.
+  beta: { en: "beta", fr: "bêta" },
+  roleBeta: { en: "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change.", fr: "Bêta : les notes par rôle sont nouvelles. Leurs temps et leurs poids seront ajustés à mesure que d'autres parcours arrivent, alors les notes peuvent encore changer." },
   roleIntro: { en: "A grade from 0 to 100 compares a player with the same role in the same dungeon this season, from the game's damage meter. It never changes the dungeon rating.", fr: "Une note de 0 à 100 compare un joueur au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons." },
   tanks: { en: "Tanks", fr: "Tanks" },
   healers: { en: "Healers", fr: "Soigneurs" },
@@ -176,8 +179,9 @@ export function RoleGradesView({ origin, lang, onBack, onPick }: { origin: strin
   const refreshControl = usePullToRefresh(feed.reload);
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
     <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={w("back", lang)} style={styles.back}><Glyph name="back" /><Text style={styles.link}>{w("back", lang)}</Text></Pressable>
-    <Text style={styles.title} accessibilityRole="header">{w("roleGrades", lang)}</Text>
+    <Text style={styles.title} accessibilityRole="header">{w("roleGrades", lang)} <Text style={styles.betaTag}>{w("beta", lang).toUpperCase()}</Text></Text>
     <Text style={styles.intro}>{w("roleIntro", lang)}</Text>
+    <Text style={styles.betaNote}>{board?.betaNote?.[lang] ?? w("roleBeta", lang)}</Text>
     <View style={styles.bracketBar}><SegmentedTabs fill options={([["tank", "tanks"], ["healer", "healers"], ["dps", "dps"]] as const).map(([value, label]) => ({ value, label: w(label, lang) }))} value={role} onChange={setRole} /></View>
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
     {!board && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !board ? <ActivityIndicator color={colors.gold} />
@@ -222,6 +226,7 @@ const styles = StyleSheet.create({
   banner: { width: "100%", aspectRatio: 1600 / 360, borderRadius: 12, borderWidth: 1, borderColor: colors.line, marginTop: 4 }, medal: { width: 26, height: 26, resizeMode: "contain" }, classIcon: { width: 22, height: 22, resizeMode: "contain" },
   content: { padding: 24, paddingBottom: 30 }, kicker: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "700", marginTop: 12 },
   title: { color: colors.text, fontSize: 30, fontWeight: "700", marginTop: 10, letterSpacing: -1 }, intro: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 18 },
+  betaTag: { color: colors.gold, fontSize: 13, fontWeight: "700", letterSpacing: 1 }, betaNote: { color: colors.gold, fontSize: 13, lineHeight: 19, marginTop: -10, marginBottom: 18, borderLeftWidth: 3, borderLeftColor: colors.gold, paddingLeft: 10 },
   label: { color: colors.gold, fontSize: 12, letterSpacing: 1.7, fontWeight: "700", marginTop: 18, marginBottom: 10 },
   card: { gap: 0, marginBottom: 6 }, rosterRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 10 },
   name: { color: colors.text, fontSize: 14, fontWeight: "600" }, sub: { color: colors.muted, fontSize: 12, marginTop: 2 }, score: { color: colors.green, fontWeight: "700", fontSize: 14 },

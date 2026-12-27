@@ -1,4 +1,5 @@
 import type { BillingStore } from "./oneTime";
+import { SIGNUP_PRODUCT } from "./signupReward";
 import { SUPPORTER_PRODUCT } from "./supporterPack";
 
 // A pretend shop for the screen pictures (scripts/trash-pull-screens.mjs): prices to draw, nothing to buy. Only the web
@@ -12,7 +13,8 @@ const demoOwned = (): string[] => {
 };
 
 export const demoStore = (productId: string): BillingStore => ({
-  async price() { return productId === SUPPORTER_PRODUCT ? "CA$4.99" : "CA$3.99"; },
+  // the sign-up gift is never sold
+  async price() { return productId === SIGNUP_PRODUCT ? null : productId === SUPPORTER_PRODUCT ? "CA$4.99" : "CA$3.99"; },
   async purchases() { return demoOwned().map((id) => ({ productId: id, state: "purchased" })); },
   async buy() { return "cancelled"; },
   async restore() { /* nothing was ever bought */ }

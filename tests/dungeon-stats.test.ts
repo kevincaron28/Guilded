@@ -7,11 +7,11 @@ it("uses eligible wing records for guild and personal views, filtering before ta
   const band = { min: 15, max: 25, difficultyId: 1 };
   const ratingRules = createDungeonRatingRules({ "189:graveyard": 1800, "189:library": 1800 }, 3,
     { "189:graveyard": band, "189:library": band });
-  const row = (boss: string, durationSec: number, level = 20, presentSec = durationSec) => ({ instanceId: 189, dungeonName: "Scarlet Monastery",
+  const row = (boss: string, durationSec: number, level = 20, presentSec = durationSec, skip = false) => ({ instanceId: 189, dungeonName: "Scarlet Monastery",
     difficultyId: 1, durationSec, endedAt: new Date(), completedBy: "final boss", competitionData: {
-      players: [{ name: "Kev", level, minLevel: level }], encounters: [{ id: 1, name: boss, success: true }] },
+      players: [{ name: "Kev", level, minLevel: level }], encounters: [{ id: 2, name: skip ? "Trash" : boss === "Arcanist Doan" ? "Houndmaster Loksey" : "Interrogator Vishas", success: true }, { id: 1, name: boss, success: true }] },
     players: [{ character: "Kev", memberId: "m", presentSec, deaths: 0 }] });
-  const rows = [row("Bloodmage Thalnos", 300, 30), row("Bloodmage Thalnos", 400, 20, 100),
+  const rows = [row("Bloodmage Thalnos", 300, 30), row("Bloodmage Thalnos", 400, 20, 100), row("Bloodmage Thalnos", 500, 20, 500, true),
     row("Bloodmage Thalnos", 900), row("Arcanist Doan", 1000)];
   const findMany = vi.fn(async () => rows);
   const db = { dungeonSeason: { findFirst: async () => ({ id: "s", ratingRules }) }, dungeonRun: { findMany },

@@ -483,6 +483,8 @@ export interface RunState {
   weapons: OwnedWeapon[];
   passives: OwnedPassive[];
   offers: Offer[];
+  /** Co-op: how much harm the shield of a choosing hero still takes (see CARD_SHIELD); none in a solo run. */
+  guard?: number;
   rerollsLeft: number;
   rerolled: boolean;
   monsters: Monster[];
@@ -1465,7 +1467,13 @@ function hurtHero(run: RunState, dmg: number, by: string): void {
     const dodge = featVal(run, "dodge");
     if (dodge && below(stream(run.seed, FEAT, run.tick, run.hp), 100) < dodge) return;
   }
-  const lost = imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
+  let lost = imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
+  if (run.guard) {
+    // co-op: the shield of a hero whose player is choosing a card takes it first
+    const held = imin(lost, run.guard);
+    run.guard -= held; lost -= held;
+    if (!lost) return;
+  }
   run.hp -= lost;
   if (run.rush) rushHurt(run, lost);
   if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
@@ -2268,7 +2276,7 @@ export function step(run: RunState, stick: number): RunState {
 
 /** The RunState fields that belong to one hero. */
 const HERO_FIELDS = ["hero", "x", "y", "face", "moving", "slow", "hp", "maxHp", "regen", "level", "xp", "xpNext", "weapons", "passives", "offers",
-  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods", "feats", "featState"] as const;
+  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods", "feats", "featState", "guard"] as const;
 type HeroFields = Pick<RunState, (typeof HERO_FIELDS)[number]>;
 export interface PartyMember extends HeroFields {
   name: string;
@@ -2279,8 +2287,22 @@ export interface PartyMember extends HeroFields {
   /** A downed hero is raised by a partner standing next to them for 3 seconds. */
   downAt: number; raise: number;
   kills: number;
+  /** With `PartyRun.shield`: the step this hand of cards came up, and the step the shield did. */
+  cardsAt?: number; guardAt?: number;
 }
-export interface PartyRun { run: RunState; members: PartyMember[]; /** The world's mods (monster scaling). */ world: RunMods }
+export interface PartyRun {
+  run: RunState; members: PartyMember[]; /** The world's mods (monster scaling). */ world: RunMods;
+  /** The party's cards come at full speed behind a shield (CARD_SHIELD): set when every phone in the party knows how. */
+  shield?: boolean;
+}
+/**
+ * Choosing a card in a party of real players: nobody is slowed down, and the hero who chooses stands behind a shield.
+ * `steps`: it ends with the choice or after 2 seconds, when the game itself takes the middle card, on the same step on every
+ * phone (so a slow or lost line cannot stretch it). `rest`: two hands in a row share one shield. `pct`: it takes at most this much
+ * of full Health, so a boss's big blow still hurts whoever saved a level-up for it (scripts/trash-pull-card-sim.ts has the
+ * numbers). `early`: a tap that comes sooner than this was meant for the hand before.
+ */
+export const CARD_SHIELD = { steps: 60, rest: 90, pct: 15, early: 10 } as const;
 /** One step's input from one player: the stick (0-16), and a card to take (0-2) or -1. */
 export interface PartyInput { stick: number; pick: number }
 
@@ -2300,7 +2322,7 @@ function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
  * their hero and their own mods (gear and talents). Heroes start in a small circle in the middle.
  */
 export function createPartyRun(seed: number, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods },
-  players: { name: string; hero: HeroId; mods?: RunMods }[]): PartyRun {
+  players: { name: string; hero: HeroId; mods?: RunMods }[], shield = false): PartyRun {
   if (!players.length || players.length > 5) throw new Error("A party is 1 to 5 heroes.");
   const run = createStageRun(seed, players[0]!.hero, stage);
   const cx = run.x, cy = run.y; // the arena's middle, or an objective stage's start
@@ -2318,7 +2340,7 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
   });
   swapIn(run, members[0]!);
   run.mods = { ...stage.mods };
-  return { run, members, world: { ...stage.mods } };
+  return { run, members, world: { ...stage.mods }, ...(shield ? { shield } : {}) };
 }
 
 /** The run as member i sees it (their hero's fields swapped in): for drawing their screen and for a bot player's choices. */
@@ -2327,20 +2349,35 @@ export function viewAs(party: PartyRun, i: number): RunState {
   return party.run;
 }
 
+/** A hand of cards comes up for a hero: its two seconds start, behind a shield unless one has just been up. */
+function dealBehindShield(run: RunState, m: PartyMember): void {
+  m.cardsAt = run.tick;
+  if (m.guardAt !== undefined && run.tick - m.guardAt < CARD_SHIELD.rest) return;
+  m.guardAt = run.tick; m.guard = idiv(m.maxHp * CARD_SHIELD.pct, 100);
+}
+
 /** Step a party once. `inputs[i]` is member i's input for this step (a missing one is a still stick and no pick). */
 export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): PartyRun {
   const { run, members, world } = party;
   if (run.phase === "done") throw new Error("The run is over.");
   // cards picked this step (a pick for cards not on screen is ignored, as a late tap would be)
   members.forEach((m, i) => {
-    const pick = inputs[i]?.pick ?? -1;
+    let pick = inputs[i]?.pick ?? -1;
+    if (party.shield && m.offers.length) {
+      const up = run.tick - (m.cardsAt ?? run.tick);
+      if (!m.alive) pick = -1; // a fallen hero's cards wait until they are raised
+      else if (up < CARD_SHIELD.early) pick = -1;
+      else if (up >= CARD_SHIELD.steps && !(pick >= 0 && pick < m.offers.length)) pick = imin(1, m.offers.length - 1);
+    }
     if (pick < 0 || !m.offers.length || pick >= m.offers.length) return;
     swapIn(run, m);
     grant(run, run.offers[pick]!);
     swapOut(run, m);
     m.picks++; m.pending--;
     m.offers = m.pending > 0 ? memberOffers(run, m, i) : [];
+    if (party.shield && m.offers.length) dealBehindShield(run, m);
   });
+  if (party.shield) for (const m of members) if (m.guard && (!m.offers.length || !m.alive || run.tick - (m.guardAt ?? 0) > CARD_SHIELD.steps)) m.guard = 0;
   // heroes move and mend
   members.forEach((m, i) => {
     if (!m.alive) return;
@@ -2429,6 +2466,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     if (!had) {
       m.offers = memberOffers(run, m, i);
       if (!m.offers.length) { m.pending = 0; m.hp = imin(m.maxHp, m.hp + 20 * levels); }
+      else if (party.shield && m.alive) dealBehindShield(run, m);
     }
   });
   // the fallen, and partners raising them
@@ -2437,7 +2475,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     if (m.alive) continue;
     const helped = members.some((o) => o.alive && (o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) <= RAISE_R * RAISE_R);
     m.raise = helped ? m.raise + 1 : imax(0, m.raise - 2);
-    if (m.raise >= RAISE_STEPS) { m.alive = true; m.hp = imax(1, idiv(m.maxHp * 40, 100)); m.killedBy = ""; m.raise = 0; run.effects.push({ k: "heal", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 }); }
+    if (m.raise >= RAISE_STEPS) { m.alive = true; m.hp = imax(1, idiv(m.maxHp * 40, 100)); m.killedBy = ""; m.raise = 0; run.effects.push({ k: "heal", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 }); if (party.shield && m.offers.length) dealBehindShield(run, m); }
   }
   for (const e of run.effects) e.ttl--;
   run.effects = run.effects.filter((e) => e.ttl > 0);

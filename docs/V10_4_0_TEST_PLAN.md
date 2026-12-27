@@ -50,6 +50,13 @@ minute.
 | 8 | The same with World PvP | Same; there is no Arena choice on WoW Forever (AN2) |
 | 9 | Out of any group: `/guilded sim start`. On the EPGP page pick a guildmate with a first and last name and press Award EP with 5. Then `/guilded bid start 10 Lionheart Helm`, whisper yourself `10` and type `/guilded bid award`. Last, `/guilded sim clear` **before any `/reload`** | The EP lands on the full name; the Loot page shows Lionheart Helm for your full name with 10 GP charged; the clear takes both back, so nothing reaches Discord (#1981) |
 
+Only on a test build made after the promote button fix of 27 December (the build of 26 December, ae8df2c4, does not have it):
+
+| # | Do this | It is right when |
+|---|---|---|
+| 9a | `/guilded promote` as an officer, with someone ready in the lowest rank (or a second character of yours the bot lists as an alt: the Alt button). Click the button once | The button stays in its place, greyed, "Waiting for the game", for a few seconds (up to about 15), then lights up again with the clicks left. The row names the next rank |
+| 9b | Keep clicking each time it lights up | The person ends at Member (or Alt), the row and the button go away, and nobody stays in Mute. If the game refuses a step, the row says "still ...: click again" within about 20 seconds |
+
 ## 3. With a raid or a group
 
 | # | Do this | It is right when |
@@ -58,9 +65,18 @@ minute.
 | 11 | Kill or wipe on a boss, leave the raid, wait a minute | The recap opens once by itself, with the right tries and loot (NV2) |
 | 12 | A raid sign-up answer, a bid, a loot council popup, a call for help | Each window is readable and its buttons fit (SP1) |
 | 13 | Finish a dungeon, best one with a boss skipped | The end-of-run card and the Discord run card show the same points. Season 2 is still running, so a skip is scored as before (#1980) |
+| 14 | At the end of a dungeon, leave the group but stay inside, then right-click a former member who is still there | The game's menu opens and no red Guilded error shows in chat. The Guilded line may be missing from that menu: the game hides the name |
 
 ## 4. What was found
 
 | Date | Check | What was wrong | Fixed in |
 |---|---|---|---|
+| 26 December 2026 | 14 (seen by a guildmate on their own install, not on the test build) | After a finished Blackrock Spire run and the group's end, a red "unit menu ... secret string value" line in chat: the right-click menu compared a name the game was hiding. In every version since 9.6.0 | Pull request "Addon: no error on a player whose name the game hides" |
+| 27 December 2026 | Reported by Kevin from the released 10.3.0; the test build ae8df2c4 has it too | The Ready to promote button went away after the first of its three clicks, so people stayed in Mute | Pull request "Ready to promote: the button stays until the right rank is reached" |
+| 27 December 2026 | In-game test of build 9c73a20d: the pretend raid | `/guilded sim clear` after awards in a raid core with its own points would leave negative EP and GP, and it left the test raid's lines in the local event log | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Role grades page | "No graded members yet" was printed over the column titles | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Dungeons page of the group finder | "Best next improvement" ran into the line below; on its Guild board, "Last season" had no room | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Admin page | Points stayed at EP 0 and GP 0 after an award in a raid core with its own points | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Roster admin window | It stayed on top of every page chosen after it, and with the main window at 60% or 150% it was placed half over it | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 27 December 2026 | In-game test of build 9c73a20d: Ready to promote | Long waiting rows were cut ("waiting (38 days le...") | Pull request "Addon: the six faults of the 10.4.0 game test" |
 | | | | |

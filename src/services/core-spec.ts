@@ -11,7 +11,7 @@ import { specRole, specsForRole } from "./dps-kind.js";
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
 
-/** Every WoW Forever spec of a class, tanks first, then healers, then damage. */
+/** Every spec of a class in the guild's WoW version, tanks first, then healers, then damage. */
 export function classSpecs(className: string | null | undefined): WowSpecialization[] {
   return ROLES.flatMap((role) => specsForRole(className, role));
 }
@@ -22,7 +22,7 @@ export function specRaidRole(spec: WowSpecialization): RaidRole {
   return role === "TANK" || role === "HEALER" ? role : "DPS";
 }
 
-/** The spec named for this class (any spelling, English or French), or null when it is not one of the class's Forever specs. */
+/** The spec named for this class (any spelling, English or French), or null when it is not one of the class's specs in the guild's WoW version. */
 export function findClassSpec(className: string | null | undefined, value: string | null | undefined): WowSpecialization | null {
   const known = canonicalSpecialization(canonicalClass(className), value);
   return known && classSpecs(className).some((spec) => spec.key === known.key) ? known : null;

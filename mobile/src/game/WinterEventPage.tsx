@@ -4,7 +4,7 @@
 import { readable } from "../play/readable";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { crowdThin } from "../play/save";
 import type { Lang } from "../i18n";
@@ -37,6 +37,7 @@ import { dressHero, titleName } from "./cosmetics";
 import { afterRun, seasonPreview } from "./seasonRun";
 import { shortDate, sw, type SeasonWord } from "./seasonWords";
 import { gameDay } from "./unlocks";
+import { appear } from "./motion";
 
 /** The Frost Crypt's own words where Frostfall's speak of frost. */
 const CRYPT_WORDS: Partial<Record<SeasonWord, SeasonWord>> = {
@@ -121,7 +122,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
         <Image source={eventScene(def.id)} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity: done.won ? 1 : 0.45 }]} resizeMode="cover" />
         {done.won ? <Confetti count={26} height={760} /> : null}
         <View style={[st.result, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 16 }]}>
-          <Animated.View entering={ZoomIn.springify().damping(9)}>{twoLines((done.won ? ew("eventWon") : ew("eventLost")).toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#bfe9ff" : "#ff7a6a"} edge={done.won ? "#0c3a5a" : "#2a0808"} width={4}>{line}</Outlined>)}</Animated.View>
+          <Animated.View entering={appear()}>{twoLines((done.won ? ew("eventWon") : ew("eventLost")).toUpperCase(), 14).map((line) => <Outlined key={line} size={fitSize(line, small ? 38 : 48, room)} color={done.won ? "#bfe9ff" : "#ff7a6a"} edge={done.won ? "#0c3a5a" : "#2a0808"} width={4}>{line}</Outlined>)}</Animated.View>
           <View style={{ flex: 1 }} />
           {done.firstWin ? <Panel lit><Text style={[say.name, { textAlign: "center" }]}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text></Panel> : null}
           <Pill>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Pill>

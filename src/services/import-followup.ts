@@ -15,7 +15,7 @@ async function armoryForCards(): Promise<ArmoryClient | null> {
   return cardArmory;
 }
 import { loadCardTimeZone } from "./card-format.js";
-import { autoLinkUnclaimed } from "./character-autolink.js";
+import { autoLinkUnclaimed, type NameMatch } from "./character-autolink.js";
 import { refreshDefaultMains } from "./character-main.js";
 import { currentEdition } from "./edition-context.js";
 import { dungeonPosts, hasCompletedRun, postingGuildName, withoutQuietRuns } from "./dungeon-announce.js";
@@ -125,10 +125,10 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
 }
 
 // Everything that follows an applied import, whoever applied it (an officer
-// with /setup import apply, or the bot itself when auto-apply is on): ask the players whose Discord
-// name fits a newly discovered character "Is this your character?", move each default main to the highest level, announce the import, dungeon runs
+// with /setup import apply, or the bot itself when auto-apply is on): link the newly discovered characters whose
+// full name is one member's Discord name, ask the players whose name fits otherwise "Is this your character?", move each default main to the highest level, announce the import, dungeon runs
 // and the leaderboard, and refresh the readiness board.
-export async function followUpImport(discordGuild: DiscordGuild | null, guildId: string, result: ImportResult, options: { since?: Date; refresh?: boolean } = {}): Promise<{ autoLinked: { character: string; member: string }[]; calendar: CalendarSummary | null }> {
+export async function followUpImport(discordGuild: DiscordGuild | null, guildId: string, result: ImportResult, options: { since?: Date; refresh?: boolean } = {}): Promise<{ autoLinked: Pick<NameMatch, "character" | "member" | "linked">[]; calendar: CalendarSummary | null }> {
   if (currentGuildScope()?.guild.id !== guildId) return withGuildScope(prisma, guildId, () => followUpImport(discordGuild, guildId, result, options));
   const autoLinked = discordGuild && result.discovery.discovered > 0
     ? await autoLinkUnclaimed(discordGuild, prisma, guildId, options).catch(() => [])

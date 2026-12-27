@@ -204,6 +204,15 @@ describe("setup wizard in French", () => {
     }
   });
 
+  it("step 7 shows linking by full name, on unless an officer switched it off", async () => {
+    const labels = async () => (await renderStep(7, guild as never, "g1", "")).components.flatMap((row) => row.toJSON().components.map((c) => (c as { label?: string }).label));
+    settings.language = "en";
+    expect(await labels()).toContain("Link by full name: on");
+    Object.assign(settings, { nameLinkEnabled: false });
+    try { expect(await labels()).toContain("Link by full name: off"); }
+    finally { Object.assign(settings, { nameLinkEnabled: true }); }
+  });
+
   it("in English the first screen also offers the language buttons", async () => {
     const first = await renderStep(0, guild as never, "g1", "");
     const labels = first.components.flatMap((row) => row.toJSON().components.map((c) => (c as { label?: string }).label));

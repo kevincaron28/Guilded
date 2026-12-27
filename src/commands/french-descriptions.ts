@@ -699,7 +699,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Owner": "Propriétaire",
   "Move a character, history kept.": "Déplacer un personnage, historique conservé.",
   "New owner": "Nouveau propriétaire",
-  "Link characters named like a member.": "Lier les personnages portant le nom d'un membre.",
+  "Link by full name, ask about the rest.": "Lier par nom complet, demander pour les autres.",
   "Claim DMs on or off": "MP de réclamation activés ou désactivés",
   "On": "Activé",
   "Guild bank requests, minimums, switches": "Demandes à la banque de guilde, minimums et interrupteurs",

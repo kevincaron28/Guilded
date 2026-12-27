@@ -477,6 +477,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         reminders: settings.raidReminderMinutes > 0 ? T("on ({minutes} min before start)", { minutes: settings.raidReminderMinutes }) : T("off"),
         weekly: onOff(settings.weeklyReportEnabled), auto: onOff(settings.autoApplyImports)
       }),
+      T("🔗 **Link by full name** (a character whose first and last name is a member's Discord name is linked, and they get a private message): **{state}**", { state: onOff(settings.nameLinkEnabled !== false) }),
       T("🕗 **Timezone** (for typing raid times like \"friday 8pm\"): **{zone}**", { zone: tzLabel }),
       T("🗣️ **Language** for member messages: **{language}**", { language: lang === "fr" ? "Français" : "English" })
     ].join("\n"));
@@ -491,7 +492,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         button("raid-classrole", settings.raidClassRole !== false ? T("Class & role button: on") : T("Class & role button: off"), settings.raidClassRole !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
-        button("raid-supplies", settings.raidSupplies !== false ? T("Supplies button: on") : T("Supplies button: off"), settings.raidSupplies !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
+        button("raid-supplies", settings.raidSupplies !== false ? T("Supplies button: on") : T("Supplies button: off"), settings.raidSupplies !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
+        button("name-link", settings.nameLinkEnabled !== false ? T("Link by full name: on") : T("Link by full name: off"), settings.nameLinkEnabled !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("setup:tz")
         .setPlaceholder(T("🕗 Pick your timezone"))
@@ -1746,6 +1748,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const on = (await guildService.getSettings(guildId))?.raidSupplies !== false;
           await guildService.updateSettings(guildId, { raidSupplies: !on });
           note = on ? T("Supplies button off: no flask and food list on raid posts or in game.") : T("Supplies button on: members see the flasks and food a raid needs, and say what they bring.");
+        } else if (action === "name-link") {
+          const on = (await guildService.getSettings(guildId))?.nameLinkEnabled !== false;
+          await guildService.updateSettings(guildId, { nameLinkEnabled: !on });
+          note = on ? T("Link by full name off: members are asked \"Is this your character?\" instead.") : T("Link by full name on: a full name match is linked right away, and the member can press Not mine.");
         } else if (action === "raid-nudge") {
           const settings = await guildService.getSettings(guildId);
           const on = settings?.raidNudge !== false;

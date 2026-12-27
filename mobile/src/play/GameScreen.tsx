@@ -649,7 +649,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
     {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
 
-    {showHint && ui === "play" && !live ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
+    {showHint && ui === "play" && !live && !coopCards ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 

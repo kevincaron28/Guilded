@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeLeaderRuns, sameRun } from "../src/services/public-run-merge.js";
+import { normalizeLeaderRuns, sameFinish, sameRun } from "../src/services/public-run-merge.js";
 import { characterId } from "../src/services/public-score.js";
 import { onRoster, rankCharacters, type LeaderPlayer, type LeaderRun } from "../src/services/public-leaderboard.js";
 
@@ -119,5 +119,53 @@ describe("7 runs as \"Xaldin\" and 3 as \"Xaldin Xaldin\"", () => {
     const board = rankCharacters(runs, filters);
     expect(board.some((e) => e.player.character === "Hulke")).toBe(true);
     expect(board.some((e) => e.player.character === "Hulke Hogan")).toBe(true);
+  });
+});
+
+// 26 December 2026: four dungeons of the owner's were listed as eight runs, because each addon had started its clock at another moment.
+describe("one clear timed from different moments is one run", () => {
+  const sec = (minutes: number, seconds: number) => minutes * 60 + seconds;
+  const kills = (count: number) => Array.from({ length: count }, (_, i) => ({ id: 100 + i, success: true, at: 1000 + i }));
+  const copy = (id: string, durationSec: number, endOffset: number, names: string[], bosses = 6, extra: Partial<LeaderRun> = {}): LeaderRun => {
+    const endedAt = new Date(END.getTime() + endOffset * 1000);
+    return run(id, names.map((name) => player(name, { presentSec: durationSec, level: 54 })), { instanceId: 109, routeKey: "109", dungeonName: "Sunken Temple", durationSec, endedAt,
+      evidence: { startedAt: new Date(endedAt.getTime() - durationSec * 1000), completedBy: "final boss", encounters: kills(bosses) }, ...extra });
+  };
+  const five = ["Aaa Bbb", "Ccc Ddd", "Eee Fff", "Ggg Hhh", "Iii Jjj"];
+  const temple = () => [copy("t1", sec(80, 8), 0, five), copy("t2", sec(79, 37), 1, five), copy("t3", sec(78, 59), 1, five)];
+  it("three copies of one Sunken Temple (78:59, 79:37, 80:08) are one run with the time that already scored best", () => {
+    const merged = normalizeLeaderRuns(temple());
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ runId: "t3", durationSec: sec(78, 59), mergedIds: ["t1", "t2", "t3"], confirmations: 3 });
+    expect(merged[0]!.players).toHaveLength(5);
+  });
+  it("two clocks twenty minutes apart (82:32 and 102:24) are one run, whichever comes first", () => {
+    const pair = [copy("b1", sec(102, 24), 0, five), copy("b2", sec(82, 32), 1, five)];
+    for (const list of [pair, [...pair].reverse()]) expect(normalizeLeaderRuns(list).map((r) => r.durationSec)).toEqual([sec(82, 32)]);
+    expect(sameRun(pair[0]!, pair[1]!)).toBe(false);
+    expect(sameFinish(pair[0]!, pair[1]!)).toBe(true);
+  });
+  it("a late joiner's copy without the first bosses does not give the party its short time", () => {
+    const merged = normalizeLeaderRuns([copy("full", sec(80, 0), 0, five), copy("late", sec(25, 0), 1, five, 2)]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ runId: "full", durationSec: sec(80, 0) });
+  });
+  it("someone who left before the end is not made present by the longer clock", () => {
+    const long = copy("long", sec(102, 0), 0, five), short = copy("short", sec(82, 0), 1, five);
+    long.players[0]!.presentSec = sec(82, 0); short.players[0]!.presentSec = sec(62, 0);
+    const [merged] = normalizeLeaderRuns([long, short]);
+    expect(merged!.players.find((p) => p.character === "Aaa Bbb")!.presentSec).toBe(sec(62, 0));
+  });
+  it("back-to-back clears, another party's finish, another difficulty and keystone runs stay apart", () => {
+    const base = copy("x1", sec(6, 0), 0, five, 2);
+    expect(normalizeLeaderRuns([base, copy("x2", sec(6, 0), sec(6, 30), five, 2)])).toHaveLength(2);
+    expect(normalizeLeaderRuns([base, copy("x3", sec(9, 0), 5, ["Kkk Lll", "Mmm Nnn", "Ooo Ppp", "Qqq Rrr", "Aaa Bbb"], 2)])).toHaveLength(2);
+    expect(normalizeLeaderRuns([base, copy("x4", sec(9, 0), 5, five, 2, { difficultyId: 2 })])).toHaveLength(2);
+    expect(sameFinish({ ...base, challenge: {} as never }, { ...copy("x5", sec(9, 0), 5, five, 2), challenge: {} as never })).toBe(false);
+  });
+  it("nobody's best time changes when the reports are equally full", () => {
+    const filters = { className: null, role: null, confirmed: false };
+    const before = rankCharacters(temple(), filters), after = rankCharacters(normalizeLeaderRuns(temple()), filters);
+    expect(after.map((e) => [e.player.character, e.run.durationSec]).sort()).toEqual(before.map((e) => [e.player.character, e.run.durationSec]).sort());
   });
 });

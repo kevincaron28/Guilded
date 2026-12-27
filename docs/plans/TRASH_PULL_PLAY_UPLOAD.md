@@ -15,6 +15,7 @@ Free: no paid service, and GitHub's machines cost nothing for a public repositor
 
 | Mode | What happens |
 | --- | --- |
+| `status` | Only reads what Google says about that version: in review, out to the testers, or rejected. It opens no edit and changes nothing. The answer is on the run's page. |
 | `check` | Uploads the bundle to a throwaway edit, asks Google to validate it with the notes, deletes the edit. Nothing changes on Google Play. |
 | `draft` | Leaves a draft release in the closed test (Alpha). Someone sends it from Play Console. |
 | `testers` | Sends it to the closed testers, after Google's review. **Only on Kevin's yes to that version.** |

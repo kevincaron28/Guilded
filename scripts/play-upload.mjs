@@ -4,6 +4,7 @@
 //
 //   node scripts/play-upload.mjs find --code 30                        (which store build made version code 30)
 //   node scripts/play-upload.mjs send --code 30 --version 1.3.3 --file trash-pull.aab --mode check|draft|testers
+//   node scripts/play-upload.mjs status --code 30                      (what Google says about that version now; only reads)
 //
 //   check    uploads the bundle to a throwaway edit, asks Google to validate it, then deletes the edit. Nothing changes on Play.
 //   draft    leaves a draft release in the closed test. Testers get nothing until someone sends it from Play Console.
@@ -25,6 +26,17 @@ const BUILD_WORKFLOW = "game-store-build.yml";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const CHUNK = 8 * 1024 * 1024; // Google wants a multiple of 256 KB
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
+
+/** Google's words for where a release stands, in ours. */
+const REVIEW_STATES = {
+  DRAFT: "is a draft in Play Console; nobody has sent it",
+  NOT_SENT_FOR_REVIEW: "waits in Play Console for someone to send it for review",
+  QUEUED: "waits its turn: Google finishes the review before it first",
+  IN_REVIEW: "is in Google's review",
+  APPROVED_NOT_PUBLISHED: "is approved, and waits for someone to publish it in Play Console",
+  NOT_APPROVED: "was rejected by Google's review: Play Console says why",
+  PUBLISHED: "is approved and out to the testers",
+};
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -166,8 +178,23 @@ export function playClient({ token, packageName, fetcher = fetch, pause = wait, 
     // ERROR_IF_IN_REVIEW: Google's default would cancel a review that is under way.
     commit: (editId) => call("send the release", `${app}/edits/${editId}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: "POST", retry: false }),
     discard: (editId) => call("discard the edit", `${app}/edits/${editId}`, { method: "DELETE" }),
+    // Read only, and no edit is opened: where each release of the track stands in Google's review.
+    releases: async (track) => (await call("read the review", `${app}/tracks/${track}/releases`)).releases ?? [],
     upload,
   };
+}
+
+/** What Google says about one version on the track: { state, text }. One read; it changes nothing on Google Play. */
+export async function reviewStatus({ client, track, code }) {
+  const releases = await client.releases(track);
+  const codes = (release) => (release.activeArtifacts ?? []).map((artifact) => Number(artifact.versionCode));
+  const mine = releases.find((release) => codes(release).includes(code));
+  if (!mine) {
+    const others = releases.map((release) => release.releaseName || codes(release).join(", ")).filter(Boolean).join("; ");
+    return { state: "NOT_FOUND", text: `Google lists no version code ${code} in the closed test. It lists: ${others || "nothing"}.` };
+  }
+  const state = String(mine.releaseLifecycleState ?? "").replace(/^RELEASE_LIFECYCLE_STATE_/, "") || "UNSPECIFIED";
+  return { state, text: `Trash Pull ${mine.releaseName || code} ${REVIEW_STATES[state] ?? "is in a state this script doesn't know"} (${state}).` };
 }
 
 /** Everything between a signed bundle and the closed test. Only `draft` and `testers` ever reach the commit. */
@@ -289,21 +316,31 @@ async function main(args) {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${build.runId}\nartifact=${build.artifact}\nversion=${build.version}\n`);
     return;
   }
-  if (args[0] !== "send") throw new Error("Use find or send.");
+  const signIn = async () => {
+    const config = JSON.parse(readFileSync(CONFIG_FILE, "utf8"));
+    const token = await googleToken({
+      config, requestUrl: process.env.ACTIONS_ID_TOKEN_REQUEST_URL, requestToken: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
+      mask: (value) => { if (value) console.log(`::add-mask::${value}`); },
+    });
+    return { config, client: playClient({ token, packageName: config.package }) };
+  };
+  if (args[0] === "status") {
+    const { config, client } = await signIn();
+    const { text } = await reviewStatus({ client, track: config.track, code });
+    console.log(text);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${text}\n`);
+    return;
+  }
+  if (args[0] !== "send") throw new Error("Use find, send or status.");
   const [version, file, mode] = [flag("version"), flag("file"), flag("mode")];
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("--version must look like 1.3.3.");
   if (!MODES.includes(mode)) throw new Error(`--mode must be ${MODES.join(", ")}.`);
-  const config = JSON.parse(readFileSync(CONFIG_FILE, "utf8"));
   const notes = testerNotes(readFileSync(`mobile/store/trash-pull/release-${version}.md`, "utf8"));
   const handle = await open(file, "r");
   const { size } = await handle.stat();
   await handle.close();
   const sha256 = await fileSha256(file);
-  const token = await googleToken({
-    config, requestUrl: process.env.ACTIONS_ID_TOKEN_REQUEST_URL, requestToken: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
-    mask: (value) => { if (value) console.log(`::add-mask::${value}`); },
-  });
-  const client = playClient({ token, packageName: config.package });
+  const { config, client } = await signIn();
   const result = await sendToPlay({ client, track: config.track, code, version, file, size, sha256, notes, mode });
   console.log(result);
   if (process.env.GITHUB_STEP_SUMMARY) {

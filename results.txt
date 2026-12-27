@@ -1,0 +1,6 @@
+offline check: no answer
+installed versionCode=30 versionName=1.3.3
+--- winning
+try 1 (veteran): VICTORY! | Old Waxwick · First clear | 4337 | monsters | best PULL | x78 | 1059 | best combo | COMMON · TRINKET | Plain Charm | +41 Power | Into your bags: what you wear is stronger | +42,320 | 6 | 95 | 15 | +22 | +299 | Experience | Gold | Embers | Renown | ✓ Bounty done: Slay 4 elites | +20 | NEXT
+WON; the next fight opened: True
+crashes in the phone's log: 0

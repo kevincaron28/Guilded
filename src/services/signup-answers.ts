@@ -1,3 +1,5 @@
+import { withEdition } from "./edition-context.js";
+import { guildEdition } from "./game-edition.js";
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import type { AddonSignupAnswer } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
@@ -74,7 +76,11 @@ async function pickDpsKind(database: PrismaClient, raids: ReturnType<typeof crea
   if (spec) await raids.setSignupSpec(raidId, guildId, memberId, spec.name).catch(() => undefined);
 }
 
+/** Runs under the guild's own WoW version: the companion's calls have no Discord command around them that would set it. */
 export async function applySignupAnswers(database: PrismaClient, guildId: string, jobs: readonly SignupAnswerJob[]): Promise<SignupAnswerSummary> {
+  return withEdition(await guildEdition(database, guildId), () => applyAnswers(database, guildId, jobs));
+}
+async function applyAnswers(database: PrismaClient, guildId: string, jobs: readonly SignupAnswerJob[]): Promise<SignupAnswerSummary> {
   const summary: SignupAnswerSummary = { applied: 0, unchanged: 0, failed: 0, changedRaidIds: [] };
   const raids = createRaidService(database);
   for (const job of jobs) {

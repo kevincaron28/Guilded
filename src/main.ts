@@ -19,6 +19,7 @@ import { createPilotRequests, PILOT_REQUEST_PREFIX } from "./services/pilot-requ
 import { warnIdleLite, welcomeApprovedOwner } from "./services/pilot-welcome.js";
 import { PILOT_DENIED, PILOT_LITE_DENIED } from "./services/pilot-policy.js";
 import { commandSetFor } from "./commands/lite.js";
+import { onServerClassesChanged, serverClasses, withClassChoices } from "./commands/edition-choices.js";
 import { gateOutcome, serverWideCommand, skipsGuildScope } from "./services/interaction-gate.js";
 import { ensureCoreDiscord } from "./services/raid-core.js";
 import { fillGuildWeeklyRaids } from "./services/core-weekly-raids.js";
@@ -1639,8 +1640,13 @@ async function registerCommands(guildId: string, body: unknown[] | null = comman
   const full = withOwnerCommands(guildId, body, config.OWNER_CONSOLE_GUILD_ID, ownerCommandJson());
   if (!full) return;
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: full });
+  await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: withClassChoices(full, await serverClasses(prisma, guildId)) });
 }
+
+onServerClassesChanged(async (guildId) => {
+  const body = commandSetFor(hostedPilot.tier(guildId), commands);
+  if (body) await registerCommands(guildId, body);
+});
 
 // Commands are per-guild, so every server the bot is in needs them registered.
 // The outcome is shown on /health (commandRegistration) for deploy/update.sh.

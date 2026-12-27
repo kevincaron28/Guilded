@@ -85,8 +85,14 @@ stored rows are still in the database (stage 7 was declined).
        recaps and the guild page's recap run to the guild's own level cap (`src/services/edition-facts.ts`: 60, 70 for TBC
        Anniversary, 90 for Mists Classic and Retail) and carry its version's name; "since launch" stays WoW Forever
        only. Raid saves of the other versions are kept (Forever still keeps only the raids the bot knows), found with or
-       without a realm on the name, and the raid sheet lists the bosses each core killed. Still nine classes to choose
-       from in raid sign-ups, applications and `/setup` (no Death Knight, Monk, Demon Hunter or Evoker).
+       without a realm on the name, and the raid sheet lists the bosses each core killed.
+     - **S2d, classes** (built 27 December 2026): raid sign-ups, applications (Discord, website and phone), `/character add`,
+       class leaders in `/setup`, the class role menu, recruitment, pickup requests and the team page offer the classes of
+       the guild's version: nine, plus Death Knight and Monk on Mists Classic, plus Demon Hunter and Evoker on Retail
+       (`editionClasses`, `editionClass`). Specs follow too: Outlaw only on Retail, Combat elsewhere, and the druid tank is
+       called Guardian on Mists and Retail. Discord keeps one command list per server, so `/apply` and `/character add`
+       list the classes of every version that server's guilds play (`src/commands/edition-choices.ts`, refreshed after
+       `/guild add`) and check the choice against the guild the command runs in.
    - **S3, website and phone app** (checked 22 December 2026): a guild's own website page (`guild-page.ts`, keyed by
      the guild's version) and the phone app (which reads the server's answers and names no version) show that
      guild's data with S2a. The public sections (`/forever/leaderboards`, recruitment, players) stay WoW Forever

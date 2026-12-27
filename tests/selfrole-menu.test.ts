@@ -5,7 +5,7 @@ vi.mock("../src/commands/context.js", () => ({ guildService: {
   ensureGuild: vi.fn().mockResolvedValue({ id: "record" }),
   getSettings: vi.fn().mockResolvedValue({ language: "fr" })
 } }));
-const { CLASS_SLOTS, RAID_SLOTS, SELF_MENU_PREFIX, handleSelfMenu, panelComponents, panelRoles, postClassRolePanel } = await import("../src/commands/selfrole-menu.js");
+const { offeredSlots, SELF_MENU_PREFIX, handleSelfMenu, panelComponents, panelRoles, postClassRolePanel } = await import("../src/commands/selfrole-menu.js");
 const { executeSelfRoles } = await import("../src/commands/selfroles.js");
 
 type FakeRole = { id: string; name: string; managed: boolean; position: number; permissions: { bitfield: bigint } };
@@ -41,7 +41,7 @@ describe("class and raid role menus (audit 3 Dec, item 7)", () => {
     const { guild } = fakeGuild([safe("war", "Guerrier"), safe("tank", "tank"), safe("mod", "Mods", 20)]);
     const interaction = { deferReply: vi.fn(), editReply: vi.fn(), followUp: vi.fn() };
     await postClassRolePanel(interaction as never, guild as never, "Classes", "fr");
-    expect(guild.roles.create).toHaveBeenCalledTimes(CLASS_SLOTS.length + RAID_SLOTS.length - 2);
+    expect(guild.roles.create).toHaveBeenCalledTimes(offeredSlots().length - 2);
     expect(guild.roles.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Heal", permissions: [], mentionable: false }));
     expect(guild.roles.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Démoniste", colors: { primaryColor: 0x9482c9 } }));
     const panel = interaction.editReply.mock.calls[0]![0];

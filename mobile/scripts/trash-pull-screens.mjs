@@ -7,7 +7,7 @@
 //
 // Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--part 1/4] [--log]
 /* global localStorage, document, getComputedStyle -- used inside the page, not here */
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,7 +87,7 @@ const SCENES = {
   // what the pieces look like in a fight, one hero at a time, to the boss's end and the result
   ...Object.fromEntries(["rogue", "warrior", "mage"].map((hero) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], shop: WORN }; }), ...CLOSED, "demo.owned": "bundle_crypt" }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(4000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
-    await s.play(400000, { every: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `shop-fight-${hero}-${n}`), until: s.over }); await s.page.waitForTimeout(3500); await s.shot(`shop-result-${hero}`, { fold: true }); } }])),
+    await s.play(400000, { every: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `shop-fight-${hero}-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall(`shop-fall-${hero}`); await s.page.waitForTimeout(3500); await s.shot(`shop-result-${hero}`, { fold: true }); } }])),
   // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
   "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");
@@ -203,6 +203,7 @@ async function scene(name, lang, size) {
   page.on("console", (m) => { if (m.type() === "error" && /React|hook|undefined|not a function/i.test(m.text())) problems.push(`${name} ${tag} console: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => problems.push(`${name} ${tag}: ${e.message.slice(0, 300)}`));
   const say = (en, fr) => (lang === "fr" ? fr : en);
+  const print = (path) => { if (toLog) { const data = readFileSync(path).toString("base64"); const lines = [`THUMB-BEGIN ${path.split("/").pop()}`]; for (let i = 0; i < data.length; i += 4000) lines.push("THUMB " + data.slice(i, i + 4000)); console.log([...lines, "THUMB-END"].join("\n")); } };
   const s = {
     page,
     async tap(en, fr, { last } = {}) {
@@ -214,7 +215,6 @@ async function scene(name, lang, size) {
     },
     async shot(label, { fold } = {}) {
       const file = (part) => join(outDir, `${label}-${tag}${part}.jpg`);
-      const print = (path) => { if (toLog) { const data = readFileSync(path).toString("base64"); const lines = [`THUMB-BEGIN ${path.split("/").pop()}`]; for (let i = 0; i < data.length; i += 4000) lines.push("THUMB " + data.slice(i, i + 4000)); console.log([...lines, "THUMB-END"].join("\n")); } };
       await page.screenshot({ path: file(""), type: "jpeg", quality: 72 }); print(file(""));
       if (fold) return;
       // the whole page: a screen tall enough for the longest scrolling list
@@ -231,6 +231,18 @@ async function scene(name, lang, size) {
     async pull() { await page.getByRole("button", { name: /^PULL!/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(1500); },
     /** The result is up: its big button is there. */
     over: () => page.getByRole("button", { name: /^(NEXT PULL!|PULL SUIVANT !|AGAIN|ENCORE|REVENGE!|REVANCHE !)$/ }).filter({ visible: true }).count(),
+    /** The last boss's bar is up, with at most this much of its Health left. */
+    bossNear: (pct) => page.evaluate((most) => /yells|Tusker the Unbroken/.test(document.body.innerText) && [...document.querySelectorAll("div")].some((el) => !el.children.length && /^\d+%$/.test(el.textContent ?? "") && Number.parseInt(el.textContent, 10) <= most), pct),
+    /** Pictures as fast as they come while the boss goes down, keeping the ones around its end (its fall lasts a second and a half). */
+    async fall(label) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 60000, kept = [];
+      for (let turn = 0, gone = 0; Date.now() < end && gone < 7; turn++) {
+        if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
+        kept.push(await page.screenshot({ type: "jpeg", quality: 72 }));
+        if (gone || !(await s.bossNear(100))) gone++; else await page.mouse.click(w / 2, h * 0.45);
+      }
+      for (const [i, data] of kept.slice(-8).entries()) { const path = join(outDir, `${label}-${i}-${tag}.jpg`); writeFileSync(path, data); print(path); }
+    },
     /** Plays until the PULL is charged, presses it and takes pictures as fast as they come (the blast lasts half a second), `times` over. */
     async blasts(label, times) {
       const { width: w, height: h } = SIZE[size], end = Date.now() + 240000, button = page.getByRole("button", { name: /^PULL ?: / });

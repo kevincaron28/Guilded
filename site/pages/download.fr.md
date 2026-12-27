@@ -1,5 +1,5 @@
 <p class="eyebrow">GRATUIT · WOW FOREVER</p>
-<h1>Télécharger Guilded</h1>
+<h1>Télécharger Guilded pour WoW Forever</h1>
 <p class="lead">Tout est gratuit. Commencez par l’addon. Ajoutez le reste seulement si vous en avez besoin.</p>
 
 <h2 id="addon" class="step">1. L’addon</h2><img class="step-art" src="/images/web/step-addon.webp" alt="" width="160" height="160" loading="lazy">

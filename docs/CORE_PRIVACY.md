@@ -30,7 +30,7 @@ repeat was ended or its date has passed (it then returns on the next week of the
 ## In game
 
 Every addon turns each raid of the feed's `raids` into a guild event, so a private core raid is never in that list, whatever the addon's
-version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. Addons from 10.4.0 show it on
+version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. The addon version after 10.4.0 shows it on
 their Signups page, and the addon of whoever made the raid adds one player event that only the invited core sees.
 A guild event made before this change stays until someone deletes it in game; it is no longer added again.
 

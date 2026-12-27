@@ -31,9 +31,10 @@ import { GoldButton, Panel, say, type Medallion } from "./gameKit";
 import { CRYPT_SCENE } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
 import { ShopPage } from "./ShopPage";
-import { SHOP_ART } from "./HeroFigure";
-import { shopOpen } from "../ads/shopStore";
-import { useShop } from "../ads/useShop";
+import { SHOP_ART } from "./shopArt";
+import type { Outfit } from "./shop";
+import { shinies } from "./shinies";
+import { useShinies } from "./useShinies";
 import { sh } from "./shopWords";
 import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
@@ -173,6 +174,7 @@ export function GameApp({ origin }: { origin: string }) {
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
   const link = useLink();
+  useShinies(link, setAccount);
   const online = link.friends.filter((f) => f.state === "friend" && f.st && f.st !== "off").length;
   const requests = link.friends.filter((f) => f.state === "in").length;
   // cloud save: back to the menu with changed heroes uploads them
@@ -288,10 +290,9 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 
 function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { /** Puts the sign-up gift on. */ wearGift: () => void; homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
-  useShop();
-  const dressed = Object.keys(shownOutfit(account, homeHero ?? save?.hero ?? "warrior")).length > 0;
-  // the shop's sheet, after the fight's own (warmGame): only for a hero that wears something
-  useEffect(() => { if (!dressed) return; const t = setTimeout(() => { void warmShop().catch(() => undefined); }, 4000); return () => clearTimeout(t); }, [dressed]);
+  const dressed = JSON.stringify(shownOutfit(account, homeHero ?? save?.hero ?? "warrior"));
+  // the shop's sheets, after the fight's own (warmGame): only for a hero that wears something
+  useEffect(() => { if (dressed === "{}") return; const t = setTimeout(() => { void warmShop(JSON.parse(dressed) as Outfit).catch(() => undefined); }, 4000); return () => clearTimeout(t); }, [dressed]);
   const [giftNews, closeGiftNews] = useSignupNews();
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -323,8 +324,8 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
   const right1: Medallion[] = [
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
     ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : []),
-    // the shop: only once Google Play has something of it to sell, never with a red mark
-    ...(!fresh && shopOpen() ? [{ key: "shop", label: sh(lang, "title"), art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
+    // the shop: only once it has opened (useShinies.ts), never with a red mark
+    ...(!fresh && account?.shiny ? [{ key: "shop", label: sh(lang, "title"), sub: `${shinies(account)}`, art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
   ];
   // one notice at a time, over the scene: the sign-up gift, a streak's gift, what is new, what just opened, the reminder's question
   const notice = giftNews ? <DragonfireNews lang={lang} hero={heroId} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>

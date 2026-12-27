@@ -6,6 +6,7 @@ import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-n
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import type { SkinId } from "../play/looks";
 import type { FrameDef } from "./cosmetics";
+import { SHOP_ART } from "./shopArt";
 import { FRAME_ART } from "./skins";
 
 export function Nameplate({ frame, style, radius = 14, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; children: ReactNode }) {
@@ -15,6 +16,7 @@ export function Nameplate({ frame, style, radius = 14, children }: { frame: Fram
     {frame.inner ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { margin: 2, borderRadius: Math.max(0, radius - 3), borderWidth: 1, borderColor: frame.inner }]} /> : null}
     {children}
     {frame.painted ? <PaintedCorners skin={frame.painted} /> : CORNERS.map((c) => <View key={c} pointerEvents="none" style={[st.gem, st[c], { backgroundColor: frame.color, borderColor: frame.inner ?? "#0d0814" }]} />)}
+    {frame.mark ? <View pointerEvents="none" style={[st.crestRow, { top: -14 }]}><Image source={SHOP_ART[`mark-${frame.mark}`]!} style={{ width: 24, height: 24 }} resizeMode="contain" /></View> : null}
   </View>;
 }
 

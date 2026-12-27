@@ -23,7 +23,6 @@ import { g } from "./words";
 import { shownFrame, shownLook, shownOutfit, shownTitle, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
-import { useShop } from "../ads/useShop";
 import { HeroFigure } from "./HeroFigure";
 import { Nameplate, PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
@@ -54,7 +53,6 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : undefined;
   const face = stage.boss ? portraitOf(stage.boss) : undefined;
   const r = renownLevel(account?.renown ?? 0);
-  useShop(); // and what the shop's purchases let the hero wear
   useSupporterPack(); // the supporter's title and frame, once the phone or Google Play says they are owned
   useSignupReward(); // the same for the sign-up gift
   // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)

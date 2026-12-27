@@ -4,6 +4,7 @@ import { ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, View, 
 import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import type { Account } from "../campaign/account";
+import { ShinyGain } from "../campaign/bits";
 import { TITLE } from "../play/font";
 import { useCues } from "../play/sound";
 import { colors } from "../ui";
@@ -70,6 +71,7 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
                 <Text style={st.small}>{x.note}</Text>
               </View>
             </Animated.View>)}
+            <ShinyGain lang={lang} n={given.shinies} />
             {gifts.some((x) => x.gift.k !== "embers") ? <Text style={st.small}>{dg(lang, "wear")}</Text> : null}
           </> : <>
             {event ? <View style={[st.block, { borderColor: event.def.color }]}>

@@ -11,8 +11,8 @@ import { ownsDragonfire } from "../ads/signupReward";
 import { ownsSupporterPack } from "../ads/supporterPack";
 import type { Lang } from "../i18n";
 import { HERO_LOOK, type SkinId } from "../play/looks";
-import { ownsPaid } from "../ads/shopStore";
-import { outfitOf, parseWear, shopItem, takeTrial, toggleWear, wears as wearsPiece, type Outfit, type ShopItem, type ShopWear } from "./shop";
+import { gotPiece, spendShinies, type Wallet } from "./shinies";
+import { FOR_SHINIES, outfitOf, parseWear, shopItem, takeTrial, toggleWear, wears as wearsPiece, type Outfit, type ShopItem, type ShopWear } from "./shop";
 
 const t = (en: string, fr: string): Text => ({ en, fr });
 
@@ -57,7 +57,7 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. `pulse`: its border breathes between its two colours. */
-export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string; pulse?: boolean; /** Drawn with a painted set's crest and gems (Nameplate.tsx). */ painted?: SkinId }
+export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string; pulse?: boolean; /** Drawn with a painted set's crest and gems (Nameplate.tsx). */ painted?: SkinId; /** A small sign over the middle: shopArt.ts mark-<name>. */ mark?: string }
 export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
@@ -79,6 +79,13 @@ export const FRAMES: FrameDef[] = [
   { id: "phoenix", name: t("Phoenix frame", "Cadre du phénix"), color: "#ffcf4a", glow: "#ff8a2a", inner: "#ff3a3a" },
   // Ember Night's prize (game/events.ts)
   { id: "cinderstorm", name: t("Cinderstorm frame", "Cadre de tempête de cendres"), color: "#d0304a", glow: "#ff7a2a", inner: "#3a3030" },
+  // the shop's painted ones, each with a small sign over the middle
+  { id: "bell", name: t("Bell frame", "Cadre de la cloche"), color: "#8fa888", glow: "#d9b45a", inner: "#d9a03a", mark: "bell" },
+  { id: "moth", name: t("Moth frame", "Cadre du papillon"), color: "#a68ad8", glow: "#cbb4ff", inner: "#e4dcff", mark: "moth" },
+  { id: "wax", name: t("Wax frame", "Cadre de cire"), color: "#efe6d2", glow: "#7fb6ff", inner: "#5f9df0", mark: "flame" },
+  { id: "lily", name: t("Lily pad frame", "Cadre du nénuphar"), color: "#5fae45", glow: "#a8e07a", inner: "#ffb3d0", mark: "lily" },
+  { id: "feather", name: t("Feather frame", "Cadre de plume"), color: "#4a5aa8", glow: "#7f92f0", inner: "#c9d2ff", mark: "feather" },
+  { id: "maple", name: t("Maple frame", "Cadre d'érable"), color: "#d9622a", glow: "#ffa03a", inner: "#ffcf5a", mark: "leaf0" },
   // the shop, for embers (game/shop.ts)
   { id: "lantern", name: t("Lantern frame", "Cadre de la lanterne"), color: "#d99a3a", glow: "#ffc46a", inner: "#5a3a1a" },
   { id: "ghostfire", name: t("Ghostfire frame", "Cadre de feu spectral"), color: "#2fd6a0", glow: "#5affc8", inner: "#c9b48a" },
@@ -155,10 +162,12 @@ export function titleChoices(a: Account): string[] {
   const level = renownLevel(a.renown).level;
   return [...TITLES.filter(([at]) => at <= level).map(([, id]) => id), ...(a.cosmetics?.titles ?? []), ...bought(), ...gifted()];
 }
-type Wearer = { cosmetics?: Cosmetics };
+type Wearer = { cosmetics?: Cosmetics; shiny?: Wallet };
+/** The shop's frames got with Shinies (what is owned there is in the wallet, not in the lists above). */
+const shopFrames = (a: Wearer): string[] => FOR_SHINIES.filter((i) => i.kind === "frame" && gotPiece(a, i.id)).map((i) => i.id);
 const bought = (): string[] => (ownsSupporterPack() ? [SUPPORTER] : []);
 const gifted = (): string[] => (ownsDragonfire() ? [DRAGONFIRE] : []);
-export const frameChoices = (a: Wearer): string[] => [...(a.cosmetics?.frames ?? []), ...bought(), ...gifted()];
+export const frameChoices = (a: Wearer): string[] => [...(a.cosmetics?.frames ?? []), ...shopFrames(a), ...bought(), ...gifted()];
 export const lookChoices = (a: Wearer): string[] => [...(a.cosmetics?.looks ?? []), ...gifted()];
 export const pullChoices = (): string[] => bought();
 
@@ -168,6 +177,8 @@ export function chooseCosmetic(a: Account, kind: CosmeticKind, id: string | null
   if (id !== null && !owned.includes(id)) return false;
   const c = a.cosmetics ?? newCosmetics();
   if (id === null) delete c[kind]; else c[kind] = id;
+  // one PULL at a time: the pack's takes the shop's off
+  if (kind === "pull" && id !== null && c.shop?.pull) { c.shop = { ...c.shop }; delete c.shop.pull; }
   a.cosmetics = c;
   return true;
 }
@@ -207,15 +218,15 @@ export function dressHero(a: Account | null): void {
   HERO_LOOK.tint = look && !look.skin ? [...look.tint, look.strength] : null;
   HERO_LOOK.pull = shownPull(a)?.style ?? null;
   const shop = a?.cosmetics?.shop, trying = takeTrial();
-  HERO_LOOK.wear = (hero) => outfitOf(shop, hero as HeroId, ownsPaid, trying);
+  HERO_LOOK.wear = (hero) => outfitOf(shop, hero as HeroId, (id) => gotPiece(a, id), trying);
 }
 
 /** What a hero shows from the shop, on the home and in the shop itself (`trying`: the piece being looked at). */
-export const shownOutfit = (a: Wearer | null, hero: HeroId, trying?: ShopItem | null): Outfit => outfitOf(a?.cosmetics?.shop, hero, ownsPaid, trying);
+export const shownOutfit = (a: Wearer | null, hero: HeroId, trying?: ShopItem | null): Outfit => outfitOf(a?.cosmetics?.shop, hero, (id) => gotPiece(a, id), trying);
 
 /** Owned, whichever way it was paid. */
 export const ownsShopItem = (a: Wearer | null, item: ShopItem): boolean =>
-  item.product ? ownsPaid(item.id) : item.kind === "title" ? !!a?.cosmetics?.titles.includes(item.id) : !!a?.cosmetics?.frames.includes(item.id);
+  item.shinies ? gotPiece(a, item.id) : item.kind === "title" ? !!a?.cosmetics?.titles.includes(item.id) : !!a?.cosmetics?.frames.includes(item.id);
 
 export const wearsShopItem = (a: Wearer | null, item: ShopItem): boolean =>
   item.kind === "title" || item.kind === "frame" ? a?.cosmetics?.[item.kind] === item.id : wearsPiece(a?.cosmetics?.shop, item);
@@ -224,9 +235,20 @@ export const wearsShopItem = (a: Wearer | null, item: ShopItem): boolean =>
 export function wearShopItem(a: Account, item: ShopItem): boolean {
   if (!ownsShopItem(a, item)) return false;
   if (item.kind === "title" || item.kind === "frame") return chooseCosmetic(a, item.kind, a.cosmetics?.[item.kind] === item.id ? null : item.id);
-  const c = a.cosmetics ?? newCosmetics(), shop = c.shop ?? {};
+  const c = a.cosmetics ?? newCosmetics(), shop = { ...c.shop };
   toggleWear(shop, item);
+  if (item.kind === "pull") delete c.pull;
   c.shop = shop; a.cosmetics = c;
+  return true;
+}
+
+/** What still stands between a piece and the player who has the coins: a colour needs its outfit first. */
+export const needsFirst = (a: Wearer | null, item: ShopItem): ShopItem | null => (item.of && !gotPiece(a, item.of) ? shopItem(item.of) : null);
+/** Buys a piece with Shinies and puts it on. False when it is owned already, its outfit is missing or the coins are short. */
+export function buyWithShinies(a: Account, id: string): boolean {
+  const item = shopItem(id);
+  if (!item?.shinies || needsFirst(a, item) || !spendShinies(a, id, item.shinies)) return false;
+  if (!wearsShopItem(a, item)) wearShopItem(a, item);
   return true;
 }
 

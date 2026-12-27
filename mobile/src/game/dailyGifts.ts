@@ -10,7 +10,8 @@
 import type { Account } from "../campaign/account";
 import { grantCosmetic } from "./cosmetics";
 import { EVENTS, festivalPhase, festivalState, type FestivalDef, type Gift } from "./events";
-import { calendarToday, claimCalendar } from "./returnCalendar";
+import { CALENDAR_EMBERS, calendarToday, claimCalendar } from "./returnCalendar";
+import { SHINY_PAY, earnShinies } from "./shinies";
 
 export const SIGN_IN_STREAK: readonly { days: number; gift: Gift }[] = [
   { days: 3, gift: { k: "embers", n: 30 } },
@@ -65,11 +66,12 @@ export function eventGift(a: Account, today: string): { def: FestivalDef; index:
 export const giftsOpen = (a: Account, today: string): boolean => calendarToday(a.calendar, today).open || (eventGift(a, today)?.open ?? false);
 
 /** What one press gave, for the page to show. */
-export interface Given { calendar: number; streak: number; rested: boolean; milestones: { days: number; gift: Gift }[]; event?: { def: FestivalDef; index: number; gift: Gift } }
+export interface Given { calendar: number; /** Shinies for the calendar's seventh day. */ shinies: number; streak: number; rested: boolean; milestones: { days: number; gift: Gift }[]; event?: { def: FestivalDef; index: number; gift: Gift } }
 
 /** Claims everything today has to give; the same account and null when it was all claimed already. */
 export function claimDaily(account: Account, today: string): { account: Account; given: Given | null } {
   if (!giftsOpen(account, today)) return { account, given: null };
+  const seventh = calendarToday(account.calendar, today).day === CALENDAR_EMBERS.length;
   const { account: after, embers } = claimCalendar(account, today);
   const a: Account = { ...after, ...(after.cosmetics ? { cosmetics: { ...after.cosmetics, titles: [...after.cosmetics.titles], frames: [...after.cosmetics.frames], looks: [...after.cosmetics.looks] } } : {}) };
   const give = (g: Gift) => { if (g.k === "embers") a.embers += g.n; else grantCosmetic(a, g.k, g.id); };
@@ -78,7 +80,7 @@ export function claimDaily(account: Account, today: string): { account: Account;
   const milestones = SIGN_IN_STREAK.filter((m) => m.days <= s.streak && !s.paid.includes(m.days));
   milestones.forEach((m) => give(m.gift));
   a.signIn = { ...s, paid: [...s.paid, ...milestones.map((m) => m.days)] };
-  const given: Given = { calendar: embers, streak: s.streak, rested: s.rest === today && before?.rest !== today, milestones: [...milestones] };
+  const given: Given = { calendar: embers, shinies: embers && seventh ? earnShinies(a, SHINY_PAY.calendarWeek) : 0, streak: s.streak, rested: s.rest === today && before?.rest !== today, milestones: [...milestones] };
   const ev = eventGift(a, today);
   if (ev?.open) {
     const gift = ev.def.gifts![ev.index]!;

@@ -256,8 +256,6 @@ const ownedMemory = (key: string) => ({
 export const noAdsMemory = ownedMemory(NO_ADS);
 /** The last Google Play answer for the supporter pack, kept so an offline start still wears it. */
 export const supporterMemory = ownedMemory(SUPPORTER_OWNED);
-/** The same for each piece of Trash Pull's shop (ads/shopStore.ts). */
-export const shopMemory = (product: string) => ownedMemory(`trashpull.shop.${product}`);
 /** The same for the sign-up gift, and whether its news was closed. */
 export const dragonfireMemory = ownedMemory(DRAGONFIRE_OWNED);
 export const dragonfireTold = ownedMemory(DRAGONFIRE_TOLD);

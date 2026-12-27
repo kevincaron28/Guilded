@@ -3,19 +3,27 @@
 packs what a fight draws into one small sheet that loads only when something of it is worn.
 
 usage: python3 mobile/scripts/gen-shop-art.py [SOURCE DIR]   (from the repo root; without a source only the fight sheet is packed again)
-  SOURCE DIR holds gravekeeper-warrior.png, bandit-king-rogue.png, snowy-owl-mage.png (standing left, striking right),
-  ghostbone-items.png (wings, hand, raccoon standing, raccoon running) and shop-room.png.
-  -> mobile/assets/game/shop/*.webp, mobile/assets/play/atlas-shop.webp, mobile/src/play/atlas-shop.ts"""
+  SOURCE DIR holds the nine outfits (SETS: standing left, striking right), ghostbone-items.png (wings, hand, raccoon standing,
+  raccoon running) and shop-room.png. The colours (DYES) and the small things of the trails and PULL effects are made from them
+  here (shop_dyes.py, shop_bits.py).
+  -> mobile/assets/game/shop/*.webp (large pictures), mobile/assets/play/shop/<set>.webp (one small fight sheet an outfit),
+     mobile/assets/play/atlas-shop.webp (wings, companions, finishers and bits), mobile/src/play/atlas-shop.ts,
+     mobile/src/play/shop-sheets.ts and mobile/src/game/shopArt.ts"""
 import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
 
 OUT, SHEET, INDEX = "mobile/assets/game/shop/", "mobile/assets/play/atlas-shop.webp", "mobile/src/play/atlas-shop.ts"
 BOX = 1.2          # a set's picture is this much larger than the plain hero's box: crowns and cloaks get room, the body keeps its size
 SIDE = 640         # pixels of a set's picture
-PX = 3             # fight sheet: pixels per engine unit
+PX = 3             # fight sheets: pixels per engine unit
+PITCH = 218        # an outfit's sheet: from one cell to the next
+SETS_OUT, BITS = "mobile/assets/play/shop/", "mobile/scripts/shop-bits/"
 # each set: its source, the item, and how much of the plain hero's box one source pixel is (the body matches the plain hero's)
-SETS = {"gravekeeper-warrior": ("gravekeeper", 1.03 / 755), "bandit-king-rogue": ("bandit_king", 0.95 / 795), "snowy-owl-mage": ("snowy_owl", 0.74 / 593)}
+SETS = {"gravekeeper-warrior": ("gravekeeper", 1.03 / 755), "bandit-king-rogue": ("bandit_king", 0.95 / 795), "snowy-owl-mage": ("snowy_owl", 0.74 / 593),
+        "bell-ringer-paladin": ("bell_ringer", 1 / 765), "moth-hunter-hunter": ("moth_hunter", 1 / 715), "candle-keeper-priest": ("candle_keeper", 1 / 800),
+        "toad-caller-shaman": ("toad_caller", 1 / 700), "crow-doctor-warlock": ("crow_doctor", 1 / 690), "autumn-stag-druid": ("autumn_stag", 1 / 690)}
 
 
 def grow(mask, n=1):
@@ -68,22 +76,31 @@ def standing(im, side, scale):
     return out
 
 
+
 def slice_sources(src):
+    from shop_dyes import DYES, KEEP, dye
+    import shop_bits
     os.makedirs(OUT, exist_ok=True)
-    save = lambda im, name: im.save(f"{OUT}{name}.webp", quality=88, method=6)
+    save = lambda im, name, quality=88: im.save(f"{OUT}{name}.webp", quality=quality, method=4)
+    sheets = {}
     for file, (item, k) in SETS.items():
-        for pose, half in zip(("", "-atk"), halves(cut(Image.open(f"{src}/{file}.png")))):
+        sheets[file] = cut(Image.open(f"{src}/{file}.png"))
+        for i, (pose, half) in enumerate(zip(("", "-atk"), halves(sheets[file]))):
+            half = trim(half)
             save(standing(half, SIDE, k * SIDE / BOX), item + pose)
+            for color, rules in DYES[item].items():
+                save(standing(dye(half, rules, KEEP.get(item, ((), ()))[i]), SIDE, k * SIDE / BOX), color + pose, 82)
     q = cut(Image.open(f"{src}/ghostbone-items.png")); m = q.width // 2
     for name, box in {"ghostbone": (0, 0), "grave_grab": (m, 0), "scraps": (0, m), "scraps-run": (m, m)}.items():
         im = trim(q.crop((*box, box[0] + m, box[1] + m)))
         save(sized(im, im.width, im.height), name)
+    shop_bits.make(sheets, OUT, trim, sized)
     # the room fills a tall phone: painted to the pedestal, then night
     room = Image.open(f"{src}/shop-room.png").convert("RGB")
     room = room.resize((720, round(room.height * 720 / room.width)), Image.LANCZOS)
     tall = Image.new("RGB", (720, 1560), (12, 6, 20)); tall.paste(room, (0, 0))
     a = np.asarray(tall).astype(float); y = np.clip((np.arange(1560) - 960) / 260, 0, 1)[:, None, None]
-    Image.fromarray((a * (1 - y) + np.array([12, 6, 20]) * y).astype(np.uint8)).save(f"{OUT}room.webp", quality=80, method=6)
+    Image.fromarray((a * (1 - y) + np.array([12, 6, 20]) * y).astype(np.uint8)).save(f"{OUT}room.webp", quality=80, method=4)
 
 
 STEPS = [(1, 1, 0), (1.03, 0.96, -2), (1, 1.01, 0), (1.03, 0.96, 2)]   # gen-play-art.mjs paintedFrame's walk
@@ -98,37 +115,61 @@ def step(im, sx, sy, turn):
 
 
 def pack():
+    from shop_dyes import DYES
     cells = {}
     both = lambda key, tail, im: cells.update({f"{key}:r{tail}": im, f"{key}:l{tail}": im.transpose(Image.FLIP_LEFT_RIGHT)})
     art = lambda name: Image.open(f"{OUT}{name}.webp").convert("RGBA")
     side = round(60 * BOX * PX)
-    for item, _ in SETS.values():
-        still = sized(art(item), side, side)
-        for f, s in enumerate(STEPS): both(f"shop:{item}", f, step(still, *s))
-        both(f"shop:{item}", "a", sized(art(item + "-atk"), side, side))
+    # an outfit's own sheet, loaded only while someone in the fight wears it: four steps and the strike, facing right, then left
+    os.makedirs(SETS_OUT, exist_ok=True)
+    looks = [name for item, _ in SETS.values() for name in (item, *DYES[item])]
+    for name in looks:
+        still = sized(art(name), side, side)
+        row = [step(still, *s) for s in STEPS] + [sized(art(name + "-atk"), side, side)]
+        sheet = Image.new("RGBA", (5 * PITCH - 2, 2 * PITCH - 2), (0, 0, 0, 0))
+        for i, im in enumerate(row): sheet.paste(im, (i * PITCH, 0)); sheet.paste(im.transpose(Image.FLIP_LEFT_RIGHT), (i * PITCH, PITCH))
+        sheet.save(f"{SETS_OUT}{name}.webp", quality=85, method=4)
     wings = art("ghostbone"); w = 84 * PX; h = w * wings.height / wings.width
     for f, narrow in enumerate((1, 0.9, 0.8)): cells[f"shop:ghostbone:{f}"] = sized(wings, w * narrow, h * (1 + (1 - narrow) * 0.25))
     for f, name in enumerate(("scraps", "scraps-run")):
         im = art(name); both("shop:scraps", f, sized(im, 32 * PX, 32 * PX * im.height / im.width))
     hand = art("grave_grab"); cells["shop:grave_grab"] = sized(hand, 90 * PX, 90 * PX * hand.height / hand.width)
+    for f in sorted(os.listdir(BITS)): im = Image.open(BITS + f).convert("RGBA"); k = 44 / max(im.size); cells[f"shop:bit:{f[:-5]}"] = sized(im, im.width * k, im.height * k)
     # shelves, the tallest first
-    width, x, y, row, at = 6 * (side + 2), 0, 0, 0, {}
+    width, x, y, row, at = 1024, 0, 0, 0, {}
     for key, im in sorted(cells.items(), key=lambda kv: (-kv[1].height, kv[0])):
         if x + im.width > width: x, y, row = 0, y + row + 2, 0
         at[key] = (x, y); x += im.width + 2; row = max(row, im.height)
     sheet = Image.new("RGBA", (width, y + row), (0, 0, 0, 0))
     for key, (x, y) in at.items(): sheet.paste(cells[key], (x, y))
-    sheet.save(SHEET, quality=88, method=6)
+    sheet.save(SHEET, quality=88, method=4)
     rows = "\n".join(f'  "{k}": [{at[k][0]}, {at[k][1]}, {cells[k].width}, {cells[k].height}],' for k in sorted(cells)).rstrip(",")
     open(INDEX, "w", encoding="utf8").write(f"""// Generated by mobile/scripts/gen-shop-art.py. Do not edit by hand.
 // The shop's looks in a fight (assets/play/atlas-shop.webp), loaded only while something of it is worn: [x, y, width, height] at
-// SHOP_PX pixels per unit. Keys: shop:<set>:<side><0-3 walk, a strike>, shop:<wings>:<0-2 folding>, shop:<pet>:<side><0 still, 1 run>, shop:<finisher>.
+// SHOP_PX pixels per unit. Keys: shop:<wings>:<0-2 folding>, shop:<pet>:<side><0 still, 1 run>, shop:<finisher>, shop:bit:<small thing of a trail or a PULL>.
 export const SHOP_PX = {PX};
+/** Every outfit and colour, in the order of their sheets (shop-sheets.ts): five cells a row of SET_CELL pixels, SET_PITCH apart, four steps
+ * and the strike, facing right, then left. */
+export const SET_IDS: readonly string[] = [{", ".join(f'"{n}"' for n in looks)}];
+export const SET_CELL = {side}, SET_PITCH = {PITCH};
 export const SHOP_ATLAS: Readonly<Record<string, readonly [number, number, number, number]>> = {{
 {rows}
 }};
 """)
     print(sheet.size, os.path.getsize(SHEET))
+    req = "/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */"
+    open("mobile/src/play/shop-sheets.ts", "w", encoding="utf8").write(f"""// Generated by mobile/scripts/gen-shop-art.py. Do not edit by hand.
+// The outfits' fight sheets, one small file each: only the ones someone in the fight wears are read (atlas-shop.ts SET_IDS).
+{req}
+export const SET_SHEETS: Readonly<Record<string, number>> = {{
+""" + ",\n".join(f'  {n}: require("../../assets/play/shop/{n}.webp") as number' for n in looks) + "\n};\n")
+    files = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith(".webp") and f not in ("room.webp", "scraps-run.webp"))
+    key = lambda n: n if n.isidentifier() else f'"{n}"'
+    open("mobile/src/game/shopArt.ts", "w", encoding="utf8").write(f"""// Generated by mobile/scripts/gen-shop-art.py. Do not edit by hand.
+// The shop's large pictures, by the piece's id (an outfit's strike pose is <id>-atk; a frame's little sign is mark-<id>).
+{req}
+export const SHOP_ART: Readonly<Record<string, number>> = {{
+""" + ",\n".join(f'  {key(n)}: require("../../assets/game/shop/{n}.webp") as number' for n in files) + "\n};\n")
 
 
 if len(sys.argv) > 1: slice_sources(sys.argv[1])

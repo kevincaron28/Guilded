@@ -26,6 +26,7 @@ import { clock, w } from "./words";
 import { ROLE_COLOR, playableCharacters, type PlayAs } from "./heroes";
 import { parseMeCharacters } from "../me/meData";
 import Constants from "expo-constants";
+import { sh } from "../game/shopWords";
 import { WEEKLY_CHEST, createWeeklyRun, readWeekly, saveWeekly, weekKey, weeklySeed } from "../game/weeklyCrypt";
 import { readAccount, writeAccount } from "../campaign/account";
 import { lockAccount, weeklyAfterRun } from "../game/seasonRun";
@@ -66,7 +67,7 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
   const [playAs, setPlayAs] = useState<PlayAs | null>(null);
   const [game, setGame] = useState<{ init: SessionInit; key: number; weekly?: string } | null>(null);
   const play = (next: NonNullable<typeof game>) => setGame(wear ? { ...next, init: { ...next.init, wear: wear(next.init.hero) } } : next);
-  const [weekly, setWeekly] = useState<{ best: number; chest: boolean; gift: number } | null>(null);
+  const [weekly, setWeekly] = useState<{ best: number; chest: boolean; gift: number; shinies: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
   // the phone's own crypt streak (signed out too), shown when the guild's streak is not
@@ -83,7 +84,7 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
-    if (IS_GAME) { const rec = await readWeekly(weekKey(gameNow())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0 })); }
+    if (IS_GAME) { const rec = await readWeekly(weekKey(gameNow())); setWeekly((w0) => ({ best: rec.best, chest: rec.chest, gift: w0?.gift ?? 0, shinies: w0?.shinies ?? 0 })); }
     setLocalStreak((await readCryptStreak(dayKey(gameNow()), previousDay)).current);
     // the class last taken into the crypt: the next crypt is one tap away
     const last = await readLastHero();
@@ -156,8 +157,8 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
   const finishWeekly = (week: string, score: number) => {
     // one account write at a time (the result screen saves season points and codex finds at the same moment); then the
     // season's weekly share (1.3: more for the week's first finished run; nothing in the Guilded app)
-    void lockAccount(() => saveWeekly(week, score, readAccount, writeAccount)).then(({ best: b, embers }) => {
-      setWeekly({ best: b, chest: true, gift: embers });
+    void lockAccount(() => saveWeekly(week, score, readAccount, writeAccount)).then(({ best: b, embers, shinies }) => {
+      setWeekly({ best: b, chest: true, gift: embers, shinies });
       if (score > 0) void weeklyAfterRun(embers > 0);
     });
   };
@@ -229,7 +230,7 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
         streak={view && view.member && view.streak.current > 0 ? w(lang, "streak", { n: view.streak.current }) : localStreak > 0 ? w(lang, "playStreak", { n: localStreak }) : null}
         hero={hero} onHero={(id) => { setHero(id); setPlayAs(null); }} locked={door?.kind === "resume"} chars={chars} playAs={playAs} onPlayAs={(ch) => { setPlayAs(ch); setHero(ch.hero); }}
         main={door?.kind === "resume" ? { label: w(lang, "resume"), sub: w(lang, "resumeAt", { time: clock(resumeSeconds) }), onPress: startDaily } : door?.kind === "start" ? { label: w(lang, "start"), sub: w(lang, "oneRun"), onPress: startDaily } : practice}
-        second={[...(played ? [practice] : []), ...(weekly ? [{ key: "weekly", label: w(lang, "weekly"), onPress: startWeekly, sub: weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST }) }] : [])]}
+        second={[...(played ? [practice] : []), ...(weekly ? [{ key: "weekly", label: w(lang, "weekly"), onPress: startWeekly, sub: weekly.gift ? `${weekly.shinies ? `${sh(lang, "gain", { n: weekly.shinies })}. ` : ""}${w(lang, "weeklyGift", { embers: weekly.gift })}` : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST }) }] : [])]}
         note={why ? w(lang, why) : null} error={error}
         done={door?.kind === "done" ? <Card><Text style={common.heroTitle}>{w(lang, "doneToday")}</Text><Text style={styles.big}>{w(lang, "yourScore", { score: door.mine.score.toLocaleString() })}</Text>
           <Text style={common.muted}>{clock(door.mine.seconds)} · {door.mine.kills} {w(lang, "kills").toLowerCase()}{door.mine.won ? ` · ${w(lang, "bossDown")}` : ""}</Text></Card> : null}
@@ -337,7 +338,7 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
 
       {IS_GAME && weekly ? <Pressable onPress={startWeekly} accessibilityRole="button" style={({ pressed }) => [styles.practice, styles.weekly, pressed && { transform: [{ scale: PRESS }] }]}>
         <Text style={styles.practiceText}>{w(lang, "weekly")}</Text>
-        <Text style={styles.practiceSub}>{weekly.gift ? w(lang, "weeklyGift", { embers: weekly.gift }) : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
+        <Text style={styles.practiceSub}>{weekly.gift ? `${weekly.shinies ? `${sh(lang, "gain", { n: weekly.shinies })}. ` : ""}${w(lang, "weeklyGift", { embers: weekly.gift })}` : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST })}</Text>
       </Pressable> : null}
 
       {boards}

@@ -71,6 +71,8 @@ export class Fx {
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
   /** Fallen monsters, drawn toppling and fading where they died (world units, real time ms; `monster` is its id or "boss"). */
+  /** The shop's companion, where it was last drawn (render.ts). */
+  pet: { x: number; y: number; side: "l" | "r"; at: number } | null = null;
   corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
   /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
   recoil = new Map<number, [number, number]>();

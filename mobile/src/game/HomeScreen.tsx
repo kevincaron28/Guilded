@@ -20,10 +20,12 @@ import { hw } from "../campaign/hallWords";
 import { KIND_ICON, UPGRADE_ICON } from "../campaign/uiArt";
 import { quickPick } from "../campaign/quickPick";
 import { g } from "./words";
-import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
+import { shownFrame, shownLook, shownOutfit, shownTitle, titleName } from "./cosmetics";
 import { useSupporterPack } from "../ads/useSupporterPack";
+import { useShop } from "../ads/useShop";
+import { HeroFigure } from "./HeroFigure";
 import { Nameplate } from "./Nameplate";
-import { GLASS, HERO_ART, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
+import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -49,6 +51,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : undefined;
   const face = stage.boss ? portraitOf(stage.boss) : undefined;
   const r = renownLevel(account?.renown ?? 0);
+  useShop(); // and what the shop's purchases let the hero wear
   useSupporterPack(); // the supporter's title and frame, once the phone or Google Play says they are owned
   // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)
   const title = titleName(lang, shownTitle(account)), frame = shownFrame(account), look = shownLook(account);
@@ -90,8 +93,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={ZoomIn.springify().damping(14)} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
-        <Animated.Image source={HERO_ART[heroId]} style={[{ width: heroSize, height: heroSize }, bobStyle]} resizeMode="contain" />
-        {look ? <Animated.Image source={HERO_ART[heroId]} style={[StyleSheet.absoluteFill, { width: heroSize, height: heroSize }, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength }]} resizeMode="contain" /> : null}
+        <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={shownOutfit(account, heroId)} look={look} /></Animated.View>
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
       <Pressable onPress={() => turn(1)} accessibilityRole="button" accessibilityLabel={g(lang, "nextHero")} hitSlop={10} style={[st.arrow, { right: 10 }]}><Text style={st.arrowText}>▶</Text></Pressable>

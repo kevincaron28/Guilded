@@ -10,6 +10,7 @@ import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
+import { SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type RunState, type Shot, type ShrineKind } from "./engine";
 
@@ -21,11 +22,12 @@ import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
- * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; floor: SkImage; wall: SkImage }
+ * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run.
+ * `atlas5` is what the hero wears from the shop (atlas-shop.ts), loaded only while something is worn. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2 | 3; w: number; h: number; px: number };
+type Sprite = { sheet: 0 | 1 | 2 | 3 | 4; w: number; h: number; px: number };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
@@ -33,6 +35,7 @@ for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k
 for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet: 2, w, h, px: RAID_PX });
 // the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)
 for (const [k, [, , w, h]] of Object.entries(FOES_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 3, w, h, px: FOES_PX });
+for (const [k, [, , w, h]] of Object.entries(SHOP_ATLAS)) SPRITES.set(k, { sheet: 4, w, h, px: SHOP_PX });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -56,6 +59,7 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, [x, y, w, h]] of Object.entries(SHOP_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   return {
     rects,
     plain: paint(),
@@ -172,7 +176,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1 | 2 | 3; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: 0 | 1 | 2 | 3 | 4; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -207,7 +211,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
@@ -537,7 +541,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   let warnLeft = -1;
   for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45), iceTint = c4(0.6, 0.88, 1, 0.6);
-  const heft = HEFT[run.hero];
+  const heft = HEFT[run.hero], wear = HERO_LOOK.wear?.(run.hero);
   const items: Item[] = [];
   for (const o of run.obstacles) {
     const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
@@ -647,9 +651,25 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
     const heroKey = (lunge > 0.35 || strike > 0) && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
-    const wash = HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: struck || !!wash,
+    const set = wear?.set && hasSprite(`shop:${wear.set}:r0`) ? wear.set : null;
+    const wash = set ? null : HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
+    const upright = !(session.partners.length && !run.alive);
+    // the shop's wings sit behind the shoulders, folding a little with each step; its outfit takes the plain hero's place, a fifth larger in its box so the body keeps its size
+    if (upright && wear?.back) items.push({ y: heroY - 0.01, key: `shop:${wear.back}:${run.moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0}`, x: heroX + hx, dy: heroY - 21 + breathe + hy, units: 82, anchor: 0.5, a: ha * 0.6, flash: false });
+    if (upright) items.push({ y: heroY, key: set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey, x: heroX + hx, dy: heroY - (set ? 18 : 12) + breathe + hy, units: set ? 72 : 60, anchor: 0.5, a: ha, flash: struck || !!wash,
       ...(wash && !struck ? { tint: c4(wash[0], wash[1], wash[2], wash[3]) } : {}) });
+  }
+  // the shop's companion trots after the hero (drawing only: it blocks nothing and nothing sees it)
+  if (wear?.pet && run.alive) {
+    const back = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? 1 : -1, tx = heroX + back * 34, ty = heroY + 12;
+    let pet = fx.pet;
+    if (!pet || Math.hypot(tx - pet.x, ty - pet.y) > 260) pet = fx.pet = { x: tx, y: ty, side: back > 0 ? "l" : "r", at: now };
+    const gap = Math.hypot(tx - pet.x, ty - pet.y), pull = 1 - Math.exp(-Math.min(0.05, Math.max(0, (now - pet.at) / 1000)) * 6);
+    if (gap > 14) { if (Math.abs(tx - pet.x) > 6) pet.side = tx < pet.x ? "l" : "r"; pet.x += (tx - pet.x) * pull; pet.y += (ty - pet.y) * pull; }
+    pet.at = now;
+    const runs = gap > 18, hop = runs ? Math.abs(Math.sin(t * 11)) * 3 : 0;
+    shadows.fit("fx:shadow", pet.x, pet.y + 8, 24);
+    items.push({ y: pet.y, key: `shop:${wear.pet}:${pet.side}${runs ? 1 : 0}`, x: pet.x, dy: pet.y - 4 - hop, units: runs ? 35 : 32, anchor: 0.5, a: runs ? Math.sin(t * 11) * 0.05 : 0, flash: false });
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(k.rects), corpseFlash = batch(k.rects);
@@ -671,6 +691,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
     const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
+  }
+  // the shop's finisher: a hand of bone closes over the fallen boss and takes it down with it
+  const hands = batch(k.rects);
+  if (wear?.finish) for (const c of fx.corpses) {
+    if (!c.boss || now < c.at || !onScreen(c.x, c.y, 160)) continue;
+    const p = Math.min(1, (now - c.at) / 1600), rise = 1 - (1 - Math.min(1, p / 0.22)) ** 3, sink = Math.max(0, (p - 0.68) / 0.32);
+    const big = Math.max(120, (unitKey(true, boss.id, c.side, 0)[1] ?? 80) * 1.15) * (0.35 + 0.65 * rise) * (1 - 0.55 * sink * sink);
+    hands.fit(`shop:${wear.finish}`, c.x, c.y + 26 + 22 * sink, big, 0, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - sink * sink)), 1);
   }
   const ghosts = batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
@@ -700,6 +728,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   corpses.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   corpseFlash.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  hands.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   items.sort((a, b) => a.y - b.y);
   const bodies = batch(k.rects), flashes = batch(k.rects), outlines = batch(k.rects);
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
@@ -709,7 +738,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   outlines.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
   for (const it of items) {
     bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
-    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.tint ?? (it.key.startsWith("hero") ? red : white), it.anchor);
+    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.tint ?? (it.key.startsWith("hero") || it.key.startsWith("shop") ? red : white), it.anchor);
   }
   // chests where an elite fell (or a shrine gave one): closed with a bounce, bursting open, open, gone; and the level-up burst behind the hero
   const chests = batch(k.rects);

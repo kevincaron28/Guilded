@@ -16,6 +16,7 @@ import { FOE_SHEET_FILES } from "./foe-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
+import { HERO_LOOK } from "./looks";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
 import { Sound } from "./sound";
 import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
@@ -67,6 +68,7 @@ const WALLS: Record<string, number> = {
 /** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
 const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;
 const CHEST_PNG = require("../../assets/play/ui/chest.webp") as number;
+const SHOP_ATLAS_PNG = require("../../assets/play/atlas-shop.webp") as number;
 const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -165,6 +167,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
   const atlas4 = useImage(foeArt ? foeSheet : null);
+  // what the hero wears from the shop (game/shop.ts)
+  const shopArt = useMemo(() => Object.keys(HERO_LOOK.wear?.(session.run.hero) ?? {}).length > 0, [session]);
+  const atlas5 = useImage(shopArt ? SHOP_ATLAS_PNG : null);
   const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
@@ -323,8 +328,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- the frame loop ----
   useEffect(() => {
-    if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4)) return;
-    const images: Images = { atlas, atlas2, atlas3, atlas4, floor, wall };
+    if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5)) return;
+    const images: Images = { atlas, atlas2, atlas3, atlas4, atlas5, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
@@ -496,7 +501,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
+  }, [atlas, atlas2, atlas3, atlas4, atlas5, raidArt, foeArt, shopArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
   // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can
@@ -623,7 +628,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
+    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />

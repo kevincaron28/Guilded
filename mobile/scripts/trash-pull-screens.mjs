@@ -29,6 +29,8 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["trashpull.campaign.v1"])), a = clone(parse(WALK[who]["trashpull.account.v1"])); change(c, a); return { "trashpull.campaign.v1": c, "trashpull.account.v1": a }; };
 /** Today's sign-in gifts already taken, so the sheet stays closed where it is not the subject. */
 const claimed = (day, stores) => { const a = stores["trashpull.account.v1"]; if (a && !a.calendar) { a.calendar = { claimed: 4, last: day }; a.signIn = { last: day, streak: 4, best: 4, paid: [3] }; if (a.festivals === undefined && day >= "2027-01-07" && day <= "2027-01-24") a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: day } } }; } return stores; };
+/** Everything the shop sells, worn (game/shop.ts ShopWear). */
+const WORN = { sets: { rogue: "bandit_king", warrior: "ashen_sovereign", mage: "snowy_owl" }, back: "ghostbone", pet: "scraps", finish: "grave_grab" };
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
@@ -73,6 +75,19 @@ const SCENES = {
   "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.page.waitForTimeout(7000); await s.shot("friends-none"); } },
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
+  // the shop (src/game/ShopPage.tsx, with the pretend shop's prices): each piece on the pedestal, the embers' side, then what is owned
+  shop: { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.embers = 520; }), ...CLOSED }), run: async (s) => {
+    await s.shot("shop-hub", { fold: true }); await s.tap("Shop", "Boutique");
+    for (const [key, name] of [["bandit", /^(Bandit King|Roi des bandits)\./], ["ashen", /^(Ashen Sovereign|Souverain de cendre)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["wings", /^(Ghostbone Wings|Ailes d'os)/], ["scraps", /^(Scraps|Grappille)/], ["grab", /^(Grave Grab|Poigne)/]]) {
+      await s.page.getByRole("button", { name }).click(); await s.page.waitForTimeout(700); await s.shot(`shop-${key}`, { fold: key !== "bandit" }); }
+    await s.tap("For embers", "En braises"); await s.shot("shop-embers", { fold: true }); await s.page.getByRole("button", { name: /^(Lantern frame|Cadre de la lanterne)/ }).click(); await s.page.waitForTimeout(700); await s.shot("shop-frame", { fold: true });
+    await s.tap("Mine", "À moi"); await s.shot("shop-mine-none", { fold: true }); } },
+  "shop-worn": { day: "2027-02-03", store: () => ({ ...save("veteran", (c, a) => { c.heroes.rogue = clone(c.heroes.warrior); c.hero = "rogue"; a.cosmetics = { titles: [], frames: [], looks: [], shop: WORN }; }), ...CLOSED, "demo.owned": "bundle_crypt" }), run: async (s) => {
+    await s.shot("shop-worn-hub", { fold: true }); await s.tap("Shop", "Boutique"); await s.tap("Mine", "À moi"); await s.shot("shop-mine", { fold: true }); } },
+  // what the pieces look like in a fight, one hero at a time, to the boss's end and the result
+  ...Object.fromEntries(["rogue", "warrior", "mage"].map((hero) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], shop: WORN }; }), ...CLOSED, "demo.owned": "bundle_crypt" }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(4000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
+    await s.play(400000, { every: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `shop-fight-${hero}-${n}`), until: s.over }); await s.page.waitForTimeout(3500); await s.shot(`shop-result-${hero}`, { fold: true }); } }])),
   // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
   "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");

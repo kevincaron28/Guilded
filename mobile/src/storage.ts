@@ -254,6 +254,8 @@ const ownedMemory = (key: string) => ({
 export const noAdsMemory = ownedMemory(NO_ADS);
 /** The last Google Play answer for the supporter pack, kept so an offline start still wears it. */
 export const supporterMemory = ownedMemory(SUPPORTER_OWNED);
+/** The same for each piece of Trash Pull's shop (ads/shopStore.ts). */
+export const shopMemory = (product: string) => ownedMemory(`trashpull.shop.${product}`);
 
 // Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
 const FAVOURITES = "guilded.mobile.favourites";

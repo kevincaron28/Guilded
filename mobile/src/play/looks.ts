@@ -20,6 +20,7 @@ export const BOSS_LOOKS: Record<string, { sprite: string; scale: number }> = {};
  * painted variant (hero:<id>_t<tier>:<side><frame>) when the sheet has it, and the weapon's quality colours a soft glow.
  * Set by the campaign before a stage starts; 0 and -1 mean the plain look (daily crypt, co-op partners).
  */
-export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null } = { tier: 0, weapon: -1, tint: null, pull: null };
+export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; wear?: ((hero: string) => { set?: string; back?: string; pet?: string; finish?: string }) | null } = { tier: 0, weapon: -1, tint: null, pull: null, wear: null };
+// `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight.
 // 1.3 (game/cosmetics.ts LOOKS): `tint` is the season's hero look, a colour wash (red, green, blue, strength) over the hero.
 // `pull` is the PULL blast worn (cosmetics.ts PULLS): null is the usual gold one, "star" the supporter pack's violet starburst.

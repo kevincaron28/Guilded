@@ -8,6 +8,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { Confetti } from "../game/EventBanner";
 import { sceneOf } from "../game/gameKit";
+import { HeroFigure } from "../game/HeroFigure";
 import { Glyph } from "../play/Glyph";
 import { HERO_LOOK } from "../play/looks";
 import { BOSSES, MONSTERS, pullReady, type HeroId, type RunState } from "../play/engine";
@@ -60,6 +61,7 @@ export function VictoryScene({ zone, height }: { zone: string; height: number })
 
 /** The hero who won, large in the strike pose of the gear it wears, light turning behind it, coins thrown and its stars at its feet. */
 export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: number; stars: number; size: number }) {
+  const wear = HERO_LOOK.wear?.(hero) ?? {}, dressed = !!(wear.set ?? wear.back ?? wear.pet);
   const art = winArt(hero, tier), wash = HERO_LOOK.tint;
   const bob = useSharedValue(0);
   useEffect(() => { bob.value = withDelay(700, withRepeat(withSequence(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.sin) })), -1)); }, [bob]);
@@ -71,8 +73,8 @@ export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: n
     <View style={[st.ground, { width: size * 0.8, top: size * 0.9 }]} />
     <Animated.View entering={ZoomIn.springify().damping(9).stiffness(160)}>
       <Animated.View style={breathe}>
-        <Image source={art} style={{ width: size, height: size }} />
-        {wash ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] }]} /> : null}
+        {dressed ? <HeroFigure hero={hero} size={size} outfit={wear} strike {...(wear.set ? {} : { plain: art })} /> : <Image source={art} style={{ width: size, height: size }} />}
+        {wash && !wear.set ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] }]} /> : null}
       </Animated.View>
     </Animated.View>
     <View style={[st.stars, { top: size - star * 0.85 }]}>

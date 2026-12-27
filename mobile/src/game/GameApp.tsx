@@ -29,6 +29,11 @@ import { HomeScreen } from "./HomeScreen";
 import { GoldButton, Panel, say, type Medallion } from "./gameKit";
 import { CRYPT_SCENE } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
+import { ShopPage } from "./ShopPage";
+import { SHOP_ART } from "./HeroFigure";
+import { shopOpen } from "../ads/shopStore";
+import { useShop } from "../ads/useShop";
+import { sh } from "./shopWords";
 import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
 import { DEFAULT_REMINDER_HOUR, type ReminderHour } from "./cryptReminders";
@@ -74,9 +79,9 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | `event:${string}` | "festival";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | "shop" | `event:${string}` | "festival";
 /** The pages painted from edge to edge, with their own way back: they keep clear of the phone's bars themselves. */
-const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights"]);
+const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights", "shop"]);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -235,6 +240,7 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "shop") body = <ShopPage lang={lang} hero={homeHero ?? save?.hero ?? "warrior"} onExit={() => setPage("home")} onTry={(hero) => { setHomeHero(hero); openCampaign("go"); }} />;
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "festival") body = <EventPage key={festival ?? "event"} lang={lang} id={festival ?? ""} onExit={() => setPage("home")}
     onPlay={(where) => { if (where === "campaign") openCampaign(save && Object.keys(save.heroes).length ? "continue" : "first"); else setPage(where); }} />;
@@ -274,6 +280,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 
 function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
+  useShop();
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
   const omen = run.rush ? omenDef(run.rush.omen) : undefined;
@@ -303,7 +310,9 @@ function Home({ opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGift
   ];
   const right1: Medallion[] = [
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
-    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
+    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : []),
+    // the shop: only once Google Play has something of it to sell, never with a red mark
+    ...(!fresh && shopOpen() ? [{ key: "shop", label: sh(lang, "title"), art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
   ];
   // one notice at a time, over the scene: a streak's gift, what is new, what just opened, the reminder's question
   const notice = gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>

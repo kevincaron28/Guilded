@@ -1,0 +1,5 @@
+offline check: no answer
+installed versionCode=30 versionName=1.3.3
+--- sound
+fight sound from 8 s to 41 s after the game opened
+crashes in the phone's log: 0

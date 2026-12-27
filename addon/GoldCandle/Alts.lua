@@ -7,13 +7,17 @@ local L = ns.L
 local function number(v, lo) return not ns.secret(v) and type(v) == "number" and v >= (lo or 0) and v < math.huge end
 local function text(v) return not ns.secret(v) and type(v) == "string" and v ~= "" and v or nil end
 
-function ns.recordCharacter()
+local rechecking = false
+-- `leaving`: the character is logging out, when the game already answers "no professions" and "no rested experience".
+-- `sure`: a second look some seconds later, so no professions at all is the truth.
+function ns.recordCharacter(leaving, sure)
   local c = ns.char()
   local level = UnitLevel and UnitLevel("player")
   if number(level, 1) then c.level = level end
   local rested = GetXPExhaustion and GetXPExhaustion()
   local xpMax = UnitXPMax and UnitXPMax("player")
-  c.rested = number(rested) and number(xpMax, 1) and math.floor(100 * rested / xpMax + 0.5) or nil
+  if number(rested) and number(xpMax, 1) then c.rested = math.floor(100 * rested / xpMax + 0.5)
+  elseif not leaving then c.rested = nil end
   local zone = (GetRealZoneText and text(GetRealZoneText())) or (GetZoneText and text(GetZoneText()))
   if zone then c.zone = zone end
   c.seen = ns.now()
@@ -21,7 +25,7 @@ function ns.recordCharacter()
   -- without the profession window.
   if GetProfessions and GetProfessionInfo then
     c.prof = type(c.prof) == "table" and c.prof or {}
-    local seen = {}
+    local seen, whole = {}, true
     -- GetProfessions returns prof1, prof2, archaeology, fishing, cooking: any of them may be nil.
     local list = { GetProfessions() }
     for i = 1, 6 do
@@ -35,15 +39,27 @@ function ns.recordCharacter()
           if number(rank) then p.rank = rank end
           if number(max) then p.max = max end
           c.prof[name] = p
+        else
+          whole = false
         end
       end
     end
-    c.profSeen = seen
+    if next(seen) then
+      -- A profession the game could not name this time is not a dropped one.
+      if not whole then for name in pairs(type(c.profSeen) == "table" and c.profSeen or {}) do seen[name] = true end end
+      c.profSeen, c.noProf = seen, nil
+    elseif sure and whole then
+      c.profSeen, c.noProf = nil, true
+    elseif not leaving and not c.noProf and not rechecking then
+      -- Nothing: a character with no profession, or the game has not loaded them yet. Look again before believing it.
+      rechecking = true
+      ns.after(10, function() rechecking = false; pcall(ns.recordCharacter, false, true) end)
+    end
   end
 end
 
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "ZONE_CHANGED_NEW_AREA", "SKILL_LINES_CHANGED", "PLAYER_LOGOUT" }) do
-  ns.on(event, function() pcall(ns.recordCharacter) end)
+  ns.on(event, function() pcall(ns.recordCharacter, event == "PLAYER_LOGOUT") end)
 end
 
 -- One row per character of this realm and faction, richest first.
@@ -53,8 +69,10 @@ function ns.altsReport()
     local c = ns.db().chars[ch.key]
     if type(c) == "table" then
       local profs = {}
+      -- An empty list is what earlier versions left at logout: the saved ranks still stand.
+      local current = type(c.profSeen) == "table" and next(c.profSeen) and c.profSeen or nil
       for name, p in pairs(type(c.prof) == "table" and c.prof or {}) do
-        if type(p) == "table" and p.rank and (type(c.profSeen) ~= "table" or c.profSeen[name]) then
+        if type(p) == "table" and p.rank and not c.noProf and (not current or current[name]) then
           profs[#profs + 1] = { name = name, rank = p.rank, max = p.max }
         end
       end

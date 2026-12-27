@@ -39,6 +39,12 @@ Fixes from the test in game (26 December 2026):
 - **Level up**: a backup craft counts the crafts of its own step only, not those of the next step too.
 - **Hover text** follows the line under the mouse while a list scrolls, and the recipe you select in the profession window.
 
+Fixes from the second look in game (27 December 2026):
+
+- **Your saved recipes stay** when a character saved twice is joined. The newer copy often held only the profession's rank, and it replaced the recipes the older one had read. The mailbox, auctions and level-up choices last seen are kept the same way. If an earlier test build already emptied a character's recipes, open that profession's window once on that character and they are back.
+- **Your other characters show their professions again** in Ledger > Alts and Send to. The game answers "none" while a character logs out, and GoldCandle saved that. Ranks were never lost, so they show again at once. Rested experience is kept through a logout too.
+- **A profession window that opens before its recipes have loaded** no longer empties the recipes read before.
+
 Fixes from a full review of the addon before this release:
 
 - **Mail**: picking a second character in the mailbox list no longer puts their name over items attached for the first; it says so instead. **Open all** still takes the gold of every mail when your bags are full, and goes on past a mail that cannot be taken. Mail past its last day is no longer announced or counted. The Mail tab's Banker and the mailbox list's Banker role change together, and a second right-click on a group undoes **keep here**.

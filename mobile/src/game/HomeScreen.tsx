@@ -5,7 +5,7 @@
 import { readable } from "../play/readable";
 import { useMemo, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { BOSSES, HEROES, type HeroId } from "../play/engine";
@@ -27,6 +27,7 @@ import { HeroFigure } from "./HeroFigure";
 import { Nameplate } from "./Nameplate";
 import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
+import { PRESS, appear, rise } from "./motion";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const NAV = {
@@ -85,7 +86,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
     </View>
 
     {/* below 800 points of height the hero's head reaches the small line under the title: the title alone there, the whole logo on the others */}
-    <Animated.View entering={ZoomIn.duration(300)} style={[st.logo, { height: small ? 74 : height < 800 ? Math.round(112 * LOGO_TITLE) : 112 }]}>
+    <Animated.View entering={appear()} style={[st.logo, { height: small ? 74 : height < 800 ? Math.round(112 * LOGO_TITLE) : 112 }]}>
       <Image source={logo} style={{ width: "100%", height: small ? Math.round(74 / LOGO_TITLE) : 112 }} resizeMode="contain" accessibilityLabel="Trash Pull" />
     </Animated.View>
 
@@ -94,7 +95,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { left: 10 }]}>{left.map((m, i) => <Animated.View key={m.key} entering={FadeInLeft.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
-      <Animated.View key={heroId} entering={ZoomIn.springify().damping(14)} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
+      <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
         <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look} /></Animated.View>
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
@@ -109,13 +110,13 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
     </View>
 
     {/* the one button */}
-    <Animated.View entering={FadeInDown.delay(80).springify().damping(14)} style={st.pull}>
+    <Animated.View entering={rise(80)} style={st.pull}>
       <PlateButton label={g(lang, "pull")} sub={boss?.name[lang] ?? stage.name[lang]} art={face ?? KIND_ICON.hold!} icon={!face} ring={pick.heroic ? "#b77bff" : "#ff6a3a"} small={small} onPress={onPull} says={`PULL! ${boss?.name[lang] ?? stage.name[lang]}`}
         tag={`${pick.heroic ? `${g(lang, "heroicTag")} · ` : ""}${stage.length <= 75 ? g(lang, "oneMinute") : g(lang, "minutes", { n: Math.max(2, Math.round(stage.length / 60)) })}`} />
     </Animated.View>
 
     <View style={[st.nav, { paddingBottom: insets.bottom + 6 }]}>
-      {nav.map(([key, label]) => <Pressable key={key} onPress={() => go(key)} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.navItem, pressed && { transform: [{ scale: 0.93 }] }]}>
+      {nav.map(([key, label]) => <Pressable key={key} onPress={() => go(key)} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.navItem, pressed && { transform: [{ scale: PRESS }] }]}>
         <Image source={NAV[key]!} style={[st.navIcon, small && { width: 38, height: 38 }]} />
         <Text style={st.navText} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
         {key === "friends" && friendsOnline ? <View style={st.dot}><Text style={st.dotText}>{friendsOnline}</Text></View> : null}

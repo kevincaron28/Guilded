@@ -1,11 +1,12 @@
 // The classes as round faces, five to a row: the one chosen is lit, a started hero carries its level.
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE } from "../play/font";
 import { c } from "./words";
+import { PRESS, rise } from "../game/motion";
 
 export function ClassStrip({ lang, value, onPick, cell, levels, only, start, locked }: { lang: Lang; value: HeroId; onPick: (id: HeroId) => void; /** A face's size. */ cell: number;
   /** The campaign's heroes and their level: the others show dimmer. Left out where every class is equal (the daily crypt). */ levels?: Partial<Record<HeroId, number>>;
@@ -13,9 +14,9 @@ export function ClassStrip({ lang, value, onPick, cell, levels, only, start, loc
   return <View style={st.strip}>
     {HEROES.filter((d) => !only || only.includes(d.id)).map((d, i) => {
       const level = levels?.[d.id], mine = !levels || level !== undefined, on = d.id === value, shut = !!locked && !on;
-      return <Animated.View key={d.id} entering={FadeInDown.delay(i * 25)} style={st.cell}>
+      return <Animated.View key={d.id} entering={rise(i * 25)} style={st.cell}>
         <Pressable onPress={() => onPick(d.id)} disabled={shut} accessibilityRole="button" accessibilityState={{ selected: on, disabled: shut }} accessibilityLabel={`${d.name[lang]}${levels ? `. ${level !== undefined ? c(lang, "level", { n: level }) : c(lang, "notStarted")}` : ""}`}
-          style={({ pressed }) => [{ alignItems: "center" }, shut && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.92 }] }]}>
+          style={({ pressed }) => [{ alignItems: "center" }, shut && { opacity: 0.4 }, pressed && { transform: [{ scale: PRESS }] }]}>
           <View style={[st.ring, { width: cell, height: cell, borderRadius: cell / 2, borderColor: on ? "#fff3d0" : mine ? d.color : d.color + "88" }, on && { shadowColor: d.color, shadowOpacity: 1, shadowRadius: 12, elevation: 8, backgroundColor: d.color + "66" }]}>
             <Image source={PORTRAITS[d.id]} style={[{ width: cell - 6, height: cell - 6 }, !mine && !on && { opacity: 0.8 }]} />
           </View>

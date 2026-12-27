@@ -2,7 +2,7 @@
 // cutouts, the big orange plate, round medallions, the purse and the back button, so a page is put together from the same parts.
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType, type RefreshControlProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
@@ -10,6 +10,7 @@ import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { fitSize, fitWords } from "./textFit";
 import type { useKeyboardScroll } from "../useKeyboardScroll";
+import { FLOAT, FLOAT_MS, PRESS } from "./motion";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 export const HERO_ART: Record<HeroId, number> = {
@@ -34,11 +35,11 @@ export const GLASS = "rgba(18,8,24,0.72)";
 /** The dark every painted scene fades into. */
 export const NIGHT = "#0c0614";
 
-/** Slow breathing, for whoever stands on a scene. */
+/** Whoever stands on a scene floats a little, slowly, and never changes size (motion.ts); still on a phone whose animations are off. */
 export function useBreath() {
-  const bob = useSharedValue(0);
-  useEffect(() => { bob.value = withRepeat(withSequence(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.sin) })), -1); }, [bob]);
-  return useAnimatedStyle(() => ({ transform: [{ translateY: -5 * bob.value }, { scaleY: 1 + 0.018 * bob.value }] }));
+  const still = useReducedMotion(), bob = useSharedValue(0);
+  useEffect(() => { if (!still) bob.value = withRepeat(withTiming(1, { duration: FLOAT_MS, easing: Easing.inOut(Easing.sin) }), -1, true); }, [bob, still]);
+  return useAnimatedStyle(() => ({ transform: [{ translateY: -FLOAT * bob.value }] }));
 }
 
 /** A page of the game: its painted scene from edge to edge at the top, fading into the night its panels lie on; the way back, the title
@@ -80,7 +81,7 @@ export function GameTabs<T extends string>({ value, options, onChange, style }: 
   const { width } = useWindowDimensions(), room = (Math.min(width, 560) - 28 - 8 * (options.length - 1)) / options.length - 18;
   return <View style={[st.tabs, style]}>
     {options.map((o) => <Pressable key={o.value} onPress={() => { if (!o.locked) onChange(o.value); }} accessibilityRole="tab" accessibilityLabel={o.label} accessibilityState={{ selected: o.value === value, disabled: !!o.locked }}
-      style={({ pressed }) => [st.tab, o.value === value && st.tabOn, o.locked && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.96 }] }]}>
+      style={({ pressed }) => [st.tab, o.value === value && st.tabOn, o.locked && { opacity: 0.55 }, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.tabText, { fontSize: fitWords(o.label, 17, room - (o.locked ? 20 : 0)) }, o.value === value && { color: "#4a1802" }]} numberOfLines={1} adjustsFontSizeToFit>{o.label}</Text>
       {o.locked ? <Glyph k="lock" size={15} /> : null}
     </Pressable>)}
@@ -93,16 +94,13 @@ export function Ring({ art, size = 52, color = "#ffc94a", dim, icon }: { art: Im
   return <View style={[st.ring, { width: size, height: size, borderRadius: size / 2, borderColor: color }]}>{art ? <Image source={art} style={[{ width: inner, height: inner }, dim && { opacity: 0.45 }]} /> : null}</View>;
 }
 
-/** The one big button of a screen: the orange plate that beats like a heart, a round face on the left and what it starts under the word. */
+/** The one big button of a screen: the orange plate, which stands still (motion.ts), a round face on the left and what it starts under the word. */
 export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, small, disabled, onPress, says, base }: { label: string; sub?: string; art?: ImageSourcePropType; /** The art is an icon, not a face. */ icon?: boolean; ring?: string; /** The small sign on its top right corner. */ tag?: string;
   small?: boolean; disabled?: boolean; onPress: () => void; /** For a screen reader. */ says?: string; /** The word's largest size. */ base?: number }) {
   const { width } = useWindowDimensions();
-  const beat = useSharedValue(0);
-  useEffect(() => { beat.value = withRepeat(withSequence(withTiming(1, { duration: 420, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 520 }), withTiming(0, { duration: 500 })), -1); }, [beat]);
-  const beatStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.035 * beat.value }] }));
   const room = Math.min(width, 560) - 36 - 32 - (art ? 78 : 0) - 10, size = fitSize(label, base ?? (small ? 44 : 54), room);
-  return <Animated.View style={beatStyle}>
-    <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={says ?? label} style={({ pressed }) => [disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }, { translateY: 4 }] }]}>
+  return <View>
+    <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={says ?? label} style={({ pressed }) => [disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: PRESS }, { translateY: 2 }] }]}>
       <ImageBackground source={PLATE} resizeMode="stretch" style={[st.plate, { height: small ? 92 : 112 }]}>
         <View style={st.plateRow}>
           {art ? <View style={[st.face, { borderColor: ring }]}><Image source={art} style={icon ? st.faceIcon : st.faceImg} /></View> : null}
@@ -114,19 +112,19 @@ export function PlateButton({ label, sub, art, icon, ring = "#ff6a3a", tag, smal
         {tag ? <Text style={st.tag}>{tag}</Text> : null}
       </ImageBackground>
     </Pressable>
-  </Animated.View>;
+  </View>;
 }
 
 /** A smaller button in the plate's colours (claim a prize, a second way in). */
 export function GoldButton({ label, onPress, quiet, disabled, sub, room, style, children }: { label: string; onPress: () => void; /** How wide its words may be, where it shares a row. */ room?: number; /** Dark with a gold edge: beside a brighter one. */ quiet?: boolean; disabled?: boolean; /** A line of plain words under the label. */ sub?: string; style?: StyleProp<ViewStyle>; /** Instead of the label's words (a price with its coin). */ children?: ReactNode }) {
-  return <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} style={({ pressed }) => [st.gold, quiet && st.goldQuiet, disabled && { opacity: 0.45 }, style, pressed && { transform: [{ scale: 0.95 }, { translateY: 2 }] }]}>
+  return <Pressable onPress={onPress} disabled={!!disabled} accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} style={({ pressed }) => [st.gold, quiet && st.goldQuiet, disabled && { opacity: 0.45 }, style, pressed && { transform: [{ scale: PRESS }, { translateY: 2 }] }]}>
     {children ?? <Text style={[st.goldText, room ? { textAlign: "center", fontSize: fitWords(label, 18, room) } : null, quiet && { color: "#ffd98a" }]} numberOfLines={room ? 2 : 1} adjustsFontSizeToFit>{label}</Text>}
     {sub ? <Text style={[st.goldSub, quiet && { color: "#e8dcc8" }]}>{sub}</Text> : null}
   </Pressable>;
 }
 
 export function RoundBack({ label, onPress }: { label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.back, pressed && { transform: [{ scale: 0.92 }] }]}><Text style={st.backText}>◀</Text></Pressable>;
+  return <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.back, pressed && { transform: [{ scale: PRESS }] }]}><Text style={st.backText}>◀</Text></Pressable>;
 }
 
 export function Purse({ icon, n, label }: { icon: ImageSourcePropType; n: number; label: string }) {
@@ -139,7 +137,7 @@ export interface Medallion { key: string; label: string; sub?: string; art: Imag
 
 export function Medal({ m, small }: { m: Medallion; small: boolean }) {
   const size = small ? 52 : 62;
-  return <Pressable onPress={m.onPress} accessibilityRole="button" accessibilityLabel={`${m.label}${m.sub ? `. ${m.sub}` : ""}`} hitSlop={6} style={({ pressed }) => [st.medal, pressed && { transform: [{ scale: 0.93 }] }]}>
+  return <Pressable onPress={m.onPress} accessibilityRole="button" accessibilityLabel={`${m.label}${m.sub ? `. ${m.sub}` : ""}`} hitSlop={6} style={({ pressed }) => [st.medal, pressed && { transform: [{ scale: PRESS }] }]}>
     <View style={[st.medalRing, { width: size, height: size, borderRadius: size / 2, borderColor: m.color, shadowColor: m.color }]}><Image source={m.art} style={[{ width: size, height: size }, m.dim && { opacity: 0.6 }]} resizeMode="cover" /></View>
     {m.hot ? <View style={st.hot}><Text style={st.hotText}>!</Text></View> : null}
     <Text style={st.medalText} numberOfLines={2}>{m.label}</Text>

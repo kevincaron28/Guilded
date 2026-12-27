@@ -3,7 +3,7 @@
 import { SHORT_PHONE, fitWords } from "../game/textFit";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
@@ -18,6 +18,7 @@ import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPo
 import { GoldPill, ItemLine, effectsText } from "./bits";
 import { SLOT_ICON, itemIcon } from "./uiArt";
 import { c } from "./words";
+import { PRESS, appear } from "../game/motion";
 
 type Tab = "gear" | "bag" | "talents";
 
@@ -40,7 +41,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
   const better = (it: Item) => { const now = h.gear[it.slot]; return !now || itemScore(it) > itemScore(now); };
   const side = (slots: readonly Slot[]) => <View style={{ gap: small ? 7 : 10 }}>{slots.map((k) => {
     const it = h.gear[k], on = slot === k;
-    return <Pressable key={k} onPress={() => setSlot(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={SLOT_NAME[k][lang]} style={({ pressed }) => [pressed && { transform: [{ scale: 0.93 }] }]}>
+    return <Pressable key={k} onPress={() => setSlot(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={SLOT_NAME[k][lang]} style={({ pressed }) => [pressed && { transform: [{ scale: PRESS }] }]}>
       <Tile item={it} art={SLOT_ICON[k]!} size={cell} on={on} />
     </Pressable>;
   })}</View>;
@@ -58,7 +59,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
         {side(SLOTS.slice(0, 4))}
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-end" }}>
           <View style={st.shadow} />
-          <Animated.Image entering={ZoomIn.springify().damping(14)} source={HERO_ART[hero]} style={[{ width: size, height: size }, breath]} resizeMode="contain" />
+          <Animated.Image entering={appear()} source={HERO_ART[hero]} style={[{ width: size, height: size }, breath]} resizeMode="contain" />
         </View>
         {side(SLOTS.slice(4))}
       </View>
@@ -89,7 +90,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
       </Panel></Animated.View> : null}
       <Panel color="#a8642a" style={{ padding: 10 }}>
         <View style={st.grid}>
-          {bag.map((it) => <Pressable key={it.uid} onPress={() => setPicked(picked === it.uid ? null : it.uid)} accessibilityRole="button" accessibilityState={{ selected: picked === it.uid }} accessibilityLabel={SLOT_NAME[it.slot][lang]} style={({ pressed }) => [pressed && { transform: [{ scale: 0.93 }] }]}>
+          {bag.map((it) => <Pressable key={it.uid} onPress={() => setPicked(picked === it.uid ? null : it.uid)} accessibilityRole="button" accessibilityState={{ selected: picked === it.uid }} accessibilityLabel={SLOT_NAME[it.slot][lang]} style={({ pressed }) => [pressed && { transform: [{ scale: PRESS }] }]}>
             <Tile item={it} art={itemIcon(it)} size={tile} on={picked === it.uid} up={better(it)} />
           </Pressable>)}
           {Array.from({ length: Math.max(0, Math.min(BAG_SIZE, Math.max(20, Math.ceil(bag.length / 5) * 5)) - bag.length) }, (_, i) => <View key={`e${i}`} style={[st.tile, { width: tile, height: tile, opacity: 0.45 }]} />)}
@@ -107,7 +108,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
           <SectionTitle>{`${tree.name[lang]} · ${spent}`}</SectionTitle>
           {tree.talents.map((x) => {
             const r = h.talents[x.id] ?? 0, can = canLearn(hero, h.level, h.talents, x.id), locked = spent < x.row * ROW_POINTS, full = r >= x.max;
-            return <Pressable key={x.id} onPress={() => can && act(() => learn(save, hero, x.id))} disabled={!can} accessibilityRole="button" accessibilityLabel={`${x.name[lang]}. ${r}/${x.max}`} style={({ pressed }) => [pressed && { transform: [{ scale: 0.97 }] }]}>
+            return <Pressable key={x.id} onPress={() => can && act(() => learn(save, hero, x.id))} disabled={!can} accessibilityRole="button" accessibilityLabel={`${x.name[lang]}. ${r}/${x.max}`} style={({ pressed }) => [pressed && { transform: [{ scale: PRESS }] }]}>
               <Panel color={full ? "#ffc94a" : r ? "#7fd67f" : undefined} style={[st.talent, locked && { opacity: 0.55 }]}>
                 <View style={[st.points, { borderColor: full ? "#ffc94a" : r ? "#7fd67f" : "#8a7aa8" }]}>{locked ? <Glyph k="lock" size={22} /> : <Text style={[st.pointsText, { color: full ? "#ffd23c" : r ? "#9be08a" : "#cbbfe0" }]}>{r}/{x.max}</Text>}</View>
                 <View style={{ flex: 1 }}>

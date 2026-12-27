@@ -3,11 +3,11 @@
 // one thing to try next. A won fight is one picture worth keeping: the hero, large, over the zone it was won in.
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, ZoomIn, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { Confetti } from "../game/EventBanner";
-import { sceneOf } from "../game/gameKit";
+import { sceneOf, useBreath } from "../game/gameKit";
 import { HeroFigure } from "../game/HeroFigure";
 import { Glyph } from "../play/Glyph";
 import { HERO_LOOK } from "../play/looks";
@@ -20,6 +20,7 @@ import { QUALITY_COLOR, QUALITY_NAME, SETS, SLOT_NAME, STATS, STAT_NAME, itemNam
 import { itemIcon } from "./uiArt";
 import { WIN_NIGHT, winArt } from "./winArt";
 import { c } from "./words";
+import { PRESS, appear } from "../game/motion";
 
 /** A coin or a spark thrown from the middle: out in a direction, then down. */
 function Bit({ i, of, color, delay }: { i: number; of: number; color: string; delay: number }) {
@@ -39,9 +40,9 @@ function Rays({ color, big }: { color: string; big: number }) {
   const turn = useSharedValue(0), open = useSharedValue(0);
   useEffect(() => {
     turn.value = withRepeat(withTiming(360, { duration: 16000, easing: Easing.linear }), -1);
-    open.value = withDelay(350, withSequence(withTiming(1.25, { duration: 220 }), withTiming(1, { duration: 260 })));
+    open.value = withDelay(350, withTiming(1, { duration: 400 }));
   }, [turn, open]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }, { scale: open.value }] }));
+  const style = useAnimatedStyle(() => ({ opacity: open.value, transform: [{ rotate: `${turn.value}deg` }] }));
   return <Animated.View style={[st.rays, { width: big, height: big }, style]} pointerEvents="none">
     {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={[st.ray, { height: big, backgroundColor: color, transform: [{ rotate: `${i * 30}deg` }] }, i % 2 === 1 && { width: 10, opacity: 0.14 }]} />)}
   </Animated.View>;
@@ -63,22 +64,20 @@ export function VictoryScene({ zone, height }: { zone: string; height: number })
 export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: number; stars: number; size: number }) {
   const wear = HERO_LOOK.wear?.(hero) ?? {}, dressed = !!(wear.set ?? wear.back ?? wear.pet);
   const art = winArt(hero, tier), wash = HERO_LOOK.tint;
-  const bob = useSharedValue(0);
-  useEffect(() => { bob.value = withDelay(700, withRepeat(withSequence(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.sin) })), -1)); }, [bob]);
-  const breathe = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * bob.value }, { scale: 1 + 0.015 * bob.value }] }));
+  const float = useBreath();
   const star = Math.round(size * 0.2);
   return <View style={[st.hero, { height: size + star * 0.45 }]}>
     <View style={[st.center, { top: size * 0.5 }]} pointerEvents="none"><Rays color="#ffe08a" big={size * 1.35} /></View>
     <View style={[st.center, { top: size * 0.55 }]} pointerEvents="none">{Array.from({ length: 22 }, (_, i) => <Bit key={i} i={i} of={22} delay={260} color={COINS[i % 3]!} />)}</View>
     <View style={[st.ground, { width: size * 0.8, top: size * 0.9 }]} />
-    <Animated.View entering={ZoomIn.springify().damping(9).stiffness(160)}>
-      <Animated.View style={breathe}>
+    <Animated.View entering={appear()}>
+      <Animated.View style={float}>
         {dressed ? <HeroFigure hero={hero} size={size} outfit={wear} strike {...(wear.set ? {} : { plain: art })} /> : <Image source={art} style={{ width: size, height: size }} />}
         {wash && !wear.set ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] }]} /> : null}
       </Animated.View>
     </Animated.View>
     <View style={[st.stars, { top: size - star * 0.85 }]}>
-      {[1, 2, 3].map((n) => <Animated.View key={n} entering={ZoomIn.delay(250 + n * 260).springify().damping(7)} style={n === 2 ? { marginTop: star * 0.16 } : undefined}>
+      {[1, 2, 3].map((n) => <Animated.View key={n} entering={appear(250 + n * 260)} style={n === 2 ? { marginTop: star * 0.16 } : undefined}>
         <Glyph k={n <= stars ? "star" : "starEmpty"} size={n === 2 ? Math.round(star * 1.25) : star} />
       </Animated.View>)}
     </View>
@@ -100,7 +99,7 @@ export function LootReveal({ lang, items, gear, bagFull, onWear }: { lang: Lang;
 function LootLine({ lang, item, was, delay, worn, onWear }: { lang: Lang; item: Item; was: Item | undefined; delay: number; worn?: boolean; onWear?: () => void }) {
   const gain = Math.round((itemScore(item) - (was ? itemScore(was) : 0)) * 10) / 10, better = gain > 0, stats = itemStats(item), color = QUALITY_COLOR[item.quality]!;
   const tag = item.unique ? c(lang, "bossItem") : item.set !== undefined ? c(lang, "setPiece") : QUALITY_NAME[item.quality]![lang];
-  return <Animated.View entering={ZoomIn.delay(delay).springify().damping(11).stiffness(180)} style={[st.line, { borderColor: color, shadowColor: color }]}>
+  return <Animated.View entering={appear(delay)} style={[st.line, { borderColor: color, shadowColor: color }]}>
     <View style={[st.tile, { borderColor: color }]}><Image source={itemIcon(item)} style={st.icon} /></View>
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={[st.tag, { color }]} numberOfLines={1} adjustsFontSizeToFit>{tag.toUpperCase()} · {SLOT_NAME[item.slot][lang].toUpperCase()}</Text>
@@ -110,7 +109,7 @@ function LootLine({ lang, item, was, delay, worn, onWear }: { lang: Lang; item: 
       {item.set !== undefined && SETS[item.set] ? <Text style={[st.perk, { color: "#4fd1c5" }]}>{c(lang, "setOf", { name: SETS[item.set]!.name[lang] })}</Text> : null}
       {onWear && better ? null : <Text style={st.stats}>{better ? `▲ ${c(lang, "better")}` : c(lang, "forBags")}</Text>}
     </View>
-    {onWear && better ? <Pressable onPress={onWear} disabled={!!worn} accessibilityRole="button" accessibilityLabel={c(lang, worn ? "wornNow" : "wearIt")} style={({ pressed }) => [st.wear, worn && st.wearOn, pressed && { transform: [{ scale: 0.96 }] }]}>
+    {onWear && better ? <Pressable onPress={onWear} disabled={!!worn} accessibilityRole="button" accessibilityLabel={c(lang, worn ? "wornNow" : "wearIt")} style={({ pressed }) => [st.wear, worn && st.wearOn, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.wearText, worn && { color: "#b9ffb0", fontSize: 24 }]} numberOfLines={1}>{worn ? "✓" : c(lang, "wearIt")}</Text>
     </Pressable> : null}
   </Animated.View>;
@@ -132,7 +131,7 @@ export function FallCard({ lang, fall, gear, short }: { lang: Lang; fall: Fall; 
   const title = fall.by === null ? c(lang, "fallTime") : c(lang, "fallBy", { name: killer ?? c(lang, "fallHorde") });
   const sub = fall.left !== null ? c(lang, "fallLeft", { name: bossName, n: fall.left }) : c(lang, "fallBefore", { name: bossName });
   const tip = c(lang, fall.pull ? "tipPull" : gear ? "tipGear" : fall.by === null ? "tipTime" : byBoss ? "tipBoss" : "tipHorde");
-  return <Animated.View entering={ZoomIn.delay(200).springify().damping(11)} style={st.fall}>
+  return <Animated.View entering={appear(200)} style={st.fall}>
     {face ? <Image source={face} style={[st.face, short && { width: 88, height: 88 }]} /> : null}
     <Outlined size={title.length > 26 ? 20 : 25} color="#ffe0d0" edge="#3a0a08" lines={2}>{title}</Outlined>
     <Text style={st.fallSub}>{sub}</Text>

@@ -34,6 +34,38 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
 5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
 
+## Weekly crypt race (planned for the 2 February update)
+
+Kevin, 26 December 2026: "Plan it for Feb 2". Planned only: nothing is built. Building it, merging it and sending it to Google Play each wait for his yes.
+Why this one: the crypt is the same fight for everyone and reads no gear, and better play wins it. Gear outweighs skill in keyed dungeons.
+The measurements are in his document "Can Trash Pull be a competitive game?" (26 December 2026).
+
+**The smallest first version**
+
+- [ ] One crypt a week, from Monday, with **one class for everyone**, so no class needs rebalancing first (with the same scripted player the shaman scored 24% under the rogue).
+- [ ] Practise as often as you like. **Ten tries count, and the best three are added up**: one run is too random to name a winner.
+- [ ] **Who can enter: every player**, with the game's own online account (`TrashPullPlayer`, no Discord). Today only members of a Discord server with Guilded get a scored crypt; everyone else can only practise.
+- [ ] One world board, with my friends marked, and my place shown when I am below the rows sent.
+- [ ] The prize is a title or a frame for the week. Never embers, gold or gear, and never money.
+
+**Server work, before any board opens**
+
+- [ ] The bot replays each weekly run, as `src/services/daily-run.ts` does for the daily crypt, with the weekly crypt's harder numbers (`mobile/src/game/weeklyCrypt.ts`), and keeps its own score.
+- [ ] **One run, one player**: a run counts only for the player who played it. The daily crypt gets the same check.
+- [ ] **A time check**: a run's length has to fit the real time since it started.
+- [ ] The bot picks the week's crypt on Monday, so everyone starts together.
+- [ ] The privacy pages and Play Console's Data safety form: names and scores on a public board.
+
+A program that plays by itself can't be fully stopped, which is why prizes are looks only.
+
+**Order:** the bot first (database table and checks), then the game version. The update comes out on Tuesday 2 February, so the first race can start on Monday 8 February, the day before the Season of Frost.
+
+**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. If the race is late, the pack goes out without it.
+
+**Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
+
+- [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
+
 ## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
 
 Kevin: "we should add this and use play games to login by default?" Details in [TRASH_PULL_PLAY_GAMES.md](TRASH_PULL_PLAY_GAMES.md).

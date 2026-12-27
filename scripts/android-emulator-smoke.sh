@@ -41,7 +41,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 if [ -n "${STORE_SHOTS:-}" ]; then
   adb install -r "$apk"
-  status=0; python3 "$here/trash-pull-store-shots.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$STORE_SHOTS" || status=$?
+  status=0; python3 "$here/trash-pull-motion-clip.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$STORE_SHOTS" || status=$?
   adb emu kill || true
   exit $status
 fi

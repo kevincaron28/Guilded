@@ -1,0 +1,22 @@
+name: Trash Pull menu motion film (temporary, never merged)
+on:
+  workflow_call:
+    inputs:
+      which: { type: string, required: true }
+      run: { type: string, required: true }
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ inputs.run }} -n game-apk -D apk || { echo "::error::no apk"; exit 1; }
+      - run: pip install --user pillow || pip install --user --break-system-packages pillow
+      - run: STORE_SHOTS=${{ inputs.which }} bash scripts/android-emulator-smoke.sh "$PWD/apk/game.apk" top.kcaron.trashpull shots
+      - name: Films on a branch of their own
+        if: always()
+        run: |
+          mkdir out && cd out && git init -q && git checkout -q -b "trash-pull-motion-${{ inputs.which }}" && cp ../shots/* . 
+          git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Temporary: menu motion, ${{ inputs.which }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:trash-pull-motion-${{ inputs.which }}"

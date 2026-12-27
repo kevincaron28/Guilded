@@ -320,6 +320,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
+      coreOnly: isPrivateRaid(raid),
       ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
@@ -766,7 +767,7 @@ async function postFillCall(interaction: ChatInputCommandInteraction, guildId: s
   const lines = [
     t(lang, "fill.title", { raid: raid.title, core: core ? ` (${core.name})` : "", time: `<t:${when}:F>`, relative: `<t:${when}:R>` }),
     t(lang, "fill.spots", { spots }),
-    ...(missing ? [t(lang, "fill.missing", { count: missing })] : []),
+    ...(missing ? [t(lang, isPrivateRaid(raid) ? "fill.missingCore" : "fill.missing", { count: missing })] : []),
     ...(extra ? [extra] : []),
     link ? t(lang, "fill.link", { link }) : t(lang, "fill.command"),
     ...(bench.length ? [`${t(lang, "fill.bench")} ${bench.map((id) => `<@${id}>`).join(" ")}`] : [])

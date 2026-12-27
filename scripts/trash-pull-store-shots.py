@@ -63,11 +63,6 @@ def main():
     for tool in ("iptables", "ip6tables"):
         shell(f"{tool} -I OUTPUT ! -o lo -p tcp -m multiport --dports 80,443 -j REJECT; {tool} -I OUTPUT ! -o lo -p udp --dport 53 -j REJECT; {tool} -I OUTPUT ! -o lo -p udp --dport 443 -j REJECT")
     print("rules:", shell("iptables -S OUTPUT").strip())
-    # the phone's own bar at the top left empty
-    shell("settings put secure icon_blacklist clock,battery,wifi,mobile,airplane,alarm_clock,volume,rotate,cast,vpn,ethernet,bluetooth,location,zen,mute,speakerphone,hotspot,sync_failing,sync_active,managed_profile,ime,nfc,tty,data_saver")
-    shell("settings put global sysui_demo_allowed 1")
-    for c in ("enter", "notifications -e visible false", "status -e volume hide", "network -e wifi hide -e mobile hide -e airplane hide -e nosim hide"):
-        shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
     if LANG == "fr":
         shell("setprop persist.sys.locale fr-CA; settings put system system_locales fr-CA; stop; sleep 3; start"); time.sleep(20)
         for _ in range(60):
@@ -75,6 +70,11 @@ def main():
             time.sleep(3)
         time.sleep(15); shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
         print("locale:", shell(f"cmd locale set-app-locales {PKG} --user 0 --locales fr-CA; cmd locale get-app-locales {PKG} --user 0", check=False).strip())
+    # the phone's own bar at the top left empty (after the restart for French, which brings it back)
+    shell("settings put secure icon_blacklist clock,battery,wifi,mobile,airplane,alarm_clock,volume,rotate,cast,vpn,ethernet,bluetooth,location,zen,mute,speakerphone,hotspot,sync_failing,sync_active,managed_profile,ime,nfc,tty,data_saver")
+    shell("settings put global sysui_demo_allowed 1")
+    for c in ("enter", "notifications -e visible false", "status -e volume hide", "network -e wifi hide -e mobile hide -e airplane hide -e nosim hide"):
+        shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
     # the first start makes the game's own storage
     shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(25)

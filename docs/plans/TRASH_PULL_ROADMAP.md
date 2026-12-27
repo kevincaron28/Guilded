@@ -96,7 +96,7 @@ Original art only, in the game's own hand-painted style, with no text in the pic
 
 ## How menus move (Kevin, 27 December 2026: "the zoom in and out type shake is very intense")
 
-Every page outside a fight, the shop included, takes its motion from `mobile/src/game/motion.ts`:
+Every page and every word over a fight, the shop included, takes its motion from `mobile/src/game/motion.ts`:
 
 | Moment | Motion |
 | --- | --- |
@@ -104,12 +104,11 @@ Every page outside a fight, the shop included, takes its motion from `mobile/src
 | A hero or boss stands on a scene | `useBreath()`: floats 3 points, 2.2 s each way, same size |
 | A button stands | Still |
 | A button is pressed | `PRESS`: 98% of its size |
+| A word over a fight (the count, GO!, a chest, a new power) | `pop()`: one 0.17 s pop from 75% of its size, with a fade. "Calm them a bit" (Kevin) |
 | Never | A zoom, a spring, a bounce, a loop that changes a size |
 
 The shake was a library change: the springs in the code were written for reanimated 3, and version 4's are far stronger, so things grew to 1.7 times
 their size and swung for two seconds. The test phones have animations off, so no check saw it; `calmMenus.test.ts` now refuses it.
-
-The words over a fight (the count, GO!, chests, a new power) keep their bounce, in `GameScreen.tsx` and `BlitzHud.tsx`: "Leave fights as is" (Kevin, 27 December 2026).
 
 ## Launch numbers
 

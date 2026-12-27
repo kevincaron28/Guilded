@@ -12,7 +12,7 @@ Kevin's yes to this version. Dates, the store text and the pictures' order are t
 - The world board, settings, sign-in, season, codex and Frostfall pages in the home's look (#1984).
 - No more white patches in the painted monsters and heroes (#1974).
 - The Remove ads price beside the bonus buttons, and the supporter pack, which stays hidden until it is on sale (#1977).
-- Calm menus: nothing zooms, bounces or shakes any more, and a hero or a fight's card no longer stays invisible now and then (Kevin, 27 December).
+- Calm menus and fight words: nothing swings or shakes any more, and a hero or a fight's card no longer stays invisible now and then (Kevin, 27 December).
 - Wins and losses counted by zone, without names, for the launch numbers (#1976). The bot must have its update first.
 - Play Games starts with the app, and Google's Sidekick button has a clear spot (#1989). Sidekick itself is a switch in Play Console.
 

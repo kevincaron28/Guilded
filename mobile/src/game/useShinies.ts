@@ -23,6 +23,5 @@ export function useShinies(link: CoopLink, onChange: (a: Account) => void): void
       if (moved) a.shiny = { ...a.shiny!, bought: bought! };
       if (opened || moved) { await writeAccount(a); onChange(a); }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- onChange is the page's setState
   }, [offered, bought]);
 }

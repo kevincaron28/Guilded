@@ -50,6 +50,13 @@ minute.
 | 8 | The same with World PvP | Same; there is no Arena choice on WoW Forever (AN2) |
 | 9 | Out of any group: `/guilded sim start`. On the EPGP page pick a guildmate with a first and last name and press Award EP with 5. Then `/guilded bid start 10 Lionheart Helm`, whisper yourself `10` and type `/guilded bid award`. Last, `/guilded sim clear` **before any `/reload`** | The EP lands on the full name; the Loot page shows Lionheart Helm for your full name with 10 GP charged; the clear takes both back, so nothing reaches Discord (#1981) |
 
+Only on a test build made after the promote button fix of 27 December (the build of 26 December, ae8df2c4, does not have it):
+
+| # | Do this | It is right when |
+|---|---|---|
+| 9a | `/guilded promote` as an officer, with someone ready in the lowest rank (or a second character of yours the bot lists as an alt: the Alt button). Click the button once | The button stays in its place, greyed, "Waiting for the game", for a few seconds (up to about 15), then lights up again with the clicks left. The row names the next rank |
+| 9b | Keep clicking each time it lights up | The person ends at Member (or Alt), the row and the button go away, and nobody stays in Mute. If the game refuses a step, the row says "still ...: click again" within about 20 seconds |
+
 ## 3. With a raid or a group
 
 | # | Do this | It is right when |
@@ -65,4 +72,5 @@ minute.
 | Date | Check | What was wrong | Fixed in |
 |---|---|---|---|
 | 26 December 2026 | 14 (seen by a guildmate on their own install, not on the test build) | After a finished Blackrock Spire run and the group's end, a red "unit menu ... secret string value" line in chat: the right-click menu compared a name the game was hiding. In every version since 9.6.0 | Pull request "Addon: no error on a player whose name the game hides" |
+| 27 December 2026 | Reported by Kevin from the released 10.3.0; the test build ae8df2c4 has it too | The Ready to promote button went away after the first of its three clicks, so people stayed in Mute | Pull request "Ready to promote: the button stays until the right rank is reached" |
 | | | | |

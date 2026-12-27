@@ -9,10 +9,9 @@
 // Run it after scripts/extract-recipes.mjs, then `npm run reagents:build` (which writes the categories into Reagents.lua and
 // data/recipes/catalog.json).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCsv, table, latestBuild } from "./extract-recipes.mjs";
+import { parseCsv, table, tablesDir, latestBuild } from "./extract-recipes.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -20,7 +19,7 @@ const opt = (name) => { const i = args.indexOf(`--${name}`); return i >= 0 ? arg
 
 async function main() {
   const build = opt("build") || (opt("dir") ? "local" : await latestBuild());
-  const dir = opt("dir") || join(tmpdir(), `guilded-recipes-${build}`);
+  const dir = opt("dir") || tablesDir(build);
   mkdirSync(dir, { recursive: true });
   const [items, sparse] = await Promise.all(["Item", "ItemSparse"].map((t) => table(t, build, dir)));
   const item = new Map(items.map((r) => [r.ID, r]));

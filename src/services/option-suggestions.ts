@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { currentEdition } from "./edition-context.js";
-import { AVAILABILITY, DURATIONS, EP_REASONS, FOREVER_SPECS, GP_REASONS, PROFESSIONS, RACES, REVERSE_REASONS, WEEKDAYS, pick } from "../wow-data.js";
+import { editionSpecs } from "./edition-facts.js";
+import { AVAILABILITY, DURATIONS, EP_REASONS, GP_REASONS, PROFESSIONS, RACES, REVERSE_REASONS, WEEKDAYS, pick } from "../wow-data.js";
 import { formatRaidTime, parseRaidTime } from "./raid-time.js";
 
 // What autocomplete offers for the free-text options of the slash commands.
@@ -12,10 +13,11 @@ export const raceSuggestions = (query: string) => pick(RACES, query);
 export const professionSuggestions = (query: string) => pick(PROFESSIONS, query);
 export const availabilitySuggestions = (query: string) => pick(AVAILABILITY, query);
 
-// Specs for the class already chosen in the same command; every spec when none is.
-export function specSuggestions(className: string | null, query: string): Suggestion[] {
-  const known = className ? FOREVER_SPECS[className] : undefined;
-  return pick(known ?? [...new Set(Object.values(FOREVER_SPECS).flat())], query);
+// Specs for the class already chosen in the same command; every spec of the guild's WoW version when none is.
+export function specSuggestions(className: string | null, query: string, edition = "forever"): Suggestion[] {
+  const specs = editionSpecs(edition);
+  const known = className ? specs[className] : undefined;
+  return pick(known ?? [...new Set(Object.values(specs).flat())], query);
 }
 
 export function reasonSuggestions(subcommand: string | null, query: string): Suggestion[] {

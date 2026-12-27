@@ -88,7 +88,7 @@ export const CAMPAIGN_BOSSES: B[] = [
   // Brightvale
   named("gnashfang", "Gnashfang the Pack Leader", "Grincecroc, chef de meute", 900, 70, 14, 26, ["dash", "summon"], { adds: "meadow_wolf" }),
   named("waxwick", "Old Waxwick", "Vieux Mèche-de-cire", 1000, 55, 14, 24, ["summon", "nova"], { adds: "candle_digger", shot: "fire" }),
-  named("tusker", "Tusker the Unbroken", "Défenseur l'Indompté", 1100, 60, 16, 28, ["dash", "leap"]),
+  named("tusker", "Tusker the Unbroken", "Boutoir l'Indompté", 1100, 60, 16, 28, ["dash", "leap"]),
   named("burrowmaw", "Burrowmaw", "Gueule-de-terrier", 1150, 50, 16, 30, ["leap", "bog"]),
   named("candlelord", "Taper the Candle-King", "Bougie, roi des chandelles", 1200, 55, 15, 26, ["barrage", "summon"], { adds: "candle_tosser" }),
   named("old_bristleback", "Old Bristleback", "Vieux Dos-Hérissé", 1900, 62, 20, 40, ["dash", "leap"]),
@@ -303,7 +303,7 @@ export const ZONES: ZoneDef[] = [
       ["hunt", "gnashfang", t("Wolves at the Fence", "Des loups à la clôture"), t("A pack has been taking the abbey's sheep. Find the leader.", "Une meute vole les moutons de l'abbaye. Trouve son chef.")],
       ["hold", undefined, t("Hold the Mill Road", "Tenir la route du moulin"), t("Diggers swarm the road. Keep it open until the wagons pass.", "Les creuseurs envahissent la route. Tiens-la ouverte jusqu'au passage des charrettes.")],
       ["hunt", "waxwick", t("Old Waxwick", "Vieux Mèche-de-cire"), t("A digger with a candle as tall as he is leads the raids.", "Un creuseur à la chandelle aussi grande que lui mène les raids.")],
-      ["elite", "tusker", t("The Unbroken Boar", "Le sanglier indompté"), t("No hunter has brought down Tusker. Be the first.", "Aucun chasseur n'a abattu Défenseur. Sois le premier.")],
+      ["elite", "tusker", t("The Unbroken Boar", "Le sanglier indompté"), t("No hunter has brought down Tusker. Be the first.", "Aucun chasseur n'a abattu Boutoir. Sois le premier.")],
       ["hold", undefined, t("Night at the Abbey", "Nuit à l'abbaye"), t("The abbey bells ring all night. Stand at the gate.", "Les cloches sonnent toute la nuit. Garde la porte.")],
       ["hunt", "burrowmaw", t("Burrowmaw", "Gueule-de-terrier"), t("Something huge is digging under the farms.", "Quelque chose d'énorme creuse sous les fermes.")],
       ["hunt", "candlelord", t("The Candle-King", "Le roi des chandelles"), t("The diggers crowned a king. Snuff him out.", "Les creuseurs ont couronné un roi. Éteins-le.")],

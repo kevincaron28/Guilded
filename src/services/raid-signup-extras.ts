@@ -15,14 +15,14 @@ type Db = Pick<PrismaClient, "character" | "member" | "raidCoreMember" | "raidSi
 
 export const RAID_ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
 
-// The roles a class can fill in a WoW Forever (Classic talents) raid. Bear druids tank in Feral, which the spec
-// table counts as melee, so the tank classes are listed here. Unknown class: every role.
-const CLASSIC_TANKS = new Set(["Warrior", "Paladin", "Druid"]);
+// The roles a class can fill in a raid. Bear druids tank in Feral on Classic talents, which the spec table counts as
+// melee, so the tank classes are listed here; the last three exist on Mists Classic or Retail only. Unknown class: every role.
+const TANK_CLASSES = new Set(["Warrior", "Paladin", "Druid", "Death Knight", "Monk", "Demon Hunter"]);
 export function rolesForClass(className: string | null | undefined): RaidRole[] {
   if (!className) return RAID_ROLES;
   const known = specsForRole(className, "DPS").length > 0 || specsForRole(className, "HEALER").length > 0;
   if (!known) return RAID_ROLES;
-  const tank = CLASSIC_TANKS.has(className.trim().replace(/^\w/, letter => letter.toUpperCase()));
+  const tank = TANK_CLASSES.has(className.trim().replace(/(^|\s)\w/g, letter => letter.toUpperCase()));
   return RAID_ROLES.filter(role => role === "TANK" ? tank : specsForRole(className, role).length > 0);
 }
 

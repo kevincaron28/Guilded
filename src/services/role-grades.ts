@@ -42,6 +42,14 @@ export const ROLE_GRADE_RULES = {
   }
 } as const;
 
+/** (27 December 2026, Kevin: "start the role grades as beta and say the timmings will be adjusted") Role grades show as beta wherever
+ * players see one, with this line, until the weights and timings are tuned on enough runs (roadmap G8). Same words on the website,
+ * Discord, the phone app (through roles.json) and the addon. */
+export const ROLE_GRADES_BETA = {
+  en: "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change.",
+  fr: "Bêta : les notes par rôle sont nouvelles. Leurs temps et leurs poids seront ajustés à mesure que d'autres parcours arrivent, alors les notes peuvent encore changer."
+} as const;
+
 export type GradeRole = "TANK" | "HEALER" | "DPS";
 export const GRADE_ROLES: readonly GradeRole[] = ["TANK", "HEALER", "DPS"];
 type Metric = "dps" | "hps" | "interrupts" | "dispels" | "survival" | "time" | "takenShare" | "avoidable";
@@ -168,6 +176,55 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
   return out;
 }
 
+// ---- One clear, one run (27 December 2026) ----
+// Each party member's addon can report the same clear under its own run id, and members whose clocks started at different moments
+// (one zoned in later, another pulled first) report different lengths. The website reads those copies as one run (public-run-merge.ts,
+// PR 2000), but the grades still counted each copy: a dungeon with 8 copies of 4 clears reached 10 runs twice as fast, and a player was
+// compared with their own other copy. Copies of one dungeon whose finishes are within two minutes and whose parties mostly agree are one
+// clear: it is graded once, from the copy whose meter covers the most players, and every copy's rows get that grade.
+/** Everyone sees the final boss die at the same moment; the rest is clock and sync slack (as public-run-merge.ts SAME_FINISH_SEC). */
+export const SAME_CLEAR_FINISH_SEC = 120;
+/** Share of the larger party that must be in both copies (as PUBLIC_LIMITS.agreePlayers). */
+export const SAME_CLEAR_PARTY_SHARE = 0.6;
+
+export interface ClearCopy { runRef: string; dungeonKey: string; endedAt?: Date | null; reporters?: number; meterSec: number | null; players: readonly Pick<GradePlayer, "character" | "meterDamage" | "meterHealing" | "meterTaken">[] }
+/** First name, lower case: older uploads name a Forever character "Hulke" where other copies say "Hulke Hogan". */
+const firstNameOf = (name: string) => characterKeyOf(name).split(/\s+/)[0] ?? "";
+const meteredPlayers = (run: ClearCopy) => run.players.filter((p) => (p.meterDamage ?? 0) > 0 || (p.meterHealing ?? 0) > 0 || (p.meterTaken ?? 0) > 0).length;
+/** Which copy grades the clear: the meter for the most players, then the most reporters, then the longest meter window, then the run id. */
+const gradesBetter = (a: ClearCopy, b: ClearCopy) =>
+  meteredPlayers(b) - meteredPlayers(a) || (b.reporters ?? 1) - (a.reporters ?? 1) || (b.meterSec ?? 0) - (a.meterSec ?? 0) || a.runRef.localeCompare(b.runRef);
+
+/** Whether two stored runs are copies of one clear: the same dungeon, finishes within two minutes, mostly the same party. */
+export function sameClearCopy(a: ClearCopy, b: ClearCopy): boolean {
+  if (a.dungeonKey !== b.dungeonKey || !a.endedAt || !b.endedAt) return false;
+  if (Math.abs(a.endedAt.getTime() - b.endedAt.getTime()) > SAME_CLEAR_FINISH_SEC * 1000) return false;
+  const mine = new Set(a.players.map((p) => firstNameOf(p.character)));
+  const shared = new Set(b.players.map((p) => firstNameOf(p.character)).filter((name) => mine.has(name))).size;
+  return shared / Math.max(a.players.length, b.players.length, 1) >= SAME_CLEAR_PARTY_SHARE;
+}
+
+/** One copy per clear (the one gradesBetter picks), and for every run id the id of the copy that grades it. */
+export function oneCopyPerClear<T extends ClearCopy>(runs: readonly T[]): { kept: T[]; gradedBy: Map<string, string> } {
+  const groups: T[][] = [];
+  const byDungeon = new Map<string, T[][]>();
+  const ordered = [...runs].sort((a, b) => (a.endedAt?.getTime() ?? 0) - (b.endedAt?.getTime() ?? 0));
+  for (const run of ordered) {
+    const open = byDungeon.get(run.dungeonKey) ?? [];
+    const group = open.find((members) => members.some((other) => sameClearCopy(other, run)));
+    if (group) { group.push(run); continue; }
+    const fresh = [run];
+    groups.push(fresh); open.push(fresh); byDungeon.set(run.dungeonKey, open);
+  }
+  const kept: T[] = [], gradedBy = new Map<string, string>();
+  for (const group of groups) {
+    const best = [...group].sort(gradesBetter)[0]!;
+    kept.push(best);
+    for (const copy of group) gradedBy.set(copy.runRef, best.runRef);
+  }
+  return { kept, gradedBy };
+}
+
 /** Warcraft Logs style colour of a grade: 100 gold, 99 pink, 95 orange, 75 purple, 50 blue, 25 green, else grey. */
 export function gradeTier(grade: number): { name: string; hex: string } {
   if (grade >= 100) return { name: "gold", hex: "e5cc80" };
@@ -219,9 +276,11 @@ export function countGradable(runs: readonly GradeRun[]): Map<string, number> {
   return counts;
 }
 
-function noteProgress(since: Date, runs: readonly GradeRun[], only?: readonly number[]): void {
+function noteProgress(since: Date, runs: readonly GradeRun[], only?: readonly number[], gradedBy?: ReadonlyMap<string, string>): void {
   const counts = countGradable(runs);
   const keys = new Map(runs.map((run) => [run.runRef, run.dungeonKey] as const));
+  // A copy that another copy grades still finds its dungeon, so its result card can say how many runs are missing.
+  for (const [ref, by] of gradedBy ?? []) { const key = keys.get(by); if (key !== undefined && !keys.has(ref)) keys.set(ref, key); }
   if (!only) { counted = { since: since.getTime(), full: true, counts, keys }; return; }
   if (counted?.since !== since.getTime()) counted = { since: since.getTime(), full: false, counts: new Map(), keys: new Map() };
   // A pass over some dungeons replaces their counts and leaves the others as they were.
@@ -241,6 +300,15 @@ export function gradeProgress(role: GradeRole): { dungeonKey: string; runs: numb
     .sort((a, b) => b.runs - a.runs || a.dungeonKey.localeCompare(b.dungeonKey));
 }
 
+/** A copy may name the player by first name only ("Hulke") where the grading copy says "Hulke Hogan": the grading copy's name for them. */
+function gradedName(runs: ReadonlyMap<string, GradeRun>, ref: string | undefined, character: string): string {
+  if (!ref) return character;
+  const run = runs.get(ref);
+  const first = firstNameOf(character);
+  const hits = (run?.players ?? []).filter((p) => firstNameOf(p.character) === first);
+  return hits.length === 1 ? hits[0]!.character : character;
+}
+
 /** Recomputes the role grades of the current season's runs and writes the ones that changed. */
 export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { instanceIds?: readonly number[] } = {}): Promise<{ runs: number; graded: number; updated: number }> {
   const since = await currentSeasonStart(db, now);
@@ -248,24 +316,29 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
   const rows = await db.dungeonRun.findMany({
     where: { valid: true, state: "COMPLETED", meterSec: { gte: ROLE_GRADE_RULES.minMeterSec }, endedAt: { gte: since }, guild: { isTestServer: false }, ...(only.instanceIds ? { instanceId: { in: [...only.instanceIds] } } : {}) },
     orderBy: { endedAt: "desc" }, take: GRADE_RUN_LIMIT,
-    select: { runRef: true, instanceId: true, competitionData: true, durationSec: true, meterSec: true, reporters: true,
+    select: { runRef: true, instanceId: true, competitionData: true, durationSec: true, meterSec: true, reporters: true, endedAt: true,
       players: { select: { id: true, character: true, class: true, role: true, deaths: true, presentSec: true, roleGrade: true, roleGradeOf: true,
         meterDamage: true, meterHealing: true, meterTaken: true, meterInterrupts: true, meterDispels: true, meterAvoidable: true } } }
   });
   // One copy of a run that several guilds hold: the one most players reported. Every copy's rows get its grades.
   const best = new Map<string, (typeof rows)[number]>();
   for (const row of rows) { const seen = best.get(row.runRef); if (!seen || row.reporters > seen.reporters) best.set(row.runRef, row); }
-  const runs: GradeRun[] = [...best.values()].map((row) => {
+  const copies = [...best.values()].map((row) => {
     const levels = levelsOf(row.competitionData);
     return { runRef: row.runRef, dungeonKey: ratingDungeonKey({ instanceId: row.instanceId, durationSec: row.durationSec, competitionData: row.competitionData, players: [] }),
-      durationSec: row.durationSec, meterSec: row.meterSec, players: row.players.map((p) => ({ ...p, level: levels.get(characterKeyOf(p.character)) ?? null })) };
+      durationSec: row.durationSec, meterSec: row.meterSec, endedAt: row.endedAt, reporters: row.reporters,
+      players: row.players.map((p) => ({ ...p, level: levels.get(characterKeyOf(p.character)) ?? null })) };
   });
+  // (27 December 2026) Party members' own copies of one clear count once (see oneCopyPerClear).
+  const { kept: runs, gradedBy } = oneCopyPerClear(copies);
   const grades = gradeRuns(runs);
-  noteProgress(since, runs, only.instanceIds);
+  const keptByRef = new Map(runs.map((run) => [run.runRef, run] as const));
+  noteProgress(since, runs, only.instanceIds, gradedBy);
   // Rows grouped by the value they must hold, so one updateMany writes each group.
   const groups = new Map<string, string[]>();
   for (const row of rows) for (const player of row.players) {
-    const grade = grades.get(gradeKey(row.runRef, player.character));
+    const grade = grades.get(gradeKey(gradedBy.get(row.runRef) ?? row.runRef, player.character))
+      ?? grades.get(gradeKey(gradedBy.get(row.runRef) ?? row.runRef, gradedName(keptByRef, gradedBy.get(row.runRef), player.character)));
     const want = grade ? `${grade.grade}:${grade.of}` : "null";
     const has = player.roleGrade == null ? "null" : `${player.roleGrade}:${player.roleGradeOf ?? 0}`;
     if (want === has) continue;
@@ -439,6 +512,14 @@ export async function characterRoleGrades(db: BoardDb, character: string, now = 
   return found.flat();
 }
 
+/** The rows that finished with `end`: those within two minutes of the closest one. Rows without a time are kept, last. */
+function closestEnd<T>(rows: readonly T[], end: Date, at: (row: T) => Date | null | undefined): T[] {
+  const gap = (row: T) => { const time = at(row); return time ? Math.abs(time.getTime() - end.getTime()) : Number.MAX_SAFE_INTEGER; };
+  const sorted = [...rows].sort((a, b) => gap(a) - gap(b));
+  const nearest = sorted.length ? gap(sorted[0]!) : 0;
+  return sorted.filter((row) => gap(row) <= nearest + 120_000 || !at(row));
+}
+
 /**
  * (10.0) The role grades of a public run's players (website run page), keyed by characterKeyOf: read from the guild copies of the same
  * clear (same dungeon, ended within ten minutes) in guilds that share their runs publicly.
@@ -449,10 +530,11 @@ export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" 
   const window = 10 * 60_000;
   const rows = await db.dungeonRunPlayer.findMany({
     where: { roleGrade: { not: null }, run: { valid: true, instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } } },
-    select: { character: true, roleGrade: true, roleGradeOf: true }, take: 200
+    select: { character: true, roleGrade: true, roleGradeOf: true, run: { select: { endedAt: true } } }, take: 200
   });
   const grades = new Map<string, RunGrade>();
-  for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
+  // The copies of this clear finish with it; a player's other wing of the same map can end within the ten minutes too (27 December 2026).
+  for (const row of closestEnd(rows, run.endedAt, (row) => row.run?.endedAt)) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
   return grades;
 }
 
@@ -468,7 +550,7 @@ export async function publicRunMetered(db: Pick<PrismaClient, "dungeonRun" | "gu
   const window = 10 * 60_000;
   const rows = await db.dungeonRun.findMany({
     where: { valid: true, state: "COMPLETED", instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } },
-    select: { meterSec: true }, take: 50
+    select: { meterSec: true, endedAt: true }, take: 50
   });
-  return rows.length ? rows.some((row) => (row.meterSec ?? 0) >= ROLE_GRADE_RULES.minMeterSec) : undefined;
+  return rows.length ? closestEnd(rows, run.endedAt, (row) => row.endedAt).some((row) => (row.meterSec ?? 0) >= ROLE_GRADE_RULES.minMeterSec) : undefined;
 }

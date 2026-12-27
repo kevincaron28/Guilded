@@ -31,7 +31,7 @@ export function runFullName(character: string, known: readonly { name: string; d
   return doubled ? doubled.trim().replace(/\s+/g, " ") : cleanCharacterName(displayCharacterName(character, names, party));
 }
 
-import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand } from "./dungeon-rating.js";
+import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ratingDungeonKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand, type RatingRun } from "./dungeon-rating.js";
 import { participationDungeonKey, participationMode, participationRecordEligible, recordLane } from "./dungeon-participation.js";
 import { guildRecordRun, type GuildRecordRun } from "./guild-records.js";
 import { parseWowId } from "./character-ref.js";
@@ -318,10 +318,15 @@ export function dedupeRunPlayers<P extends DungeonRunInput["players"][number]>(p
 
 // Observers each upload their own copy of a run, with their own id and slightly different start and end.
 // A copy is the SAME run when it is the same dungeon and difficulty, the time windows overlap (or the ends are
-// within two minutes of each other: a back-to-back repeat with the same crew starts after the first ends), and at least two players (one, for a solo run) match by first name.
+// within two minutes of each other: a back-to-back repeat with the same crew starts after the first ends, and so does the next wing of
+// Scarlet Monastery, whose door is a few steps away), and at least two players (one, for a solo run) match by first name.
 const SAME_RUN_SLACK_SECONDS = 120;
 // unfinished (9.3): look for the guildmate's UNFINISHED copy of a run that arrives COMPLETED instead (stored ABANDONED by one
 // addon while another saw the final boss under a different run id): that copy is upgraded in place rather than stored twice.
+const wingOf = (instanceId: number, encounters: unknown): string | null => {
+  const key = ratingDungeonKey({ instanceId, durationSec: null, players: [], competitionData: { encounters } } as unknown as RatingRun);
+  return key.includes(":") ? key : null;
+};
 async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, unfinished = false) {
   if (!run.startedAt || !run.endedAt) return null;
   const start = run.startedAt, end = run.endedAt;
@@ -334,7 +339,14 @@ async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, unfinish
     if (!candidate.startedAt || candidate.difficultyId !== run.difficultyId) return false;
     if (unfinished ? candidate.state === "COMPLETED" : candidate.state !== "COMPLETED" && run.state === "COMPLETED") return false;
     const candidateEnd = candidate.endedAt ?? new Date(candidate.startedAt.getTime() + (candidate.durationSec ?? 0) * 1000);
-    if (candidate.startedAt.getTime() / 1000 > end + SAME_RUN_SLACK_SECONDS || candidateEnd.getTime() / 1000 < start - SAME_RUN_SLACK_SECONDS) return false;
+    const theirStart = candidate.startedAt.getTime() / 1000, theirEnd = candidateEnd.getTime() / 1000;
+    // Two clears by one party cannot overlap; two copies of one clear always do, or at least finish together (27 December 2026: a wing
+    // started within two minutes of the last one was counted as a copy of it and lost).
+    const overlap = Math.min(end, theirEnd) - Math.max(start, theirStart);
+    if (Math.abs(end - theirEnd) > SAME_RUN_SLACK_SECONDS && overlap < Math.min(SAME_RUN_SLACK_SECONDS, Math.min(end - start, theirEnd - theirStart) / 2)) return false;
+    // Two different wings of one map are never one clear.
+    const wing = wingOf(run.instanceId, run.encounters), theirWing = wingOf(run.instanceId, (candidate.competitionData as { encounters?: unknown } | null)?.encounters);
+    if (wing && theirWing && wing !== theirWing) return false;
     const shared = new Set(candidate.players.filter((player) => run.players.some((mine) => sameRunPlayer(mine, player))).map((player) => runPlayerId(player) ?? `n:${firstNameKey(player.character)}`)).size;
     return shared >= Math.min(2, new Set(run.players.map((player) => runPlayerId(player) ?? `n:${firstNameKey(player.character)}`)).size, candidate.players.length);
   }) ?? null;

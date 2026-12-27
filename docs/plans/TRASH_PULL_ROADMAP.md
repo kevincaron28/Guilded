@@ -18,11 +18,13 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
-without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.2.md`.
+without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.2.md`, and [release-1.3.3.md](../../mobile/store/trash-pull/release-1.3.3.md) for the next version (prepared 26 December 2026; building and sending it wait for Google's answer on 1.3.2 and Kevin's yes).
 
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 
 Trash Pull stays out of Guilded's Discord posts until it is released.
+
+**What is left before the launch, in order, and what could move the date: [TRASH_PULL_LAUNCH.md](TRASH_PULL_LAUNCH.md)** (checked 26 December 2026).
 
 ## Purchases and rewards (plan of 25 December 2026)
 
@@ -34,6 +36,38 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 4. **Painted hero looks**, about CA$1.99 each: the art first, then showing looks in co-op. March at the earliest, not picked yet.
 5. **Sign-up reward** (Kevin, 26 December 2026: "Vanguard looks set"), free: a title, a royal blue and gold frame and a hero look for players who sign up on Google Play before the launch. Built in `mobile/src/ads/signupReward.ts` for 1.3.3; the names, the Play Console steps and the phone test are in `mobile/store/trash-pull/signup-reward.md`. Owed: the merge, the product and the reward in Play Console, a promo code test on a real phone, each on Kevin's yes.
 5. **A paid row of looks on the season track**, about CA$4.99 a season: not before 6 April, and only with enough players. Not picked yet.
+
+## Weekly crypt race (planned for the 2 February update)
+
+Kevin, 26 December 2026: "Plan it for Feb 2". Planned only: nothing is built. Building it, merging it and sending it to Google Play each wait for his yes.
+Why this one: the crypt is the same fight for everyone and reads no gear, and better play wins it. Gear outweighs skill in keyed dungeons.
+The measurements are in his document "Can Trash Pull be a competitive game?" (26 December 2026).
+
+**The smallest first version**
+
+- [ ] One crypt a week, from Monday, with **one class for everyone**, so no class needs rebalancing first (with the same scripted player the shaman scored 24% under the rogue).
+- [ ] Practise as often as you like. **Ten tries count, and the best three are added up**: one run is too random to name a winner.
+- [ ] **Who can enter: every player**, with the game's own online account (`TrashPullPlayer`, no Discord). Today only members of a Discord server with Guilded get a scored crypt; everyone else can only practise.
+- [ ] One world board, with my friends marked, and my place shown when I am below the rows sent.
+- [ ] The prize is a title or a frame for the week. Never embers, gold or gear, and never money.
+
+**Server work, before any board opens**
+
+- [ ] The bot replays each weekly run, as `src/services/daily-run.ts` does for the daily crypt, with the weekly crypt's harder numbers (`mobile/src/game/weeklyCrypt.ts`), and keeps its own score.
+- [ ] **One run, one player**: a run counts only for the player who played it. The daily crypt gets the same check.
+- [ ] **A time check**: a run's length has to fit the real time since it started.
+- [ ] The bot picks the week's crypt on Monday, so everyone starts together.
+- [ ] The privacy pages and Play Console's Data safety form: names and scores on a public board.
+
+A program that plays by itself can't be fully stopped, which is why prizes are looks only.
+
+**Order:** the bot first (database table and checks), then the game version. The update comes out on Tuesday 2 February, so the first race can start on Monday 8 February, the day before the Season of Frost.
+
+**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. If the race is late, the pack goes out without it.
+
+**Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
+
+- [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
 
 ## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
 
@@ -68,8 +102,20 @@ answer it, because each phone reports its own first day, "back the day after" an
 
 - [x] The bot sends the daily totals to the private dashboard once an hour (`src/services/trash-pull-dashboard.ts`). Connected and live since 26 December 2026, 4:36 AM; the numbers fill in from the launch.
 - [x] The Android test phone stays off the live game (`.github/workflows/android-emulator-smoke.yml`), merged 26 December 2026 (#1963). A branch made before it still reaches the live game when its tests run: merge main into it first.
+- [x] The launch day on the dashboard is 7 January 2027, the same as the Great Pull's first day. Google decides the real day, so the dashboard gets a field to change it (owner-dashboard, 26 December 2026).
 - [ ] Empty accounts from past test runs: nothing is deleted without Kevin's yes. They don't touch these numbers, which never read the accounts.
-- [ ] **Where players lose**: built 26 December 2026 (branch `trash-pull-loss-zones`, dashboard branch `claude/trash-pull-loss-zones`). One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win. Order: deploy the dashboard, then the bot, then release a game version that sends them (after 1.3.2).
+- [x] **Where players lose**: merged and on the live bot and dashboard, 26 December 2026; it fills from the first game version after 1.3.2. One count per zone for normal fights won and lost (`camp_win_z1` to `camp_loss_z8`), and `camp_first_win` counts only a phone's very first win.
+
+## Running smoothly
+
+Kevin, 26 December 2026: "The game needs to run very smoothly". What was found and built (branch `claude/trash-pull-smooth`), the numbers and how
+to take them again: [TRASH_PULL_SMOOTH.md](TRASH_PULL_SMOOTH.md).
+
+- [x] The freeze at the start of a fight: pictures and sounds are loaded once, before the first fight, and kept.
+- [x] Less work for each picture of a big fight, and the darkness of the dungeons costs the phone's graphics far less.
+- [x] Online: the phone keeps more steps in hand when its line is uneven, and fewer again when it settles.
+- [ ] **On real phones**: play a fight on Kevin's phone with the frame meter on (in the pause menu), then an older one. Emulator numbers are not a phone's.
+- [ ] The bot's co-op timer at 33 ms instead of 66: the hero answers the thumb a little sooner online. A small bot change with its own redeploy; after the launch.
 
 ## The redesign: what is left for after the launch
 
@@ -82,7 +128,8 @@ more danger (the ring) and loot that bursts out. The first three below are what 
 - ~~**Heavier hits**~~ Built 26 December 2026 (same branch): each hero's own weapon has its own swing, sound and push (`mobile/src/play/heft.ts`). Drawing and sound only; the rules are unchanged.
 - ~~**A simpler top bar**~~ Built 26 December 2026 (same branch): two lines in a one-minute fight, Health over experience with the clock, then the fuse, or the boss while one is up.
 - **Sound and vibration**: judged on a real phone with the sound on (the PULL, the ring, the boss's landing and the loot), then tuned.
-- ~~**Co-op with the live cards**~~ Built 26 December 2026 (branch `trash-pull-polish-coop-cards`): a party levels on the same step, so every phone slows the fight together while the cards are up (`mobile/src/coop/cardPace.ts`), with AI allies too. A party with a phone on an older version keeps full speed, with the new cards. The bot needs no change.
+- ~~**Co-op with the live cards**~~ Built 26 December 2026 (#1982). With AI allies the fight slows while the cards are up (`mobile/src/coop/cardPace.ts`), as in a solo fight.
+- **Co-op cards behind a shield** Built 26 December 2026 (branch `claude/trash-pull-smooth`; Kevin: "when more players it will not feel okay with the slow down", then "yes i like the fixes"). In a party of real players nothing slows down any more: each hero chooses inside a bubble (`CARD_SHIELD` in the engine). Three rules keep it from being used as armour: it lasts two seconds and then the middle card is taken, it holds 15% of the hero's Health, and a new one needs three seconds. Only when every phone in the party has the new version; before that, full speed with the new cards. The slowdown never reached a player: it was not in 1.3.2.
 - **The daily crypt** keeps its pause and its one-minute rules on purpose: a run is played again on the server and must give the same score everywhere.
 
 Pictures for it (each replaces a file or adds one; until then the game uses pictures made from the art it already has, `mobile/scripts/gen-home-art.py`):
@@ -95,6 +142,11 @@ Pictures for it (each replaces a file or adds one; until then the game uses pict
 | The road, three pieces that join (3) | `mobile/assets/game/home/road-1..3.webp` | 1080x2340 |
 | Bar icons: Heroes, Road, Fights, Hall, Friends (5) | `mobile/assets/game/home/nav-<name>.webp` | 192x192 |
 | The PULL button's mark: a hook and chain (1) | `mobile/assets/play/ui/pull.webp` | 384x384 |
+
+## Store pictures
+
+- [x] The Great Pull without its days left, in English and French (26 December 2026): `mobile/store/trash-pull/screens/launch/great-pull-en.jpg` and `-fr.jpg`.
+- [ ] The fight pictures with 1.3.3's top bar and shield, once 1.3.3 is complete. The branch `trash-pull-store-shots-2` (never merge it) takes every picture in both languages, offline, in about 30 minutes: merge the finished code into it and push.
 
 ## Uploads to Google Play without picking a file
 

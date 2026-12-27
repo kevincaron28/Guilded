@@ -240,7 +240,7 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => { if (page === "home") void loadWorld(); }, [page, loadWorld]);
 
   let body;
-  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} door={CryptDoor} onExit={() => setPage("home")} />;
+  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} wear={(h) => shownOutfit(account, h)} door={CryptDoor} onExit={() => setPage("home")} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;

@@ -25,8 +25,8 @@ theclick.gg (winter pieces), all read on 27 December 2026.
 - **The page:** the raccoon's den. The player's own hero stands on the pedestal and wears whatever is tapped. Three tabs: Collection
   (money), For embers, Mine.
 - **Trying:** "Try it in a fight" starts the next one-minute fight with the piece on, once a day for each piece.
-- **Wearing:** one outfit per hero; wings, companion and finisher for all heroes together. They show on the home, in campaign, Endless
-  Horde and event fights, and on the win screen. An outfit replaces the painted gear tiers and the colour looks while it is on.
+- **Wearing:** one outfit per hero; wings, companion and finisher for all heroes together. They show everywhere: on the home, in every
+  kind of fight, and on the win screen. An outfit replaces the painted gear tiers and the colour looks while it is on.
 - **Who owns what:** Google Play is the record, as with the supporter pack. A refund takes the piece back and a copied save gives nothing.
 - **Never for sale:** embers, gold, gear, energy, anything random.
 
@@ -79,7 +79,7 @@ A phone believes only pieces it knows, on the hero they are for; an older versio
 - [ ] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted in his ChatGPT once WoW is closed, then six stills for him.
 - [x] Partners see it in co-op.
 - [x] Remove ads and the supporter pack are on the shop page too (they stay in Settings).
-- [ ] Crypts keep the plain hero (every player's run looks the same); say so in the shop, or change it.
+- [x] Worn pieces show in the crypts too (gear tiers and colours still don't: every run there starts the same).
 - [ ] A phone check of the frame rate with everything worn.
 - [ ] Merge. Kevin's yes, after the 7 January launch version is out.
 - [ ] Play Console: the seven products, a test purchase on a phone, the store text's line on purchases (English and French), the content

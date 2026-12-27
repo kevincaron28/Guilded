@@ -12,6 +12,7 @@ import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { playGamesCrypt } from "../game/playGames";
 import { ARENAS, BOSSES, ENGINE_VERSION, HEROES, LEGACY_ENGINE, createDailyRun, dailySeed, dayKey, decodeLog, nextDayAt, omenDef, previousDay, stepsOf, STEPS_PER_SECOND, type HeroId } from "./engine";
+import type { Wear } from "./looks";
 import { doorState, parseDaily, type DailyView, type DoorState } from "./daily";
 import type { GameScreen, Submit } from "./GameScreen";
 import { practiceSeed, type SessionInit } from "./session";
@@ -47,9 +48,11 @@ const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: Lang; guild?: GuildState; /** Trash Pull: its own painted door (handed in, so the Guilded app does not carry its pictures) and the way back to the home. */ door?: typeof CryptDoor; onExit?: () => void;
+export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { lang: Lang; guild?: GuildState; /** Trash Pull: its own painted door (handed in, so the Guilded app does not carry its pictures) and the way back to the home. */ door?: typeof CryptDoor; onExit?: () => void;
   /** Trash Pull 1.4: my friends' names (game/boards.ts friendNames): their rows show first on the guild board. */
-  friends?: Set<string> }) {
+  friends?: Set<string>;
+  /** What a hero wears from Trash Pull's shop (looks only). */
+  wear?: (hero: HeroId) => Wear }) {
   const session = guild?.session ?? null;
   const preview = guild?.preview ?? false;
   const guildId = !preview && session && !session.personal ? session.guildDiscordId : null;
@@ -62,6 +65,7 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
   const [chars, setChars] = useState<PlayAs[]>([]);
   const [playAs, setPlayAs] = useState<PlayAs | null>(null);
   const [game, setGame] = useState<{ init: SessionInit; key: number; weekly?: string } | null>(null);
+  const play = (next: NonNullable<typeof game>) => setGame(wear ? { ...next, init: { ...next.init, wear: wear(next.init.hero) } } : next);
   const [weekly, setWeekly] = useState<{ best: number; chest: boolean; gift: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
@@ -139,15 +143,15 @@ export function PlayTab({ lang, guild, friends, onExit, door: Door }: { lang: La
     if (!door) return;
     void writeLastHero(hero);
     try {
-      if (door.kind === "start") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(today), day: today, hero, ghosts: view?.day === today ? view.ghosts : [] } });
-      else if (door.kind === "resume") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(door.day), day: door.day, hero: door.hero as HeroId, log: door.log, ghosts: view?.day === door.day ? view.ghosts : [] } });
+      if (door.kind === "start") play({ key: Date.now(), init: { mode: "daily", seed: dailySeed(today), day: today, hero, ghosts: view?.day === today ? view.ghosts : [] } });
+      else if (door.kind === "resume") play({ key: Date.now(), init: { mode: "daily", seed: dailySeed(door.day), day: door.day, hero: door.hero as HeroId, log: door.log, ghosts: view?.day === door.day ? view.ghosts : [] } });
     } catch { setError(w(lang, "couldNotResume")); }
   };
-  const startPractice = () => { void writeLastHero(hero); setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
+  const startPractice = () => { void writeLastHero(hero); play({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
   const startWeekly = () => {
     void writeLastHero(hero);
     const week = weekKey(gameNow());
-    setGame({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
+    play({ key: Date.now(), weekly: week, init: { mode: "practice", seed: weeklySeed(week), day: null, hero, run: createWeeklyRun(week, hero) } });
   };
   const finishWeekly = (week: string, score: number) => {
     // one account write at a time (the result screen saves season points and codex finds at the same moment); then the

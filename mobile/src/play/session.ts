@@ -24,6 +24,8 @@ export interface SessionInit {
   secondWind?: boolean;
   /** Elite chests heal 30 more. */
   chestHeal?: boolean;
+  /** What the hero wears from the shop in the crypts (a campaign sets it with the rest of its look). */
+  wear?: Wear;
 }
 
 /** A co-op partner as the screen draws them (coop/session.ts fills these; solo runs have none). */
@@ -67,7 +69,7 @@ export class Session {
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
     // only a campaign stage dresses the hero in its gear (the campaign sets HERO_LOOK just before)
-    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.pull = null; HERO_LOOK.wear = null; }
+    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.pull = null; const worn = init.wear; HERO_LOOK.wear = worn ? () => worn : null; }
     this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
     if (init.run) this.run = init.run;
     else if (init.log) {

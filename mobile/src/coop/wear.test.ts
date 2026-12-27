@@ -9,6 +9,7 @@ import { seatAccountOf } from "../campaign/account";
 import { seatWear } from "../game/shop";
 import { stepParty } from "../play/engine";
 import { HERO_LOOK } from "../play/looks";
+import { Session } from "../play/session";
 import { AllySession, allySeats } from "./allies";
 import { DUNGEONS, partyRun, type Seat } from "./party";
 import type { CoopLink } from "./relay";
@@ -40,5 +41,11 @@ describe("the shop in a group fight", () => {
     const s = new AllySession(FIGHT, allySeats(seat("rogue", ALL), 3, (h) => h), 9, false, {});
     expect(HERO_LOOK.wear?.("rogue")).toEqual(ALL);
     expect(s.partners.every((p) => !p.wear)).toBe(true);
+  });
+  it("goes into the crypts too, and stays out of the next fight without it", () => {
+    new Session({ mode: "daily", seed: 3, day: "2027-02-03", hero: "rogue", wear: ALL });
+    expect(HERO_LOOK.wear?.("rogue")).toEqual(ALL);
+    new Session({ mode: "practice", seed: 3, day: null, hero: "rogue" });
+    expect(HERO_LOOK.wear).toBeNull();
   });
 });

@@ -1,0 +1,94 @@
+name: Trash Pull phone test (temporary, never merged)
+# The very file the testers got (build 30) on a test phone with its network cut, and a group fight against a server on the same machine.
+on:
+  push:
+    branches: ["trash-pull-phone-test"]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: trash-pull-phone-test
+  cancel-in-progress: true
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download 52121117968 -R ${{ github.repository }} -n trash-pull-1.3.3-30 -D new
+          old=$(gh api "repos/${{ github.repository }}/actions/runs/51821937814/artifacts" --jq '.artifacts[0].name'); echo "old: $old"
+          gh run download 51821937814 -R ${{ github.repository }} -n "$old" -D old
+          curl -fsSL --retry 5 -o bt.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 1000 -dname CN=test
+          mkdir apk
+          for v in new old; do
+            unzip -l $v/trash-pull.aab | grep -o "base/lib/[^/]*" | sort | uniq -c
+            java -jar bt.jar build-apks --bundle=$v/trash-pull.aab --output=$v.apks --mode=universal --ks=t.jks --ks-pass=pass:android --ks-key-alias=t --key-pass=pass:android
+            unzip -p $v.apks universal.apk > apk/$v.apk; sha256sum $v/trash-pull.aab
+          done
+          ls -la apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: apks, path: apk, retention-days: 3 }
+  coop-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: game
+      EXPO_PUBLIC_COOP_RELAY: ws://127.0.0.1:8777/api/v1/coop/ws
+      EXPO_PUBLIC_GUILDED_WEB_URL: http://127.0.0.1:9
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+        working-directory: mobile
+      - run: npx --no-install expo prebuild --platform android --no-install --clean
+        working-directory: mobile
+      - run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml; grep -c 'usesCleartextTraffic="true"' app/src/main/AndroidManifest.xml
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: mobile/android
+      - run: mkdir -p apk && cp mobile/android/app/build/outputs/apk/release/*.apk apk/coop.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: coop-apk, path: apk, retention-days: 3 }
+  solo:
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix: { mode: [solo, calendar] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { MODE: "${{ matrix.mode }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ github.run_id }} -n apks -D apk
+      - run: pip install --user pillow || pip install --user --break-system-packages pillow
+      - run: OLD_APK="$PWD/apk/old.apk" SOUND=${{ matrix.mode == 'solo' && '1' || '' }} bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull "out-$MODE"
+      - if: always()
+        env: { T: "${{ github.token }}" }
+        run: bash scripts/phone-publish.sh "$MODE"
+  coop:
+    needs: coop-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { MODE: coop }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: "package-lock.json\nmobile/package-lock.json" }
+      - run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix mobile
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ github.run_id }} -n coop-apk -D apk
+      - run: pip install --user pillow || pip install --user --break-system-packages pillow
+      - run: |
+          mkdir -p out-coop; PARTNER_LOG=$PWD/out-coop/partner.txt nohup npx --no-install tsx scripts/test-partner.ts > partner.out 2>&1 &
+          sleep 8; cat partner.out; curl -s http://127.0.0.1:8778/state; echo
+          bash scripts/phone-emulator.sh "$PWD/apk/coop.apk" top.kcaron.trashpull out-coop; s=$?; cat partner.out; exit $s
+      - if: always()
+        env: { T: "${{ github.token }}" }
+        run: bash scripts/phone-publish.sh coop

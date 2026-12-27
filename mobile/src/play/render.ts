@@ -798,15 +798,16 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   chests.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
-  // choosing a card behind a shield (a party of real players): the hero stands in a bubble that thins as it takes harm
-  const guards = batch(), bubbleOn = (x: number, y: number, left: number) => {
+  // choosing a card behind a shield (a party of real players): the hero stands in a bubble that thins as it takes
+  // harm, clear enough to see through where five stand together
+  const guards = batch(), bubbleOn = (x: number, y: number, left: number, mine = false) => {
     const beat = 0.5 + 0.5 * Math.sin(t * 9);
-    if (!guards.fit("fx:bubble", x, y - 12, 74 + 2 * beat, 0, c4(0.6, 0.88, 1, 0.45 + 0.45 * left + 0.1 * beat))) {
+    if (!guards.fit("fx:bubble", x, y - 12, 74 + 2 * beat, 0, c4(0.6, 0.88, 1, (mine ? 0.32 : 0.2) + 0.28 * left + 0.08 * beat))) {
       softStroke(k.glowStroke, 0.45, 0.8, 1, 0.35 + 0.5 * left, 5, (p) => canvas.drawCircle(x, y - 12, 34 + beat, p));
     }
   };
   if (session.partners.length) {
-    if (run.alive && run.guard) bubbleOn(heroX, heroY, guardOf(run));
+    if (run.alive && run.guard) bubbleOn(heroX, heroY, guardOf(run), true);
     for (const p of session.partners) if (p.alive && p.guard) { const [px, py] = partnerAt(p); if (onScreen(px, py, 60)) bubbleOn(px, py, p.guard); }
     guards.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   }

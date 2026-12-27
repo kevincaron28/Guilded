@@ -46,7 +46,10 @@ export function ShieldShot() {
               if (i === 0 && !w["auto"]) { const r = (((w["dir"] as number | undefined) ?? mine.s) << 2) | (mine.p + 1); mine.p = -1; return r; }
               const m = party.members[i]!, a = allyInput(party, i);
               const pick = m.offers.length && party.run.tick - (m.cardsAt ?? 0) >= (w["auto"] ? 12 : read[i]!) ? a.pick : -1;
-              return (a.stick << 2) | (pick + 1);
+              // real players spread out: each keeps to a side of me
+              const me = party.members[0]!, far = Math.hypot(m.x - me.x, m.y - me.y) / 16;
+              const stick = far < 95 ? [0, 14, 4, 6, 11][i]! : far < 125 && !w["auto"] ? 0 : a.stick;
+              return (stick << 2) | (pick + 1);
             });
             link.frames.push(row);
           }

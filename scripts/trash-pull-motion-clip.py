@@ -105,10 +105,13 @@ def main():
         tap(324, 1740, 3); tap(540, 850, 4); shot("fight-card")
     small = lambda n: Image.open(os.path.join(OUT, f"{LANG}-{n}.png")).resize((270, 480)).save(os.path.join(OUT, f"{LANG}-{n}.jpg"), quality=80)
     def quick(n): shot(n); small(n); os.remove(os.path.join(OUT, f"{LANG}-{n}.png"))
-    for r in range(3):
+    for r in range(2):
         start(DAY, "young")
         for k in range(18): tap(990, 1085, 1.3); quick(f"hero-{r}-{k:02}")
         for k in range(10): tap(540, 1740, 1.6); quick(f"fights-{r}-{k:02}"); tap(80, 140, 1.6); quick(f"home-{r}-{k:02}")
+    for r in range(2):
+        start(DAY, "young"); tap(324, 1740, 4)
+        for k in range(15): tap(540, 850, 2.2); quick(f"card-{r}-{k:02}"); shell("input keyevent KEYCODE_BACK"); time.sleep(1.4)
     n = len(os.listdir(OUT)); print("files:", n); sys.exit(0 if n > 3 else 1)
 
 

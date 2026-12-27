@@ -1,0 +1,14 @@
+offline check: no answer
+--- coop
+installed versionCode=1 versionName=1.3.3
+co-op page: ‹ Trash Pull | ◀ | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | CO-OP DUNGEONS | Two to five heroes, one dungeon. Bring your campaign hero: your level, gear and talents come with you. | Mage. Level 5 | 5 | Mage | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | PLAY WITH AI ALLIES | No friends online? Take AI allies: they fill the roles your party lacks, at your hero's level and gear. | The Candle Mine | Level 10 · 2 AI allies | Go | Go | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | QUICK MATCH | We find a party for your hero: one tank, one healer, three damage, levels close. | Find a dungeon party | Find a dungeon party
+room: ['lobby:2'] | Leave the party | ◀ | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY | PARTY CODE | HMAUZ | Share the code | Share the code | ✓, Listed in Open parties | ✓ | Listed in Open parties | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | PARTY 2/5 | Adventurer ￼ | Mage · Level 5 · Leader | Leade
+fight: {'room': ['run:2'], 'phase': 'play', 'tick': 56, 'perSecond': 28.07017543859649, 'boss': False, 'phone': {'offers': 0, 'guard': 0, 'hp': 101, 'max': 101, 'alive': True, 'level': 1}, 'partner': {'offers': 0, 'guard': 0, 'hp': 110, 'alive': True}}
+hand 1: cards are up, shield 15 at 29.4 steps a second
+hand 2: cards are up, shield 15 at 29.8 steps a second
+hand 3: cards are up, shield 15 at 29.9 steps a second
+  tapped a card: {'offers': 0, 'guard': 0, 'hp': 0, 'max': 101, 'alive': False, 'level': 4}
+hand 4: cards are up, shield 0 at 29.9 steps a second
+fight ended: {'room': ['run:2'], 'phase': 'done', 'tick': 2206, 'perSecond': 29.818466903664458, 'boss': False, 'phone': {'offers': 3, 'guard': 0, 'hp': 0, 'max': 101, 'alive': False, 'level': 5}, 'partner': {'offers': 0, 'guard': 0, 'hp': 0, 'alive': False}}
+end: {'room': ['lobby:2'], 'phase': 'done', 'tick': 2206, 'perSecond': 14.210712790285694, 'boss': False, 'phone': {'offers': 3, 'guard': 0, 'hp': 0, 'max': 101, 'alive': False, 'level': 5}, 'partner': {'offers': 0, 'guard': 0, 'hp': 0, 'alive': False}}
+crashes in the phone's log: 0

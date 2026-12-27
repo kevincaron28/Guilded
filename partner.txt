@@ -1,0 +1,12 @@
+ready
+phone connected
+phone connected
+partner joins Adventurer
+start brightvale-9 with Adventurer (mage) and Partner (priest); everyone knows the shield: true
+cards 1 for the phone: 60 steps in 1995 ms (30.1 a second, full speed is 30), shield up to 15 of 101 Health, Health 101 at the start, 101 at the lowest
+cards 2 for the phone: 60 steps in 1996 ms (30.1 a second, full speed is 30), shield up to 15 of 101 Health, Health 101 at the start, 101 at the lowest
+cards 3 for the phone: 60 steps in 1995 ms (30.1 a second, full speed is 30), shield up to 15 of 101 Health, Health 9 at the start, 9 at the lowest
+cards 4 for the phone: 81 steps in 2686 ms (30.2 a second, full speed is 30), shield up to 0 of 101 Health, Health 0 at the start, 0 at the lowest
+cards 5 for the phone: 81 steps in 2674 ms (30.3 a second, full speed is 30), shield up to 0 of 101 Health, Health 0 at the start, 0 at the lowest
+cards 6 for the phone: 81 steps in 2685 ms (30.2 a second, full speed is 30), shield up to 0 of 101 Health, Health 0 at the start, 0 at the lowest
+cards 7 for the phone: 81 steps in 2684 ms (30.2 a second, full speed is 30), shield up to 0 of 101 Health, Health 0 at the start, 0 at the lowest

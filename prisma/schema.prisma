@@ -357,6 +357,10 @@ model CommunityHonors {
   // "MONDAY" (Monday to Sunday, guild time) or "RESET" (WoW weekly reset, Tuesday 15:00 UTC).
   weekStart       String   @default("MONDAY")
   pingMvp         Boolean  @default(false)
+  // 28 Dec 2026 (services/honors-cleanup.ts, /automation honors-cleanup): old cards leave the hall-of-fame channel. Off by default.
+  // Everyday cards after this many days, bigger moments after a week, a weekly MVP once the next one is up. Pins and podiums stay.
+  cleanupEnabled  Boolean  @default(false)
+  cleanupKeepDays Int      @default(2)
   updatedAt       DateTime @updatedAt
   guild           Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 }
@@ -1190,6 +1194,8 @@ model GuildSettings {
   hardcoreCardsEnabled     Boolean @default(true)
   hardcoreChannelId        String?
   promotionChannelId       String?
+  // 28 Dec 2026: where the promotion congratulations go (/officer promotion rule congrats_channel); unset = the WoW chat (wow-chat.ts).
+  promotionCongratsChannelId String?
   promotionLastPostAt      DateTime?
   // 9.0 guild bank ledger: weekly summary in the officer log channel (on by default; /officer stats bank).
   guildBankWeeklyEnabled   Boolean @default(true)

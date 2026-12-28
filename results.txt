@@ -1,0 +1,12 @@
+offline check: 1 packets transmitted, 0 received, 100% packet loss, time 0ms
+installed versionCode=1 versionName=1.3.5
+--- stick
+  fingers: SHOT 1-thumb-alone
+  fingers: SHOT 2-after-pull-1
+  fingers: SHOT 2-after-pull-5
+  fingers: SHOT 3-after-a-second-pull
+  fingers: SHOT 4-thumb-lifted
+  fingers: SHOT 5-pull-first-then-thumb
+  fingers: DONE
+film stick: moves took 53.7 s of 60
+crashes in the phone's log: 0

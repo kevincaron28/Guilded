@@ -536,8 +536,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (n.touches.length <= 1) { corner.current = { x: n.pageX - n.locationX, y: n.pageY - n.locationY }; fingers.keep([]); }
     if (uiRef.current !== "play") return;
     const [id, x, y] = placed(n), dealt = !!(coop && coopKey.current) || liveRef.current;
-    const onPull = !dealt && !!hudStore.get().blitz?.ready && pullAt(x, y, size.width, size.height, insets.bottom + PULL_UP);
-    if (fingers.down(id, x, y, Date.now(), onPull) === "steer") return;
+    const pull = dealt ? null : hudStore.get().blitz, onPull = !!pull && pullAt(x, y, size.width, size.height, insets.bottom + PULL_UP);
+    if (fingers.down(id, x, y, Date.now(), onPull && pull.ready, onPull && !pull.ready) === "steer") return;
     if (coop && coopKey.current) { const i = cardAt(x, y, size.width, size.height, insets.bottom - PARTY_CARDS_DOWN, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
     if (!blitz) return;
     if (liveRef.current) { const i = cardAt(x, y, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }

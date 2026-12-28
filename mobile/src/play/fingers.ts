@@ -11,16 +11,21 @@ const TAP_MS = 230, TAP_REACH = 14;
 
 export class Fingers {
   stick: StickState = idleStick();
-  private steering: { id: string; at: number; x: number; y: number } | null = null;
+  private steering: { id: string; at: number; x: number; y: number; loose?: boolean } | null = null;
   /** Fingers that landed on a button, or beside one that already steers: they never become the stick. */
   private busy = new Set<string>();
 
-  /** A finger lands. "steer": it has the stick now; "other": it is for a button. `button`: it landed on one that hears it itself. */
-  down(id: string, x: number, y: number, now: number, button = false): "steer" | "other" {
+  /**
+   * A finger lands. "steer": it has the stick now; "other": it is for a button. `button`: it landed on one that is ready.
+   * `loose`: on one that is not ready yet. It may steer from there, but gives the stick up to the next finger if it has not moved.
+   */
+  down(id: string, x: number, y: number, now: number, button = false, loose = false): "steer" | "other" {
     if (this.steering?.id === id) this.lift();
+    const s = this.steering;
+    if (s?.loose && !button && Math.hypot(this.stick.x - s.x, this.stick.y - s.y) < TAP_REACH) { this.busy.add(s.id); this.lift(); }
     if (button || this.steering) { this.busy.add(id); return "other"; }
     this.busy.delete(id);
-    this.steering = { id, at: now, x, y };
+    this.steering = { id, at: now, x, y, loose };
     this.stick = pressStick(x, y);
     return "steer";
   }

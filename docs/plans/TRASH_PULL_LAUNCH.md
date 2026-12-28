@@ -40,6 +40,9 @@ game's side is merged. If 1.3.3 isn't ready by 30 December, 1.3.2 can go public 
 opened the sign-ups on 28 December, and Kevin said yes to sending 1.3.4 to the testers. It goes public in 1.3.3's place if it is approved and played on a
 real phone by 30 December. If not, 1.3.3 goes public and 1.3.4 is the first update.
 
+**1.3.5 (28 December)** is 1.3.4 with one control fault fixed: the movement stick went away on every PULL ([release text](../../mobile/store/trash-pull/release-1.3.5.md)).
+It takes 1.3.4's place in the plan below once Kevin says yes to it, Google approves it for the testers and he has played it.
+
 **The plan of 28 December,** each step on its own yes: 1.3.4 to the testers with managed publishing off; on 30 December turn it on, read that it is on, and
 send the public release alone; on 7 January press Publish. The sign-ups can stay open for 90 days, until about 27 March 2027.
 

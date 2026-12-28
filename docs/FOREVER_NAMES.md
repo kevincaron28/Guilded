@@ -123,8 +123,14 @@ npx tsx scripts/repair-character-copies.ts --apply --backup copies-2026-12-28.js
 npx tsx scripts/repair-character-copies.ts --undo copies-2026-12-28.json --apply   # the way back
 ```
 
-It unlinks the old row and deletes nothing. A first name that could be another alt, and a copy still
-on a core, a coming raid's sign-up or an open application, are only listed.
+It unlinks the old row and deletes nothing. Only listed, never put away:
+
+- a first name that could be another alt, or whose level is above the full name it is shown under
+  (levels never go down, so its last name is wrong);
+- a copy still on a core, a coming raid's sign-up or an open application (the line says which): give
+  that place to the full-name character first;
+- a copy with newer professions than the row that stays: one login of that character with the addon
+  brings the kept row up to date, and the next dry run offers the copy.
 
 A level 60 post drawn from an old list corrects itself within two days of the level-up, once the
 character's own game has saved a newer list (/reload or logout). After that, `/character race

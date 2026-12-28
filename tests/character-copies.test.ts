@@ -9,6 +9,7 @@ import { linkView } from "../src/services/character-panel.js";
 import { linkPairedCharacter } from "../src/services/character-pairing.js";
 import { applyDiscoveredCharacters } from "../src/services/roster-discovery.js";
 import { loadGuildSkills } from "../src/services/profession-search.js";
+import { mainProfessionsFirst } from "../src/services/profession-names.js";
 import { editHallEntry, hallEmbed, loadRaceBoardData, refreshHallProfessions, type HallStored, type RaceRow } from "../src/services/race-board.js";
 
 // Owner report, 28 December 2026: the level 60 card of "Lebowski Holyroller" showed First Aid 57, Mining 15 and Cooking 14, the skills of an
@@ -103,6 +104,13 @@ describe("the race board and the level 60 card", () => {
     const result = await editHallEntry(db as never, channel as never, "g", "97", {}, [boardRow({ professionsAt: null })], "fr");
     expect(result).toMatchObject({ ok: true, entry: { professions: "Blacksmithing 300, Mining 290" } });
     expect(edit).toHaveBeenCalledTimes(1);
+  });
+  it("puts the main professions before Cooking and First Aid", async () => {
+    const { channel } = post(), db = hallDb();
+    const row = boardRow({ professions: ["First Aid 300", "Cooking 300", "Engineering 265", "Blacksmithing 250", "Fishing 225"] });
+    await refreshHallProfessions(db as never, channel as never, "g", [entry()], [row], "fr", d("2026-12-28T14:00:00Z"));
+    expect(db.raceHallEntry.update).toHaveBeenCalledWith({ where: { id: "e97" }, data: { professions: "Engineering 265, Blacksmithing 250, Cooking 300" } });
+    expect(mainProfessionsFirst(["Cuisine 300", "Forge 20", "Pêche"])).toEqual(["Forge 20", "Cuisine 300", "Pêche"]);
   });
   it("names the class and race in the server's language", () => {
     expect(hallEmbed(entry(), "fr").toJSON().description).toContain("Paladin Mort-vivant");
@@ -206,7 +214,7 @@ describe("linking an old first-name report", () => {
 });
 
 describe("putting the old copies away", () => {
-  const stored = (row: Omit<typeof old, "displayName" | "wowId"> & { displayName: string | null; wowId: bigint | null }, over: Partial<StoredCopy> = {}): StoredCopy => ({ ...row, isMain: false, linkEvidence: "named", professions: [], uses: 0, ...over });
+  const stored = (row: Omit<typeof old, "displayName" | "wowId"> & { displayName: string | null; wowId: bigint | null }, over: Partial<StoredCopy> = {}): StoredCopy => ({ ...row, isMain: false, linkEvidence: "named", professions: [], uses: [], ...over });
   it("plans the old row away in favour of the full-name one, and leaves the other characters", () => {
     const plan = planCopies([stored(old), stored(alt), stored(real)]);
     expect(plan.copies.map(({ old: row, keep }) => [row.id, keep.id])).toEqual([["old", "real"]]);
@@ -214,19 +222,30 @@ describe("putting the old copies away", () => {
   });
   it("only lists a first name that could be another alt, and a copy still on a raid list", () => {
     expect(planCopies([stored({ ...old, displayName: null }), stored(real), stored(alt)]).review).toMatchObject([{ row: { id: "old" }, reason: "could be another character" }]);
-    const used = planCopies([stored(old, { uses: 1 }), stored(real)]);
+    const used = planCopies([stored(old, { uses: ["raid core spot"] }), stored(real)]);
     expect(used.copies).toEqual([]);
-    expect(used.review).toMatchObject([{ row: { id: "old" }, reason: "still used by a raid list" }]);
+    expect(used.review).toMatchObject([{ row: { id: "old" }, reason: "still used" }]);
     expect(planCopies([stored({ ...old, name: "Solo", displayName: null })])).toEqual({ copies: [], review: [] });
+  });
+  // The first dry run on the live data, 28 December 2026.
+  it("leaves a first name above the level of its full name, and a copy with the newer professions", () => {
+    const bank = { ...real, id: "bank", name: "Crashing Bank", level: 1 }, crashing = { ...old, id: "crashing", name: "Crashing", displayName: "Crashing Bank", level: 20 };
+    expect(sameStoredCharacter(crashing, bank)).toBe(false);
+    expect(withoutOldCopies([crashing, bank], row => row)).toHaveLength(2);
+    expect(planCopies([stored(crashing), stored(bank)])).toMatchObject({ copies: [], review: [{ row: { id: "crashing" }, reason: "could be another character" }] });
+    const kept = { ...real, id: "kept", name: "Crashing Warlock", level: 6, professionsUpdatedAt: d("2026-11-20T00:00:00Z") }, newer = { ...kept, id: "newer", realm: "Forever", wowId: null, professionsUpdatedAt: d("2026-12-01T00:00:00Z") };
+    const list = { professions: [{ profession: "Tailoring", skillLevel: 40 }] };
+    expect(planCopies([stored(newer, list), stored(kept)])).toMatchObject({ copies: [], review: [{ row: { id: "newer" }, reason: "has the newer professions" }] });
+    expect(planCopies([stored(newer, list), stored({ ...kept, professionsUpdatedAt: d("2026-12-28T00:00:00Z") })]).copies.map(({ old: row, keep }) => [row.id, keep.id])).toEqual([["newer", "kept"]]);
   });
   it("keeps exactly one of three copies", () => {
     const plan = planCopies([stored(old), stored({ ...real, id: "twin", realm: "Forever", wowId: null, professionsUpdatedAt: d("2026-11-20T00:00:00Z") }), stored(real)]);
     expect(plan.copies.map(({ old: row, keep }) => [row.id, keep.id])).toEqual([["old", "real"], ["twin", "real"]]);
   });
   it("reads only characters that share a member and first name", async () => {
-    const _count = { coreSpots: 1, coreBackups: 0, activityCoreSpots: 0, coreApplications: 0, raidSignups: 1, allianceSignups: 0 };
+    const _count = { coreSpots: 1, coreBackups: 0, activityCoreSpots: 0, coreApplications: 0, raidSignups: 2, allianceSignups: 0 };
     const findMany = vi.fn(async () => [{ ...stored(old), _count }, { ...stored(real), _count }, { ...stored({ ...real, id: "x", name: "Highpriest Cheech" }), _count }]);
-    expect((await loadCopies({ character: { findMany } } as never)).map(row => [row.id, row.uses])).toEqual([["old", 2], ["real", 2]]);
+    expect((await loadCopies({ character: { findMany } } as never)).map(row => [row.id, row.uses])).toEqual([["old", ["raid core spot", "coming raid sign-up x2"]], ["real", ["raid core spot", "coming raid sign-up x2"]]]);
   });
 
   /** A small in-memory database: enough of Prisma for the move and its way back. */

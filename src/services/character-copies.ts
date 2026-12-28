@@ -31,11 +31,17 @@ export function shownFullName(row: Pick<CopyRow, "name" | "displayName" | "gameE
   return fullNameOf({ name: row.name, displayName: row.displayName ?? null });
 }
 
-/** Two rows are one character: same member, same full name, WoW Forever, and never two different game ids. An unknown member is never a copy. */
+/**
+ * Two rows are one character: same member, same full name, WoW Forever, and never two different game ids. An unknown member is never a copy.
+ * A first-name row above the level of the full name it is shown under is another alt with a wrong last name: levels never go down
+ * ("Crashing" 20 shown as "Crashing Bank", a level 1 bank, in the first dry run).
+ */
 export function sameStoredCharacter(a: CopyRow, b: CopyRow): boolean {
   if (!a.memberId || a.memberId !== b.memberId) return false;
   if ((a.gameEdition ?? "forever") !== "forever" || (b.gameEdition ?? "forever") !== "forever") return false;
   if (a.wowId != null && b.wowId != null && a.wowId !== b.wowId) return false;
+  const [bare, full] = isFirstNameOnly(a.name) ? [a, b] : [b, a];
+  if (isFirstNameOnly(bare.name) && !isFirstNameOnly(full.name) && bare.level != null && full.level != null && bare.level > full.level) return false;
   return copyKey(a) === copyKey(b);
 }
 

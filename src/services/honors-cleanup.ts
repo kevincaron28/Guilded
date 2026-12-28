@@ -168,10 +168,11 @@ export async function cleanupHonorsChannels(client: Client, database: Db, now = 
           const found = await guild.channels.fetch(channelId);
           if (!found?.isTextBased()) continue;
           const channel = found as unknown as Channel;
-          const { removed, latestWeek: newest } = channelId === row.channelId
+          const sweep: HonorsSweep = channelId === row.channelId
             ? await sweepHonorsChannel(channel, database, row.guildId, botId, row.cleanupKeepDays, now, { apply: true, latestWeek })
             : await sweepAwardsChannel(channel, database, row.guildId, botId, now, { apply: true });
-          latestWeek = newest ?? null;
+          const { removed } = sweep;
+          latestWeek = sweep.latestWeek ?? null;
           total += removed.length;
           if (removed.length) console.info(`Hall of fame cleanup: removed ${removed.length} post(s) from channel ${channelId}`);
         } catch (error) {

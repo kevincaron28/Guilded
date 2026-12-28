@@ -69,6 +69,14 @@ A program that plays by itself can't be fully stopped, which is why prizes are l
 
 - [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
 
+## Powers that belong to one class (asked 27 December 2026)
+
+Kevin, after his test: "the power ups all seem similar and everything happens wuickly, should we have powerups specefic to each class, so not every class seems the same?"
+Measured: two classes are offered 79% the same cards. Design, numbers, what other games do and a measured prototype: [TRASH_PULL_CLASS_POWERS.md](TRASH_PULL_CLASS_POWERS.md).
+
+- [ ] Kevin's pick. Proposed for the 2 February update, not the launch: one signature power and one PULL ending for each class, and more time to read the cards.
+- [ ] A fault to fix with it, or sooner: in dungeons with allies or friends, a class card held is dealt again at the same or a lower level.
+
 ## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
 
 Kevin: "we should add this and use play games to login by default?" Details in [TRASH_PULL_PLAY_GAMES.md](TRASH_PULL_PLAY_GAMES.md).

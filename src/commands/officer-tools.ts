@@ -308,7 +308,8 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
           note = result === "started" ? pick(lang, "✅ Recruiting is open in this Discord.", "✅ Le recrutement est ouvert dans ce Discord.")
             : result === "no-channel" ? pick(lang, "⚠️ Pick a raid sign-up channel in `/setup` first.", "⚠️ Choisis d'abord un salon d'inscription dans `/setup`.") : "";
         } else {
-          note = stoppedNote((await stopRecruiting(deps.db, { guildId, raidId: raid.id, by: actorId }, allows)).outsiders, lang);
+          const stopped = await stopRecruiting(deps.db, { guildId, raidId: raid.id, by: actorId }, allows);
+          note = stoppedNote(stopped.outsiders, lang, stopped.unshared);
         }
         await refreshed();
         const state = await recruitState(deps.db, guildId, raid.id, allows);

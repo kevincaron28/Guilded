@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { visibleRaidWhere } from "./core-privacy.js";
 
 // The phone app's raid recap (audit 3 Dec, docs/plans/AUDIT_2026-12-03_MOBILE.md: "Raid recap after the night"): the member's
 // last finished raid on one server, within a week: bosses killed, how many came (counts only, never who was absent), my own
@@ -26,7 +27,8 @@ export async function raidRecapFor(database: Db, discordUserId: string, guildDis
   if (!member) return { recap: null };
   const since = new Date(now.getTime() - WEEK_MS);
   const raid = await database.raid.findFirst({
-    where: { guildId: member.guildId, status: "COMPLETED", isTest: false, OR: [{ endedAt: { gte: since } }, { endedAt: null, scheduledAt: { gte: since, lte: now } }] },
+    // A private core raid is its core's, also once it is over (core-privacy.ts).
+    where: { guildId: member.guildId, AND: [visibleRaidWhere(member.id)], status: "COMPLETED", isTest: false, OR: [{ endedAt: { gte: since } }, { endedAt: null, scheduledAt: { gte: since, lte: now } }] },
     orderBy: [{ endedAt: { sort: "desc", nulls: "last" } }, { scheduledAt: "desc" }],
     select: { id: true, title: true, scheduledAt: true, endedAt: true, bosses: { orderBy: { sortOrder: "asc" }, select: { name: true, status: true } } }
   });

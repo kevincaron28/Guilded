@@ -12,6 +12,21 @@ import { resolveNotifyAddress } from "../src/services/notify.js";
 
 const discordGuild = { id: "discord", name: "Quebec Gold" } as never;
 
+describe("a core raid's report channel", () => {
+  const at = async (raidLogChannelId: string | null, coreOnly: boolean) => {
+    mocks.core.mockResolvedValue({ raidLogChannelId, lootChannelId: null });
+    mocks.settings.mockResolvedValue({ language: "en", notifyChannelId: "news", raidSignupChannelId: "public" });
+    return (await resolveNotifyAddress(discordGuild, "raidLog", "core-1", coreOnly))?.channelId ?? null;
+  };
+
+  it("is the core's own, and for a private raid never the guild's announcements instead", async () => {
+    expect([await at("journal", false), await at("journal", true)]).toEqual(["journal", "journal"]);
+    expect([await at(null, false), await at(null, true)]).toEqual(["news", null]);
+    // A core pointed at a channel the whole guild uses has no report channel of its own.
+    expect(await at("public", true)).toBeNull();
+  });
+});
+
 describe("raid attendance channel", () => {
   beforeEach(() => {
     mocks.core.mockReset();

@@ -13,6 +13,7 @@ import { professionPostLinks, updateProfessionPosts } from "./profession-board.j
 import { professionEmoji, professionLegend, professionName } from "./profession-style.js";
 import { professionSlug } from "./profession-names.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 
 // 8.5 track D2: the directory is now a short index. Each profession has its own auto-updated post (profession-board.ts)
 // with every recipe and its crafters; this lists the profession, how many crafters it has, who was seen most recently
@@ -60,12 +61,8 @@ export async function updateProfessionDirectory(discordGuild: DiscordGuild | nul
   try {
     const guild = await prisma.guild.findUnique({ where: guildWhere(discordGuild.id), include: { settings: true } });
     if (!guild?.settings?.craftChannelId) return false;
-    // A deleted craft channel (Discord error 10003) is not a failure worth a diagnostic: the directory just has nowhere to go.
-    const forum = await discordGuild.channels.fetch(guild.settings.craftChannelId).catch((error: unknown) => {
-      if ((error as { code?: number }).code === 10003) return null;
-      throw error;
-    });
-    if (forum?.type !== ChannelType.GuildForum) return false;
+    const forum = await discordGuild.channels.fetch(guild.settings.craftChannelId);
+    if (forum?.type !== ChannelType.GuildForum) throw wrongChannelKind();
     const active = await forum.threads.fetchActive();
     const lang = asLang(guild.settings.language);
     // The per-profession posts first, so the directory can link to them.
@@ -74,7 +71,6 @@ export async function updateProfessionDirectory(discordGuild: DiscordGuild | nul
     const description = (await professionDirectoryText(prisma, guild.id, lang, links) + await offerDirectoryText(prisma, guild.id, lang)).slice(0, 1990);
     const navRows = professionNavRows((await professionCoverage(prisma, guild.id)).map(row => row.profession), links, discordGuild.id, lang);
     const archived = await forum.threads.fetchArchived({ limit: 100 });
-    let updated = false;
     for (const thread of new Map([...archived.threads, ...active.threads]).values()) {
       const directory = thread.name === "Guild profession directory";
       if (!directory && !thread.flags.has("Pinned")) continue;
@@ -83,8 +79,12 @@ export async function updateProfessionDirectory(discordGuild: DiscordGuild | nul
       if (thread.archived) await thread.setArchived(false);
       if (directory) await starter.edit({ content: description, components: navRows, allowedMentions: { parse: [] } });
       else if (starter.components.length) await starter.edit({ embeds: [new EmbedBuilder().setTitle(lang === "fr" ? "Artisans de la guilde" : "Guild profession directory").setDescription(description).setColor(0xd4af37)], allowedMentions: { parse: [] } });
-      updated = true;
     }
-    return updated;
-  } catch (error) { console.warn("Profession directory refresh failed", error); return false; }
+    // A forum without a directory post (an officer removed it) has nothing more to refresh: the profession posts above are up to date.
+    return true;
+  } catch (error) {
+    // A deleted craft channel (Discord error 10003) is not worth a diagnostic: the directory just has nowhere to go.
+    if ((error as { code?: unknown } | null)?.code !== 10003) console.warn("Profession directory refresh failed", error);
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
+  }
 }

@@ -16,6 +16,7 @@ import { professionName } from "./profession-style.js";
 import { canonicalProfessionText, mergeProfessionSkills, mainProfessionsFirst } from "./profession-names.js";
 import { dayStart, participationDay } from "./participation-rules.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 import { cardDate, loadCardTimeZone } from "./card-format.js";
 import { classColor, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
@@ -799,7 +800,7 @@ export async function ensureRaceBoard(discordGuild: DiscordGuild, guildId: strin
 /**
  * Edits the saved board message in place (it stays the channel's first message), then posts any new Hall of Fame entries.
  * If the board is gone, adopts an existing bot board in the channel before ever posting a new one. Never throws.
- * `delivery` is the job worker's call; any other call queues the refresh.
+ * `delivery` is the job worker's call (it throws what went wrong); any other call queues the refresh.
  */
 export async function updateRaceBoard(discordGuild: DiscordGuild | null, delivery = false): Promise<boolean> {
   if (!discordGuild) return false;
@@ -815,8 +816,8 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     if (!settings?.raceBoardEnabled || !settings.raceBoardChannelId) return false;
-    const channel = await discordGuild.channels.fetch(settings.raceBoardChannelId).catch(() => null);
-    if (!channel?.isTextBased() || !("send" in channel)) return false;
+    const channel = await discordGuild.channels.fetch(settings.raceBoardChannelId);
+    if (!channel?.isTextBased() || !("send" in channel)) throw wrongChannelKind();
     const lang = asLang(settings.language);
     const top = clampTop(settings.raceBoardTop);
     const data = await loadRaceBoardData(prisma, guild.id, guild.gameEdition ?? "forever", new Date(), settings.timezone);
@@ -861,6 +862,6 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
     return true;
   } catch (error) {
     console.error("Failed to update race board", error);
-    return false;
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
   }
 }

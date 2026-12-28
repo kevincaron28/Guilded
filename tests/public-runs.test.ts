@@ -49,6 +49,20 @@ export function memoryRunStore() {
 }
 
 describe("public run checks", () => {
+  // 28 December 2026: 27 good runs of one server were refused, because two of their bosses had died within ten seconds.
+  it("accepts two bosses that die in one pull, and one boss the client reported twice", () => {
+    const check = (encounters: unknown[], over: Record<string, unknown> = {}) => checkPublicRun(parse(run({ encounters, ...over })), "Kev", NOW);
+    const temple = { instanceId: 109, name: "Sunken Temple" };
+    expect(check([{ id: 3588, name: "Dreamscythe", success: true, at: END - 900 }, { id: 3587, name: "Weaver", success: true, at: END - 898 }], temple)).toEqual({ ok: true });
+    // The same boss from the combat log and as an encounter, and under its two ids: one kill each, so this is still two bosses.
+    expect(check([{ id: 5721, kind: "npc", name: "Dreamscythe", success: true, at: END - 901 }, { id: 3588, name: "Dreamscythe", success: true, at: END - 900 },
+      { id: 486, success: true, at: END - 899 }, { id: 3587, name: "Weaver", success: true, at: END - 898 }], temple)).toEqual({ ok: true });
+    // Two fast pairs far apart are fine, three different bosses at once are not, and two bosses still need the time of two.
+    expect(check([{ id: 1, success: true, at: END - 900 }, { id: 2, success: true, at: END - 900 }, { id: 3, success: true, at: END - 300 }, { id: 4, success: true, at: END - 295 }])).toEqual({ ok: true });
+    expect(check([{ id: 1, success: true, at: END - 900 }, { id: 2, success: true, at: END - 896 }, { id: 3, success: true, at: END - 891 }]).ok).toBe(false);
+    expect(check([{ id: 1, success: true, at: END - 905 }, { id: 2, success: true, at: END - 896 }, { id: 3, success: true, at: END - 887 }]).ok).toBe(true);
+  });
+
   it("refuses another WoW version's runs: they never enter or confirm a Forever competition", async () => {
     const memory = memoryRunStore();
     const first = await ingestPublicRuns(memory.store, { uploaderKey: "forever", character: "Kev", source: "personal", runs: [run({ interface: 16001 })] }, NOW);
@@ -68,7 +82,7 @@ describe("public run checks", () => {
     expect(checkPublicRun(parse(run({ startedAt: END - 60 })), "Kev", NOW).reason).toMatch(/too short/);
     expect(checkPublicRun(parse(run({ startedAt: END - 200, encounters: [1, 2, 3, 4, 5].map((id) => ({ id, success: true })) })), "Kev", NOW).reason).toBe("impossible time for the bosses killed");
     expect(checkPublicRun(parse(run({ encounters: [{ id: 1, success: true, at: END + 600 }] })), "Kev", NOW).reason).toBe("a boss kill falls outside the run");
-    expect(checkPublicRun(parse(run({ encounters: [{ id: 1, success: true, at: END - 900 }, { id: 2, success: true, at: END - 897 }] })), "Kev", NOW).reason).toBe("impossible time between two bosses");
+    expect(checkPublicRun(parse(run({ encounters: [{ id: 1, success: true, at: END - 900 }, { id: 2, success: true, at: END - 897 }, { id: 3, success: true, at: END - 895 }] })), "Kev", NOW).reason).toBe("impossible time between two bosses");
     expect(checkPublicRun(parse(run({ startedAt: END - 40 * 86_400 - 1500, endedAt: END - 40 * 86_400, encounters: [] })), "Kev", NOW).reason).toMatch(/older than 30 days/);
     expect(checkPublicRun(parse(run()), "Stranger", NOW).reason).toBe("your character was not in this run");
     expect(checkPublicRun(parse(run({ endedAt: END + 7200 })), "Kev", NOW).reason).toBe("timestamp in the future");

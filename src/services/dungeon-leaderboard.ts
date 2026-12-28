@@ -9,6 +9,7 @@ import { leaderboard } from "./dungeon-stats.js";
 import { activeSeason } from "./dungeon-import.js";
 import { createGuildService } from "./guild.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 import { bestRunsEmbed, newestRecordsEmbed, seasonBestRuns } from "./dungeon-best-runs.js";
 import { guildBossRecords } from "./dungeon-records.js";
 import { dungeonRating, hasDungeonRating, mainRole, ratingEmbed, type RatingRow } from "./dungeon-rating.js";
@@ -135,7 +136,7 @@ export function seasonHeader(season: { name: string; startsAt: Date }, lang: "fr
 // One leaderboard message in the dungeon leaderboard channel, edited in
 // place after every dungeon import so the channel always shows the standings.
 // If the message was deleted, a new one is posted and remembered.
-// Never throws: a failed refresh must not undo the import it follows.
+// A refresh asked for after an import never throws (the job keeps the failure); the worker's own call (`delivery`) does.
 export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null, delivery = false): Promise<boolean> {
   if (!discordGuild) return false;
   if (!delivery) {
@@ -150,8 +151,8 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     if (!settings?.dungeonLeaderboardChannelId) return false;
-    const channel = await discordGuild.channels.fetch(settings.dungeonLeaderboardChannelId).catch(() => null);
-    if (!channel?.isTextBased()) return false;
+    const channel = await discordGuild.channels.fetch(settings.dungeonLeaderboardChannelId);
+    if (!channel?.isTextBased()) throw wrongChannelKind();
 
     const lang = asLang(settings.language);
     const post = async (payload: { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[]; files: ReturnType<typeof cardAttachment>[]; allowedMentions: { parse: never[] } }) => {
@@ -228,6 +229,6 @@ ${emptyNote}`.trim().slice(0, 4096));
     return await post({ embeds: rating ? [rating, best] : [best], components, files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] } });
   } catch (error) {
     console.error("Failed to update dungeon leaderboard", error);
-    return false;
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
   }
 }

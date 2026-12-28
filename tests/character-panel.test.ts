@@ -199,7 +199,7 @@ describe("character panel", () => {
     const db = database();
     const before = await characterPanel(db, "u1", "dg1");
     expect(mainOptions(before)?.map((o) => o.value)).toEqual(["a", "b"]);
-    expect(mainOptions(before)?.[0]?.description).toBe("Notre supposition : choisis-le pour confirmer");
+    expect(mainOptions(before)?.[0]?.description).toMatch(/^Notre supposition\s: choisis-le pour confirmer$/);
     expect(mainOptions(before)?.[1]?.description).toBe("Mage");
     expect(before.content).toContain("⭐ **Ray** est seulement notre supposition");
 

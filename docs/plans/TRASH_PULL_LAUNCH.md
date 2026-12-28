@@ -5,9 +5,10 @@ Readiness check of 26 December 2026, by reading only; nothing was changed in Pla
 
 ## The three facts that decide the date
 
-1. **The first public release goes live by itself.** Google's managed publishing, the switch that holds an approved change until we press
-   Publish, can't be used "when publishing an app for the first time" ([Google](https://support.google.com/googleplay/android-developer/answer/9859654)).
-   We pick the day we send it, not the day it appears.
+1. **The first public release can most likely be held until 7 January.** Google's managed publishing holds an approved change until we press
+   Publish. Its page says it can't be used "when publishing an app for the first time", and also to publish to a closed test first "if you want to
+   use managed publishing for your product launch" ([Google](https://support.google.com/googleplay/android-developer/answer/9859654)). Trash Pull has a
+   live closed test. No page says outright that it holds a first public release (read 28 December). If it goes live early, move the Great Pull (below).
 2. **Google can take "up to seven days or longer in exceptional cases"** ([Google](https://support.google.com/googleplay/android-developer/answer/9859751)).
    Test versions have been quicker: 1.3.0 was sent on 24 December and live for testers by the evening of the 25th.
 3. **Another change sent during a review can put the game at the back of the queue** (the first page above). So the steps go one after the other.
@@ -35,8 +36,12 @@ game's side is merged. If 1.3.3 isn't ready by 30 December, 1.3.2 can go public 
 
 **Nothing more goes into 1.3.3 after 28 December.** Anything later waits for the first update.
 
-**1.3.4 (28 December)** fixes what Kevin found in 1.3.3. It holds the reward too, so either one can go public. Sent to the testers only once the sign-ups are
-approved, it goes public in 1.3.3's place if it is approved and played on a real phone by 30 December. If not, 1.3.3 goes public and 1.3.4 is the first update.
+**1.3.4 (28 December)** fixes what Kevin found in 1.3.3 and gives each class its own power. It holds the reward too, so either one can go public. Google
+opened the sign-ups on 28 December, and Kevin said yes to sending 1.3.4 to the testers. It goes public in 1.3.3's place if it is approved and played on a
+real phone by 30 December. If not, 1.3.3 goes public and 1.3.4 is the first update.
+
+**The plan of 28 December,** each step on its own yes: 1.3.4 to the testers with managed publishing off; on 30 December turn it on, read that it is on, and
+send the public release alone; on 7 January press Publish. The sign-ups can stay open for 90 days, until about 27 March 2027.
 
 **Sign-ups** close when the game comes out, so they would be open a few days at most. If Google hasn't approved them by 30 December, the public
 release goes first: waiting for them costs more than they bring.

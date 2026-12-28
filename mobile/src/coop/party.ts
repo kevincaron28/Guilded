@@ -56,6 +56,8 @@ export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, he
   // cards at full speed behind a shield (engine CARD_SHIELD): only when every seat's game knows it. A party with AI allies slows
   // down instead (cardPace.ts), so its seats never say so
   const shield = seats.every((s) => s.account?.shield === true);
+  // the same for cards that know the class cards already held (engine PartyRun.held); every AI ally's seat says it
+  const held = seats.every((s) => s.account?.held === true);
   const world = withAccount(partyWorld(stage, seats, heroic, twist, arsenal), 0, {}, 1_000_000, heat);
   delete world.locked;
   const memberMods = (s: Seat) => {
@@ -64,7 +66,7 @@ export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, he
     return { ...mods, foeHp: world.foeHp, foeDmg: world.foeDmg, foeSpeed: world.foeSpeed, bossHp: world.bossHp, bossDmg: world.bossDmg };
   };
   const party = createPartyRun(seed, { arena: stage.arena, boss: stage.boss!, waves: heatWaves(partyWaves(zone, stage, seed, heroic, seats.length, twist), heat), mods: world },
-    seats.map((s) => ({ name: s.name, hero: s.hero, mods: memberMods(s) })), shield);
+    seats.map((s) => ({ name: s.name, hero: s.hero, mods: memberMods(s) })), shield, held);
   party.members.forEach((m, i) => {
     const p = heroPower(seats[i]!.hero, seats[i]!.save);
     if (p.opening && m.weapons[0]) m.weapons[0].level = 2;

@@ -24,11 +24,11 @@ import type { CampaignSave } from "../campaign/progress";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { payStreak } from "./streakRewards";
 import { claimDaily, giftsOpen, type Given } from "./dailyGifts";
-import { DailyRow, DailySheet } from "./DailyGifts";
+import { DailySheet } from "./DailyGifts";
 import { lockAccount } from "./seasonRun";
 import { HomeScreen } from "./HomeScreen";
 import { GoldButton, Panel, say, type Medallion } from "./gameKit";
-import { CRYPT_SCENE } from "./eventScenes";
+import { CRYPT_SCENE, HEADLINER_ART } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
 import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
@@ -41,11 +41,11 @@ type CampaignStart = "go" | "first" | "continue" | "road" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { EndlessPage } from "./EndlessPage";
 import { FriendsPage } from "../online/FriendsPage";
+import type { Nav } from "./NavBar";
 import { friendCodeFromUrl, isEventLink, pageFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { useLink } from "../online/shared";
 import { restore, snapshot } from "../online/cloud";
-import { ow } from "../online/words";
 import { fetchWorld, type WorldView } from "./world";
 import { friendNames } from "./boards";
 import { GuildedClient } from "../api";
@@ -88,9 +88,8 @@ const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../
 const SLATE = require("../../assets/play/ui-slate.jpg");
 const MENU_ART = {
   world: require("../../assets/play/banners/hollowcrown.jpg"),
-  coop: require("../../assets/play/banners/gloamwood.jpg"),
-  friends: require("../../assets/play/banners/harrowfields.jpg"),
-  settings: require("../../assets/play/banners/cinderdeep.jpg"),
+  coop: require("../../assets/play/banners/page-coop.jpg"),
+  endless: require("../../assets/play/banners/page-endless.jpg"),
   season: require("../../assets/play/banners/season-frost.jpg"),
   codex: require("../../assets/play/banners/codex.jpg")
 };
@@ -238,9 +237,12 @@ export function GameApp({ origin }: { origin: string }) {
   // Coming back home shows the newest board (a run just finished may have moved it).
   useEffect(() => { if (page === "home") void loadWorld(); }, [page, loadWorld]);
 
+  // the bar on every main page (the campaign turns its own three pages itself, and keeps the hero chosen there)
+  const nav: Nav = { friends: online, requests, go: (where) => { setStart(undefined); setFriendCode(undefined); if (where === "fights" || where === "friends") setPage(where); else openCampaign(where); } };
+
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} door={CryptDoor} onExit={() => setPage("home")} />;
-  else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} onExit={() => { setStart(undefined); setPage("home"); }} />;
+  else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} nav={{ ...nav, go: (where) => { setHomeHero(null); nav.go(where); } }} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
@@ -248,12 +250,12 @@ export function GameApp({ origin }: { origin: string }) {
     onPlay={(where) => { if (where === "campaign") openCampaign(save && Object.keys(save.heroes).length ? "continue" : "first"); else setPage(where); }} />;
   else if (page.startsWith("event:") && eventById(page.slice(6))) body = <WinterEventPage key={page} lang={lang} def={eventById(page.slice(6))!} onExit={() => setPage("home")} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
-  else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
+  else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} nav={nav} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={async () => { await Promise.all([loadWorld(), loadGuildBoard()]); }} friends={friendSet} guildBoard={boardGuild ? guildBoard : null} linked={!!boardGuild} onExit={() => setPage("home")} />;
   else if (page === "signIn") body = <GameSignIn lang={lang} onExit={() => setPage("settings")} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} onExit={() => setPage("home")} />;
-  else body = <Home wearGift={wearGift} opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} friendsSub={link.me ? `${ow(lang, "onlineCount", { n: online })}${requests ? ` · ${ow(lang, requests === 1 ? "requestOne" : "requestCount", { n: requests })}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home wearGift={wearGift} opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} nav={nav} />;
 
   // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
   if (!fontIn && !fontError) return <View style={styles.frame} />;
@@ -269,9 +271,6 @@ export function GameApp({ origin }: { origin: string }) {
   );
 }
 
-/** A number in the game's language, whatever the phone's own ("48,210" / "48 210"). */
-const num = (lang: "en" | "fr", n: number): string => n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
-
 function useCountdown(day: string, nextAt: string | null | undefined): string {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
@@ -280,8 +279,8 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, friendsSub, save, account, openCampaign, online, homeHero, setHomeHero, fights }: { /** Puts the sign-up gift on. */ wearGift: () => void; homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
-  friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
+function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, nav, save, account, openCampaign, homeHero, setHomeHero, fights }: { /** Puts the sign-up gift on. */ wearGift: () => void; homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+  nav: Nav; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void }) {
   const [giftNews, closeGiftNews] = useSignupNews();
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -294,14 +293,15 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
   const banners = hubBanners(lang, account, go, openFestival);
   const waiting = !!account && giftsOpen(account, gameDay());
   const cryptPortrait = PORTRAITS[boss.id]!;
-  if (fights) return <FightsPage lang={lang} scene={CRYPT_SCENE[run.arena] ?? CRYPT_SCENE["crypt"]!} onExit={() => go("home")} reload={reload} foot={!fresh ? <DailyRow lang={lang} account={account} today={gameDay()} onOpen={onGifts} /> : null} banner={banners.map((b) => <EventBanner key={b.key} view={b} />)}
-      crypt={{ arena: arena.name[lang], boss: boss.name[lang], ...(omen ? { omen: omen.name[lang] } : {}), portrait: cryptPortrait, left, onPress: () => go("daily") }}
-      tiles={[
-        { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
-        { key: "endless", title: g(lang, "endless"), sub: g(lang, "endlessSub"), art: MENU_ART.settings, onPress: () => (fresh ? openCampaign("first") : go("endless")) },
-        { key: "world", title: g(lang, "worldTile"), sub: leader ? `${g(lang, "todayLeader", { name: leader.name })} · ${num(lang, leader.score)}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
-        { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, ...(online ? { badge: String(online) } : {}), onPress: () => go("friends") },
-        ...seasonTiles(lang, account, go)
+  if (fights) return <FightsPage lang={lang} scene={CRYPT_SCENE[run.arena] ?? CRYPT_SCENE["crypt"]!} onExit={() => go("home")} reload={reload} banner={banners.map((b) => <EventBanner key={b.key} view={b} />)} nav={nav}
+      crypt={{ arena: arena.name[lang], boss: boss.name[lang], ...(omen ? { omen: omen.name[lang] } : {}), art: HEADLINER_ART[boss.id] ?? cryptPortrait, face: !HEADLINER_ART[boss.id], left: left.slice(0, -3), onPress: () => go("daily") }}
+      ways={[
+        { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, color: "#ff9a3c", onPress: () => go("coop") },
+        { key: "endless", title: g(lang, "endless"), sub: g(lang, "endlessSub"), art: MENU_ART.endless, color: "#a06bff", onPress: () => (fresh ? openCampaign("first") : go("endless")) }
+      ]}
+      more={[
+        { key: "world", label: g(lang, "worldTile"), ...(leader ? { sub: leader.name } : {}), art: MENU_ART.world, color: "#ff6a5a", onPress: () => go("world") },
+        ...seasonTiles(lang, account, go).map((t) => ({ key: t.key, label: t.title, sub: t.sub, art: t.art, color: t.key === "season" ? "#8fd0ee" : "#d8b45a", hot: !!t.badge, onPress: t.onPress }))
       ]} />;
   const heroId: HeroId = homeHero ?? (save && save.heroes[save.hero] ? save.hero : "warrior");
   const started = !!save?.heroes[heroId];
@@ -324,8 +324,8 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
     </Notice> : <ReminderAsk lang={lang} />;
   return <HomeScreen lang={lang} logo={LOGO[lang]} save={save} account={account} heroId={heroId} onHero={setHomeHero}
     onPull={() => { setHomeHero(heroId); openCampaign("go"); }} onSettings={() => go("settings")} onHall={() => openCampaign(fresh ? "heroes" : "hall")}
-    go={(where) => { if (where === "fights" || where === "friends") go(where); else openCampaign(where === "heroes" || fresh || !started ? "heroes" : where); }}
-    left={left1} right={right1} notice={notice} friendsOnline={online} />;
+    nav={{ ...nav, go: (where) => nav.go((where === "road" || where === "hall") && (fresh || !started) ? "heroes" : where) }}
+    left={left1} right={right1} notice={notice} />;
 }
 
 /** The hub's banners: The Great Pull and Horde Weeks (game/events.ts), Frostfall and the Frost Crypt (game/winterEvent.ts), and

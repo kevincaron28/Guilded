@@ -2294,6 +2294,8 @@ export interface PartyRun {
   run: RunState; members: PartyMember[]; /** The world's mods (monster scaling). */ world: RunMods;
   /** The party's cards come at full speed behind a shield (CARD_SHIELD): set when every phone in the party knows how. */
   shield?: boolean;
+  /** Cards know the class cards a hero already holds, as they do in a solo fight: set when every phone in the party knows how. */
+  held?: boolean;
 }
 /**
  * Choosing a card in a party of real players: nobody is slowed down, and the hero who chooses stands behind a shield.
@@ -2312,9 +2314,10 @@ const RAISE_R = 48 * SUB;
 function swapIn(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, src = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) r[k] = src[k]; }
 function swapOut(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, dst = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) dst[k] = r[k]; }
 
-/** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. */
-function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
-  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods }, m.level - m.pending + 1, m.picks & 1);
+/** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. Without
+ * `held`, a class card came back at level 1 or 2 whatever level the hero had: taking it did nothing, or cost levels. */
+function memberOffers(run: RunState, m: PartyMember, seat: number, held: boolean | undefined): Offer[] {
+  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods, ...(held ? { feats: m.feats } : {}) }, m.level - m.pending + 1, m.picks & 1);
 }
 
 /**
@@ -2322,7 +2325,7 @@ function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
  * their hero and their own mods (gear and talents). Heroes start in a small circle in the middle.
  */
 export function createPartyRun(seed: number, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods },
-  players: { name: string; hero: HeroId; mods?: RunMods }[], shield = false): PartyRun {
+  players: { name: string; hero: HeroId; mods?: RunMods }[], shield = false, held = false): PartyRun {
   if (!players.length || players.length > 5) throw new Error("A party is 1 to 5 heroes.");
   const run = createStageRun(seed, players[0]!.hero, stage);
   const cx = run.x, cy = run.y; // the arena's middle, or an objective stage's start
@@ -2340,7 +2343,7 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
   });
   swapIn(run, members[0]!);
   run.mods = { ...stage.mods };
-  return { run, members, world: { ...stage.mods }, ...(shield ? { shield } : {}) };
+  return { run, members, world: { ...stage.mods }, ...(shield ? { shield } : {}), ...(held ? { held } : {}) };
 }
 
 /** The run as member i sees it (their hero's fields swapped in): for drawing their screen and for a bot player's choices. */
@@ -2374,7 +2377,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     grant(run, run.offers[pick]!);
     swapOut(run, m);
     m.picks++; m.pending--;
-    m.offers = m.pending > 0 ? memberOffers(run, m, i) : [];
+    m.offers = m.pending > 0 ? memberOffers(run, m, i, party.held) : [];
     if (party.shield && m.offers.length) dealBehindShield(run, m);
   });
   if (party.shield) for (const m of members) if (m.guard && (!m.offers.length || !m.alive || run.tick - (m.guardAt ?? 0) > CARD_SHIELD.steps)) m.guard = 0;
@@ -2464,7 +2467,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     const had = m.pending;
     m.pending += levels;
     if (!had) {
-      m.offers = memberOffers(run, m, i);
+      m.offers = memberOffers(run, m, i, party.held);
       if (!m.offers.length) { m.pending = 0; m.hp = imin(m.maxHp, m.hp + 20 * levels); }
       else if (party.shield && m.alive) dealBehindShield(run, m);
     }

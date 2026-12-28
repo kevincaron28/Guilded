@@ -113,7 +113,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
   // 1.3: and the title and nameplate frame I show in the party list (looks only)
   const shown = () => { const title = shownTitle(account), frame = shownFrame(account); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}) }; };
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, ...shown(), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, held: true, ...shown(), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }

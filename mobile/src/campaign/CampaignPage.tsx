@@ -21,6 +21,7 @@ import type { SessionInit } from "../play/session";
 import { ZONES, stageById } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
+import type { Nav } from "../game/NavBar";
 import { HeroRoster } from "./HeroRoster";
 import { KeyCard, RoadPage, StageCard, ZonePage } from "./RoadPages";
 import { Embers, Money } from "./bits";
@@ -63,7 +64,7 @@ export interface Finished { stageId: string; heroic: boolean; result: StageResul
   /** Solo: what ended a lost fight. */
   fall?: Fall }
 
-export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; onExit: () => void; /** "go": the hero chosen on the home. */ startHero?: HeroId;
+export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { lang: Lang; onExit: () => void; /** The game's bar at the bottom (none in the Guilded app). */ nav?: Nav; /** "go": the hero chosen on the home. */ startHero?: HeroId;
   /** "go" = the home's PULL! button: straight into the hero's next fight, and back home after it; "first" = a new player's warrior on
    * the first stage's briefing; "continue" = the last hero's next stage briefing; "road", "hall", "heroes" = those pages. */
   start?: "go" | "first" | "continue" | "road" | "hall" | "heroes" }) {
@@ -117,10 +118,10 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
 
   const accountChanged = () => { if (account) { void writeAccount(account); bump((n) => n + 1); } };
 
-  useBack(page !== "heroes" && page !== "map" || stageCard !== null || keyCard !== null, () => {
+  useBack(page === "zone" || page === "character" || stageCard !== null || keyCard !== null, () => {
     if (keyCard) setKeyCard(null);
     else if (stageCard) setStageCard(null);
-    else if (page === "zone" || page === "character" || page === "hall") setPage("map");
+    else setPage("map");
   });
 
   if (!save || !account) return <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
@@ -186,23 +187,26 @@ export function CampaignPage({ lang, onExit, start, startHero }: { lang: Lang; o
 
   const closeGame = () => { setGame(null); setFinished(null); };
 
+  // the bar turns this page's own three itself; a new player chooses a hero before it shows
+  const nav: Nav | undefined = toGame && h ? { ...toGame, go: (where) => { if (where === "fights" || where === "friends") toGame.go(where); else setPage(where === "road" ? "map" : where); } } : undefined;
+
   let body;
   // from the home straight into the fight: nothing of the campaign's pages shows behind it
   if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   else if (page === "heroes" || !h) {
-    body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
+    body = <HeroRoster lang={lang} save={save} {...(nav ? { nav } : {})} onChoose={(id) => { save.hero = id; changed(); }} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
       onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }}
       onGear={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("character"); }} onExit={onExit} />;
   } else if (page === "hall") {
-    body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={() => setPage("map")} />;
+    body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={onExit} {...(nav ? { nav } : {})} />;
   } else if (page === "character") {
     body = <CharacterSheet lang={lang} save={save} hero={hero} changed={changed} onBack={() => setPage("map")} />;
   } else if (page === "zone") {
     const zone = ZONES.find((z) => z.id === zoneId)!;
     body = <ZonePage lang={lang} save={save} hero={hero} zone={zone} heroic={heroic} onBack={() => setPage("map")} onStage={setStageCard} />;
   } else {
-    body = <RoadPage lang={lang} save={save} account={account} onHall={() => setPage("hall")} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
-      onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} onKey={setKeyCard} />;
+    body = <RoadPage lang={lang} save={save} account={account} {...(nav ? { nav } : {})} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
+      onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} onKey={setKeyCard} />;
   }
 
   // every page is painted from edge to edge and keeps clear of the phone's own bars itself; the wait for a fight does not

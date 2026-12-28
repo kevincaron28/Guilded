@@ -1,70 +1,61 @@
-// Every other fight in one place (the redesign of 24 December 2026): today's crypt first, the live events, then co-op, Endless,
-// the season, the codex and the boards as picture tiles. The home keeps the one big button.
+// Every other fight in one place, in the home's look (redesigned on 28 December 2026): today's crypt with its boss standing over
+// the big button, the live events, the two ways to play longer as wide paintings, and the board, the season and the codex as
+// medallions. Friends are in the bar below and the daily gifts on the home, so neither is offered again here.
 import type { ReactNode } from "react";
-import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { TITLE } from "../play/font";
+import { Glyph } from "../play/Glyph";
+import { Outlined } from "../play/Outlined";
 import { usePullToRefresh } from "../ui/Screen";
-import { GamePage } from "./gameKit";
+import { GamePage, Medal, Pill, PlateButton, useBreath, type Medallion } from "./gameKit";
+import { NavBar, type Nav } from "./NavBar";
+import { SHORT_PHONE, fitSize } from "./textFit";
 import { g } from "./words";
-import { rise } from "./motion";
+import { PRESS, appear, rise } from "./motion";
 
-export interface Tile { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }
+/** A longer way to play, as a wide painting. */
+export interface Way { key: string; title: string; sub: string; art: number; color: string; onPress: () => void }
 
-export function FightsPage({ lang, scene, onExit, reload, foot, banner, crypt, tiles }: { lang: Lang; /** The hall of today's crypt. */ scene: number; onExit: () => void; reload: () => Promise<void>; /** Under the tiles: the daily gifts. */ foot?: ReactNode; /** The dated events' banners (EventBanner.tsx). */ banner?: ReactNode;
-  crypt: { arena: string; boss: string; omen?: string; portrait: number; left: string; onPress: () => void }; tiles: Tile[] }) {
-  const refreshControl = usePullToRefresh(reload);
-  return <GamePage scene={scene} title={g(lang, "navFights")} back={g(lang, "back")} onBack={onExit} hold={0.02} {...(refreshControl ? { refreshControl } : {})}>
-    <Animated.View entering={rise()}>
-      <Pressable onPress={crypt.onPress} accessibilityRole="button" style={({ pressed }) => [st.crypt, pressed && st.pressed]}>
-        <Image source={crypt.portrait} style={st.cryptBoss} />
-        <View style={{ flex: 1 }}>
-          <Text style={st.kicker}>{g(lang, "daily").toUpperCase()}</Text>
-          <Text style={st.cryptName} numberOfLines={1}>{crypt.arena}</Text>
-          <Text style={st.small} numberOfLines={1}>{crypt.boss}</Text>
-          {crypt.omen ? <Text style={st.omen} numberOfLines={1}>{`1 minute · ${crypt.omen}`}</Text> : null}
-          <Text style={st.timer}>{g(lang, "newCryptIn", { time: crypt.left })}</Text>
-        </View>
-        <Text style={st.chev}>›</Text>
-      </Pressable>
+export function FightsPage({ lang, scene, onExit, reload, banner, crypt, ways, more, nav }: { lang: Lang; /** The hall of today's crypt. */ scene: number; onExit: () => void; reload: () => Promise<void>; /** The dated events' banners (EventBanner.tsx). */ banner?: ReactNode;
+  crypt: { arena: string; boss: string; omen?: string; /** The boss standing (a cutout), or its round face where there is none. */ art: number; face: boolean; left: string; onPress: () => void }; ways: Way[]; more: Medallion[]; nav: Nav }) {
+  const refreshControl = usePullToRefresh(reload), { width, height } = useWindowDimensions(), small = height < SHORT_PHONE, breath = useBreath();
+  const size = Math.min(width * 0.56, height * (height < 700 ? 0.2 : small ? 0.23 : 0.27)), wide = Math.min(width, 560);
+  return <GamePage scene={scene} title={g(lang, "navFights")} back={g(lang, "back")} onBack={onExit} right={<Pill>{crypt.left}</Pill>} nav={<NavBar lang={lang} nav={nav} at="fights" over />} {...(refreshControl ? { refreshControl } : {})}
+    stage={<View style={{ height: size + 6, alignItems: "center", justifyContent: "flex-end" }}>
+      <View style={st.shadow} />
+      <Animated.View entering={appear()}><Animated.Image source={crypt.art} style={[{ width: size, height: size }, crypt.face && { borderRadius: size / 2 }, breath]} resizeMode="contain" /></Animated.View>
+    </View>}>
+    <View style={{ alignItems: "center" }} accessible accessibilityLabel={`${g(lang, "daily")}. ${crypt.arena}. ${crypt.boss}. ${g(lang, "newCryptIn", { time: crypt.left })}`}>
+      <Text style={st.kicker}>{g(lang, "daily").toUpperCase()}</Text>
+      <Outlined size={fitSize(crypt.boss, small ? 26 : 32, wide * 1.25)} edge="#120818">{crypt.boss}</Outlined>
+      <Text style={st.arena}>{crypt.arena}{crypt.omen ? <Text style={st.omen}>  ·  <Glyph k="skull" size={13} /> {crypt.omen}</Text> : null}</Text>
+    </View>
+    <Animated.View entering={rise()} style={{ marginHorizontal: 4, marginTop: 6 }}>
+      <PlateButton label={g(lang, "enter")} says={`${g(lang, "daily")}. ${crypt.boss}`} sub={g(lang, "sameForAll")} small={small} tag={g(lang, "oneMinute")} onPress={crypt.onPress} />
     </Animated.View>
     {banner}
-    <View style={st.grid}>
-      {tiles.map((t, i) => <Animated.View key={t.key} entering={rise(60 + i * 40)} style={[st.cell, tiles.length % 2 === 1 && i === tiles.length - 1 && st.cellWide]}>
-        <Pressable onPress={t.onPress} accessibilityRole="button" style={({ pressed }) => [pressed && st.pressed]}>
-          <ImageBackground source={t.art} resizeMode="cover" style={st.tile} imageStyle={st.tileImg}>
-            <View style={st.tileShade} />
-            {t.badge ? <View style={st.badge}><Text style={st.badgeText}>{t.badge}</Text></View> : null}
-            <Text style={st.tileTitle} numberOfLines={2}>{t.title}</Text>
-            <Text style={st.tileSub} numberOfLines={2}>{t.sub}</Text>
-          </ImageBackground>
-        </Pressable>
-      </Animated.View>)}
-    </View>
-    {foot}
+    {ways.map((w, i) => <Animated.View key={w.key} entering={rise(60 + i * 40)}>
+      <Pressable onPress={w.onPress} accessibilityRole="button" accessibilityLabel={`${w.title}. ${w.sub}`} style={({ pressed }) => [st.way, { borderColor: w.color, height: small ? 122 : 142 }, pressed && { transform: [{ scale: PRESS }] }]}>
+        <Image source={w.art} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <View style={st.words}>
+          <Outlined size={fitSize(w.title, small ? 24 : 28, wide - 64)}>{w.title}</Outlined>
+          <Text style={st.sub} numberOfLines={1} adjustsFontSizeToFit>{w.sub}</Text>
+        </View>
+      </Pressable>
+    </Animated.View>)}
+    <View style={st.more}>{more.map((m) => <Medal key={m.key} m={m} small={small} />)}</View>
   </GamePage>;
 }
 
 const st = StyleSheet.create({
-  crypt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, borderWidth: 3, borderColor: "#5fd0ff", backgroundColor: "rgba(16,10,34,0.92)" },
-  omen: { color: "#ffb48a", fontSize: 12, fontWeight: "800", marginTop: 1 },
-  cryptBoss: { width: 66, height: 66, borderRadius: 33, borderWidth: 3, borderColor: "#5fd0ff" },
-  cryptName: { color: "#fff", fontSize: 21, fontWeight: "800", ...TITLE },
-  kicker: { color: "#8fe0ff", fontSize: 12, fontWeight: "900", letterSpacing: 1.2 },
-  small: { color: "#cbbfa8", fontSize: 12 },
-  timer: { color: "#9fd0ff", fontSize: 11, fontWeight: "700", marginTop: 1 },
-  chev: { color: "#5fd0ff", fontSize: 30 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  cell: { width: "48.5%", marginBottom: 10 },
-  // an odd last tile takes the whole row
-  cellWide: { width: "100%" },
-  tile: { height: 122, borderRadius: 18, overflow: "hidden", padding: 10, justifyContent: "flex-end", borderWidth: 3, borderColor: "#ffb52e" },
-  tileImg: { borderRadius: 15 },
-  tileShade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,4,14,0.4)" },
-  tileTitle: { color: "#fff", fontSize: 19, lineHeight: 21, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
-  tileSub: { color: "#f3e6c4", fontSize: 12, fontWeight: "600", textShadowColor: "#000", textShadowRadius: 4 },
-  badge: { position: "absolute", top: 8, right: 8, backgroundColor: "#3fbf5f", borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
-  badgeText: { color: "#fff", fontWeight: "900", fontSize: 11 },
-  pressed: { transform: [{ scale: 0.98 }] }
+  shadow: { position: "absolute", bottom: -4, width: 190, height: 24, borderRadius: 95, backgroundColor: "rgba(0,0,0,0.5)" },
+  kicker: { color: "#8fe0ff", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textShadowColor: "#000", textShadowRadius: 5 },
+  arena: { color: "#ffd98a", fontSize: 16, fontWeight: "800", textAlign: "center", marginTop: -3, textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
+  omen: { color: "#ffb98a", fontSize: 16, fontWeight: "800", ...TITLE },
+  way: { borderRadius: 18, borderWidth: 3, overflow: "hidden", justifyContent: "flex-end", backgroundColor: "#160c1e" },
+  words: { alignItems: "flex-start", paddingHorizontal: 12, paddingTop: 4, paddingBottom: 7, backgroundColor: "rgba(10,4,18,0.62)" },
+  sub: { color: "#ffe9b8", fontSize: 14, fontWeight: "700", marginTop: -2 },
+  more: { flexDirection: "row", justifyContent: "center", gap: 26, marginTop: 10 }
 });

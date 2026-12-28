@@ -51,6 +51,7 @@ import { updateProfessionDirectory } from "./services/profession-directory.js";
 import {
   Client,
   Collection,
+  DiscordAPIError,
   Events,
   GatewayIntentBits,
   Partials,
@@ -449,16 +450,28 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!guild) return null;
           return guild.members.fetch(userId).then(() => true, (error: unknown) => (error && typeof error === "object" && "code" in error && Number(error.code) === 10007 ? false : null));
         },
-        post: async (channelId, payload) => {
+        post: async (channelId, payload, again) => {
           const channel = await readyClient.channels.fetch(channelId).catch((error: unknown) => (error && typeof error === "object" && "code" in error && [10003, 50001].includes(Number(error.code)) ? "gone" as const : null));
           if (channel === "gone") return "gone";
           if (!channel || !channel.isSendable()) return "failed";
+          if (again) {
+            // Discord may have posted it and lost the answer: never a second post for one broadcast.
+            const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+            if (!recent) return "failed";
+            const own = recent.find((message) => message.author.id === readyClient.user.id && message.content === payload.content
+              && message.embeds.some((embed) => embed.url === payload.embeds[0]?.["url"] && embed.timestamp === payload.embeds[0]?.["timestamp"]));
+            if (own) return { id: own.id };
+          }
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
         remove: async (channelId, messageId) => {
-          const channel = await readyClient.channels.fetch(channelId).catch(() => null);
-          if (!channel || !channel.isTextBased()) return;
-          await channel.messages.delete(messageId).catch(() => undefined);
+          try {
+            const channel = await readyClient.channels.fetch(channelId);
+            if (channel?.isTextBased()) await channel.messages.delete(messageId);
+          } catch (error) {
+            // Discord's own refusal (the post or channel is gone, no access) is final; a failed connection is tried again.
+            if (!(error instanceof DiscordAPIError)) throw error;
+          }
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.

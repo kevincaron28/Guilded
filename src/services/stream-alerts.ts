@@ -21,6 +21,10 @@ export const MAX_COMMUNITY_STREAMS = 25;
 export const isCommunity = (account: { userId: string }): boolean => account.userId === COMMUNITY_STREAMER;
 // A stream that drops and comes back within this time is the same stream: no second post.
 export const SAME_STREAM_MS = 15 * 60_000;
+// A go-live post Discord refuses is tried on this many checks (about an hour), then that broadcast is left alone.
+export const MAX_POST_TRIES = 30;
+// An ended stream's post that can't be deleted (Discord is down) is tried again until this long after the stream was last seen.
+const REMOVE_TRY_MS = 24 * 3_600_000;
 
 export interface LiveInfo {
   /** The platform's id for this broadcast (Twitch stream id, YouTube video id, Kick start time). */
@@ -316,15 +320,20 @@ export function liveMessage(account: { userId: string; platform: string; display
 export interface StreamIo {
   /** false: not on the server any more; null: could not tell. */
   isMember(discordId: string, userId: string): Promise<boolean | null>;
-  post(channelId: string, payload: AnnouncePayload): Promise<{ id: string } | "gone" | "failed">;
-  /** Deletes the go-live post once the stream has ended, so the channel only shows who is live now. */
+  /** `again`: this broadcast was seen on an earlier check, so a post whose answer was lost may be in the channel already (its id is returned). */
+  post(channelId: string, payload: AnnouncePayload, again: boolean): Promise<{ id: string } | "gone" | "failed">;
+  /** Deletes the go-live post once the stream has ended, so the channel only shows who is live now. Throws when Discord can't be reached now. */
   remove(channelId: string, messageId: string): Promise<void>;
   warn?(platform: StreamPlatform, error: unknown): void;
 }
 
+// Refused go-live posts per saved stream, for the broadcast it runs now. In memory: a restart only allows a few more tries.
+const refusedPosts = new Map<string, number>();
+
 /**
  * One check of every saved stream: posts once per broadcast in the server's streams channel, deletes that post
  * after the stream has been offline for 15 minutes, and drops streams of members who left. Returns posts made.
+ * `liveSince` stays empty while a broadcast still waits for its post (refused, or not playing WoW yet where only WoW counts).
  */
 export async function checkStreams(db: PrismaClient, providers: StreamProvider[], io: StreamIo, now = new Date()): Promise<number> {
   if (!providers.length) return 0;
@@ -342,33 +351,47 @@ export async function checkStreams(db: PrismaClient, providers: StreamProvider[]
       const info = live.get(account.login);
       const config = configs.get(account.discordId);
       const lang = config?.lang === "fr" ? "fr" : "en";
+      const offlineFor = account.lastLiveAt ? now.getTime() - account.lastLiveAt.getTime() : Infinity;
+      // Removes the post of a stream that ended. False: Discord can't be reached now, try on the next check.
+      const removePost = async (): Promise<boolean> => {
+        if (!account.messageId || !config?.channelId) return true;
+        return io.remove(config.channelId, account.messageId).then(() => true, () => offlineFor >= REMOVE_TRY_MS);
+      };
       if (info) {
-        if (account.liveId === info.id) {
-          await db.streamAccount.update({ where: { id: account.id }, data: { lastLiveAt: now } });
-          continue;
-        }
         // Back within 15 minutes (a dropped connection, a new YouTube video): the same stream, no second post.
-        if (account.liveId && account.lastLiveAt && now.getTime() - account.lastLiveAt.getTime() < SAME_STREAM_MS) {
+        const same = !!account.liveId && (account.liveId === info.id || offlineFor < SAME_STREAM_MS);
+        if (same && account.liveSince) {
           await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, lastLiveAt: now } });
           continue;
         }
+        if (!same) {
+          refusedPosts.delete(account.id);
+          // The end of the stream before this one was missed (the bot was away), or its post could not be deleted then.
+          if (!await removePost()) continue;
+        }
         let messageId: string | null = null;
+        let waiting = false;
         // Community streamers are announced only while they play WoW (YouTube does not say the game, so it passes).
         const wowNeeded = config?.wowOnly || isCommunity(account);
-        if (config?.channelId && (!wowNeeded || provider.platform === "youtube" || isWow(info.game))) {
+        if (config?.channelId && wowNeeded && provider.platform !== "youtube" && !isWow(info.game)) waiting = true; // it may switch to WoW later
+        else if (config?.channelId) {
           const member = isCommunity(account) ? true : await io.isMember(account.discordId, account.userId);
           if (member === false) { await db.streamAccount.delete({ where: { id: account.id } }).catch(() => undefined); continue; }
-          const result = await io.post(config.channelId, liveMessage(account, info, lang, config.pingRoleId));
+          const result = await io.post(config.channelId, liveMessage(account, info, lang, config.pingRoleId), same);
           if (result === "gone") {
             await db.streamAnnounceConfig.update({ where: { discordId: config.discordId }, data: { channelId: null, panelMessageId: null } });
             config.channelId = null;
-          } else if (result !== "failed") { messageId = result.id; posted++; }
+          } else if (result === "failed") {
+            const tries = (refusedPosts.get(account.id) ?? 0) + 1;
+            refusedPosts.set(account.id, tries);
+            waiting = tries < MAX_POST_TRIES;
+          } else { messageId = result.id; posted++; }
         }
         const named = isCommunity(account) && info.displayName && info.displayName !== account.displayName ? { displayName: info.displayName.slice(0, 100) } : {};
-        await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, liveSince: info.startedAt ?? now, lastLiveAt: now, messageId, ...named } });
-      } else if (account.liveId && (!account.lastLiveAt || now.getTime() - account.lastLiveAt.getTime() >= SAME_STREAM_MS)) {
-        if (account.messageId && config?.channelId) await io.remove(config.channelId, account.messageId).catch(() => undefined);
-        await db.streamAccount.update({ where: { id: account.id }, data: { liveId: null, messageId: null } });
+        await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, liveSince: waiting ? null : info.startedAt ?? now, lastLiveAt: now, messageId, ...named } });
+      } else if ((account.liveId || account.messageId) && offlineFor >= SAME_STREAM_MS) {
+        const removed = await removePost();
+        if (account.liveId || removed) await db.streamAccount.update({ where: { id: account.id }, data: { liveId: null, ...(removed ? { messageId: null } : {}) } });
       }
     }
   }

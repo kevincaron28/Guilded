@@ -6,7 +6,7 @@ import { mergeProfessionSkills } from "./profession-names.js";
 import { characterKey, idKey, sameCharacter } from "../../companion/character-identity.mjs";
 import { runCardsOf, type ReceiptCardRow } from "./dungeon-card.js";
 import { cardWithGrades, roleGradesOf, roleWaitsOf, type RunGrade } from "./role-grades.js";
-import { enrichStoredRun, firstNameKey, importDungeonRuns, receiptReason, RETRY_OUTCOME, saveRunReceipts, type DungeonImportSummary } from "./dungeon-import.js";
+import { countableRun, enrichStoredRun, firstNameKey, importDungeonRuns, receiptReason, replaceableCopy, RETRY_OUTCOME, saveRunReceipts, type DungeonImportSummary } from "./dungeon-import.js";
 import { plausibilityFlags, type Anomaly, type NeighbourRun } from "./run-plausibility.js";
 import { invalidateDungeonBoard } from "./dungeon-board-cache.js";
 import { challengeSecret, holdsRun, integrityConfig } from "./run-integrity-config.js";
@@ -625,11 +625,15 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
   const deviceIds: KeyIds = source.characterIds ?? new Map();
   const nowSec = Math.floor(now.getTime() / 1000);
   const guild = await tx.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true } });
-  const heldRows = await tx.dungeonRun.findMany({ where: { guildId, runRef: { in: refs } }, select: { id: true, runRef: true, trust: true, state: true } });
+  const heldRows = await tx.dungeonRun.findMany({ where: { guildId, runRef: { in: refs } }, select: { id: true, runRef: true, trust: true, state: true, valid: true, invalidReason: true } });
   const mineRows = await tx.dungeonRunWitness.findMany({ where: { guildId, deviceId: source.deviceId, runRef: { in: refs } } }) as WitnessRow[];
   const characters = await tx.character.findMany({ where: { member: { guildId } }, include: { member: true } });
   const roster = await tx.guildRosterEntry.findMany({ where: { guildId, gameEdition: "forever", inGuild: true }, select: { nameKey: true, wowId: true }, take: 5000 });
-  const held = new Map(heldRows.map((row) => [row.runRef, row] as const));
+  // A stored copy that is unfinished, or refused by a check, does not stand in the way of a good finished one: that run is judged like a
+  // new one (every check below included) and the import upgrades the stored copy in place (replaceableCopy, dungeon-import.ts).
+  const good = new Set(entries.filter((entry) => { const run = dungeonRunSchema.safeParse(entry.raw); return run.success && countableRun(run.data, now); }).map((entry) => entry.ref));
+  const inTheWay = (ref: string, row: { state: string; valid: boolean; invalidReason: string | null }) => !(good.has(ref) && replaceableCopy(row));
+  const held = new Map(heldRows.filter((row) => inTheWay(row.runRef, row)).map((row) => [row.runRef, row] as const));
   const mine = new Map(mineRows.map((row) => [row.runRef, row] as const));
   // Character ids: a row with a stored game id carries it, so a run player with an id is matched by it (anchored in run-trust.ts).
   const knownNames: KnownCharacter[] = [...roster.map((row) => typeof row.wowId === "bigint" ? { name: row.nameKey, id: row.wowId } : row.nameKey),
@@ -699,11 +703,11 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
   };
   const othersNear = async (print: RunFingerprint): Promise<WitnessRow[]> => print.endedAt ? await tx.dungeonRunWitness.findMany({ where: { guildId, instanceId: print.instanceId,
     deviceId: { not: source.deviceId }, status: { in: ["pending", "stored"] }, endedAt: near(print.endedAt) }, take: 50 }) as WitnessRow[] : [];
-  const storedCopy = async (print: RunFingerprint) => {
+  const storedCopy = async (print: RunFingerprint, ref: string) => {
     if (!print.endedAt) return null;
     const rows = await tx.dungeonRun.findMany({ where: { guildId, instanceId: print.instanceId, difficultyId: print.difficultyId, endedAt: near(print.endedAt) },
-      select: { id: true, runRef: true, trust: true, instanceId: true, difficultyId: true, startedAt: true, endedAt: true, players: { select: { character: true } } }, take: 20 });
-    return rows.find((row) => sameRun(print, { instanceId: row.instanceId, difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt),
+      select: { id: true, runRef: true, trust: true, state: true, valid: true, invalidReason: true, instanceId: true, difficultyId: true, startedAt: true, endedAt: true, players: { select: { character: true } } }, take: 20 });
+    return rows.find((row) => inTheWay(ref, row) && sameRun(print, { instanceId: row.instanceId, difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt),
       players: [...new Set(row.players.map((player) => firstNameKey(player.character)))], bosses: [] })) ?? null;
   };
 
@@ -716,7 +720,7 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     if (earlier?.status === "held") { await saveRunReceipts(tx, guildId, [{ runRef: ref, outcome: "stored", reason: null, runId: null }], now); continue; }
     if (excludedHere && earlier?.reason !== "released" && earlier?.status !== "stored") { await holdRun(ref, raw, statement, [{ code: "pc-excluded", detail: "PC excluded by an officer" }]); continue; }
     const sameId = held.get(ref);
-    const existing = sameId ?? await storedCopy(print);
+    const existing = sameId ?? await storedCopy(print, ref);
     if (existing) {
       // A later report fills what the stored run lacks (death map, challenge, per-player guild/faction/spec/deaths); nothing known is overwritten.
       // The receipt below still lists the run as received, so the companion prunes it only after the bot holds the rich copy.

@@ -4,7 +4,7 @@
 // the old hub listed is one tap away, on the Fights page (FightsPage.tsx).
 import { readable } from "../play/readable";
 import { useMemo, type ReactNode } from "react";
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
@@ -28,21 +28,17 @@ import { Nameplate, PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
 import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
-import { PRESS, appear, rise } from "./motion";
+import { appear, rise } from "./motion";
+import { NavBar, type Nav } from "./NavBar";
 
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
-const NAV = {
-  heroes: require("../../assets/play/ui/item-head-helm.webp"), road: KIND_ICON.hunt!, fights: KIND_ICON.gate!, hall: UPGRADE_ICON.heat!, friends: KIND_ICON.hold!
-} as Record<string, ImageSourcePropType>;
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 /** How much of the logo's height is the title (assets/game/logo-*.png); the line under it takes the rest. */
 const LOGO_TITLE = 512 / 552;
 
-export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, onSettings, onHall, go, left, right, notice, friendsOnline }: {
+export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, onSettings, onHall, nav, left, right, notice }: {
   lang: Lang; logo: number; save: CampaignSave | null; account: Account | null; heroId: HeroId; onHero: (hero: HeroId) => void;
-  onPull: () => void; onSettings: () => void; onHall: () => void; go: (where: "heroes" | "road" | "fights" | "hall" | "friends") => void;
-  left: Medallion[]; right: Medallion[]; notice?: ReactNode; friendsOnline: number;
+  onPull: () => void; onSettings: () => void; onHall: () => void; nav: Nav;
+  left: Medallion[]; right: Medallion[]; notice?: ReactNode;
 }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const def = HEROES.find((d) => d.id === heroId)!, at = HEROES.indexOf(def);
@@ -65,7 +61,6 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   const bobStyle = useBreath();
   const turn = (by: number) => onHero(HEROES[(at + by + HEROES.length) % HEROES.length]!.id);
 
-  const nav = [["heroes", g(lang, "navHeroes")], ["road", g(lang, "navRoad")], ["fights", g(lang, "navFights")], ["hall", g(lang, "navHall")], ["friends", g(lang, "navFriends")]] as const;
   return <View style={st.root}>
     <Animated.View key={zone.id} entering={FadeIn.duration(260)} style={StyleSheet.absoluteFill}><Image source={sceneOf(zone.id)} style={st.scene} resizeMode="cover" /></Animated.View>
 
@@ -126,13 +121,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
         tag={`${pick.heroic ? `${g(lang, "heroicTag")} · ` : ""}${stage.length <= 75 ? g(lang, "oneMinute") : g(lang, "minutes", { n: Math.max(2, Math.round(stage.length / 60)) })}`} />
     </Animated.View>
 
-    <View style={[st.nav, { paddingBottom: insets.bottom + 6 }]}>
-      {nav.map(([key, label]) => <Pressable key={key} onPress={() => go(key)} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [st.navItem, pressed && { transform: [{ scale: PRESS }] }]}>
-        <Image source={NAV[key]!} style={[st.navIcon, small && { width: 38, height: 38 }]} />
-        <Text style={st.navText} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
-        {key === "friends" && friendsOnline ? <View style={st.dot}><Text style={st.dotText}>{friendsOnline}</Text></View> : null}
-      </Pressable>)}
-    </View>
+    <NavBar lang={lang} nav={nav} />
     {notice ? <View style={[st.notice, { top: insets.top + 64 }]} pointerEvents="box-none">{notice}</View> : null}
   </View>;
 }
@@ -165,11 +154,5 @@ const st = StyleSheet.create({
   xp: { width: 96, height: 8, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,226,140,0.5)" },
   xpFill: { height: 6, backgroundColor: "#7fc4ff" },
   pull: { marginHorizontal: 18, marginTop: 8, marginBottom: 10, alignSelf: "stretch" },
-  nav: { flexDirection: "row", backgroundColor: "rgba(14,6,22,0.92)", borderTopWidth: 2, borderTopColor: "#ffb52e", paddingTop: 4, paddingHorizontal: 4 },
-  navItem: { flex: 1, alignItems: "center", marginTop: -14 },
-  navIcon: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: "#ffc94a", backgroundColor: "#1c0f18" },
-  navText: { color: "#fff3d0", fontSize: 13, fontWeight: "800", marginTop: 2, ...TITLE },
-  dot: { position: "absolute", top: -2, right: "18%", minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#3fbf5f", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  dotText: { color: "#fff", fontSize: 12, fontWeight: "900" },
   notice: { position: "absolute", left: 16, right: 16, zIndex: 5 }
 });

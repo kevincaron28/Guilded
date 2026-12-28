@@ -44,13 +44,13 @@ export function useBreath() {
 
 /** A page of the game: its painted scene from edge to edge at the top, fading into the night its panels lie on; the way back, the title
  * and a purse in one row over it. `hold` is how much of the scene stays clear above the content (a share of the screen's height). */
-export function GamePage({ scene, title, back, onBack, right, hold = 0.15, children, refreshControl, stage, keyboard }: { scene: number; title: string; back: string; onBack: () => void; right?: ReactNode; hold?: number; children: ReactNode; refreshControl?: ReactElement<RefreshControlProps>;
-  /** Stands on the scene instead of the clear space (it sets its own height). */ stage?: ReactNode; /** A page with text fields: what keeps the field being typed in above the keyboard. */ keyboard?: ReturnType<typeof useKeyboardScroll> }) {
+export function GamePage({ scene, title, back, onBack, right, hold = 0.15, children, refreshControl, stage, nav, keyboard }: { scene: number; title: string; back: string; onBack: () => void; right?: ReactNode; hold?: number; children: ReactNode; refreshControl?: ReactElement<RefreshControlProps>;
+  /** Stands on the scene instead of the clear space (it sets its own height). */ stage?: ReactNode; /** The bar of the main pages (NavBar.tsx, `over`), over the page's bottom. */ nav?: ReactNode; /** A page with text fields: what keeps the field being typed in above the keyboard. */ keyboard?: ReturnType<typeof useKeyboardScroll> }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [tall, setTall] = useState(height);
   const word = title.toUpperCase();
   return <View style={st.page} onLayout={(e) => setTall(Math.min(e.nativeEvent.layout.height, width * 2.4))}>
-    <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 36 + (keyboard?.height ?? 0) }} keyboardShouldPersistTaps="handled" {...(keyboard ? { ref: keyboard.scroll, onScroll: keyboard.onScroll, scrollEventThrottle: 16, keyboardDismissMode: "on-drag" as const } : {})} {...(refreshControl ? { refreshControl } : {})}>
+    <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 36 + (nav ? 60 : 0) + (keyboard?.height ?? 0) }} keyboardShouldPersistTaps="handled" {...(keyboard ? { ref: keyboard.scroll, onScroll: keyboard.onScroll, scrollEventThrottle: 16, keyboardDismissMode: "on-drag" as const } : {})} {...(refreshControl ? { refreshControl } : {})}>
       <Image source={scene} style={[st.scene, { height: Math.max((width * 1560) / 720, tall) }]} resizeMode="cover" />
       <View style={[st.top, { paddingTop: insets.top + 8 }]}>
         <RoundBack label={back} onPress={onBack} />
@@ -60,6 +60,7 @@ export function GamePage({ scene, title, back, onBack, right, hold = 0.15, child
       {stage ?? <View style={{ height: Math.round(tall * hold) }} />}
       <View style={st.body}>{children}</View>
     </ScrollView>
+    {nav}
   </View>;
 }
 

@@ -192,6 +192,17 @@ const SCENES = {
     if (await cards.count() > 1) { await cards.nth(0).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
     else await s.shot("coop-no-cards", { fold: true });
     await s.page.waitForTimeout(6000); await s.shot("coop-later", { fold: true }); } },
+  // two AI allies beside a player who walks: where they stand, a picture every few steps
+  allies: { day: "2027-01-12", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED }), run: async (s) => {
+    await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
+    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true }); await s.page.waitForTimeout(9000);
+    const { width: w, height: h } = s.page.viewportSize();
+    for (let i = 0; i < 10; i++) {
+      const [dx, dy] = [[60, 0], [0, 60], [-60, 0], [0, -60]][i % 4];
+      await s.page.mouse.move(w / 2, h * 0.6); await s.page.mouse.down(); await s.page.mouse.move(w / 2 + dx, h * 0.6 + dy, { steps: 4 }); await s.page.waitForTimeout(4000); await s.page.mouse.up();
+      if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {});
+      await s.shot(`allies-${i}`, { fold: true });
+    } } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },

@@ -22,12 +22,13 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Bar, GamePage, GameTabs, GoldButton, Panel, Pill, Purse, Ring } from "../game/gameKit";
+import { NavBar, type Nav } from "../game/NavBar";
 import { PAGE_SCENE } from "../game/eventScenes";
 import { fitWords } from "../game/textFit";
 
 type Tab = "hall" | "heat" | "unlocks";
 
-/** Today's three bounties with their progress (the road and the Hall). */
+/** Today's three bounties with their progress (on the road, where the fights are). */
 export function BountyBoard({ lang, account }: { lang: Lang; account: Account }) {
   const day = bountyDay(account.bounty, gameDay(), renownLevel(account.renown).level);
   const all = day.paid.every(Boolean);
@@ -50,12 +51,12 @@ export function BountyBoard({ lang, account }: { lang: Lang; account: Account })
   </Panel>;
 }
 
-export function HallPage({ lang, account, changed, onBack }: { lang: Lang; account: Account; changed: () => void; onBack: () => void }) {
+export function HallPage({ lang, account, changed, onBack, nav }: { lang: Lang; account: Account; changed: () => void; onBack: () => void; nav?: Nav }) {
   const [tab, setTab] = useState<Tab>("hall");
   const r = renownLevel(account.renown), title = titleName(lang, shownTitle(account));
   const heat = heatOf(account.heat), { width } = useWindowDimensions();
   const rank = `${hw(lang, "renownLevel", { n: r.level })}${r.level >= MAX_RENOWN ? ` · ${hw(lang, "max")}` : title ? ` · ${title}` : ""}`;
-  return <GamePage scene={PAGE_SCENE.hall} title={hw(lang, "hallTitle")} back={hw(lang, "back")} onBack={onBack} hold={0.16} right={<Purse icon={UPGRADE_ICON["heat"]!} n={account.embers} label={hw(lang, "embersWord")} />}>
+  return <GamePage scene={PAGE_SCENE.hall} title={hw(lang, "hallTitle")} back={hw(lang, "back")} onBack={onBack} hold={0.16} nav={nav ? <NavBar lang={lang} nav={nav} at="hall" over /> : null} right={<Purse icon={UPGRADE_ICON["heat"]!} n={account.embers} label={hw(lang, "embersWord")} />}>
     <View style={st.rank0}>
       <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
       <View style={{ flex: 1, gap: 4 }}>
@@ -64,7 +65,6 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
       </View>
     </View>
     <Text style={st.say}>{hw(lang, "hallSub")}</Text>
-    <BountyBoard lang={lang} account={account} />
     <EmberCacheOffer lang={lang} renownLevel={r.level} onGranted={(embers) => { account.embers += embers; changed(); }} />
     <GameTabs style={{ marginTop: 4 }} value={tab} onChange={setTab} options={(["hall", "heat", "unlocks"] as const).map((t) => ({ value: t, label: `${hw(lang, `tab_${t}`)}${t === "heat" && heat ? ` ${heat}` : ""}` }))} />
     {tab === "hall" ? <>

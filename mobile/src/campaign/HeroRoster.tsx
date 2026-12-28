@@ -12,6 +12,7 @@ import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { readable } from "../play/readable";
 import { HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
+import { NavBar, type Nav } from "../game/NavBar";
 import { SHORT_PHONE, fitSize } from "../game/textFit";
 import { portraitOf } from "./art";
 import { ClassStrip } from "./ClassStrip";
@@ -23,7 +24,7 @@ import { KIND_ICON, SLOT_ICON } from "./uiArt";
 import { c } from "./words";
 import { appear } from "../game/motion";
 
-export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onGear: (hero: HeroId) => void; onExit: () => void }) {
+export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGear, onExit }: { lang: Lang; save: CampaignSave; nav?: Nav; /** One of my own characters is tapped: every page follows it. */ onChoose: (hero: HeroId) => void; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onGear: (hero: HeroId) => void; onExit: () => void }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [tall, setTall] = useState(height), breath = useBreath();
   const any = HEROES.some((d) => save.heroes[d.id]);
@@ -42,7 +43,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
 
   return <View style={st.root} onLayout={(e) => setTall(e.nativeEvent.layout.height)}>
     <Animated.View key={zone} entering={FadeIn.duration(260)} style={StyleSheet.absoluteFill}><Image source={sceneOf(zone)} style={{ width: "100%", height: "100%" }} resizeMode="cover" /></Animated.View>
-    <ScrollView contentContainerStyle={{ minHeight: tall, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 10 }}>
+    <ScrollView contentContainerStyle={{ minHeight: tall, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 10 + (nav ? 66 : 0) }}>
       <View style={st.top}>
         <RoundBack label="Trash Pull" onPress={onExit} />
         <View style={{ flex: 1, alignItems: "center" }}><Outlined size={fitSize(title, small ? 24 : 28, width - 180)} color="#ffd23c" edge="#6a2a00">{title}</Outlined></View>
@@ -51,7 +52,6 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
 
       <View style={st.stage}>
         {h ? <>
-          <View style={[st.side, { left: 6 }]}><Medal small={small} m={{ key: "road", label: c(lang, "map"), art: KIND_ICON.hunt!, color: "#7fd67f", onPress: () => onPick(id) }} /></View>
           <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON.weapon!, color: "#5fd0ff", onPress: () => onGear(id) }} /></View>
         </> : null}
         <View style={st.shadow} />
@@ -79,7 +79,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
       </View>
 
       <View style={{ marginTop: 10 }}>
-        <ClassStrip lang={lang} value={id} onPick={setId} cell={cell} levels={Object.fromEntries(HEROES.flatMap((d) => (save.heroes[d.id] ? [[d.id, save.heroes[d.id]!.level]] : [])))} {...(any ? {} : { start: "warrior" as const })} />
+        <ClassStrip lang={lang} value={id} onPick={(to) => { setId(to); if (save.heroes[to]) onChoose(to); }} cell={cell} levels={Object.fromEntries(HEROES.flatMap((d) => (save.heroes[d.id] ? [[d.id, save.heroes[d.id]!.level]] : [])))} {...(any ? {} : { start: "warrior" as const })} />
       </View>
 
       <View style={st.pull}>
@@ -87,6 +87,7 @@ export function HeroRoster({ lang, save, onPick, onContinue, onGear, onExit }: {
           : <PlateButton key="new" label={c(lang, "start").toUpperCase()} says={`${c(lang, "start")}. ${def.name[lang]}`} sub={`${def.name[lang]} · ${c(lang, "level", { n: 1 })}`} art={PORTRAITS[id]!} ring={color} small={small} onPress={() => onPick(id)} />}
       </View>
     </ScrollView>
+    {nav ? <NavBar lang={lang} nav={nav} at="heroes" over /> : null}
   </View>;
 }
 

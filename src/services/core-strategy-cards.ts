@@ -3,17 +3,17 @@ import type { Lang } from "../i18n.js";
 // The words of a raid core's strategies channel (28 December 2026): one pinned list and one card per boss. Text only, no Discord and
 // no database, so the same words can be drawn or tested anywhere; services/core-strategies.ts posts them.
 //
-// Barrow Deeps comes with Kevin's own guide (28 December 2026, for every guild): an overview and a picture per boss, in data/raid-guides/barrow.
-// The core's officers add their notes to it. For the other raids the bot knows the bosses' names, never how to kill them: a card is empty
-// until an officer of the core writes its plan.
+// Every raid comes with Kevin's own guide (28 December 2026, for every guild): an overview and a picture per boss, in data/raid-guides.
+// The core's officers add their notes to it. Without a picture (a raid added later, or a server where the bot may not attach files) the bot
+// knows the bosses' names, never how to kill them: a card is empty until an officer of the core writes its plan.
 
 export interface StrategyBoss { key: string; name: string }
-/** `guide`: data/raid-guides/<key>/ holds overview.jpg and one picture per boss key. */
-export interface StrategyRaid { key: string; name: string; size: number; bosses: readonly StrategyBoss[]; guide: boolean }
+/** `guide`: data/raid-guides/<key>/ holds one picture per boss key; `overview`: and overview.jpg, shown on the list. */
+export interface StrategyRaid { key: string; name: string; size: number; bosses: readonly StrategyBoss[]; guide: boolean; overview: boolean }
 
 export const bossKey = (name: string): string => name.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-const raid = (key: string, name: string, size: number, bosses: readonly string[], guide = false): StrategyRaid =>
-  ({ key, name, size, guide, bosses: bosses.map((boss) => ({ key: bossKey(boss), name: boss })) });
+const raid = (key: string, name: string, size: number, bosses: readonly string[], guide = false, overview = guide): StrategyRaid =>
+  ({ key, name, size, guide, overview, bosses: bosses.map((boss) => ({ key: bossKey(boss), name: boss })) });
 
 /**
  * WoW Forever's raids by the preset ids of raid-presets.ts, one raid per size. Bosses are in the order of the game's own achievement
@@ -23,8 +23,9 @@ const raid = (key: string, name: string, size: number, bosses: readonly string[]
 export const STRATEGY_RAIDS: readonly StrategyRaid[] = [
   raid("barrow", "Barrow Deeps", 10, ["Chillhowl", "Khalith the Dreadspinner", "Amethrax", "Elder Tangleclaw", "Well of Sorrow", "Ravus and Darlissa", "Del'lynar Songwood", "Sonya Darkhallow", "Umbrinoth"], true),
   raid("hyjal", "Hyjal Summit", 20, ["Bandalar", "Ancient of Decay", "Time-Lost Battalion", "Sylvestris Dusksong", "Old Gloomlurker", "Gharalis the Abyssal", "Kathris the Haunted",
-    "Anara Chillwind", "Elder Minderel", "Tracker Stillwind", "Council of Thorns", "Nythus the Dreambound", "The Wild King"]),
-  raid("onyxia", "Onyxia's Lair", 40, ["Onyxia"])
+    "Anara Chillwind", "Elder Minderel", "Tracker Stillwind", "Council of Thorns", "Nythus the Dreambound", "The Wild King"], true),
+  // One boss: her picture is the whole guide.
+  raid("onyxia", "Onyxia's Lair", 40, ["Onyxia"], true, false)
 ];
 
 /** The raid a core of this size runs; null without a size, for a size no raid has, and on the other WoW versions (their bosses are not listed). */

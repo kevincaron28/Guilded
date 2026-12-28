@@ -21,11 +21,11 @@ an officer asks to recruit outside the core. This holds on every server, for new
 `#<core>-strategies` (28 December 2026) holds the core's boss plans: a pinned list and one card per boss of the raid the core's size names
 (10 = Barrow Deeps, 20 = Hyjal Summit, 40 = Onyxia's Lair; the WoW Forever raids only).
 
-Barrow Deeps comes with a guide for every guild (Kevin, 28 December 2026: "Every guild"): his overview on the pinned list and one picture per boss, the
-secret boss Umbrinoth included, in `data/raid-guides/barrow/`. The core's officers press **Add our notes** on a card. For the other raids the bot
-knows the names, not the strategies: an officer presses **Write the plan**. To give a raid a guide, add `overview.jpg` and one picture per boss key
-(1200 x 1600, under 500 KB) and set `guide` in `core-strategy-cards.ts`. The Barrow Deeps pictures show the numbers after the hotfixes of 10 to 18 December
-2026: replace them when the raid changes. A channel that already exists gets new pictures from **Create channels & role** or "Update bot messages"; officers' notes stay.
+Every raid comes with a guide for every guild (Kevin, 28 December 2026: "Every guild"), in `data/raid-guides/`: his overview on the pinned list and one
+picture per boss, the secret boss Umbrinoth of Barrow Deeps included (Onyxia's Lair has one picture, on Onyxia's card). The core's officers press
+**Add our notes** on a card. Where the bot may not attach files the cards are text, and an officer presses **Write the plan**. To give a raid a guide, add `overview.jpg` and one picture per boss key
+(1200 x 1600, under 500 KB) and set `guide` in `core-strategy-cards.ts`. The pictures show the numbers after the hotfixes of 10 to 18 December
+2026: replace them when a raid changes. A channel that already exists gets new pictures from **Create channels & role** or "Update bot messages"; officers' notes stay.
 
 - The core's role reads it; its officer role and the Guild Master write. It stays closed to the guild even with "Members only" off.
   Raids, sign-ups and recruiting posts never go there.

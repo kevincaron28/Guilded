@@ -113,9 +113,10 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
       Wick the Moth, Sir Acorn) and 4 finishers (Bell Toll, Toad Gulp, Root Grasp, Murder of Crows), painted and in the game 27 December 2026.
       The toad leaps, the crow and the owl take off on the move, the moth always flies (looks.ts PET_MOVES); the bell falls from above, the toad
       gulps, the crows whirl up into the sky (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
+- [x] Prices settled (Kevin, 27 December 2026, "Keep these prices"): outfits 400 Shinies, wings and companions 300, finishers and PULLs 200, colours, trails and frames 100.
 - [ ] The server's key: a Google service account with access to orders, only Kevin can approve it in Play Console.
 
-- [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). Prices and date are still his to confirm.
+- [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). The date is still his to confirm.
 - [x] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted 27 December 2026, in the game the same day.
 - [x] Partners see it in co-op.
 - [x] Remove ads and the supporter pack are on the shop page too (they stay in Settings).

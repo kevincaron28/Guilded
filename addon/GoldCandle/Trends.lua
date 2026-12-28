@@ -142,3 +142,49 @@ function ns.dealShopList(deals)
   end
   return list
 end
+
+-- New on the auction house (GL5) -----------------------------------------------------------------
+
+-- Items seen for sale on this house for the first time in the last NEW_DAYS days, and listed now. The Guilded companion
+-- brings each one's first hour and first price with the GoldCandle app's prices (your own scans can't tell a new item from
+-- one you never scanned). Nothing without them, with /gc market off, or once they are more than a day old.
+-- What sells for the most gold a day comes first, then the newest; at most 50.
+ns.NEW_DAYS, ns.NEW_MAX = 3, 50
+function ns.newItems()
+  local out = {}
+  local house = ns.companionHouse()
+  if not house or type(house.new) ~= "table" then return out end
+  local now, t = ns.now(), house.t
+  if now - t > 86400 then return out end
+  local scanned = ns.house().lastFullScan
+  for id, first in pairs(house.new) do
+    local row = house.items[id]
+    local hour, price = type(first) == "table" and first[1], type(first) == "table" and first[2]
+    if type(row) == "table" and number(hour) and number(price) then
+      local min, qty = row[1], row[3]
+      -- Your own look at the house since then knows better what is listed.
+      local own = ns.priceEntry(id)
+      local seen = own and type(own.seen) == "number" and own.seen or 0
+      if seen >= t or (type(scanned) == "number" and scanned >= t) then min, qty = own and own.min, own and own.qty end
+      if number(min) and number(qty) and now - hour * 3600 <= ns.NEW_DAYS * 86400 then
+        local sold = type(row[5]) == "number" and row[5] > 0 and row[5] or 0
+        out[#out + 1] = { id = id, first = price, at = hour * 3600, min = min, qty = qty, sold = sold, worth = sold * (number(row[2]) and row[2] or min) }
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.worth ~= b.worth then return a.worth > b.worth end
+    if a.at ~= b.at then return a.at > b.at end
+    return a.id < b.id
+  end)
+  while #out > ns.NEW_MAX do out[#out] = nil end
+  return out
+end
+
+-- The shopping list a click on new items searches: one of each, up to 20% over the price shown (a new item's price still
+-- moves a lot). Not deals: nobody knows yet what a new item is worth, so no gain is shown.
+function ns.newShopList(items)
+  local list = {}
+  for _, e in ipairs(items) do list[e.id] = { max = math.floor(e.min * 1.2 + 0.5), qty = 1, first = e.first } end
+  return list
+end

@@ -282,8 +282,8 @@ local KIND_LABEL = { post = "Post", cancel = "Cancel", buy = "Buy", vendor = "Ve
 local function scanSummary(scan)
   local todo, doneN, skip, failed, value, cost = 0, 0, 0, 0, 0, 0
   for _, r in ipairs(scan.rows) do
-    -- Shopping list rows are bought for a use of yours, not resold: they count as cost, not gain.
-    if (r.state == "todo" or r.state == "confirm" or r.state == "busy") and r.list then todo = todo + 1; cost = cost + (r.total or (r.price or 0) * (r.qty or 1))
+    -- Shopping list rows are bought for a use of yours, not resold: they count as cost, not gain. So do new items.
+    if (r.state == "todo" or r.state == "confirm" or r.state == "busy") and (r.list or r.first) then todo = todo + 1; cost = cost + (r.total or (r.price or 0) * (r.qty or 1))
     elseif r.state == "todo" or r.state == "confirm" or r.state == "busy" then todo = todo + 1; value = value + (r.profit or (r.price or 0) * (r.qty or 1))
     elseif r.state == "done" then doneN = doneN + 1
     elseif r.state == "failed" then failed = failed + 1
@@ -319,6 +319,7 @@ local function rowFor(r)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
     elseif r.list then d.c = "|cffb0b0b0" .. string.format(L("list %s"), r.list) .. "|r"
+    elseif r.first then d.c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(r.first)) .. "|r"
     elseif r.kind == "shop" and not r.deal then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
     if r.list then
@@ -355,6 +356,12 @@ local function actionLabel(row)
   return string.format(L("Buy %d for %s"), row.qty or 1, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
+-- New items the game hasn't loaded yet show as "item 123" until their name arrives.
+local namesWanted = {}
+ns.on("GET_ITEM_INFO_RECEIVED", function(id)
+  if namesWanted[id] then namesWanted[id] = nil; ns.refresh() end
+end)
+
 local function drawScan(kindOverride)
   local scan = ns.scan
   local kind = kindOverride or view
@@ -386,6 +393,22 @@ local function drawScan(kindOverride)
           data[#data + 1] = { id = deal.id, name = qualityName(deal.id), a = "x" .. (deal.qty or 0), b = ns.money(deal.min), c = "|cff40c040+" .. ns.money(deal.gain) .. "|r",
             hint = string.format(L("Listed at %s%% of its market %s, %s. Click to search it now."), math.floor(100 * deal.min / deal.market + 0.5), ns.money(deal.market), ns.ago(deal.seen)),
             onClick = function() ns.startShop(ns.dealShopList({ deal })); ns.selectView("shop") end }
+        end
+      end
+      -- New on the auction house, from the companion's data: click one, or the first row for all.
+      local fresh = ns.newItems()
+      if #fresh > 0 then
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r",
+          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click."),
+          onClick = function() ns.startShop(ns.newShopList(fresh)); ns.selectView("shop") end }
+        for _, e in ipairs(fresh) do
+          if not ns.itemInfo(e.id) then namesWanted[e.id] = true end
+          local lines = { string.format(L("First seen %s at %s."), ns.ago(e.at), ns.money(e.first)) }
+          if e.sold > 0 then lines[#lines + 1] = string.format(L("%d sold in the last 24 hours."), e.sold) end
+          lines[#lines + 1] = L("Click to search it now.")
+          data[#data + 1] = { id = e.id, name = qualityName(e.id), a = "x" .. e.qty, b = ns.money(e.min),
+            c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(e.first)) .. "|r  " .. (ns.trendText((e.min - e.first) / e.first) or ""), hint = table.concat(lines, "\n"),
+            onClick = function() ns.startShop(ns.newShopList({ e })); ns.selectView("shop") end }
         end
       end
     end

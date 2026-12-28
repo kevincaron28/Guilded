@@ -2909,6 +2909,13 @@ describe("GoldCandle", () => {
       ledger = { sales = { { c = "Lebowski Banker - PvP", i = "i:2589", n = 20, p = 500, t = 1 } }, buys = {} },
       settings = { realm = "PvP", importedTSM = 1 } }`;
 
+    it("ships its old-data folder for every game version GoldCandle lists", () => {
+      // WoW skips a folder that does not list the running version, and the old saved data with it (0.8.0 on 1.60.2).
+      const versions = (toc: string) => /^## Interface:\s*(.+?)\s*$/m.exec(readFileSync(toc, "utf8"))?.[1];
+      expect(versions("addon/GoldCandle/GoldCandle.toc")).toContain("16002");
+      expect(versions("addon/GuildedMarket/GuildedMarket.toc")).toBe(versions("addon/GoldCandle/GoldCandle.toc"));
+    });
+
     it("copies the old saved data at the first login and keeps the old file for recovery", () => {
       setup(OLD);
       expect(run(`return GoldCandleDB.items["i:2589"] .. "," .. GoldCandleDB.groups.Mats.rule`)).toBe("Mats,Flip");

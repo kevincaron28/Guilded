@@ -23,6 +23,9 @@ files["GoldCandle/Media/Logo.tga"] = new Uint8Array(readFileSync(`${root}/Media/
 files["GoldCandle/Media/Chime.ogg"] = new Uint8Array(readFileSync(`${root}/Media/Chime.ogg`));
 const shimToc = readFileSync(`${shim}/GuildedMarket.toc`, "utf8");
 if (!/^## SavedVariables: GuildedMarketDB\s*$/m.test(shimToc) || shimToc.match(/^## Version:\s*(\S+)/m)?.[1] !== version) throw new Error("The GuildedMarket folder must load GuildedMarketDB and carry GoldCandle's version.");
+// A folder that lacks one of GoldCandle's game versions is out of date there: WoW skips it, and the old data with it.
+const interfaceOf = (text) => text.match(/^## Interface:\s*(.+?)\s*$/m)?.[1];
+if (!interfaceOf(toc) || interfaceOf(shimToc) !== interfaceOf(toc)) throw new Error(`The GuildedMarket folder must list GoldCandle's game versions (${interfaceOf(toc)}), not ${interfaceOf(shimToc)}.`);
 if (!/^## OptionalDeps:.*\bGuildedMarket\b/m.test(toc)) throw new Error("GoldCandle must load after GuildedMarket to take its data over.");
 files["GuildedMarket/GuildedMarket.toc"] = new TextEncoder().encode(shimToc);
 files["GuildedMarket/Moved.lua"] = new TextEncoder().encode(readFileSync(`${shim}/Moved.lua`, "utf8"));

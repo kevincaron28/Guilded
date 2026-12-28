@@ -51,8 +51,11 @@ export function recruitScreen(state: RecruitState, lang: Lang, note = "") {
   return { content: lines.filter((line, index) => line || index > 0).join("\n"), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)], allowedMentions: { parse: [] as never[] } };
 }
 
-export function stoppedNote(outsiders: number, lang: Lang): string {
+export function stoppedNote(outsiders: number, lang: Lang, unshared = false): string {
   const stay = outsiders ? pick(lang, ` ${outsiders} player${outsiders === 1 ? "" : "s"} from outside the core stay${outsiders === 1 ? "s" : ""} signed up: remove them with **Signups** if needed.`,
     ` ${outsiders} joueur${outsiders === 1 ? "" : "s"} hors du core reste${outsiders === 1 ? "" : "nt"} inscrit${outsiders === 1 ? "" : "s"} : retire-les avec **Inscrits** au besoin.`) : "";
-  return `${pick(lang, "✅ Recruiting stopped: the public post is gone.", "✅ Recrutement arrêté : le message public est retiré.")}${stay}`;
+  const alliance = unshared ? pick(lang, " The alliance's other guilds no longer have it: their posts and sign-ups are removed.", " Les autres guildes de l'alliance ne l'ont plus : leurs annonces et inscriptions sont retirées.") : "";
+  // The bot can't remove an in-game event: every addon may already have put the public raid in the guild calendar (docs/CORE_PRIVACY.md).
+  const inGame = pick(lang, "If this raid is already in the game's guild calendar, delete it there by hand.", "Si ce raid est déjà dans le calendrier de guilde en jeu, supprime-le là-bas à la main.");
+  return `${pick(lang, "✅ Recruiting stopped: the public post is gone.", "✅ Recrutement arrêté : le message public est retiré.")}${stay}${alliance}\n${inGame}`;
 }

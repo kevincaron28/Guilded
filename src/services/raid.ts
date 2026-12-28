@@ -1,4 +1,4 @@
-import { allianceSeats } from "./raid-alliance.js";
+import { allianceSeats, takeOffAlliance } from "./raid-alliance.js";
 import type {
   Prisma,
   PrismaClient,
@@ -377,6 +377,7 @@ export function createRaidService(database: PrismaClient) {
         if (moved && await tx.raid.findFirst({ where: { guildId, coreId: raid.coreId ?? null, title: raid.title, status: { not: "CANCELLED" }, scheduledAt: new Date(start) }, select: { id: true } })) {
           throw new Error("Next week's raid is already there.");
         }
+        if (raid.coreId && raid.allianceId) await takeOffAlliance(tx, raid.id);
         return tx.raid.update({ where: { id: raid.id }, data: { status: "PLANNED", recruitingAt: null, recruitingBy: null, publicPug: false,
           // A raid the core's own weekly dates made keeps repeating through them.
           ...(options.weekly && !raid.weeklyOccurrence ? { repeatWeekly: true } : {}),

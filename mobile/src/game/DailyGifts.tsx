@@ -6,7 +6,6 @@ import type { Lang } from "../i18n";
 import type { Account } from "../campaign/account";
 import { TITLE } from "../play/font";
 import { useCues } from "../play/sound";
-import { colors } from "../ui";
 import { SIGN_IN_STREAK, eventGift, giftsOpen, nextMilestone, streakNow, type Given } from "./dailyGifts";
 import { Confetti } from "./EventBanner";
 import { PAGE_BANNER } from "../campaign/PageBanner";
@@ -19,7 +18,7 @@ import { Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
 import { PlateButton } from "./gameKit";
 import { fitSize } from "./textFit";
-import { PRESS, appear, rise } from "./motion";
+import { appear, rise } from "./motion";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
 

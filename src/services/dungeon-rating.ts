@@ -610,6 +610,12 @@ export function roleBadges(row: Pick<RatingRow, "roles">): string {
   const sorted = [...scored].sort((a, b) => b.runs - a.runs || b.points - a.points || order.indexOf(a.role) - order.indexOf(b.role));
   return sorted.map(role => `${ROLE_BADGE[role.role]} ${role.points}`).join(" · ");
 }
+/** The role a rating row played most (same rule as `roleBadges`), as the cards name it. Undefined when no role scored. */
+export function mainRole(row: Pick<RatingRow, "roles">): "TANK" | "HEALER" | "DPS" | undefined {
+  const order = ["TANK", "HEALER", "DAMAGER"], runs = (role: { details: DungeonRatingDetail[] }) => role.details.filter(d => d.points > 0).length;
+  const first = (row.roles ?? []).filter(role => role.points > 0 && order.includes(role.role)).sort((a, b) => runs(b) - runs(a) || b.points - a.points || order.indexOf(a.role) - order.indexOf(b.role))[0];
+  return first ? (first.role === "DAMAGER" ? "DPS" : first.role as "TANK" | "HEALER") : undefined;
+}
 const rankLine = (rows: RatingRow[], row: RatingRow, fr: boolean) => {
   const rank = rows.findIndex(other => other.points === row.points) + 1;
   const scored = row.details ? row.details.filter(d => d.points > 0).length : row.dungeons;

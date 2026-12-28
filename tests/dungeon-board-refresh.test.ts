@@ -14,8 +14,8 @@ vi.mock("../src/services/dungeon-board-diagnosis.js", () => ({ diagnoseDungeonBo
 vi.mock("../src/services/score-card.js", async importOriginal => ({ ...(await importOriginal<object>()), scoreCardPng: async () => Buffer.from("png") }));
 vi.mock("../src/services/dungeon-import.js", () => ({ activeSeason: async () => ({ id: "s1", name: "Season 1", startsAt: new Date("2026-11-04T23:00:00Z"), ratingRules: null }) }));
 vi.mock("../src/services/season-archive.js", () => ({ seasonRows: async () => [] }));
-vi.mock("../src/services/dungeon-best-runs.js", () => ({ seasonBestRuns: async () => [], bestRunsEmbed: () => new EmbedBuilder().setTitle("Best runs").setDescription("x") }));
-vi.mock("../src/services/dungeon-rating.js", () => ({ dungeonRating: async () => [], hasDungeonRating: () => ratingState.on, ratingEmbed: () => (ratingState.embed ?? new EmbedBuilder()) }));
+vi.mock("../src/services/dungeon-best-runs.js", () => ({ seasonBestRuns: async () => [], bestRunsEmbed: () => new EmbedBuilder().setTitle("Best runs").setDescription("x"), newestRecordsEmbed: () => new EmbedBuilder().setTitle("Newest records").setDescription("y") }));
+vi.mock("../src/services/dungeon-rating.js", () => ({ dungeonRating: async () => [], hasDungeonRating: () => ratingState.on, ratingEmbed: () => (ratingState.embed ?? new EmbedBuilder()), mainRole: () => undefined }));
 vi.mock("../src/services/discord-jobs.js", () => ({ deliverDiscordJob: async () => true, dispatchDiscordJob: async () => undefined, enqueueDiscordJob: async () => ({ id: "j" }) }));
 import { seasonHeader, updateDungeonLeaderboard } from "../src/services/dungeon-leaderboard.js";
 
@@ -88,6 +88,7 @@ describe("dungeon leaderboard panel", () => {
       expect(payload.embeds).toHaveLength(1);
       expect(payload.embeds[0]!.toJSON().image).toBeUndefined(); // the card is attached on its own, full width
       expect(payload.files).toHaveLength(1);
+      expect(payload.embeds[0]!.toJSON().title).toBe("Newest records"); // beside the rankings card the text is the short one
     } finally { boardState.rows = []; }
   });
 

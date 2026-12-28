@@ -16,6 +16,10 @@ export function cardAltText(card: ScoreCard): string {
     add(card.eyebrow); add(card.title); add(card.subtitle);
     for (const stat of card.stats.slice(0, 4)) add(`${stat.label}: ${stat.value}${stat.note ? ` (${stat.note})` : ""}`);
     if (card.dungeon) for (const member of card.dungeon.party.slice(0, 6)) add(`${member.name}${member.roleLabel ? `, ${member.roleLabel}` : ""}${member.guildName ? `, <${member.guildName}>` : ""}`);
+    else if (card.dungeonBoard) for (const group of [card.dungeonBoard.main, ...card.dungeonBoard.others]) {
+      // The picture is the only place that lists the ranks, so its description lists every one it shows.
+      add(`${group.title}: ${group.rows.map(row => `${row.rank}. ${row.name} ${row.score}`).join(", ")}`);
+    }
     else if (card.ladder) for (const row of card.ladder.boards.flatMap(board => board.rows).slice(0, 5)) add(`${row.rank}. ${row.name} ${row.values.filter(Boolean)[0] ?? ""}`);
     else if (card.donation) for (const line of card.donation.lines.slice(0, 6)) add(line.text);
     else if (card.rows) for (const row of card.rows.slice(0, 5)) add(`${row.name}${row.sub ? ` (${row.sub})` : ""}${row.right ? ` ${row.right}` : ""}`);

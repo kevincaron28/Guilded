@@ -37,6 +37,9 @@ const wallet = (earned, got = {}) => ({ earned: earned + Object.values(got).redu
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
+/** For each hero: an outfit, a trail, a PULL, wings and a companion from the shop, worn in the fights below. */
+const WORN_FIGHTS = [["rogue", "red_panda", "trail_paws", "pull_cherry_gust", "moth_wings", "acorn_squirrel"], ["warrior", "royal_tomb", "trail_candles", "pull_vigil", "candle_wings", "lantern_moth"], ["mage", "night_owl", "trail_snow", "pull_blizzard", "owl_wings", "owl_chick"], ["hunter", "moth_hunter", "trail_moths", "pull_moth_moon", "moth_wings", "lantern_moth"], ["priest", "candle_keeper", "trail_candles", "pull_vigil", "candle_wings", "acorn_squirrel"],
+  ["druid", "autumn_stag", "trail_leaves", "pull_leaf_storm", "leaf_wings", "acorn_squirrel"], ["paladin", "bell_ringer", "trail_song", "pull_cherry_gust", "leaf_wings", "owl_chick"], ["shaman", "toad_caller", "trail_bubbles", "pull_plague_toll", "owl_wings", "little_toad"], ["warlock", "crow_doctor", "trail_feathers", "pull_plague_toll", "crow_wings", "errand_crow"]];
 const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "Sablewing", "Dorrin", "Pim", "Quillfeather", "Grumbold", "Isolde"];
 const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
 
@@ -131,13 +134,15 @@ const SCENES = {
   // the painted frames round the name on the home
   ...Object.fromEntries(["bell", "wax", "lily", "feather", "maple"].map((f) => [`shop-frame-${f}`, { day: "2027-02-03", sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(1250, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], frame: f, shop: {} }; }), ...CLOSED }), run: async (s) => { await s.shot(`shop-frame-${f}`, { fold: true }); } }])),
   // what the pieces look like in a fight: one hero at a time, a few blasts of its PULL, then the walk in between
-  ...Object.fromEntries([["rogue", "red_panda", "trail_paws", "pull_cherry_gust", "moth_wings", "acorn_squirrel"], ["warrior", "royal_tomb", "trail_candles", "pull_vigil", "candle_wings", "lantern_moth"], ["mage", "night_owl", "trail_snow", "pull_blizzard", "owl_wings", "owl_chick"], ["hunter", "moth_hunter", "trail_moths", "pull_moth_moon", "moth_wings", "lantern_moth"], ["priest", "candle_keeper", "trail_candles", "pull_vigil", "candle_wings", "acorn_squirrel"],
-    ["druid", "autumn_stag", "trail_leaves", "pull_leaf_storm", "leaf_wings", "acorn_squirrel"], ["paladin", "bell_ringer", "trail_song", "pull_cherry_gust", "leaf_wings", "owl_chick"], ["shaman", "toad_caller", "trail_bubbles", "pull_plague_toll", "owl_wings", "little_toad"], ["warlock", "crow_doctor", "trail_feathers", "pull_plague_toll", "crow_wings", "errand_crow"]].map(([hero, set, trail, pull, back, pet]) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
+  ...Object.fromEntries(WORN_FIGHTS.map(([hero, set, trail, pull, back, pet]) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
     store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { [hero]: set }, trail, pull, back, pet } }; }), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(5000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
     // the walk, with what it leaves behind
     for (const [i, dx, dy] of [[1, 90, 20], [2, -60, 80]]) { await s.page.mouse.move(215, 520); await s.page.mouse.down(); await s.page.mouse.move(215 + dx, 520 + dy, { steps: 4 }); await s.page.waitForTimeout(1500); await s.shot(`shop-walk-${hero}-${i}`, { fold: true }); await s.page.mouse.up(); }
     await s.blasts(`shop-fight-${hero}`, 2); } }])),
+  // the same looks with the class powers at work: the bear, the shadows, the wolf, and a PULL that ends the class's own way
+  ...Object.fromEntries(WORN_FIGHTS.map(([hero, set, trail, pull, back, pet]) => [`shop-power-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
+    store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = { ...clone(c.heroes.mage), talents: {}, level: 14 }; c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { [hero]: set }, trail, pull, back, pet } }; }), ...CLOSED }), run: async (s) => { await s.pull(); await s.power(`shop-power-${hero}`); } }])),
   // a fight to its end, everything worn: the boss's finisher and what the run paid
   ...Object.fromEntries([["", "druid", {}], ["-bell", "paladin", { finish: "bell_toll", back: "candle_wings", pet: "owl_chick" }], ["-toad", "shaman", { finish: "toad_gulp", back: "moth_wings", pet: "little_toad" }], ["-roots", "rogue", { finish: "root_grasp", back: "leaf_wings", pet: "acorn_squirrel" }], ["-crows", "warlock", { finish: "crow_murder", back: "crow_wings", pet: "errand_crow" }]].map(([key, hero, more]) => [`shop-end${key}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { ...WORN, ...more } }; }), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(4000); await s.play(400000, { every: [1, 2, 3, 4].map((n) => `shop-end${key}-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall(`shop-end${key}-fall`); await s.page.waitForTimeout(3500); await s.shot(`shop-end${key}-result`, { fold: true }); } }])),
@@ -164,6 +169,9 @@ const SCENES = {
     for (let i = 1; i <= 9; i++) { await s.shot(`dragonfire-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
   "dragonfire-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(5000); for (let i = 1; i <= 4; i++) { await s.shot(`dragonfire-fight-${i}`, { fold: true }); await s.page.waitForTimeout(700); } } },
+  // each class's own power (engine POWERS): the first hand, the power at work, and what its PULL leaves behind
+  ...Object.fromEntries(HEROES.map((id, i) => [`power-${id}`, { day: "2027-01-12", slow: true, sizes: ["large"], langs: [i % 3 === 2 ? "fr" : "en"],
+    store: () => ({ ...save("young", (c) => { c.heroes[id] = { ...clone(c.heroes.mage), talents: {}, level: 14 }; c.hero = id; }), ...CLOSED }), run: async (s) => { await s.pull(); await s.power(`power-${id}`); } }])),
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
   heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
     await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },
@@ -338,6 +346,28 @@ async function scene(name, lang, size) {
         }
         const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
         await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
+      }
+    },
+    /** The class's power: a picture of the first hand, its middle card taken, some of the fight, then the PULL and what comes after. */
+    async power(label) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 150000, button = page.getByRole("button", { name: /^PULL ?: / }), card = page.getByTestId("live-card");
+      const drag = async (turn, ms) => { const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4]; await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 3 }); await page.waitForTimeout(ms); };
+      let hands = 0, pulls = 0, shots = 0;
+      for (let turn = 0; pulls < 2 && Date.now() < end; turn++) {
+        if (await s.over()) break;
+        if (await card.count()) {
+          if (!hands++) { await page.waitForTimeout(500); await s.shot(`${label}-cards`, { fold: true }); }
+          await card.nth(1).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400); continue;
+        }
+        if (hands && shots >= 3 && await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+          const at = await button.first().boundingBox(); if (!at) continue;
+          await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); pulls++;
+          for (let i = 0; i < 9; i++) await s.shot(`${label}-pull${pulls}-${i}`, { fold: true });
+          continue;
+        }
+        await drag(turn, 700);
+        if (hands && shots < 5) await s.shot(`${label}-${++shots}`, { fold: true });
+        await page.mouse.up();
       }
     },
     /** Plays the fight: slow circles with one thumb and a tap (the PULL) after each, a picture of the first cards, some on the way, until `until` says so. */

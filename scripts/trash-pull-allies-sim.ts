@@ -2,7 +2,7 @@
 // standing still), every dungeon and raid boss with the party the game gives them. Reports, for heroes who are alive: how much
 // of the fight two of them stood on each other (closer than two heroes' width), how much the allies steered the same way, how
 // far they stand from the nearest other hero, and the wins, falls and length.
-// Usage: npx tsx scripts/trash-pull-allies-sim.ts [--runs 1] [--raid] [--still] [--allies FILE]  (FILE: another allies.ts, to compare)
+// Usage: npx tsx scripts/trash-pull-allies-sim.ts [--runs 1] [--raid] [--still] [--powers] [--allies FILE]  (FILE: another allies.ts, to compare)
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { HEROES, SUB, stepParty, viewAs, type HeroId, type PartyInput, type PartyRun } from "../mobile/src/play/engine.js";
@@ -21,7 +21,7 @@ for (const hero of HEROES.map((h) => h.id)) {
   for (const { stage } of raid ? RAID_BOSSES : DUNGEONS) for (let r = 0; r < runs; r++) {
     const seed = 1000 * (r + 1) + stage.level, save = { ...newHero(hero), level: stage.level }, rng = lootRng(seed);
     SLOTS.forEach((slot, i) => { save.gear[slot] = raid ? makeItem(slot, i % 2 ? 4 : 3, stage.level + 4, 7, rng) : makeItem(slot, i % 2 ? 3 : 2, stage.level, 0, rng); });
-    const p = partyRun(stage.id, allies.allySeats({ name: "Me", hero, save }, raid ? 5 : 3, (h) => h), seed);
+    const p = partyRun(stage.id, allies.allySeats({ name: "Me", hero, save, ...(process.argv.includes("--powers") ? { account: { hall: {}, renown: 0, powers: true } } : {}) }, raid ? 5 : 3, (h) => h), seed);
     const last: number[] = [], up = p.members.map(() => true);
     while (p.run.phase !== "done") {
       const inputs = p.members.map((m, i): PartyInput => {

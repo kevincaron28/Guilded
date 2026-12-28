@@ -63,7 +63,7 @@ export function frostCryptRun(hero: HeroId, heroSave: HeroSave, seed: number, ac
     foeHp: ease(dungeon.foeHp, CRYPT_EASE.foeHp), foeDmg: ease(dungeon.foeDmg, (CRYPT_EASE.foeDmg * climb) / 100), foeSpeed: ease(dungeon.foeSpeed, CRYPT_EASE.foeSpeed),
     bossHp: ease(dungeon.bossHp, CRYPT_EASE.bossHp), bossDmg: ease(dungeon.bossDmg, (CRYPT_EASE.bossDmg * climb) / 100)
   };
-  const base = { ...tuneBlitz(eased, "dungeon", 0, 9), blitz: blitzMods(zone, stage, { heroic: false, twists: [], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(thin !== undefined ? { thin } : {}) }) };
+  const base = { ...tuneBlitz(eased, "dungeon", 0, 9), blitz: blitzMods(zone, stage, { heroic: false, twists: [], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(thin !== undefined ? { thin } : {}), ...(eased.powers ? { powers: true } : {}) }) };
   const run = createStageRun(seed, hero, {
     arena: FROST_CRYPT_ARENA, boss: FROST_CRYPT_BOSS, waves: heatWaves(blitzWaves(zone, stage, lootRng(seed ^ 0x5a17), undefined), heat), layout: layoutFor(zone, vault),
     mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base

@@ -133,7 +133,11 @@ local function shownOfficerWindows(frame)
     local o = _G[name]
     if o and o ~= frame and o.IsShown and o:IsShown() then
       local l, r, t, b = cardRect(o)
-      if l then list[#list + 1] = { l = l, r = r, t = t, b = b, main = name == "GuildedPanel", frame = o } end
+      if l then
+        local menu, width = name == "GuildedPanel" and rawget(o, "guildedMenu") or nil, o.GetWidth and o:GetWidth()
+        local k = menu and type(width) == "number" and width > 0 and (r - l) / width or 1
+        list[#list + 1] = { l = l, r = r, t = t, b = b, main = name == "GuildedPanel", frame = o, menuX = menu and menu.x * k, menuY = menu and menu.y * k }
+      end
     end
   end
   return list
@@ -166,7 +170,17 @@ local function placeOnce(frame, gap)
     -- MAIN window's top-left when this window fits inside its width: the other side windows stay fully visible.
     local mainRect
     for _, o in ipairs(others) do if o.main then mainRect = o end end
-    if mainRect and w <= (mainRect.r - mainRect.l) then
+    -- (28 Dec 2026, in-game check) Roster admin lay on the menu and the page tabs, so no other page could be chosen before it was
+    -- moved. First choice: over the page only, right of the menu and under the tabs, also when it sticks out on the right.
+    if mainRect and mainRect.menuX then
+      local l, t = mainRect.l + mainRect.menuX, math.max(h, math.min(sh, mainRect.t - mainRect.menuY))
+      local clear = l >= 0 and l + w <= sw
+      for _, o in ipairs(others) do
+        if not o.main and l < o.r and l + w > o.l and t > o.b and t - h < o.t then clear = false end
+      end
+      if clear then left, spotTop, covering = l, t, true end
+    end
+    if not left and mainRect and w <= (mainRect.r - mainRect.l) then
       local l = math.max(0, math.min(sw - w, mainRect.l))
       local t = math.max(h, math.min(sh, mainRect.t))
       local clear = true

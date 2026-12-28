@@ -110,7 +110,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   };
 
   const left = daysLeft(def, today);
-  const next = UNLOCKS.filter((u) => !unlocked(u.id, today)).slice(0, 3);
+  const next = UNLOCKS.filter((u) => u.id !== "powers" && !unlocked(u.id, today)).slice(0, 3);
   const portrait = hero ? PORTRAITS[hero]! : PORTRAITS["warrior"]!;
   const claims = claimableGoals(account, def, today);
   const metrics = new Set(def.goals.map((x) => x.metric));

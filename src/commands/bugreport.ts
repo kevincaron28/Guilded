@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashComman
 import { errorReportService } from "./context.js";
 import { discordAttachmentUrl, redactDiagnosticText } from "../services/diagnostic-privacy.js";
 import { notifyEmbed, officerReportDestination } from "../services/notify.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 export const bugCommand = new SlashCommandBuilder()
   .setName("bug")
@@ -63,6 +64,7 @@ export async function executeBug(interaction: ChatInputCommandInteraction): Prom
     ].join("\n"));
     return screenshot ? embed.setImage(screenshot) : embed;
   }, "officer", null, officerDestination.id) : false;
+  keepPrivateReply(interaction); // the reference is how the member asks about this report
   const shared = officers ? (fr ? " Les officiers du serveur ont été avisés." : " Your server’s officers were notified.") : "";
   await interaction.editReply({ content: (ref
     ? (fr ? `Rapport enregistré dans la boîte du développeur (référence \`${ref}\`).` : `Saved in the developer inbox (reference \`${ref}\`).`)

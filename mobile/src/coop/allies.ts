@@ -2,7 +2,7 @@
 // dungeon or raid without waiting for friends. The party run is the same engine party as online co-op (play/engine.ts), but
 // stepped on this phone alone: my stick from the screen, each ally's stick from allyInput below. Allies never touch the
 // daily crypt or any board, and their own loot rolls are never kept: only my hero's.
-import { ARENA, HEROES, SUB, STEPS_PER_SECOND, dirOf, stepParty, viewAs, type HeroId, type Offer, type PartyInput, type PartyRun, type Role } from "../play/engine";
+import { ARENA, HEROES, SUB, STEPS_PER_SECOND, dirOf, featDef, isBear, powerOf, stepParty, viewAs, type HeroId, type Offer, type PartyInput, type PartyRun, type Role } from "../play/engine";
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
 import { CardPace } from "./cardPace";
@@ -58,9 +58,11 @@ export function stickToward(dx: number, dy: number): number {
   return ((Math.round(dirOf(dx, dy) / 4) % 16) + 16) % 16 + 1;
 }
 
-/** An ally's card: a rare card first, then one that raises a weapon it already holds, then the first. */
+/** An ally's card: its class's signature first (engine POWERS), then a rare card, then one that raises a weapon it already holds, then the first. */
 export function allyPick(offers: readonly Offer[], held: readonly { id: string }[]): number {
   if (!offers.length) return -1;
+  const own = offers.findIndex((o) => o.kind === "feat" && powerOf(featDef(o.id)!.hero).id === o.id);
+  if (own >= 0) return own;
   const rare = offers.findIndex((o) => o.rare);
   if (rare >= 0) return rare;
   const up = offers.findIndex((o) => o.kind === "weapon" && held.some((w) => w.id === o.id));
@@ -105,7 +107,9 @@ export function allyInput(party: PartyRun, i: number): PartyInput {
   // a choice every third step, each ally on a step of its own: a tenth of a second is quick enough, and light on the phone
   if ((run.tick + i) % THINK) return { stick: m.moving ? (m.face >> 2) + 1 : 0, pick: m.offers.length ? allyPick(m.offers, m.weapons) : -1 };
   const pick = m.offers.length ? allyPick(m.offers, m.weapons) : -1;
-  const me = PLAY[roleOf(m.hero)], leader = party.members[0]!, speed = (HEROES.find((h) => h.id === m.hero)!.speed * SUB) / STEPS_PER_SECOND;
+  // a bear wades in, and nothing touches a rogue in smoke
+  const p = m.pow, bold = p && (isBear(run) || run.tick < p.smoke), play = PLAY[roleOf(m.hero)];
+  const me = bold ? { ...play, danger: play.danger / 2 } : play, leader = party.members[0]!, speed = (HEROES.find((h) => h.id === m.hero)!.speed * SUB) / STEPS_PER_SECOND;
 
   // what is close enough to matter
   const sight = (me.danger + 100) * SUB;
@@ -125,6 +129,8 @@ export function allyInput(party: PartyRun, i: number): PartyInput {
     goal = { x: spot.x + Math.cos(a) * side, y: spot.y + Math.sin(a) * side }; pull = 5;
   } else if (fallen) { goal = fallen; pull = 4; }
   else if (leader.alive && far > LEASH * SUB) pull = 3;
+  // a paladin fights inside their circle of light while it burns
+  else if (p && run.tick < p.groundEnd) { goal = { x: p.gx, y: p.gy }; pull = 1.5; }
   else {
     // the nearest shard that no other ally is nearer to, and that the leader is not about to take
     let near = SHARD_REACH * SUB;
@@ -160,6 +166,8 @@ export function allyInput(party: PartyRun, i: number): PartyInput {
     const x = m.x + vx * LOOK[1], y = m.y + vy * LOOK[1], left = dist(goal.x - x, goal.y - y);
     cost += (pull * Math.min(left, 260 * SUB)) / (60 * SUB);
     // no reason to move is a reason to stand, and a turn needs one too: no trembling between two ways as good
+    // (a rogue's Never Still is lost by standing)
+    if (!stick && p && m.hero === "rogue") cost += 0.6;
     if (stick) { cost += 0.12; if (m.moving) { const turn = Math.abs(((stick - 1) * 4 - m.face + 96) % 64 - 32) / 32; cost += 0.35 * turn; } }
     if (cost < least - 1e-9) { least = cost; best = stick; }
   }
@@ -232,7 +240,7 @@ export class AllySession extends Session {
       if (i === 0) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: 0 }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: 0, pow: m.pow, feats: m.feats }];
     });
   }
 

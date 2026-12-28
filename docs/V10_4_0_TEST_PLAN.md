@@ -79,4 +79,7 @@ Only on a test build made after the promote button fix of 27 December (the build
 | 27 December 2026 | In-game test of build 9c73a20d: Admin page | Points stayed at EP 0 and GP 0 after an award in a raid core with its own points | Pull request "Addon: the six faults of the 10.4.0 game test" |
 | 27 December 2026 | In-game test of build 9c73a20d: Roster admin window | It stayed on top of every page chosen after it, and with the main window at 60% or 150% it was placed half over it | Pull request "Addon: the six faults of the 10.4.0 game test" |
 | 27 December 2026 | In-game test of build 9c73a20d: Ready to promote | Long waiting rows were cut ("waiting (38 days le...") | Pull request "Addon: the six faults of the 10.4.0 game test" |
+| 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Roster admin window | With no room beside the main window it opened over the menu and the page tabs | Pull request "Addon: three small faults from the second 10.4.0 game check" |
+| 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Ready to promote | With two long waiting groups open, one "+75 more" for both stood under a heading that said 73 | Pull request "Addon: three small faults from the second 10.4.0 game check" |
+| 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Dungeons page of the group finder | The grey rules line took two rows and touched the first dungeon card | Pull request "Addon: three small faults from the second 10.4.0 game check" |
 | | | | |

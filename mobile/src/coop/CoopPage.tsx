@@ -116,7 +116,9 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   // 1.3: and the title and nameplate frame I show in the party list (looks only)
   // and what each hero wears from the shop, for everyone in the fight to see
   const shown = (id: HeroId) => { const title = shownTitle(account), frame = shownFrame(account), wear = shownOutfit(account, id); return { ...(title ? { title } : {}), ...(frame ? { frame: frame.id } : {}), ...(Object.keys(wear).length ? { wear } : {}) }; };
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, held: true, ...shown(id), ...(unlocked("arsenal") ? { arsenal: true } : {}) }, rules: COOP_RULES }) as HeroSave;
+  // what the calendar has opened on this phone (game/unlocks.ts)
+  const opened = () => ({ ...(unlocked("arsenal") ? { arsenal: true } : {}), ...(unlocked("powers") ? { powers: true } : {}) });
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown, shield: true, held: true, ...shown(id), ...opened() }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
   const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
   if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
@@ -171,7 +173,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     if (!hero) return;
     const found = FIGHTS.find((d) => d.stage.id === fight);
     if (!found) return;
-    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, wear: shownOutfit(account, hero), ...(unlocked("arsenal") ? { arsenal: true } : {}) } };
+    const me: Seat = { name: myName(), hero, save: heroSave(save, hero), account: { hall: account.hall, renown: account.renown, wear: shownOutfit(account, hero), ...opened() } };
     const size = found.stage.kind === "raid" ? ALLY_PARTY.raid : ALLY_PARTY.dungeon;
     setFinished(null);
     fightDay.current = gameDay();

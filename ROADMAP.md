@@ -11,6 +11,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
+**28 December 2026:** the bot's private messages ("Only you can see this") tidy themselves up (Kevin: "can the bot cleanup after itself and tthe messages only one member sees like this one?"): 5 minutes after the last use for a short answer or menu, 14 for something to read or an open form, never for a code shown once (`src/services/private-reply-cleanup.ts`). Discord allows no more than 15 minutes, so his 24 hours is not possible. Owed: Kevin's yes to merge, then one bot redeploy.
+
 **23 December 2026:** 10.3.0 is prepared ([release notes](docs/V10_3_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_3_0_RELEASE_ACCEPTANCE.md)): the linked group finder (#1872, #1876; owner, 23 December 2026: "Add it"), Discord sync for every WoW version and the bot changes merged since 10.2.0.
 
 **25 December 2026:** the uptime check's false alarms (Kevin sent a picture of the failure email). The bot and website were up; since 23 December every watch failed on its own at the end, did not start the next one, and would not have posted a real outage to Discord. Fixed in `.github/workflows/uptime.yml`, with a test that runs the step ([monitor guide](docs/UPTIME_MONITOR.md)). After the merge: start one watch from main with `chain` on, and see it start the next one about 5.5 hours later.

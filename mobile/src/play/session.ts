@@ -38,6 +38,8 @@ export interface Partner {
   guard: number;
   /** What their hero wears from the shop. */
   wear?: Wear | undefined;
+  /** Their class power at work (engine PowerState), and the class cards they hold. */
+  pow?: RunState["pow"]; feats?: RunState["feats"];
 }
 
 /** What is left of a hero's card shield, 0 to 1. */

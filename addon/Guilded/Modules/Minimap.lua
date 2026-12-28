@@ -2672,6 +2672,8 @@ function ui.placePageTop()
   if not tab or not panel then return end
   local top, shift, rule = ui.pageTopFor(tab)
   ui.pageTop = top
+  -- The menu on the left and the page tabs on top: an officer window that has to lie over this one leaves them free (Util.lua).
+  panel.guildedMenu = { x = CONTENT_X - 10, y = SECTION_Y + 22 + SECTION_LINE * (math.max(1, ui.sectionLines or 0) - 1) + 8 }
   if ui.headerRule and ui.headerRule.SetPoint then
     ui.headerRule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -rule)
     ui.headerRule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -rule)

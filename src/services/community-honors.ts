@@ -414,6 +414,8 @@ export async function advanceCommunityHonors(database: PrismaClient, guildId: st
     const settings = await tx.guildSettings.findUnique({ where: { guildId }, select: { timezone: true, language: true } });
     const timezone = settings?.timezone ?? "America/Toronto", lang = asLang(settings?.language);
     const mode = weekMode(honors.weekStart);
+    // 28 Dec 2026 (owner): the weekly MVP and the monthly top 3 may have their own channel, away from the everyday cards.
+    const awardsChannel = honors.awardsChannelId ?? honors.channelId;
     const result = { week: null as string | null, seasonId: null as string | null };
 
     const week = honorsWeekDue(now, timezone, honors.week, mode);
@@ -431,11 +433,11 @@ export async function advanceCommunityHonors(database: PrismaClient, guildId: st
         ...(rookie ? [{ guildId, kind: "ROOKIE", period: week, userId: rookie.userId, points: rookie.points }] : [])
       ] });
       // A silent week only frees the role; there is nothing to announce.
-      if (honors.channelId && Object.values(recap).some(Boolean)) {
+      if (awardsChannel && Object.values(recap).some(Boolean)) {
         // 19 Nov 2026 (owner): the weekly post tags the MVP, whatever the older "MVP notified" switch says.
         const ping = mvps.length > 0, mvpCountsNow = await mvpCounts(tx, guildId, mvps, false);
         const message = weeklyHonorsMessage(lang, { week, board, mvps, recap, rookie, mode, ping, mvpCounts: mvpCountsNow, names });
-        await enqueueDiscordJob(tx, guildId, `community-week:${week}`, "MESSAGE", { channelId: honors.channelId, message: JSON.parse(JSON.stringify(message)),
+        await enqueueDiscordJob(tx, guildId, `community-week:${week}`, "MESSAGE", { channelId: awardsChannel, message: JSON.parse(JSON.stringify(message)),
           ...(ping ? { mentionUsers: mvps.filter(id => SNOWFLAKE.test(id)) } : {}), ...JSON.parse(JSON.stringify(weeklyPostCardExtra(lang, message, week, board, mvps, rookie, names, recap, mvpCountsNow))) });
       }
       result.week = week;
@@ -450,8 +452,8 @@ export async function advanceCommunityHonors(database: PrismaClient, guildId: st
       await tx.communityHonors.update({ where: { guildId }, data: { monthSeasonId: ended.id, monthHolderIds: places, rookieHolderId: rookie?.userId ?? null, rolesPending: true } });
       await tx.communityHonorAward.createMany({ skipDuplicates: true, data: places.flatMap((ids, i) => ids.map(userId => ({ guildId, kind: "MONTH", period: ended.id, place: i + 1, userId, points: points.get(userId) ?? null }))) });
       if (rookie) await tx.communityHonorAward.createMany({ skipDuplicates: true, data: [{ guildId, kind: "MONTH_ROOKIE", period: ended.id, userId: rookie.userId, points: rookie.points }] });
-      if (honors.channelId && (places[0].length || rookie)) {
-        await enqueueDiscordJob(tx, guildId, `community-month:${ended.id}`, "MESSAGE", { channelId: honors.channelId, ...JSON.parse(JSON.stringify(monthlyHonorsPost(lang, ended, board, names, rookie, timezone))) });
+      if (awardsChannel && (places[0].length || rookie)) {
+        await enqueueDiscordJob(tx, guildId, `community-month:${ended.id}`, "MESSAGE", { channelId: awardsChannel, ...JSON.parse(JSON.stringify(monthlyHonorsPost(lang, ended, board, names, rookie, timezone))) });
       }
       result.seasonId = ended.id;
     }
@@ -483,7 +485,7 @@ export async function communityHonorsHistory(database: PrismaClient, guildId: st
 
 // /organize honors-settings. Changing the week start marks the last complete week of the new
 // kind as already announced, so no week is announced twice or overlaps the previous one.
-export async function configureCommunityHonors(database: PrismaClient, guildId: string, input: { weeklyEnabled?: boolean; weekStart?: WeekMode; pingMvp?: boolean }, now = new Date()) {
+export async function configureCommunityHonors(database: PrismaClient, guildId: string, input: { weeklyEnabled?: boolean; weekStart?: WeekMode; pingMvp?: boolean; awardsChannelId?: string }, now = new Date()) {
   return locked(database, guildId, async tx => {
     const honors = await tx.communityHonors.findUnique({ where: { guildId } });
     if (!honors) return null;
@@ -492,6 +494,8 @@ export async function configureCommunityHonors(database: PrismaClient, guildId: 
     return tx.communityHonors.update({ where: { guildId }, data: {
       ...(input.weeklyEnabled === undefined ? {} : { weeklyEnabled: input.weeklyEnabled }),
       ...(input.pingMvp === undefined ? {} : { pingMvp: input.pingMvp }),
+      // Picking the hall of fame channel itself goes back to the default.
+      ...(input.awardsChannelId === undefined ? {} : { awardsChannelId: input.awardsChannelId === honors.channelId ? null : input.awardsChannelId }),
       ...(moved ? { weekStart: input.weekStart!, week: dateAfter(honorsWeekOf(now, settings?.timezone ?? "America/Toronto", input.weekStart!), -7) } : {})
     } });
   });

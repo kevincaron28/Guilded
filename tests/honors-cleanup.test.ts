@@ -85,6 +85,19 @@ describe("the scheduled pass", () => {
     expect(t.jobs.mock.calls[0]![0].where).toMatchObject({ guildId: "g", status: "DONE" });
   });
 
+  it("with a channel of their own for the weekly MVP and monthly top 3, only replaced weekly MVPs leave it", async () => {
+    const fame = [post(9, "mvp1"), post(1, "fresh")], gone = post(15, "mvp1");
+    const board = [gone, post(1, "mvp2"), post(30, "podium"), post(90, null, { pinned: true }), post(20, "old"), post(20, "kill")];
+    const t = setup(fame, { rows: [{ guildId: "g", channelId: "fame", awardsChannelId: "board", cleanupKeepDays: 2, guild: { discordId: "guild" } }] });
+    const other = setup(board);
+    (t.client as unknown as { guilds: { cache: Map<string, unknown> } }).guilds.cache.set("guild", { channels: { fetch: async (id: string) => id === "board" ? other.channel : t.channel } });
+    expect(await cleanupHonorsChannels(t.client, t.database, now)).toBe(2);
+    expect(gone.delete).toHaveBeenCalledOnce();
+    // The hall of fame's last weekly MVP goes too: a newer one is up in the other channel.
+    expect(fame[0]!.delete).toHaveBeenCalledOnce();
+    for (const row of [...board.slice(1), fame[1]!]) expect(row.delete).not.toHaveBeenCalled();
+  });
+
   it("removes a limited number per pass, the oldest first", async () => {
     const many = Array.from({ length: HONORS_POSTS_PER_PASS + 70 }, (_, i) => post(3 + i / 100, `many${i}`));
     const t = setup(many);

@@ -21,6 +21,12 @@ jobs:
       - run: npm ci
       - run: npm run prisma:generate
       - run: npx tsx scripts/recap-channel-preview.ts out
+      - name: The pictures as log lines (artifact downloads are not reachable from the review session)
+        run: |
+          node --input-type=module -e '
+          import sharp from "sharp"; import { readdirSync } from "node:fs";
+          for (const f of readdirSync("out")) { const b = (await sharp("out/" + f).jpeg({ quality: 88 }).toBuffer()).toString("base64");
+            for (let i = 0; i * 6000 < b.length; i++) console.log("SHOT " + f.replace(".png", "") + " " + i + " " + b.slice(i * 6000, (i + 1) * 6000)); }'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: recap-channel-preview, path: out, retention-days: 14 }
@@ -28,5 +34,5 @@ jobs:
         if: always()
       - run: npx vitest run tests/recap-channel.test.ts tests/race-board.test.ts tests/race-hall-edits.test.ts tests/honors-cleanup.test.ts tests/commands-shape.test.ts tests/channel-limbo.test.ts tests/dangling-channels.test.ts
         if: always()
-      - run: npx eslint src/services/recap-channel.ts src/services/race-board.ts src/commands/race.ts tests/recap-channel.test.ts scripts/recap-channel-preview.ts
+      - run: npx eslint src/services/honors-cleanup.ts src/services/recap-channel.ts src/services/race-board.ts src/commands/race.ts tests/recap-channel.test.ts scripts/recap-channel-preview.ts
         if: always()

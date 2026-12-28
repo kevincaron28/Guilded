@@ -1,0 +1,32 @@
+name: Recap channel preview
+# Preview branch only, never merged: pictures of the recap channel's posts, plus a quick type and test check.
+on:
+  push:
+    branches: ["claude/recap-channel-preview"]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DISCORD_TOKEN: placeholder
+      DISCORD_CLIENT_ID: '123'
+      DISCORD_GUILD_ID: '456'
+      DATABASE_URL: postgresql://u:p@localhost:5432/x
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npx tsx scripts/recap-channel-preview.ts out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: recap-channel-preview, path: out, retention-days: 14 }
+      - run: npx tsc --noEmit -p .
+        if: always()
+      - run: npx vitest run tests/recap-channel.test.ts tests/race-board.test.ts tests/race-hall-edits.test.ts tests/honors-cleanup.test.ts tests/commands-shape.test.ts tests/channel-limbo.test.ts tests/dangling-channels.test.ts
+        if: always()
+      - run: npx eslint src/services/recap-channel.ts src/services/race-board.ts src/commands/race.ts tests/recap-channel.test.ts scripts/recap-channel-preview.ts
+        if: always()

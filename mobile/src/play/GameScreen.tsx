@@ -653,7 +653,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
-    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} ending={run.pow ? ENDINGS[run.hero].name[lang] : undefined} /> : null}
+    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} ending={run.pow ? ENDINGS[run.hero].name[lang] : undefined} quiet={!!shout} /> : null}
 
     {showHint && ui === "play" && !live && !coopCards ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>

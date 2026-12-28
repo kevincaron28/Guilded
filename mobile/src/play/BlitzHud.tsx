@@ -104,10 +104,10 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
 });
 
 /** After a PULL: how many it took, big. */
-export function PullCount({ lang, n, top, ending }: { lang: Lang; n: number; top: number; /** What the class's PULL left behind. */ ending?: string | undefined }) {
+export function PullCount({ lang, n, top, ending, quiet }: { lang: Lang; n: number; top: number; /** What the class's PULL left behind. */ ending?: string | undefined; /** Another word ("SURROUNDED!") stands where the name goes: the count alone. */ quiet?: boolean }) {
   return <Animated.View entering={pop()} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
     <Text style={[st.countN, { fontSize: Math.min(110, 62 + n / 2) }]}>x{n}</Text>
-    {ending ? <Text style={st.countWord} numberOfLines={1} adjustsFontSizeToFit>{ending}</Text> : n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
+    {quiet ? null : ending ? <Text style={st.countWord} numberOfLines={1} adjustsFontSizeToFit>{ending}</Text> : n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
   </Animated.View>;
 }
 

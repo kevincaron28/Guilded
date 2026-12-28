@@ -425,10 +425,13 @@ function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: 
       // the ground answers a warrior's slam and a druid's call: cracks, or roots, running out from the hero
       const root = HEROES[e.d]?.id === "druid", ice = HEROES[e.d]?.id === "mage", life = e.ttl / 20, far = r * Math.min(1, 1.25 - life);
       if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
-      else if (root || HEROES[e.d]?.id === "warrior") for (let i = 0; i < 11; i++) {
-        const a = i * 0.571 + 0.2 * Math.sin(i * 5), path = Skia.PathBuilder.Make();
-        path.moveTo(x, y);
-        for (let j = 1; j <= 4; j++) { const d = (far * j) / 4, b = a + (root ? 0.3 : 0.16) * Math.sin(i * 3 + j * 2.4); path.lineTo(x + Math.cos(b) * d, y + Math.sin(b) * d); }
+      else if (root || HEROES[e.d]?.id === "warrior") {
+        const path = Skia.PathBuilder.Make(); // one path for all of them
+        for (let i = 0; i < 11; i++) {
+          const a = i * 0.571 + 0.2 * Math.sin(i * 5);
+          path.moveTo(x, y);
+          for (let j = 1; j <= 4; j++) { const d = (far * j) / 4, b = a + (root ? 0.3 : 0.16) * Math.sin(i * 3 + j * 2.4); path.lineTo(x + Math.cos(b) * d, y + Math.sin(b) * d); }
+        }
         const built = path.detach();
         k.stroke.setColor(root ? c4(0.22, 0.14, 0.05, 0.9 * life) : c4(0.06, 0.02, 0, 0.9 * life)); k.stroke.setStrokeWidth(9); canvas.drawPath(built, k.stroke);
         k.stroke.setColor(root ? c4(0.45, 0.9, 0.3, life) : c4(1, 0.66, 0.2, life)); k.stroke.setStrokeWidth(3); canvas.drawPath(built, k.stroke);

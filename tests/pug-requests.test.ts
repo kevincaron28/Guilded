@@ -118,6 +118,17 @@ const want = { TANK: 1, HEALER: 2, DPS: 0 };
 const input = { guildId: "g1", raidId: "r1", createdBy: "officer", want, hours: 24, note: "bring flasks" };
 
 describe("PUG request creation", () => {
+  it("opens a private core raid to the guild too, with its away members marked", async () => {
+    const f = fake({ boards, raid: { id: "r1", guildId: "g1", title: "Core night", status: "PLANNED", isTest: false, scheduledAt: later, coreId: "core", recruitingAt: null, guild: { gameEdition: "classic-tbc" } } });
+    const update = vi.fn(async () => ({})), createMany = vi.fn(async () => ({ count: 1 })), away = vi.fn<(args: { where: { member: object } }) => Promise<{ memberId: string }[]>>(async () => [{ memberId: "away" }]);
+    Object.assign(f.raw.raid, { update });
+    Object.assign(f.raw, { raidSignup: { createMany }, memberAbsence: { findMany: away }, guildSettings: { findUnique: async () => null } });
+    await createPugRequest(f.db, input, allowAll, now);
+    expect(update).toHaveBeenCalledWith({ where: { id: "r1" }, data: { recruitingAt: now, recruitingBy: "officer" } });
+    expect(away.mock.calls[0]![0].where.member).not.toHaveProperty("coreMemberships");
+    expect(createMany).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses a guild that has not joined the board and creates nothing", async () => {
     const f = fake({ boards: [] });
     await expect(createPugRequest(f.db, input, allowAll, now)).rejects.toThrow("Join the PUG board");

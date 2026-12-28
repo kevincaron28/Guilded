@@ -745,13 +745,16 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // its core, those who answered it, officers and raid leaders. The phone makes no events, so it gets one list.
   const viewer = { memberId: access.memberId, leads: !!(access.officer || access.raidLeader) };
   const privateIds = new Set(viewers.flatMap((raid) => raid.viewers ? [raid.id] : []));
+  // Both lists are read at the same time: a core raid made in between is in `botRaids` and not in `viewers`. Nobody knows yet who may see it,
+  // so it waits for the next answer instead of counting as public.
+  const known = new Set(viewers.map((raid) => raid.id));
   const mayRead = new Set(viewers.flatMap((raid) => maySeeRaid(raid, viewer) ? [raid.id] : []));
   // Only its maker's addon makes a core raid's in-game event (one event, not one per officer), and only it gets the names to invite.
   const coreRaids = botRaids.filter((raid) => privateIds.has(raid.id) && mayRead.has(raid.id)).map((raid) => {
     const made = viewers.find((row) => row.id === raid.id);
     return access.phone || made?.createdBy !== access.actorId ? raid : { ...raid, make: true, invite: made?.invite ?? [] };
   });
-  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id)), ...(access.phone ? coreRaids : [])], scheduledEvents);
+  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id) && (!raid.core || known.has(raid.id))), ...(access.phone ? coreRaids : [])], scheduledEvents);
   // The next raid's group and supplies: this member's own next raid, which may be a private one the rest of the guild must not get.
   const soonest = (withinMs: number) => viewers.find((raid) => mayRead.has(raid.id) && raid.at.getTime() <= Date.now() + withinMs);
   const ownNext = soonest(36 * 3_600_000), ownSupplies = soonest(7 * 86_400_000);

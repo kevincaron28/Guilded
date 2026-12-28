@@ -7,6 +7,7 @@ import { createWclClient, type ReportRef, type WclReport, type WclReportStub } f
 import { wclEmbed } from "../commands/wcl.js";
 import { asLang } from "../i18n.js";
 import { createGuildService } from "./guild.js";
+import { isPrivateRaid } from "./core-privacy.js";
 import { notify, notifyEmbed } from "./notify.js";
 import { reportUrl, saveReport } from "./wcl.js";
 import { buildDetails, compareAttendance, formatOfficerCheck, type AttendanceCheck, type WclDetails } from "./wcl-analysis.js";
@@ -90,7 +91,7 @@ async function processReport(
   const report = await client.fetchReport(ref);
   const raids = await database.raid.findMany({
     where: { guildId: input.guildId, isTest: false, status: { not: "CANCELLED" }, scheduledAt: { gte: new Date(report.startTime - 2 * 24 * 3_600_000), lte: new Date(report.endTime + 24 * 3_600_000) } },
-    select: { id: true, title: true, scheduledAt: true, startedAt: true, endedAt: true }
+    select: { id: true, title: true, scheduledAt: true, startedAt: true, endedAt: true, coreId: true, recruitingAt: true }
   });
   const raid = matchRaid(raids, report);
   const { summary } = await saveReport(database, { guildId: input.guildId, report, baseUrl: input.baseUrl, raidId: raid?.id ?? null, createdBy: "wcl-auto" });
@@ -98,7 +99,8 @@ async function processReport(
 
   const check = await checkReport(database, client, { guildId: input.guildId, report, ref, raidId: raid?.id ?? null });
   if (discordGuild) {
-    await notifyEmbed(discordGuild, wclEmbed(report.title, reportUrl(input.baseUrl, report.code), report.zone?.name ?? null, summary, raid?.title, asLang((await createGuildService(database).getSettings(input.guildId))?.language)), "raidLog");
+    await notifyEmbed(discordGuild, wclEmbed(report.title, reportUrl(input.baseUrl, report.code), report.zone?.name ?? null, summary, raid?.title, asLang((await createGuildService(database).getSettings(input.guildId))?.language)), "raidLog",
+      raid?.coreId ?? null, undefined, undefined, !!raid && isPrivateRaid(raid));
     await notify(discordGuild, check.text, "officer");
   }
   return true;

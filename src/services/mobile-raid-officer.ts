@@ -119,7 +119,9 @@ export async function officerRaidRoster(database: Db, guildId: string, raidId: u
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };
   const answered = new Set(raid.signups.map(signup => signup.memberId));
   // A private core raid's sign-ups are the core's (core-privacy.ts): anyone else gets the answer of a raid that is not there.
-  if (!officer && isPrivateRaid(raid) && !(memberId && (answered.has(memberId) || await database.raidCoreMember.count({ where: { coreId: raid.coreId!, memberId } })))) return { status: "gone" };
+  // A "can't come" row is no way in (see visibleRaidWhere).
+  const downForIt = raid.signups.some(signup => signup.memberId === memberId && signup.status !== "CANCELLED");
+  if (!officer && isPrivateRaid(raid) && !(memberId && (downForIt || await database.raidCoreMember.count({ where: { coreId: raid.coreId!, memberId } })))) return { status: "gone" };
   // A member's view skips the "has not answered" work entirely: nothing of it is sent to them.
   const expected = officer ? await expectedMembers(database, guildId, raid, now) : { from: "core" as const, members: new Map<string, string>() };
   const missing = [...expected.members].filter(([memberId]) => !answered.has(memberId));

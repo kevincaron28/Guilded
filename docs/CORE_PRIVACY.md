@@ -10,6 +10,10 @@ an officer asks to recruit outside the core. This holds on every server, for new
 - "Members only" (`/core edit`) is on by default and was switched on for every existing core, so the guild does not read those channels.
 - Start and end announcements, reminders, the day-before message, `/lead fill`, the Discord event, the weekly recap's next raid,
   schedule answers, vacancy alerts, phone alerts and the phone's raid list all follow the same rule (`src/services/core-privacy.ts`).
+- Boss kills are not announced for it either. Its raid report and Warcraft Logs go to the core's own reports channel; with none, nowhere.
+- Outside the core, only a player down for the raid (signed up, maybe, waitlist) still sees it. "Can't come" does not count: the phone's
+  absence planner and an officer's removal write that answer too. An absence is not written on a private raid of a core the member is not in;
+  it is when an officer recruits for that raid.
 - Raids with no core are open to the guild as before.
 
 ## Recruiting
@@ -18,7 +22,10 @@ Officer > **Recruit** on the raid's post, or **Recruit for a core** on `/officer
 
 - **Only our Discord**: a second post in the guild's sign-up channel.
 - **Also outside (PUG)**: the same, plus a request on the PUG board of other guilds.
-- **Stop recruiting** deletes the public post, closes the PUG request and ends public sharing. Deleting the public post by hand does the same.
+- **Stop recruiting** deletes the public post, closes the PUG request, ends public sharing and takes the raid off the alliance (copies and
+  sign-ups of the other guilds are removed). Deleting the public post by hand does the same. An event already in the game's guild calendar
+  stays there until someone deletes it in game.
+- `/raid alliance share` and `/raid pug share` refuse a private core raid: press Recruit first.
 
 Each week of a repeating raid starts private again, whichever way it repeats.
 

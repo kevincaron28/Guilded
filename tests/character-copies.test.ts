@@ -76,7 +76,7 @@ describe("the race board and the level 60 card", () => {
     professions: "First Aid 57, Mining 15, Cooking 14", memberDiscordId: null, messageId: "m97", posted: true, backfilled: false, removed: false, ...over });
   const boardRow = (over: Partial<RaceRow> = {}): RaceRow => ({ key: "lebowski holyroller", name: "Lebowski Holyroller", className: "Paladin", race: "Undead", level: 60, reachedMaxAt: d("2026-12-28T10:59:00Z"), firstSeenAt: d("2026-11-07T00:00:00Z"), weekGain: 1, memberId: "kev", discordId: null,
     professions: ["Blacksmithing 300", "Mining 290"], professionsAt: d("2026-12-28T13:00:00Z"), lastSeenAt: null, ...over });
-  const post = () => { const edit = vi.fn(async (_payload: { embeds: { toJSON(): { description?: string } }[] }) => ({})); return { edit, channel: { send: vi.fn(), messages: { fetch: vi.fn(async () => ({ id: "m97", edit })) } } }; };
+  const post = () => { const edit = vi.fn<(payload: { embeds: { toJSON(): { description?: string } }[] }) => Promise<object>>(async () => ({})); return { edit, channel: { send: vi.fn(), messages: { fetch: vi.fn(async () => ({ id: "m97", edit })) } } }; };
   const hallDb = () => ({ raceHallEntry: { update: vi.fn(async () => ({})), findMany: vi.fn(async () => [entry()]) } });
 
   it("corrects a fresh post once the character's own game sent a list written after the level-up", async () => {
@@ -126,7 +126,7 @@ describe("saving what an upload says", () => {
     expect(findCharacter([{ ...twin, memberId: "other" }, real], "Lebowski Holyroller", "WoW Forever", "forever")).toBeUndefined();
   });
 
-  const discovery = () => ({ character: { update: vi.fn(async (_args: { where: { id: string }; data: Record<string, unknown> }) => ({})), findUnique: vi.fn() }, professionSkill: { deleteMany: vi.fn(), upsert: vi.fn(async (_args: { create: { characterId: string } }) => ({})) }, recipeKnown: { deleteMany: vi.fn() }, professionCooldown: { deleteMany: vi.fn() },
+  const discovery = () => ({ character: { update: vi.fn<(args: { where: { id: string }; data: Record<string, unknown> }) => Promise<object>>(async () => ({})), findUnique: vi.fn() }, professionSkill: { deleteMany: vi.fn(), upsert: vi.fn<(args: { create: { characterId: string } }) => Promise<object>>(async () => ({})) }, recipeKnown: { deleteMany: vi.fn() }, professionCooldown: { deleteMany: vi.fn() },
     unclaimedCharacter: { findMany: vi.fn(async () => []), upsert: vi.fn(), updateMany: vi.fn() } });
   const linkedRow = (row: typeof real | typeof old) => ({ ...row, className: "Paladin", race: "Undead", spec: null, guildRankName: null, guildRankIndex: null, guildRankAt: null });
   it("the professions go to the row that holds the game id, like the level", async () => {

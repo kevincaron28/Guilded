@@ -1,0 +1,15 @@
+offline check: 1 packets transmitted, 0 received, 100% packet loss, time 0ms
+installed versionCode=1 versionName=1.3.3
+--- allies
+film allies: moves took 58.9 s of 75
+on screen: 
+Total frames rendered: 1071
+Janky frames: 1017 (94.96%)
+Janky frames (legacy): 1071 (100.00%)
+50th percentile: 150ms
+90th percentile: 300ms
+95th percentile: 350ms
+99th percentile: 500ms
+50th gpu percentile: 4950ms
+
+crashes in the phone's log: 0

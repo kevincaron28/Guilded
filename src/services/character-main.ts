@@ -16,6 +16,9 @@ export async function setMainCharacter(
   markMemberChanged({ guildId, memberId });
 }
 
+/** Is this the main the bot guessed (highest level) and nobody picked yet? The member can still confirm it; the promotion helper only trusts a picked main. */
+export const isGuessedMain = (character: { isMain?: boolean | null; mainChosenAt?: Date | null }): boolean => Boolean(character.isMain) && !character.mainChosenAt;
+
 export type MainCandidate = { id: string; name: string; level?: number | null; isMain?: boolean | null; mainChosenAt?: Date | null };
 
 /**

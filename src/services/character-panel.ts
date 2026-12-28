@@ -2,7 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
-import { setMainCharacter } from "./character-main.js";
+import { isGuessedMain, setMainCharacter } from "./character-main.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
@@ -75,8 +75,12 @@ export async function characterPanel(database: Db, discordUserId: string, discor
   const trust = await characterTrustMap(database, member.guildId, characters);
   const lines = characters.map((character) =>
     `${character.isMain ? "⭐" : "•"} ${escapeMarkdown(displayCharacterName(character, book))} — ${character.className}${character.level ? ` ${character.level}` : ""}${trustSuffix(trust.get(character.id), lang)}`);
+  // The main can be the bot's own guess (highest level). It stays in the "Set as main" menu until the member picks it: only a
+  // picked main counts for the promotion helper's alt suggestions, and a correct guess could never be confirmed (27 Dec 2026).
+  const guessed = characters.find(isGuessedMain);
   const content = [
     notice, t(lang, "panel.title", { server: escapeMarkdown(member.guild.name) }), lines.length ? lines.join("\n") : t(lang, "panel.empty"),
+    guessed ? t(lang, "panel.mainGuess", { name: escapeMarkdown(displayCharacterName(guessed, book)) }) : "",
     pages > 1 ? t(lang, "panel.page", { page: page + 1, pages, hidden: total - characters.length }) : ""
   ].filter(Boolean).join("\n\n");
   const options = (rows: typeof characters) => rows.map((character) => ({ label: label(displayCharacterName(character, book), 100), value: character.id, description: label(character.className, 100) }));
@@ -88,8 +92,8 @@ export async function characterPanel(database: Db, discordUserId: string, discor
     new ButtonBuilder().setCustomId(id("page", discordGuildId, String(page - 1))).setLabel(t(lang, "panel.prev")).setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
     new ButtonBuilder().setCustomId(id("page", discordGuildId, String(page + 1))).setLabel(t(lang, "panel.next")).setStyle(ButtonStyle.Secondary).setDisabled(page >= pages - 1));
   const components = [row(...buttons)];
-  const others = characters.filter((character) => !character.isMain);
-  if (others.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("main", discordGuildId)).setPlaceholder(t(lang, "panel.mainMenu")).addOptions(options(others))));
+  const pickable = characters.filter((character) => !character.isMain || isGuessedMain(character));
+  if (pickable.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("main", discordGuildId)).setPlaceholder(t(lang, "panel.mainMenu")).addOptions(options(pickable).map((option) => (option.value === guessed?.id ? { ...option, description: label(t(lang, "panel.mainConfirm"), 100) } : option)))));
   if (characters.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("unlink", discordGuildId)).setPlaceholder(t(lang, "panel.unlinkMenu")).addOptions(options(characters))));
   return view(content, components);
 }

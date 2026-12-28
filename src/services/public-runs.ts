@@ -9,6 +9,7 @@ import { bracketForLevel, DEFAULT_DUNGEON_BRACKETS } from "./dungeon-november-ru
 import { publicRouteKey, readRuleSnapshot } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
 import { SINGLE_WITNESS } from "./run-trust.js";
+import { sameRealm } from "./realm-check.js";
 import { characterKey, characterReference } from "../../companion/character-identity.mjs";
 import { challengesAgree, readChallenge, type ChallengeEvidence } from "./challenge-evidence.js";
 import { observationReport, reconcileParticipation } from "./dungeon-observations.js";
@@ -109,12 +110,18 @@ export type RunEvidence = Pick<RunSummary, "instanceId" | "difficultyId" | "rout
   players: (Omit<RunSummary["players"][number], "presentSec"> & { presentSec: number | null })[];
 };
 const playerKey = (player: { character: string; realm: string }) => `${key(player.character)}@${key(player.realm)}`;
+/**
+ * The same player in two reports of one run. WoW Forever has one realm that clients spell differently ("Forever", "WoW Forever", an empty
+ * name), so the realm only tells two players apart when both names say a different one (realm-check.ts). Compared as written, a carried
+ * copy and the guild's copy of the same clear had nobody in common and the run left the boards (27 December 2026: Scholomance in 22:17).
+ */
+const samePlayer = (a: { character: string; realm: string }, b: { character: string; realm: string }) => key(a.character) === key(b.character) && sameRealm(a.realm, b.realm);
 // One boss per id; old Classic NPC-death kills (kind "npc") keep their own namespace.
 const encounterKey = (e: { id: number; kind?: "npc" }) => `${e.kind ?? "encounter"}:${e.id}`;
 const containsKills = (a: RunEvidence, b: RunEvidence) => b.encounters.every(kill => a.encounters.some(other => encounterKey(other) === encounterKey(kill)));
 function observationOf(summary: RunEvidence, edition: string) {
   const data = summary.integrity as { run?: unknown; players?: { character:string;realm:string;observation?:unknown }[] } | null;
-  return observationReport(data?.run, summary.players.map(p=>({...p,integrity:data?.players?.find(q=>playerKey(q)===playerKey(p))?.observation})),
+  return observationReport(data?.run, summary.players.map(p=>({...p,integrity:data?.players?.find(q=>samePlayer(q,p))?.observation})),
     summary.startedAt.getTime()/1000, summary.endedAt.getTime()/1000, edition);
 }
 
@@ -149,12 +156,14 @@ export function reconcileSummaries(reports: RunSummary[]): RunSummary | null {
   const base = sorted.find(r=>!integrityStartReason((r.integrity as {run?:unknown}|undefined)?.run,new Date(from*1000),to-from)) ?? first;
   // Every report of a player contributes: a guildmate's relayed copy has no guild, faction, display name or death count, and must not
   // erase what the recorder's own report carried (the last report used to win the whole row).
-  const players = [...sorted.flatMap(r=>r.players).reduce((map,p)=>{const key=playerKey(p);map.set(key,mergePlayerReports(map.get(key),p));return map;},new Map<string,RunSummary["players"][number]>()).values()].sort((a,b)=>playerKey(a).localeCompare(playerKey(b)));
+  const players = [...sorted.flatMap(r=>r.players).reduce((map,p)=>{const known=[...map].find(([,old])=>samePlayer(old,p)), id=known?.[0]??playerKey(p);
+    // One player keeps one spelling of the realm: the first report's, when it has one.
+    map.set(id,known ? {...mergePlayerReports(known[1],p),realm:known[1].realm||p.realm} : p);return map;},new Map<string,RunSummary["players"][number]>()).values()].sort((a,b)=>playerKey(a).localeCompare(playerKey(b)));
   const participant = players.map(p=>({character:p.character,realm:p.realm,observation:reconcileParticipation(observations.filter(o=>o!==null),p,from,to,base.gameEdition)}));
   const encounters = [...new Map(sorted.flatMap(r=>r.encounters).sort((a,b)=>Number(a.source==="native")-Number(b.source==="native") || (a.at??0)-(b.at??0)).map(e=>[`${e.kind??"encounter"}:${e.id}`,e])).values()];
   const data = base.integrity as {run: Prisma.InputJsonValue};
   return {...base,startedAt:new Date(from*1000),endedAt:new Date(to*1000),durationSec:to-from,encounters,
-    players:players.map(p=>({...p,presentSec:participant.find(q=>playerKey(q)===playerKey(p))?.observation?.knownSec ?? 0})),
+    players:players.map(p=>({...p,presentSec:participant.find(q=>samePlayer(q,p))?.observation?.knownSec ?? 0})),
     integrity:{run:data.run,players:participant as unknown as Prisma.InputJsonValue,
       observers:[...new Set(observations.map(o=>o!.observer.toLowerCase()))].sort(),coverage:"catalog-checkpoints",freshness:"unknown"}};
 }
@@ -183,15 +192,14 @@ export function agrees(stored: RunEvidence, incoming: RunSummary): boolean {
   if (Math.abs(stored.durationSec - incoming.durationSec) > PUBLIC_LIMITS.agreeDurationSec) return false;
   if (Math.abs(stored.endedAt.getTime() - incoming.endedAt.getTime()) > PUBLIC_LIMITS.agreeEndSec * 1000) return false;
   const mine = new Set(stored.players.map(playerKey));
-  const theirs = incoming.players.map(playerKey);
-  const shared = theirs.filter((name) => mine.has(name)).length;
-  if (shared / Math.max(mine.size, theirs.length, 1) < PUBLIC_LIMITS.agreePlayers) return false;
+  const shared = incoming.players.filter((player) => stored.players.some((old) => samePlayer(old, player))).length;
+  if (shared / Math.max(mine.size, incoming.players.length, 1) < PUBLIC_LIMITS.agreePlayers) return false;
   for (const player of incoming.players) {
-    const old = stored.players.find(p => playerKey(p) === playerKey(player));
+    const old = stored.players.find(p => samePlayer(p, player));
     if (!old) continue;
     const roleCanDiffer = observed && (oldObservation.observer.toLowerCase() !== newObservation.observer.toLowerCase()
-      || readPlayerIntegrity(oldObservation.players.find(p=>playerKey(p)===playerKey(player))?.integrity)?.mixedRole
-      || readPlayerIntegrity(newObservation.players.find(p=>playerKey(p)===playerKey(player))?.integrity)?.mixedRole);
+      || readPlayerIntegrity(oldObservation.players.find(p=>samePlayer(p,player))?.integrity)?.mixedRole
+      || readPlayerIntegrity(newObservation.players.find(p=>samePlayer(p,player))?.integrity)?.mixedRole);
     if (!roleCanDiffer && dungeonRole(old.role) && dungeonRole(player.role) && dungeonRole(old.role) !== dungeonRole(player.role)) return false;
     for (const field of ["level", "minLevel"] as const) {
       if (old[field] !== null && player[field] !== null && old[field] !== player[field]) return false;
@@ -214,7 +222,7 @@ export function evidenceUpgrade(stored: RunEvidence, incoming: RunSummary): bool
   if (!agrees(stored, incoming) || stored.durationSec !== incoming.durationSec
     || stored.startedAt.getTime() !== incoming.startedAt.getTime() || stored.endedAt.getTime() !== incoming.endedAt.getTime()
     || stored.players.length !== incoming.players.length || !containsKills(incoming, stored)) return false;
-  if (stored.players.some(old => !incoming.players.some(p => playerKey(p) === playerKey(old)
+  if (stored.players.some(old => !incoming.players.some(p => samePlayer(p, old)
     && (old.level === null || p.level === old.level) && (old.minLevel === null || p.minLevel === old.minLevel)
     && (!dungeonRole(old.role) || dungeonRole(p.role) === dungeonRole(old.role)) && (old.presentSec === null || p.presentSec === old.presentSec)))) return false;
   if (incoming.completedBy !== "final boss" && incoming.completedBy !== "challenge objectives") return false;
@@ -223,7 +231,7 @@ export function evidenceUpgrade(stored: RunEvidence, incoming: RunSummary): bool
   // silently discard the observed clocks used by public checks and boss records.
   if (stored.encounters.some(old => !incoming.encounters.some(e => e.id === old.id && e.kind === old.kind
     && (old.at === undefined || e.at === old.at) && (old.startedAt === undefined || e.startedAt === old.startedAt)))) return false;
-  const richerPlayers = stored.players.some(old => incoming.players.some(p => playerKey(p) === playerKey(old)
+  const richerPlayers = stored.players.some(old => incoming.players.some(p => samePlayer(p, old)
     && (["level", "minLevel", "role", "presentSec"] as const).some(field => old[field] === null && p[field] !== null)));
   const richerKills = stored.encounters.some(old => incoming.encounters.some(e => e.id === old.id && e.kind === old.kind
     && (old.at === undefined && e.at !== undefined || old.startedAt === undefined && e.startedAt !== undefined)));
@@ -355,6 +363,23 @@ export function sameDetails(stored: StoredRun, summary: RunSummary): boolean {
   return !stored.completedBy || !summary.completedBy || stored.completedBy === summary.completedBy;
 }
 
+/**
+ * Every timely statement of a run that one stored upload holds, its earlier revisions included, or null when one cannot be read. Read-only:
+ * the realm repair (public-run-repair.ts) asks `agrees` about them again.
+ */
+export function uploadStatements(evidence: unknown): RunSummary[] | null {
+  const out: RunSummary[] = [];
+  for (const value of [...revisionsOf(evidence), evidence]) {
+    const data = value as (Partial<RunSummary> & { canonicalEligible?: unknown }) | null;
+    if (!data || typeof data !== "object" || !Array.isArray(data.players) || !Array.isArray(data.encounters) || typeof data.gameEdition !== "string" || !data.startedAt || !data.endedAt) return null;
+    if (data.canonicalEligible === false) continue;
+    const startedAt = new Date(data.startedAt), endedAt = new Date(data.endedAt);
+    if (!Number.isFinite(startedAt.getTime()) || !Number.isFinite(endedAt.getTime())) return null;
+    out.push({ ...data, startedAt, endedAt } as RunSummary);
+  }
+  return out;
+}
+
 /** Calendar cutoff uses the stored run's edition/end, never the late reporter's. */
 export function publicEvidenceFinalized(rows: { startsAt: Date; rules: unknown }[], endedAt: Date, receivedAt: Date): boolean {
   const sorted = [...rows].sort((a,b)=>a.startsAt.getTime()-b.startsAt.getTime());
@@ -475,9 +500,10 @@ export function prismaPublicRunStore(database: PrismaClient, clock:()=>Date=()=>
             players: { deleteMany: {}, create: promoted.players } } : {})
         } });
         // A later report may name the player's guild where the stored row has none (the guild directory reads it); never overwrites.
-        for (const player of summary.players) if (player.guild) await tx.publicRunPlayer.updateMany({ where: { runId, character: player.character, realm: player.realm, guild: null }, data: { guild: player.guild } });
+        const spellings = (player: { character: string; realm: string }) => [...new Set([player.realm, ...stored.players.filter((old) => samePlayer(old, player)).map((old) => old.realm)])];
+        for (const player of summary.players) if (player.guild) await tx.publicRunPlayer.updateMany({ where: { runId, character: player.character, realm: { in: spellings(player) }, guild: null }, data: { guild: player.guild } });
         // The same for the faction the client reported (9.3.6).
-        for (const player of summary.players) if (player.faction) await tx.publicRunPlayer.updateMany({ where: { runId, character: player.character, realm: player.realm, faction: null }, data: { faction: player.faction } });
+        for (const player of summary.players) if (player.faction) await tx.publicRunPlayer.updateMany({ where: { runId, character: player.character, realm: { in: spellings(player) }, faction: null }, data: { faction: player.faction } });
         return { agree, duplicate: false };
       }, PUBLIC_RUN_TX);
     },

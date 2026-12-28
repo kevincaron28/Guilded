@@ -662,6 +662,7 @@ function ns.startShop(list)
     for _, row in ipairs(found) do
       if row.qty > left then row.state, row.reason = "skip", "listfull" else left = left - row.qty end
       row.kind, row.deal, row.list, row.wanted = "shop", t.deal, t.list, not t.deal and t.qty or nil
+      row.first = t.first
       scan.rows[#scan.rows + 1] = row
     end
   end)

@@ -7,6 +7,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, type Lang } from "../i18n.js";
 import { createGuildService } from "./guild.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 import { loadCardTimeZone } from "./card-format.js";
 import { duelLadder, percent, streakText, type DuelStanding, type LadderStanding } from "./duels.js";
 import { ratingSeasonName, ratingSeasonRange, showRating } from "./duel-rating.js";
@@ -99,7 +100,7 @@ const isBoard = (message: Message, botId: string) => isOwnBoard(message, botId, 
 /**
  * Edits the saved board message in place; if it is gone, adopts an existing bot board in the channel before ever
  * posting a new one. Never throws: a failed refresh must not undo the import it follows.
- * `delivery` is the job worker's call; any other call queues the refresh.
+ * `delivery` is the job worker's call (it throws what went wrong); any other call queues the refresh.
  */
 export async function updateDuelBoard(discordGuild: DiscordGuild | null, delivery = false): Promise<boolean> {
   if (!discordGuild) return false;
@@ -115,8 +116,8 @@ export async function updateDuelBoard(discordGuild: DiscordGuild | null, deliver
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     if (!settings?.duelBoardEnabled || !settings.duelBoardChannelId ) return false;
-    const channel = await discordGuild.channels.fetch(settings.duelBoardChannelId).catch(() => null);
-    if (!channel?.isTextBased() || !("send" in channel)) return false;
+    const channel = await discordGuild.channels.fetch(settings.duelBoardChannelId);
+    if (!channel?.isTextBased() || !("send" in channel)) throw wrongChannelKind();
     const lang = asLang(settings.language);
     const edition = guild.gameEdition ?? "forever";
     const data = withFullNames(await loadDuelBoardData(prisma, guild.id, edition), await loadFullNameBook(prisma, guild.id));
@@ -149,6 +150,6 @@ export async function updateDuelBoard(discordGuild: DiscordGuild | null, deliver
     return true;
   } catch (error) {
     console.error("Failed to update duel board", error);
-    return false;
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
   }
 }

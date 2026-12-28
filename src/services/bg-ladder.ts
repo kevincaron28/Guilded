@@ -6,6 +6,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, type Lang } from "../i18n.js";
 import { createGuildService } from "./guild.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 import { percent } from "./duels.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { classOf, loadClassBook, type ClassBook } from "./ladder-classes.js";
@@ -117,7 +118,7 @@ const isBoard = (message: Message, botId: string) => isOwnBoard(message, botId, 
 
 /**
  * Edits the saved ladder message in place; if it is gone, adopts an existing bot ladder in the channel before ever posting a
- * new one. Never throws. `delivery` is the job worker's call; any other call queues the refresh.
+ * new one. `delivery` is the job worker's call (it throws what went wrong); any other call queues the refresh and never throws.
  */
 export async function updateBgLadder(discordGuild: DiscordGuild | null, delivery = false): Promise<boolean> {
   if (!discordGuild) return false;
@@ -133,8 +134,8 @@ export async function updateBgLadder(discordGuild: DiscordGuild | null, delivery
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     if (!settings?.bgLadderEnabled || !settings.bgStatsChannelId) return false;
-    const channel = await discordGuild.channels.fetch(settings.bgStatsChannelId).catch(() => null);
-    if (!channel?.isTextBased() || !("send" in channel)) return false;
+    const channel = await discordGuild.channels.fetch(settings.bgStatsChannelId);
+    if (!channel?.isTextBased() || !("send" in channel)) throw wrongChannelKind();
     const data = await loadBgLadderData(prisma, guild.id, guild.gameEdition ?? "forever"), lang = asLang(settings.language);
     const moves = new Map<string, Movements>();
     for (const ladder of data.brackets.slice(0, 6)) {
@@ -175,6 +176,6 @@ export async function updateBgLadder(discordGuild: DiscordGuild | null, delivery
     return true;
   } catch (error) {
     console.error("Failed to update battleground ladder", error);
-    return false;
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
   }
 }

@@ -199,6 +199,10 @@ import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.
 import { syncOutsideArmory } from "./services/armory-outside.js";
 import { backgroundRunning, drainBackground, resumeImportsLeftWaiting, standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
+import { markGuildChanged } from "./services/standings-feed.js";
+import { invalidateDungeonBoard } from "./services/dungeon-board-cache.js";
+import { countDailyLimitRuns } from "./services/daily-limit-runs.js";
+import { shareRuns } from "./services/cross-guild-runs.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
 import { refreshPugBoard } from "./services/pug-board.js";
 import { handlePugComponent } from "./commands/pug-requests.js";
@@ -733,6 +737,18 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void trials(), 60 * 60 * 1000);
   // Opted-in guilds' dungeon runs go to the public leaderboards (/mod leaderboard, 7.0).
   setInterval(() => void publishGuildRuns(prisma, undefined, undefined, reportJobError("Public dungeon runs")).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
+  // Runs over a PC's daily limit are counted the next days, as the bot told them (daily-limit-runs.ts). No cards: they are a day old by then.
+  const limitRuns = () => countDailyLimitRuns(prisma, {
+    eligible: (discordId) => hostedPilot.allows(discordId) && readyClient.guilds.cache.has(discordId),
+    onStored: async ({ guildId, deviceId, characterKeys, result }) => {
+      invalidateDungeonBoard(guildId);
+      markGuildChanged(guildId);
+      if (result.shareable?.length) await shareRuns(prisma, { guildId, deviceId, characterKeys, receivedAt: new Date() }, result.shareable, { eligible: (discordId) => readyClient.guilds.cache.has(discordId) });
+    },
+    failed: reportJobError("Runs over the daily limit")
+  }).then((stored) => { if (stored) console.info(`Runs over the daily limit: ${stored} counted.`); }).catch(reportJobError("Runs over the daily limit"));
+  setTimeout(() => void limitRuns(), 12 * 60 * 1000);
+  setInterval(() => void limitRuns(), 60 * 60 * 1000);
   // Once per start, 8 minutes in: fills the in-game guild of public runs stored before the column existed (idempotent, only rows without one).
   setTimeout(() => void backfillPublicRunGuilds(prisma, reportJobError("Public run guild backfill")).then((done) => console.info(`Public run guild backfill: ${done.runs} runs read, ${done.fromRuns} from run players, ${done.fromRosters} from rosters.`)).catch(reportJobError("Public run guild backfill")), 8 * 60 * 1000).unref?.();
   // Dungeon seasons follow the owner's calendar (/guilded-season, official-seasons.ts): every guild

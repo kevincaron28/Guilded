@@ -331,7 +331,7 @@ export const FEATS: FeatDef[] = [
   f("barbed_traps", "hunter", "wdmg", [35, 70, 110], t("Barbed Traps", "Pièges barbelés"), t("Caltrops +{n}% damage", "Chausse-trappes +{n} % de dégâts"), "caltrops"),
   f("hawk_eye", "hunter", "crit", [6, 12, 18], t("Hawk's Eye", "Œil de faucon"), t("+{n}% chance to hit twice", "+{n} % de chances de frapper deux fois")),
   f("flurry_of_steel", "rogue", "count", [1, 2, 3], t("Flurry of Steel", "Rafale d'acier"), t("Throwing Knives: {n} more", "Couteaux de lancer : {n} de plus"), "knives"),
-  f("final_cut", "rogue", "execute", [12, 20, 30], t("Final Cut", "Coup final"), t("Monsters under {n}% Health fall at your hit (not elites)", "Les monstres sous {n} % de Santé tombent à ton coup (pas les élites)")),
+  f("final_cut", "rogue", "execute", [12, 20, 30], t("Final Cut", "Coup final"), t("Monsters under {n}% Health fall at your hit (not elites)", "Achève les monstres sous {n} % de Santé (pas les élites)")),
   f("smoke_step", "rogue", "dodge", [8, 14, 20], t("Smoke Step", "Pas de fumée"), t("{n}% chance to dodge a hit", "{n} % de chances d'esquiver un coup")),
   f("radiant_burst", "priest", "nova", [20, 35, 55], t("Radiant Burst", "Éclat radieux"), t("Every 6 s, light burns all close by for {n}", "Toutes les 6 s, la lumière brûle tout autour pour {n}")),
   f("quiet_prayer", "priest", "pulseHeal", [10, 16, 24], t("Quiet Prayer", "Prière silencieuse"), t("Heal {n} every 12 s", "Rend {n} de Santé toutes les 12 s")),
@@ -393,10 +393,10 @@ export const CLASS_SPELLS: Record<HeroId, WeaponId[]> = {
 /** What the powers' balance adds to a class, in percent (scripts/trash-pull-blitz-sim.ts --powers): damage and Health in a one-minute fight. `party`:
  * how much of its power's own damage counts where there is no crowd of a hundred to mow, a dungeon or a raid with others (percent). */
 export const POWER_TUNE: Record<HeroId, { dmg: number; hp: number; party: number }> = {
-  warrior: { dmg: -10, hp: -26, party: 100 },
-  paladin: { dmg: -20, hp: -34, party: 100 },
+  warrior: { dmg: -60, hp: -14, party: 100 },
+  paladin: { dmg: -50, hp: -20, party: 100 },
   hunter: { dmg: 0, hp: -20, party: 18 },
-  rogue: { dmg: -20, hp: -36, party: 100 },
+  rogue: { dmg: -60, hp: -22, party: 100 },
   priest: { dmg: 25, hp: -26, party: 100 },
   shaman: { dmg: 10, hp: 36, party: 12 },
   mage: { dmg: 15, hp: 10, party: 50 },
@@ -1631,7 +1631,7 @@ function hurtHero(run: RunState, dmg: number, by: string): void {
   let lost = imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
   if (run.pow) {
     run.pow.run = 0;
-    if (lit(run, run.pow) || partyLights?.some((p) => lit(run, p))) lost = imax(1, lost >> 1);
+    if (lit(run, run.pow) || partyLights?.some((p) => lit(run, p))) lost = imax(1, idiv(lost * 7, 10));
   }
   if (run.guard) {
     // co-op: the shield of a hero whose player is choosing a card takes it first

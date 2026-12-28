@@ -1,10 +1,44 @@
-# Trash Pull: powers that belong to one class (design, 27 December 2026)
+# Trash Pull: powers that belong to one class (design 27 December 2026, built 28 December)
 
 Kevin, 27 December 2026: "the power ups all seem similar and everything happens wuickly, should we have powerups specefic to each class, so not
-every class seems the same?" Nothing here is built into the game. Building waits for his pick; merging and each release are their own yes.
+every class seems the same?" 28 December: "Build them", then "make the new classes for 1.3.4". So the first wave (nine signature powers, nine PULL
+endings, a class card in every hand, half the spells a class, 3.5 s to read) is built for **1.3.4**, the launch version. The second wave (about twenty
+more class cards) is not. Merging and each release stay his own yes.
 
-**Answer: yes.** Each class gets one signature rule and its own ending to the PULL first, three more class cards after that. It belongs in the
-2 February update, not in the 7 January launch.
+## What is built (28 December 2026)
+
+The rules live in `src/services/daily-run-engine.ts` (`POWERS`, `ENDINGS`, `CLASS_SPELLS`, `POWER_TUNE`), copied to `mobile/src/play/engine.ts`. A fight has
+them only when its mods say `powers: true`. The calendar item `powers` (`mobile/src/game/unlocks.ts`, `site/trash-pull-calendar.json`) switches them on
+from launch, and the website's calendar can switch them off again without a new Play upload. The daily crypt and the weekly race never have them.
+
+What changed from the design below while balancing:
+
+- Circle of Light and the Sunrise take 30% of the harm away, not half. Full Circle is a chance of 33 / 50 / 100%, not a fixed count.
+- The mage's frozen monsters take 50% more damage. The druid's roots hold every monster. The shaman's sparks jump twice more in one-minute fights.
+- In dungeons and raids there is no PULL: a hero's ending goes off after each 100 kills of the party. Wolf, totem, star and curse have their own party
+  numbers, and the world is tougher (`POWER_SCALE`, `POWER_RAID_SCALE` in `mobile/src/coop/party.ts`).
+- A party gets the powers only when every phone in it has them, so an older game still plays along by the old rules.
+- The class card fault named below was already fixed by the time this was built.
+
+First tries won, by scripted players walking the campaign (they are not people):
+
+| | Today (144 each) | With powers (288 to 576 each) |
+| --- | ---: | ---: |
+| Warrior | 76% | 76% |
+| Paladin | 82% | 84% |
+| Hunter | 80% | 83% |
+| Rogue | 81% | 81% |
+| Priest | 76% | 81% |
+| Shaman | 78% | 83% |
+| Mage | 76% | 78% |
+| Warlock | 80% | 81% |
+| Druid | 78% | 80% |
+
+Give or take 7 points today, 3 to 5 with powers. Cards two classes are offered in common: 36% (was 79%). Class cards taken: 2.9 of 6.7 (was 0.8). First
+card 3.7 s in. Dungeons with three scripted players: 85% won (81% before); with AI allies nearly always won (99%, 93% before).
+
+Speed, the game's own work and drawing calls, new against old: a solo frame 1.2 to 1.9 ms against 1.7 to 1.9, the slowest in a hundred 3.5 ms both; a
+party of five 0.77 against 0.63 ms. Measured in a slow interpreter, not on a real phone, and without the graphics chip's share.
 
 ## What the game does today (measured, main 5013d64)
 
@@ -106,19 +140,11 @@ Splitting the spells alone, without new powers, wins 63%: less variety and nothi
 - With real players the cards have 2 s behind the shield. A longer shield was a trade-off on 26 December (`TRASH_PULL_COOP.md`): measure before changing it.
 - The daily crypt and the weekly race never see any of this: 852 of 852 replayed fights came out the same with the prototype's code in place.
 
-## What it takes, and when
+## Steps
 
-| Step | What | When |
-| --- | --- | --- |
-| 1 | The class card fault in dungeons and 3.5 s to read | With the launch only if its version is rebuilt for Kevin's other test notes anyway; else 2 February |
-| 2 | Nine signatures, nine PULL endings, a class card in every hand, half the spells a class. Effects drawn, nine new icons, sounds, French, balance for all nine classes, co-op rules, AI allies | 2 February |
-| 3 | The second wave: about twenty more class cards | After step 2 has been played, with the 9 February weapons or later |
-
-Not in the launch: the version for Google is due 30 December and nothing new was to go in after the 28th. This touches the balance of every fight, and every class would have to be
-balanced and played on a real phone first.
-
-- [ ] Kevin picks: signatures and PULL endings for 2 February, or other
-- [ ] Step 1
-- [ ] Step 2, hidden behind a run's mods until it is balanced: every class within 5 points of today's first-try wins
-- [ ] Kevin's phone test of all nine
-- [ ] Step 3
+- [x] Kevin picks: "Build them", for 1.3.4
+- [x] Signatures, PULL endings, class hands, spells split, 3.5 s to read, effects, nine icons, French, co-op rules, AI allies
+- [x] Every class within 5 points of today's first-try wins, or above
+- [ ] Merge (Kevin's yes)
+- [ ] Kevin's phone test, a few classes on 1.3.4
+- [ ] The second wave: about twenty more class cards, once the first has been played (his yes)

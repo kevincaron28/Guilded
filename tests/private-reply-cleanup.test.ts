@@ -260,7 +260,7 @@ describe("with discord.js's own interactions", () => {
     const calls: string[] = [];
     vi.spyOn(client.rest, "post").mockImplementation(async (route) => { calls.push(`POST ${route}`); return undefined; });
     vi.spyOn(client.rest, "patch").mockImplementation(async (route) => { calls.push(`PATCH ${route}`); return rawMessage("400000000000000001", "500000000000000001", "edited"); });
-    vi.spyOn(client.rest, "delete").mockImplementation(async (route) => { calls.push(`DELETE ${route}`); return undefined; });
+    vi.spyOn(client.rest, "delete").mockImplementation(async (route) => { calls.push(`DELETE ${decodeURIComponent(route)}`); return undefined; });
     const receive = (raw: object) => {
       let got: unknown;
       client.once(Events.InteractionCreate, (interaction) => { watchPrivateReplies(interaction); got = interaction; });

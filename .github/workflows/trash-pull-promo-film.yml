@@ -1,0 +1,33 @@
+name: Trash Pull promo film export (temporary, never merged)
+# The game exported for the web, put on a branch of its own so promo gameplay can be filmed frame by frame. Offline: leads to no live server.
+on:
+  push:
+    branches: ["trash-pull-promo-film"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_VARIANT: game
+      CI: "1"
+      EXPO_PUBLIC_COOP_RELAY: ws://127.0.0.1:9/never
+      EXPO_PUBLIC_GUILDED_WEB_URL: http://127.0.0.1:9
+      EXPO_PUBLIC_DEMO_STORE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+        working-directory: mobile
+      - name: Export the game for the web
+        working-directory: mobile
+        run: |
+          mkdir -p public && cp node_modules/canvaskit-wasm/bin/full/canvaskit.wasm public/
+          npx --no-install expo export --platform web --output-dir "$RUNNER_TEMP/web"
+      - name: On a branch of its own
+        run: |
+          cd "$RUNNER_TEMP/web" && git init -q && git checkout -q -b trash-pull-promo-film-web && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Temporary: web export for promo films (never merged)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:trash-pull-promo-film-web

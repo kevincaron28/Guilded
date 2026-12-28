@@ -21,7 +21,7 @@ export interface Way { key: string; title: string; sub: string; art: number; col
 export function FightsPage({ lang, scene, onExit, reload, banner, crypt, ways, more, nav }: { lang: Lang; /** The hall of today's crypt. */ scene: number; onExit: () => void; reload: () => Promise<void>; /** The dated events' banners (EventBanner.tsx). */ banner?: ReactNode;
   crypt: { arena: string; boss: string; omen?: string; /** The boss standing (a cutout), or its round face where there is none. */ art: number; face: boolean; left: string; onPress: () => void }; ways: Way[]; more: Medallion[]; nav: Nav }) {
   const refreshControl = usePullToRefresh(reload), { width, height } = useWindowDimensions(), small = height < SHORT_PHONE, breath = useBreath();
-  const size = Math.min(width * 0.56, height * (height < 700 ? 0.2 : small ? 0.23 : 0.27)), wide = Math.min(width, 560);
+  const size = Math.min(width * 0.5, height * (height < 700 ? 0.18 : small ? 0.2 : 0.22)), wide = Math.min(width, 560);
   return <GamePage scene={scene} title={g(lang, "navFights")} back={g(lang, "back")} onBack={onExit} right={<Pill>{crypt.left}</Pill>} nav={<NavBar lang={lang} nav={nav} at="fights" over />} {...(refreshControl ? { refreshControl } : {})}
     stage={<View style={{ height: size + 6, alignItems: "center", justifyContent: "flex-end" }}>
       <View style={st.shadow} />
@@ -37,10 +37,10 @@ export function FightsPage({ lang, scene, onExit, reload, banner, crypt, ways, m
     </Animated.View>
     {banner}
     {ways.map((w, i) => <Animated.View key={w.key} entering={rise(60 + i * 40)}>
-      <Pressable onPress={w.onPress} accessibilityRole="button" accessibilityLabel={`${w.title}. ${w.sub}`} style={({ pressed }) => [st.way, { borderColor: w.color, height: small ? 122 : 142 }, pressed && { transform: [{ scale: PRESS }] }]}>
-        <Image source={w.art} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Pressable onPress={w.onPress} accessibilityRole="button" accessibilityLabel={`${w.title}. ${w.sub}`} style={({ pressed }) => [st.way, { borderColor: w.color, height: small ? 104 : 118 }, pressed && { transform: [{ scale: PRESS }] }]}>
+        <Image source={w.art} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
         <View style={st.words}>
-          <Outlined size={fitSize(w.title, small ? 24 : 28, wide - 64)}>{w.title}</Outlined>
+          <Outlined size={fitSize(w.title, small ? 22 : 26, wide - 64)}>{w.title}</Outlined>
           <Text style={st.sub} numberOfLines={1} adjustsFontSizeToFit>{w.sub}</Text>
         </View>
       </Pressable>

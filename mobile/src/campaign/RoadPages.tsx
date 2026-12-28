@@ -49,8 +49,8 @@ export function RoadPage({ lang, save, account, nav, hero, heroic, setHeroic, on
       <Ring art={PORTRAITS[hero]!} size={small ? 58 : 70} color={def.color} />
       <View style={st.hero}>
       <Outlined size={small ? 26 : 32} color={readable(def.color)} edge="#120818">{def.name[lang].toUpperCase()}</Outlined>
-      <View style={st.heroRow}><Text style={st.level}>{c(lang, "level", { n: h.level })}</Text>
-        <Bar style={{ flex: 1 }} part={max ? 1 : h.xp / need} color="#7a5cf0" text={max ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`} /></View>
+      <View style={st.heroRow}><Text style={st.level}>{c(lang, "level", { n: h.level })}</Text></View>
+        <Bar style={{ alignSelf: "stretch", marginTop: 3 }} part={max ? 1 : h.xp / need} color="#7a5cf0" text={max ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`} />
       </View>
       <Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON["weapon"]!, color: "#5fd0ff", onPress: onCharacter }} />
     </View>

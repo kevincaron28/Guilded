@@ -68,8 +68,8 @@ export async function buildRaidReport(database: Db, guildId: string, raidId: str
 
 export interface RaidAttendanceList {
   title: string; present: string[]; late: string[]; benched: string[]; absent: string[]; unrecorded: string[];
-  /** Open raids (open-raid-attendance.ts): members with no record whom the addon saw at a boss kill, and the seen characters no member is linked to. */
-  seen?: string[]; seenNames?: string[];
+  /** Open raids (open-raid-attendance.ts): characters the addon saw at a boss kill that no member is linked to, so nobody can be marked present. */
+  seenNames?: string[];
   /** false: nobody pressed End, so the raid counted as over four hours after its start. */
   ended?: boolean;
 }
@@ -103,11 +103,11 @@ export function raidAttendanceEmbed(list: RaidAttendanceList, lang: Lang = "en")
     for (const id of ids) { const next = `${value}${value ? " " : ""}<@${id}>`; if (next.length > 1000) { value += " …"; break; } value = next; }
     embed.addFields({ name: `${name} (${ids.length})`, value });
   }
-  const seen = [...(list.seen ?? []).map((id) => `<@${id}>`), ...(list.seenNames ?? [])];
+  const seen = list.seenNames ?? [];
   if (seen.length) {
     let value = "";
     for (const name of seen) { const next = `${value}${value ? ", " : ""}${name}`; if (next.length > 1000) { value += " …"; break; } value = next; }
-    embed.addFields({ name: `${say("🎮 Seen in game at a boss kill, not recorded", "🎮 Vus en jeu à la mort d'un boss, non notés")} (${seen.length})`, value });
+    embed.addFields({ name: `${say("🎮 Seen in game, character not linked", "🎮 Vus en jeu, personnage non lié")} (${seen.length})`, value });
   }
   const nobody = !list.present.length && !list.late.length && !list.benched.length && !list.absent.length && !seen.length;
   const lines = [

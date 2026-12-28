@@ -32,7 +32,7 @@ jobs:
         with: { name: recap-channel-preview, path: out, retention-days: 14 }
       - run: npx tsc --noEmit -p .
         if: always()
-      - run: npx vitest run tests/recap-channel.test.ts tests/race-board.test.ts tests/race-hall-edits.test.ts tests/honors-cleanup.test.ts tests/commands-shape.test.ts tests/channel-limbo.test.ts tests/dangling-channels.test.ts
+      - run: npx vitest run tests/recap-channel.test.ts tests/recap-channel-board.test.ts tests/race-board.test.ts tests/race-hall-edits.test.ts tests/honors-cleanup.test.ts tests/commands-shape.test.ts tests/channel-limbo.test.ts tests/dangling-channels.test.ts
         if: always()
-      - run: npx eslint src/services/honors-cleanup.ts src/services/recap-channel.ts src/services/race-board.ts src/commands/race.ts tests/recap-channel.test.ts scripts/recap-channel-preview.ts
+      - run: npx eslint src/services/honors-cleanup.ts src/services/recap-channel.ts src/services/race-board.ts src/commands/race.ts tests/recap-channel.test.ts tests/recap-channel-board.test.ts scripts/recap-channel-preview.ts
         if: always()

@@ -173,8 +173,8 @@ const EXPECTED_GEAR = 1.25;
 /** `place`: where a stage outside its own rules is played. `zoneIndex`, the zone whose scaling a stage outside the zones
  * uses (1.3's Frost Crypt; found from the stage otherwise); `levelAt`, a level to play the stage at instead of its own (the
  * winter event meets each hero at their level). `arsenal`: whether the new weapons join (their day by default; a party run
- * passes what its seats agreed on, coop/party.ts). */
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, place: { zoneIndex?: number; levelAt?: number; arsenal?: boolean } = {}): RunMods {
+ * passes what its seats agreed on, coop/party.ts). `powers`: the same for the class powers. */
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId, place: { zoneIndex?: number; levelAt?: number; arsenal?: boolean; powers?: boolean } = {}): RunMods {
   const p = heroPower(hero, h);
   const zoneIndex = place.zoneIndex ?? ZONES.findIndex((z) => z.stages.includes(stage));
   const stageLevel = place.levelAt ?? (heroic ? HEROIC_LEVEL : stage.level);
@@ -198,7 +198,9 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
     feats: FEATS.filter((f) => f.hero === hero).map((f) => f.id),
     // Trash Pull 1.3's arsenal (four weapons, two relics) joins every campaign, co-op and Endless run from its day
     // (game/unlocks.ts); never the daily crypt
-    ...((place.arsenal ?? unlocked("arsenal")) ? { arsenal: true } : {})
+    ...((place.arsenal ?? unlocked("arsenal")) ? { arsenal: true } : {}),
+    // the class powers (engine RunMods.powers), from their day
+    ...((place.powers ?? unlocked("powers")) ? { powers: true } : {})
   };
   return twistMods(mods, twist, heroDef(hero)!.hp + mods.hp);
 }
@@ -291,7 +293,9 @@ export interface StageRunOpts { quick?: boolean; key?: KeyRun; twist?: TwistId; 
    * and the monsters' Health and damage as a share (percent). */
   zoneIndex?: number; bossHp?: number; bossDmg?: number; foeHp?: number; foeDmg?: number;
   /** The phone's crowd setting in percent (blitz.ts CROWD; 100 unless set). */
-  thin?: number }
+  thin?: number;
+  /** The class powers on or off whatever the day (the balance scripts and tests). */
+  powers?: boolean }
 
 /** A run of a stage for a hero. */
 export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">, opts: StageRunOpts = {}): RunState {
@@ -306,7 +310,7 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   // the first fight keeps the stage's difficulty (stageMods reads the stage itself) and only moves the foe and the end sooner
   const paced = opts.quick && !heroic ? quickStage(stage) : stage;
   const mods0 = stageMods(hero, h, stage, heroic, twist,
-    { ...(opts.level !== undefined ? { levelAt: opts.level } : {}), ...(opts.zoneIndex !== undefined ? { zoneIndex: opts.zoneIndex } : {}) });
+    { ...(opts.level !== undefined ? { levelAt: opts.level } : {}), ...(opts.zoneIndex !== undefined ? { zoneIndex: opts.zoneIndex } : {}), ...(opts.powers !== undefined ? { powers: opts.powers } : {}) });
   let base = paced === stage ? mods0 : { ...mods0, bossAt: paced.bossAt * STEPS_PER_SECOND, endAt: paced.length * STEPS_PER_SECOND, bossHp: Math.round((mods0.bossHp * FIRST_FIGHT.bossHp) / 100) };
   for (const k of ["bossHp", "bossDmg", "foeHp", "foeDmg"] as const) { const share = opts[k]; if (share !== undefined) base = { ...base, [k]: Math.round((base[k] * share) / 100) }; }
   if (key) base = keyMods(base, key.level, second, heroDef(hero)!.hp + base.hp);
@@ -317,7 +321,7 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   // a minute is short against monsters this tough: Hulking Foes takes back some of its Health (scripts/trash-pull-blitz-sim.ts)
   if (twist === "hulking" || second === "hulking") base = { ...base, foeHp: Math.round(base.foeHp * 0.8), bossHp: Math.round(base.bossHp * 0.9) };
   base = { ...tuneBlitz(base, stage.kind, zoneAt, step),
-    blitz: blitzMods(zone, shown, { heroic, twists: [twist, second], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(opts.thin !== undefined ? { thin: opts.thin } : {}) }) };
+    blitz: blitzMods(zone, shown, { heroic, twists: [twist, second], crowd: 100 + 15 * pactRank(heat, "hordes"), ...(opts.thin !== undefined ? { thin: opts.thin } : {}), ...(base.powers ? { powers: true } : {}) }) };
   let waves = blitzWaves(zone, shown, lootRng(seed ^ 0x5a17), twist);
   if (second) waves = twistWaves(waves, second);
   const run = createStageRun(seed, hero, {

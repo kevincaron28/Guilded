@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { replayPendingRunPosts } from "./services/pending-run-posts.js";
+import { PROCESS_STARTED_AT, replayPendingRunPosts } from "./services/pending-run-posts.js";
 import { announceDungeonRuns } from "./services/import-followup.js";
 import { applySharpLimits, discordCacheOptions } from "./memory-limits.js";
 import { executeAutomation } from "./commands/automation.js";
@@ -194,7 +194,7 @@ import { armoryClientFromEnv } from "./services/blizzard-armory.js";
 import { fillArmoryGuilds } from "./services/armory-character-guilds.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
 import { syncOutsideArmory } from "./services/armory-outside.js";
-import { backgroundRunning, drainBackground, standingsParts, startCompanionApi } from "./companion-api.js";
+import { backgroundRunning, drainBackground, resumeImportsLeftWaiting, standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
 import { refreshPugBoard } from "./services/pug-board.js";
@@ -379,6 +379,8 @@ client.once(Events.ClientReady, (readyClient) => {
     post: (discordGuild, dungeons, guildId) => withGuildScope(prisma, guildId, () => announceDungeonRuns(discordGuild, dungeons, guildId)),
     log: (line) => console.info(line)
   }).catch(reportJobError("Pending run posts")), 15_000).unref?.();
+  // (28 Dec 2026) Uploads a stopped bot had received but not applied yet (import-resume.ts), after the owed cards above.
+  setTimeout(() => resumeImportsLeftWaiting(readyClient, PROCESS_STARTED_AT), 30_000).unref?.();
   setInterval(() => void ownerConsole.refresh().catch(reportJobError("Owner console board")), 5 * 60_000);
   setInterval(() => void refreshPugs(), 60_000);
   let mobileAlertsRunning = false;

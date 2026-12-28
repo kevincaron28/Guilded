@@ -26,6 +26,7 @@ function setup(rows: { raid?: unknown; core?: unknown } = {}) {
     raid: { findFirst: vi.fn(async () => rows.raid ?? null), update: vi.fn(async () => ({ ...raid })) },
     raidCore: { findFirst: vi.fn(async () => rows.core ?? null), update: vi.fn(async () => ({})) },
     raidSignup: { findMany: vi.fn(async () => []) },
+    raidDmReminder: { updateMany: vi.fn(async () => ({ count: 0 })) },
     auditLog: { create: vi.fn(async () => ({})) }
   };
   Object.assign(db, { $transaction: async (work: (tx: unknown) => unknown) => work(db), $executeRaw: vi.fn(async () => 0) });

@@ -195,7 +195,8 @@ describe("weekly core raids", () => {
 
   const reopening = (over: Record<string, unknown>, taken: unknown = null) => {
     const raid: any = { ...base, repeatWeekly: false, ...over };
-    const tx: any = { $executeRaw: async () => 0, raid: { findFirst: async ({ where }: any) => where.id ? raid : taken, update: async ({ data }: any) => Object.assign(raid, data) } };
+    const tx: any = { $executeRaw: async () => 0, raid: { findFirst: async ({ where }: any) => where.id ? raid : taken, update: async ({ data }: any) => Object.assign(raid, data) },
+      raidDmReminder: { updateMany: async () => ({ count: 0 }) } };
     return createRaidService(withTransactionMock(tx) as never);
   };
 
@@ -207,7 +208,7 @@ describe("weekly core raids", () => {
 
   it("comes back on the same evening of the next week when its own date has passed, unless that week is already there", async () => {
     const at = new Date("2026-12-28T01:00:00Z"), later = new Date("2027-01-05T00:00:00Z");
-    expect(await reopening({ scheduledAt: at }).reopen("r1", "guild", { weekly: true }, later)).toMatchObject({ scheduledAt: new Date("2027-01-11T01:00:00Z"), repeatWeekly: true });
+    expect(await reopening({ scheduledAt: at }).reopen("r1", "guild", { weekly: true }, later)).toMatchObject({ scheduledAt: new Date("2027-01-11T01:00:00Z"), repeatWeekly: true, reminderSentAt: null, nudgeSentAt: null, leaderPromptAt: null });
     await expect(reopening({ scheduledAt: at }, { id: "other" }).reopen("r1", "guild", { weekly: true }, later)).rejects.toThrow("already there");
     await expect(reopening({ scheduledAt: at }).reopen("r1", "guild", {}, later)).rejects.toThrow("passed");
   });

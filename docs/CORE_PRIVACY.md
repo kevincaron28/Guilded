@@ -31,7 +31,7 @@ of the core presses **Write the plan** on a card.
   empty cards of the old raid go and written plans stay.
 - It is a text channel and not a forum: Discord asks for a Community server to make a forum.
 
-Code: `src/services/core-strategies.ts`, `src/services/core-strategy-cards.ts`, `src/commands/core-strategies.ts`. Migration `20270516120000_core_strategies`.
+Code: `src/services/core-strategies.ts`, `src/services/core-strategy-cards.ts`, `src/commands/core-strategies.ts`. Migration `20270516130000_core_strategies`.
 
 ## Recruiting
 

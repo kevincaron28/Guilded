@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardAltText } from "../src/services/card-alt.js";
 import { drawDungeonBoard, nameLines } from "../src/services/card-dungeon-board.js";
 import { assertCardRules } from "../src/services/card-kit.js";
-import { bestRunsEmbed } from "../src/services/dungeon-best-runs.js";
+import { newestRecordsEmbed } from "../src/services/dungeon-best-runs.js";
 import { boardEntries, boardGroups, boardGuideEmbed, dungeonBoardCard, type BoardEntry } from "../src/services/dungeon-leaderboard.js";
 import { mainRole, type RatingRow } from "../src/services/dungeon-rating.js";
 
@@ -39,6 +39,11 @@ describe("dungeon rankings card", () => {
     expect(nameLines("Éloïse de la Tour")).toEqual(["Éloïse", "de la Tour"]);
     expect(nameLines("Solo")).toEqual(["Solo", ""]);
   });
+  it("a class comes from the full name, never from another character with the same first name", () => {
+    const classes = new Map([["éloïse brightwater", "Druid"], ["éloïse", "Druid"], ["mira", "Mage"]]);
+    const board = dungeonBoardCard([entry("Éloïse Morin", 3, "60"), entry("Éloïse Brightwater", 2, "60"), entry("Mira Fenwick", 1, "60")], "Season 2", "fr", BRACKETS, classes, null, at)!.dungeonBoard!;
+    expect(board.main.rows.map(row => row.className)).toEqual([undefined, "Druid", "Mage"]);
+  });
   it("a season without level groups fills the lower panel with the next places, and nobody scoring means no card", () => {
     const board = dungeonBoardCard(top60.map(({ name, points, key }) => ({ name, points, key })), "Season 1", "fr", [], new Map(), null, at)!.dungeonBoard!;
     expect(board.others).toHaveLength(1);
@@ -59,8 +64,12 @@ describe("dungeon rankings card", () => {
     expect(guide.title).toBe("🏅 Comment marquer · Saison 2");
     expect(guide.description).toContain("/dungeon leaderboard");
     expect(guide.description!.length).toBeLessThan(500);
-    const best = bestRunsEmbed([{ instanceId: 129, dungeonName: "Souilles de Tranchebauge", difficultyId: 1, durationSec: 600, endedAt: null, players: ["Ann Roy"] }], "fr", [], true).toJSON();
-    expect(best.description).toContain("**Razorfen Downs**\n-# Ann Roy");
+    const run = (i: number) => ({ instanceId: 129, dungeonName: "Souilles de Tranchebauge", difficultyId: 1, durationSec: 600 + i, endedAt: new Date(at.getTime() + i * 60_000), players: ["Ann Roy"] });
+    const best = newestRecordsEmbed(Array.from({ length: 9 }, (_, i) => run(i)), "fr").toJSON().description!;
+    expect(best.split("\n")[0]).toBe("**10:08** · **Razorfen Downs**"); // the newest first
+    expect(best.split("\n")[1]).toBe("-# Ann Roy");
+    expect(best).toContain("Les 3 autres meilleurs temps : `/dungeon records`");
+    expect(newestRecordsEmbed([], "en").toJSON().description).toContain("first completed dungeon");
   });
   it("main role: most scored runs first", () => {
     const d = (points: number) => ({ points }) as never;

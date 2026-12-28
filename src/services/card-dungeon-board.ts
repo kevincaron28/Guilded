@@ -16,7 +16,7 @@ import { classColor, type DungeonBoardGroup, type DungeonBoardRow, type ScoreCar
  */
 const PAD = 40, BODY = "#15110d", PANEL = "#1b1510", EDGE = "#4a3b28", GAP = 16;
 const { accent, tint } = ACCENTS.weekly;
-const TOP = 226, POD_H = 306, LIST_ROW = 58, GROUP_HEAD = 54, GROUP_ROW = 46;
+const TOP = 226, POD_H = 306, LIST_ROW = 58, GROUP_HEAD = 54, GROUP_ROW = 50;
 export const BOARD_PODIUM = 3, BOARD_LIST = 5, BOARD_OTHERS = 3, BOARD_OTHER_ROWS = 3;
 
 const ROLE = { TANK: "tank", HEALER: "healer", DPS: "dps" } as const;
@@ -46,18 +46,19 @@ export async function drawDungeonBoard(card: ScoreCard): Promise<{ png: Buffer; 
   // --- the painting fills the top of the card and fades into the body; the title sits on its dark left side ---
   const art = await sharp((await cardArtPlain(card.backdrop)) ?? await plainArt()).resize(CARD_W, CARD_H, { fit: "cover" }).removeAlpha().jpeg({ quality: 90 }).toBuffer();
   const body = await sharp({ create: { width: CARD_W, height: H, channels: 3, background: BODY } }).png().toBuffer();
-  c.gradient(0, 0, 820, TOP, "h", [[0, "#000", 0.7], [0.6, "#000", 0.35], [1, "#000", 0]]);
+  c.gradient(0, 0, 820, CARD_H, "h", [[0, "#000", 0.7], [0.6, "#000", 0.35], [1, "#000", 0]]);
   c.gradient(0, 150, CARD_W, CARD_H - 150, "v", [[0, BODY, 0], [0.55, BODY, 0.72], [1, BODY, 1]]);
   c.rect(0, 0, CARD_W, 6, accent);
-  c.emblem("gate", PAD + 2, 26, 40, tint);
-  await c.text((card.eyebrow ?? card.title).split("·").pop()!.trim().toUpperCase(), PAD + 56, 28, { size: 30, face: "title", color: tint, spacing: 800, maxW: 560, shadow: true });
-  await c.text(card.title, PAD, 66, { size: 66, face: "title", maxW: 900, shadow: true });
-  const sub = await c.text(v.main.title, PAD, 156, { size: 38, face: "bold", color: tint, maxW: 420, shadow: true });
-  if (v.main.note) await c.text(v.main.note, sub.right + 18, 166, { size: 28, color: INK, maxW: 1160 - sub.right - 18, shadow: true });
+  c.emblem("gate", PAD + 2, 20, 38, tint);
+  await c.text((card.eyebrow ?? card.title).split("·").pop()!.trim().toUpperCase(), PAD + 54, 22, { size: 30, face: "title", color: tint, spacing: 800, maxW: 560, shadow: true });
+  await c.text(card.title, PAD, 68, { size: 66, face: "title", maxW: 900, shadow: true });
+  const sub = await c.text(v.main.title, PAD, 160, { size: 38, face: "bold", color: tint, maxW: 420, shadow: true });
+  if (v.main.note) await c.text(v.main.note, sub.right + 18, 170, { size: 28, color: INK, maxW: 1160 - sub.right - 18, shadow: true });
 
   // --- the podium: first, second, third from left to right, the first one framed in gold ---
-  const podW = list.length ? 732 : inner, tileW = Math.floor((podW - (top.length - 1) * GAP) / Math.max(1, top.length));
-  for (const [i, row] of top.entries()) await tile(c, row, PAD + i * (tileW + GAP), tileW, used, faces);
+  const podW = list.length ? 732 : inner, tileW = Math.min(460, Math.floor((podW - (top.length - 1) * GAP) / Math.max(1, top.length)));
+  const podX = list.length ? PAD : Math.round((CARD_W - top.length * tileW - (top.length - 1) * GAP) / 2); // one or two alone stand in the middle
+  for (const [i, row] of top.entries()) await tile(c, row, podX + i * (tileW + GAP), tileW, used, faces);
 
   // --- the next five ---
   if (list.length) {
@@ -106,14 +107,18 @@ async function tile(c: CardCanvas, row: DungeonBoardRow, x: number, w: number, u
   if (row.note) await c.text(row.note, cx, TOP + POD_H - 40, { size: 25, color: SUB, anchor: "c", maxW: w - 24 });
 }
 
-/** One line: rank, movement, the full name in its class colour, the score. The name shrinks to the 24 px floor before it is ever cut. */
+/** One line: rank, movement, the full name in its class colour, the score. A long name shrinks, then takes two lines, before it is ever cut. */
 async function rankRow(c: CardCanvas, row: DungeonBoardRow, x: number, y: number, w: number, size: number): Promise<void> {
   const rankColor = row.rank <= 3 ? metalFor(row.rank).text : SUB;
   await c.text(String(row.rank), x + 30, y, { size, face: "bold", color: rankColor, anchor: "r", maxW: 34 });
   arrow(c, x + 44, y + Math.round(size * 0.6), row.move, tint);
   const score = await c.text(row.score, x + w, y - 1, { size: size + 2, face: "bold", color: tint, anchor: "r", maxW: 120 });
-  const nameX = x + 58;
-  await c.text(row.name, nameX, y, { size, face: "bold", color: classColor(row.className), maxW: x + w - score.w - 14 - nameX });
+  const nameX = x + 58, room = x + w - score.w - 14 - nameX, color = classColor(row.className), [firstName, lastName] = nameLines(row.name);
+  // Too long for one line at the smallest size: first and last name on two lines, so the whole name stays readable.
+  if (lastName && (await c.width(row.name, 24, "bold")) > room) {
+    await c.text(firstName, nameX, y - 6, { size: 24, face: "bold", color, maxW: room });
+    await c.text(lastName, nameX, y + 18, { size: 24, face: "bold", color, maxW: room });
+  } else await c.text(row.name, nameX, y, { size, face: "bold", color, maxW: room });
 }
 
 async function groupPanel(c: CardCanvas, group: DungeonBoardGroup, x: number, y: number, w: number, h: number, wide: boolean, moreWord: string): Promise<void> {

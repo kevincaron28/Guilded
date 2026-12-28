@@ -57,7 +57,7 @@ describe("level 60 posts in the recap channel", () => {
     expect(compactHallPayload({ ...payload, files: [] })).toEqual({ ...payload, files: [] }); // no picture: the text is all there is
   });
   it("sends a new 60 compact", async () => {
-    const send = vi.fn(async (_payload: HallPayload) => ({ id: "s1" })), rows: HallStored[] = [];
+    const send = vi.fn<(payload: HallPayload) => Promise<{ id: string }>>(async () => ({ id: "s1" })), rows: HallStored[] = [];
     await syncHallOfFame(hallDb(rows), recapHallChannel({ send, messages: { fetch: vi.fn(async () => null) } }), "g", board([row("Aria Stone", 60, { reachedMaxAt: now })]), "en", ago(40), now);
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]![0].files).toHaveLength(1);
@@ -71,7 +71,7 @@ describe("level 60 posts in the recap channel", () => {
     expect(send).not.toHaveBeenCalled();
   });
   it("still rewrites a card that is there", async () => {
-    const edit = vi.fn(async (_payload: HallPayload) => undefined);
+    const edit = vi.fn<(payload: HallPayload) => Promise<unknown>>(async () => undefined);
     await editHallEntry(hallDb([stored({})]), recapHallChannel({ send: vi.fn(async () => ({ id: "x" })), messages: { fetch: vi.fn(async () => ({ id: "m1", edit })) } }), "g", "12", { race: "Troll" }, [], "en");
     expect(edit).toHaveBeenCalledOnce();
     expect(edit.mock.calls[0]![0]).toMatchObject({ embeds: [], attachments: [] });
@@ -89,7 +89,7 @@ function setup(posts: ReturnType<typeof post>[], settings: object = {}) {
   const newest = [...posts].sort((a, b) => b.createdTimestamp - a.createdTimestamp);
   const fetch = vi.fn(async () => new Map(newest.map(p => [p.id, p])));
   const channel = { isTextBased: () => true, messages: { fetch } };
-  const findMany = vi.fn(async (_query: unknown) => [{ guildId: "g", recapChannelEnabled: true, raceBoardChannelId: "recap", weeklyReportChannelId: "recap", guild: { discordId: "guild" }, ...settings }]);
+  const findMany = vi.fn<(query: unknown) => Promise<unknown[]>>(async () => [{ guildId: "g", recapChannelEnabled: true, raceBoardChannelId: "recap", weeklyReportChannelId: "recap", guild: { discordId: "guild" }, ...settings }]);
   const database = { guildSettings: { findMany }, discordJob: { findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.flatMap(id => KEYS[id] ? [{ id, key: KEYS[id] }] : [])) } };
   const client = { user: { id: "bot" }, guilds: { cache: new Map([["guild", { channels: { fetch: vi.fn(async () => channel) } }]]) } };
   return { client: client as never, database: database as never, channel: channel as never, findMany, fetch };
@@ -132,7 +132,7 @@ describe("the recap channel's cleanup", () => {
 });
 
 describe("the officer's switch", () => {
-  const db = () => { const update = vi.fn(async (_query: { data: Record<string, unknown> }) => ({})); return { update, db: { guildSettings: { update } } as never }; };
+  const db = () => { const update = vi.fn<(query: { data: Record<string, unknown> }) => Promise<unknown>>(async () => ({})); return { update, db: { guildSettings: { update } } as never }; };
   it("is off by default, so no other server changes", () => {
     expect(readFileSync("prisma/schema.prisma", "utf8")).toMatch(/recapChannelEnabled\s+Boolean\s+@default\(false\)/);
     expect(readFileSync("prisma/migrations/20270516110000_recap_channel/migration.sql", "utf8")).toContain('"recapChannelEnabled" BOOLEAN NOT NULL DEFAULT false');

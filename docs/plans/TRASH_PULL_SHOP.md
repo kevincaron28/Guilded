@@ -2,7 +2,7 @@
 
 Kevin, 27 December 2026: "Where are trashpull in gsme shop? start researching and creating cosmetics and shop items for micro
 transactions maybe use po2 as insparation" ("po2" read as Path of Exile 2). Built on branch `claude/trash-pull-shop`. **Nothing is on
-sale**: the shop stays hidden until the server has its key file and the packs are active in Play Console, and both wait for his yes. Aimed at the 2 February update,
+sale**, and no player sees the shop: `mobile/src/game/shopOpen.ts` says whether a build shows it and whether its packs sell, both are off, and both wait for his yes. Aimed at the 2 February update,
 not at the 7 January launch.
 
 ## What Path of Exile 2 does
@@ -95,11 +95,21 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
   heroes): first 100 on day 5 or 6, first 400 on day 15 to 17, 640 to 740 after four weeks. "Take 4 shrine deals" was finished on 38% of
   days with ten fights: it asks for 3 now.
 - **Collection**: 64 pieces. 9 outfits, 18 colours, 8 trails, 6 PULL effects, 6 wings, 6 companions, 5 finishers, 6 frames.
-- **When it opens**: `TRASH_PULL_SHOP_ACCOUNT_FILE` set on the bot (a service account that may see and manage Trash Pull's orders) and the
-  four packs active in Play Console. The wallet is made then, and earning starts then. Before that no phone sees a shop.
+- **When it opens**: with an update whose `shopOpen.ts` says so (`OPEN`, then `SALE`), never from the server: Google Play's rules warn against
+  features that are hidden and then switched on from outside. The wallet is made when it opens, and earning starts then.
+- **When it sells**: `TRASH_PULL_SHOP_ACCOUNT_FILE` set on the bot (a service account that may see and manage Trash Pull's orders) and the
+  four packs active in Play Console, as well as `SALE`.
 - **Bought coins** (`src/services/trash-pull-packs.ts`, table `TrashPullPack`): the phone hands the purchase token to the hub, the server asks
   Google whether it is paid, counts it once (by the token's hash), then uses it up. Refunds are read every six hours and take the coins
   back; the balance may go below zero, and the pieces stay. A purchase made with no signal is handed over at the next start.
+- **Open, with purchases on hold** (Kevin, 27 December 2026, 9:40 PM: "I thinkw e should also launch the store with purchases on hold? and make
+  sure everything in the store is top wuality, cool looking and encourages micro transactions"): `OPEN` on, `SALE` off. Players see all 64
+  pieces, try one in a fight a day, and get them with the Shinies they earn. The four packs show their size and "Soon", with nothing to press,
+  no price and no date. Suggested for the first update after the January 7 launch; it waits for his yes.
+- **The rework of 28 December 2026**, after a critical look at every piece in the game: the six PULLs were one ring in six colours and now each
+  has its own shape on the ground (`scripts/shop_sigils.py`); the eight trails are larger and brighter; six colours changed only the cloth and
+  now change the metal, bone or fur and the flame too; the painted frames carry their sign at three places. An outfit shows what was painted
+  for it and can be seen whole on the hero (`shop.ts` LOOKS); each piece is still got by itself, with no set price and no countdown.
 - **Rules read on 27 December 2026**: Google Play payments policy (currency only in the title it was bought for; the shown price matches
   Play's); Quebec Consumer Protection Act 187.1 to 187.5 (no expiry date on what is paid in advance; not settled for game coins); the EU
   consumer agencies' principles on in-game currency, March 2025 (not binding: real prices shown, packs that match). Not read: Quebec's
@@ -116,8 +126,8 @@ Kevin, 27 December 2026, 8:02 PM ("Yes to 2, 3 and 4", to "say yes to merging it
 2. Merge `main` into `claude/trash-pull-shop` and settle any conflict on the branch. Check that no newer migration on `main` comes after
    `20270516100000_trash_pull_packs`; give the shop's a later date if one does.
 3. Run the phone tests and the full project check (`quality.yml` on the branch). Every job has to be green on the exact commit that is merged.
-4. See that the shop is still hidden: `TRASH_PULL_SHOP_ACCOUNT_FILE` is unset on the bot's server, no `shinies` pack is active on Google
-   Play, and a picture of the home with a normal save shows no Shop button.
+4. See that the shop is still hidden: `OPEN` and `SALE` are false in `mobile/src/game/shopOpen.ts` (shop.test.ts checks it),
+   `TRASH_PULL_SHOP_ACCOUNT_FILE` is unset on the bot's server, no `shinies` pack is active on Google Play, and a picture of the home with a normal save shows no Shop button.
 5. Open the pull request, look at other open ones that touch the same files, merge it, and see `main` green.
 6. The bot needs its next usual update to get the new table and the server's part; both do nothing without the key file.
 7. Delete the pictures branch `trash-pull-polish-shop-shots`.
@@ -131,6 +141,8 @@ Still separate, each on its own yes: the server's key, the packs on Google Play 
       The toad leaps, the crow and the owl take off on the move, the moth always flies (looks.ts PET_MOVES); the bell falls from above, the toad
       gulps, the crows whirl up into the sky (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
 - [x] Prices settled (Kevin, 27 December 2026, "Keep these prices"): outfits 400 Shinies, wings and companions 300, finishers and PULLs 200, colours, trails and frames 100.
+- [x] The weakest pieces redrawn, and looks shown together (28 December 2026).
+- [ ] Open the store with purchases on hold: Kevin's yes, with an update of its own.
 - [ ] The server's key: a Google service account with access to orders, only Kevin can approve it in Play Console.
 
 - [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). The date is still his to confirm.

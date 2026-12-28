@@ -9,14 +9,14 @@ import type { FrameDef } from "./cosmetics";
 import { SHOP_ART } from "./shopArt";
 import { FRAME_ART } from "./skins";
 
-export function Nameplate({ frame, style, radius = 14, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; children: ReactNode }) {
+export function Nameplate({ frame, style, radius = 14, low, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; /** Close to the top of the screen: the sign over the middle sits lower. */ low?: boolean; children: ReactNode }) {
   if (!frame) return <View style={style}>{children}</View>;
   return <View style={[style, { borderRadius: radius, borderWidth: frame.mark ? 3 : 2, borderColor: frame.color, shadowColor: frame.glow, shadowOpacity: 0.85, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 }]}>
     {frame.pulse ? <Breath color={frame.glow} radius={radius} /> : null}
     {frame.inner ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { margin: 2, borderRadius: Math.max(0, radius - 3), borderWidth: 1, borderColor: frame.inner }]} /> : null}
     {children}
     {frame.painted ? <PaintedCorners skin={frame.painted} /> : frame.mark ? (["bl", "br"] as const).map((c) => <Image key={c} source={SHOP_ART[`mark-${frame.mark}`]!} style={[st.corner, st[`${c}Mark`], c === "bl" ? { transform: [{ rotate: "24deg" }] } : { transform: [{ scaleX: -1 }, { rotate: "24deg" }] }]} resizeMode="contain" />) : CORNERS.map((c) => <View key={c} pointerEvents="none" style={[st.gem, st[c], { backgroundColor: frame.color, borderColor: frame.inner ?? "#0d0814" }]} />)}
-    {frame.mark ? <View pointerEvents="none" style={[st.crestRow, { top: -17 }]}><Image source={SHOP_ART[`mark-${frame.mark}`]!} style={{ width: 30, height: 30 }} resizeMode="contain" /></View> : null}
+    {frame.mark ? <View pointerEvents="none" style={[st.crestRow, { top: low ? -11 : -17 }]}><Image source={SHOP_ART[`mark-${frame.mark}`]!} style={low ? { width: 22, height: 22 } : { width: 30, height: 30 }} resizeMode="contain" /></View> : null}
   </View>;
 }
 

@@ -10,7 +10,10 @@ import { ME_CHARACTER_MAIN_PATH, ME_CHARACTER_UNLINK_PATH, meCharacterNotice } f
 
 /** One of the member's own characters, as the /me/ table and card show it. Make main and Unlink are small forms beside each row (me-character-actions.ts, docs/plans/V9_4_PLAN.md T8B). */
 export interface MeCharacter {
-  id: string; name: string; isMain: boolean; trust: CharacterTrust;
+  id: string; name: string; isMain: boolean;
+  /** The member or an officer picked this main; false while it is only the bot's guess (highest level), which the member can still confirm. */
+  mainChosen: boolean;
+  trust: CharacterTrust;
   level: number | null; className: string; race: string | null;
   /** The Discord server (Guild row) the character is linked to. */
   serverName: string;
@@ -27,7 +30,7 @@ export function meCharacterList(database: Pick<PrismaClient, "character" | "char
   return async (discordUserId: string): Promise<MeCharacter[]> => {
     const rows = await database.character.findMany({
       where: { member: { discordUserId, status: { not: "LEFT" } } },
-      select: { id: true, memberId: true, name: true, displayName: true, realm: true, gameEdition: true, isMain: true, confirmedAt: true, linkEvidence: true,
+      select: { id: true, memberId: true, name: true, displayName: true, realm: true, gameEdition: true, isMain: true, mainChosenAt: true, confirmedAt: true, linkEvidence: true,
         level: true, className: true, race: true, guildRankName: true, member: { select: { guildId: true, guild: { select: { name: true } } } } },
       orderBy: [{ isMain: "desc" }, { name: "asc" }], take: 25
     });
@@ -45,7 +48,7 @@ export function meCharacterList(database: Pick<PrismaClient, "character" | "char
     return rows.map((row) => {
       const entry = roster.get(`${row.member.guildId}\n${row.gameEdition ?? "forever"}\n${characterKey(row.name, row.realm, row.gameEdition ?? "forever")}`);
       return {
-        id: row.id, name: row.displayName || row.name, isMain: row.isMain, trust: trust.get(row.id) ?? "reported",
+        id: row.id, name: row.displayName || row.name, isMain: row.isMain, mainChosen: row.isMain && row.mainChosenAt != null, trust: trust.get(row.id) ?? "reported",
         level: row.level ?? null, className: row.className, race: clean(row.race), serverName: row.member.guild?.name ?? "",
         inGuild: !!entry, guildRank: clean(entry?.rankName) ?? clean(row.guildRankName), armoryName: row.displayName?.includes(" ") ? row.displayName : row.name
       };
@@ -59,7 +62,7 @@ const armoryOf = (row: MeCharacter, lang: "en" | "fr") =>
 /**
  * The characters list for /me/ (every value escaped; no scripts). One compact row per character instead of a
  * ten-column table (7 Dec 2026, owner: less scrolling; the table broke into one letter per line on a phone).
- * With a CSRF token each row has Make main and Unlink as small forms.
+ * With a CSRF token each row has Make main (or Confirm as main, while the main is only a guess) and Unlink as small forms.
  */
 export function meCharacterTable(list: readonly MeCharacter[], t: (en: string, fr: string) => string, lang: "en" | "fr", csrf: string | null = null): string {
   const rows = list.map((row) => {
@@ -73,6 +76,7 @@ export function meCharacterTable(list: readonly MeCharacter[], t: (en: string, f
     const links = [
       ...(armory ? [`<a href="${escapeHtml(armory)}" target="_blank" rel="noopener noreferrer">${t("Armory ↗", "Armurerie ↗")}</a>`] : []),
       ...(csrf && !row.isMain ? [form(ME_CHARACTER_MAIN_PATH, t("Make main", "Rendre principal"))] : []),
+      ...(csrf && row.isMain && !row.mainChosen ? [form(ME_CHARACTER_MAIN_PATH, t("Confirm as main", "Confirmer comme principal"))] : []),
       ...(csrf ? [form(ME_CHARACTER_UNLINK_PATH, t("Unlink", "Délier"))] : [])
     ].join(" · ");
     return `<li><div class="me-char-top"><strong>${escapeHtml(row.name)}</strong>${row.isMain ? ` <span class="pill">${t("Main", "Principal")}</span>` : ""}`

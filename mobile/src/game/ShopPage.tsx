@@ -154,7 +154,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
             {/* a blast stands behind the hero, a trail lies before its feet */}
             {pullOn ? <Sign id={pullOn.id} size={size * (all ? 1.62 : 1.56)} style={{ position: "absolute", left: -size * (all ? 0.31 : 0.38), bottom: -size * (all ? 0.24 : 0.36) }} /> : null}
             <Animated.View style={breath}><HeroFigure hero={on} size={item.kind === "pull" && !all ? size * 0.8 : size} outfit={wearing} look={shownLook(account)} /></Animated.View>
-            {trailOn ? <Image source={SHOP_ART[trailOn.id]!} style={{ position: "absolute", width: size * 1.62, height: size * 0.84, left: -size * 0.5, bottom: -size * 0.3 }} resizeMode="contain" /> : null}
+            {trailOn ? <Image source={SHOP_ART[trailOn.id]!} style={{ position: "absolute", width: size * 1.62, height: size * 0.84, left: -size * 0.46, bottom: -size * 0.24 }} resizeMode="contain" /> : null}
           </View>}
         </Animated.View>
         {look && mates.length ? <View style={[st.mates, { bottom: 34 }]}>{mates.map((m) => <Pressable key={m.id} onPress={() => goTo(m)} accessibilityRole="button" accessibilityLabel={sh(lang, "goesWith", { of: m.name[lang] })} hitSlop={2}
@@ -234,7 +234,7 @@ const st = StyleSheet.create({
   mateArt: { width: 34, height: 34 },
   mateLong: { width: 56, height: 30 },
   mateOwn: { position: "absolute", right: 5, bottom: 5, width: 9, height: 9, borderRadius: 5, backgroundColor: "#7cff9a", borderWidth: 1, borderColor: "#0c0614" },
-  whole: { position: "absolute", left: 10, bottom: 36, minHeight: 34, borderRadius: 17, borderWidth: 2, paddingHorizontal: 12, justifyContent: "center", backgroundColor: "rgba(18,8,24,0.86)", zIndex: 2 },
+  whole: { position: "absolute", left: 10, bottom: 8, minHeight: 34, borderRadius: 17, borderWidth: 2, paddingHorizontal: 12, justifyContent: "center", backgroundColor: "rgba(18,8,24,0.86)", zIndex: 2 },
   wholeText: { color: "#fff3d0", fontSize: 14, fontWeight: "800" },
   packSoon: { borderColor: "#5a4070", borderStyle: "dashed" },
   soon: { marginTop: 8, borderRadius: 9, backgroundColor: "#5a4070", paddingHorizontal: 10, paddingVertical: 2 },

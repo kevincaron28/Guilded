@@ -1082,6 +1082,23 @@ local LIST_TOP = 118 -- the list starts below the status lines and the Promote n
 local LIST_MAX_H = 13 * LINE -- the tallest the list gets before it scrolls
 local FOOTER = 48 -- the tip below the list
 local WAITING_MAX = 60 -- members not ready yet, shown without a button: enough to scroll through, never hundreds of frames
+-- (28 Dec 2026, in-game check) How many rows each open group shows: an equal share of WAITING_MAX, and what a short group leaves
+-- goes to the others from the top. One shared count left a second long group with no row at all, and one "+75 more" for both
+-- groups stood under a heading that said 73.
+local function waitingShares(sizes)
+  local shares, left, open = {}, WAITING_MAX, 0
+  for i, size in ipairs(sizes) do shares[i] = 0; if size > 0 then open = open + 1 end end
+  while left > 0 and open > 0 do
+    local each = math.max(1, math.floor(left / open)); open = 0
+    for i, size in ipairs(sizes) do
+      local take = math.min(each, size - shares[i], left)
+      shares[i], left = shares[i] + take, left - take
+      if size > shares[i] then open = open + 1 end
+    end
+  end
+  return shares
+end
+module.waitingShares = waitingShares
 local WHEEL_LINES = 3
 -- One line per row, cut with "..." when it is too long; the full text shows in a tooltip on hover.
 -- The hover area belongs to the list, so it scrolls and is clipped with its label.
@@ -1180,6 +1197,9 @@ local function waitHead(i)
   text:SetPoint("LEFT", 4, 0); text:SetJustifyH("LEFT")
   head.label = text
   head:SetScript("OnClick", function(self) if self.id then module.toggleFold(self.id); module.refresh() end end)
+  -- "+N more" under the group's own rows, so it adds up with the count in this heading.
+  head.more = window.child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  head.more:SetWidth(PANEL_W - 60); head.more:SetJustifyH("LEFT")
   waitHeads[i] = head
   return head
 end
@@ -1447,7 +1467,9 @@ function module.refresh()
   if #news > 0 then y = y - 6 end
   -- (11 Dec 2026, owner) Waiting members in groups by what they still need, each with a header that folds it (click).
   local groups = module.waitingGroups(waiting)
-  local waitShown, hidden = 0, 0
+  local waitShown, sizes = 0, {}
+  for gi, g in ipairs(groups) do sizes[gi] = module.isFolded(g.id) and 0 or #g.rows end
+  local shares = waitingShares(sizes)
   for gi, g in ipairs(groups) do
     local head = waitHead(gi)
     head.id = g.id
@@ -1455,24 +1477,21 @@ function module.refresh()
     local folded = module.isFolded(g.id)
     head.label:SetText(string.format("%s %s |cffa0a0a0(%d)|r", folded and "+" or "-", g.title, #g.rows))
     head:Show(); y = y - 22
-    if not folded then
-      for _, w in ipairs(g.rows) do
-        if waitShown >= WAITING_MAX then hidden = hidden + 1
-        else
-          waitShown = waitShown + 1
-          local row = readyRow(used + waitShown)
-          place(row, y, 4, true); y = y - LINE -- no button: the whole line (27 Dec 2026: "waiting (38 days le...")
-          local shown = { display = classColored(w.display, w.classFile), daysLeft = w.daysLeft, reason = w.reason, toRank = w.toRank }
-          row.item = nil; row.label:SetText("   " .. waitingText(shown)); showRow(row, true); row.button:Hide(); row.done:Hide()
-        end
-      end
+    for i = 1, shares[gi] do
+      local w = g.rows[i]
+      waitShown = waitShown + 1
+      local row = readyRow(used + waitShown)
+      place(row, y, 4, true); y = y - LINE -- no button: the whole line (27 Dec 2026: "waiting (38 days le...")
+      local shown = { display = classColored(w.display, w.classFile), daysLeft = w.daysLeft, reason = w.reason, toRank = w.toRank }
+      row.item = nil; row.label:SetText("   " .. waitingText(shown)); showRow(row, true); row.button:Hide(); row.done:Hide()
     end
+    local hidden = sizes[gi] - shares[gi]
+    head.more:ClearAllPoints(); head.more:SetPoint("TOPLEFT", 18, y - 2)
+    head.more:SetText(hidden > 0 and ("     " .. string.format(L("+%d more"), hidden)) or "")
+    if hidden > 0 then y = y - 20 end
   end
-  for i = #groups + 1, #waitHeads do waitHeads[i]:Hide() end
+  for i = #groups + 1, #waitHeads do waitHeads[i]:Hide(); waitHeads[i].more:SetText("") end
   for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
-  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
-  window.more:SetText(hidden > 0 and string.format(L("+%d more"), hidden) or "")
-  if hidden > 0 then y = y - 18 end
   -- Size: the window grows with its rows, up to LIST_MAX_H of list; past that the list scrolls.
   local content = math.max(LINE, -y + 4)
   local list = math.min(content, LIST_MAX_H)
@@ -1541,7 +1560,6 @@ function module.open()
     local t = child:CreateFontString(nil, "OVERLAY", template)
     t:SetWidth(PANEL_W - 50); t:SetJustifyH("LEFT"); return t
   end
-  f.more = listText("GameFontDisableSmall")
   f.summary = listText("GameFontHighlight")
   f.newHead = listText("GameFontNormal")
   f.altHead = listText("GameFontNormal")

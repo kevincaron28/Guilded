@@ -51,7 +51,7 @@ export async function dailyRecap(db: RecapDb, guildId: string, day: string, time
   const [entries, sixties, runs, highlights, duels, bgs] = await Promise.all([
     options.race === false ? Promise.resolve([]) : db.levelRaceEntry.findMany({ where: { guildId, OR: [{ dayStartedAt: from }, { lastDayStartedAt: from }] },
       select: { name: true, className: true, level: true, dayStartLevel: true, dayStartedAt: true, lastDayGain: true, lastDayStartedAt: true } }),
-    options.race === false ? Promise.resolve([]) : db.raceHallEntry.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, select: { name: true, className: true }, orderBy: { order: "asc" }, take: 10 }),
+    options.race === false ? Promise.resolve([]) : db.raceHallEntry.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, select: { name: true, className: true }, orderBy: { order: "asc" } }),
     db.dungeonRun.findMany({ where: { guildId, valid: true, state: "COMPLETED", durationSec: { not: null }, endedAt: window, NOT: { runRef: { startsWith: "SIM-" } }, players: { some: GUILD_PLAYER } },
       select: { instanceId: true, players: { where: GUILD_PLAYER, select: { memberId: true, character: true, member: { select: { displayName: true } } } } }, take: 2000 }),
     db.dungeonHighlight.findMany({ where: { guildId, createdAt: window }, select: { kind: true, label: true, valueSec: true, previousSec: true, dungeonName: true, instanceId: true }, orderBy: { createdAt: "asc" }, take: 30 }),
@@ -171,7 +171,7 @@ export function dailyRecapEmbed(recap: DailyRecap, lang: Lang): EmbedBuilder {
   const lines: string[] = [];
   if (recap.race) {
     lines.push(`📈 **${fr ? `Course au ${cap}` : `Race to ${cap}`}** · ${plural(lang, recap.race.gained, ["level gained", "levels gained"], ["niveau gagné", "niveaux gagnés"])}`);
-    if (recap.race.new60.length) lines.push(`⭐ ${fr ? `Nouveaux ${cap}` : `New level ${cap}s`}: ${recap.race.new60.map(row => row.name).join(", ")}`);
+    if (recap.race.new60.length) lines.push(`⭐ ${fr ? `Nouveaux ${cap}` : `New level ${cap}s`}: ${recap.race.new60.slice(0, 10).map(row => row.name).join(", ")}${recap.race.new60.length > 10 ? ` +${recap.race.new60.length - 10}` : ""}`);
     if (recap.race.top[0]) lines.push(`🥇 ${fr ? "Le plus de niveaux" : "Most levels"}: ${recap.race.top.slice(0, 3).map(row => `${row.name} (+${row.gain})`).join(", ")}`);
   }
   if (recap.dungeons) {

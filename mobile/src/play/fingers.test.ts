@@ -41,6 +41,21 @@ describe("the stick and a second finger", () => {
     expect(directionOf(f.stick)).toBe(1);
   });
 
+  it("gives the stick to the thumb when a finger waits on a PULL that is not ready", () => {
+    const f = new Fingers();
+    f.down("0", 330, 700, 0, false, true);
+    expect(f.down("1", 100, 600, 60)).toBe("steer");
+    f.move("0", 340, 720); f.move("1", 140, 600);
+    expect(directionOf(f.stick)).toBe(1);
+    f.up("0", 340, 720, 200);
+    expect(directionOf(f.stick)).toBe(1);
+    // but a thumb that steers from there keeps it
+    const g = new Fingers();
+    g.down("0", 330, 700, 0, false, true); g.move("0", 290, 700);
+    expect(g.down("1", 100, 600, 400)).toBe("other");
+    expect(directionOf(g.stick)).toBe(9);
+  });
+
   it("follows the thumb's own id when it lifts and lands again under a finger that stays", () => {
     const f = steering();
     f.down("1", 330, 700, 500);

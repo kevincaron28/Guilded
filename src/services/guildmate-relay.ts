@@ -37,13 +37,14 @@ const baseName = (value: unknown) => typeof value === "string" ? value.split("-"
  * The dungeon runs a paired member's upload may carry. A run is kept when one of the uploader's
  * own characters played it (first-hand), or when it reached the uploader's addon from someone who
  * played it (reporterNames, which the addon fills only with the game-reported sender of a SUM it
- * accepted from a participant). Recent runs only, newest first, capped.
+ * accepted from a participant). Recent runs only, capped: the uploader's own characters' runs first (a run of theirs that still waits
+ * must not lose its place to guildmates' newer ones on every upload), then guildmates', newest first within each.
  * Character ids (docs/plans/CHARACTER_ID_MATCHING_2026-11-20.md): `ownedIds` maps an owned lowercase name to its game id (any shape idKey
  * reads). A run player with an id and an owned character with an id are the same character by the ids alone (a rename still counts,
  * a namesake never does); with an id missing on either side the name rule applies. reporterNames carry no ids.
  */
 export function relayableDungeonRuns(runs: readonly unknown[], ownedNames: ReadonlySet<string>, nowSec = Math.floor(Date.now() / 1000), ownedIds?: ReadonlyMap<string, unknown>): unknown[] {
-  const kept: { run: unknown; endedAt: number }[] = [];
+  const kept: { run: unknown; own: boolean; endedAt: number }[] = [];
   for (const raw of runs) {
     if (!raw || typeof raw !== "object") continue;
     const run = raw as { players?: unknown; reporterNames?: unknown; endedAt?: unknown };
@@ -56,9 +57,9 @@ export function relayableDungeonRuns(runs: readonly unknown[], ownedNames: Reado
     const own = [...ownedNames].some((owned) => players.some((player) => sameCharacter(player.name, owned, player.id, ownedIds?.get(owned))));
     const reporters = Array.isArray(run.reporterNames) ? run.reporterNames.map(baseName).filter(Boolean) : [];
     const played = (name: string) => players.some((player) => foreverSameName(player.name, name));
-    if (own || reporters.some(played)) kept.push({ run: raw, endedAt });
+    if (own || reporters.some(played)) kept.push({ run: raw, own, endedAt });
   }
-  return kept.sort((a, b) => b.endedAt - a.endedAt).slice(0, RELAYED_RUNS_PER_UPLOAD).map((entry) => entry.run);
+  return kept.sort((a, b) => Number(b.own) - Number(a.own) || b.endedAt - a.endedAt).slice(0, RELAYED_RUNS_PER_UPLOAD).map((entry) => entry.run);
 }
 
 /** Crafting data a member's upload may relay (9.1): at most this many recipe lists and attunements. */

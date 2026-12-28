@@ -51,6 +51,7 @@ import { updateProfessionDirectory } from "./services/profession-directory.js";
 import {
   Client,
   Collection,
+  DiscordAPIError,
   Events,
   GatewayIntentBits,
   Partials,
@@ -231,6 +232,7 @@ import { handleStarReaction } from "./services/starboard.js";
 import { logMessageDelete, logMessageEdit } from "./services/message-log.js";
 import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
+import { dmRefused } from "./services/dm-refused.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
 import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
 import { DASHBOARD_EVERY_MS, sendPlayCounts } from "./services/trash-pull-dashboard.js";
@@ -405,8 +407,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const goldCandleAlerts = async () => {
     if (goldCandlePaused) return;
     const send = async (userId: string, text: string) => {
-      const user = await readyClient.users.fetch(userId).catch(() => null);
-      return user ? user.send(text).then(() => true, () => false) : false;
+      try { await (await readyClient.users.fetch(userId)).send(text); return true; }
+      catch (error) { if (dmRefused(error)) return false; throw error; }
     };
     try { await checkGoldCandleAlerts(prisma, goldCandleData, send); }
     catch (error) {
@@ -451,16 +453,28 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!guild) return null;
           return guild.members.fetch(userId).then(() => true, (error: unknown) => (error && typeof error === "object" && "code" in error && Number(error.code) === 10007 ? false : null));
         },
-        post: async (channelId, payload) => {
+        post: async (channelId, payload, again) => {
           const channel = await readyClient.channels.fetch(channelId).catch((error: unknown) => (error && typeof error === "object" && "code" in error && [10003, 50001].includes(Number(error.code)) ? "gone" as const : null));
           if (channel === "gone") return "gone";
           if (!channel || !channel.isSendable()) return "failed";
+          if (again) {
+            // Discord may have posted it and lost the answer: never a second post for one broadcast.
+            const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+            if (!recent) return "failed";
+            const own = recent.find((message) => message.author.id === readyClient.user.id && message.content === payload.content
+              && message.embeds.some((embed) => embed.url === payload.embeds[0]?.["url"] && embed.timestamp === payload.embeds[0]?.["timestamp"]));
+            if (own) return { id: own.id };
+          }
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
         remove: async (channelId, messageId) => {
-          const channel = await readyClient.channels.fetch(channelId).catch(() => null);
-          if (!channel || !channel.isTextBased()) return;
-          await channel.messages.delete(messageId).catch(() => undefined);
+          try {
+            const channel = await readyClient.channels.fetch(channelId);
+            if (channel?.isTextBased()) await channel.messages.delete(messageId);
+          } catch (error) {
+            // Discord's own refusal (the post or channel is gone, no access) is final; a failed connection is tried again.
+            if (!(error instanceof DiscordAPIError)) throw error;
+          }
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.
@@ -783,8 +797,8 @@ client.once(Events.ClientReady, (readyClient) => {
     if (recurringBusy) return;
     recurringBusy = true;
     try {
-      await runRecurringDeliveries(readyClient, prisma).catch(reportJobError("Opt-in recurring delivery"));
-      await dispatchGroupWatches(readyClient, prisma).catch(reportJobError("Opt-in vacancy delivery"));
+      await runRecurringDeliveries(readyClient, prisma, new Date(), reportJobError("Opt-in recurring delivery")).catch(reportJobError("Opt-in recurring delivery"));
+      await dispatchGroupWatches(readyClient, prisma, new Date(), reportJobError("Opt-in vacancy delivery")).catch(reportJobError("Opt-in vacancy delivery"));
     } finally { recurringBusy = false; }
   };
   void recurring();

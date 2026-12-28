@@ -150,6 +150,19 @@ describe("past raid signup posts", () => {
       { where: { id: "b" }, data: { signupMessageId: null } }
     ]);
   });
+
+  it("reads past posts that can't be removed, and leaves out servers the bot is not in", async () => {
+    const row = (id: string, discordId: string) => ({ id, guild: { discordId }, signupChannelId: "c", signupMessageId: id as string | null, mirrorSignupChannelId: null, mirrorSignupMessageId: null });
+    const raids = [...Array.from({ length: 60 }, (_, i) => row(`left${i}`, "left-server")), ...Array.from({ length: 60 }, (_, i) => row(`pinned${i}`, "live")), ...Array.from({ length: 3 }, (_, i) => row(`old${i}`, "live"))];
+    const findMany = vi.fn(async ({ where, take, skip }: { where: { AND: { guild: { discordId: { in: string[] } } }[] }; take: number; skip: number }) => raids.filter(raid => raid.signupMessageId && where.AND[2]!.guild.discordId.in.includes(raid.guild.discordId)).slice(skip, skip + take));
+    const update = vi.fn(async ({ where, data }: { where: { id: string }; data: Row }) => Object.assign(raids.find(raid => raid.id === where.id)!, data));
+    const deleted: string[] = [];
+    const channel = { isTextBased: () => true, messages: { fetch: async (id: string) => ({ author: { id: "bot" }, pinned: id.startsWith("pinned"), delete: async () => { deleted.push(id); } }) } };
+    const client = { user: { id: "bot" }, guilds: { cache: new Map([["live", { channels: { fetch: async () => channel } }]]) } } as unknown as Client;
+    expect(await cleanupPastRaidPosts(client, { raid: { findMany, update } } as unknown as PrismaClient, now)).toBe(3);
+    expect(deleted).toEqual(["old0", "old1", "old2"]);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("raid reports and loot logs live in each core's category", () => {

@@ -73,19 +73,23 @@ export async function postCraftOffer(discordGuild: DiscordGuild | null, offerId:
   }
 }
 
+const hasCode = (error: unknown, code: number): boolean => !!error && typeof error === "object" && "code" in error && Number(error.code) === code;
+
 // Brings an offer's post in line with its status; an ended offer locks its post.
-export async function syncCraftOffer(discordGuild: DiscordGuild | null, offerId: string): Promise<void> {
-  if (!discordGuild) return;
+// False when the post could not be read or edited now, so its buttons may still show.
+export async function syncCraftOffer(discordGuild: DiscordGuild | null, offerId: string): Promise<boolean> {
+  if (!discordGuild) return false;
   try {
     const offer = await prisma.craftOffer.findUniqueOrThrow({ where: { id: offerId }, include: { crafter: true } });
-    if (!offer.threadId) return;
+    if (!offer.threadId) return true;
     const forum = await boardForum(discordGuild, offer.guildId);
-    const thread = await forum?.threads.fetch(offer.threadId).catch(() => null);
-    if (!forum || !thread) return;
+    if (!forum) return false;
+    const thread = await forum.threads.fetch(offer.threadId).catch((error: unknown) => { if (hasCode(error, 10003)) return null; throw error; });
+    if (!thread) return true; // the post was deleted
     if (thread.archived) await thread.setArchived(false).catch(() => undefined);
     if (thread.locked) await thread.setLocked(false).catch(() => undefined);
     const lang = await boardLang(offer.guildId);
-    const starter = await thread.fetchStarterMessage().catch(() => null);
+    const starter = await thread.fetchStarterMessage().catch((error: unknown) => { if (hasCode(error, 10008)) return null; throw error; });
     await starter?.edit({ embeds: [offerEmbed(offer, lang)], components: offerButtons(offer, lang), allowedMentions: { parse: [] } });
     await thread.setName(offerTitle(offer)).catch(() => undefined);
     if (offer.status !== "ACTIVE") {
@@ -94,18 +98,21 @@ export async function syncCraftOffer(discordGuild: DiscordGuild | null, offerId:
       await thread.setLocked(true).catch(() => undefined);
       await thread.setArchived(true).catch(() => undefined);
     }
+    return true;
   } catch (error) {
     console.error("Failed to update the craft offer post", error);
+    return false;
   }
 }
 
-// Hourly job: closes offers past their time (post locked, directory refreshed).
+// Every ten minutes: closes offers past their time (post locked, directory refreshed). An offer whose post could not be edited
+// is handed back and closed on the next pass, until a day after it ended (nobody can answer it meanwhile).
 export async function sweepCraftOffers(client: Client, now = new Date()): Promise<number> {
   const expired = await offerService.expireDue(now);
   const refreshed = new Set<string>();
   for (const offer of expired) {
     const discordGuild = client.guilds.cache.get(offer.guild.discordId) ?? null;
-    await syncCraftOffer(discordGuild, offer.id);
+    if (!await syncCraftOffer(discordGuild, offer.id) && now.getTime() - offer.expiresAt.getTime() < 86_400_000) await offerService.expireAgain(offer.id);
     if (discordGuild && !refreshed.has(offer.guildId)) { refreshed.add(offer.guildId); await updateProfessionDirectory(discordGuild).catch(() => undefined); }
   }
   return expired.length;

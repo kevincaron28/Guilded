@@ -205,4 +205,17 @@ describe("weekly raids", () => {
     expect(await createRaidService(database).cancel("r1", "guild")).toEqual({ status: "CANCELLED" });
     expect(await createRaidService(database).cancel("r1", "guild", { stopRepeating: true })).toEqual({ status: "CANCELLED", repeatWeekly: false });
   });
+
+  it("a raid moved to another time sends its once-only messages again; any other edit does not", async () => {
+    const raid = { ...base, status: "PLANNED", scheduledAt: new Date(Date.now() + 1_800_000), signupsCloseAt: null, reminderSentAt: new Date(), nudgeSentAt: new Date(), leaderPromptAt: new Date() };
+    const update = vi.fn(async ({ data }) => ({ ...raid, ...data }));
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const database = { $executeRaw: vi.fn(), raid: { findFirst: vi.fn().mockResolvedValue(raid), findUnique: vi.fn().mockResolvedValue(null), update }, raidDmReminder: { updateMany } } as never;
+    await createRaidService(database).edit("r1", "guild", { title: "Karazhan late", scheduledAt: raid.scheduledAt });
+    expect(update.mock.calls[0]![0].data).toEqual({ title: "Karazhan late", scheduledAt: raid.scheduledAt });
+    expect(updateMany).not.toHaveBeenCalled();
+    await createRaidService(database).edit("r1", "guild", { scheduledAt: new Date(Date.now() + 86_400_000) });
+    expect(update.mock.calls[1]![0].data).toMatchObject({ reminderSentAt: null, nudgeSentAt: null, leaderPromptAt: null });
+    expect(updateMany).toHaveBeenCalledWith({ where: { raidId: "r1", sentAt: { not: null } }, data: { sentAt: null } });
+  });
 });

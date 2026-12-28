@@ -121,6 +121,11 @@ export function createCraftOfferService(database: Db) {
       if (due.length === 0) return [];
       await database.craftOffer.updateMany({ where: { id: { in: due.map((offer) => offer.id) }, status: "ACTIVE" }, data: { status: "EXPIRED" } });
       return due;
+    },
+
+    // Puts an expired offer back in the queue of expireDue, because its post could not be closed. Its time has passed, so it stays unanswerable.
+    async expireAgain(offerId: string): Promise<void> {
+      await database.craftOffer.updateMany({ where: { id: { in: [offerId] }, status: "EXPIRED" }, data: { status: "ACTIVE" } });
     }
   };
 }

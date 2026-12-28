@@ -370,14 +370,28 @@ export async function startGroup(guild: DiscordGuild, groupId: string): Promise<
   return voiceId;
 }
 
+const discordCode = (error: unknown): number => error && typeof error === "object" && "code" in error ? Number(error.code) : 0;
+// The channel is gone (10003), or the bot may not see or delete it (50001, 50013): asking again changes nothing.
+const voiceOutOfReach = (error: unknown): boolean => [10003, 50001, 50013].includes(discordCode(error));
+
+/** Deletes a group's voice channel. False when Discord failed for now, so the cleanup pass must ask again. */
+async function deleteVoice(guild: DiscordGuild, voiceChannelId: string): Promise<boolean> {
+  try {
+    const channel = await guild.channels.fetch(voiceChannelId);
+    await channel?.delete(`${BRAND.name} dungeon group closed`);
+    return true;
+  } catch (error) {
+    return voiceOutOfReach(error);
+  }
+}
+
 async function closeGroup(guild: DiscordGuild, groupId: string): Promise<void> {
   const group = await prisma.dungeonGroup.findUnique({ where: { id: groupId } });
-  if (group?.voiceChannelId) {
-    const channel = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
-    await channel?.delete(`${BRAND.name} dungeon group closed`).catch(() => undefined);
-  }
+  const deleted = !group?.voiceChannelId || await deleteVoice(guild, group.voiceChannelId);
   await service.close(groupId);
   await syncGroupPost(guild, groupId);
+  // The group closes for its members either way; the closed row keeps the channel's id so cleanupDungeonGroups can delete it later.
+  if (!deleted) await prisma.dungeonGroup.update({ where: { id: groupId }, data: { voiceChannelId: group!.voiceChannelId } });
 }
 
 // /dungeon group title:<text>
@@ -545,7 +559,7 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction | StringS
 // empty a while, and closes groups that were never finished.
 export async function cleanupDungeonGroups(client: Client): Promise<void> {
   const now = new Date();
-  const groups = await prisma.dungeonGroup.findMany({ where: { ...pilotGuildScope, OR: [{ status: { in: ["OPEN", "STARTED"] } }, { status: "CLOSED", signupMessageId: { not: null } }] } });
+  const groups = await prisma.dungeonGroup.findMany({ where: { ...pilotGuildScope, OR: [{ status: { in: ["OPEN", "STARTED"] } }, { status: "CLOSED", signupMessageId: { not: null } }, { status: "CLOSED", voiceChannelId: { not: null } }] } });
   for (const candidate of groups) {
     await serializeDungeonGroup(candidate.id, async () => {
       try {
@@ -555,11 +569,16 @@ export async function cleanupDungeonGroups(client: Client): Promise<void> {
         const guild = guildRow ? client.guilds.cache.get(guildRow.discordId) : undefined;
         if (!guild) return;
         if (group.status === "CLOSED") {
+          // A voice channel Discord did not delete when the group closed: tried again on each pass, for a day at most.
+          if (group.voiceChannelId && (await deleteVoice(guild, group.voiceChannelId) || shouldExpireOpenGroup(group.closedAt ?? group.createdAt, now))) {
+            await prisma.dungeonGroup.update({ where: { id: group.id }, data: { voiceChannelId: null } });
+          }
           if (!shouldDeleteClosedPost(group.closedAt, now) || !group.signupChannelId || !group.signupMessageId) return;
-          const channel = await guild.channels.fetch(group.signupChannelId);
-          if (!channel?.isTextBased() || !("messages" in channel)) return;
-          try { await channel.messages.delete(group.signupMessageId); }
-          catch (error) { if (!(error && typeof error === "object" && "code" in error && error.code === 10008)) throw error; }
+          try {
+            const channel = await guild.channels.fetch(group.signupChannelId);
+            if (!channel?.isTextBased() || !("messages" in channel)) return;
+            await channel.messages.delete(group.signupMessageId);
+          } catch (error) { if (![10003, 10008].includes(discordCode(error))) throw error; } // the channel or the post is already gone
           await prisma.dungeonGroup.update({ where: { id: group.id }, data: { signupMessageId: null } });
           return;
         }
@@ -567,8 +586,13 @@ export async function cleanupDungeonGroups(client: Client): Promise<void> {
           await closeGroup(guild, group.id);
           return;
         }
-        if (group.status !== "STARTED" || !group.voiceChannelId) return;
-        const voice = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
+        if (group.status !== "STARTED") return;
+        if (!group.voiceChannelId) {
+          // Started without a voice channel (Discord refused to make it): nothing ever empties, so the group ends after a day.
+          if (shouldExpireOpenGroup(group.startedAt ?? group.createdAt, now)) await closeGroup(guild, group.id);
+          return;
+        }
+        const voice = await guild.channels.fetch(group.voiceChannelId).catch((error: unknown) => { if (voiceOutOfReach(error)) return null; throw error; });
         if (!voice || voice.type !== ChannelType.GuildVoice) {
           await service.close(group.id);
           await syncGroupPost(guild, group.id);

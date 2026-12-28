@@ -49,6 +49,29 @@ at startup, through the `RACE_BOARD` Discord job. A restart never duplicates it:
 is reused, or an existing bot message with the footer marker `Guilded race board` in the channel is
 adopted.
 
+## One recap channel (28 December 2026)
+
+Off by default, per server (`src/services/recap-channel.ts`). Kevin asked for the best way to combine Québec Gold's
+`course-au-60` and `bilan-hebdo-wow`, and picked one channel:
+
+- `/character race action:recap-preview`: what would leave the channel, and how many members can read the race today but
+  not the weekly report channel. Changes nothing.
+- `/character race action:recap-on`: the race moves into the weekly report channel. `recap-off` puts the usual board back
+  in its old channel and message.
+
+| Post in the recap channel | Stays |
+|---|---|
+| Race post: newest level 60s, who is closest, link to the full list on the website (when the guild shares its pages) | Pinned, edited in place |
+| Weekly recap, records of the week, pins, anything not recognised | Always |
+| Daily recap | 7 days |
+| New level 60 card (the picture and one line, no text box) | 7 days |
+
+The race post replaces the top 50 there because the top 50 ranks level 60s by arrival: with 50 of them it never changes
+again. The old race channel is not touched: every card stays in it. A corrected entry whose card has left is only
+corrected, never posted again. The pass is the hall-of-fame cleanup's (`honors-cleanup.ts`, every 6 hours, 50 posts, the
+bot's own posts only); a daily recap is known by its stored delivery, kept 30 days, so an older one stays. If the race or
+the weekly report is moved to another channel, the usual board returns and nothing is cleared.
+
 ## Near your level
 
 `/character race action:near` lists up to eight unfinished characters within three levels of the

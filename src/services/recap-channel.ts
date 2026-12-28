@@ -60,7 +60,7 @@ export function recapRaceCard(data: RaceBoardData, hall: readonly RecapHallEntry
   if (closest.length) panels.push({ key: "levels", title: t("Closest", "Les plus proches"), tone: "green", rows: closest });
 
   return {
-    eyebrow: t("Guilded · Race", "Guilded · La course"), title: t(`Race to ${cap}`, `Course au ${cap}`),
+    eyebrow: t("Guilded · The guild", "Guilded · La guilde"), title: t(`Race to ${cap}`, `Course au ${cap}`),
     subtitle: data.total ? t(`Updated ${cardDateTime(now, lang, timeZone)}`, `Mis à jour le ${cardDateTime(now, lang, timeZone)}`) : t("Waiting for the first character", "En attente du premier personnage"),
     backdrop: { kind: "board", key: "race-to-60" },
     footer: t("Updates itself after every sync", "Se met à jour après chaque synchronisation"),

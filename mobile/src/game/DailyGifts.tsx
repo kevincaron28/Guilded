@@ -7,7 +7,6 @@ import type { Account } from "../campaign/account";
 import { ShinyGain } from "../campaign/bits";
 import { TITLE } from "../play/font";
 import { useCues } from "../play/sound";
-import { colors } from "../ui";
 import { SIGN_IN_STREAK, eventGift, giftsOpen, nextMilestone, streakNow, type Given } from "./dailyGifts";
 import { Confetti } from "./EventBanner";
 import { PAGE_BANNER } from "../campaign/PageBanner";
@@ -20,7 +19,7 @@ import { Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
 import { PlateButton } from "./gameKit";
 import { fitSize } from "./textFit";
-import { PRESS, appear, rise } from "./motion";
+import { appear, rise } from "./motion";
 
 const daysText = (lang: Lang, n: number): string => (n === 0 ? dg(lang, "streakNone") : n === 1 ? dg(lang, "streakDay") : dg(lang, "streakDays", { n }));
 
@@ -116,21 +115,6 @@ export function DailySheet({ lang, account, portrait, today, given, onClaim, onC
   </Modal>;
 }
 
-/** The hub's row: lit while something waits, else the streak and what comes next. */
-export function DailyRow({ lang, account, today, onOpen }: { lang: Lang; account: Account | null; today: string; onOpen: () => void }) {
-  if (!account) return null;
-  const open = giftsOpen(account, today), streak = streakNow(account.signIn, today), next = nextMilestone(streak);
-  return <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [st.row, open && st.rowOpen, pressed && { transform: [{ scale: PRESS }] }]}>
-    <Glyph k="gift" size={36} />
-    <View style={{ flex: 1 }}>
-      <Text style={st.rowTitle} numberOfLines={1}>{open ? dg(lang, "waiting") : dg(lang, "title")}</Text>
-      <Text style={st.small} numberOfLines={1}><Glyph k="streak" size={13} /> {daysText(lang, streak)}{!open && next ? ` · ${dg(lang, "streakNext", { n: next.days, gift: rewardFull(lang, next.gift) })}` : ""}</Text>
-    </View>
-    {open ? <View style={st.dot} /> : null}
-    <Text style={st.chev}>›</Text>
-  </Pressable>;
-}
-
 const st = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.76)", justifyContent: "center", alignItems: "center", padding: 14 },
   card: { width: "100%", maxWidth: 440, maxHeight: "96%", backgroundColor: "#1a0d26", borderRadius: 22, borderWidth: 3, borderColor: "#ffb52e", overflow: "hidden" },
@@ -157,10 +141,5 @@ const st = StyleSheet.create({
   fill: { height: 14, backgroundColor: "#ff9a4a" },
   got: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 16, borderWidth: 2, borderColor: "#ffb52e", backgroundColor: "#4a2410" },
   gotName: { color: "#fff3d0", fontWeight: "800", fontSize: 20, ...TITLE },
-  foot: { paddingHorizontal: 14, paddingBottom: 8, paddingTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
-  rowOpen: { borderColor: colors.gold, backgroundColor: "#33260f" },
-  rowTitle: { color: "#fff3d0", fontSize: 18, fontWeight: "800", ...TITLE },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#3fbf5f" },
-  chev: { color: colors.gold, fontSize: 28 }
+  foot: { paddingHorizontal: 14, paddingBottom: 8, paddingTop: 2 }
 });

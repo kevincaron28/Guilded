@@ -3,7 +3,6 @@ import type { Lang } from "../i18n";
 
 const W = {
   friends: { en: "Friends", fr: "Amis" },
-  friendsSub: { en: "Who's online, invites, your friend code", fr: "Qui est en ligne, invitations, ton code ami" },
   you: { en: "You", fr: "Toi" },
   yourCode: { en: "Your friend code", fr: "Ton code ami" },
   shareCode: { en: "Share", fr: "Partager" },
@@ -32,9 +31,6 @@ const W = {
   invite: { en: "Invite", fr: "Inviter" },
   invited: { en: "Invited", fr: "Invité" },
   online: { en: "Online", fr: "En ligne" },
-  onlineCount: { en: "{n} online", fr: "{n} en ligne" },
-  requestOne: { en: "1 new request", fr: "1 demande" },
-  requestCount: { en: "{n} new requests", fr: "{n} demandes" },
   inLobby: { en: "In a party · {fight} · {n}/5", fr: "Dans un groupe · {fight} · {n}/5" },
   inRun: { en: "In a fight · {fight}", fr: "En combat · {fight}" },
   offline: { en: "Offline", fr: "Hors ligne" },

@@ -35,6 +35,9 @@ game's side is merged. If 1.3.3 isn't ready by 30 December, 1.3.2 can go public 
 
 **Nothing more goes into 1.3.3 after 28 December.** Anything later waits for the first update.
 
+**1.3.4 (28 December)** fixes what Kevin found in 1.3.3. It holds the reward too, so either one can go public. Sent to the testers only once the sign-ups are
+approved, it goes public in 1.3.3's place if it is approved and played on a real phone by 30 December. If not, 1.3.3 goes public and 1.3.4 is the first update.
+
 **Sign-ups** close when the game comes out, so they would be open a few days at most. If Google hasn't approved them by 30 December, the public
 release goes first: waiting for them costs more than they bring.
 

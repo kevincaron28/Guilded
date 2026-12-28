@@ -954,6 +954,27 @@ function util.inviteButton(parent, kind, text, width, height, onClick)
   return button
 end
 
+-- (28 December 2026) A click the companion takes to Discord (a raid answer, a group join, a supply promise) is laid over the list the
+-- companion wrote until that list can know it. The click reaches the companion only when the game saves (/reload or logout), so a list written
+-- before that save, for someone else's change, says nothing about it. `savedAt` on the click is the first save that held it.
+local unsavedClicks, clickSaver = {}, nil
+function util.noteClick(click)
+  unsavedClicks[click] = true
+  if clickSaver or not CreateFrame then return end
+  clickSaver = CreateFrame("Frame")
+  clickSaver:RegisterEvent("PLAYER_LOGOUT")
+  clickSaver:SetScript("OnEvent", function(_, event)
+    if event ~= "PLAYER_LOGOUT" then return end
+    for saved in pairs(unsavedClicks) do saved.savedAt = util.serverTime() end
+    unsavedClicks = {}
+  end)
+end
+-- Whether a list written at `stamp` is newer than the click, `grace` seconds after it included. A click of an older addon has no savedAt.
+function util.listKnowsClick(click, stamp, grace)
+  if not stamp or unsavedClicks[click] then return false end
+  return stamp >= (tonumber(click.at) or 0) + grace and stamp > (tonumber(click.savedAt) or 0)
+end
+
 function util.serverTime()
   if GetServerTime then
     local ok, value = pcall(GetServerTime)

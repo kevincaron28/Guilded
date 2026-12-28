@@ -129,7 +129,7 @@ function M.merge(remote, answer, myName, stamp)
   if type(answer) == "table" and answer.status then
     local at = tonumber(answer.at) or 0
     if mine then use = at > mine.at
-    else use = not (stamp and stamp > at + GRACE) end
+    else use = not ns.util.listKnowsClick(answer, stamp, GRACE) end
   end
   if use then
     if answer.status ~= "DECLINED" then
@@ -349,6 +349,7 @@ function M.lead(entry)
   end
   current.lead = true
   current.at = epoch()
+  ns.util.noteClick(current)
   say(string.format(L("You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."), entry.title))
   if M.refreshView then M.refreshView() end
   return true
@@ -368,6 +369,7 @@ function M.answer(entry, status, role, extra)
     answers()[entry.raidId] = { status = status, role = role, at = at, name = me(), lead = status ~= "DECLINED" and previous and previous.lead or nil,
       kind = type(extra) == "table" and role == "DPS" and (extra.kind == "M" or extra.kind == "R") and extra.kind or nil,
       guessed = type(extra) == "table" and extra.guessed == true or nil }
+    ns.util.noteClick(answers()[entry.raidId])
     M.setRole(role)
   elseif entry.calendarRef then
     calendarAnswers()[entry.calendarRef] = { status = status, at = at }

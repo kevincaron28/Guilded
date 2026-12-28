@@ -331,7 +331,7 @@ export const FEATS: FeatDef[] = [
   f("barbed_traps", "hunter", "wdmg", [35, 70, 110], t("Barbed Traps", "Pièges barbelés"), t("Caltrops +{n}% damage", "Chausse-trappes +{n} % de dégâts"), "caltrops"),
   f("hawk_eye", "hunter", "crit", [6, 12, 18], t("Hawk's Eye", "Œil de faucon"), t("+{n}% chance to hit twice", "+{n} % de chances de frapper deux fois")),
   f("flurry_of_steel", "rogue", "count", [1, 2, 3], t("Flurry of Steel", "Rafale d'acier"), t("Throwing Knives: {n} more", "Couteaux de lancer : {n} de plus"), "knives"),
-  f("final_cut", "rogue", "execute", [12, 20, 30], t("Final Cut", "Coup final"), t("Monsters under {n}% Health fall at your hit (not elites)", "Achève les monstres sous {n} % de Santé (pas les élites)")),
+  f("final_cut", "rogue", "execute", [12, 20, 30], t("Final Cut", "Coup final"), t("Monsters under {n}% Health fall at your hit (not elites)", "Achève sous {n} % de Santé, sauf les élites")),
   f("smoke_step", "rogue", "dodge", [8, 14, 20], t("Smoke Step", "Pas de fumée"), t("{n}% chance to dodge a hit", "{n} % de chances d'esquiver un coup")),
   f("radiant_burst", "priest", "nova", [20, 35, 55], t("Radiant Burst", "Éclat radieux"), t("Every 6 s, light burns all close by for {n}", "Toutes les 6 s, la lumière brûle tout autour pour {n}")),
   f("quiet_prayer", "priest", "pulseHeal", [10, 16, 24], t("Quiet Prayer", "Prière silencieuse"), t("Heal {n} every 12 s", "Rend {n} de Santé toutes les 12 s")),
@@ -1957,7 +1957,7 @@ function fireArsenal(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStat
       if (!hits.length) return false;
       for (const m of hits) {
         m.slowUntil = imax(m.slowUntil, run.tick + s.life);
-        if (owned.awake && !m.boss && !m.ward) { m.frozen = run.tick + FREEZE_STEPS; m.vx = 0; m.vy = 0; }
+        if (owned.awake && !m.boss && !m.ward) { m.frozen = run.tick + FREEZE_STEPS; delete m.bind; m.vx = 0; m.vy = 0; }
         hit(run, m, s.dmg, w);
       }
       run.effects.push({ k: "frost", x: run.x, y: run.y, r: radius, d: owned.awake ? 1 : 0, ttl: 14 });

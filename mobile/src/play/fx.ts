@@ -248,12 +248,13 @@ export class Fx {
     return at;
   }
   private wolf: { x: number; y: number } | undefined;
-  private ended = { x: 0, y: 0, at: 0 };
+  private ended: { x: number; y: number; at: number }[] = [];
 
   /** A class's PULL leaves something behind: its colours thrown out once, over the blast. */
   private ending(x: number, y: number, hero: string, now: number): void {
-    if (this.ended.x === x && this.ended.y === y && now - this.ended.at < 900) return;
-    this.ended = { x, y, at: now };
+    this.ended = this.ended.filter((e) => now - e.at < 900); // two heroes' endings can be on the screen together
+    if (this.ended.some((e) => e.x === x && e.y === y)) return;
+    this.ended.push({ x, y, at: now });
     const c = ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
     this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42);
     this.burst(x, y, 26, { sprite: hero === "rogue" ? "fx:puff" : "fx:star", color: c, speed: [140, 460], life: [0.5, 1], size: hero === "rogue" ? [30, 54] : [12, 22], additive: hero !== "rogue", spin: 5, drag: 2 });

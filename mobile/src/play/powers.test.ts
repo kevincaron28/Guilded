@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { stageRun, newHero } from "../campaign/progress";
 import { partyRun, DUNGEONS, type Seat } from "../coop/party";
 import { allyPick } from "../coop/allies";
+import { CARD_FRAMES, CARD_FRAMES_POWERS, CARD_SLOW, CardPace } from "../coop/cardPace";
 import { ALL_WEAPONS, CLASS_SPELLS, ENDINGS, FEATS, HEROES, POWERS, STEPS_PER_SECOND, SUB, SURGE_KILLS, choose, featDef, isBear, offersFor, powerOf, powerValue, pull, step, stepParty, type HeroId, type RunState } from "./engine";
 import { cardChanges, cardMs, featText } from "./cards";
 
@@ -138,5 +139,18 @@ describe("the class powers in a party", () => {
     expect(powerValue(wolf, 1, true)).toBeLessThan(powerValue(wolf, 1, false));
     expect(cardChanges({ kind: "feat", id: wolf.id, level: 1 }, { weapons: [], passives: [] }, "en")[0]).toContain(String(powerValue(wolf, 1, true)));
     expect(featText("great_bear", 1, "fr", 0, true)).toContain(String(SURGE_KILLS));
+  });
+});
+
+describe("what a phone shows of the powers", () => {
+  it("keeps the slow motion beside AI allies as long as the cards are up", () => {
+    const seats = (powers: boolean) => (["warrior", "priest", "mage"] as const).map((hero, i) => ({ name: `P${i}`, hero, save: { ...newHero(hero), level: 20 }, account: { hall: {}, renown: 0, ...(powers ? { powers: true } : {}) } }));
+    for (const powers of [false, true]) {
+      const p = partyRun(DUNGEONS[0]!.stage.id, seats(powers), 5), pace = new CardPace(p, true);
+      p.members[0]!.level++; p.members[0]!.offers = [{ kind: "weapon", id: "whirl", level: 1 } as never];
+      let held = 0;
+      for (let i = 0; i < 160; i++) if (!pace.next(p, p.members.map(() => ({ stick: 0, pick: -1 })))) held++;
+      expect(held).toBe(Math.floor(((powers ? CARD_FRAMES_POWERS : CARD_FRAMES) * (CARD_SLOW - 1)) / CARD_SLOW));
+    }
   });
 });

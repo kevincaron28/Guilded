@@ -9,7 +9,8 @@ more class cards) is not. Merging and each release stay his own yes.
 
 The rules live in `src/services/daily-run-engine.ts` (`POWERS`, `ENDINGS`, `CLASS_SPELLS`, `POWER_TUNE`), copied to `mobile/src/play/engine.ts`. A fight has
 them only when its mods say `powers: true`. The calendar item `powers` (`mobile/src/game/unlocks.ts`, `site/trash-pull-calendar.json`) switches them on
-from launch, and the website's calendar can switch them off again without a new Play upload. The daily crypt and the weekly race never have them.
+from launch, and the website's calendar can switch them off again without a new Play upload: set
+`"powers": "2039-12-31"` (a missing line, "off" or a year past 2039 leaves them on). Phones pick it up within about an hour, a fight under way keeps them. The daily crypt and the weekly race never have them.
 
 What changed from the design below while balancing:
 

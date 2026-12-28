@@ -49,8 +49,8 @@ describe("who came to an open raid, posted for the officers", () => {
     expect(embed().title).toBe("🧾 Attendance — Barrow Deeps");
     expect(embed().description).toBeUndefined();
     expect(embed().fields).toEqual([
-      { name: "✅ Present (1)", value: `<@${people.ana}>` },
-      { name: "❓ Signed up, not recorded (2)", value: `<@${people.bob}> <@${people.cid}>` }
+      { name: "✅ Present (1)", value: "ana" },
+      { name: "❓ Signed up, not recorded (2)", value: "bob, cid" }
     ]);
     expect(await runOpenRaidAttendance(database, {}, at(5))).toBe(0);
     expect(queued).toHaveLength(1);
@@ -63,7 +63,7 @@ describe("who came to an open raid, posted for the officers", () => {
       expect(await runOpenRaidAttendance(database, {}, at(4.5))).toBe(1);
       expect(embed().description).toContain("No attendance was recorded");
       expect(embed().description).toContain("Nobody pressed End");
-      expect(embed().fields).toEqual([{ name: "❓ Signed up, not recorded (3)", value: `<@${people.ana}> <@${people.bob}> <@${people.cid}>` }]);
+      expect(embed().fields).toEqual([{ name: "❓ Signed up, not recorded (3)", value: "ana, bob, cid" }]);
     }
     expect(raidOverAt({ status: "ACTIVE", scheduledAt: start, startedAt: at(1), endedAt: null })).toEqual(at(5));
   });
@@ -77,8 +77,8 @@ describe("who came to an open raid, posted for the officers", () => {
     ] });
     expect(await runOpenRaidAttendance(database, {}, at(4))).toBe(1);
     expect(embed().fields).toEqual([
-      { name: "✅ Present (3)", value: `<@${people.ana}> <@${people.bob}> <@${people.dan}>` },
-      { name: "❓ Signed up, not recorded (1)", value: `<@${people.cid}>` },
+      { name: "✅ Present (3)", value: "ana, bob, dan" },
+      { name: "❓ Signed up, not recorded (1)", value: "cid" },
       { name: "🎮 Seen in game, character not linked (1)", value: "Zoe O'Neil" }
     ]);
     expect(marks).toEqual(["bob", "dan"].map(memberId => ({ raidId: "raid1", memberId, status: "PRESENT", recordedBy: "bot", notes: "boss kill (addon)" })));
@@ -88,7 +88,7 @@ describe("who came to an open raid, posted for the officers", () => {
     const { database, embed, marks } = store({ attendance: [{ memberId: "ana", status: "ABSENT", member: member("ana") }] }, { kills: [{ killedAt: at(1), members: ["ana storm", "bob storm"] }] });
     expect(await runOpenRaidAttendance(database, {}, at(4))).toBe(1);
     expect(marks.map(mark => mark["memberId"])).toEqual(["bob"]);
-    expect(embed().fields).toContainEqual({ name: "❌ Absent (1)", value: `<@${people.ana}>` });
+    expect(embed().fields).toContainEqual({ name: "❌ Absent (1)", value: "ana" });
   });
 
   it("only takes a kill where at least half of the linked players belong to the raid", () => {

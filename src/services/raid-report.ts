@@ -1,4 +1,4 @@
-import { EmbedBuilder } from "discord.js";
+import { EmbedBuilder, escapeMarkdown } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
 import { raidEpRef } from "./ep-award.js";
@@ -68,6 +68,8 @@ export async function buildRaidReport(database: Db, guildId: string, raidId: str
 
 export interface RaidAttendanceList {
   title: string; present: string[]; late: string[]; benched: string[]; absent: string[]; unrecorded: string[];
+  /** Server names by Discord user id. */
+  names?: Record<string, string>;
   /** Open raids (open-raid-attendance.ts): characters the addon saw at a boss kill that no member is linked to, so nobody can be marked present. */
   seenNames?: string[];
   /** false: nobody pressed End, so the raid counted as over four hours after its start. */
@@ -84,15 +86,17 @@ export async function buildRaidAttendance(database: Db, guildId: string, raidId:
   if (!raid) throw new Error("Raid not found in this guild.");
   const of = (status: string) => raid.attendance.filter((row) => row.status === status).map((row) => row.member.discordUserId);
   const recorded = new Set(raid.attendance.map((row) => row.memberId));
-  return { title: raid.title, present: of("PRESENT"), late: of("LATE"), benched: of("BENCHED"), absent: of("ABSENT"),
+  const names = Object.fromEntries([...raid.attendance, ...raid.signups].filter((row) => row.member.displayName).map((row) => [row.member.discordUserId, row.member.displayName]));
+  return { title: raid.title, names, present: of("PRESENT"), late: of("LATE"), benched: of("BENCHED"), absent: of("ABSENT"),
     unrecorded: [...new Set(raid.signups.filter((row) => !recorded.has(row.memberId)).map((row) => row.member.discordUserId))] };
 }
 
-// The officers' view of a raid: every member by attendance status. Names are mentions that
-// never ping (the delivery strips them).
+// The officers' view of a raid: every member by attendance status, by name. Not mentions: in an embed, Discord shows a
+// member the reader's app has not loaded yet as "<@number>" (seen on the first posts, 28 December 2026).
 export function raidAttendanceEmbed(list: RaidAttendanceList, lang: Lang = "en"): EmbedBuilder {
   const say = (en: string, fr: string) => lang === "fr" ? fr : en;
   const embed = new EmbedBuilder().setTitle(`🧾 ${say("Attendance", "Présences")} — ${list.title}`.slice(0, 250)).setColor(0xd4af37);
+  const nameOf = (id: string) => list.names?.[id] ? escapeMarkdown(list.names[id]) : `<@${id}>`;
   const groups: [string, string[]][] = [
     [say("✅ Present", "✅ Présents"), list.present], [say("⏰ Late", "⏰ En retard"), list.late], [say("🪑 Benched", "🪑 Sur le banc"), list.benched],
     [say("❌ Absent", "❌ Absents"), list.absent], [say("❓ Signed up, not recorded", "❓ Inscrits, non notés"), list.unrecorded]
@@ -100,7 +104,7 @@ export function raidAttendanceEmbed(list: RaidAttendanceList, lang: Lang = "en")
   for (const [name, ids] of groups) {
     if (!ids.length) continue;
     let value = "";
-    for (const id of ids) { const next = `${value}${value ? " " : ""}<@${id}>`; if (next.length > 1000) { value += " …"; break; } value = next; }
+    for (const id of ids) { const next = `${value}${value ? ", " : ""}${nameOf(id)}`; if (next.length > 1000) { value += " …"; break; } value = next; }
     embed.addFields({ name: `${name} (${ids.length})`, value });
   }
   const seen = list.seenNames ?? [];

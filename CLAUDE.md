@@ -194,6 +194,8 @@ through a pull request, then `npm run bugs -- resolve REF [REF...] --note "what 
   registers them and merges a few into parents (see `MergedCommand` above).
 - `src/services/` — business logic, called by commands and by scheduled jobs
   in `src/main.ts`.
+- `src/services/private-reply-cleanup.ts` — removes every private ("Only you can see this") reply a few minutes after its
+  last use; a new command needs nothing. Call `keepPrivateReply(interaction)` before an answer that is shown only once.
 - `src/setup-names.ts` — the single source of truth for every channel
   `/setup` can create (name/topic in English and French, permissions,
   category). Adding a new bot-managed channel starts here.

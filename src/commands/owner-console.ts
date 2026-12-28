@@ -1,6 +1,7 @@
 import { AttachmentBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import type { OwnerConsole } from "../services/owner-console.js";
 import { isActiveSupporter, type SupporterStore } from "../services/supporters.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 import { CODE_LENGTHS, giftDm, hashCode, makeCodes, MAX_CODES, normalizeCode, revokeCode, type CodeLength, type SupporterCodeStore } from "../services/supporter-codes.js";
 
 // /guilded-console: the bot owner's private fleet console (services/owner-console.ts). Registered
@@ -114,6 +115,7 @@ async function executeCodes(interaction: ChatInputCommandInteraction, tools: Cod
   const note = interaction.options.getString("note");
   const dmTo = interaction.options.getUser("dm-to");
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  keepPrivateReply(interaction); // the codes are shown once
   if (dmTo) {
     const [code] = await makeCodes(tools, { count: 1, length, note: note ?? `DM to ${dmTo.id}`, createdBy: interaction.user.id });
     const lang = interaction.options.getString("language") === "fr" ? "fr" : "en";

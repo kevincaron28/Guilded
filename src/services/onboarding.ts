@@ -37,6 +37,7 @@ export const onboardingGuildService = guildService;
 
 import { findWowRoleId } from "./invite-channel.js";
 import { requestInviteRow } from "./invite-request.js";
+import { keepPrivateReply } from "./private-reply-cleanup.js";
 
 export const ONBOARD_PREFIX = "onboard:";
 export const MAX_ONBOARDING_ROLES = 25;
@@ -357,6 +358,7 @@ export async function handleOnboardingInteraction(interaction: ButtonInteraction
     // Companions older than 7.2 only: one code, made on request so no other prompt replaces it.
     const record = await guildService.ensureMember(guild.id, member.id, member.user.username);
     const pairing = await issueCharacterPairingCode(prisma, guild.id, record.id);
+    keepPrivateReply(interaction); // the code is shown once
     await interaction.editReply({ content: `**${t(lang, "pair.codeTitle")}**\n${t(lang, "pair.code", {
       code: pairing.code, expires: `<t:${Math.floor(pairing.expiresAt.getTime() / 1000)}:R>`
     })}`, allowedMentions: { parse: [] } });

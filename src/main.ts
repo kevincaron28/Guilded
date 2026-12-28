@@ -236,6 +236,7 @@ import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
 import { DASHBOARD_EVERY_MS, sendPlayCounts } from "./services/trash-pull-dashboard.js";
 import { checkStreams, removeMemberStreams, PLATFORM_NAMES } from "./services/stream-alerts.js";
 import { STREAM_PREFIX, handleStreamComponent, streamProviders } from "./commands/streams.js";
+import { watchPrivateReplies } from "./services/private-reply-cleanup.js";
 
 // GuildMembers is a privileged intent: it must also be enabled for this bot
 // application under "Server Members Intent" in the Discord Developer Portal,
@@ -1059,6 +1060,8 @@ if (config.MESSAGE_CONTENT_INTENT) {
 }
 
 client.on(Events.InteractionCreate, async interaction => {
+  // First and at once: collectors get this same interaction next, and their answers must be noticed too.
+  watchPrivateReplies(interaction);
   try {
     const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 

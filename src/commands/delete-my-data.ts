@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ChatInputCommandInteraction } from "discord.js";
 import { prisma } from "../database.js";
 import { deleteMyData } from "../services/data-deletion.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 // "Delete my data" lives in Discord, where Discord itself proves who is asking (the website has no sign-in page for it).
 // A preview says what goes, and nothing is deleted until the member presses the confirm button. It calls the same
@@ -29,6 +30,7 @@ export async function executeDeleteMyData(interaction: ChatInputCommandInteracti
   try {
     await choice.deferUpdate();
     const done = await deleteMyData(prisma, interaction.user.id);
+    keepPrivateReply(interaction); // the only record of what was deleted
     await interaction.editReply({ content: fr
       ? `Tes données ont été supprimées : ${done.characters} personnage(s) et ${done.account ? "ton compte du site" : "aucun compte du site"}. Pour effacer aussi ce PC, appuie sur « Réinitialiser ce compagnon » dans le compagnon.`
       : `Your data was deleted: ${done.characters} character(s) and ${done.account ? "your website account" : "no website account"}. To clear this PC too, press “Reset this companion” in the companion.`, components: [] });

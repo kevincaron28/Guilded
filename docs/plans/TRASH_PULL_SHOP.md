@@ -110,6 +110,9 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
   has its own shape on the ground (`scripts/shop_sigils.py`); the eight trails are larger and brighter; six colours changed only the cloth and
   now change the metal, bone or fur and the flame too; the painted frames carry their sign at three places. An outfit shows what was painted
   for it and can be seen whole on the hero (`shop.ts` LOOKS); each piece is still got by itself, with no set price and no countdown.
+- **With the class powers** (1.3.4, 28 December 2026): a bought PULL keeps its own shape on the ground, and the class's ending (cracks, roots, smoke,
+  frost, traps) plays over it in the bought PULL's colour. A rogue's shadows wear the outfit. A druid who turns into the bear shows the bear for as
+  long as it lasts, then outfit and wings come back; the companion and the trail stay. Pictures: scenes `shop-power-<hero>`.
 - **Rules read on 27 December 2026**: Google Play payments policy (currency only in the title it was bought for; the shown price matches
   Play's); Quebec Consumer Protection Act 187.1 to 187.5 (no expiry date on what is paid in advance; not settled for game coins); the EU
   consumer agencies' principles on in-game currency, March 2025 (not binding: real prices shown, packs that match). Not read: Quebec's

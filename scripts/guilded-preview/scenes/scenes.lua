@@ -166,5 +166,21 @@ scene("page-epgp-core", page("EPGP", function()
   core.pool = true; NS.getSettings().activeCore = core.name
   NS.runCommand("award \"" .. NS.playerName() .. "\" 50 Raid attendance"); NS.openToolsPage("EPGP")
 end))
+-- The second in-game check (28 Dec 2026): two long waiting groups open at once, scrolled to each group's end, and the longest rules line.
+local function manyWaiting(at)
+  return popup(function()
+    GuildedPromotion.ready, GuildedPromotion.steps[1].ready = {}, {}
+    local real, rows = NS.promotion.waiting, {}
+    for i = 1, 135 do rows[i] = { display = ROSTER[(i - 1) % 24 + 1][1], daysLeft = 0, reason = i <= 62 and "voice:40:180" or nil } end
+    NS.promotion.waiting = function() return rows end
+    NS.promotion.open(); GuildedPromotionPanel.scrolled = 0; NS.promotion.scroll(at); NS.promotion.waiting = real
+  end)
+end
+scene("window-promotion-many-first", manyWaiting(840))
+scene("window-promotion-many-last", manyWaiting(9999))
+scene("window-dungeons-small-provisional", function()
+  local board = NS.getDb().dungeonBoard; local before = board.provisionalTargets
+  board.provisionalTargets = true; S["window-dungeons-small"](); board.provisionalTargets = before
+end)
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

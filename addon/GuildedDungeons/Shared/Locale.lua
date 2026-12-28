@@ -575,6 +575,7 @@ local DE = {
   ["%s: %d thing(s) to fix (see Me)."] = "%s: %d Problem(e) zu beheben (siehe Ich).",
   ["%s: +%d points (season %d)."] = "%s: +%d Punkte (Saison %d).",
   ["%s: best %d distinct routes. * = provisional target; shared and locked for the season."] = "%s: beste %d unterschiedliche Routen. * = vorl\195\164ufige Zielzeit; f\195\188r die Saison gemeinsam festgelegt.",
+  ["%s: best %d distinct routes. * = provisional target."] = "%s: beste %d unterschiedliche Routen. * = vorl\195\164ufige Zielzeit.",
   ["%s: best %d distinct routes. Verified route evidence required."] = "%s: beste %d unterschiedliche Routen. Gepr\195\188fte Routennachweise erforderlich.",
   ["%s: dungeon score %d (%d dungeons)"] = "%s: Dungeon-Wertung %d (%d Dungeons)",
   ["+"] = "+",
@@ -1380,6 +1381,7 @@ local ES = {
   ["%s: %d thing(s) to fix (see Me)."] = "%s: %d problema(s) por resolver (ver Yo).",
   ["%s: +%d points (season %d)."] = "%s: +%d puntos (temporada %d).",
   ["%s: best %d distinct routes. * = provisional target; shared and locked for the season."] = "%s: las %d mejores rutas distintas. * = tiempo objetivo provisional; compartido y fijo para la temporada.",
+  ["%s: best %d distinct routes. * = provisional target."] = "%s: las %d mejores rutas distintas. * = tiempo provisional.",
   ["%s: best %d distinct routes. Verified route evidence required."] = "%s: las %d mejores rutas distintas. Se requieren pruebas de ruta verificadas.",
   ["%s: dungeon score %d (%d dungeons)"] = "%s: puntuaci\195\179n de mazmorra %d (%d mazmorras)",
   ["+"] = "+",
@@ -2167,6 +2169,7 @@ FR["Level %d"] = "Niveau %d"
 FR["Levels %d-%d"] = "Niveaux %d-%d"
 FR["%s: best %d distinct routes. Verified route evidence required."] = "%s : %d meilleurs parcours. Preuves de parcours requises."
 FR["%s: best %d distinct routes. * = provisional target; shared and locked for the season."] = "%s : %d meilleurs parcours. * = cible provisoire; commune et fixe pour la saison."
+FR["%s: best %d distinct routes. * = provisional target."] = "%s : %d meilleurs parcours. * = cible provisoire."
 FR["No scores yet."] = "Aucun score."
 FR["Bracket"] = "Tranche"
 FR["Group above the level range: -%d%%"] = "Groupe au-dessus de la plage de niveaux : -%d%%"

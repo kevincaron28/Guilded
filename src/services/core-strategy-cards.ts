@@ -32,6 +32,13 @@ export const STRATEGY_RAIDS: readonly StrategyRaid[] = [
 export const strategyRaidFor = (raidSize: number | null, edition: string): StrategyRaid | null =>
   edition === "forever" ? STRATEGY_RAIDS.find((entry) => entry.size === raidSize) ?? null : null;
 
+/** Every raid with a guide, the core's own first: a core's channel holds them all (Kevin, 28 December 2026). None on the other WoW versions. */
+export const strategyRaidsFor = (raidSize: number | null, edition: string): readonly StrategyRaid[] =>
+  edition === "forever" ? [...STRATEGY_RAIDS].sort((a, b) => Number(b.size === raidSize) - Number(a.size === raidSize)) : [];
+
+/** The "boss" key under which another raid's own list is kept. No boss has it, so it never opens a form. */
+export const RAID_LIST_KEY = "overview";
+
 export function findStrategyBoss(raidKey: string, key: string): { raid: StrategyRaid; boss: StrategyBoss } | null {
   const found = STRATEGY_RAIDS.find((entry) => entry.key === raidKey);
   const boss = found?.bosses.find((entry) => entry.key === key);
@@ -57,7 +64,7 @@ export function bossCard(boss: StrategyBoss, plan: string, planAt: Date | null, 
 }
 
 /** The pinned list on top. `link` gives a boss card's address once it is posted. */
-export function strategyList(input: { raid: StrategyRaid | null; planned: ReadonlySet<string>; link: (key: string) => string | null; chatChannelId: string | null; raidSize: number | null; guide?: boolean }, lang: Lang): StrategyCard {
+export function strategyList(input: { raid: StrategyRaid | null; planned: ReadonlySet<string>; link: (key: string) => string | null; chatChannelId: string | null; raidSize: number | null; guide?: boolean; others?: readonly { name: string; link: string | null }[] }, lang: Lang): StrategyCard {
   const fr = lang === "fr", { raid: current, planned } = input;
   const about = [
     input.guide
@@ -65,17 +72,28 @@ export function strategyList(input: { raid: StrategyRaid | null; planned: Readon
       : fr ? "Seul ce core lit ce salon. Ses officiers écrivent les plans." : "Only this core reads this channel. Its officers write the plans.",
     ...(input.chatChannelId ? [fr ? `Questions et idées : <#${input.chatChannelId}>.` : `Questions and ideas: <#${input.chatChannelId}>.`] : [])
   ];
+  const others = input.others?.length
+    ? ["", `**${current ? fr ? "Aussi dans ce salon :" : "Also in this channel:" : fr ? "Dans ce salon :" : "In this channel:"}** ` + input.others.map((entry) => entry.link ? `[${entry.name}](${entry.link})` : entry.name).join(" · ")] : [];
   if (!current) {
     const next = input.raidSize === null
-      ? fr ? "Choisis la taille du core (`/core edit` > Taille et rôles) : une fiche par boss arrive ici." : "Set the core's size (`/core edit` > Size & roles) and a card per boss appears here."
+      ? others.length ? fr ? "Choisis la taille du core (`/core edit` > Taille et rôles) : son raid passe en premier." : "Set the core's size (`/core edit` > Size & roles) and its own raid comes first."
+      : fr ? "Choisis la taille du core (`/core edit` > Taille et rôles) : une fiche par boss arrive ici." : "Set the core's size (`/core edit` > Size & roles) and a card per boss appears here."
       : fr ? "Aucune liste de boss pour cette taille : les officiers peuvent écrire leurs plans directement ici." : "There is no boss list for this size: officers can write their plans here directly.";
-    return { title: fr ? "Stratégies" : "Strategies", description: [...about, "", next].join("\n"), color: LIST_COLOR };
+    return { title: fr ? "Stratégies" : "Strategies", description: [...about, "", next, ...others].join("\n"), color: LIST_COLOR };
   }
+  return { title: `${current.name} · ${fr ? "stratégies" : "strategies"}`, color: LIST_COLOR, description: [...about, "", ...bossLines(current, planned, input.link, !!input.guide, lang), ...others].join("\n") };
+}
+
+/** Another raid's own list, above its cards. */
+export const raidList = (raid: StrategyRaid, planned: ReadonlySet<string>, link: (key: string) => string | null, lang: Lang): StrategyCard =>
+  ({ title: `${raid.name} · ${lang === "fr" ? "stratégies" : "strategies"}`, color: LIST_COLOR, description: bossLines(raid, planned, link, true, lang).join("\n") });
+
+function bossLines(current: StrategyRaid, planned: ReadonlySet<string>, linkOf: (key: string) => string | null, guide: boolean, lang: Lang): string[] {
+  const fr = lang === "fr";
   const lines = current.bosses.map((boss) => {
-    const link = input.link(boss.key);
-    return `${planned.has(boss.key) ? input.guide ? "📝" : "✅" : "▫️"} ${link ? `[${boss.name}](${link})` : boss.name}`;
+    const link = linkOf(boss.key);
+    return `${planned.has(boss.key) ? guide ? "📝" : "✅" : "▫️"} ${link ? `[${boss.name}](${link})` : boss.name}`;
   });
   const done = current.bosses.filter((boss) => planned.has(boss.key)).length;
-  return { title: `${current.name} · ${fr ? "stratégies" : "strategies"}`, color: LIST_COLOR,
-    description: [...about, "", ...lines, "", input.guide ? fr ? `**📝 Notes de nos officiers : ${done} sur ${current.bosses.length}**` : `**📝 Notes from our officers: ${done} of ${current.bosses.length}**` : fr ? `**Plans écrits : ${done} sur ${current.bosses.length}**` : `**Plans written: ${done} of ${current.bosses.length}**`].join("\n") };
+  return [...lines, "", guide ? fr ? `**📝 Notes de nos officiers : ${done} sur ${current.bosses.length}**` : `**📝 Notes from our officers: ${done} of ${current.bosses.length}**` : fr ? `**Plans écrits : ${done} sur ${current.bosses.length}**` : `**Plans written: ${done} of ${current.bosses.length}**`];
 }

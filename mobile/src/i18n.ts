@@ -239,7 +239,6 @@ const copy = {
   toolsRaidNight: { en: "RAID NIGHT", fr: "SOIR DE RAID" },
   toolsGuild: { en: "GUILD LIFE", fr: "VIE DE GUILDE" },
   toolsOfficer: { en: "OFFICERS", fr: "OFFICIERS" },
-  toolDescGroups: { en: "Find a dungeon or PvP group", fr: "Trouve un groupe de donjon ou JcJ" },
   toolDescCrafting: { en: "Ask a crafter, see who makes what", fr: "Demande à un artisan, vois qui fabrique quoi" },
   toolDescMap: { en: "Where guildmates are right now", fr: "Où sont tes coéquipiers en ce moment" },
   toolDescRoster: { en: "Soft reserves, loot tonight, your characters", fr: "Réserves, butin de ce soir, tes personnages" },

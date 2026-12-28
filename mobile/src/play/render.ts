@@ -395,22 +395,22 @@ function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now
   if (!look) return;
   let at = fx.trails.get(whose);
   if (!at) { at = { x, y, n: 0, drops: [] }; fx.trails.set(whose, at); }
-  const dx = x - at.x, dy = y - at.y, gone = Math.hypot(dx, dy), gap = (look.steps ? 21 : 13) * (fx.lowEnd ? 2 : 1);
+  const dx = x - at.x, dy = y - at.y, gone = Math.hypot(dx, dy), gap = (look.steps ? 23 : 14) * (fx.lowEnd ? 2 : 1);
   if (gone > 260) { at.x = x; at.y = y; }
   else if (gone >= gap) {
-    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 7 : (Math.random() - 0.5) * 16;
+    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 9 : (Math.random() - 0.5) * 18;
     const d = at.drops[i] ??= { x: 0, y: 0, at: 0, bit: "", turn: 0, size: 0 };
     d.x = x - (dy / gone) * off; d.y = y + 11 + (dx / gone) * off * (look.steps ? 0.7 : 1); d.at = now;
     d.bit = `shop:bit:${look.bits[Math.floor(Math.random() * look.bits.length)]!}`;
     d.turn = look.steps ? Math.atan2(dy, dx) + Math.PI / 2 : look.turns ? Math.random() * 6.28 : (Math.random() - 0.5) * 0.7;
-    d.size = look.steps ? 17 : 17 + Math.random() * 8;
+    d.size = look.steps ? 22 : 21 + Math.random() * 9;
     at.x = x; at.y = y; at.n++;
   }
   for (const d of at.drops) {
     const p = (now - d.at) / TRAIL_MS;
     if (p >= 1) continue;
-    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : Math.min(1, (1 - p) * 1.7);
-    lights.fit("fx:dot", d.x, d.y, d.size * 2.9 * (1 - 0.35 * p), 0, c4(r, g, b, 0.4 * a));
+    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : Math.min(1, (1 - p) * 2.4);
+    lights.fit("fx:dot", d.x, d.y, d.size * 3.1 * (1 - 0.35 * p), 0, c4(r, g, b, 0.6 * a));
     out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
   }
 }

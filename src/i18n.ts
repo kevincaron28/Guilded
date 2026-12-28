@@ -479,6 +479,8 @@ const STRINGS = {
   "panel.link": { en: "Link a character", fr: "Lier un personnage" },
   "panel.refresh": { en: "Refresh", fr: "Actualiser" },
   "panel.mainMenu": { en: "Set as main…", fr: "Définir comme principal…" },
+  "panel.mainGuess": { en: "⭐ **{name}** is only our guess for your main. Pick it in **Set as main…** to confirm it, or pick another one.", fr: "⭐ **{name}** est seulement notre supposition pour ton principal. Choisis-le dans **Définir comme principal…** pour le confirmer, ou choisis-en un autre." },
+  "panel.mainConfirm": { en: "Our guess for your main: pick it to confirm", fr: "Notre supposition : choisis-le pour confirmer" },
   "panel.unlinkMenu": { en: "Unlink…", fr: "Délier…" },
   "panel.mainDone": { en: "✅ **{name}** is now your main.", fr: "✅ **{name}** est maintenant ton principal." },
   "panel.unlinkAsk": { en: "Unlink **{name}**? Its history is kept and you can link it back any time.", fr: "Délier **{name}** ? Son historique est conservé et tu peux le relier à nouveau en tout temps." },

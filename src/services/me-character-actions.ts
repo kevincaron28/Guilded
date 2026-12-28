@@ -25,7 +25,7 @@ type Db = Pick<PrismaClient, "character" | "member" | "guildSettings" | "charact
 /** The notice shown above the table after an action (the redirect carries ?char=<key>). */
 export function meCharacterNotice(key: string | null, t: (en: string, fr: string) => string): { text: string; error: boolean } | null {
   switch (key) {
-    case "main": return { text: t("Main character changed.", "Personnage principal changé."), error: false };
+    case "main": return { text: t("Main character saved.", "Personnage principal enregistré."), error: false };
     case "unlinked": return { text: t("Character unlinked. To link it back, open /character list in Discord and use the Link step (it lists your own unlinked characters).", "Personnage délié. Pour le relier, ouvrez /character list dans Discord et utilisez l'étape Lier (elle liste vos propres personnages déliés)."), error: false };
     case "gone": return { text: t("That character was already unlinked.", "Ce personnage était déjà délié."), error: true };
     case "slow": return { text: t("Too many changes. Wait a few minutes and try again.", "Trop de changements. Attendez quelques minutes et réessayez."), error: true };

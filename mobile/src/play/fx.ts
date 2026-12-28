@@ -272,6 +272,8 @@ export class Fx {
     return at;
   }
   private wolf: { x: number; y: number } | undefined;
+  /** The colour of the PULL I wear from the shop, if any: my class's ending throws that one, so the two read as one blast. */
+  pullColor: readonly number[] | null = null;
   private ended: { x: number; y: number; at: number }[] = [];
 
   /** A class's PULL leaves something behind: its colours thrown out once, over the blast. */
@@ -279,7 +281,7 @@ export class Fx {
     this.ended = this.ended.filter((e) => now - e.at < 900); // two heroes' endings can be on the screen together
     if (this.ended.some((e) => e.x === x && e.y === y)) return;
     this.ended.push({ x, y, at: now });
-    const c = ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
+    const w = this.pullColor, c: Rgba = w ? [w[0]!, w[1]!, w[2]!, 1] : ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
     this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42);
     this.burst(x, y, 26, { sprite: hero === "rogue" ? "fx:puff" : "fx:star", color: c, speed: [140, 460], life: [0.5, 1], size: hero === "rogue" ? [30, 54] : [12, 22], additive: hero !== "rogue", spin: 5, drag: 2 });
     if (hero === "priest" || hero === "druid") this.burst(x, y, 16, { sprite: "fx:star", color: [0.55, 1, 0.6, 1], speed: [20, 90], life: [0.7, 1.2], size: [8, 14], additive: true, ay: -130, spin: 4 });

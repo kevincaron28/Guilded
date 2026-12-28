@@ -397,7 +397,7 @@ function drawBindings(canvas: SkCanvas, k: NonNullable<typeof made>, images: Ima
 }
 
 /** What flies or shines over the fighters: falling stars, a priest's shield of light, a rogue's smoke, the bolt from the sky. */
-function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, run: RunState, t: number, alpha: number): void {
+function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, run: RunState, fx: Fx, t: number, alpha: number): void {
   const glow = batch(), veil = batch();
   for (const h of POWERED) {
     const p = h.pow;
@@ -434,7 +434,7 @@ function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: 
     } else if (e.k === "ending") {
       // the ground answers a warrior's slam and a druid's call: cracks, or roots, running out from the hero
       const root = HEROES[e.d]?.id === "druid", ice = HEROES[e.d]?.id === "mage", life = e.ttl / 20, far = r * Math.min(1, 1.25 - life);
-      if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
+      if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, fx.pullColor ? life * 0.55 : life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
       else if (root || HEROES[e.d]?.id === "warrior") {
         const path = Skia.PathBuilder.Make(); // one path for all of them
         for (let i = 0; i < 11; i++) {
@@ -657,6 +657,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
+  fx.pullColor = pullArt?.color ?? null;
   fx.watch(run, now);
   const groundFx = batch();
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
@@ -1213,7 +1214,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     canvas.drawPath(built, k.stroke);
   }
 
-  if (run.pow) drawPowersAbove(canvas, k, images, run, t, alpha);
+  if (run.pow) drawPowersAbove(canvas, k, images, run, fx, t, alpha);
 
   // ---- particles ----
   const pAdd = batch(), pNorm = batch();

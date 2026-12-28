@@ -1,7 +1,7 @@
 import { cleanCharacterName } from "./character-display.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { lockDungeonCalendar } from "./dungeon-calendar-lock.js";
-import { reconcileEvidenceAwards } from "./dungeon-evidence-awards.js";
+import { reconcileEvidenceAwards, type EvidenceHistory } from "./dungeon-evidence-awards.js";
 import { findCharacter } from "./character-match.js";
 
 // A guildmate who was in a run but not linked to a Discord member when it was imported is stored
@@ -17,13 +17,15 @@ type Tx = Pick<Prisma.TransactionClient, "dungeonRun" | "dungeonSeason" | "dunge
 /** Held rows older than this are left alone (matches the relay's 30-day window with slack). */
 export const HELD_CREDIT_MAX_AGE_MS = 45 * 24 * 3600 * 1000;
 const HELD_CREDIT_ROWS = 500;
+/** Runs credited per upload: this happens inside the upload's own transaction (60 s), and one that runs out of time credits nothing at all. */
+export const HELD_CREDIT_RUNS = 25;
 
 export async function creditHeldRunPlayers(tx: Tx, guildId: string,
   characters: readonly { name: string; realm: string; memberId: string }[], actorId: string, now = new Date()): Promise<{ players: number; runs: number }> {
   if (!tx.dungeonRunPlayer) return { players: 0, runs: 0 }; // in-memory test adapters without run players
   if (!characters.length) return { players: 0, runs: 0 };
   // Names first, then only the rows under a linked name: a busy guild has thousands of rows of players nobody links, and the first
-  // 500 of them used to hide a newly linked member's for good. Every row read below is credited, so the rest follows on the next import.
+  // 500 of them used to hide a newly linked member's for good. The rows of the first HELD_CREDIT_RUNS runs are credited, so the rest follows on the next imports.
   const waiting = { memberId: null, run: { guildId, valid: true, state: "COMPLETED", endedAt: { gte: new Date(now.getTime() - HELD_CREDIT_MAX_AGE_MS) } } };
   const names = (await tx.dungeonRunPlayer.groupBy({ by: ["character"], where: waiting })).map((row) => row.character).filter((name) => findCharacter(characters, name, ""));
   if (!names.length) return { players: 0, runs: 0 };
@@ -38,14 +40,16 @@ export async function creditHeldRunPlayers(tx: Tx, guildId: string,
   let players = 0;
   for (const row of held) {
     const found = findCharacter(characters, row.character, "");
-    if (!found) continue;
+    if (!found || (!byRun.has(row.runId) && byRun.size >= HELD_CREDIT_RUNS)) continue;
     await tx.dungeonRunPlayer.update({ where: { id: row.id }, data: { memberId: found.memberId } });
     players++;
     (byRun.get(row.runId) ?? byRun.set(row.runId, new Set()).get(row.runId)!).add(found.memberId);
   }
   if (!byRun.size) return { players: 0, runs: 0 };
   await lockDungeonCalendar(tx);
-  for (const [runId, memberIds] of byRun) await reconcileEvidenceAwards(tx, guildId, runId, [...memberIds], actorId, now);
+  // Every member is set above, so the runs read for the first one hold for all of them.
+  const history: EvidenceHistory = { weeks: new Map() };
+  for (const [runId, memberIds] of byRun) await reconcileEvidenceAwards(tx, guildId, runId, [...memberIds], actorId, now, history);
   return { players, runs: byRun.size };
 }
 

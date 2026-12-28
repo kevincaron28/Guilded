@@ -85,7 +85,19 @@ export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: numb
   </Animated.View>;
 });
 
-/** The PULL button: it fills with every kill, and beats once it is charged. */
+/** Where the PULL sits: over the bottom edge, in from the right, this wide; a touch this close around it counts. */
+export const PULL_UP = 18;
+const PULL_IN = 14, PULL_SIZE = 92, PULL_NEAR = 14;
+/** Is this touch on the PULL? The screen's own touch layer asks. `bottom`: as the button's own. */
+export function pullAt(x: number, y: number, width: number, height: number, bottom: number): boolean {
+  const right = width - PULL_IN, low = height - bottom;
+  return x > right - PULL_SIZE - PULL_NEAR && x < right + PULL_NEAR && y > low - PULL_SIZE - PULL_NEAR && y < low + PULL_NEAR;
+}
+
+/**
+ * The PULL button: it fills with every kill, and beats once it is charged. Touches go through it to the screen's touch layer,
+ * which hears the thumb on the stick too; its own press is for a screen reader and a keyboard.
+ */
 export const PullButton = memo(function PullButton({ lang, charge, ready, heal, bottom, onPull }: { lang: Lang; charge: number; ready: boolean; heal: number; bottom: number; onPull: () => void }) {
   const beat = useSharedValue(1);
   useEffect(() => {
@@ -93,8 +105,8 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
     else { cancelAnimation(beat); beat.value = withTiming(1, { duration: 120 }); }
   }, [ready, beat]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
-  return <Animated.View style={[st.pullWrap, { bottom }, style]} pointerEvents={ready ? "auto" : "none"}>
-    <Pressable onPress={onPull} accessibilityRole="button" accessibilityLabel={w(lang, "pullName")} accessibilityState={{ disabled: !ready }} hitSlop={14}
+  return <Animated.View style={[st.pullWrap, { bottom }, style]} pointerEvents="none">
+    <Pressable onPress={onPull} accessibilityRole="button" accessibilityLabel={w(lang, "pullName")} accessibilityState={{ disabled: !ready }}
       style={[st.pull, ready && st.pullReady]}>
       {ready ? null : <View style={[st.pullFill, { height: `${charge * 100}%` as const }]} />}
       <Text style={[st.pullText, ready && st.pullTextReady]} numberOfLines={1} adjustsFontSizeToFit>{w(lang, "pull")}</Text>
@@ -195,8 +207,8 @@ const st = StyleSheet.create({
   combo: { position: "absolute", right: 14, alignItems: "flex-end" },
   comboN: { ...TITLE, textShadowColor: "#000", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   comboWord: { color: "#ffe9c4", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginTop: -4, textShadowColor: "#000", textShadowRadius: 5 },
-  pullWrap: { position: "absolute", right: 14 },
-  pull: { width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(24,12,6,0.82)", borderWidth: 4, borderColor: "#6b4a2a", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  pullWrap: { position: "absolute", right: PULL_IN },
+  pull: { width: PULL_SIZE, height: PULL_SIZE, borderRadius: 46, backgroundColor: "rgba(24,12,6,0.82)", borderWidth: 4, borderColor: "#6b4a2a", alignItems: "center", justifyContent: "center", overflow: "hidden" },
   pullReady: { backgroundColor: "#ff6a1a", borderColor: "#ffe08a", shadowColor: "#ff7a1a", shadowOpacity: 1, shadowRadius: 20, elevation: 14 },
   pullFill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(255,120,30,0.5)" },
   pullText: { ...TITLE, color: "rgba(255,235,205,0.55)", fontSize: 22, width: 80, textAlign: "center" },

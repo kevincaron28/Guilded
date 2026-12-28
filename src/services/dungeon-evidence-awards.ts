@@ -8,23 +8,38 @@ import { qualifiedAchievements, type AchievementKey } from "./dungeon-achievemen
 type Tx=Pick<Prisma.TransactionClient,"dungeonRun"|"dungeonSeason"|"dungeonPointTransaction"|"dungeonAchievement"|"auditLog">;
 const awardSources=["rule:completion","rule:weeklyVariety","evidence:completion","evidence:weeklyVariety"];
 
+const COMPLETED={valid:true,state:"COMPLETED",durationSec:{not:null},endedAt:{not:null}} satisfies Prisma.DungeonRunWhereInput;
+
+/** Every run of the guild's bracketed (v2) seasons with its players: the whole history, so megabytes in a busy guild. */
+async function loadRuns(tx:Tx,guildId:string) {
+  const bracketed=(await tx.dungeonSeason.findMany({where:{guildId},select:{id:true,ratingRules:true}})).filter(season=>validBracketedRules(season.ratingRules)).map(season=>season.id);
+  return bracketed.length ? tx.dungeonRun.findMany({where:{...COMPLETED,guildId,seasonId:{in:bracketed}},include:{players:true,season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]}) : [];
+}
+
+// A day of slack each side of the reset week; weekStart decides below.
+const loadWeek=(tx:Tx,guildId:string,week:number)=>tx.dungeonRun.findMany({where:{...COMPLETED,guildId,endedAt:{gte:new Date(week-86_400_000),lt:new Date(week+8*86_400_000)}},
+  include:{season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]});
+
+/** Runs already read, shared by several calls in ONE transaction that changes no run or run player in between (dungeon-held-credit.ts).
+ * Without it each call reads the whole history again: 74 runs credited in one upload took longer than its transaction may (28 Dec 2026). */
+export interface EvidenceHistory { runs?:Awaited<ReturnType<typeof loadRuns>>; weeks:Map<number,Awaited<ReturnType<typeof loadWeek>>> }
+
 /** Called under the guild/calendar locks. Re-evaluate affected account/weeks,
  * append compensating entries, never rewrite a ledger row or a finalized season.
  * Achievement state is a projection; every source/revocation change is audited. */
-export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:string,memberIds:string[],actorId:string,now:Date) {
+export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:string,memberIds:string[],actorId:string,now:Date,history:EvidenceHistory={weeks:new Map()}) {
   const deltas=new Map<string,number>();
   if(!memberIds.length) return deltas;
   const config=sharedDungeonConfig();
   // Bounded loads (audit 2 Dec 2026), same results as reading every run: only runs of bracketed (v2) seasons can be eligible, the
   // ledger is corrected only for runs ending in the changed run's week, and an achievement's current run is read by its id.
-  const completed={guildId,valid:true,state:"COMPLETED",durationSec:{not:null},endedAt:{not:null}} satisfies Prisma.DungeonRunWhereInput;
+  const completed={...COMPLETED,guildId};
   const changed=await tx.dungeonRun.findFirst({where:{...completed,id:changedRunId},select:{endedAt:true}});
   if(!changed?.endedAt) return deltas;
   const affectedWeek=weekStart(changed.endedAt).getTime();
-  const bracketed=(await tx.dungeonSeason.findMany({where:{guildId},select:{id:true,ratingRules:true}})).filter(season=>validBracketedRules(season.ratingRules)).map(season=>season.id);
-  const runs=bracketed.length ? await tx.dungeonRun.findMany({where:{...completed,seasonId:{in:bracketed}},include:{players:true,season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]}) : [];
-  // A day of slack each side of the reset week; weekStart below decides.
-  const weekRuns=await tx.dungeonRun.findMany({where:{...completed,endedAt:{gte:new Date(affectedWeek-86_400_000),lt:new Date(affectedWeek+8*86_400_000)}},include:{season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]});
+  const runs=history.runs??=await loadRuns(tx,guildId);
+  const weekRuns=history.weeks.get(affectedWeek)??await loadWeek(tx,guildId,affectedWeek);
+  history.weeks.set(affectedWeek,weekRuns);
   const eligible=runs.flatMap(run=>{
     if(!run.season || !validBracketedRules(run.season.ratingRules) || run.runRef.startsWith("SIM-")) return [];
     const rules=withIntegrityWindow(run.season.ratingRules,run.season.startsAt,run.season.endsAt);

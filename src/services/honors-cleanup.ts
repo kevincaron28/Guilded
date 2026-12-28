@@ -8,6 +8,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 // - Everyday cards (achievements, badges, promotions, bank donors) leave after `cleanupKeepDays` days (2 by default).
 // - Bigger moments (raid boss kills, Hardcore deaths, the server's anniversary) leave after a week.
 // - The weekly MVP stays until the next one is posted, so there is always one: older weeks leave.
+// - Where officers gave the weekly MVP and the monthly top 3 their own channel (awardsChannelId), only replaced weekly MVPs leave it.
 // - Always kept: pinned posts, posts with a thread, the monthly podium, anyone else's posts, and any post this file does not recognise.
 // A post is recognised by the delivery it came from (the job id every queued post carries, or the badge's stored message id), never by
 // its wording. Only the posts go: achievements, ranks, badges and MVP titles stay in the database.
@@ -72,7 +73,7 @@ export function honorsPostExpired(message: Post, botId: string, kind: HonorsKind
 
 type Db = Pick<PrismaClient, "communityHonors" | "discordJob" | "communityBadge">;
 type Channel = { messages: { fetch(options: { limit: number; before?: string; cache: boolean }): Promise<{ size: number; values(): IterableIterator<Message> }> } };
-export interface HonorsSweep { /** Posts read. */ read: number; removed: { id: string; kind: HonorsKind }[] }
+export interface HonorsSweep { /** Posts read. */ read: number; removed: { id: string; kind: HonorsKind }[]; /** The newest weekly MVP known, in this channel or passed in. */ latestWeek?: string | null }
 
 /** What each of the bot's posts is, from the stored deliveries and badges. Only finished deliveries of this server count. */
 async function kindsOf(database: Db, guildId: string, posts: readonly Message[]): Promise<Map<string, HonorsKind>> {
@@ -94,7 +95,8 @@ async function kindsOf(database: Db, guildId: string, posts: readonly Message[])
 
 /** Reads the channel's newest posts and removes the expired ones, oldest first. Without `apply` it only says which would go. */
 export async function sweepHonorsChannel(channel: Channel, database: Db, guildId: string, botId: string, keepDays: number, now: Date,
-  options: { apply: boolean; limit?: number; /** Tells another channel's short-lived posts apart (recap-channel.ts); this channel's kinds without it. */ kinds?: typeof kindsOf }): Promise<HonorsSweep> {
+  options: { apply: boolean; limit?: number; /** Tells another channel's short-lived posts apart (recap-channel.ts); this channel's kinds without it. */ kinds?: typeof kindsOf;
+    /** The newest weekly MVP of the other channel. */ latestWeek?: string | null }): Promise<HonorsSweep> {
   const posts: Message[] = [];
   let before: string | undefined;
   for (let page = 0; page < PAGES; page++) {
@@ -105,7 +107,7 @@ export async function sweepHonorsChannel(channel: Channel, database: Db, guildId
     if (messages.size < 100 || !before) break;
   }
   const kinds = await (options.kinds ?? kindsOf)(database, guildId, posts.filter((post) => post.author.id === botId));
-  const latestWeek = [...kinds.values()].reduce<string | null>((latest, kind) => kind.week && (!latest || kind.week > latest) ? kind.week : latest, null);
+  const latestWeek = [...kinds.values()].reduce<string | null>((latest, kind) => kind.week && (!latest || kind.week > latest) ? kind.week : latest, options.latestWeek ?? null);
   const expired = posts.filter((post) => honorsPostExpired(post, botId, kinds.get(post.id) ?? null, latestWeek, keepDays, now))
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp).slice(0, options.limit ?? HONORS_POSTS_PER_PASS);
   const removed: HonorsSweep["removed"] = [];
@@ -114,8 +116,13 @@ export async function sweepHonorsChannel(channel: Channel, database: Db, guildId
     if (options.apply) await post.delete().catch((error: unknown) => { if ((error as { code?: unknown }).code !== 10008) throw error; });
     removed.push({ id: post.id, kind: kinds.get(post.id)! });
   }
-  return { read: posts.length, removed };
+  return { read: posts.length, removed, latestWeek };
 }
+
+/** The channel chosen for the weekly MVP and the monthly top 3 (/organize honors-settings posts-channel): only replaced weekly MVPs leave it. */
+const weeklyOnly: typeof kindsOf = async (database, guildId, posts) => new Map([...await kindsOf(database, guildId, posts)].filter(([, kind]) => kind.keep === "weekly"));
+export const sweepAwardsChannel = (channel: Channel, database: Db, guildId: string, botId: string, now: Date, options: { apply: boolean; limit?: number }): Promise<HonorsSweep> =>
+  sweepHonorsChannel(channel, database, guildId, botId, DEFAULT_KEEP_DAYS, now, { ...options, kinds: weeklyOnly });
 
 /** The officer's preview: how many posts of each kind would go, how many stay, and when the oldest was posted. */
 export function honorsSweepSummary(sweep: HonorsSweep, channelId: string, lang: "en" | "fr"): string {
@@ -132,8 +139,10 @@ export function honorsSweepSummary(sweep: HonorsSweep, channelId: string, lang: 
 }
 
 /** What the next passes would remove (every expired post, not one pass's share). Removes nothing. */
-export const previewHonorsCleanup = (channel: Channel, database: Db, guildId: string, botId: string, keepDays: number, now = new Date()): Promise<HonorsSweep> =>
-  sweepHonorsChannel(channel, database, guildId, botId, keepDays, now, { apply: false, limit: PAGES * 100 });
+export const previewHonorsCleanup = (channel: Channel, database: Db, guildId: string, botId: string, keepDays: number, now = new Date(), latestWeek: string | null = null): Promise<HonorsSweep> =>
+  sweepHonorsChannel(channel, database, guildId, botId, keepDays, now, { apply: false, limit: PAGES * 100, latestWeek });
+export const previewAwardsCleanup = (channel: Channel, database: Db, guildId: string, botId: string, now = new Date()): Promise<HonorsSweep> =>
+  sweepAwardsChannel(channel, database, guildId, botId, now, { apply: false, limit: PAGES * 100 });
 
 let running = false;
 
@@ -145,20 +154,30 @@ export async function cleanupHonorsChannels(client: Client, database: Db, now = 
   try {
     const rows = await database.communityHonors.findMany({
       where: { cleanupEnabled: true, channelId: { not: null } },
-      select: { guildId: true, channelId: true, cleanupKeepDays: true, guild: { select: { discordId: true } } }
+      select: { guildId: true, channelId: true, awardsChannelId: true, cleanupKeepDays: true, guild: { select: { discordId: true } } }
     });
     for (const row of rows) {
       const guild = client.guilds.cache.get(row.guild.discordId);
       if (!row.channelId || !guild || !hostedPilot.allows(row.guild.discordId)) continue;
-      try {
-        const channel = await guild.channels.fetch(row.channelId);
-        if (!channel?.isTextBased()) continue;
-        const { removed } = await sweepHonorsChannel(channel as unknown as Channel, database, row.guildId, client.user.id, row.cleanupKeepDays, now, { apply: true });
-        total += removed.length;
-        if (removed.length) console.info(`Hall of fame cleanup: removed ${removed.length} post(s) from channel ${row.channelId}`);
-      } catch (error) {
-        // A channel deleted in Discord (10003) is stale settings, not a fault. Anything else is tried again next pass.
-        if ((error as { code?: unknown }).code !== 10003) console.warn(`Could not clean the hall of fame channel ${row.channelId}`, error);
+      const botId = client.user.id;
+      let latestWeek: string | null = null;
+      // The awards channel first: a newer weekly MVP there lets the hall of fame's last one go.
+      const awards = row.awardsChannelId && row.awardsChannelId !== row.channelId ? [row.awardsChannelId] : [];
+      for (const channelId of [...awards, row.channelId]) {
+        try {
+          const found = await guild.channels.fetch(channelId);
+          if (!found?.isTextBased()) continue;
+          const channel = found as unknown as Channel;
+          const { removed, latestWeek: newest } = channelId === row.channelId
+            ? await sweepHonorsChannel(channel, database, row.guildId, botId, row.cleanupKeepDays, now, { apply: true, latestWeek })
+            : await sweepAwardsChannel(channel, database, row.guildId, botId, now, { apply: true });
+          latestWeek = newest ?? null;
+          total += removed.length;
+          if (removed.length) console.info(`Hall of fame cleanup: removed ${removed.length} post(s) from channel ${channelId}`);
+        } catch (error) {
+          // A channel deleted in Discord (10003) is stale settings, not a fault. Anything else is tried again next pass.
+          if ((error as { code?: unknown }).code !== 10003) console.warn(`Could not clean the hall of fame channel ${channelId}`, error);
+        }
       }
     }
     return total;

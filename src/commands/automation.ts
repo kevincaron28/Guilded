@@ -7,7 +7,7 @@ import { automationChannelAccess } from "../services/recurring-discord.js";
 import { watchWindow } from "../services/group-watch.js";
 import { weeklyQuestionDraftSchema } from "../services/weekly-question.js";
 import { previewRaidSignupSweep, sweepSummary } from "../services/raid-signup-sweep.js";
-import { MAX_KEEP_DAYS, MOMENT_KEEP_DAYS, honorsSweepSummary, previewHonorsCleanup } from "../services/honors-cleanup.js";
+import { MAX_KEEP_DAYS, MOMENT_KEEP_DAYS, honorsSweepSummary, previewAwardsCleanup, previewHonorsCleanup } from "../services/honors-cleanup.js";
 
 export const automationCommand = new SlashCommandBuilder().setName("automation").setDescription("Optional reminders and recurring delivery")
   .setDescriptionLocalizations({ fr: "Rappels facultatifs et envois récurrents" })
@@ -125,7 +125,7 @@ async function raidCleanup(i: ChatInputCommandInteraction, guildId: string, acti
 // The hall of fame channel cleanup (services/honors-cleanup.ts): officers preview it, then switch it on. Every 6 hours once on.
 async function honorsCleanup(i: ChatInputCommandInteraction, guildId: string, action: string, fr: boolean): Promise<string> {
   const t = (en: string, french: string) => fr ? french : en;
-  const current = await prisma.communityHonors.findUnique({ where: { guildId }, select: { channelId: true, cleanupEnabled: true, cleanupKeepDays: true } });
+  const current = await prisma.communityHonors.findUnique({ where: { guildId }, select: { channelId: true, awardsChannelId: true, cleanupEnabled: true, cleanupKeepDays: true } });
   if (!current?.channelId) return t("The hall of fame isn't set up yet: press \"Set up community\" in `/setup start`.", "Le palmarès n'est pas encore en place : appuie sur « Configurer la communauté » dans `/setup start`.");
   // Previewing with other days only tries them; on saves them.
   const days = i.options.getInteger("days") ?? current.cleanupKeepDays;
@@ -138,6 +138,10 @@ async function honorsCleanup(i: ChatInputCommandInteraction, guildId: string, ac
   if (action !== "preview" || !i.guild) return `${head}\n${rules}`;
   const channel = await i.guild.channels.fetch(current.channelId).catch(() => null);
   if (!channel?.isTextBased()) return `${head}\n${t("The hall of fame channel can't be read.", "Le salon du palmarès est illisible.")}`;
-  const sweep = await previewHonorsCleanup(channel as never, prisma, guildId, i.client.user.id, days);
-  return `${head}\n${honorsSweepSummary(sweep, current.channelId, fr ? "fr" : "en")}\n${t("Nothing was removed.", "Rien n'a été retiré.")}`;
+  const lang = fr ? "fr" : "en", awardsId = current.awardsChannelId && current.awardsChannelId !== current.channelId ? current.awardsChannelId : null;
+  // The weekly MVP and monthly top 3 channel, when they have their own: only replaced weekly MVPs leave it.
+  const awardsChannel = awardsId ? await i.guild.channels.fetch(awardsId).catch(() => null) : null;
+  const awards = awardsChannel?.isTextBased() ? await previewAwardsCleanup(awardsChannel as never, prisma, guildId, i.client.user.id) : null;
+  const sweep = await previewHonorsCleanup(channel as never, prisma, guildId, i.client.user.id, days, new Date(), awards?.latestWeek ?? null);
+  return `${head}\n${honorsSweepSummary(sweep, current.channelId, lang)}${awards ? `\n<#${awardsId}> : ${honorsSweepSummary(awards, awardsId!, lang)}` : ""}\n${t("Nothing was removed.", "Rien n'a été retiré.")}`;
 }

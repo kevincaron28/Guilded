@@ -1,0 +1,241 @@
+--------- beginning of main
+12-27 22:31:20.283  1074  1318 D ImsResolver: maybeAddedImsService, packageName: com.google.android.inputmethod.latin
+12-27 22:31:20.285   900   900 D ControlsListingControllerImpl: ServiceConfig reloaded, count: 0
+12-27 22:31:20.290  1859  1859 W JobInfo : Job 'com.google.android.partnersetup/.ClientIdJobService#8192' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.290   552  1448 W JobInfo : Job 'com.google.android.partnersetup/.ClientIdJobService#8192' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.294  1266  1825 I NearbySharing: Stopping advertising because Bluetooth is disabled. [CONTEXT service_id=194 ]
+12-27 22:31:20.299  1859  1859 W JobInfo : Job 'com.google.android.partnersetup/.AppHidingJobService#12288' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.299   552   811 D WifiConfigStore: Writing to stores completed in 107 ms.
+12-27 22:31:20.302   552  2685 W JobInfo : Job 'com.google.android.partnersetup/.AppHidingJobService#12288' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.311   552   811 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=89, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10199 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-27 22:31:20.311   552   811 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=89, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10199 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-27 22:31:20.311   552   811 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=89, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10199 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-27 22:31:20.311   552   811 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=89, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10199 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-27 22:31:20.313  1542  1678 I CPController: register the profile change listener
+12-27 22:31:20.318   552   657 I RoleService: Granting default roles...
+12-27 22:31:20.322  1859  1859 W JobInfo : Job 'com.google.android.partnersetup/.InstalledAppJobService#4096' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.344  1493  1813 I AiAiCaptions: TtsSynthesizerImpl::handleRequestSuccess(): requestId: requestId: 1
+12-27 22:31:20.344   552  1448 W JobInfo : Job 'com.google.android.partnersetup/.InstalledAppJobService#4096' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+--------- beginning of system
+12-27 22:31:20.345   900   960 V WindowManagerShell: Transition requested (#9): android.os.BinderProxy@c501427 TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@166a6d4, appThread = null, debugName = null }, displayChange = null, flags = 0, debugId = 9 }
+12-27 22:31:20.345   900   960 V WindowManagerShell: RemoteTransition directly requested for (#9) android.os.BinderProxy@c501427: RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@166a6d4, appThread = null, debugName = null }
+12-27 22:31:20.347   552  1019 W Role    : Default holder doesn't have required signing certificate: com.google.android.retaildemo:6547c73dee150c103980bfdffe55cc9a011d785dd694a5f99afd8205bcaf1f80
+12-27 22:31:20.347   552  1019 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-27 22:31:20.349   900   932 V WindowManagerShell: onTransitionReady(transaction=2370821947743)
+12-27 22:31:20.349   552  1019 W Role    : Default holder doesn't have required signing certificate: com.google.android.apps.work.clouddpc:23962F4B43B9857638EA66F4D419518EAE282491ACDA4B94707BD59003C45E58
+12-27 22:31:20.349   552   577 V WindowManager: Sent Transition (#9) createdAt=12-28 03:31:20.247 via request=TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@30921d5, appThread = null, debugName = null }, displayChange = null, flags = 0, debugId = 9 }
+12-27 22:31:20.349   552   577 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-27 22:31:20.349   552   577 V WindowManager:     info={id=9 t=CLOSE f=0x0 trk=2 r=[] c=[]}
+12-27 22:31:20.349   900   960 V WindowManagerShell: onTransitionReady (#9) android.os.BinderProxy@c501427: {id=9 t=CLOSE f=0x0 trk=2 r=[] c=[]}
+12-27 22:31:20.349   900   960 V WindowManagerShell: No transition roots in (#9) android.os.BinderProxy@c501427@2 so abort
+12-27 22:31:20.350   900   960 V WindowManagerShell: Transition animation finished (aborted=true), notifying core (#9) android.os.BinderProxy@c501427@2
+12-27 22:31:20.352   430   430 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-27 22:31:20.357   900   960 V WindowManagerShell: Track 2 became idle
+12-27 22:31:20.357   900   960 V WindowManagerShell: All active transition animations finished
+12-27 22:31:20.357   552   577 V WindowManager: Finish Transition (#9): created at 12-28 03:31:20.247 collect-started=54.088ms request-sent=96.036ms started=98.421ms ready=98.411ms sent=101.215ms finished=103.935ms
+12-27 22:31:20.359   552  1448 W UserManagerService: Requested status bar icon for non-badged user 0
+12-27 22:31:20.362   552  1031 W UserManagerService: Requested status bar icon for non-badged user 0
+12-27 22:31:20.362  1493  2367 I AiAiCaptions: TtsLangFetcherImpl::fetch(). Fetching 1 lang packs is finished. Failures count: 0
+12-27 22:31:20.363   552  1019 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.WALLET
+12-27 22:31:20.363   552  1448 D TextToSpeechManagerPerUserService: Unbinding TTS engine: com.google.android.tts. Reason: client disconnection request
+12-27 22:31:20.364  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.providers.media.module]
+12-27 22:31:20.375   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.377   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.377  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.providers.media.module
+12-27 22:31:20.377  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.android.camera2]
+12-27 22:31:20.378   552   552 W Looper  : Slow dispatch took 209ms main h=com.android.server.accessibility.AccessibilityManagerService$MainHandler c=<recycled PooledLambda@4cee042> m=0
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: Retrieving snapshot for com.google.android.gms.playlog.uploader failed
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: java.util.concurrent.TimeoutException: Timed out waiting for Task
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at dkkh.n(:com.google.android.gms@242335041@24.23.35 (190800-646585959):53)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at czsy.f(:com.google.android.gms@242335041@24.23.35 (190800-646585959):11)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at czsy.j(:com.google.android.gms@242335041@24.23.35 (190800-646585959):42)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at czsy.h(:com.google.android.gms@242335041@24.23.35 (190800-646585959):4)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at com.google.android.gms.clearcut.init.ClearcutInitChimeraIntentService.b(:com.google.android.gms@242335041@24.23.35 (190800-646585959):45)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at ajjh.onHandleIntent(:com.google.android.gms@242335041@24.23.35 (190800-646585959):143)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@242335041@24.23.35 (190800-646585959):2)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at ajom.onHandleIntent(:com.google.android.gms@242335041@24.23.35 (190800-646585959):8)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at pkf.run(:com.google.android.gms@242335041@24.23.35 (190800-646585959):70)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at pke.run(:com.google.android.gms@242335041@24.23.35 (190800-646585959):152)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at emsz.run(:com.google.android.gms@242335041@24.23.35 (190800-646585959):21)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-27 22:31:20.378  1474  2265 E PhenotypeFlagCommitter: 	at java.lang.Thread.run(Thread.java:1012)
+12-27 22:31:20.378  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.as.
+12-27 22:31:20.379  2732  2732 V GraphicsEnvironment: Currently set values for:
+12-27 22:31:20.379   362   362 I Zygote  : Process 1358 exited due to signal 9 (Killed)
+12-27 22:31:20.380   552   589 D AmbientContextManagerService: onServiceRemoved
+12-27 22:31:20.380   552   589 D AmbientContextManagerPerUserService: Trying to cancel the remote request. Reason: Service destroyed.
+12-27 22:31:20.380   552   589 D AmbientContextManagerService: newServicesListLocked with service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiAmbientContextDetectionService
+12-27 22:31:20.380   552   589 D DefaultAmbientContextManagerPerUserService: Created DefaultAmbientContextManagerPerUserServiceand service type: DEFAULT and service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiAmbientContextDetectionService
+12-27 22:31:20.381  1493  2205 I AiAiEcho: AppIndexer Package:[com.google.android.as] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.381  2732  2732 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-27 22:31:20.382   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.382  1493  2205 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.as], userId:[0], reason:[package is updated.].
+12-27 22:31:20.383   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.384   552   589 I CredentialManager: CredentialManagerServiceImpl constructed for: com.google.android.gms/.auth.api.credentials.credman.service.PasswordAndPasskeyService
+12-27 22:31:20.384   552   589 I CredentialManager: newServiceInfoLocked, mInfo null, com.google.android.gms/com.google.android.gms.auth.api.credentials.credman.service.PasswordAndPasskeyService
+12-27 22:31:20.385  2732  2732 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-27 22:31:20.385   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.386   552   578 D AutofillUI: destroySaveUiUiThread(): already destroyed
+12-27 22:31:20.386   552   589 D AutofillManagerServiceImpl: Set component for user 0 as ComponentInfo{com.google.android.gms/com.google.android.gms.autofill.service.AutofillService} and info as ServiceInfo{4bbfb84 com.google.android.gms.autofill.service.AutofillService}
+12-27 22:31:20.386   552   999 V ActivityManager: Got obituary of 1358:com.google.android.ext.services
+12-27 22:31:20.387   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.388   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.389   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.390   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.391  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.bluetooth.
+12-27 22:31:20.391   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.apps.wellbeing.
+12-27 22:31:20.393   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.gms.
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.tts.
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.googlesdksetup.
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.partnersetup.
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.android.carrierdefaultapp.
+12-27 22:31:20.393  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.android.settings.
+12-27 22:31:20.394   552   589 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppIndexer Package:[com.google.android.apps.wellbeing] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.apps.wellbeing], userId:[0], reason:[package is updated.].
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppIndexer Package:[com.google.android.gms] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.gms], userId:[0], reason:[package is updated.].
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppIndexer Package:[com.google.android.tts] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.399  1493  2028 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.tts], userId:[0], reason:[package is updated.].
+12-27 22:31:20.399  1493  2493 I AiAiEcho: AppIndexer Package:[com.google.android.partnersetup] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.399  1493  2493 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.partnersetup], userId:[0], reason:[package is updated.].
+12-27 22:31:20.400  1493  2028 I AiAiEcho: AppIndexer Package:[com.google.android.googlesdksetup] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.400  1493  2028 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.googlesdksetup], userId:[0], reason:[package is updated.].
+12-27 22:31:20.400  1493  2490 I AiAiEcho: AppIndexer Package:[com.google.android.bluetooth] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.400  1493  2490 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.bluetooth], userId:[0], reason:[package is updated.].
+12-27 22:31:20.400  1493  2493 I AiAiEcho: AppIndexer Package:[com.android.carrierdefaultapp] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.400  1493  2493 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.android.carrierdefaultapp], userId:[0], reason:[package is updated.].
+12-27 22:31:20.401  2732  2732 V GraphicsEnvironment: Global.Settings values are invalid: number of packages: 0, number of values: 0
+12-27 22:31:20.401  2732  2732 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-27 22:31:20.402  1266  1825 I NearbySharing: Fast Initiation Scanning has stopped [CONTEXT service_id=194 ]
+12-27 22:31:20.402  1266  1825 I NearbySharing: Stopping FastInitiation scanning because Bluetooth is disabled. [CONTEXT service_id=194 ]
+12-27 22:31:20.402  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.cellbroadcastreceiver.
+12-27 22:31:20.403   552  2702 W JobScheduler: Job didn't exist in JobStore: 9ef433 #u0a131/8192 com.google.android.partnersetup/.ClientIdJobService
+12-27 22:31:20.404  1493  2028 I AiAiEcho: AppIndexer Package:[com.android.settings] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.404  1493  2028 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.android.settings], userId:[0], reason:[package is updated.].
+12-27 22:31:20.405   900  1003 W Looper  : Slow delivery took 1097ms SysUiBg h=com.android.systemui.qs.tileimpl.QSTileImpl$H c=null m=6
+12-27 22:31:20.406  1493  1493 I AiAiEcho: AppFetcherImpl onPackageChanged com.google.android.inputmethod.latin.
+12-27 22:31:20.407  1144  1144 D StatsLog: LAUNCHER_ALLAPPS_COUNT
+12-27 22:31:20.415  1266  1825 I NearbySharing: Dismissing HUN as there's no device nearby. [CONTEXT service_id=194 ]
+12-27 22:31:20.418  1457  2622 V ClearcutMetricXmitter: Transmission is done.
+12-27 22:31:20.419  1859  1859 W JobInfo : Job 'com.google.android.partnersetup/.RlzPingJobService#4097' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.421   552  2702 W JobInfo : Job 'com.google.android.partnersetup/.RlzPingJobService#4097' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-27 22:31:20.423  1493  2205 I AiAiEcho: AppIndexer Package:[com.google.android.cellbroadcastreceiver] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.424  1493  2205 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.cellbroadcastreceiver], userId:[0], reason:[package is updated.].
+12-27 22:31:20.430  1493  2493 I AiAiEcho: AppIndexer Package:[com.google.android.inputmethod.latin] UserProfile:[0] Enabled:[true].
+12-27 22:31:20.430  1493  2493 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.google.android.inputmethod.latin], userId:[0], reason:[package is updated.].
+12-27 22:31:20.434   552  1448 I WindowManager: Using new display size: 1080x1920
+12-27 22:31:20.440   552   552 I TransportConnection: D2dTransportService#2: Notifying [TransportManager.registerTransport()] transport = BackupTransportClient
+12-27 22:31:20.441   552  2685 I AppWidgetServiceImpl: getInstalledProvidersForProfiles() 0
+12-27 22:31:20.442   552  2685 W ParceledListSlice: Element #25 is 19828 bytes.
+12-27 22:31:20.443   552  2685 W ParceledListSlice: Element #26 is 19864 bytes.
+12-27 22:31:20.443   552  2685 W ParceledListSlice: Element #27 is 19708 bytes.
+12-27 22:31:20.443   552  2685 W ParceledListSlice: Element #28 is 19616 bytes.
+12-27 22:31:20.443   552  2685 W ParceledListSlice: Element #29 is 19728 bytes.
+12-27 22:31:20.444  1144  1188 W PackageManager: Failure retrieving text 0x7f130786 in package com.android.systemui
+12-27 22:31:20.444  1144  1188 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.content.res.Resources.getText(Resources.java:466)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.app.ApplicationPackageManager.getText(ApplicationPackageManager.java:2405)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.appwidget.AppWidgetProviderInfo.loadDescription(AppWidgetProviderInfo.java:484)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at com.android.launcher3.model.WidgetItem.<init>(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:4)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at com.android.launcher3.model.WidgetsModel.update(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:72)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at com.android.launcher3.p0.execute(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:16)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at com.android.launcher3.LauncherModel.a(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:27)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at com.android.launcher3.t0.run(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:12)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.os.Looper.loop(Looper.java:317)
+12-27 22:31:20.444  1144  1188 W PackageManager: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-27 22:31:20.441  1074  1074 D CarrierSvcBindHelper: onPackageModified: com.google.android.ext.services
+12-27 22:31:20.445   552  1031 I AppWidgetServiceImpl: getWidgetPreview() 0
+12-27 22:31:20.445  1074  1074 D CarrierSvcBindHelper: No carrier app for: 0
+12-27 22:31:20.446   552  2366 I AppWidgetServiceImpl: getWidgetPreview() 0
+12-27 22:31:20.454   552   609 D BrightnessThermalClamper: Thermal status observer already started
+12-27 22:31:20.456   900   960 V WindowManagerShell: Transition requested (#10): android.os.BinderProxy@b81d07d TransitionRequestInfo { type = CHANGE, triggerTask = null, pipTask = null, remoteTransition = null, displayChange = DisplayChange { displayId = 0, startAbsBounds = Rect(0, 0 - 320, 640), endAbsBounds = Rect(0, 0 - 1080, 1920), startRotation = -1, endRotation = -1, physicalDisplayChanged = false }, flags = 0, debugId = 10 }
+12-27 22:31:20.462  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.android.stk]
+12-27 22:31:20.474  1266  2649 I NearbySharing: A new client has bound to the NearbySharingService ClientBridge for calling package com.google.android.gms and PID 1474 [CONTEXT service_id=194 ]
+12-27 22:31:20.476   552  1448 I ActivityTaskManager: Config changes=20000d00 {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1920dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1920) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.55 fontWeightAdjustment=0}
+12-27 22:31:20.477  1144  1144 D StatsLog: LAUNCHER_ALLAPPS_COUNT
+12-27 22:31:20.481   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10110; state: ENABLED
+12-27 22:31:20.482   904  1044 I PermissionControllerServiceImpl: Updating user sensitive for uid 10199
+12-27 22:31:20.485  1074  1074 E SmsApplication: com.google.android.apps.messaging lost android:read_cell_broadcasts:  (fixing)
+12-27 22:31:20.491   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10128; state: ENABLED
+12-27 22:31:20.492  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.as]
+12-27 22:31:20.493  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.as
+12-27 22:31:20.493  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.bluetooth]
+12-27 22:31:20.492   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10137; state: ENABLED
+12-27 22:31:20.494  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.bluetooth
+12-27 22:31:20.494  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.apps.wellbeing]
+12-27 22:31:20.495  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.apps.wellbeing
+12-27 22:31:20.496   552   999 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 10136, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.496  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.gms]
+12-27 22:31:20.499   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10096; state: ENABLED
+12-27 22:31:20.499   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10104; state: ENABLED
+12-27 22:31:20.500   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10176; state: ENABLED
+12-27 22:31:20.500   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10191; state: ENABLED
+12-27 22:31:20.503   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10178; state: ENABLED
+12-27 22:31:20.504  1474  2504 W gclk    : [{0}] Failed to resolve name. status={1}
+12-27 22:31:20.504   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 1000; state: ENABLED
+12-27 22:31:20.509   552  1448 D CompatChangeReporter: Compat change id reported: 151861875; UID 10103; state: ENABLED
+12-27 22:31:20.514   552   552 W TextToSpeechManagerPerUserService: Disconnected from TTS engine
+12-27 22:31:20.515  1074  1074 E CellBroadcastUtils: getDefaultCellBroadcastReceiverPackageName: no package found
+12-27 22:31:20.515   552  2366 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.516   552  2026 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.516   552  2026 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = RECEIVE_WAP_PUSH, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.516   552   552 W ServiceConnector.Impl: mayInterruptIfRunning not supported - ignoring
+12-27 22:31:20.517   552  1199 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = SEND_SMS, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.517   552  2026 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 1001, code = READ_CELL_BROADCASTS, mode = allow, callingUid = 1001, oldMode = allow
+12-27 22:31:20.517  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.gms
+12-27 22:31:20.517  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.tts]
+12-27 22:31:20.518  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.tts
+12-27 22:31:20.518  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.googlesdksetup]
+12-27 22:31:20.519  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.googlesdksetup
+12-27 22:31:20.519  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.partnersetup]
+12-27 22:31:20.519  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.partnersetup
+12-27 22:31:20.520  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.android.carrierdefaultapp]
+12-27 22:31:20.525  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.android.carrierdefaultapp
+12-27 22:31:20.525  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.android.settings]
+12-27 22:31:20.525  1493  2753 I TextToSpeech: Disconnected from TTS engine
+12-27 22:31:20.543   552  1448 V ActivityTaskManager: Sending to IME proc com.google.android.inputmethod.latin new config {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1896dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1896) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.89 fontWeightAdjustment=0}
+12-27 22:31:20.543   552  1448 I WindowManager: Override config changes=20000d00 {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1920dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1920) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.55 fontWeightAdjustment=0} for displayId=0
+12-27 22:31:20.544   904   904 D CompatChangeReporter: Compat change id reported: 311402873; UID 10194; state: ENABLED
+12-27 22:31:20.544   904   904 D CompatChangeReporter: Compat change id reported: 323349338; UID 10194; state: ENABLED
+12-27 22:31:20.556  1542  1678 I Ma-fcf  : (REDACTED) FCF System FeatureName to check: %s
+12-27 22:31:20.556  1542  1678 I Ma-fcf  : (REDACTED) FCF: Device model check status : %s
+12-27 22:31:20.556  1542  1678 I Ma-fcf  : (REDACTED) FCF System FeatureName to check: %s
+12-27 22:31:20.556  1542  1678 I Ma-fcf  : (REDACTED) FCF: Device model check status : %s
+12-27 22:31:20.556  1542  1678 I Ma-fcf-LiOndeviceAsr: (REDACTED) #evaluate: isEnabled = %s failure reasons: %s
+12-27 22:31:20.557  1542  1678 I Ma-fcf-OndeviceAsr: (REDACTED) #evaluate: isEnabled = %s failure reasons: %s
+12-27 22:31:20.557  1542  1678 I Ma-fcf  : (REDACTED) FCF System FeatureName to check: %s
+12-27 22:31:20.557  1542  1678 I Ma-fcf  : (REDACTED) FCF: Device model check status : %s
+12-27 22:31:20.557  1542  1678 I Ma-fcf-OndeviceNlu: (REDACTED) #evaluate: isEnabled[ = %s failure reasons: %s
+12-27 22:31:20.562   552  2026 D CompatChangeReporter: Compat change id reported: 311402873; UID 10194; state: ENABLED
+12-27 22:31:20.562   552  2026 D CompatChangeReporter: Compat change id reported: 323349338; UID 10194; state: ENABLED
+12-27 22:31:20.566  1144  1144 D StatsLog: LAUNCHER_ALLAPPS_COUNT
+12-27 22:31:20.574  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.cellbroadcastreceiver]
+12-27 22:31:20.576   552   552 W AutofillManagerServiceImpl: remote service died: RemoteInlineSuggestionRenderService[ComponentInfo{com.google.android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl} 153344422 (unbound)]
+12-27 22:31:20.577   552   552 D FieldClassificationStrategy: reset(): service is not bound. Do nothing.
+12-27 22:31:20.578  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.cellbroadcastreceiver
+12-27 22:31:20.579  1144  1188 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.google.android.inputmethod.latin]
+12-27 22:31:20.580   552  1448 W WindowManager: applyWithNextDraw with mSyncState=1, Window{4dd3a92 u0 Taskbar}, com.android.server.wm.InsetsSourceProvider.updateInsetsControlPosition:384 com.android.server.wm.InsetsSourceProvider.onPostLayout:365 com.android.server.wm.InsetsStateController.onPostLayout:172 com.android.server.wm.DisplayContent.applySurfaceChangesTransaction:5040 com.android.server.wm.RootWindowContainer.applySurfaceChangesTransaction:985 com.android.server.wm.RootWindowContainer.performSurfacePlacementNoTrace:785 com.android.server.wm.RootWindowContainer.performSurfacePlacement:751 com.android.server.wm.WindowSurfacePlacer.performSurfacePlacementLoop:177 
+12-27 22:31:20.581  1144  1188 W AllAppsList: updatePromiseInstallInfo: no Activities matched updated package, removing all apps from package=com.google.android.inputmethod.latin
+12-27 22:31:20.583  1334  1334 I AppBase : AppBase.onConfigurationChanged():419 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1896dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1896) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.89 fontWeightAdjustment=0}
+12-27 22:31:20.588  1334  1334 W GoogleInputMethodService: GoogleInputMethodService.onConfigurationChanged():1644 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1920dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1920) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.55 fontWeightAdjustment=0}
+12-27 22:31:20.588  1493  2098 I AiAiCaptions: maybeDownloadModelAndUpdateComponents(): model set [en_US] is available to download.
+12-27 22:31:20.592  1334  1334 I GoogleInputMethodService: GoogleInputMethodService.onConfigurationChanged():1645 device real metrics: DisplayMetrics{density=1.0, width=1080, height=1920, scaledDensity=1.0, xdpi=160.0, ydpi=160.0}
+12-27 22:31:20.592  1334  1334 I InputMethodEntryManager: InputMethodEntryManager.notifyCurrentInputMethodEntryOnContextChanged():521 notifyCurrentInputMethodEntryOnContextChanged()
+12-27 22:31:20.593  1334  1334 I InputMethodEntryManager: InputMethodEntryManager.notifyCurrentInputMethodEntryOnContextChanged():542 Notify current input method entry changed on context change
+12-27 22:31:20.594  1074  1318 D ImsResolver: maybeAddedImsService, packageName: com.google.android.ext.services
+12-27 22:31:20.597  1334  1334 I SystemSubtypesReportModule: SystemSubtypesReportModule$3.onCurrentInputMethodEntryChanged():136 entry: en-US, source: UNSPECIFIED
+12-27 22:31:20.597  1334  1334 I KeyboardContextProvider: KeyboardContextProvider$KeyboardContextCache.createKeyboardContext():173 createKeyboardContext(): en-US, jgg@3b7a77a(com.android.inputmethod.latin.LatinIME@50840c3), {1.0 310mcc260mnc [en_US] ldltr sw1080dp w1080dp h1920dp 160dpi xlrg long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1920) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.55 fontWeightAdjustment=0}
+12-27 22:31:20.597  1334  1334 I GoogleInputMethodService: GoogleInputMethodService.onCurrentInputMethodEntryChanged():3655 onCurrentInputMethodEntryChanged(): imeDefsChanged=false, initializedEntryChanged=false, keyboardContextChanged=true
+12-27 22:31:20.598  1334  1334 I GoogleInputMethodService: GoogleInputMethodService.clearInputMethodServiceData():1613 clearInputMethodServiceData for entryChange
+12-27 22:31:20.599  1334  1334 I KeyboardHeightUtil: KeyboardHeightUtil.calculateMaxKeyboardBodyHeight():45 leave 107 height for app when ime window height:616, header height:38 and isFullscreenMode:false, so the max keyboard body height is:471
+12-27 22:31:20.600  1144  1560 D EGL_emulation: app_time_stats: avg=504.74ms min=177.93ms max=831.55ms count=2
+12-27 22:31:20.600  1334  1334 I KeyboardHeightUtil: KeyboardHeightUtil.calculateMaxKeyboardBodyHeight():45 leave 107 height for app when ime window height:616, header height:38 and isFullscreenMode:false, so the max keyboard body height is:471
+12-27 22:31:20.601  1334  1334 I KeyboardModeManager: KeyboardModeManager.onCurrentInputMethodEntryChanged():1133 Reload data for context change
+12-27 22:31:20.601  1334  13

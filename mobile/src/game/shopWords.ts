@@ -20,6 +20,9 @@ const S = {
   kindTitle: { en: "Title", fr: "Titre" },
   kindFrame: { en: "Name frame", fr: "Cadre de nom" },
   buy: { en: "Buy · {n}", fr: "Acheter · {n}" },
+  // while no coin is for sale, nothing on the page says "buy"
+  get: { en: "Get it · {n}", fr: "Obtenir · {n}" },
+  getNote: { en: "Tap again to get it.", fr: "Touche encore pour l'obtenir." },
   sure: { en: "Spend {n}?", fr: "Dépenser {n} ?" },
   sureNote: { en: "Tap again to buy it.", fr: "Touche encore pour l'acheter." },
   worth: { en: "{n} Shinies, about {price}. Or earn them by playing.", fr: "{n} brillants, environ {price}. Ou gagne-les en jouant." },
@@ -42,6 +45,7 @@ const S = {
   earnCalendar: { en: "Every seventh sign-in gift", fr: "Chaque septième cadeau de connexion" },
   earnZone: { en: "Each zone boss, the first time", fr: "Chaque boss de zone, la première fois" },
   packsTitle: { en: "Or buy some", fr: "Ou en acheter" },
+  packsHold: { en: "Packs of Shinies", fr: "Paquets de brillants" },
   packExtra: { en: "+{n} extra", fr: "+{n} en prime" },
   packsNote: { en: "They never expire, and they only buy looks. Google Play asks before you pay.", fr: "Ils n'expirent jamais et n'achètent que du style. Google Play demande avant de payer." },
   packsLater: { en: "Buying is off right now. Playing always works.", fr: "L'achat est fermé pour l'instant. Jouer marche toujours." },

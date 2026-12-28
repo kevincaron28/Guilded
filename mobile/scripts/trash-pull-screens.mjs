@@ -108,6 +108,10 @@ const SCENES = {
     for (const [key, name] of [["crow", /^(Crow Doctor|Docteur corbeau)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["stag", /^(Autumn Stag|Cerf d'automne)\./], ["moth", /^(Moth Hunter|Chasse-papillons)\./]]) {
       await pick(name); await s.shot(`shop-hold-${key}`, { fold: true }); await pick(/^(See the whole look|Voir l'ensemble)$/); await s.shot(`shop-hold-${key}-whole`, { fold: true }); await pick(/^(Just this piece|Cette pièce seule)$/); }
     await s.page.getByRole("button", { name: /^(Shinies|Brillants):/ }).first().click(); await s.page.waitForTimeout(700); await s.shot("shop-hold-purse"); } },
+  // the day the shop opens: a player from the version before, with no Shinies yet
+  "shop-day": { day: "2027-01-15", store: () => ({ ...save("young"), "trashpull.whatsnew.v1": "1.3.4", "demo.hold": "1" }), run: async (s) => {
+    await s.shot("shop-day-news", { fold: true }); await s.page.getByText(/^(Got it|Compris|OK|C'est noté)!?$/).first().click({ timeout: 3000 }).catch(() => {}); await s.page.waitForTimeout(900); await s.shot("shop-day-hub", { fold: true });
+    await s.tap("Shop", "Boutique"); await s.page.waitForTimeout(700); await s.shot("shop-day-page"); } },
   // each PULL and trail on the pedestal
   "shop-effects": { day: "2027-02-03", sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(2000, {}); a.cosmetics = { titles: [], frames: [], looks: [], shop: {} }; }), ...CLOSED }), run: async (s) => {
     await s.tap("Shop", "Boutique"); await s.tap("Effects", "Effets");

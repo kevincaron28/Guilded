@@ -5,6 +5,7 @@ import { hasPermission } from "../permissions.js";
 import { asLang } from "../i18n.js";
 import { feedUrl, regenerateFeedKey, revokeFeedKey } from "../services/stat-snapshots.js";
 import { memberTrendMessage } from "../services/member-trend.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 import { guildService, requireGuildContext } from "./context.js";
 
 // Mounted as /officer stats. Private replies. The feed address contains a secret key: it is shown once, only to the officer
@@ -89,6 +90,7 @@ export async function executeStatsFeed(interaction: ChatInputCommandInteraction)
   }
   if (!config.PUBLIC_SITE_URL) { await reply(t("This bot has no public website address set, so it cannot give a feed address.", "Ce bot n'a pas d'adresse de site public.")); return; }
   const key = await regenerateFeedKey(prisma, guildId);
+  keepPrivateReply(interaction); // the address is shown once
   const url = feedUrl(config.PUBLIC_SITE_URL, guildId, key);
   await reply(`${t("**Your Google Sheets address** (secret: anyone with it can read these server numbers; only you see this message):", "**Ton adresse Google Sheets** (secrète : seul tu vois ce message) :")}\n\`${url}\`\n${t(
     "In a Sheet, type `=IMPORTDATA(\"address\")` in cell A1. Steps and a chart recipe: docs/SERVER_STATISTICS.md. Use `action:Revoke` to stop the feed.",

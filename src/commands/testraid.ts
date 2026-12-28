@@ -8,6 +8,7 @@ import { dungeonReport } from "./import-apply.js";
 import { requireGuildContext } from "./context.js";
 import { showEpProposal } from "./ep-award.js";
 import { syncSignupEmbed } from "./raid.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 export const testRaidCommand = new SlashCommandBuilder()
   .setName("testraid")
@@ -87,6 +88,7 @@ export async function executeTestRaid(interaction: ChatInputCommandInteraction):
   }
 
   if (subcommand === "start") {
+    keepPrivateReply(interaction); // the raid ID for the next steps
     const result = await startTestRaid(prisma, {
       guildId: context.guildId,
       createdBy: interaction.user.id,

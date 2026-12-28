@@ -23,6 +23,7 @@ import { pickSignupCharacter } from "./signup-character-picker.js";
 import { ownedSignupCharacter } from "../services/signup-character.js";
 import { fillSpecsFromApplications } from "../services/application-spec.js";
 import { checkCoreMinimums, hasMinimums, minimumsRefusal } from "../services/core-minimums.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 export { APPLY_PREFIX };
 export const applicationService = createApplicationService(prisma);
@@ -204,6 +205,7 @@ export async function executeApply(interaction: ChatInputCommandInteraction): Pr
     ...(pickedRole ? { role: pickedRole } : {})
   });
   await announceApplication(interaction.guild, interaction.user.id, application);
+  keepPrivateReply(interaction); // the application ID
   await interaction.reply({ content: `Application submitted for **${core.name}**. Your application ID is \`${application.id}\`.`, flags: MessageFlags.Ephemeral });
 }
 
@@ -392,6 +394,7 @@ export async function handleApplyModal(interaction: ModalSubmitInteraction): Pro
       ...(role ? { role } : {})
     });
     await announceApplication(interaction.guild, interaction.user.id, application);
+    keepPrivateReply(interaction); // the application ID
     await interaction.editReply({ content: `Application submitted for **${core.name}**. Your application ID is \`${application.id}\`. An officer will follow up.` });
   } catch (error) {
     await interaction.editReply({ content: error instanceof Error ? error.message : "Could not submit the application." });

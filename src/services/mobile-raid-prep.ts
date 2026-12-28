@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { compareCopies, COPY_SELECT } from "./character-copies.js";
 import { createWorldBuffService, validateDrop, isWorldBuff, WORLD_BUFFS } from "./world-buffs.js";
 
 // Phone app 1.0: raid prep. (a) Which raid attunements each of my characters has done, and "mark done" (the same record as /attunement set);
@@ -98,8 +99,9 @@ export async function setAttunementFor(database: Db, discordUserId: string, body
   const offered = await guildAttunements(database, member.guildId);
   const canonical = offered.find((known) => same(known, name));
   if (!canonical) return { status: "invalid" };
-  const mine = await database.character.findMany({ where: { memberId: member.id, guildId: member.guildId }, select: { id: true, name: true, displayName: true }, take: 30 });
-  const row = mine.find((c) => same(c.name, character) || (c.displayName ? same(c.displayName, character) : false));
+  const mine = await database.character.findMany({ where: { memberId: member.id, guildId: member.guildId }, select: { id: true, ...COPY_SELECT }, take: 30 });
+  // The current copy first, so the mark never lands on an old row shown under the same name.
+  const row = [...mine].sort(compareCopies).find((c) => same(c.name, character) || (c.displayName ? same(c.displayName, character) : false));
   if (!row) return { status: "gone" };
   await database.characterAttunement.upsert({
     where: { characterId_name: { characterId: row.id, name: canonical } },

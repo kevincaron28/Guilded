@@ -3,6 +3,7 @@ import { professionSpellings } from "./profession-names.js";
 import type { Lang } from "../i18n.js";
 import { plural } from "./card-plural.js";
 import { displayCharacterName, fullNameBook } from "./character-display.js";
+import { compareProfessions, COPY_SELECT, withoutOldCopies } from "./character-copies.js";
 import type { ItemDataProvider } from "./item-preview-data.js";
 import { sanitizeName, type WebhookEmbed } from "./item-preview-embed.js";
 import { canonicalProfession, professionTitle, skillBar } from "./profession-style.js";
@@ -88,8 +89,9 @@ const key = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " "
  * again only when exactly one of them knows recipes for this profession.
  */
 export async function loadProfessionCard(db: Db, guild: { id: string; gameEdition: string }, profession: string, names: string[], discordUserId?: string): Promise<ProfessionCardData | null> {
-  const people = await db.character.findMany({ where: { member: { guildId: guild.id, status: "ACTIVE", isTest: false } },
-    select: { name: true, displayName: true, member: { select: { discordUserId: true } }, professions: { select: { profession: true, skillLevel: true } } }, take: 3_000 });
+  // Without the old copies of a character: two rows of one name are not two people the link could mean.
+  const people = withoutOldCopies(await db.character.findMany({ where: { member: { guildId: guild.id, status: "ACTIVE", isTest: false } },
+    select: { ...COPY_SELECT, member: { select: { discordUserId: true } }, professions: { select: { profession: true, skillLevel: true } } }, take: 3_000 }), person => person, compareProfessions);
   const book = fullNameBook(people);
   const wanted = new Set(names.map(key));
   const known = (person: typeof people[number]) => [person.name, person.displayName ?? "", displayCharacterName(person.name, book)].map(key);

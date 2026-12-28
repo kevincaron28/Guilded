@@ -1,3 +1,7 @@
+# Next version (not released)
+
+- **Your old Guilded Market data on WoW 1.60.2.** The small GuildedMarket folder that hands it to GoldCandle only named 1.60.1, so the 1.60.2 game could skip it as out of date and leave your old prices, groups and ledger behind. The old file stays on your PC. If you already use GoldCandle on 1.60.2, `/gc legacy` shows what it holds and `/gc legacy apply` brings over what is missing.
+
 # GoldCandle 0.8.0 beta (27 December 2026)
 
 Crafting, shopping and mail:

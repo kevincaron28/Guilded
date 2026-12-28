@@ -81,7 +81,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
             </View>
           </View>
         </PaintedPlate>
-      </Pressable> : <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
+      </Pressable> : <Nameplate frame={frame} low style={{ borderRadius: 24, flexShrink: 1 }}>
         <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={[st.account, frame && { borderWidth: 0 }]}>
           <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
           <View style={{ flexShrink: 1 }}>

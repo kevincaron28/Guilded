@@ -1,0 +1,20 @@
+offline check: 1 packets transmitted, 0 received, 100% packet loss, time 0ms
+installed versionCode=1 versionName=1.3.3
+--- allies
+page Fights: opened from the bar at [] | 
+page Heroes: opened from the bar at [] | 
+page Road: opened from the bar at [] | 
+page Hall: opened from the bar at [] | 
+page Friends: opened from the bar at [] | 
+film allies: moves took 56.7 s of 75
+on screen: 
+Total frames rendered: 1162
+Janky frames: 1094 (94.15%)
+Janky frames (legacy): 1161 (99.91%)
+50th percentile: 150ms
+90th percentile: 250ms
+95th percentile: 300ms
+99th percentile: 450ms
+50th gpu percentile: 4950ms
+
+crashes in the phone's log: 0

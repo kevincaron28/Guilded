@@ -4,8 +4,8 @@
 // CARD_SHIELD). Counted from the party's own state, never from a clock.
 import { type PartyInput, type PartyRun } from "../play/engine";
 
-/** One step of the world for this many of the relay's while the cards are up, for at most this many (2.2 seconds, as in a solo fight). */
-export const CARD_SLOW = 4, CARD_FRAMES = 66;
+/** One step of the world for this many of the relay's while the cards are up, for at most this many (2.2 seconds, or 3.5 with the class powers, as in a solo fight). */
+export const CARD_SLOW = 4, CARD_FRAMES = 66, CARD_FRAMES_POWERS = 105;
 
 export class CardPace {
   /** Steps of the relay the slow motion still lasts. */
@@ -24,7 +24,7 @@ export class CardPace {
   next(party: PartyRun, inputs: PartyInput[]): PartyInput[] | null {
     if (!this.on) return inputs;
     const levels = sumLevels(party), choosing = party.members.filter((m) => m.alive && m.offers.length > 0);
-    if (levels > this.levels && choosing.length) { this.left = CARD_FRAMES; this.held = CARD_SLOW - 1; } // this step still plays, then every fourth
+    if (levels > this.levels && choosing.length) { this.left = party.world.powers ? CARD_FRAMES_POWERS : CARD_FRAMES; this.held = CARD_SLOW - 1; } // this step still plays, then every fourth
     this.levels = levels;
     inputs.forEach((x, i) => { if (x.pick >= 0 && this.picks[i] === -1) this.picks[i] = x.pick; });
     // everyone has chosen: the fight goes on at once

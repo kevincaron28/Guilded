@@ -1,6 +1,7 @@
 import { ActionRowBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder, type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember, type StringSelectMenuInteraction } from "discord.js";
 import { prisma } from "../database.js";
 import { asLang, type Lang } from "../i18n.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 import { hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { withGuildScope } from "../services/guild-scope.js";
@@ -105,6 +106,7 @@ export async function executeRaidAlliance(interaction: ChatInputCommandInteracti
     }
     if (sub === "invite") {
       const invite = await createInvite(prisma, guildId);
+      keepPrivateReply(interaction); // the code is shown once
       await audit("raid-alliance-invite", invite.alliance.id);
       await interaction.editReply(say(`Invite code for **${invite.alliance.name}**: \`${invite.code}\`\nAn officer of the other guild types \`/raid alliance join\` with it in their own server. It works once, until ${when(invite.expiresAt)}.`,
         `Code d'invitation pour **${invite.alliance.name}** : \`${invite.code}\`\nUn officier de l'autre guilde tape \`/raid alliance join\` avec ce code dans son serveur. Il marche une fois, jusqu'au ${when(invite.expiresAt)}.`));

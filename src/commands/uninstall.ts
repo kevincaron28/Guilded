@@ -31,6 +31,7 @@ import { ARCHIVE_CATEGORY, coreApplicationChannelName, coreChannelNames } from "
 import { BG_SETUP_PARTS, pvpChannelNames } from "../services/battleground-setup.js";
 import { RACE_CHANNEL_NAMES } from "../services/race-board.js";
 import { COMMUNITY_BOARD_NAMES } from "../services/community-leaderboard.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 // Channels Guilded creates outside ALL_CHANNELS (9.0): found by stored id first, by these names otherwise.
 const PUG_BOARD_NAMES = ["pug-board", "tableau-pug"];
@@ -385,6 +386,7 @@ export async function executeUninstall(interaction: ChatInputCommandInteraction,
       return;
     }
     collector.stop("done");
+    keepPrivateReply(submitted); // the only record of what was deleted
     let result: string;
     try { result = await performUninstall(guild, guildId, impact, reset); }
     catch (error) {

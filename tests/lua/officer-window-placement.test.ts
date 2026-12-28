@@ -139,6 +139,22 @@ describe("util.placeBeside", () => {
     expect(s!.run(`return tostring(GuildedRosterAdmin.shown)`)).toBe("false");
   });
 
+  // 28 Dec 2026 (in-game check of 10.4.0): Roster admin opened over the menu and the page tabs.
+  it("with no room beside it, opens over the page and leaves the menu and the tabs free, at every size", () => {
+    for (const scale of [0.6, 1, 1.5]) {
+      setup();
+      // 794 x 604 of its own units, in the middle of a 1365 x 768 screen.
+      s!.run(`UIParent.GetWidth = function() return 1365 end; UIParent.GetHeight = function() return 768 end; UIParent.GetEffectiveScale = function() return 1 end
+        K = ${scale}; GuildedPanel = fake((1365 / K - 794) / 2, (768 / K - 604) / 2, 794, 604, true); GuildedPanel.GetEffectiveScale = function() return K end
+        GuildedPanel.guildedMenu = { x = 176, y = 46 }; GuildedRosterAdmin = fake(0, 0, 720, 370, false)
+        NS.util.placeBeside(GuildedRosterAdmin); GuildedRosterAdmin.shown = true`);
+      expect(s!.run(`local r, p = GuildedRosterAdmin, GuildedPanel; return tostring(r.l >= (p.l + 176) * K - 0.01) .. tostring(r.b + r.h <= (p.b + p.h - 46) * K + 0.01) .. tostring(r.l + r.w <= 1365 and r.b >= 0)`)).toBe("truetruetrue");
+      s!.run(`NS.util.closeCovering()`); // and it still steps aside when a page is chosen
+      expect(s!.run(`return tostring(GuildedRosterAdmin.shown)`)).toBe("false");
+      if (scale !== 1.5) s!.close();
+    }
+  });
+
   it("does nothing when no other Guilded window is shown", () => {
     setup();
     s!.run(`GuildedRosterAdmin = fake(300, 100, 720, 580, false); GuildedPanel = fake(0, 0, 10, 10, false)`);

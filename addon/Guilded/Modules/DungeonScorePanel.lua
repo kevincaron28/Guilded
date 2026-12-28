@@ -435,7 +435,8 @@ function view.build(parent, compact, opts)
   if pane.summary.SetWordWrap then pane.summary:SetWordWrap(false) end
   pane.nextLine = label(pane, 16, PAGE_Y - 26, width - 32)
   if pane.nextLine.SetWordWrap then pane.nextLine:SetWordWrap(false) end
-  pane.note = label(pane, 16, PAGE_Y - 44, width - 32, "GameFontDisableSmall")
+  -- In the narrow page this line can take two rows: a little higher, they end clear of the first card (28 Dec 2026).
+  pane.note = label(pane, 16, PAGE_Y - (compact and 40 or 44), width - 32, "GameFontDisableSmall")
   pane.note:SetText(L("100 per dungeon + up to 20 speed. Only your best run counts."))
   pane.cards = {}
   local cardsY = PAGE_Y - 68
@@ -638,6 +639,11 @@ function view.build(parent, compact, opts)
     if not ns.standalone and model.provisional and model.version == 6 and model.available and model.bracket then
       self.note:SetText(string.format(L("%s: best %d distinct routes. * = provisional target; shared and locked for the season."),
         ns.scores.bracketLabel(model.bracket), model.bracket.bestCount))
+      -- One row in the narrow page of the group finder: the shorter wording where the full one would wrap onto the first card.
+      local noteWidth = textWidth(self.note)
+      if noteWidth and noteWidth > (self.width or 440) - 32 then
+        self.note:SetText(string.format(L("%s: best %d distinct routes. * = provisional target."), ns.scores.bracketLabel(model.bracket), model.bracket.bestCount))
+      end
     elseif model.provisional and model.version ~= 4 and model.version ~= 5 and model.version ~= 6 then self.note:SetText(L("Provisional targets, fixed for this season. Hover for boss records.")) end
     if ns.standalone and model.available then self.note:SetText(L("Public season rules. Legacy results may lack full evidence. Role totals are separate.")) end
     if not model.available and ns.seasonDetails then ns.seasonDetails.request(model.seasonIndex) end

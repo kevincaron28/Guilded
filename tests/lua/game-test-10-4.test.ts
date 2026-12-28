@@ -57,6 +57,22 @@ describe("/guilded sim clear", () => {
   });
 });
 
+// 28 Dec 2026, the second check: two long waiting groups open, "+75 more" under a heading that said 73 and not one of its rows.
+describe("the waiting groups of Ready to promote", () => {
+  it("shares the 60 rows between the open groups, and a short group leaves its rest to the others", () => {
+    session = newLuaSession();
+    session.run("NS = { commandHandlers = {}, commandHelp = {} }");
+    session.load("Modules/Promotion.lua");
+    const shares = (...sizes: number[]) => session!.run(`return table.concat(NS.promotion.waitingShares({ ${sizes.join(", ")} }), ",")`);
+    expect(shares(62, 73)).toBe("30,30");
+    expect(shares(5, 0, 73)).toBe("5,0,55");
+    expect(shares(12, 9)).toBe("12,9");
+    expect(shares(200)).toBe("60");
+    expect(shares(0, 0)).toBe("0,0");
+    expect(shares(90, 90, 90, 90, 90, 90, 90).split(",").reduce((a, b) => a + Number(b), 0)).toBe(60);
+  });
+});
+
 describe("points recorded on this PC", () => {
   it("counts the pool asked for: a raid core's own points, or the guild's", () => {
     const s = officer();

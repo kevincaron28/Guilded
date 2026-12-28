@@ -12,7 +12,13 @@ export const ICONS: Record<string, number> = {
   // Trash Pull 1.3's arsenal (mobile/scripts/gen-arsenal-icons.mjs)
   rime_glaive: require("../../assets/play/icons/rime_glaive.png"), frost_nova: require("../../assets/play/icons/frost_nova.png"),
   storm_totem: require("../../assets/play/icons/storm_totem.png"), hunting_spirits: require("../../assets/play/icons/hunting_spirits.png"),
-  frost_sigil: require("../../assets/play/icons/frost_sigil.png"), spirit_bell: require("../../assets/play/icons/spirit_bell.png")
+  frost_sigil: require("../../assets/play/icons/frost_sigil.png"), spirit_bell: require("../../assets/play/icons/spirit_bell.png"),
+  // the class powers (mobile/scripts/gen-power-icons.py)
+  full_circle: require("../../assets/play/icons/full_circle.png"), circle_of_light: require("../../assets/play/icons/circle_of_light.png"),
+  loyal_wolf: require("../../assets/play/icons/loyal_wolf.png"), never_still: require("../../assets/play/icons/never_still.png"),
+  overflowing_light: require("../../assets/play/icons/overflowing_light.png"), totem_ring: require("../../assets/play/icons/totem_ring.png"),
+  falling_star: require("../../assets/play/icons/falling_star.png"), creeping_curse: require("../../assets/play/icons/creeping_curse.png"),
+  great_bear: require("../../assets/play/icons/great_bear.png")
 };
 /** Set by the campaign's art module when it loads, so the target frame shows campaign and raid foes too (the Guilded app never loads it). */
 export const morePortraits: { of?: (id: string) => number | undefined } = {};

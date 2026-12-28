@@ -89,7 +89,7 @@ export async function matchRaidCore(db: CoreDb, guildId: string, names: readonly
 }
 
 /** "hulke hogan" → "Hulke Hogan": a stored name key shown as a name when no roster or character row spells it. */
-const titleCase = (value: string) => value.replace(/(^|[\s'-])(\p{L})/gu, (_match, lead: string, letter: string) => lead + letter.toUpperCase());
+export const titleCase = (value: string) => value.replace(/(^|[\s'-])(\p{L})/gu, (_match, lead: string, letter: string) => lead + letter.toUpperCase());
 
 type KillDb = ChannelDb & CoreDb & Pick<PrismaClient, "raidKill" | "guildRosterEntry" | "discordJob">;
 

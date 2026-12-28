@@ -8,6 +8,7 @@ import { characterKey } from "../../companion/character-identity.mjs";
 import { relinkOwnUnlinked } from "./character-move.js";
 import { askOwners, everAsked, tellNameLinked, type CharacterAsk } from "./character-ask.js";
 import { characterName } from "./character-display.js";
+import { shownFullName } from "./character-copies.js";
 import { foldKey } from "./invite-queue.js";
 
 // Linking discovered characters to Discord members (owner, 21 Dec 2026: never by a first name alone, players reuse them):
@@ -101,9 +102,27 @@ export function matchFullNames(unclaimed: { id: string; name: string; displayNam
 
 type Db = PrismaClient;
 
+/**
+ * The linked character an old first-name report ("Lebowski", shown as "Lebowski Holyroller") stands for, when someone has it under its full
+ * name. On WoW Forever a full name is one character, so linking the report made a second copy with its old level and professions: the copy
+ * behind the wrong level 60 card (28 Dec 2026) was reported on 6 November and linked on 17 December.
+ */
+async function linkedInFull(database: Db, guildId: string, row: UnclaimedCharacter) {
+  const full = shownFullName(row);
+  return full ? database.character.findFirst({ where: { member: { guildId }, gameEdition: "forever", name: { equals: full, mode: "insensitive" } }, include: { member: { select: { displayName: true } } } }) : null;
+}
+
 // Turns an unclaimed character into a linked one for `memberId` (main if it is their first).
 // confirmed: an officer linked it by hand (/officer character link); a name match or a member's own claim is only reported.
 export async function linkUnclaimed(database: Db, memberId: string, unclaimed: UnclaimedCharacter, options: { confirmed?: boolean } = {}): Promise<{ isMain: boolean }> {
+  const have = await linkedInFull(database, unclaimed.guildId, unclaimed);
+  if (have && have.memberId !== memberId) throw new Error(`${have.name} is already linked to ${have.member.displayName}.`);
+  if (have) {
+    // The member's own character: the old report goes, and an officer's word confirms the character it stands for.
+    if (options.confirmed) await database.character.update({ where: { id: have.id }, data: { linkEvidence: "officer", confirmedAt: new Date() } });
+    await database.unclaimedCharacter.delete({ where: { id: unclaimed.id } });
+    return { isMain: have.isMain };
+  }
   const hasMain = (await database.character.count({ where: { memberId, isMain: true } })) > 0;
   const guild = createGuildService(database);
   await guild.addCharacter({
@@ -152,7 +171,7 @@ export async function declinedKeys(database: Pick<Db, "characterVerifyClaim">, g
 // Whether a member may be asked about this unclaimed row: not when a linked character already owns the name (the stale
 // row is dropped), and not when they were asked before, linked it, or said it is not theirs.
 async function askable(database: Db, guildId: string, memberId: string, row: UnclaimedCharacter): Promise<boolean> {
-  const taken = await database.character.findFirst({ where: { member: { guildId }, name: { equals: row.name, mode: "insensitive" } } });
+  const taken = await database.character.findFirst({ where: { member: { guildId }, name: { equals: row.name, mode: "insensitive" } } }) ?? await linkedInFull(database, guildId, row);
   if (taken) { await database.unclaimedCharacter.delete({ where: { id: row.id } }); return false; }
   if (await declined(database, guildId, memberId, row)) return false;
   return !await everAsked(database, guildId, memberId, row);
@@ -270,7 +289,9 @@ export async function claimCharacter(database: Db, guildId: string, memberId: st
   if (!row) throw new Error(`No unclaimed character called "${wanted}" yet. Log in with it once and sync; then DM me its full name (First Last). /character list shows what is linked.`);
   const taken = await database.character.findFirst({ where: { member: { guildId }, name: { equals: row.name, mode: "insensitive" }, ...((row.gameEdition ?? "forever") !== "forever" ? { realm: { equals: row.realm, mode: "insensitive" }, gameEdition: row.gameEdition } : {}) } });
   if (taken) throw new Error(`${row.name} is already linked to someone.`);
+  const have = await linkedInFull(database, guildId, row);
   const outcome = await linkUnclaimed(database, memberId, row);
+  if (have) return { row: have, ...outcome };
   // A deliberate claim undoes this member's own earlier "not mine" (automation still respects it).
   await database.characterVerifyClaim.deleteMany({ where: { guildId, memberId, nameKey: characterKey(row.name, row.realm, row.gameEdition ?? "forever"), status: { in: ["BLOCKED"] } } });
   return { row, ...outcome };

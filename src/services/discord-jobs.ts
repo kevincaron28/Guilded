@@ -223,8 +223,11 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     }
     if (job.key.startsWith("promotion-congrats:")) {
       // An officer who switched the congratulations off after a card was queued stops it here too.
-      const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { promotionCongratsEnabled: true, language: true } });
+      const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { promotionCongratsEnabled: true, promotionCongratsChannelId: true, language: true } });
       if (settings?.promotionCongratsEnabled === false) return;
+      // The channel officers chose for them (28 Dec 2026) also takes the cards queued before they chose it.
+      const chosen = settings?.promotionCongratsChannelId;
+      if (chosen && guild.channels.cache.has(chosen)) channelId = chosen;
       // Cards queued before a wording change carry the old text: rebuild it from the stored card with the current wording.
       const [{ refreshPromotionText }, { promotionCongratsText }] = await Promise.all([import("./character-portrait.js"), import("./promotion.js")]);
       refreshPromotionText(payload, promotionUserId(job.key), settings?.language === "fr" ? "fr" : "en", promotionCongratsText);

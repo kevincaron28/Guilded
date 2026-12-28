@@ -11,6 +11,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
+**28 December 2026:** palmarès stays readable (Kevin: "these should go in palmarese not chat-communauter and the palmarese chat should get cleaned more often so see the acutall pinned leaderboardds and weakly mvp should stay longer than basic acheivments"): a channel for the promotion cards (`/officer promotion rule congrats_channel:`) and a hall-of-fame cleanup (`/automation honors-cleanup`, off by default, `src/services/honors-cleanup.ts`, [rules](docs/COMMUNITY_HALL_OF_FAME.md)). Owed: Kevin's yes to merge, one bot redeploy, then on Québec Gold: pick palmarès for promotions, back up the channel, preview, and switch the cleanup on with his yes.
+
 **28 December 2026:** the bot's private messages ("Only you can see this") tidy themselves up (Kevin: "can the bot cleanup after itself and tthe messages only one member sees like this one?"): 5 minutes after the last use for a short answer or menu, 14 for something to read or an open form, never for a code shown once (`src/services/private-reply-cleanup.ts`). Discord allows no more than 15 minutes, so his 24 hours is not possible. Owed: Kevin's yes to merge, then one bot redeploy.
 
 **23 December 2026:** 10.3.0 is prepared ([release notes](docs/V10_3_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_3_0_RELEASE_ACCEPTANCE.md)): the linked group finder (#1872, #1876; owner, 23 December 2026: "Add it"), Discord sync for every WoW version and the bot changes merged since 10.2.0.

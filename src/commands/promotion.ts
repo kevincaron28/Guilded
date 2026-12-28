@@ -21,6 +21,7 @@ export const promotionCommand = new SlashCommandBuilder()
     .addIntegerOption((o) => o.setName("voice").setDescription("Voice minutes in total").setMinValue(0).setMaxValue(2000))
     .addBooleanOption((o) => o.setName("weekly").setDescription("Weekly list"))
     .addBooleanOption((o) => o.setName("congrats").setDescription("Cheer promotions"))
+    .addChannelOption((o) => o.setName("congrats_channel").setDescription("Cheer channel").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement))
     .addChannelOption((o) => o.setName("channel").setDescription("List channel").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)));
 
 export async function executePromotion(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -55,13 +56,16 @@ export async function executePromotion(interaction: ChatInputCommandInteraction)
     ...(o.getInteger("voice") !== null ? { promotionMinVoiceMinutes: o.getInteger("voice")! } : {}),
     ...(o.getBoolean("weekly") !== null ? { promotionWeeklyEnabled: o.getBoolean("weekly")! } : {}),
     ...(o.getBoolean("congrats") !== null ? { promotionCongratsEnabled: o.getBoolean("congrats")! } : {}),
+    ...(o.getChannel("congrats_channel") ? { promotionCongratsChannelId: o.getChannel("congrats_channel")!.id } : {}),
     ...(o.getChannel("channel") ? { promotionChannelId: o.getChannel("channel")!.id } : {})
   };
   if (Object.keys(data).length) await prisma.guildSettings.upsert({ where: { guildId }, create: { guildId, ...data }, update: data });
   const rule = ruleFrom({ ...settings, ...data });
   const weekly = (data.promotionWeeklyEnabled ?? settings?.promotionWeeklyEnabled) !== false;
   const where = data.promotionChannelId ?? settings?.promotionChannelId ?? settings?.logChannelId;
-  await reply(`${rule.enabled ? t("Promotion panel: **on**.", "Panneau de promotion : **actif**.") : t("Promotion panel: **off**.", "Panneau de promotion : **désactivé**.")} ${t(`Rank **${rule.fromRank}**, ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}${rule.requireLink ? ", linked" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice in total (solo counts)` : ""}.`, `Rang **${rule.fromRank}**, ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}${rule.requireLink ? ", lié" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal au total (seul compte)` : ""}.`)} ${weekly && where ? t(`Weekly list in <#${where}> when someone is ready.`, `Liste hebdomadaire dans <#${where}> quand quelqu'un est prêt.`) : weekly ? t("Weekly list: no channel yet (set `channel:` or the log channel).", "Liste hebdomadaire : aucun salon (indique `channel:` ou le salon de journal).") : t("Weekly list: off.", "Liste hebdomadaire : désactivée.")}`);
+  const cheers = (data.promotionCongratsEnabled ?? settings?.promotionCongratsEnabled) !== false;
+  const cheerChannel = data.promotionCongratsChannelId ?? settings?.promotionCongratsChannelId;
+  await reply(`${rule.enabled ? t("Promotion panel: **on**.", "Panneau de promotion : **actif**.") : t("Promotion panel: **off**.", "Panneau de promotion : **désactivé**.")} ${t(`Rank **${rule.fromRank}**, ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}${rule.requireLink ? ", linked" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice in total (solo counts)` : ""}.`, `Rang **${rule.fromRank}**, ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}${rule.requireLink ? ", lié" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal au total (seul compte)` : ""}.`)} ${weekly && where ? t(`Weekly list in <#${where}> when someone is ready.`, `Liste hebdomadaire dans <#${where}> quand quelqu'un est prêt.`) : weekly ? t("Weekly list: no channel yet (set `channel:` or the log channel).", "Liste hebdomadaire : aucun salon (indique `channel:` ou le salon de journal).") : t("Weekly list: off.", "Liste hebdomadaire : désactivée.")} ${!cheers ? t("Promotion cards: off.", "Cartes de promotion : désactivées.") : cheerChannel ? t(`Promotion cards in <#${cheerChannel}>.`, `Cartes de promotion dans <#${cheerChannel}>.`) : t("Promotion cards in the WoW chat (choose with `congrats_channel:`).", "Cartes de promotion dans le chat WoW (à choisir avec `congrats_channel:`).")}`);
 }
 
 // `/promotion status` (every member): the member's own progress, private.

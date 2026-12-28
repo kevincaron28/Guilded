@@ -16,7 +16,7 @@ export const CHANNEL_SETTING_COLUMNS = [
   "adminChannelId", "targetedAlertsChannelId", "pugChannelId", "achievementChannelId", "welcomeChannelId", "farewellChannelId",
   "raidSignupChannelId", "logChannelId", "starboardChannelId", "notifyChannelId", "weeklyReportChannelId", "inviteChannelId",
   "answerChannelId", "rulesChannelId", "bgGroupsChannelId", "bgResultsChannelId", "bgStatsChannelId", "duelBoardChannelId",
-  "whosWhoChannelId", "raceBoardChannelId", "goldCandleChannelId", "raidCheerChannelId", "hardcoreChannelId", "promotionChannelId",
+  "whosWhoChannelId", "raceBoardChannelId", "goldCandleChannelId", "raidCheerChannelId", "hardcoreChannelId", "promotionChannelId", "promotionCongratsChannelId",
   "wowChatChannelId", "bankRequestChannelId", "dungeonChannelId", "raidLogChannelId", "dungeonLeaderboardChannelId",
   "dungeonSignupChannelId", "lootChannelId", "craftChannelId", "craftOrdersChannelId", "craftArchiveChannelId",
   "craftLadderChannelId", "readinessChannelId", "coreChannelId", "applicationChannelId", "attendanceChannelId", "guideChannelId"

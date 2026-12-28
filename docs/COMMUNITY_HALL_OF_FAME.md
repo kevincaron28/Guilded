@@ -34,6 +34,10 @@ points). Code: `src/services/community-honors.ts`.
     complete week of the new kind as done, so no week is announced twice.
   - `ping`: notify the MVP. Only that member is notified; every other bot
     message still notifies nobody.
+  - `posts-channel`: where the weekly post and the month-end top 3 go, for
+    example the leaderboard channel (28 December 2026). By default the
+    hall-of-fame channel; pick that channel again to go back. Only new posts
+    move, and everyday cards stay in the hall of fame.
 
 ## Keeping the channel tidy
 
@@ -50,6 +54,9 @@ Off by default, per server (`src/services/honors-cleanup.ts`, 28 December 2026):
 | Raid boss kills, Hardcore deaths, the server's anniversary | 7 days |
 | Weekly MVP | Until the next weekly MVP is posted |
 | Pinned posts, monthly podium, posts with a thread, anyone else's posts, anything not recognised | Always |
+
+When the weekly MVP and the monthly top 3 have their own channel
+(`posts-channel` above), the cleanup removes only replaced weekly MVPs there.
 
 A post is recognised by its stored delivery (kept 30 days), never by its words,
 so a card more than 30 days old when the switch is turned on stays. Only the

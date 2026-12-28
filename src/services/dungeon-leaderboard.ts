@@ -1,18 +1,22 @@
 import { loadCardTimeZone } from "./card-format.js";
 import { cardAttachment } from "./card-alt.js";
-import type { EmbedBuilder, Guild as DiscordGuild, Message } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild as DiscordGuild, type Message } from "discord.js";
+import { BRAND } from "../brand.js";
 import { prisma } from "../database.js";
-import { asLang } from "../i18n.js";
+import { asLang, type Lang } from "../i18n.js";
+import { siteUrl } from "../site-url.js";
 import { leaderboard } from "./dungeon-stats.js";
 import { activeSeason } from "./dungeon-import.js";
 import { createGuildService } from "./guild.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
 import { bestRunsEmbed, seasonBestRuns } from "./dungeon-best-runs.js";
 import { guildBossRecords } from "./dungeon-records.js";
-import { dungeonRating, hasDungeonRating, ratingEmbed } from "./dungeon-rating.js";
+import { dungeonRating, hasDungeonRating, howToScore, mainRole, ratingEmbed, type RatingRow } from "./dungeon-rating.js";
+import { validBracketedRules, type DungeonBracket } from "./dungeon-november-rules.js";
 import { classOf, loadClassBook, type ClassBook } from "./ladder-classes.js";
-import { classColor, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
-import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
+import { classColor, ladderMeta, scoreCardPng, type DungeonBoardGroup, type DungeonBoardRow, type ScoreCard } from "./score-card.js";
+import { BOARD_LIST, BOARD_OTHER_ROWS, BOARD_OTHERS, BOARD_PODIUM } from "./card-dungeon-board.js";
+import { moveColumn, moveFields, trackRanks, type Movement, type Movements } from "./ladder-snapshots.js";
 import { seasonLabel } from "./season-label.js";
 import { guildEdition } from "./game-edition.js";
 import { keystoneCard, keystoneEmbed, loadKeystoneBoard } from "./keystone-board.js";
@@ -22,7 +26,8 @@ export const DUNGEON_BOARD_CARD_FILE = "dungeon-season.png";
 const CARD_TOP = 25;
 
 /**
- * Pure: the season ladder picture (shared ladder layout): top 25 by points, medals for the top 3, class colours where the guild
+ * Pure: the plain ladder (shared ladder layout). Since 28 Dec 2026 it is drawn only while no run of the season has scored; a season with
+ * scores draws dungeonBoardCard below. Top 25 by points, medals for the top 3, class colours where the guild
  * knows the character, and the number of dungeons counted when the season is rated.
  */
 export function dungeonSeasonCard(rows: readonly { name: string; points: number; dungeons?: number | undefined; key?: string | undefined; bracket?: string | undefined }[], season: string, lang: "en" | "fr", rated: boolean,
@@ -50,10 +55,66 @@ export function dungeonSeasonCard(rows: readonly { name: string; points: number;
   };
 }
 
+/** One scoring character of a season, as the rankings card needs it. */
+export interface BoardEntry { key: string; name: string; points: number; bracket?: string | undefined; role?: DungeonBoardRow["role"]; /** Dungeons that count in the score now, and how many can. */ counted?: number | undefined; best?: number | undefined; /** A season without a rating: finished dungeons. */ dungeons?: number | undefined }
+
+/** Pure: the scoring rows of a rated season as board entries (a row at zero points has no rank yet and is left out). */
+export const boardEntries = (rows: readonly RatingRow[]): BoardEntry[] => rows.filter(row => row.points > 0).map(row => ({
+  key: `${row.memberId}:${row.character ?? ""}:${row.bracket ?? ""}`, name: row.name, points: row.points, bracket: row.bracket, role: mainRole(row),
+  counted: row.details?.filter(detail => detail.points > 0 && detail.counted !== false).length ?? row.dungeons, best: row.bestCount
+}));
+
+/** Pure: the entries of each level group in rank order, highest levels first. A season without level groups is one group. */
+export function boardGroups(entries: readonly BoardEntry[], brackets: readonly DungeonBracket[] = []): { bracket: DungeonBracket | undefined; rows: BoardEntry[] }[] {
+  const sorted = [...entries].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const known = [...brackets].sort((a, b) => b.min - a.min).map(bracket => ({ bracket: bracket as DungeonBracket | undefined, rows: sorted.filter(row => row.bracket === bracket.key) }));
+  const loose = sorted.filter(row => !brackets.some(bracket => bracket.key === row.bracket));
+  return [...known, { bracket: undefined, rows: loose }].filter(group => group.rows.length);
+}
+
+/**
+ * Pure: the dungeon rankings card (card-dungeon-board.ts), or null when nobody has scored yet. Level groups are separate competitions, so
+ * each is ranked on its own, as in `/dungeon leaderboard`; equal scores share a rank. The podium shows the highest level group with at
+ * least three ranked characters (else the fullest one). Names are drawn as the ranking gives them, never completed here.
+ */
+export function dungeonBoardCard(entries: readonly BoardEntry[], season: string, lang: Lang, brackets: readonly DungeonBracket[] = [], classes: ClassBook = new Map(),
+  moves: Movements | null = null, updatedAt = new Date(), timeZone?: string): ScoreCard | null {
+  const groups = boardGroups(entries, brackets);
+  if (!groups.length) return null;
+  const fr = lang === "fr", name = seasonLabel(season, lang), rated = entries.some(row => row.counted !== undefined);
+  const main = groups.find(group => group.rows.length >= BOARD_PODIUM) ?? groups.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+  const row = (rows: readonly BoardEntry[], entry: BoardEntry): DungeonBoardRow => {
+    const max = entry.best, count = entry.counted ?? entry.dungeons, move = moves?.get(entry.key), className = classOf(classes, entry.name);
+    return { rank: 1 + rows.filter(other => other.points > entry.points).length, name: entry.name, score: String(Math.round(entry.points)), ...(className ? { className } : {}),
+      ...(entry.role ? { role: entry.role } : {}), ...(count === undefined ? {} : { note: `${max ? `${count}/${max}` : count} ${fr ? (max ?? count) > 1 ? "donjons" : "donjon" : (max ?? count) === 1 ? "dungeon" : "dungeons"}` }),
+      ...(move === undefined ? {} : { move }) };
+  };
+  const label = (bracket: DungeonBracket | undefined) => !bracket ? (rated ? "Score" : "Points") : bracket.min === bracket.max ? `${fr ? "Niveau" : "Level"} ${bracket.min}` : `${fr ? "Niveaux" : "Levels"} ${bracket.min}–${bracket.max}`;
+  const group = (source: typeof main, from: number, to: number): DungeonBoardGroup => ({ title: label(source.bracket), rows: source.rows.slice(from, to).map(entry => row(source.rows, entry)), total: source.rows.length });
+  const shown = BOARD_PODIUM + BOARD_LIST, best = main.bracket?.bestCount;
+  // One level group only: the places after the first eight fill the lower panel instead.
+  const others = groups.length > 1 ? groups.filter(other => other !== main).slice(0, BOARD_OTHERS).map(other => group(other, 0, BOARD_OTHER_ROWS))
+    : main.rows.length > shown ? [{ ...group(main, shown, shown + 9), title: fr ? "La suite" : "Next in line", total: main.rows.length - shown }] : [];
+  const mainGroup = group(main, 0, shown);
+  return {
+    eyebrow: `${fr ? "Guilded · Donjons" : "Guilded · Dungeons"} · ${name}`, title: fr ? "Classement des donjons" : "Dungeon rankings",
+    subtitle: fr ? `${entries.length} personnages classés` : `${entries.length} ranked characters`, backdrop: { kind: "board", key: "dungeon-season" }, stats: [], footer: "",
+    dungeonBoard: { main: { ...mainGroup, ...(best ? { note: fr ? `tes ${best} meilleurs donjons comptent` : `your best ${best} dungeons count` } : {}), ...(groups.length > 1 ? {} : { total: Math.min(main.rows.length, shown) }) },
+      others, moreWord: fr ? "autres" : "more", updated: ladderMeta(lang, updatedAt, null, timeZone) }
+  };
+}
+
+/** The text beside the picture: how to score, and where the full lists and the exact formula are. The ranks themselves are on the picture. */
+export function boardGuideEmbed(season: string, lang: Lang): EmbedBuilder {
+  const fr = lang === "fr";
+  return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(`${fr ? "🏅 Comment marquer" : "🏅 How to score"} · ${seasonLabel(season, lang)}`.slice(0, 256))
+    .setDescription([howToScore(fr), fr ? "Chaque groupe de niveaux a son propre classement. La liste complète : `/dungeon leaderboard`." : "Each level group has its own ranking. The full list: `/dungeon leaderboard`."].join("\n"));
+}
+
 const guildService = createGuildService(prisma);
 // Titles the bot has used for dungeon panels in this channel over time (beta scoring guide, rating and
 // participation boards, past-season blocks). A bot message with one of them that is not the live board is outdated.
-const PANEL_TITLE = /comment les points fonctionnent|how points work|^\W*(Exploration|Points de communauté|Community points|Points de participation|Participation points)|Meilleures tentatives|Best runs|Saison passée|Past season/i;
+const PANEL_TITLE = /^\W*(Comment marquer|How to score) · |comment les points fonctionnent|how points work|^\W*(Exploration|Points de communauté|Community points|Points de participation|Participation points)|Meilleures tentatives|Best runs|Saison passée|Past season/i;
 const isPanelMessage = (message: Pick<Message, "author" | "embeds" | "content">, botId: string) =>
   message.author.id === botId && message.embeds.some(embed => PANEL_TITLE.test(embed.title ?? "") || PANEL_TITLE.test(embed.fields?.[0]?.name ?? ""));
 
@@ -85,7 +146,7 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     if (!channel?.isTextBased()) return false;
 
     const lang = asLang(settings.language);
-    const post = async (payload: { embeds: EmbedBuilder[]; components: never[]; files: ReturnType<typeof cardAttachment>[]; allowedMentions: { parse: never[] } }) => {
+    const post = async (payload: { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[]; files: ReturnType<typeof cardAttachment>[]; allowedMentions: { parse: never[] } }) => {
       const botId = discordGuild.client.user?.id ?? "";
       const saved = settings.dungeonLeaderboardMessageId
         ? await channel.messages.fetch(settings.dungeonLeaderboardMessageId).catch(() => null)
@@ -124,7 +185,8 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     // "Voir une saison" picker are retired: those points count in the community leaderboard now. An older message that still has them
     // is rebuilt without them by this same edit (components cleared). The rating and best-runs embeds and the ladder picture are unchanged.
     const cardRows = await leaderboard(prisma, guild.id, "season", null, CARD_TOP);
-    const best = bestRunsEmbed(await seasonBestRuns(prisma, guild.id, season.id), lang, await guildBossRecords(prisma, guild.id).catch(() => []));
+    const bestRuns = await seasonBestRuns(prisma, guild.id, season.id), bossRecords = await guildBossRecords(prisma, guild.id).catch(() => []);
+    let best = bestRunsEmbed(bestRuns, lang, bossRecords);
     const ratingRows = hasDungeonRating(season.ratingRules) ? await dungeonRating(prisma, guild.id, season, null, true) : null;
     let rating = ratingRows ?ratingEmbed(ratingRows, season.name, lang, season.ratingRules) : null;
     // An empty board says why (runs received but none counted, or none received): the reason sits on the best-runs embed.
@@ -133,16 +195,29 @@ export async function updateDungeonLeaderboard(discordGuild: DiscordGuild | null
     if (emptyNote && best.length + (rating?.length ?? 0) + emptyNote.length < 5800) best.setDescription(`${best.data.description ?? ""}
 
 ${emptyNote}`.trim().slice(0, 4096));
-    // The ladder picture is attached as a plain picture above the embeds (22 Dec 2026, full width); without it (drawing busy or failed) the embeds are unchanged.
-    const ladderRows = (ratingRows ? ratingRows.map((row) => ({ name: row.name, points: row.points, dungeons: row.dungeons, ...(row.bracket ? { bracket: row.bracket } : {}), key: `${row.memberId}:${row.character ?? ""}:${row.bracket ?? ""}` }))
-      : cardRows.map((row) => ({ name: row.name, points: row.points, key: row.memberId })))
-      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-    // A new season starts a new snapshot board, so arrows never compare two seasons.
-    const moves = ladderRows.length ? await trackRanks(prisma, guild.id, `dungeon:${season.id}`, ladderRows.map((row) => row.key)) : null;
-    const png = ladderRows.length ? await scoreCardPng(dungeonSeasonCard(ladderRows, season.name, lang === "fr" ? "fr" : "en", Boolean(ratingRows), await loadClassBook(prisma, guild.id).catch(() => new Map<string, string>()), new Date(), moves, await loadCardTimeZone(prisma, guild.id))).catch(() => null) : null;
-    // The picture lists the ranked rows: with it the rating embed keeps its rules and drops the same rows in text (no picture: unchanged).
-    if (png && ratingRows) rating = ratingEmbed(ratingRows, season.name, lang, season.ratingRules, undefined, true);
-    return await post({ embeds: rating ? [rating, best] : [best], components: [], files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] } });
+    const classes = await loadClassBook(prisma, guild.id).catch(() => new Map<string, string>()), timeZone = await loadCardTimeZone(prisma, guild.id);
+    // The rankings picture is attached as a plain picture above the embeds, full width; without it (drawing busy or failed) the text carries every rank.
+    const entries: BoardEntry[] = ratingRows ? boardEntries(ratingRows) : cardRows.filter(row => row.points > 0).map(row => ({ key: row.memberId, name: row.name, points: row.points }));
+    const brackets = validBracketedRules(season.ratingRules) ? season.ratingRules.brackets : [];
+    // Each level group keeps its own snapshots, so an arrow is a move inside that group. A new season starts new ones, so arrows never compare two seasons.
+    const moves = new Map<string, Movement>();
+    for (const group of boardGroups(entries, brackets)) {
+      for (const [key, move] of await trackRanks(prisma, guild.id, `dungeon:${season.id}:${group.bracket?.key ?? "all"}`, group.rows.map(row => row.key)) ?? []) moves.set(key, move);
+    }
+    const board = dungeonBoardCard(entries, season.name, lang, brackets, classes, moves, new Date(), timeZone);
+    // Runs without a single point yet: the plain ladder and the full rules, as before (the note says why nothing counted).
+    const zero = board ? [] : (ratingRows ?? cardRows);
+    const card = board ?? (zero.length ? dungeonSeasonCard(zero, season.name, lang, Boolean(ratingRows), classes, new Date(), null, timeZone) : null);
+    const png = card ? await scoreCardPng(card).catch(() => null) : null;
+    if (png && !board && ratingRows) rating = ratingEmbed(ratingRows, season.name, lang, season.ratingRules, undefined, true);
+    if (png && board) {
+      // The picture lists the ranks: the text keeps how to score and the best times in one line each, never the same rows twice.
+      rating = ratingRows ? boardGuideEmbed(season.name, lang) : null;
+      best = bestRunsEmbed(bestRuns, lang, bossRecords, true);
+    }
+    const link = settings.publicDungeonRuns ? siteUrl(`/leaderboards/guild/${encodeURIComponent(guild.id)}?lang=${lang}`) : null;
+    const components = png && board && link ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(lang === "fr" ? "Classement complet" : "Full rankings").setURL(link))] : [];
+    return await post({ embeds: rating ? [rating, best] : [best], components, files: png ? [cardAttachment(png, DUNGEON_BOARD_CARD_FILE)] : [], allowedMentions: { parse: [] } });
   } catch (error) {
     console.error("Failed to update dungeon leaderboard", error);
     return false;

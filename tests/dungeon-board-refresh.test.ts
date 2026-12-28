@@ -15,7 +15,7 @@ vi.mock("../src/services/score-card.js", async importOriginal => ({ ...(await im
 vi.mock("../src/services/dungeon-import.js", () => ({ activeSeason: async () => ({ id: "s1", name: "Season 1", startsAt: new Date("2026-11-04T23:00:00Z"), ratingRules: null }) }));
 vi.mock("../src/services/season-archive.js", () => ({ seasonRows: async () => [] }));
 vi.mock("../src/services/dungeon-best-runs.js", () => ({ seasonBestRuns: async () => [], bestRunsEmbed: () => new EmbedBuilder().setTitle("Best runs").setDescription("x") }));
-vi.mock("../src/services/dungeon-rating.js", () => ({ dungeonRating: async () => [], hasDungeonRating: () => ratingState.on, ratingEmbed: () => (ratingState.embed ?? new EmbedBuilder()) }));
+vi.mock("../src/services/dungeon-rating.js", () => ({ dungeonRating: async () => [], hasDungeonRating: () => ratingState.on, ratingEmbed: () => (ratingState.embed ?? new EmbedBuilder()), howToScore: () => "how to score", mainRole: () => undefined }));
 vi.mock("../src/services/discord-jobs.js", () => ({ deliverDiscordJob: async () => true, dispatchDiscordJob: async () => undefined, enqueueDiscordJob: async () => ({ id: "j" }) }));
 import { seasonHeader, updateDungeonLeaderboard } from "../src/services/dungeon-leaderboard.js";
 

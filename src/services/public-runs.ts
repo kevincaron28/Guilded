@@ -254,7 +254,7 @@ export interface PublicRunStore {
   addUpload(runId: string, uploader: Uploader, summary: RunSummary): Promise<{ agree: boolean; duplicate: boolean; historyOnly?: boolean }>;
   uploadsSince(uploaderKey: string, since: Date): Promise<number>;
   /** The run ids this uploader's runs are stored under, for the addon's "synced" marks. */
-  storedRefs(uploaderKey: string, gameEdition?: string): Promise<string[]>;
+  storedRefs(uploaderKey: string, gameEdition?: string, limit?: number): Promise<string[]>;
   /** (9.3.1) Removes a run that only relayed copies created (every uploader key starts with "relay:"), so a first-hand report can replace it. */
   discardRelayRun?(runId: string): Promise<boolean>;
   /** (9.3.3) A copy of a run (with its players and uploads) taken before it is discarded, so it can be put back if its replacement is not placed. */
@@ -533,8 +533,8 @@ export function prismaPublicRunStore(database: PrismaClient, clock:()=>Date=()=>
       }, PUBLIC_RUN_TX);
     },
     uploadsSince: (uploaderKey, since) => database.publicRunUpload.count({ where: { uploaderKey, createdAt: { gte: since } } }),
-    async storedRefs(uploaderKey, gameEdition = "forever") {
-      const rows = await database.publicRunUpload.findMany({ where: { uploaderKey, run: { gameEdition } }, orderBy: { createdAt: "desc" }, take: 500, select: { run: { select: { runRef: true } } } });
+    async storedRefs(uploaderKey, gameEdition = "forever", limit = 500) {
+      const rows = await database.publicRunUpload.findMany({ where: { uploaderKey, run: { gameEdition } }, orderBy: { createdAt: "desc" }, take: limit, select: { run: { select: { runRef: true } } } });
       return rows.map((row) => row.run.runRef);
     }
   };
@@ -542,17 +542,20 @@ export function prismaPublicRunStore(database: PrismaClient, clock:()=>Date=()=>
 
 // Sharing-enabled guilds (GuildSettings.publicDungeonRuns): their valid completed runs, as the bot
 // already stored and checked them, go through the same public checks under "guild:<id>".
-export async function publishGuildRuns(database: PrismaClient, store: PublicRunStore = prismaPublicRunStore(database), now = new Date()): Promise<number> {
+// A guild that fails is reported (`failed`) and tried again at the next pass; the others still publish.
+const PUBLISH_PAGE = 200, PUBLISH_OLDER_PAGES = 5, PUBLISH_KNOWN = 5_000;
+export async function publishGuildRuns(database: PrismaClient, store: PublicRunStore = prismaPublicRunStore(database), now = new Date(),
+  failed: (error: unknown, guildId: string) => void = (error, guildId) => console.error(`Public dungeon runs failed (guild ${guildId})`, error)): Promise<number> {
   const guilds = await database.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true, publicDungeonRunsSince: true, guild: { select: { gameEdition: true } } } });
   let published = 0;
-  for (const { guildId, publicDungeonRunsSince, guild } of guilds) {
+  for (const { guildId, publicDungeonRunsSince, guild } of guilds) try {
     const gameEdition = gameEditionOf(guild ?? {});
     const uploaderKey = `guild:${guildId}`;
     const season2Start = (await database.officialSeason.findFirst({ where: { gameEdition, number: { gte: 2 }, startsAt: { lte: now } }, orderBy: { startsAt: "asc" }, select: { startsAt: true } }))?.startsAt;
-    const known = new Set(await store.storedRefs(uploaderKey, gameEdition));
-    const rows = await database.dungeonRun.findMany({
+    const known = new Set(await store.storedRefs(uploaderKey, gameEdition, PUBLISH_KNOWN));
+    const page = (skip: string[]) => database.dungeonRun.findMany({
       where: {
-        guildId, valid: true, state: "COMPLETED",
+        guildId, valid: true, state: "COMPLETED", ...(skip.length ? { runRef: { notIn: skip } } : {}),
         // From Season 2 on, runs only anonymous companions vouch for (trust "device"/"witnessed") stay on the guild boards
         // (docs/plans/RUN_TRUST_2026-11-10.md). Season 1 publishes them like any run.
         // (13 November 2026) With one witness enough (SINGLE_WITNESS) every stored run publishes; the evidence rules still apply.
@@ -560,9 +563,17 @@ export async function publishGuildRuns(database: PrismaClient, store: PublicRunS
         endedAt: { gte: new Date(now.getTime() - PUBLIC_LIMITS.maxAgeDays * 86_400_000) },
         ...(publicDungeonRunsSince ? { startedAt: { gte: publicDungeonRunsSince } } : {})
       },
-      orderBy: { endedAt: "desc" }, take: 200,
+      orderBy: { endedAt: "desc" }, take: PUBLISH_PAGE,
       include: { players: { include: { member: { select: { characters: { select: { name: true, displayName: true, realm: true } } } } } } }
     });
+    // The newest runs first; behind a full page, the older ones that are not published yet (a run uploaded late, a guild that just
+    // switched publishing on). Bounded per pass, and a run that is refused every time does not hold back the ones after it.
+    const rows = await page([]);
+    for (let older = 0, last = rows.length; last === PUBLISH_PAGE && older < PUBLISH_OLDER_PAGES; older++) {
+      const next = await page([...new Set([...known, ...rows.map((row) => row.runRef)])]);
+      rows.push(...next);
+      last = next.length;
+    }
     const runs: unknown[] = rows.filter((row) => (!known.has(row.runRef) || store.supportsEvidenceRevisions && readDungeonIntegrity((row.competitionData as {integrity?:unknown}|null)?.integrity)?.observer) && row.startedAt && row.endedAt).flatMap((row):unknown[] => {
       const reports=(row.competitionData as {observerReports?:unknown[]}|null)?.observerReports;
       // Publish originals, never relabel the derived multi-observer intervals as
@@ -598,7 +609,7 @@ export async function publishGuildRuns(database: PrismaClient, store: PublicRunS
       const result = await ingestPublicRuns(store, { uploaderKey, character: null, source: "guild", runs: runs.slice(start, start + PUBLIC_LIMITS.runsPerUpload) }, now);
       published += result.accepted.length + result.confirmed.length;
     }
-  }
+  } catch (error) { failed(error, guildId); }
   return published;
 }
 

@@ -146,12 +146,13 @@ export async function startSeason(database: Db, guildId: string, name: string, e
   });
 }
 
-/** Shares the import/rotation guild lock; exact deadline and retries cannot award twice. */
-export async function finalizeClosingSeasons(database: Db, now = new Date(), allows: (discordId: string) => boolean = () => true): Promise<string[]> {
+/** Shares the import/rotation guild lock; exact deadline and retries cannot award twice. A guild that fails is reported (`failed`) and tried again at the next tick. */
+export async function finalizeClosingSeasons(database: Db, now = new Date(), allows: (discordId: string) => boolean = () => true,
+  failed: (error: unknown, guildId: string) => void = (error, guildId) => console.error(`Dungeon season results failed (guild ${guildId})`, error)): Promise<string[]> {
   const due = await database.dungeonSeason.findMany({ where: { status: "CLOSING", endsAt: { lte: new Date(now.getTime() - UPLOAD_GRACE_MS) },
     guild: { gameEdition: currentEdition() } }, select: { id: true, guildId: true, guild: { select: { discordId: true } } } });
   const finalized: string[] = [];
-  for (const candidate of due) {
+  for (const candidate of due) try {
     if (!allows(candidate.guild.discordId)) continue;
     const done = await database.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${candidate.guildId}, 0))`;
@@ -172,9 +173,10 @@ export async function finalizeClosingSeasons(database: Db, now = new Date(), all
       await tx.dungeonSeason.update({ where: { id: season.id }, data: { status: "ENDED", finalStandings: standings as unknown as Prisma.InputJsonValue,
         finalRating: rating as unknown as Prisma.InputJsonValue, rulesSnapshot: dungeonConfig(rules?.dungeonConfig) as unknown as Prisma.InputJsonValue } });
       return true;
-    });
+      // The standings and rating of a whole season: the 15 s default is too short for a busy guild.
+    }, { timeout: 60_000 });
     if (done) finalized.push(candidate.guildId);
-  }
+  } catch (error) { failed(error, candidate.guildId); }
   return finalized;
 }
 

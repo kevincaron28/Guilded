@@ -1,5 +1,6 @@
 import { createLinkedSignIns, linkedSignInConfig, prismaLinkedSignInStore } from "./services/linked-signins.js";
-import { clearPendingRunPosts, notePendingRunPosts } from "./services/pending-run-posts.js";
+import { autoApplyMark, resumeWaitingImports, type WaitingImport } from "./services/import-resume.js";
+import { clearPendingRunPosts, notePendingRunPosts, settlePendingRunPosts } from "./services/pending-run-posts.js";
 import { createPugWeb } from "./services/pug-web.js";
 import { createWebGroupFinder, prismaWebGroupFinder, withGroupFinderLink } from "./services/web-group-finder.js";
 import { createWebMemberGuild, prismaWebMemberGuild } from "./services/web-member-guild.js";
@@ -22,7 +23,7 @@ import { attendanceView, createRaidFromTemplate, manageRaid, raidTemplatesFor } 
 import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
 import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-officer.js";
-import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
+import { currentGuildScope, guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
 import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
@@ -91,7 +92,7 @@ import { createAchievementsWeb } from "./services/achievements-web.js";
 import { createGuildDirectory, prismaGuildDirectoryStore } from "./services/guild-directory.js";
 import { calendarEventsWithin, discordCalendarEvents, mergeCalendarEvents } from "./services/discord-calendar.js";
 import { createAuditService } from "./services/audit.js";
-import { followUpImport } from "./services/import-followup.js";
+import { announceDungeonRuns, followUpImport } from "./services/import-followup.js";
 import { applyAttempts, applyFailureLogLine, applyFailureText, applyWithRetry, classifyApplyFailure, type ApplyFailure } from "./services/import-apply-failure.js";
 import { exchangeCharacterPairingCode, findPairingServer, hashCompanionSecret, issueMemberCredential } from "./services/character-pairing.js";
 import { linkVerifiedCharacters, tellVerified } from "./services/character-verify.js";
@@ -449,21 +450,23 @@ export async function autoApplyImportWith(input: AutoApplyInput): Promise<AutoAp
   // Only an import that carried dungeon runs makes the (slow to build) dungeon board stale; it is rebuilt in the background.
   if (result.dungeons?.results?.length) invalidateDungeonBoard(input.guildId);
   markGuildChanged(input.guildId);
-  await auditService.record({
-    guildId: input.guildId, actorId: input.createdBy, action: "IMPORT_APPLIED", entityId: input.importId,
-    metadata: { auto: true, ...(input.retried ? { retried: true } : {}), epgpTransactionCount: result.epgpTransactions.length, readinessSnapshotCount: result.readinessSnapshots.length, discovered: result.discovery.discovered }
-  });
   // The follow-up is all Discord (cards, notices, directory, boards): the response carries only the counts below.
   // (14 Dec 2026) The run posts it owes are written down first, so a restart before the follow-up ends does not lose them
   // (pending-run-posts.ts: the next start posts them).
   const pendingPosts = input.client ? await notePendingRunPosts(prisma, input.guildId, input.discordId, result.dungeons) : null;
+  // The import is committed: a journal row that cannot be written must not cost its cards and notices.
+  await auditService.record({
+    guildId: input.guildId, actorId: input.createdBy, action: "IMPORT_APPLIED", entityId: input.importId,
+    metadata: { auto: true, ...(input.retried ? { retried: true } : {}), epgpTransactionCount: result.epgpTransactions.length, readinessSnapshotCount: result.readinessSnapshots.length, discovered: result.discovery.discovered }
+  }).catch((error: unknown) => console.warn(`Audit row of an applied import failed (import ${input.importId.slice(-8)})`, error));
   inGuildBackground(input.guildId, "Follow-up of an addon import", async (overCap) => {
-    try {
-      const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
-      await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap });
-    } finally {
-      await clearPendingRunPosts(prisma, pendingPosts);
-    }
+    const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
+    // Settled as soon as the cards are handed over, whatever happens to the rest of the follow-up. A follow-up that fails before that
+    // keeps the row, so the next start posts the cards.
+    let settled = false;
+    await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap,
+      onRunPosts: async (owed) => { settled = true; await settlePendingRunPosts(prisma, pendingPosts, result.dungeons, owed); } });
+    if (!settled) await clearPendingRunPosts(prisma, pendingPosts);
   });
   return { epgp: result.epgpTransactions.length, discovered: result.discovery.discovered, held: result.held.rows.length, voided: result.voided, rejected: result.rejected.length };
 }
@@ -495,6 +498,52 @@ function retryApplyLaterWith(input: Omit<AutoApplyInput, "retried" | "onApplied"
     }
   };
   void run();
+}
+
+/** Applies the uploads a stopped bot left waiting (import-resume.ts): called once, shortly after the start. */
+export function resumeImportsLeftWaiting(client: Client, startedAt: Date): void {
+  const base = (row: WaitingImport) => ({ guildId: row.guildId, discordId: row.discordId, importId: row.id, createdBy: row.createdBy, since: row.createdAt, client });
+  inBackground("Uploads left waiting by a restart", () => resumeWaitingImports(prisma, {
+    startedAt,
+    // The checks of a new upload (companionAccess), as things are now: a sender who left, or is no officer any more, gets nothing applied.
+    mayApply: async (row) => {
+      if (!hostedPilot.allows(row.discordId)) return false;
+      const discordGuild = client.guilds.cache.get(row.discordId);
+      const member = await discordGuild?.members.fetch({ user: row.createdBy, force: true }).catch(() => null);
+      if (!member) return false;
+      return withGuildScope(prisma, row.guildId, async () => {
+        const memberRoleId = currentGuildScope()?.memberRoleId;
+        if (memberRoleId && !member.permissions.has("Administrator") && !member.roles.cache.has(memberRoleId)) return false;
+        if (!row.mark.startsWith("officer")) return true;
+        const settings = await prisma.guildSettings.findUnique({ where: { guildId: row.guildId }, select: { autoApplyImports: true } });
+        return !!settings?.autoApplyImports && hasPermission(member, "officer");
+      });
+    },
+    apply: (row) => withGuildScope(prisma, row.guildId, async () => {
+      const began = Date.now();
+      const officer = row.mark.startsWith("officer");
+      let committed = false;
+      try { await runGuildApply(row.guildId, () => autoApplyImportWith({ ...base(row), retried: true, onApplied: () => { committed = true; } })); }
+      catch (error) {
+        if (committed) { console.error("Follow-up of an import left waiting failed", error); return; }
+        const failure = classifyApplyFailure(error);
+        if (failure.reason === "already-applied") return; // the companion's resend got there first
+        console.info(applyFailureLogLine({ guildId: row.guildId, importId: row.id, failure, attempts: 1, ms: Date.now() - began, officer, retriedDuplicate: true }));
+        // Only the journal hears it: the import stays listed for the officers (/setup import), and each start would post the same notice again.
+        if (failure.transient) retryApplyLaterWith({ ...base(row), officer, tellOfficers: async () => undefined });
+      }
+    }),
+    postRuns: async (row, results) => {
+      const dungeons = { results, duplicates: 0, malformed: 0 };
+      const pendingPosts = await notePendingRunPosts(prisma, row.guildId, row.discordId, dungeons);
+      inGuildBackground(row.guildId, "Run cards of a replaced import", async () => {
+        const discordGuild = await client.guilds.fetch(row.discordId).catch(() => null);
+        const owed: string[] = [];
+        await withGuildScope(prisma, row.guildId, () => announceDungeonRuns(discordGuild, dungeons, row.guildId, (runRef) => owed.push(runRef)));
+        await settlePendingRunPosts(prisma, pendingPosts, dungeons, owed);
+      });
+    }
+  }));
 }
 
 // The references the addon needs back: its own ledger entries the bot has stored (so they stop
@@ -2245,7 +2294,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!overCap) await updateProfessionDirectory(discordGuild);
         });
       }
-      const record = await timed("record", () => importService.record(guild.id, preview.snapshot, preview.checksum, createdBy, pairedMemberId));
+      const record = await timed("record", () => importService.record(guild.id, preview.snapshot, preview.checksum, createdBy, pairedMemberId,
+        !access.officer || settings?.autoApplyImports ? autoApplyMark(!!access.officer, laterSplitPart(headerOf(request, "x-companion-part"))) : undefined));
       // Auto-apply (a guild opt-in: /config auto-import): apply now and follow up, no /setup import apply.
       let autoApplied: AutoApplied | null = null;
       let applyError: string | null = null;

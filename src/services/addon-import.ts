@@ -7,6 +7,7 @@ import { DkpTransactionType, type DkpTransaction, type EpgpTransaction, type Epg
 import { normalizeAddonSnapshot, parseAddonSnapshot, type AddonSnapshot } from "../integrations/addon.js";
 import { deriveReadinessStatus } from "./readiness.js";
 import { applyAddonLoot, applyRaidAttendance, touchLastSeen } from "./raid-import.js";
+import type { AutoApplyMark } from "./import-resume.js";
 import { importDungeonRuns } from "./dungeon-import.js";
 import { importBattlegroundReports } from "./battleground-records.js";
 import { importDuelResults, importMilestones } from "./duels.js";
@@ -64,7 +65,7 @@ export function compactPayload(payload: unknown): Prisma.InputJsonValue {
   const counts: Record<string, number> = {};
   for (const [key, value] of Object.entries(source)) if (Array.isArray(value) && value.length) counts[key] = value.length;
   const text = (value: unknown) => typeof value === "string" || typeof value === "number" ? value : null;
-  return { compacted: true, source: text(source["source"]), exportedAt: text(source["exportedAt"]) ?? (source["exportedAt"] instanceof Date ? source["exportedAt"].toISOString() : null), gameEdition: text(source["gameEdition"]), counts };
+  return { compacted: true, source: text(source["source"]), exportedAt: text(source["exportedAt"]) ?? (source["exportedAt"] instanceof Date ? source["exportedAt"].toISOString() : null), gameEdition: text(source["gameEdition"]), ...(text(source["autoApply"]) ? { autoApply: text(source["autoApply"]) } : {}), counts };
 }
 
 // Prisma's createManyAndReturn, or one create per row where it is not available (test doubles).
@@ -114,7 +115,7 @@ export function createAddonImportService(database: PrismaClient) {
       };
     },
 
-    async record(guildId: string, snapshot: AddonSnapshot, checksum: string, createdBy: string, pairedMemberId?: string) {
+    async record(guildId: string, snapshot: AddonSnapshot, checksum: string, createdBy: string, pairedMemberId?: string, autoApply?: AutoApplyMark) {
       // Keep only the authenticated reporter's own battleground reports (their paired member and characters).
       const persist = async (tx: Pick<Prisma.TransactionClient, "addonImport" | "character" | "member">) => {
         let battlegroundReports: AddonSnapshot["battlegroundReports"] = [];
@@ -132,7 +133,8 @@ export function createAddonImportService(database: PrismaClient) {
           checksum,
           status: "PREVIEWED",
           // Parsed from a JSON upload, so it is JSON (dungeonRuns stay unvalidated until apply).
-          payload: { ...snapshot, battlegroundReports } as unknown as Prisma.InputJsonValue,
+          // `autoApply`: the bot applies this one by itself, so a restart in between may pick it up again (import-resume.ts).
+          payload: { ...snapshot, battlegroundReports, ...(autoApply ? { autoApply } : {}) } as unknown as Prisma.InputJsonValue,
           createdBy,
           ...(pairedMemberId ? { pairedMemberId } : {})
         }

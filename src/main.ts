@@ -187,6 +187,7 @@ import { cleanupPastRaidPosts } from "./services/raid-post-cleanup.js";
 import { cleanupRaidAlerts } from "./services/raid-alert-cleanup.js";
 import { sweepRaidSignups } from "./services/raid-signup-sweep.js";
 import { cleanupDungeonPosts } from "./services/dungeon-post-cleanup.js";
+import { cleanupHonorsChannels } from "./services/honors-cleanup.js";
 import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
@@ -843,6 +844,8 @@ client.once(Events.ClientReady, (readyClient) => {
     await sweepRaidSignups(readyClient, prisma).catch(reportJobError("Raid signup channel cleanup"));
     // Ordinary dungeon run posts older than two weeks, where officers switched it on.
     await cleanupDungeonPosts(readyClient, prisma).catch(reportJobError("Old dungeon posts"));
+    // Old cards in the hall-of-fame channel, where officers switched it on.
+    await cleanupHonorsChannels(readyClient, prisma).catch(reportJobError("Old hall of fame posts"));
   };
   void cleanupRaids();
   setInterval(() => void cleanupRaids(), 6 * 60 * 60 * 1000);

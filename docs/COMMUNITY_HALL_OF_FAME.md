@@ -35,6 +35,29 @@ points). Code: `src/services/community-honors.ts`.
   - `ping`: notify the MVP. Only that member is notified; every other bot
     message still notifies nobody.
 
+## Keeping the channel tidy
+
+Off by default, per server (`src/services/honors-cleanup.ts`, 28 December 2026):
+
+- `/automation honors-cleanup action:preview`: how many posts of each kind would
+  go right now. Nothing is removed.
+- `/automation honors-cleanup action:on days:2`: every 6 hours the bot removes
+  its own old cards, at most 50 per pass, oldest first. `action:off` stops it.
+
+| Post | Stays |
+|---|---|
+| Achievement, points badge, promotion and bank donor cards | `days` (2 by default, 1 to 14) |
+| Raid boss kills, Hardcore deaths, the server's anniversary | 7 days |
+| Weekly MVP | Until the next weekly MVP is posted |
+| Pinned posts, monthly podium, posts with a thread, anyone else's posts, anything not recognised | Always |
+
+A post is recognised by its stored delivery (kept 30 days), never by its words,
+so a card more than 30 days old when the switch is turned on stays. Only the
+posts go: achievements, ranks, badges and MVP titles stay stored.
+
+Promotion cards go to the WoW chat unless an officer picks a channel:
+`/officer promotion rule congrats_channel:#hall-of-fame`.
+
 ## Setup
 
 `/setup start` → **Set up community** creates the channel and the four roles

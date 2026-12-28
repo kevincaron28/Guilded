@@ -790,8 +790,8 @@ client.once(Events.ClientReady, (readyClient) => {
     if (recurringBusy) return;
     recurringBusy = true;
     try {
-      await runRecurringDeliveries(readyClient, prisma).catch(reportJobError("Opt-in recurring delivery"));
-      await dispatchGroupWatches(readyClient, prisma).catch(reportJobError("Opt-in vacancy delivery"));
+      await runRecurringDeliveries(readyClient, prisma, new Date(), reportJobError("Opt-in recurring delivery")).catch(reportJobError("Opt-in recurring delivery"));
+      await dispatchGroupWatches(readyClient, prisma, new Date(), reportJobError("Opt-in vacancy delivery")).catch(reportJobError("Opt-in vacancy delivery"));
     } finally { recurringBusy = false; }
   };
   void recurring();

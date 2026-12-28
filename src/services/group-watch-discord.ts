@@ -8,8 +8,9 @@ import { hasPermission } from "../permissions.js";
 
 /** Approval-gated dispatcher. Only explicitly configured automation is scheduled.
  * No DM fallback, no role mentions and no changed-channel substitution. */
-export async function dispatchGroupWatches(client: Client, database: PrismaClient, now = new Date()) {
+export async function dispatchGroupWatches(client: Client, database: PrismaClient, now = new Date(), onError: (error: unknown) => void = error => console.error("Group watch failed for one server", error)) {
   const settings = await database.guildSettings.findMany({ where: { ...pilotGuildScope, targetedAlertsEnabled: true, targetedAlertsChannelId: { not: null }, targetedAlertsAutomationApprovedBy: { not: null } }, include: { guild: true } });
+  // One server's failure is reported and never skips the others.
   for (const setting of settings) await withGuildScope(database, setting.guildId, async () => {
     const guild = client.guilds.cache.get(setting.guild.discordId);
     if (!guild) return;
@@ -52,5 +53,5 @@ export async function dispatchGroupWatches(client: Client, database: PrismaClien
         if (["sent", "uncertain", "cancelled"].includes(result)) break;
       }
     }
-  });
+  }).catch(onError);
 }

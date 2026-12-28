@@ -198,12 +198,13 @@ def winning():
 def allies():
     """the main pages one after the other from the bar at the bottom, then a dungeon with two AI allies, filmed"""
     animations(True); put("young"); launch(20); shot("page-home")
-    for name in ("Fights", "Heroes", "Road", "Hall", "Friends"):
-        spots = [(x, y) for t, x, y in texts() if t == name and y > 1600]
-        if not spots: # the older pages have no bar: back to the home first
-            shell("input keyevent KEYCODE_BACK"); time.sleep(3); spots = [(x, y) for t, x, y in texts() if t == name and y > 1600]
-        if spots: tap(*spots[-1], 5)
-        shot(f"page-{name.lower()}"); say(f"page {name}: opened from the bar at", spots[-1:], "|", " | ".join(dict.fromkeys(t for t, _, _ in texts()))[:260])
+    # the bar at the bottom, by its place: a page whose hero floats never gives its words
+    NAV = {"Heroes": 108, "Road": 324, "Fights": 540, "Hall": 756, "Friends": 972}
+    for name in ("Fights", "Heroes", "Road", "Hall", "Friends", "Fights"):
+        tap(NAV[name], 1790, 5); shot(f"page-{name.lower()}")
+    shell("input swipe 540 1400 540 500 500"); time.sleep(2); shot("page-fights-down")
+    shell("input keyevent KEYCODE_BACK"); time.sleep(4); shot("page-back-home")
+    tap(NAV["Hall"], 1790, 5); shell("input keyevent KEYCODE_BACK"); time.sleep(4); shot("page-hall-back"); alive("pages")
     saves["young"] = json.loads(json.dumps(saves["young"])); c = saves["young"]["trashpull.campaign.v1"]; c = json.loads(c) if isinstance(c, str) else c
     c["heroes"]["mage"]["level"] = 14; c["heroes"]["mage"]["gear"]["chest"]["stats"] = {"stamina": 900, "power": 20}; saves["young"]["trashpull.campaign.v1"] = c
     put("young"); launch(18); shell(f"am start -a android.intent.action.VIEW -d trashpull://open/coop {PKG}"); time.sleep(6); shot("page-coop")

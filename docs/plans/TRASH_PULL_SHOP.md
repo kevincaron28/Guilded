@@ -107,6 +107,23 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
 
 ## Left to do
 
+### Merging it, hidden: January 8, 2027
+
+Kevin, 27 December 2026, 8:02 PM ("Yes to 2, 3 and 4", to "say yes to merging it, hidden, on January 8"). Not before the January 7 launch
+(1.3.3) is out for everyone, so nothing new touches that version. The yes covers the merge only. On the day:
+
+1. See in Play Console, or from Kevin, that 1.3.3 is out. If the launch moved, the merge moves with it.
+2. Merge `main` into `claude/trash-pull-shop` and settle any conflict on the branch. Check that no newer migration on `main` comes after
+   `20270516100000_trash_pull_packs`; give the shop's a later date if one does.
+3. Run the phone tests and the full project check (`quality.yml` on the branch). Every job has to be green on the exact commit that is merged.
+4. See that the shop is still hidden: `TRASH_PULL_SHOP_ACCOUNT_FILE` is unset on the bot's server, no `shinies` pack is active on Google
+   Play, and a picture of the home with a normal save shows no Shop button.
+5. Open the pull request, look at other open ones that touch the same files, merge it, and see `main` green.
+6. The bot needs its next usual update to get the new table and the server's part; both do nothing without the key file.
+7. Delete the pictures branch `trash-pull-polish-shop-shots`.
+
+Still separate, each on its own yes: the server's key, the packs on Google Play with a test purchase, a release with the shop in it, the sale.
+
 - [x] Kevin's yes to build the second currency, its earning and the list above, hidden ("Build it hidden", 27 December 2026).
 - [x] Nine outfits and 18 colours, 8 trails, 6 PULLs, 6 painted frames, the wallet, the new page and the server (27 December 2026).
 - [x] The last 14: 5 wings (Moth, Crow, Snowy Owl, Maple, Candlelight), 5 companions (Lily the Toad, Quill the Crow, Professor Fluff,

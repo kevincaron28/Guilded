@@ -1,7 +1,8 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, type Guild as DiscordGuild } from "discord.js";
+import { readFile } from "node:fs/promises";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, type Guild as DiscordGuild } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { currentEdition } from "./edition-context.js";
-import { bossCard, findStrategyBoss, strategyList, strategyRaidFor, type StrategyCard } from "./core-strategy-cards.js";
+import { bossCard, findStrategyBoss, guidePath, strategyList, strategyRaidFor, type StrategyCard, type StrategyRaid } from "./core-strategy-cards.js";
 
 // A raid core's strategies channel (Kevin, 28 December 2026: "a channel dedicated for each core's strategies", then "Yes, do both"):
 // #<core>-strategies, read by the core only and written by its officers. It is made with a NEW core and by "Create channels & role" in
@@ -27,9 +28,20 @@ export function parseStrategyId(customId: string) {
   return found ? { action, coreId, ...found, stamp: stamp ?? "0" } as const : null;
 }
 
-function message(card: StrategyCard, buttonId?: string) {
+/** A picture of the raid's guide, or null: a missing file leaves a text card, never an error. */
+async function guidePicture(raid: StrategyRaid | null, picture: string): Promise<AttachmentBuilder | null> {
+  if (!raid?.guide) return null;
+  const bytes = await readFile(new URL(`../../data/raid-guides/${guidePath(raid.key, picture)}`, import.meta.url)).catch(() => null);
+  return bytes ? new AttachmentBuilder(bytes, { name: `${picture}.jpg` }) : null;
+}
+
+function message(card: StrategyCard, picture: AttachmentBuilder | null, buttonId?: string) {
+  const embed = new EmbedBuilder().setTitle(card.title).setColor(card.color);
+  if (card.description) embed.setDescription(card.description);
+  if (picture) embed.setImage(`attachment://${picture.name}`);
   return {
-    embeds: [new EmbedBuilder().setTitle(card.title).setDescription(card.description).setColor(card.color)],
+    embeds: [embed],
+    files: picture ? [picture] : [],
     components: card.button && buttonId ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(buttonId).setLabel(card.button).setEmoji("📝").setStyle(ButtonStyle.Secondary))] : [],
     allowedMentions: { parse: [] as never[] }
   };
@@ -75,15 +87,20 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   // A message somebody deleted is posted again; any other refusal (a missing permission) stops here.
   const put = async (id: string | null, payload: ReturnType<typeof message>): Promise<string> => {
     if (id) {
-      try { await channel.messages.edit(id, payload); return id; }
+      // `attachments: []` drops the picture already there: the payload brings it again, so an older text card gets one and never two.
+      try { await channel.messages.edit(id, { ...payload, attachments: [] }); return id; }
       catch (error) { if ((error as { code?: unknown }).code !== 10008) throw error; }
     }
     // A card per boss at once: no sound on the members' phones.
     return (await channel.send({ ...payload, flags: MessageFlags.SuppressNotifications })).id;
   };
-  const list = () => message(strategyList({ raid, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
+  // Without "Attach Files" there the cards are text cards, as for a raid without a guide.
+  const me = guild.members.me;
+  const mayAttach = !!me && channel.permissionsFor(me).has(PermissionFlagsBits.AttachFiles);
+  const overview = mayAttach ? await guidePicture(raid, "overview") : null;
+  const list = () => message(strategyList({ raid, guide: !!overview, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
     planned: new Set((raid?.bosses ?? []).filter((boss) => rows.get(`${raid!.key}:${boss.key}`)?.plan).map((boss) => boss.key)),
-    link: (key) => { const id = raid && rows.get(`${raid.key}:${key}`)?.messageId; return id ? `https://discord.com/channels/${guild.id}/${channel.id}/${id}` : null; } }, lang));
+    link: (key) => { const id = raid && rows.get(`${raid.key}:${key}`)?.messageId; return id ? `https://discord.com/channels/${guild.id}/${channel.id}/${id}` : null; } }, lang), overview);
   const putList = async (id: string | null) => {
     const posted = await put(id, list());
     if (posted !== id) {
@@ -99,7 +116,8 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   const targets = only ? [findStrategyBoss(only.raidKey, only.bossKey)].filter((found) => found !== null) : (raid?.bosses ?? []).map((boss) => ({ raid: raid!, boss }));
   for (const { raid: of, boss } of targets) {
     const key = `${of.key}:${boss.key}`, row = rows.get(key);
-    const posted = await put(row?.messageId ?? null, message(bossCard(boss, row?.plan ?? "", row?.planAt ?? null, lang), strategyEditId(coreId, of.key, boss.key)));
+    const picture = mayAttach ? await guidePicture(of, boss.key) : null;
+    const posted = await put(row?.messageId ?? null, message(bossCard(boss, row?.plan ?? "", row?.planAt ?? null, lang, !!picture), picture, strategyEditId(coreId, of.key, boss.key)));
     if (posted === row?.messageId) continue;
     rows.set(key, await database.raidCoreStrategy.upsert({ where: { coreId_raidKey_bossKey: { coreId, raidKey: of.key, bossKey: boss.key } },
       create: { coreId, raidKey: of.key, bossKey: boss.key, messageId: posted }, update: { messageId: posted } }));

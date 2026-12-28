@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelec
 import { prisma } from "../database.js";
 import { CORE_RAID_SIZES, coreComposition, planningOptions } from "../services/core-planning.js";
 import { parseWeeklySchedule, weeklyOccurrences, weeklyScheduleText } from "../services/core-weekly-time.js";
+import { syncCoreStrategies } from "../services/core-strategies.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { raidPresetsForEdition, presetComposition } from "../services/raid-presets.js";
 import { checkCoreAccess } from "./core-access.js";
@@ -54,6 +55,8 @@ export async function editCoreComposition(i: ButtonInteraction, guildId: string,
     await prisma.raidCore.update({ where: { id: core.id }, data });
     const note = tx(lang, "{size} players: {tanks} tanks / {healers} healers / {dps} DPS. Applies to new raids; raids already posted stay as they are.", { size: data.raidSize, tanks: data.tankLimit, healers: data.healerLimit, dps: data.dpsLimit });
     await submitted.editReply(note);
+    // The size says which raid the core runs: its strategies channel shows that raid's bosses. Not awaited, it posts one card per boss.
+    void syncCoreStrategies(i.guild, prisma, core.id);
     return note;
   } catch (error) {
     const content = error instanceof Error ? error.message : tx(lang, "Could not save.");

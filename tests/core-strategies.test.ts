@@ -1,0 +1,267 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ChannelType, Collection, PermissionFlagsBits, PermissionsBitField, type OverwriteData } from "discord.js";
+
+const mocks = vi.hoisted(() => ({ core: vi.fn(), row: vi.fn(), audit: vi.fn(), upsert: vi.fn(), updateMany: vi.fn(), coreFull: vi.fn() }));
+vi.mock("../src/database.js", () => ({ prisma: {
+  raidCore: { findFirst: mocks.core, findUnique: mocks.coreFull }, guildSettings: { findUnique: async () => ({ language: "en" }) },
+  raidCoreStrategy: { findUnique: mocks.row, upsert: mocks.upsert, updateMany: mocks.updateMany }, auditLog: { create: mocks.audit }
+} }));
+const { createCoreChannels, deleteCoreDiscord, renameCoreDiscord, restrictCorePrivateChannels } = await import("../src/services/core-channels.js");
+const { parseStrategyId, saveCoreStrategy, strategyEditId, strategySaveId, syncCoreStrategies } = await import("../src/services/core-strategies.js");
+const { bossCard, MAX_PLAN, STRATEGY_RAIDS, strategyList, strategyRaidFor } = await import("../src/services/core-strategy-cards.js");
+const { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } = await import("../src/services/raid-progress.js");
+const { handleCoreStrategy } = await import("../src/commands/core-strategies.js");
+const { withEdition } = await import("../src/services/edition-context.js");
+
+const { ViewChannel: VIEW, SendMessages: SEND } = PermissionFlagsBits;
+type Row = { id: string; coreId: string; raidKey: string; bossKey: string; messageId: string | null; plan: string; planAt: Date | null };
+type Payload = { embeds: { data: { title?: string; description?: string } }[]; components: { toJSON(): { components: { custom_id: string; label: string }[] } }[] };
+
+/** A database with one core, and a Discord server with the roles a core meets. */
+function world(over: Record<string, unknown> = {}, language = "en") {
+  let next = 1;
+  const core: Record<string, unknown> = { id: "k1", guildId: "g", name: "Pull Before Ready", raidSize: 10, archivedAt: null, membersOnly: true, roleId: "core", officerRoleId: "coreofficer", categoryId: null,
+    rosterChannelId: null, signupChannelId: null, lootChannelId: null, raidLogChannelId: null, chatChannelId: null, voiceChannelId: null, attendanceChannelId: null, officerChannelId: null,
+    applicationChannelId: null, strategyChannelId: null, strategyMessageId: null, ...over };
+  const rows: Row[] = [];
+  const at = (where: { coreId_raidKey_bossKey: { raidKey: string; bossKey: string } }) => rows.find((row) => row.raidKey === where.coreId_raidKey_bossKey.raidKey && row.bossKey === where.coreId_raidKey_bossKey.bossKey);
+  const database = {
+    guildSettings: { findUnique: async () => ({ language }) },
+    raidCore: { findUnique: async () => ({ ...core, strategies: rows.map((row) => ({ ...row })) }), findUniqueOrThrow: async () => ({ ...core }), findMany: async () => [{ ...core }],
+      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(core, data) },
+    raidCoreMember: {},
+    raidCoreStrategy: {
+      upsert: async ({ where, create, update }: { where: Parameters<typeof at>[0]; create: Partial<Row>; update: Partial<Row> }) => {
+        const row = at(where);
+        if (row) return { ...Object.assign(row, update) };
+        const made: Row = { id: `s${next++}`, coreId: "k1", raidKey: "", bossKey: "", messageId: null, plan: "", planAt: null, ...create };
+        rows.push(made);
+        return { ...made };
+      },
+      updateMany: async ({ where, data }: { where: Partial<Row>; data: Partial<Row> }) => {
+        const hit = rows.filter((row) => (Object.keys(where) as (keyof Row)[]).every((key) => where[key] instanceof Date ? row[key] instanceof Date && (row[key] as Date).getTime() === (where[key] as Date).getTime() : row[key] === where[key]));
+        for (const row of hit) Object.assign(row, data);
+        return { count: hit.length };
+      },
+      deleteMany: async ({ where }: { where: { id: string } }) => { rows.splice(0, rows.length, ...rows.filter((row) => row.id !== where.id)); return { count: 1 }; }
+    }
+  };
+
+  const roles = new Collection([["gm", "Guild Master"], ["officer", "Officer"], ["leader", "Raid Leader"], ["core", "Pull Before Ready"], ["coreofficer", "Pull Before Ready Officer"], ["wow", "World of Warcraft"]]
+    .map(([id, name]) => [id as string, { id: id as string, name: name as string }]));
+  const channels = new Collection<string, ReturnType<typeof channel>>();
+  const channel = (id: string, name: string, type: ChannelType, entries: OverwriteData[] = []) => {
+    const cache = new Collection(entries.map((entry) => [String(entry.id), { id: String(entry.id), allow: new PermissionsBitField(entry.allow ?? 0n), deny: new PermissionsBitField(entry.deny ?? 0n) }]));
+    const sent = new Map<string, Payload>(), order: string[] = [], pins: string[] = [];
+    const made = { id, name, type, parentId: null as string | null, sent, order, pins, permissionOverwrites: { cache, edit: async () => undefined, delete: async () => undefined },
+      setName: async (value: string) => { made.name = value; }, delete: async () => { channels.delete(id); },
+      send: async (payload: Payload) => { const message = `m${next++}`; sent.set(message, payload); order.push(message); return { id: message }; },
+      messages: {
+        edit: async (message: string, payload: Payload) => { if (!sent.has(message)) throw Object.assign(new Error("Unknown Message"), { code: 10008 }); sent.set(message, payload); },
+        delete: async (message: string) => { sent.delete(message); }, pin: async (message: string) => { pins.push(message); }
+      } };
+    channels.set(id, made);
+    return made;
+  };
+  const guild = { id: "discord", members: { me: { id: "bot" } },
+    roles: { everyone: { id: "everyone", permissions: { has: () => true } }, cache: roles, fetch: async (id?: string) => id ? roles.get(id) ?? null : roles, create: async ({ name }: { name: string }) => { const role = { id: `r${next++}`, name }; roles.set(role.id, role); return role; } },
+    channels: { cache: channels, fetch: async (id?: string) => id ? channels.get(id) ?? null : channels,
+      create: async ({ name, type, permissionOverwrites }: { name: string; type: ChannelType; permissionOverwrites: OverwriteData[] }) => channel(`c${next++}`, name, type, permissionOverwrites) } };
+  return { core, rows, database: database as never, guild: guild as never, channels, channel, strategies: () => channels.find((entry) => entry.name.endsWith("-strategies")) };
+}
+const title = (payload: Payload) => payload.embeds[0]!.data.title;
+const text = (payload: Payload) => payload.embeds[0]!.data.description ?? "";
+const forever = <T>(work: () => T) => withEdition("forever", work);
+
+beforeEach(() => { vi.clearAllMocks(); });
+
+describe("the boss lists", () => {
+  it("names exactly the bosses the raid boards know, at the raid's own size", () => {
+    const names = (key: string) => STRATEGY_RAIDS.find((raid) => raid.key === key)!.bosses.map((boss) => boss.name).sort();
+    expect(names("barrow")).toEqual(Object.values(RAID_CATALOG[3052]!.bosses).map((boss) => boss.en).sort());
+    expect(names("onyxia")).toEqual(["Onyxia"]);
+    expect(names("hyjal")).toHaveLength(RAID_NAME_HINTS[2981]!.bossCount);
+    expect(names("hyjal")).toEqual(expect.arrayContaining(Object.values(RAID_NAME_HINTS[2981]!.bosses)));
+    expect(STRATEGY_RAIDS.map((raid) => raid.size)).toEqual([RAID_SIZES[3052], RAID_SIZES[2981], RAID_SIZES[249]]);
+  });
+
+  it("follows the core's size, and lists nothing for a size or a WoW version it has no bosses for", () => {
+    expect(strategyRaidFor(10, "forever")?.name).toBe("Barrow Deeps");
+    expect(strategyRaidFor(null, "forever")).toBeNull();
+    expect(strategyRaidFor(25, "forever")).toBeNull();
+    expect(strategyRaidFor(10, "classic-tbc")).toBeNull();
+  });
+
+  it("fits a full plan on a card and every boss list in Discord's limit, and keeps boss names in English", () => {
+    for (const lang of ["en", "fr"] as const) for (const raid of STRATEGY_RAIDS) {
+      expect(bossCard(raid.bosses[0]!, "x".repeat(MAX_PLAN), new Date(), lang).description.length).toBeLessThanOrEqual(4096);
+      const list = strategyList({ raid, raidSize: raid.size, planned: new Set(raid.bosses.map((boss) => boss.key)), chatChannelId: "1".repeat(20), link: () => `https://discord.com/channels/${"1".repeat(20)}/${"1".repeat(20)}/${"1".repeat(20)}` }, lang).description;
+      expect(list.length).toBeLessThanOrEqual(4096);
+      for (const boss of raid.bosses) expect(list).toContain(boss.name);
+      for (const boss of raid.bosses) expect(strategySaveId("c".repeat(25), raid.key, boss.key, new Date()).length).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe("making the channel", () => {
+  it("is asked for: the repair at every bot start makes the core's other channels and never this one", async () => {
+    const { core, database, guild, strategies } = world();
+    const created = await createCoreChannels(guild, database, "k1");
+    expect(created).toContain("#pull-before-ready-chat");
+    expect(strategies()).toBeUndefined();
+    expect(core["strategyChannelId"]).toBeNull();
+    // main.ts repairs every core of every server at each start: it must not ask for the channel.
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    expect(main).toContain("ensureCoreDiscord(guild, prisma, record.id, core.id);");
+    expect(main).not.toMatch(/ensureCoreDiscord\([^)]*strategies/);
+  });
+
+  it("is read by the core only and written by its officers and the Guild Master, in French under the same name", async () => {
+    const { core, database, guild, strategies } = world({ membersOnly: false }, "fr");
+    expect(await createCoreChannels(guild, database, "k1", { strategies: true })).toContain("#pull-before-ready-strategies");
+    const made = strategies()!;
+    expect(core["strategyChannelId"]).toBe(made.id);
+    const entries = made.permissionOverwrites.cache;
+    expect([...entries.values()].filter((entry) => entry.allow.has(VIEW)).map((entry) => entry.id).sort()).toEqual(["bot", "core", "coreofficer", "gm"]);
+    expect(entries.get("everyone")!.deny.has(VIEW)).toBe(true);
+    expect(entries.get("core")!.deny.has(SEND)).toBe(true);
+    expect(entries.get("coreofficer")!.allow.has(SEND)).toBe(true);
+    expect(await createCoreChannels(guild, database, "k1", { strategies: true })).toEqual([]);
+  });
+
+  it("closes an opened channel again but keeps a player an officer let in by hand", async () => {
+    const { guild, channel } = world();
+    const made = channel("strat", "x-strategies", ChannelType.GuildText, [{ id: "everyone", allow: [VIEW] }, { id: "officer", allow: [VIEW] }, { id: "wow", allow: [VIEW] }]);
+    const deleted: string[] = [], edits: [string, Record<string, boolean>][] = [];
+    made.permissionOverwrites.delete = (async (id: string) => { deleted.push(id); }) as never;
+    made.permissionOverwrites.edit = (async (id: string, set: Record<string, boolean>) => { edits.push([id, set]); }) as never;
+    await restrictCorePrivateChannels(guild, { roleId: "core", officerRoleId: "coreofficer", chatChannelId: null, voiceChannelId: null, strategyChannelId: "strat" });
+    expect(deleted).toEqual(["officer"]);
+    expect(edits).toContainEqual(["everyone", { ViewChannel: false }]);
+    expect(edits.find(([id]) => id === "core")![1]).toMatchObject({ ViewChannel: true, SendMessages: false });
+    expect(edits.find(([id]) => id === "coreofficer")![1]).toMatchObject({ ViewChannel: true, SendMessages: true });
+  });
+
+  it("follows a rename and goes with a deleted core", async () => {
+    const { core, database, guild, strategies, channels } = world();
+    await createCoreChannels(guild, database, "k1", { strategies: true });
+    core["name"] = "Friday";
+    await renameCoreDiscord(guild, core as never, "en", "Pull Before Ready");
+    expect(strategies()!.name).toBe("friday-strategies");
+    await deleteCoreDiscord(guild, core as never);
+    expect(channels.size).toBe(0);
+  });
+});
+
+describe("the cards", () => {
+  async function posted(over: Record<string, unknown> = {}, language = "en") {
+    const made = world(over, language);
+    await createCoreChannels(made.guild, made.database, "k1", { strategies: true });
+    await forever(() => syncCoreStrategies(made.guild, made.database, "k1"));
+    return { ...made, room: made.strategies()! };
+  }
+
+  it("pins the list on top with a link to each boss's card, each with its button", async () => {
+    const { core, rows, room } = await posted();
+    const messages = room.order.map((id) => room.sent.get(id)!);
+    expect(messages.map(title)).toEqual(["Barrow Deeps · strategies", ...STRATEGY_RAIDS[0]!.bosses.map((boss) => boss.name)]);
+    expect(room.pins).toEqual([room.order[0]]);
+    expect(core["strategyMessageId"]).toBe(room.order[0]);
+    expect(text(messages[0]!)).toContain(`[Chillhowl](https://discord.com/channels/discord/${room.id}/${room.order[1]})`);
+    expect(text(messages[0]!)).toContain("Plans written: 0 of 8");
+    expect(messages[1]!.components[0]!.toJSON().components[0]).toMatchObject({ custom_id: strategyEditId("k1", "barrow", "chillhowl"), label: "Write the plan" });
+    expect(rows).toHaveLength(8);
+  });
+
+  it("speaks French on a French server", async () => {
+    const { room } = await posted({}, "fr");
+    expect(text(room.sent.get(room.order[0]!)!)).toContain("Seul ce core lit ce salon");
+    expect(text(room.sent.get(room.order[1]!)!)).toBe("Pas encore de plan.");
+  });
+
+  it("waits for the core's size, then fills in without a second list", async () => {
+    const made = await posted({ raidSize: null });
+    expect(made.room.order).toHaveLength(1);
+    expect(text(made.room.sent.get(made.room.order[0]!)!)).toContain("Set the core's size");
+    made.core["raidSize"] = 10;
+    // Two at once (a double click) still post each card once.
+    await Promise.all([forever(() => syncCoreStrategies(made.guild, made.database, "k1")), forever(() => syncCoreStrategies(made.guild, made.database, "k1"))]);
+    expect(made.room.order).toHaveLength(9);
+  });
+
+  it("saves a plan, updates its card and the count, and never replaces a plan written meanwhile", async () => {
+    const { rows, room, database, guild } = await posted();
+    const input = { coreId: "k1", raidKey: "barrow", bossKey: "chillhowl", stamp: "0" };
+    expect(await saveCoreStrategy(database, { ...input, plan: " Tank by the door \n" })).toBe("saved");
+    expect(await saveCoreStrategy(database, { ...input, plan: "Something else" })).toBe("changed");
+    const row = rows.find((entry) => entry.bossKey === "chillhowl")!;
+    expect(row.plan).toBe("Tank by the door");
+    await forever(() => syncCoreStrategies(guild, database, "k1", { raidKey: "barrow", bossKey: "chillhowl" }));
+    expect(text(room.sent.get(row.messageId!)!)).toMatch(/^Tank by the door\n-# Updated <t:\d+:D>$/);
+    expect(text(room.sent.get(room.order[0]!)!)).toContain("✅ [Chillhowl]");
+    expect(text(room.sent.get(room.order[0]!)!)).toContain("Plans written: 1 of 8");
+    const stamp = parseStrategyId(strategySaveId("k1", "barrow", "chillhowl", row.planAt))!.stamp;
+    expect(await saveCoreStrategy(database, { ...input, stamp, plan: "" })).toBe("saved");
+    expect(row.plan).toBe("");
+  });
+
+  it("keeps written plans when the core changes raid, and brings them back after the channel was deleted", async () => {
+    const made = await posted();
+    await saveCoreStrategy(made.database, { coreId: "k1", raidKey: "barrow", bossKey: "amethrax", plan: "Spread", stamp: "0" });
+    made.core["raidSize"] = 20;
+    await forever(() => syncCoreStrategies(made.guild, made.database, "k1"));
+    const titles = () => [...made.strategies()!.sent.values()].map(title);
+    expect(titles()).toContain("Amethrax");
+    expect(titles()).not.toContain("Chillhowl");
+    expect(titles()).toHaveLength(1 + 1 + 13);
+    // Deleted by hand: a refresh leaves it deleted, an officer's "Create channels & role" makes it again with the plan.
+    made.core["raidSize"] = 10;
+    await made.room.delete();
+    expect(await forever(() => syncCoreStrategies(made.guild, made.database, "k1"))).toBe(false);
+    expect(made.strategies()).toBeUndefined();
+    await createCoreChannels(made.guild, made.database, "k1", { strategies: true });
+    await forever(() => syncCoreStrategies(made.guild, made.database, "k1"));
+    expect([...made.strategies()!.sent.values()].find((payload) => title(payload) === "Amethrax")!.embeds[0]!.data.description).toContain("Spread");
+    expect(titles()).toHaveLength(9);
+  });
+});
+
+describe("the button and its form", () => {
+  const roles = new Collection([["coreofficer", { id: "coreofficer", name: "Pull Before Ready Officer" }], ["core", { id: "core", name: "Pull Before Ready" }]]);
+  const click = (customId: string, role: string, over: Record<string, unknown> = {}) => ({ customId, guildId: "discord", guild: { id: "discord", roles: { cache: roles }, channels: { fetch: async () => null } }, user: { id: "u1" },
+    member: { permissions: { has: () => false }, roles: { cache: roles.filter((entry) => entry.id === role) } }, isButton: () => true, reply: vi.fn(), showModal: vi.fn(), deferReply: vi.fn(), editReply: vi.fn(), followUp: vi.fn(), ...over });
+  beforeEach(() => { mocks.core.mockResolvedValue({ id: "k1", guildId: "g", name: "Pull Before Ready", officerRoleId: "coreofficer" }); mocks.coreFull.mockResolvedValue(null); });
+
+  it("opens the form with the current plan for the core's officer, and refuses a member", async () => {
+    mocks.row.mockResolvedValue({ plan: "Tank by the door", planAt: new Date(1_000_000) });
+    const officer = click(strategyEditId("k1", "barrow", "chillhowl"), "coreofficer");
+    await handleCoreStrategy(officer as never);
+    const modal = officer.showModal.mock.calls[0]![0].toJSON();
+    expect(modal.title).toBe("Chillhowl");
+    expect(JSON.stringify(modal)).toContain("Tank by the door");
+    expect(mocks.core.mock.calls[0]![0].where).toEqual({ id: "k1", guild: { discordId: "discord" } });
+    const member = click(strategyEditId("k1", "barrow", "chillhowl"), "core");
+    await handleCoreStrategy(member as never);
+    expect(member.showModal).not.toHaveBeenCalled();
+    expect(member.reply.mock.calls[0]![0].content).toContain("required");
+  });
+
+  it("checks the right again on the form, and hands the text back when another officer was faster", async () => {
+    const form = { isButton: () => false, fields: { getTextInputValue: () => "My plan" } };
+    const member = click(strategySaveId("k1", "barrow", "chillhowl", null), "core", form);
+    await handleCoreStrategy(member as never);
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+    const officer = click(strategySaveId("k1", "barrow", "chillhowl", null), "coreofficer", { ...form, id: "i1" });
+    await handleCoreStrategy(officer as never);
+    const answer = officer.editReply.mock.calls[0]![0];
+    expect(answer.content).toContain("Another officer changed");
+    expect(answer.embeds[0].data.description).toBe("My plan");
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("ignores an id it did not write", () => {
+    for (const bad of ["corestrat:edit:k1:barrow:nobody", "corestrat:save:k1:barrow:chillhowl", "corestrat:drop:k1:barrow:chillhowl", "other:edit:k1:barrow:chillhowl"]) expect(parseStrategyId(bad)).toBeNull();
+  });
+});

@@ -16,6 +16,23 @@ an officer asks to recruit outside the core. This holds on every server, for new
   it is when an officer recruits for that raid.
 - Raids with no core are open to the guild as before.
 
+## The strategies channel
+
+`#<core>-strategies` (28 December 2026) holds the core's boss plans: a pinned list and one card per boss of the raid the core's size names
+(10 = Barrow Deeps, 20 = Hyjal Summit, 40 = Onyxia's Lair; the WoW Forever raids only). The bot knows the names, not the strategies: an officer
+of the core presses **Write the plan** on a card.
+
+- The core's role reads it; its officer role and the Guild Master write. It stays closed to the guild even with "Members only" off.
+  Raids, sign-ups and recruiting posts never go there.
+- It is made with a new core, or by **Create channels & role** in `/core edit` for an older one. A bot start and "Update bot messages" never make it,
+  so an existing server gets no channel it did not ask for and one an officer deleted stays deleted.
+- Plans are saved in the database: a card or channel deleted by mistake comes back with them through **Create channels & role**.
+- A rename renames it, archiving keeps it, deleting the core deletes it with its plans. When the core's size changes, the new raid's cards are added,
+  empty cards of the old raid go and written plans stay.
+- It is a text channel and not a forum: Discord asks for a Community server to make a forum.
+
+Code: `src/services/core-strategies.ts`, `src/services/core-strategy-cards.ts`, `src/commands/core-strategies.ts`. Migration `20270516120000_core_strategies`.
+
 ## Recruiting
 
 Officer > **Recruit** on the raid's post, or **Recruit for a core** on `/officer panel`. The screen says who will see the raid first:

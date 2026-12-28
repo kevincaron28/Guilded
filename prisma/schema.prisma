@@ -2405,6 +2405,10 @@ model RaidCore {
   officerRoleId   String?
   // Private channel of this core's officers (#<core>-officers), next to its other channels.
   officerChannelId String?
+  // Its strategies channel (#<core>-strategies) and the pinned list on top (28 Dec 2026, services/core-strategies.ts). Read by the
+  // core only. Made with a new core or by "Create channels & role", never at a bot start.
+  strategyChannelId String?
+  strategyMessageId String?
   // Short free-text summary of the core's loot rules, shown on its roster post.
   lootRulesNote   String?
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.
@@ -2426,8 +2430,24 @@ model RaidCore {
   raids           Raid[]
   applications    Application[]
   recruitmentListing RecruitmentListing?
+  strategies      RaidCoreStrategy[]
 
   @@unique([guildId, name])
+}
+
+// One boss of a core's strategies channel: its card and the plan the core's officers wrote ("" = none yet). Deleted with the core.
+model RaidCoreStrategy {
+  id        String    @id @default(cuid())
+  coreId    String
+  // "barrow", "hyjal", "onyxia" and the boss's short name (services/core-strategy-cards.ts).
+  raidKey   String
+  bossKey   String
+  messageId String?
+  plan      String    @default("")
+  planAt    DateTime?
+  core      RaidCore  @relation(fields: [coreId], references: [id], onDelete: Cascade)
+
+  @@unique([coreId, raidKey, bossKey])
 }
 
 model RaidCoreMember {

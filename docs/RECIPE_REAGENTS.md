@@ -70,6 +70,31 @@ ignored. Lines starting with `#` in overrides.csv are comments.
 3. `npm run reagents:build`, run the tests, open a PR. A new reagent without a name gets "item <id>" until the game caches it:
    add it to `items-extra.csv` if you want a fallback.
 
+## Full extraction, ready to run (GL6, waiting since 27 December 2026)
+Needs a computer that reaches wago.tools, Node 22 and a clean checkout of main. On Kevin's PC: only on Kevin's yes and while Kevin isn't playing.
+It reads six public tables and changes files in the checkout only, nothing in the game. Run from the repository folder, one at a time:
+
+```
+git switch -c claude/recipes-full-extraction origin/main
+npm ci
+npm run reagents:extract
+npm run reagents:catalog
+git diff --stat data/recipes/
+npm run reagents:build
+npm run goldcandle:recipes
+npx vitest run tests/reagents-data.test.ts tests/lua/recipe-reagents.test.ts tests/lua/goldcandle.test.ts
+```
+
+Look at `git diff data/recipes/recipes.csv` before going on:
+- the six new recipes are there (they make items 266144 to 266147, 266149 and 266150);
+- no recipe of 26 December goes back to its old amounts. If many of those 217 do, the hotfixes were not applied: stop, keep nothing;
+- any change among the 170 enchants, 26 Poisons and 3 tinkers is what this run is for: list them in the pull request;
+- `data/recipes/SOURCE.txt` names the build that was read. If it is a 1.60.2 build, say so in the pull request, because players
+  on 1.60.1 get those amounts too.
+
+Then commit `data/recipes/`, `addon/Guilded/Data/Reagents.lua` and `addon/GoldCandle/Data/Recipes.lua`, and open a pull request. Merging it is
+Kevin's call.
+
 ## Checks owed in game
 Open Crafting, pick a recipe you have never opened a window for (the reagents appear with have/need). Open its profession window,
 pick the same recipe again: the reagents stay or update. `/guilded diag` lists any `RECIPES` difference.

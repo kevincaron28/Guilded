@@ -72,6 +72,8 @@ import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
 import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleCoreRecruit } from "./commands/core-recruit.js";
+import { handleCoreStrategy } from "./commands/core-strategies.js";
+import { STRATEGY_PREFIX } from "./services/core-strategies.js";
 import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
 import { expireTransfers } from "./services/character-transfer.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
@@ -1448,6 +1450,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       reportInteractionError("Core recruiting post", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not prepare that post.");
       if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(STRATEGY_PREFIX)) {
+    try {
+      await handleCoreStrategy(interaction);
+    } catch (error) {
+      reportInteractionError("Core boss plan", interaction, error);
+      const content = await buttonErrorText(interaction, error, "That didn't work, try again.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
     return;

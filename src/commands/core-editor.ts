@@ -9,6 +9,7 @@ import { prisma } from "../database.js";
 import { coreRosterEmbed, createRaidCoreService, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { createItemValueService, parseItemValues, priceDraft } from "../services/item-values.js";
 import { coreChannelLanguage, createCoreChannels, renameCoreDiscord, setCoreMembersOnly } from "../services/core-channels.js";
+import { syncCoreStrategies } from "../services/core-strategies.js";
 import { pricesModal } from "./core-wizard.js";
 import { guildService } from "./context.js";
 import { editCoreSchedule, editCoreComposition } from "./core-planning.js";
@@ -181,7 +182,9 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
         if (!interaction.guild) return;
         try {
           const before = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
-          const created = await createCoreChannels(interaction.guild, prisma, core.id);
+          const created = await createCoreChannels(interaction.guild, prisma, core.id, { strategies: true });
+          // The boss cards follow on their own: Discord takes a few seconds for a dozen messages.
+          void syncCoreStrategies(interaction.guild, prisma, core.id);
           const old = await prisma.raidCore.findUnique({ where: { id: core.id } });
           // The roster message moved: the one left in the shared roster channel is removed.
           if (old && before.rosterChannelId !== old.rosterChannelId) {

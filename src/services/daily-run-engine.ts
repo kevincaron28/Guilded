@@ -313,7 +313,9 @@ export type Offer = { kind: "weapon"; id: WeaponId; level: number; rare?: boolea
  * beside the weapons and relics when RunMods.feats lists them, and not counting against the four slots. Each is one effect
  * (fx) with a value per level (vals); a weapon feat names the weapon it changes.
  */
-export type FeatFx = "killHeal" | "shield" | "berserk" | "pulseHeal" | "thorns" | "count" | "wdmg" | "execute" | "dodge" | "nova" | "explode" | "lifesteal" | "crit" | "maxhp";
+export type FeatFx = "killHeal" | "shield" | "berserk" | "pulseHeal" | "thorns" | "count" | "wdmg" | "execute" | "dodge" | "nova" | "explode" | "lifesteal" | "crit" | "maxhp"
+  // the class powers (RunMods.powers): one rule a class, never two classes with the same one
+  | "spin" | "ground" | "wolf" | "momentum" | "overheal" | "totem" | "meteor" | "curse" | "bear";
 export interface FeatDef { id: string; hero: HeroId; fx: FeatFx; vals: [number, number, number]; weapon?: WeaponId; name: Text; text: Text }
 export const FEAT_MAX = 3;
 const f = (id: string, hero: HeroId, fx: FeatFx, vals: [number, number, number], name: Text, text: Text, weapon?: WeaponId): FeatDef => ({ id, hero, fx, vals, name, text, ...(weapon ? { weapon } : {}) });
@@ -347,7 +349,68 @@ export const FEATS: FeatDef[] = [
   f("bramble_hide", "druid", "thorns", [10, 18, 30], t("Bramble Hide", "Peau de ronces"), t("Monsters that touch you take {n}", "Les monstres qui te touchent subissent {n}")),
   f("moonlit_ring", "druid", "count", [1, 2, 3], t("Moonlit Ring", "Anneau lunaire"), t("Frost Orbit: {n} more shards", "Orbite de givre : {n} éclats de plus"), "frost_orbit")
 ];
-export const featDef = (id: string): FeatDef | undefined => FEATS.find((x) => x.id === id);
+/**
+ * Trash Pull's class powers (docs/plans/TRASH_PULL_CLASS_POWERS.md): each class's signature, one new rule you can see. They play by
+ * themselves (tickPowers) once taken, and are dealt only in runs whose mods turn `powers` on: never in the daily crypt.
+ */
+export const POWERS: FeatDef[] = [
+  f("full_circle", "warrior", "spin", [33, 50, 100], t("Full Circle", "Tour complet"), t("{n}% of swings spin around", "{n} % des coups tournoient")),
+  f("circle_of_light", "paladin", "ground", [60, 100, 150], t("Circle of Light", "Cercle de lumière"), t("Inside it: +{n}% damage", "Dedans : +{n} % de dégâts")),
+  f("loyal_wolf", "hunter", "wolf", [60, 100, 160], t("Loyal Wolf", "Loup fidèle"), t("Your wolf bites: {n}", "Ton loup mord : {n}")),
+  f("never_still", "rogue", "momentum", [60, 100, 150], t("Never Still", "Jamais immobile"), t("Keep moving: attack speed +{n}%", "Bouge : cadence +{n} %")),
+  f("overflowing_light", "priest", "overheal", [15, 22, 30], t("Overflowing Light", "Lumière débordante"), t("Light shield: {n}% of Health", "Bouclier : {n} % de Santé")),
+  f("totem_ring", "shaman", "totem", [80, 125, 190], t("Totem Ring", "Cercle de totems"), t("A totem every 5 s: {n}", "Un totem toutes les 5 s : {n}")),
+  f("falling_star", "mage", "meteor", [260, 420, 620], t("Falling Star", "Étoile filante"), t("Every 6th cast: {n}", "Tous les 6 sorts : {n}")),
+  f("creeping_curse", "warlock", "curse", [6, 10, 16], t("Creeping Curse", "Malédiction rampante"), t("Hits rot and spread: {n}", "Tes coups pourrissent : {n}")),
+  f("great_bear", "druid", "bear", [6, 8, 10], t("Great Bear", "Grand ours"), t("A PULL: bear for {n} s", "Un PULL : ours {n} s"))
+];
+/** What each class's PULL leaves behind (classEnding). In a party, which has no PULL, it comes by itself after every SURGE_KILLS kills. */
+export const ENDINGS: Record<HeroId, { name: Text; text: Text }> = {
+  warrior: { name: t("Ground Slam", "Choc au sol"), text: t("Elites and bosses are stunned for 2 s", "Élites et boss étourdis 2 s") },
+  paladin: { name: t("Sunrise", "Lever du soleil"), text: t("Burning light stays for 5 s", "Une lumière brûlante reste 5 s") },
+  hunter: { name: t("Snare Ring", "Cercle de pièges"), text: t("Six traps spring up around you", "Six pièges surgissent autour de toi") },
+  rogue: { name: t("Into Smoke", "Dans la fumée"), text: t("Nothing can touch you for 2 s", "Rien ne peut te toucher pendant 2 s") },
+  priest: { name: t("Mercy", "Miséricorde"), text: t("Heals everyone, the rest becomes a shield", "Soigne tout le monde, le reste devient bouclier") },
+  shaman: { name: t("Sky Strike", "Foudre du ciel"), text: t("Each monster pulled feeds one bolt on the strongest", "Chaque monstre attiré nourrit un éclair sur le plus fort") },
+  mage: { name: t("Frozen Heap", "Tas gelé"), text: t("Elites and bosses freeze for 2 s and take more", "Élites et boss gelés 2 s, et plus fragiles") },
+  warlock: { name: t("Soul Toll", "Glas des âmes"), text: t("Every 10 pulled: +1% damage to the end (30% at most)", "Tous les 10 attirés : +1 % de dégâts jusqu'à la fin (30 % au plus)") },
+  druid: { name: t("Deep Roots", "Racines profondes"), text: t("Roots hold all that is left for 2 s", "Des racines retiennent tout ce qui reste 2 s") }
+};
+/** Kills between two class endings in a run without a PULL (an elite counts ten). */
+export const SURGE_KILLS = 100;
+/** The spells a class may be offered with its powers on: its own and those that suit it (the last two are the arsenal's). */
+export const CLASS_SPELLS: Record<HeroId, WeaponId[]> = {
+  warrior: ["cleave", "bone_spear", "caltrops", "knives", "rime_glaive", "frost_nova"],
+  paladin: ["lantern", "cleave", "chain_spark", "frost_orbit", "storm_totem", "rime_glaive"],
+  hunter: ["bone_spear", "caltrops", "knives", "ember_bolt", "hunting_spirits", "rime_glaive"],
+  rogue: ["knives", "caltrops", "cleave", "chain_spark", "rime_glaive", "hunting_spirits"],
+  priest: ["frost_orbit", "lantern", "ember_bolt", "chain_spark", "frost_nova", "hunting_spirits"],
+  shaman: ["chain_spark", "ember_bolt", "lantern", "cleave", "storm_totem", "hunting_spirits"],
+  mage: ["ember_bolt", "frost_orbit", "chain_spark", "bone_spear", "frost_nova", "rime_glaive"],
+  warlock: ["caltrops", "ember_bolt", "bone_spear", "lantern", "hunting_spirits", "frost_nova"],
+  druid: ["frost_orbit", "caltrops", "lantern", "knives", "hunting_spirits", "storm_totem"]
+};
+/** What the powers' balance adds to a class, in percent (scripts/trash-pull-blitz-sim.ts --powers): damage and Health in a one-minute fight. `party`:
+ * how much of its power's own damage counts where there is no crowd of a hundred to mow, a dungeon or a raid with others (percent). */
+export const POWER_TUNE: Record<HeroId, { dmg: number; hp: number; party: number }> = {
+  warrior: { dmg: -10, hp: -26, party: 100 },
+  paladin: { dmg: -20, hp: -34, party: 100 },
+  hunter: { dmg: 0, hp: -20, party: 18 },
+  rogue: { dmg: -20, hp: -36, party: 100 },
+  priest: { dmg: 25, hp: -26, party: 100 },
+  shaman: { dmg: 10, hp: 36, party: 12 },
+  mage: { dmg: 15, hp: 10, party: 50 },
+  warlock: { dmg: 0, hp: -10, party: 100 },
+  druid: { dmg: 0, hp: -14, party: 100 }
+};
+export const powerOf = (hero: HeroId): FeatDef => POWERS.find((x) => x.hero === hero)!;
+/** A power's number at a level: in a party's fight, its damage by the class's own share (POWER_TUNE). */
+export function powerValue(def: FeatDef, level: number, party: boolean): number {
+  const v = def.vals[level - 1]!;
+  return party && (def.fx === "wolf" || def.fx === "totem" || def.fx === "meteor" || def.fx === "curse") ? imax(1, idiv(v * POWER_TUNE[def.hero].party, 100)) : v;
+}
+const FEAT_BY_ID = new Map([...FEATS, ...POWERS].map((x) => [x.id, x]));
+export const featDef = (id: string): FeatDef | undefined => FEAT_BY_ID.get(id);
 /** The value of a run's feat with this effect (0 when it holds none). */
 const featVal = (run: RunState, fx: FeatFx): number => { if (!run.feats) return 0; for (const o of run.feats) { const d = featDef(o.id)!; if (d.fx === fx) return d.vals[o.level - 1]!; } return 0; };
 /** The value of a run's weapon feat with this effect for this weapon. */
@@ -367,6 +430,10 @@ export interface Monster {
   ward?: boolean;
   /** The arsenal's Absolute Zero (never the daily crypt): frozen solid, it neither moves, shoots nor bites until this step. */
   frozen?: number;
+  /** What holds a `frozen` one when it isn't ice (class endings): 1 stunned, 2 rooted. */
+  bind?: number;
+  /** Creeping Curse: it rots until this step. */
+  curse?: number;
   /** Swarm trash (SpawnEvent.h): weak, a softer bite, and only every third one drops a shard. */
   trash?: boolean;
 }
@@ -387,7 +454,10 @@ export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "ch
   // one-minute fights: the PULL's blast (d: how many fell) and a card's burst (d 1: it evolved a spell)
   | "boom" | "burst"
   // the arsenal: a frost nova's ring (d 1: it freezes), a storm totem's zaps (pts: the totem, then each monster struck)
-  | "frost" | "zap"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
+  | "frost" | "zap"
+  // the class powers: a PULL's ending (d: the class, HEROES index), a falling star's landing, a light shield that breaks, and
+  // the shaman's bolt from the sky
+  | "ending" | "star" | "shatter" | "bolt"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
 /**
  * One spawn of the schedule. `p` is the shape: a line along an edge (gate), a ring around the hero, a row across the arena, or
  * a pack (a tight crowd pouring in from one edge). `h` (campaign and co-op only, never the daily crypt) makes the monsters
@@ -421,6 +491,9 @@ export interface RunMods {
   shrines?: ShrineKind[];
   /** Trash Pull's class feats offered in this run (FEATS ids, the hero's class's). */
   feats?: string[];
+  /** Trash Pull's class powers (POWERS, ENDINGS, CLASS_SPELLS): the class's signature, its PULL's ending, a class card in every
+   * hand and only the spells that suit the class. */
+  powers?: boolean;
   /** Trash Pull 1.3: the arsenal's weapons and relics join the level-up cards (never set for the daily crypt). */
   arsenal?: boolean;
   /** Trash Pull's one-minute fights (solo only, never the daily crypt or a party): the PULL, cards taken while the fight goes
@@ -519,11 +592,28 @@ export interface RunState {
    * heal and burst, damage toward a siphoned point of Health. */
   feats?: { id: string; level: number }[];
   featState?: { kills: number; shieldAt: number; pulseAt: number; novaAt: number; drain: number };
+  /** Runs with class powers only (mods.powers). */
+  pow?: PowerState;
   /** Engine 4's crypt rush only (the daily crypt): the day's omen, the kill combo and the points it has earned. */
   rush?: RushState;
   /** One-minute fights only (mods.blitz). */
   blitz?: BlitzState;
 }
+
+/**
+ * What a class's power and its PULL's ending are doing. `kills` since the last ending where there is no PULL. Full Circle: `swings`.
+ * Circle of Light: where it lies (gx, gy), the step it goes out and the next one comes. Never Still: `run`, steps moved unhurt (120 at
+ * most). `shield`: the light still held. Totem Ring: the step of the next. Falling Star: `casts`, and the `stars` on their way (the
+ * light shield's burst uses one too: r, its reach in units). Great Bear: the step it ends, the wait to the next claw. Loyal Wolf: where it is, its
+ * step (for its side), the wait to its next bite. Endings: the sunrise, the traps (gone at `trapsEnd`), the smoke's last step and the toll (percent).
+ */
+export interface PowerState {
+  kills: number; swings: number; gx: number; gy: number; groundEnd: number; groundAt: number; run: number; shield: number; totemAt: number; casts: number;
+  stars: { x: number; y: number; at: number; dmg: number; r: number }[]; bear: number; claw: number; wx: number; wy: number; wvx: number; bite: number;
+  sx: number; sy: number; sunEnd: number; traps: { x: number; y: number }[]; trapsEnd: number; smoke: number; toll: number;
+}
+const freshPower = (x: number, y: number): PowerState => ({ kills: 0, swings: 0, gx: 0, gy: 0, groundEnd: 0, groundAt: 0, run: 0, shield: 0, totemAt: 0, casts: 0, stars: [], bear: 0, claw: 0,
+  wx: x, wy: y, wvx: 1, bite: 0, sx: 0, sy: 0, sunEnd: 0, traps: [], trapsEnd: 0, smoke: 0, toll: 0 });
 
 /**
  * The crypt rush's score keeping. `combo` kills in a row, each within COMBO_STEPS of the last (a hit halves it); `mult` the
@@ -647,6 +737,7 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
   run.hp = run.maxHp;
   if (stage.mods.arsenal) run.dealt = ALL_WEAPONS.map(() => 0);
   if (stage.mods.goal) placeGoal(run, stage.mods.goal);
+  if (stage.mods.powers) run.pow = freshPower(run.x, run.y);
   const kinds = stage.mods.shrines ?? [];
   if (kinds.length) {
     const span = imin(stage.mods.bossAt, stage.mods.endAt);
@@ -735,7 +826,7 @@ function startBlitz(run: RunState, mods: BlitzMods): void {
   const rng = stream(run.seed, WAVE, 6);
   run.blitz = { charge: 0, pulls: 0, pullAt: 0, near: 0, spare: 0, bigPull: 0, lastPull: 0, combo: 0, comboUntil: 0, best: 0, safe: 20, cardAt: 0, cards: 0, side: below(rng, 64), rng: rng.s, landed: 0, sipped: 0, sipUntil: 0, ring: 0, ringAt: 0, ringX: 0, ringY: 0 };
   run.xpNext = blitzXpFor(run);
-  run.maxHp = run.hp = idiv(run.maxHp * (100 + BLITZ_HERO[run.hero].hp), 100);
+  run.maxHp = run.hp = idiv(run.maxHp * (100 + BLITZ_HERO[run.hero].hp + (run.pow ? POWER_TUNE[run.hero].hp : 0)), 100);
   if (run.weapons[0]) run.weapons[0].level = 2;
   if (!mods.crowd) return;
   // the crowd is already there: a loose ring around the hero, all of it on screen
@@ -863,6 +954,7 @@ function tickPull(run: RunState): void {
   if (n > b.bigPull) b.bigPull = n;
   heal(run, idiv(run.maxHp * pullHeal(b.near), 100));
   b.cardAt = run.tick + 18;
+  if (run.pow) classEnding(run, n);
   run.effects.push({ k: "boom", x: run.x, y: run.y, r: reach, d: n, ttl: 16 });
 }
 
@@ -893,18 +985,19 @@ function cardBurst(run: RunState, evolved: boolean): void {
 /** The cards of a one-minute fight: six or so in the minute, so each one is big. A weapon in every hand, the fourth hand and
  * later offer the hero's own spell evolved, and the best card for this build sits in the middle (it is taken when time runs out). */
 function blitzOffers(run: RunState, reroll: number): Offer[] {
-  const n = run.blitz!.cards + 1, rng = stream(run.seed, OFFER, 100 + n, reroll), locked = run.mods!.locked;
+  const n = run.blitz!.cards + 1, rng = stream(run.seed, OFFER, 100 + n, reroll), powers = !!run.pow;
+  const locked = powers ? [...(run.mods!.locked ?? []), ...strangers(run.hero)] : run.mods!.locked;
   const main = heroOf(run).weapon;
   const shuffle = <T,>(list: T[]): T[] => { for (let i = list.length - 1; i > 0; i--) { const j = below(rng, i + 1); const x = list[i]!; list[i] = list[j]!; list[j] = x; } return list; };
   const strong: Offer[] = [], spells: Offer[] = [], rest: Offer[] = [];
   for (const w of run.weapons) {
     if (w.awake) continue;
-    if (n >= (w.id === main ? 4 : 6) || w.level >= MAX_LEVEL) strong.push({ kind: "weapon", id: w.id, level: MAX_LEVEL, awake: true });
+    if (n >= (w.id === main ? (powers ? 3 : 4) : 6) || w.level >= MAX_LEVEL) strong.push({ kind: "weapon", id: w.id, level: MAX_LEVEL, awake: true });
     else spells.push({ kind: "weapon", id: w.id, level: imin(MAX_LEVEL, w.level + 2) });
   }
   strong.sort((a, b) => (a.id === main ? -1 : b.id === main ? 1 : 0));
   if (run.weapons.length < MAX_SLOTS) for (const w of run.mods!.arsenal ? ALL_WEAPONS : WEAPONS) if (!locked?.includes(w.id) && !run.weapons.some((o) => o.id === w.id)) spells.push({ kind: "weapon", id: w.id, level: 3 });
-  for (const id of run.mods!.feats ?? []) { const had = run.feats?.find((x) => x.id === id)?.level ?? 0; if (had < FEAT_MAX) rest.push({ kind: "feat", id, level: imin(FEAT_MAX, had + 2) }); }
+  if (!powers) for (const id of run.mods!.feats ?? []) { const had = run.feats?.find((x) => x.id === id)?.level ?? 0; if (had < FEAT_MAX) rest.push({ kind: "feat", id, level: imin(FEAT_MAX, had + 2) }); }
   for (const p of run.mods!.arsenal ? ALL_PASSIVES : PASSIVES) {
     // shards fly to the hero by themselves here, so the Lodestone stays home
     if (p.id === "lodestone" || p.id === "spirit_bell") continue;
@@ -912,11 +1005,54 @@ function blitzOffers(run: RunState, reroll: number): Offer[] {
     const had = passiveLevel(run, p.id);
     if (had ? had < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(p.id)) rest.push({ kind: "passive", id: p.id, level: imin(MAX_LEVEL, had + (p.id === "lucky_coin" || p.id === "whetstone" || p.id === "frost_sigil" ? 5 : p.id === "swift_boots" ? 4 : 3)) });
   }
+  if (powers) {
+    // the first hand is all class with its signature in the middle; then every hand has a class card, one of its spells (evolved: in
+    // the middle) and a relic
+    const mine = classCards(run, shuffle, 2);
+    shuffle(spells); shuffle(rest);
+    const hand = n === 1 ? [...mine, ...spells, ...rest].slice(0, 3) : [...mine.slice(0, 1), ...strong.slice(0, 1), ...spells.slice(0, strong.length ? 0 : 1), ...rest, ...spells.slice(strong.length ? 0 : 1), ...mine.slice(1)].slice(0, 3);
+    rarer(rng, hand);
+    return hand.length < 3 || (n > 1 && strong.length) ? hand : [hand[1]!, hand[0]!, hand[2]!];
+  }
   shuffle(spells); shuffle(rest);
   // the first hands bring new spells to see; later ones may double down
   if (n <= 2) spells.sort((a, b) => (a.level === 3 ? 0 : 1) - (b.level === 3 ? 0 : 1));
   const hand = [...strong.slice(0, 1), ...spells.slice(0, strong.length ? 1 : 2), ...rest.slice(0, 1), ...spells.slice(strong.length ? 1 : 2), ...rest.slice(1), ...strong.slice(1)].slice(0, 3);
+  rarer(rng, hand);
+  return hand.length === 3 ? [hand[1]!, hand[0]!, hand[2]!] : hand;
+}
+/** About one card in five skips a level. */
+function rarer(rng: Rng, hand: Offer[]): void {
   for (const o of hand) if (!(o.kind === "weapon" && o.awake) && below(rng, 100) < RARE_PCT && o.level < (o.kind === "feat" ? FEAT_MAX : MAX_LEVEL)) { o.level++; o.rare = true; }
+}
+
+// ---- the class powers' cards (RunMods.powers) ----
+
+/** The spells a class is never offered. */
+const STRANGERS = new Map(HEROES.map((h) => [h.id, ALL_WEAPONS.map((w) => w.id).filter((id) => !CLASS_SPELLS[h.id].includes(id))]));
+const strangers = (hero: HeroId): string[] => STRANGERS.get(hero)!;
+/** The class cards that can still grow, shuffled. The signature comes first until it is held, and grows a level at a time; the others
+ * by `by` (two in a one-minute fight, whose cards are few and big). */
+function classCards(run: Pick<RunState, "hero"> & { feats?: RunState["feats"] | undefined; mods?: Pick<RunMods, "feats"> | undefined }, shuffle: (list: Offer[]) => Offer[], by: number): Offer[] {
+  const own = powerOf(run.hero).id, level = (id: string) => run.feats?.find((x) => x.id === id)?.level ?? 0;
+  const cards = shuffle([own, ...(run.mods?.feats ?? [])].filter((id) => level(id) < FEAT_MAX).map((id): Offer => ({ kind: "feat", id, level: imin(FEAT_MAX, level(id) + (id === own ? 1 : by)) })));
+  return level(own) ? cards : [...cards.filter((c) => c.id === own), ...cards.filter((c) => c.id !== own)];
+}
+/** A level-up's hand outside a one-minute fight: a class card in the middle, beside two of the class's spells and the relics. */
+function classHand(run: Pick<RunState, "seed" | "weapons" | "passives" | "hero"> & { feats?: RunState["feats"] | undefined; mods: Pick<RunMods, "locked" | "feats" | "arsenal"> }, level: number, reroll: number): Offer[] {
+  const rng = stream(run.seed, OFFER, 1000 + level, reroll), { locked, arsenal } = run.mods, spells = CLASS_SPELLS[run.hero];
+  const shuffle = (list: Offer[]): Offer[] => { for (let i = list.length - 1; i > 0; i--) { const j = below(rng, i + 1); const x = list[i]!; list[i] = list[j]!; list[j] = x; } return list; };
+  const mine = classCards(run, shuffle, 1), rest: Offer[] = [];
+  for (const w of arsenal ? ALL_WEAPONS : WEAPONS) {
+    const had = run.weapons.find((o) => o.id === w.id);
+    if (had ? had.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS && spells.includes(w.id) && !locked?.includes(w.id)) rest.push({ kind: "weapon", id: w.id, level: had ? had.level + 1 : 1 });
+  }
+  for (const p of arsenal ? ALL_PASSIVES : PASSIVES) {
+    const had = run.passives.find((o) => o.id === p.id);
+    if (had ? had.level < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(p.id)) rest.push({ kind: "passive", id: p.id, level: had ? had.level + 1 : 1 });
+  }
+  const hand = [...mine.slice(0, 1), ...shuffle(rest), ...mine.slice(1)].slice(0, 3);
+  rarer(rng, hand);
   return hand.length === 3 ? [hand[1]!, hand[0]!, hand[2]!] : hand;
 }
 
@@ -1209,13 +1345,25 @@ export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglas
   frost_sigil: 12, spirit_bell: 15 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
+/** The bear's armour, the light circle's reach (units). */
+const BEAR_ARMOUR = 4;
+export const LIGHT_R = 115, SUN_R = 130, TRAP_R = 70;
+export const isBear = (run: Pick<RunState, "pow" | "tick">): boolean => !!run.pow && run.tick < run.pow.bear;
+/** The other heroes of a party's fight (Mercy heals them); none in a solo run. */
+let partyFriends: PartyMember[] | null = null;
+/** The light circles lying in a party's fight: each shields whoever stands in it (none in a solo run). */
+let partyLights: PowerState[] | null = null;
+const lit = (run: RunState, p: PowerState): boolean => { if (run.tick >= p.groundEnd) return false; const dx = run.x - p.gx, dy = run.y - p.gy, r = LIGHT_R * SUB; return dx * dx + dy * dy < r * r; };
+const powerDmg = (run: RunState, p: PowerState): number => p.toll + (run.blitz ? POWER_TUNE[run.hero].dmg : 0) + (lit(run, p) ? featVal(run, "ground") : 0);
 const dmgPct = (run: RunState) => 100 + (run.blitz ? BLITZ_HERO[run.hero].dmg : 0) + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0) + (boonOn(run, "fury") ? 60 : 0)
-  + (run.feats && run.hp * 2 < run.maxHp ? featVal(run, "berserk") : 0);
-const cdPct = (run: RunState) => imax(boonOn(run, "storm") ? 26 : 40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0) - (boonOn(run, "storm") ? 35 : 0)
+  + (run.feats && run.hp * 2 < run.maxHp ? featVal(run, "berserk") : 0)
+  + (run.pow ? powerDmg(run, run.pow) : 0);
+const cdPct = (run: RunState) => { const quick = run.pow && run.pow.run ? idiv(featVal(run, "momentum") * run.pow.run, 120) : 0; return quick ? idiv(100 * cdBase(run), 100 + quick) : cdBase(run); };
+const cdBase = (run: RunState) => imax(boonOn(run, "storm") ? 26 : 40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0) - (boonOn(run, "storm") ? 35 : 0)
   - (run.blitz ? BLITZ_HERO[run.hero].haste + (run.tick >= run.mods!.blitz!.frenzy ? 20 : 0) : 0));
 const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust") + (run.mods ? run.mods.area : 0) + (run.blitz ? BLITZ_HERO[run.hero].area : 0);
 const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0) + featVal(run, "crit");
-const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0) - (boonOn(run, "storm") ? 3 : 0);
+const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0) - (boonOn(run, "storm") ? 3 : 0) + (isBear(run) ? BEAR_ARMOUR : 0);
 /** Hero speed in sub-units per step. */
 const heroSpeed = (run: RunState) => {
   const base = idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
@@ -1236,7 +1384,8 @@ const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) =
 const ARSENAL_POOL: { kind: "weapon" | "passive"; id: string }[] = [...POOL, ...ARSENAL_WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...ARSENAL_PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
-export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { feats?: RunState["feats"]; mods?: Pick<RunMods, "locked" | "feats" | "arsenal"> | undefined }, level: number, reroll: number): Offer[] {
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { hero?: HeroId; feats?: RunState["feats"]; mods?: Pick<RunMods, "locked" | "feats" | "arsenal" | "powers"> | undefined }, level: number, reroll: number): Offer[] {
+  if (run.mods?.powers && run.hero) return classHand({ ...run, hero: run.hero, mods: run.mods }, level, reroll);
   const locked = run.mods?.locked;
   const rng = stream(run.seed, OFFER, level, reroll);
   // class feats and the arsenal join the shuffle only in runs whose mods ask for them (the daily crypt's pool and order are unchanged)
@@ -1268,7 +1417,11 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> &
   return offers;
 }
 
-function heal(run: RunState, n: number): void { run.hp = imin(run.maxHp, run.hp + n); }
+function heal(run: RunState, n: number): void {
+  const over = run.hp + n - run.maxHp, full = over > 0 && run.pow ? featVal(run, "overheal") : 0;
+  if (full && run.pow!.shield < idiv(run.maxHp * full, 100)) run.pow!.shield = imin(idiv(run.maxHp * full, 100), run.pow!.shield + over);
+  run.hp = imin(run.maxHp, run.hp + n);
+}
 /** Health drawn from blows and kills. A one-minute fight's horde would make it endless, so there it gives at most 1% of the hero's
  * Health every two thirds of a second. */
 function sip(run: RunState, n: number): void {
@@ -1389,6 +1542,11 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   if (m.boss && run.wards) dmg = imax(1, idiv(dmg, 5));
   // the arsenal's Rime Sigil: slowed or frozen monsters take more (no relic, no change: the daily crypt never holds it)
   if (run.tick < m.slowUntil || (m.frozen !== undefined && run.tick < m.frozen)) { const sig = passiveLevel(run, "frost_sigil"); if (sig) dmg += idiv(dmg * PASSIVE_STEP.frost_sigil * sig, 100); }
+  if (run.pow) {
+    // Frozen Heap's ice makes them brittle; what a warlock hits rots
+    if (m.frozen !== undefined && run.tick < m.frozen && !m.bind && run.hero === "mage") dmg += dmg >> 1;
+    if (!rotting && featVal(run, "curse")) m.curse = run.tick + CURSE_STEPS;
+  }
   // a one-minute fight's boss is a fight, never a flash: it can't fall faster than BOSS_LEAST allows
   if (run.blitz && m.boss) { const floor = m.maxHp - idiv(m.maxHp * (run.tick - run.blitz.landed + 15), BOSS_LEAST); if (m.hp - dmg < floor) dmg = imax(0, m.hp - floor); }
   m.hp -= dmg;
@@ -1403,9 +1561,12 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   else if (run.blitz && !m.boss && !m.ward) shove(run, m, m.elite ? 1 : 5);
 }
 
+const CURSE_STEPS = 3 * STEPS_PER_SECOND;
+let rotting = false;
 let bursting = false;
 function kill(run: RunState, m: Monster): void {
   m.dead = true;
+  if (run.pow && !run.blitz) run.pow.kills += m.elite ? 10 : 1;
   if (run.rush) rushKill(run, m);
   if (run.blitz) {
     const b = run.blitz;
@@ -1458,7 +1619,7 @@ function openChest(run: RunState, m: Monster): void {
 }
 
 function hurtHero(run: RunState, dmg: number, by: string): void {
-  if (dmg <= 0 || run.phase === "done") return;
+  if (dmg <= 0 || run.phase === "done" || (run.pow && run.tick < run.pow.smoke)) return;
   // one-minute fights: no blow lands for a moment after cards are dealt, during a PULL, or right after the last one
   if (run.blitz) { if (run.tick < run.blitz.safe) return; run.blitz.safe = run.tick + BLITZ_SAFE; run.blitz.combo >>= 1; }
   if (run.feats && run.featState) {
@@ -1468,10 +1629,20 @@ function hurtHero(run: RunState, dmg: number, by: string): void {
     if (dodge && below(stream(run.seed, FEAT, run.tick, run.hp), 100) < dodge) return;
   }
   let lost = imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
+  if (run.pow) {
+    run.pow.run = 0;
+    if (lit(run, run.pow) || partyLights?.some((p) => lit(run, p))) lost = imax(1, lost >> 1);
+  }
   if (run.guard) {
     // co-op: the shield of a hero whose player is choosing a card takes it first
     const held = imin(lost, run.guard);
     run.guard -= held; lost -= held;
+    if (!lost) return;
+  }
+  if (run.pow?.shield) {
+    const p = run.pow, held = imin(lost, p.shield), burst = featVal(run, "overheal");
+    p.shield -= held; lost -= held;
+    if (!p.shield) { run.effects.push({ k: "shatter", x: run.x, y: run.y, r: STAR_R * SUB, d: 0, ttl: 10 }); if (burst) p.stars.push({ x: run.x, y: run.y, at: run.tick + 1, dmg: 18 * burst, r: STAR_R }); }
     if (!lost) return;
   }
   run.hp -= lost;
@@ -1525,20 +1696,24 @@ function fireWeapons(run: RunState): void {
       const more = featFor(run, "count", owned.id), pct = featFor(run, "wdmg", owned.id);
       if (more || pct) s = { ...s, count: s.count + more, dmg: idiv(s.dmg * (100 + pct), 100) };
     }
+    // with only their own kind of spells, a shaman's sparks need to reach a crowd from the first second
+    if (run.pow && run.blitz && run.hero === "shaman" && owned.id === "chain_spark") s = { ...s, count: s.count + 2 };
     const radius = idiv(s.area * SUB * area, 100);
     if (owned.id === "frost_orbit") { orbit(run, owned, w, s, radius); continue; }
     if (owned.cd > 0) { owned.cd--; continue; }
     const cd = imax(6, idiv(s.cd * cdScale, 100));
     switch (owned.id) {
       case "cleave": {
-        const aim = aimOf(run), fx = COS(aim), fy = SINE(aim), r2 = radius * radius;
-        near(run.monsters, run.x, run.y, radius + BIGGEST, (m) => {
-          const dx = m.x - run.x, dy = m.y - run.y, d2 = dx * dx + dy * dy, reach = radius + m.r;
+        const share = run.pow ? featVal(run, "spin") : 0, spin = share > 0 && ++run.pow!.swings % idiv(100, share) === 0;
+        const wide = spin ? idiv(radius * 13, 10) : radius;
+        const aim = aimOf(run), fx = COS(aim), fy = SINE(aim), r2 = wide * wide;
+        near(run.monsters, run.x, run.y, wide + BIGGEST, (m) => {
+          const dx = m.x - run.x, dy = m.y - run.y, d2 = dx * dx + dy * dy, reach = wide + m.r;
           if (d2 > reach * reach && d2 > r2) return;
-          if (!owned.awake) { const dot = dx * fx + dy * fy; if (dot < 0 || 4 * dot * dot < d2 * 1024 * 1024) return; }
-          hit(run, m, s.dmg, w);
+          if (!owned.awake && !spin) { const dot = dx * fx + dy * fy; if (dot < 0 || 4 * dot * dot < d2 * 1024 * 1024) return; }
+          hit(run, m, spin ? 3 * s.dmg : s.dmg, w);
         });
-        run.effects.push({ k: "swing", x: run.x, y: run.y, r: radius, d: owned.awake ? -1 : aim, ttl: 8 });
+        run.effects.push({ k: "swing", x: run.x, y: run.y, r: wide, d: spin ? -2 : owned.awake ? -1 : aim, ttl: 8 });
         break;
       }
       case "ember_bolt": {
@@ -1607,6 +1782,143 @@ function fireWeapons(run: RunState): void {
         if (!fireArsenal(run, owned, w, s, radius)) continue;
     }
     owned.cd = cd;
+    if (run.pow && owned.id === "ember_bolt" && featVal(run, "meteor") && ++run.pow.casts % 6 === 0) dropStar(run);
+  }
+}
+
+// ---- the class powers (RunMods.powers): the signatures that act by themselves, and what each class's PULL leaves behind ----
+
+/** A falling star's reach (units), and the steps it takes to land. */
+export const STAR_R = 95, STAR_FALL = 18;
+/** The Great Bear's claws: their reach (units), and what they do at each level. */
+const CLAW_R = 105, CLAWS = [70, 105, 150];
+/** How long an ending holds, burns and hides (steps), how far it holds (units), and the sunrise's and a trap's damage. */
+const HOLD_STEPS = 60, HOLD_R = 260, SUN_STEPS = 150, SUN_DMG = 30, TRAP_DMG = 160, TRAP_STEPS = 12 * STEPS_PER_SECOND;
+
+/** Everything within `reach` units of a spot takes `dmg` from the hero's own weapon (the monsters' grid must be built). */
+function blast(run: RunState, x: number, y: number, reach: number, dmg: number): void {
+  const w = WEAPON_INDEX.get(heroOf(run).weapon)!, r = reach * SUB;
+  near(run.monsters, x, y, r + BIGGEST, (m) => { const dx = m.x - x, dy = m.y - y, rr = r + m.r; if (dx * dx + dy * dy <= rr * rr) hit(run, m, dmg, w); });
+}
+
+/** Falling Star: on the thickest heap in sight. */
+function dropStar(run: RunState): void {
+  let best = -1, bx = 0, by = 0;
+  const sight = 260 * SUB, heap = 85 * SUB;
+  for (let i = 0; i < run.monsters.length; i += 5) {
+    const c = run.monsters[i]!, dx = c.x - run.x, dy = c.y - run.y;
+    if (c.dead || dx * dx + dy * dy > sight * sight) continue;
+    let n = c.boss ? 12 : 0;
+    near(run.monsters, c.x, c.y, heap, (m) => { n += m.boss ? 12 : m.elite ? 4 : 1; });
+    if (n > best) { best = n; bx = c.x; by = c.y; }
+  }
+  if (best >= 0) run.pow!.stars.push({ x: bx, y: by, at: run.tick + STAR_FALL, dmg: powerValue(powerOf("mage"), run.feats!.find((x) => x.id === "falling_star")!.level, !run.blitz), r: STAR_R });
+}
+
+/** What the class's PULL leaves behind (`n`: how many it took). A party has no PULL: there it comes after every SURGE_KILLS kills, with a
+ * blow of its own to those close by. */
+function classEnding(run: RunState, n: number): void {
+  const p = run.pow!, w = WEAPON_INDEX.get(heroOf(run).weapon)!, was = bursting;
+  const within = (m: Monster, reach: number) => { const dx = m.x - run.x, dy = m.y - run.y, rr = reach * SUB + m.r; return dx * dx + dy * dy <= rr * rr; };
+  const hold = (reach: number, bind: number, all: boolean) => {
+    for (const m of run.monsters) if (!m.dead && !m.ward && (all || m.elite || m.boss) && within(m, reach)) { m.frozen = run.tick + HOLD_STEPS; if (bind) m.bind = bind; else delete m.bind; m.vx = 0; m.vy = 0; }
+  };
+  bursting = true; // the monsters' grid may be out of date here: no blast sets off another
+  switch (run.hero) {
+    case "warrior": hold(HOLD_R, 1, false); break;
+    case "mage": hold(HOLD_R, 0, false); break;
+    case "druid": hold(HOLD_R, 2, true); break;
+    case "paladin": p.sx = run.x; p.sy = run.y; p.sunEnd = run.tick + SUN_STEPS; break;
+    case "hunter": p.traps = [0, 1, 2, 3, 4, 5].map((i) => ({ x: clamp(run.x + ((COS(5 + 11 * i) * 95 * SUB) >> 10), 0, ARENA - 1), y: clamp(run.y + ((SINE(5 + 11 * i) * 95 * SUB) >> 10), 0, ARENA - 1) })); p.trapsEnd = run.tick + TRAP_STEPS; break;
+    case "rogue": p.smoke = run.tick + HOLD_STEPS; break;
+    case "warlock": p.toll = imin(30, p.toll + idiv(n + 5, 10)); break;
+    case "priest": {
+      const mend = (who: { hp: number; maxHp: number; pow?: PowerState | undefined }) => {
+        const gift = idiv(who.maxHp * 18, 100), missing = who.maxHp - who.hp;
+        who.hp += imin(gift, missing);
+        if (who.pow && gift > missing) who.pow.shield = imax(who.pow.shield, imin(idiv(who.maxHp * 30, 100), who.pow.shield + gift - missing));
+      };
+      mend(run);
+      if (partyFriends) for (const o of partyFriends) if (o.alive && o.pow !== p) mend(o);
+      break;
+    }
+    case "shaman": {
+      let top: Monster | null = null;
+      for (const m of run.monsters) if (!m.dead && !m.ward && within(m, 420) && (!top || m.maxHp > top.maxHp)) top = m;
+      if (top) { run.effects.push({ k: "bolt", x: top.x, y: top.y, r: 0, d: n, ttl: 12 }); hit(run, top, 60 + 14 * imin(n, 70), w); for (const m of run.monsters) if (m !== top && !m.dead && !m.boss) { const dx = m.x - top.x, dy = m.y - top.y, rr = 110 * SUB + m.r; if (dx * dx + dy * dy <= rr * rr) hit(run, m, 90, w); } }
+      break;
+    }
+  }
+  const bear = featVal(run, "bear");
+  if (bear) { p.bear = run.tick + bear * STEPS_PER_SECOND; p.claw = 0; }
+  bursting = was;
+  run.effects.push({ k: "ending", x: run.x, y: run.y, r: HOLD_R * SUB, d: HEROES.findIndex((h) => h.id === run.hero), ttl: 20 });
+}
+
+/** One step of a hero's power, after their spells (the monsters' grid is built). */
+function tickPowers(run: RunState): void {
+  const p = run.pow!;
+  if (!run.blitz && p.kills >= SURGE_KILLS) {
+    p.kills -= SURGE_KILLS;
+    blast(run, run.x, run.y, 130, 60);
+    classEnding(run, SURGE_KILLS);
+  }
+  // the endings
+  if (run.tick < p.sunEnd && (p.sunEnd - run.tick) % 10 === 0) blast(run, p.sx, p.sy, SUN_R, SUN_DMG);
+  if (p.traps.length) {
+    if (run.tick >= p.trapsEnd) p.traps = [];
+    else {
+      const sprung = p.traps.filter((q) => { let on = false; near(run.monsters, q.x, q.y, 24 * SUB + BIGGEST, (m) => { const dx = m.x - q.x, dy = m.y - q.y, rr = 24 * SUB + m.r; return (on = dx * dx + dy * dy <= rr * rr); }); return on; });
+      if (sprung.length && run.tick >= p.trapsEnd - TRAP_STEPS + 20) for (const q of sprung.slice(0, 2)) { p.traps = p.traps.filter((o) => o !== q); blast(run, q.x, q.y, TRAP_R, TRAP_DMG); run.effects.push({ k: "star", x: q.x, y: q.y, r: TRAP_R * SUB, d: 1, ttl: 12 }); }
+    }
+  }
+  for (const s of p.stars) if (run.tick >= s.at) { blast(run, s.x, s.y, s.r, s.dmg); if (run.hero === "mage") run.effects.push({ k: "star", x: s.x, y: s.y, r: s.r * SUB, d: 0, ttl: 12 }); }
+  if (p.stars.length) p.stars = p.stars.filter((s) => s.at > run.tick);
+  if (!run.feats) return;
+  // the signatures
+  const def = powerOf(run.hero), power = run.feats.find((x) => x.id === def.id);
+  if (!power) return;
+  const n = powerValue(def, power.level, !run.blitz);
+  switch (def.fx) {
+    case "ground":
+      if (run.tick >= p.groundAt) { p.gx = run.x; p.gy = run.y; p.groundEnd = run.tick + 6 * STEPS_PER_SECOND; p.groundAt = run.tick + 8 * STEPS_PER_SECOND; run.effects.push({ k: "pulse", x: p.gx, y: p.gy, r: LIGHT_R * SUB, d: 0, ttl: 8 }); }
+      if (run.tick < p.groundEnd && run.tick % 15 === 0) blast(run, p.gx, p.gy, LIGHT_R, 20);
+      break;
+    case "momentum": p.run = run.moving ? imin(120, p.run + 1) : imax(0, p.run - 4); break;
+    case "overheal": if (run.tick % STEPS_PER_SECOND === 0) p.shield = imax(p.shield, imin(idiv(run.maxHp * n, 100), p.shield + idiv(run.maxHp * 5, 100))); break;
+    case "totem":
+      if (run.tick >= p.totemAt) {
+        p.totemAt = run.tick + 5 * STEPS_PER_SECOND;
+        addShot(run, WEAPON_INDEX.get("chain_spark")!, run.x, run.y, 0, { dmg: n, cd: 0, count: 4, area: 14, pierce: 0, speed: 0, life: 300 }, n, { ground: true, vx: 0, vy: 0, a: { k: "totem", spd: 0, turn: 0, dir: 0, zap: 8, every: 10, n: 6, reach: 180 * SUB, chill: 0 } });
+      }
+      break;
+    case "wolf": {
+      const prey = nearest(run, p.wx, p.wy, 1, (280 * SUB) * (280 * SUB))[0], hx = run.x - p.wx, hy = run.y - p.wy, stray = hx * hx + hy * hy > (230 * SUB) * (230 * SUB);
+      const back = stray || !prey, dx = (back ? run.x : prey.x) - p.wx, dy = (back ? run.y : prey.y) - p.wy, d = isqrt(dx * dx + dy * dy);
+      // it comes to heel when there is nothing to hunt
+      if (d > (back ? 45 : 14) * SUB) { const go = imin(d, 9 * SUB); p.wx += idiv(dx * go, d); p.wy += idiv(dy * go, d); if (dx) p.wvx = dx > 0 ? 1 : -1; }
+      if (p.bite > 0) p.bite--;
+      else if (prey && !stray && d < 40 * SUB) { p.bite = 9; blast(run, p.wx, p.wy, 55, n); }
+      break;
+    }
+    case "bear":
+      if (!isBear(run)) break;
+      if (p.claw > 0) { p.claw--; break; }
+      p.claw = 9;
+      blast(run, run.x, run.y, CLAW_R, idiv(CLAWS[power.level - 1]! * (run.blitz ? 100 : POWER_TUNE.druid.party), 100));
+      run.effects.push({ k: "swing", x: run.x, y: run.y, r: CLAW_R * SUB, d: (run.tick * 5) & 63, ttl: 7 });
+      break;
+    case "curse":
+      if (run.tick % 10) break;
+      rotting = true;
+      for (const m of run.monsters) {
+        if (m.dead || m.curse === undefined || run.tick >= m.curse) continue;
+        hit(run, m, n, WEAPON_INDEX.get("caltrops")!);
+        // the fallen pass it on to two more
+        if (m.dead) { let on = 0; near(run.monsters, m.x, m.y, 90 * SUB, (o) => { if (o.curse === undefined || o.curse <= run.tick) { o.curse = run.tick + CURSE_STEPS; return ++on >= 2; } return false; }); }
+      }
+      rotting = false;
+      break;
   }
 }
 
@@ -1654,7 +1966,7 @@ function fireArsenal(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStat
     case "storm_totem": {
       if (!nearest(run, run.x, run.y, 1, (320 * SUB) * (320 * SUB)).length) return false;
       let standing = 0, oldest: Shot | null = null;
-      for (const sh of run.shots) if (sh.a?.k === "totem" && sh.age < sh.life) { standing++; if (!oldest || sh.age > oldest.age) oldest = sh; }
+      for (const sh of run.shots) if (sh.a?.k === "totem" && sh.w === w && sh.age < sh.life) { standing++; if (!oldest || sh.age > oldest.age) oldest = sh; }
       if (standing >= MAX_TOTEMS && oldest) oldest.age = oldest.life;
       addShot(run, w, run.x, run.y, 0, s, s.dmg, { ground: true, vx: 0, vy: 0, r: 14 * SUB,
         a: arm("totem", { zap: 10, every: owned.awake ? ZAP_EVERY_AWAKE : ZAP_EVERY, n: s.count, reach: radius }) });
@@ -2251,6 +2563,7 @@ export function step(run: RunState, stick: number): RunState {
   separate(run);
   fireWeapons(run);
   if (run.feats) tickFeats(run); // after the grid is built (near)
+  if (run.pow) tickPowers(run);
   moveShots(run);
   touchHero(run);
   moveHazards(run);
@@ -2276,7 +2589,7 @@ export function step(run: RunState, stick: number): RunState {
 
 /** The RunState fields that belong to one hero. */
 const HERO_FIELDS = ["hero", "x", "y", "face", "moving", "slow", "hp", "maxHp", "regen", "level", "xp", "xpNext", "weapons", "passives", "offers",
-  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods", "feats", "featState", "guard"] as const;
+  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods", "feats", "featState", "guard", "pow"] as const;
 type HeroFields = Pick<RunState, (typeof HERO_FIELDS)[number]>;
 export interface PartyMember extends HeroFields {
   name: string;
@@ -2317,7 +2630,7 @@ function swapOut(run: RunState, m: PartyMember): void { const r = run as unknown
 /** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. Without
  * `held`, a class card came back at level 1 or 2 whatever level the hero had: taking it did nothing, or cost levels. */
 function memberOffers(run: RunState, m: PartyMember, seat: number, held: boolean | undefined): Offer[] {
-  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods, ...(held ? { feats: m.feats } : {}) }, m.level - m.pending + 1, m.picks & 1);
+  return offersFor({ hero: m.hero, seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods, ...(held || m.mods?.powers ? { feats: m.feats } : {}) }, m.level - m.pending + 1, m.picks & 1);
 }
 
 /**
@@ -2339,6 +2652,7 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
       weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: mods.arsenal ? ALL_WEAPONS.map(() => 0) : solo.dealt, shots: [], mods,
       name: p.name.slice(0, 24), pending: 0, picks: 0, downAt: 0, raise: 0, kills: 0
     };
+    if (mods.powers) m.pow = freshPower(m.x, m.y);
     return m;
   });
   swapIn(run, members[0]!);
@@ -2401,6 +2715,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
       if (dx * dx + dy * dy < reach * reach) { swapIn(run, m); hurtHero(run, dmg, by); swapOut(run, m); }
     }
   };
+  if (world.powers) { partyFriends = members; partyLights = members.flatMap((m) => (m.pow && m.hero === "paladin" ? [m.pow] : [])); }
   try {
     spawnWaves(run);
     if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
@@ -2411,7 +2726,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     for (const m of members) {
       if (!m.alive) continue;
       const kills = run.kills + run.elites;
-      swapIn(run, m); fireWeapons(run); if (run.feats) tickFeats(run); moveShots(run); touchHero(run); swapOut(run, m);
+      swapIn(run, m); fireWeapons(run); if (run.feats) tickFeats(run); if (run.pow) tickPowers(run); moveShots(run); touchHero(run); swapOut(run, m);
       m.kills += run.kills + run.elites - kills;
     }
     // hazards fly once, then hit whoever they reach
@@ -2440,7 +2755,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     }
     run.hazards = run.hazards.filter((h) => h.life > 0 && h.x > -h.r && h.y > -h.r && h.x < ARENA + h.r && h.y < ARENA + h.r);
   } finally {
-    partyTargets = null; partyHurt = null;
+    partyTargets = null; partyHurt = null; partyFriends = null; partyLights = null;
   }
   run.monsters = run.monsters.filter((m) => !m.dead);
   // shards: whoever touches one, the whole party gains its experience (an MMO group's shared kills)

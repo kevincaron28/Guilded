@@ -5,17 +5,18 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
+import { COMBO_STEPS, HEROES, featDef, passiveDef, powerOf, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import type { Target } from "./hud";
 import { cardChanges } from "./cards";
 import { TITLE } from "./font";
+import { readable } from "./readable";
 import { w } from "./words";
 import { Glyph } from "./Glyph";
 import { PRESS, pop, rise } from "../game/motion";
 
-/** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
-export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
+/** The world runs at this speed while the cards are up, and a first hand waits this long (ms; the later ones: cards.ts cardMs). */
+export const CARD_SPEED = 0.22, FIRST_CARD_MS = 3500;
 
 export interface BlitzView {
   /** Whole seconds left before the fuse is out (then of the overtime); null: the run has no fuse to speak of (Endless), the clock counts up. */
@@ -103,10 +104,10 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
 });
 
 /** After a PULL: how many it took, big. */
-export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number }) {
+export function PullCount({ lang, n, top, ending }: { lang: Lang; n: number; top: number; /** What the class's PULL left behind. */ ending?: string | undefined }) {
   return <Animated.View entering={pop()} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
     <Text style={[st.countN, { fontSize: Math.min(110, 62 + n / 2) }]}>x{n}</Text>
-    {n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
+    {ending ? <Text style={st.countWord} numberOfLines={1} adjustsFontSizeToFit>{ending}</Text> : n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
   </Animated.View>;
 }
 
@@ -154,11 +155,13 @@ function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; 
   const changes = evolve ? [] : cardChanges(offer, owned, lang);
   const name = evolve ? weapon!.awakened[lang] : def?.name[lang] ?? offer.id;
   const text = changes.length ? changes.slice(0, 2).join("\n") : evolve ? w(lang, "evolveText") : weapon?.text[lang] ?? "";
-  const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
-  const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
+  // with the class powers on, a class card wears its class's colour and name, so it is seen before it is read
+  const cls = owned.pow && offer.kind === "feat" ? HEROES.find((h) => h.id === owned.hero) : undefined, own = cls && powerOf(cls.id).id === offer.id;
+  const tag = evolve ? w(lang, "evolve") : cls && !had ? w(lang, own ? "classPower" : "classOnly", { cls: cls.name[lang] }) : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
+  const edge = evolve ? "#ffb52e" : cls ? readable(cls.color) : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
   return <Animated.View entering={rise(index * 45)} style={{ flex: 1 }}>
     <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
-      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
+      style={({ pressed }) => [st.card, { borderColor: edge }, (evolve || own) && st.cardEvolve, own && { shadowColor: edge }, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />
       <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>

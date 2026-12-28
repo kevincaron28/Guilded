@@ -5,14 +5,15 @@ import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
-import { HEROES, type HeroId } from "../play/engine";
-import { PORTRAITS } from "../play/art";
+import { ENDINGS, HEROES, powerOf, type HeroId } from "../play/engine";
+import { ICONS, PORTRAITS } from "../play/art";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { readable } from "../play/readable";
 import { HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
 import { NavBar, type Nav } from "../game/NavBar";
+import { unlocked } from "../game/unlocks";
 import { SHORT_PHONE, fitSize } from "../game/textFit";
 import { portraitOf } from "./art";
 import { ClassStrip } from "./ClassStrip";
@@ -76,6 +77,13 @@ export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGe
           <Pill><Glyph k={def.role} size={15} /> {def.gift[lang]}</Pill>
           {small ? null : <Text style={st.hint}>{c(lang, "chooseHeroSub")}</Text>}
         </>}
+        {unlocked("powers") ? <View style={st.power} accessible accessibilityLabel={`${powerOf(id).name[lang]}. PULL: ${ENDINGS[id].name[lang]}. ${ENDINGS[id].text[lang]}`}>
+          <Image source={ICONS[powerOf(id).id]} style={{ width: small ? 34 : 44, height: small ? 34 : 44 }} />
+          <View style={{ flexShrink: 1 }}>
+            <Text style={[st.powerName, { color }]} numberOfLines={1}>{powerOf(id).name[lang]}</Text>
+            <Text style={st.powerText} numberOfLines={1} adjustsFontSizeToFit>PULL{lang === "fr" ? " : " : ": "}{ENDINGS[id].name[lang]}</Text>
+          </View>
+        </View> : null}
       </View>
 
       <View style={{ marginTop: 10 }}>
@@ -97,6 +105,9 @@ const st = StyleSheet.create({
   stage: { flex: 1, minHeight: 150, alignItems: "center", justifyContent: "flex-end" },
   side: { position: "absolute", top: 10, zIndex: 2 },
   shadow: { position: "absolute", bottom: 0, width: 210, height: 24, borderRadius: 105, backgroundColor: "rgba(0,0,0,0.5)" },
+  power: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14, backgroundColor: "rgba(12,8,20,0.72)", maxWidth: 320 },
+  powerName: { ...TITLE, fontSize: 17 },
+  powerText: { color: "#f0e2c8", fontSize: 13, fontWeight: "700" },
   who: { alignItems: "center", paddingHorizontal: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 6 },
   level: { color: "#fff", fontSize: 16, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },

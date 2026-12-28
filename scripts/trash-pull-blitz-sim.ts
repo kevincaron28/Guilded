@@ -3,6 +3,7 @@
 // screen, kills, cards and PULLs, how often it wins and how long it takes. Usage:
 //   npx tsx scripts/trash-pull-blitz-sim.ts                      the first stage, every class
 //   npx tsx scripts/trash-pull-blitz-sim.ts --campaign [--heroes warrior,mage] [--rounds 1] [--thin 55]
+//   --powers on|off: with or without the class powers (engine RunMods.powers), whatever the day
 import { BLITZ_TUNE, CARDS, CROWD_HP, PULLS, RING } from "../mobile/src/campaign/blitz.js";
 import { ARENA, BLITZ_HERO, HEROES, STEPS_PER_SECOND, SUB, choose, dirOf, pull, pullReady, step, type HeroId, type RunState } from "../mobile/src/play/engine.js";
 import { kiter } from "./trash-pull-bots.js";
@@ -14,7 +15,7 @@ import { TREES, canLearn } from "../mobile/src/campaign/talents.js";
 const arg = (name: string) => (process.argv.indexOf(name) > 0 ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const has = (name: string) => process.argv.includes(name);
 const only = arg("--heroes")?.split(",");
-const thin = Number(arg("--thin") ?? 100);
+const thin = Number(arg("--thin") ?? 100), powers = arg("--powers") ? { powers: arg("--powers") === "on" } : {};
 const heroes = HEROES.filter((h) => !only || only.includes(h.id));
 ensureCampaignContent();
 // --tune '{"hunt":{"bossHp":300},"hero":{"mage":{"dmg":-20}},"cards":[...],"pulls":[...],"hp":[50,5]}' tries numbers without editing the files
@@ -92,7 +93,7 @@ if (has("--campaign")) {
     for (const zone of ZONES) {
       for (const stage of zone.stages) for (let tries = 1; tries <= 12; tries++) {
         upkeep(save, hero);
-        const h = heroSave(save, hero), run = stageRun(hero, h, stage.id, seed++, false, undefined, { thin });
+        const h = heroSave(save, hero), run = stageRun(hero, h, stage.id, seed++, false, undefined, { thin, ...powers });
         const t = play(run, heroPower(hero, h).secondWind), result = judge(run, stage);
         reward(save, hero, stage.id, run, result);
         for (const r of [zones[zone.id] ??= zero(), kinds[stage.kind] ??= zero(), byHero[hero] ??= zero(), stages[stage.id] ??= zero(), twists[run.mods?.twist ?? "calm"] ??= zero()]) {
@@ -110,6 +111,6 @@ if (has("--campaign")) {
 } else {
   const id = arg("--stage") ?? "brightvale-1", level = Number(arg("--level") ?? 1), n = Number(arg("--seeds") ?? 16);
   const stage = ZONES.flatMap((z) => z.stages).find((s) => s.id === id)!;
-  for (const def of heroes) line(def.id, Array.from({ length: n }, (_, i) => { const h = newHero(def.id); h.level = level; return play(stageRun(def.id, h, id, 1000 + i * 77, false, undefined, { thin, quick: has("--first") })); }), stage);
+  for (const def of heroes) line(def.id, Array.from({ length: n }, (_, i) => { const h = newHero(def.id); h.level = level; return play(stageRun(def.id, h, id, 1000 + i * 77, false, undefined, { thin, quick: has("--first"), ...powers })); }), stage);
 }
 void ARENA; void dirOf;

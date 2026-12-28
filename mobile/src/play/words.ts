@@ -59,6 +59,8 @@ const W = {
   chooseOne: { en: "Choose one", fr: "Choisis-en un" },
   reroll: { en: "Reroll (1)", fr: "Relancer (1)" },
   rerollUsed: { en: "Reroll used", fr: "Relance utilisée" },
+  classPower: { en: "{cls} power", fr: "Pouvoir : {cls}" },
+  classOnly: { en: "{cls} only", fr: "{cls} seulement" },
   newItem: { en: "New", fr: "Nouveau" },
   newAtLevel: { en: "New · level {n}", fr: "Nouveau · niveau {n}" },
   rare: { en: "Rare +2", fr: "Rare +2" },

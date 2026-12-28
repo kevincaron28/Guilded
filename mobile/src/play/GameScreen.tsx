@@ -9,7 +9,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, withDe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, RUSH_END_AT, RUSH_FRENZY_AT, comboMult, featDef, frenzyAt, omenDef, passiveDef, scoreOf, secondsOf, weaponDef, type HeroId, type Offer, type RunState } from "./engine";
+import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENDINGS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, RUSH_END_AT, RUSH_FRENZY_AT, comboMult, featDef, frenzyAt, omenDef, passiveDef, scoreOf, secondsOf, weaponDef, type HeroId, type Offer, type RunState } from "./engine";
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
@@ -28,9 +28,9 @@ import { clock, w, type WordKey } from "./words";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
-import { cardChanges, featText, heldOf, raised } from "./cards";
+import { cardChanges, cardMs, featText, heldOf, raised } from "./cards";
 import { TITLE } from "./font";
-import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
+import { CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
@@ -471,7 +471,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const phase = run.phase as string;
         if (coop) {
           const key = coop.offersKey;
-          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? cardMs(run) : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
           if (key && coopLeft.current > 0 && !coop.waitingPick) { coopLeft.current -= dtMs; if (coopLeft.current <= 0) coopPickRef.current(Math.min(1, coop.offers.length - 1), true); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
@@ -563,7 +563,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   dealLive.current = () => {
     const run = session.run, first = !!tutorial && run.blitz?.cards === 1;
     liveRef.current = true;
-    const ms = playPrefs().cardTime ? 0 : first ? FIRST_CARD_MS : CARD_MS;
+    const ms = playPrefs().cardTime ? 0 : first ? FIRST_CARD_MS : cardMs(run);
     cardsLeft.current = ms; cardsAt.current = Date.now();
     setLive({ key: Date.now(), offers: run.offers.slice(), ms, hint: first ? w(lang, "tutCards") : null });
     sound.play(run.offers.some((o) => o.rare || (o.kind === "weapon" && o.awake)) ? "chest" : "whoosh");
@@ -653,7 +653,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
-    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
+    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} ending={run.pow ? ENDINGS[run.hero].name[lang] : undefined} /> : null}
 
     {showHint && ui === "play" && !live && !coopCards ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
@@ -932,7 +932,7 @@ function cardIcon(offer: Offer): number | undefined {
 function FeatCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: RunState }) {
   const def = featDef(offer.id)!, hero = HEROES.find((h) => h.id === def.hero)!;
   const had = owned.feats?.find((x) => x.id === offer.id)?.level ?? 0;
-  const text = featText(offer.id, offer.level, lang, had);
+  const text = featText(offer.id, offer.level, lang, had, !owned.blitz);
   return <Animated.View entering={FadeInDown.duration(200).delay(40 + index * 60)}>
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${def.name[lang]}. ${text}`} style={({ pressed }) => [styles.card, { borderColor: hero.color, backgroundColor: "rgba(30,22,14,0.96)" }, pressed && styles.cardPressed]}>
       <Sheen delay={400 + index * 60} gold />

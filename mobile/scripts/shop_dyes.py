@@ -1,4 +1,5 @@
-"""The outfits' second colours (gen-shop-art.py): the painting's own cloth, turned to another hue. Skin, wood, brass and glow keep theirs.
+"""The outfits' second colours (gen-shop-art.py): the painting's own cloth, turned to another hue, and its glow or bone too where
+the cloth alone changes too little. Skin, wood and brass keep theirs.
 A rule: hue from, hue to, soft edge (degrees), least and most saturation it touches, the new hue, saturation times and plus, light times
 and gamma, then (least, most light) and "lum" to take the light from the paint's brightness, for reds and yellows that are bright all over.
 KEEP: ovals left alone (faces, hands, beards) as shares of the trimmed picture, standing then striking."""
@@ -6,13 +7,13 @@ import numpy as np
 from PIL import Image
 
 DYES = {
-    "gravekeeper": {"royal_tomb": [(50, 125, 8, 0.28, 1.1, 278, 1.0, 0.05, 1.25, 1)],
-        "frozen_tomb": [(50, 125, 8, 0.28, 1.1, 204, 1.05, 0.08, 1.25, 1)]},
-    "bell_ringer": {"midnight_bell": [(48, 170, 14, 0.12, 0.75, 218, 1.15, 0.12, 1.0, 1)],
-        "rose_bell": [(48, 170, 14, 0.12, 0.75, 338, 0.95, 0.1, 1.12, 1)]},
+    "gravekeeper": {"royal_tomb": [(150, 190, 8, 0.3, 1.1, 292, 0.95, 0, 1.1, 1, (0.4, 2)), (52, 125, 6, 0.2, 1.1, 276, 1.05, 0.08, 1.45, 1), (24, 46, 4, 0.1, 0.62, 43, 1.0, 0.27, 1.12, 1, (0.38, 2))],
+        "frozen_tomb": [(150, 190, 8, 0.3, 1.1, 192, 0.7, 0, 1.3, 1, (0.4, 2)), (52, 125, 6, 0.2, 1.1, 214, 1.15, 0.12, 1.5, 1), (24, 46, 4, 0.1, 0.62, 206, 0.55, 0.02, 1.18, 0.95, (0.38, 2))]},
+    "bell_ringer": {"midnight_bell": [(48, 170, 14, 0.12, 0.75, 228, 1.35, 0.22, 1.12, 1)],
+        "rose_bell": [(48, 170, 14, 0.12, 0.75, 340, 1.35, 0.16, 1.3, 1)]},
     "moth_hunter": {"luna_moth": [(235, 346, 10, 0.08, 1.1, 128, 1.05, 0.05, 1.02, 1)],
         "sunset_moth": [(235, 346, 10, 0.08, 1.1, 14, 1.75, 0.12, 1.06, 1)]},
-    "bandit_king": {"red_panda": [(200, 362, 20, -1, 0.36, 16, 0.6, 0.62, 1.12, 1, (0.17, 0.7)), (265, 362, 10, 0.3, 1.1, 20, 0.8, 0, 0.9, 1)],
+    "bandit_king": {"red_panda": [(200, 362, 20, -1, 0.36, 14, 0.7, 0.74, 1.5, 0.92, (0.17, 0.62)), (265, 362, 10, 0.3, 1.1, 350, 1, 0, 0.95, 1)],
         "midnight_bandit": [(265, 362, 10, 0.2, 1.1, 222, 1.15, 0.1, 1.5, 0.9), (200, 362, 20, -1, 0.2, 225, 1, 0.22, 0.95, 1, (0.17, 0.62))]},
     "candle_keeper": {"moonwax": [(18, 66, 8, 0.03, 0.5, 216, 1.05, 0.03, 1.0, 1)],
         "rose_wax": [(18, 66, 8, 0.03, 0.5, 345, 0.95, 0.03, 1.02, 1)]},
@@ -21,7 +22,7 @@ DYES = {
     "snowy_owl": {"tawny_owl": [(190, 300, 14, 0.3, 1.1, 22, 0.85, 0, 0.95, 1), (190, 300, 20, -1, 0.3, 30, 0.9, 0.28, 0.92, 1.1, (0.3, 2))],
         "night_owl": [(190, 300, 14, 0.3, 1.1, 288, 1.0, 0, 0.95, 1), (190, 300, 20, -1, 0.3, 268, 1.0, 0.22, 0.72, 1.1, (0.3, 2))]},
     "crow_doctor": {"white_raven": [(195, 290, 14, 0.1, 1.1, 220, 0.28, 0, 1.9, 0.72, (0.14, 2))],
-        "plum_raven": [(195, 290, 14, 0.06, 1.1, 312, 1.25, 0.05, 1.12, 1)]},
+        "plum_raven": [(68, 125, 8, 0.4, 1.1, 322, 0.85, 0, 1.1, 1, (0.4, 2)), (195, 290, 14, 0.06, 1.1, 304, 1.3, 0.12, 1.42, 0.95)]},
     "autumn_stag": {"spring_stag": [(-16, 15, 5, 0.68, 1.1, 112, 0.8, 0, 1.75, 0.95, (0.25, 2), 'lum'), (15, 52, 4, 0.72, 1.1, 92, 0.85, 0, 1.3, 1.1, (0.74, 2), 'lum')],
         "winter_stag": [(-16, 15, 5, 0.68, 1.1, 214, 0.62, 0, 2.1, 0.9, (0.25, 2), 'lum'), (15, 52, 4, 0.72, 1.1, 200, 0.38, 0, 1.5, 1.1, (0.74, 2), 'lum')]},
 }

@@ -7,8 +7,8 @@ import type { BuyResult } from "./oneTime";
  * Google whether it is real, adds the coins once, and only then uses it up (src/services/trash-pull-packs.ts). A purchase the
  * server never heard of (no signal, a crash) stays with Google and is handed over at the next start.
  *
- * Nothing is offered until both are ready: Google Play sells the packs, and the server says it can check them. Before that the
- * game shows no shop at all. This file is pure, so the tests can drive it; the store side is billing.android.ts.
+ * Nothing is offered until all three are ready: this version sells packs (game/shopOpen.ts), Google Play has them, and the server says
+ * it can check them. Before that the shop's packs say "Soon", and everything in it can be earned. This file is pure, so the tests can drive it; the store side is billing.android.ts.
  */
 export const PACKS: readonly { id: string; n: number; /** How much of it is extra, beside the plain rate. */ extra: number }[] = [
   { id: "shinies_200", n: 200, extra: 0 }, { id: "shinies_400", n: 400, extra: 0 }, { id: "shinies_1100", n: 1100, extra: 100 }, { id: "shinies_2400", n: 2400, extra: 400 }

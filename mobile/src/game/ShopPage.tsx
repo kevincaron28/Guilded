@@ -1,20 +1,23 @@
 // The shop (game/shop.ts): the raccoon's den, with the player's own hero on the pedestal wearing whatever is tapped. Prices are in
 // Shinies (game/shinies.ts), with what they are worth in money under each; a piece can be tried in one fight a day before buying, two
-// taps are needed to spend, and nothing moves on its own but the hero's slow breathing. The purse opens the coins' side: first how to
+// taps are needed to spend, and nothing moves on its own but the hero's slow breathing and a PULL's slow turn. Pieces painted for each
+// other stand beside the pedestal (shop.ts LOOKS) and can be seen together on the hero, each still got by itself. The purse opens the coins' side: first how to
 // earn them, then the packs, which are Google Play's own sheet.
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { PORTRAITS } from "../play/art";
+import { PULL_LOOKS } from "../play/looks";
 import { readable } from "../play/readable";
 import { UPGRADE_ICON } from "../campaign/uiArt";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
-import { SHOP, colorsOf, setTrial, triedToday, type ShopItem, type ShopKind } from "./shop";
+import { SHOP, colorsOf, lookOf, setTrial, shopItem, triedToday, type ShopItem, type ShopKind } from "./shop";
+import { SALE_OPEN } from "./shopOpen";
 import { SHINY_PAY, shinies, worth } from "./shinies";
 import { PACKS, PLAIN_PACK, buyPack, packsOffered, usePacks } from "../ads/packs";
 import { aw } from "../ads/gameWords";
@@ -23,13 +26,14 @@ import { buyRemoveAds, restoreRemoveAds } from "../ads/removeAds";
 import { supporterPack } from "../ads/supporterPack";
 import { SupporterCard } from "./SupporterCard";
 import { buyWithEmbers, buyWithShinies, frameDef, needsFirst, newCosmetics, ownsShopItem, shownFrame, shownLook, shownOutfit, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
-import { GameTabs, GoldButton, NIGHT, Panel, Purse, RoundBack, say, useBreath } from "./gameKit";
+import { Bar, GameTabs, GoldButton, NIGHT, Panel, Purse, RoundBack, say, useBreath } from "./gameKit";
 import { HeroFigure, OutfitFace } from "./HeroFigure";
 import { Nameplate } from "./Nameplate";
 import { SHOP_ART } from "./shopArt";
 import { lockAccount } from "./seasonRun";
 import { fitSize } from "./textFit";
 import { gameDay } from "./unlocks";
+import { rise } from "./motion";
 import { sh } from "./shopWords";
 import { g } from "./words";
 
@@ -54,6 +58,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
   const insets = useSafeAreaInsets(), { width: screen } = useWindowDimensions(), width = Math.min(screen, 560);
   const [account, setAccount] = useState<Account | null>(null);
   const [tab, setTab] = useState<Tab>("set"), [picked, setPicked] = useState<string>(""), [purse, setPurse] = useState(false), [sure, setSure] = useState("");
+  const [whole, setWhole] = useState(false), [again, setAgain] = useState(0);
   const breath = useBreath();
   // read again when a pack is settled: the server's answer is written into the account (GameApp)
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, [pack.note, pack.busy]);
@@ -61,15 +66,22 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
   if (!account) return <View style={st.page} />;
 
   const list = shelf(tab, hero), item = SHOP.find((i) => i.id === picked && KINDS[tab].includes(i.kind)) ?? list[0]!;
-  const on: HeroId = item.hero ?? hero, def = HEROES.find((h) => h.id === on)!, colors = item.kind === "set" ? colorsOf(item) : [];
+  // the pieces painted for it, and all of them on the hero at once when asked
+  const look = lookOf(item), mates = (look?.pieces ?? []).filter((id) => id !== (item.of ?? item.id)).map((id) => shopItem(id)!), all = whole && !!look;
+  const part = (k: ShopKind): ShopItem | null => all ? item.kind === k ? item : shopItem(look!.pieces.find((id) => shopItem(id)?.kind === k)) : item.kind === k ? item : null;
+  const on: HeroId = part("set")?.hero ?? hero, def = HEROES.find((h) => h.id === on)!, colors = item.kind === "set" ? colorsOf(item) : [];
   const owned = ownsShopItem(account, item), coins = shinies(account), first = needsFirst(account, item);
-  const frame = item.kind === "frame" ? frameDef(item.id) : shownFrame(account), title = item.kind === "title" ? item.id : shownTitle(account);
-  const plate = item.kind === "frame" || item.kind === "title", day = gameDay(), tried = triedToday(account.cosmetics?.shop, item.id, day);
+  const frame = part("frame") ? frameDef(part("frame")!.id) : shownFrame(account), title = item.kind === "title" ? item.id : shownTitle(account);
+  const plate = item.kind === "frame" || item.kind === "title", named = plate || (all && !!part("frame")), day = gameDay(), tried = triedToday(account.cosmetics?.shop, item.id, day);
   const size = width * 0.6, floor = width * FLOOR, plain = pack.prices[PLAIN_PACK.id];
   const missing = item.shinies ? item.shinies - coins : (item.embers ?? 0) - account.embers;
   const money = item.shinies && plain ? worth(plain, PLAIN_PACK.n, item.shinies) : null;
   const kind = item.kind === "set" ? item.of ? sh(lang, "kindColor", { of: SHOP.find((i) => i.id === item.of)!.name[lang] }) : sh(lang, "kindSet", { hero: def.name[lang] }) : sh(lang, KIND_WORD[item.kind]);
   const pick = (id: string) => { setPicked(id); setSure(""); };
+  /** A piece from any shelf: its tab opens with it. */
+  const goTo = (i: ShopItem) => { setTab((Object.keys(KINDS) as Tab[]).find((t) => KINDS[t].includes(i.kind))!); pick(i.id); };
+  const wearing = { ...shownOutfit(account, on, item), ...(all ? Object.fromEntries((["set", "back", "pet"] as const).flatMap((k) => part(k) ? [[k, part(k)!.id]] : [])) : {}) };
+  const pullOn = part("pull"), trailOn = part("trail"), lacking = all ? [item.of ? item : null, ...look!.pieces.map((id) => shopItem(id))].filter((i): i is ShopItem => !!i && !ownsShopItem(account, i)).reduce((n, i) => n + (i.shinies ?? 0), 0) : 0;
   const tryIt = () => {
     // saved first: the fight's page reads the account again
     void lockAccount(async () => { const a = await readAccount(), c = a.cosmetics ?? newCosmetics(); c.shop = { ...c.shop, tried: { ...c.shop?.tried, [item.id]: day } }; a.cosmetics = c; await writeAccount(a); }).then(() => { setTrial(item); onTry(on); });
@@ -100,7 +112,14 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
         </Panel>
         <Panel color="#a8782c" style={{ gap: 8 }}>
           <Text style={st.name} accessibilityRole="header">{sh(lang, "packsTitle")}</Text>
-          {packsOffered() ? <>
+          {!SALE_OPEN ? <>
+            {/* on hold: what there will be, and nothing to press */}
+            <View style={st.packs}>{PACKS.map((p) => <View key={p.id} accessible accessibilityLabel={`${p.n} ${sh(lang, "coins")}, ${sh(lang, "soon")}`} style={[st.pack, st.packSoon]}>
+              <View style={[st.packTop, { opacity: 0.6 }]}><Image source={COIN} style={{ width: 26, height: 26 }} /><Text style={st.packN}>{p.n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text></View>
+              <View style={st.soon}><Text style={st.soonText}>{sh(lang, "soon")}</Text></View>
+            </View>)}</View>
+            <Text style={say.body}>{sh(lang, "packsSoon")}</Text>
+          </> : packsOffered() ? <>
             <View style={st.packs}>{PACKS.filter((p) => pack.prices[p.id]).map((p) =>
               <Pressable key={p.id} disabled={pack.busy} onPress={() => void buyPack(p.id)} accessibilityRole="button" accessibilityLabel={`${p.n} ${sh(lang, "coins")}, ${pack.prices[p.id]}`} style={({ pressed }) => [st.pack, pack.busy && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}>
                 <View style={st.packTop}><Image source={COIN} style={{ width: 26, height: 26 }} /><Text style={st.packN}>{p.n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text></View>
@@ -124,20 +143,27 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
       </View> : <>
       {/* the pedestal */}
       <View style={{ height: floor - insets.top - 50 + 38 }}>
-        {plate ? <Nameplate frame={frame} style={st.plate}>
+        {named ? <Nameplate frame={frame} style={st.plate}>
           <Text style={st.plateText} numberOfLines={1}>{titleName(lang, title) ?? def.name[lang]}</Text>
         </Nameplate> : null}
-        <Animated.View key={`${on}-${item.id}`} entering={FadeIn.duration(220)} style={[st.stand, { bottom: 30 }]}>
-          {item.kind === "finish" ? <View style={{ width: size * 1.1, height: size * 1.1 }}>
+        <Animated.View key={`${on}-${all ? look!.pieces[0] : item.id}-${again}`} entering={FadeIn.duration(220)} style={[st.stand, { bottom: 30 }]}>
+          {item.kind === "finish" && !all ? <View style={{ width: size * 1.1, height: size * 1.1 }}>
             <Image source={FALLEN} style={{ position: "absolute", width: size * 0.9, height: size * 0.9, left: size * 0.12, bottom: size * 0.12, opacity: 0.85, transform: [{ rotate: "-16deg" }] }} resizeMode="contain" />
-            <Image source={SHOP_ART[item.id]!} style={{ width: size * 1.1, height: size * 1.1 }} resizeMode="contain" />
+            <Animated.Image entering={rise(260)} source={SHOP_ART[item.id]!} style={{ width: size * 1.1, height: size * 1.1 }} resizeMode="contain" />
           </View> : <View>
             {/* a blast stands behind the hero, a trail lies before its feet */}
-            {item.kind === "pull" ? <Image source={SHOP_ART[item.id]!} style={{ position: "absolute", width: size * 1.5, height: size * 1.5, left: -size * 0.25, bottom: -size * 0.2 }} resizeMode="contain" /> : null}
-            <Animated.View style={breath}><HeroFigure hero={on} size={item.kind === "pull" ? size * 0.8 : size} outfit={shownOutfit(account, on, item)} look={shownLook(account)} /></Animated.View>
-            {item.kind === "trail" ? <Image source={SHOP_ART[item.id]!} style={{ position: "absolute", width: size * 1.5, height: size * 0.66, left: -size * 0.3, bottom: -size * 0.24 }} resizeMode="contain" /> : null}
+            {pullOn ? <Sign id={pullOn.id} size={size * (all ? 1.62 : 1.56)} style={{ position: "absolute", left: -size * (all ? 0.31 : 0.38), bottom: -size * (all ? 0.24 : 0.36) }} /> : null}
+            <Animated.View style={breath}><HeroFigure hero={on} size={item.kind === "pull" && !all ? size * 0.8 : size} outfit={wearing} look={shownLook(account)} /></Animated.View>
+            {trailOn ? <Image source={SHOP_ART[trailOn.id]!} style={{ position: "absolute", width: size * 1.62, height: size * 0.84, left: -size * 0.5, bottom: -size * 0.3 }} resizeMode="contain" /> : null}
           </View>}
         </Animated.View>
+        {look && mates.length ? <View style={[st.mates, { bottom: 34 }]}>{mates.map((m) => <Pressable key={m.id} onPress={() => goTo(m)} accessibilityRole="button" accessibilityLabel={sh(lang, "goesWith", { of: m.name[lang] })} hitSlop={2}
+          style={({ pressed }) => [st.mate, { borderColor: look.tone }, pressed && { opacity: 0.7 }]}>
+          {m.kind === "set" ? <OutfitFace set={m.id} size={42} /> : <Image source={SHOP_ART[m.kind === "frame" ? `mark-${frameDef(m.id)!.mark}` : m.id]!} style={m.kind === "trail" ? st.mateLong : st.mateArt} resizeMode="contain" />}
+          {ownsShopItem(account, m) ? <View style={st.mateOwn} /> : null}
+        </Pressable>)}</View> : null}
+        {look && mates.length ? <Pressable onPress={() => setWhole(!whole)} accessibilityRole="button" accessibilityState={{ selected: all }} hitSlop={6} style={({ pressed }) => [st.whole, { borderColor: look.tone }, pressed && { opacity: 0.7 }]}><Text style={st.wholeText}>{sh(lang, all ? "only" : "whole")}</Text></Pressable> : null}
+        {(item.kind === "pull" || item.kind === "finish") && !all ? <Pressable onPress={() => setAgain(again + 1)} accessibilityRole="button" accessibilityLabel={sh(lang, "replay")} style={[st.stand, { bottom: 60, left: "20%", right: "20%", height: size }]} /> : null}
       </View>
       <View style={st.body}>
         <GameTabs value={tab} onChange={(t) => { setTab(t); pick(""); }} options={[{ value: "set", label: sh(lang, "tabSet") }, { value: "extra", label: sh(lang, "tabExtra") }, { value: "effect", label: sh(lang, "tabEffect") }, { value: "name", label: sh(lang, "tabName") }]} />
@@ -154,11 +180,13 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
             <OutfitFace set={c.id} size={50} />
             {ownsShopItem(account, c) ? null : <View style={st.veil} />}
           </Pressable>)}</View> : null}
+          {!owned && !first && missing > 0 && item.shinies ? <Bar part={Math.max(0, coins) / item.shinies} color={look?.tone ?? "#ff9a3c"} text={`${Math.max(0, coins)} / ${item.shinies}`} /> : null}
           {owned ? <GoldButton label={sh(lang, wearsShopItem(account, item) ? "takeOff" : "wear")} quiet={wearsShopItem(account, item)} onPress={() => change((a) => { wearShopItem(a, item); })} />
             : <View style={st.buttons}>{buy}
               {plate ? null : <GoldButton quiet label={sh(lang, "tryIt")} disabled={tried} onPress={tryIt} style={{ flex: 1 }} room={width * 0.36} />}
             </View>}
           {owned ? null : sure === item.id ? <Text style={say.small} accessibilityLiveRegion="polite">{sh(lang, "sureNote")}</Text> : money ? <Text style={say.small}>{sh(lang, "worth", { n: item.shinies!, price: money })}</Text> : null}
+          {all && lacking ? <Text style={say.small}>{sh(lang, "wholeCost", { n: lacking })}</Text> : null}
           {!owned && tried ? <Text style={say.small}>{sh(lang, "tried")}</Text> : null}
           <Text style={[say.small, { opacity: 0.85 }]}>{sh(lang, item.embers ? "fairEmbers" : "fair")}</Text>
         </Panel>
@@ -167,13 +195,26 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
   </View>;
 }
 
+/** A PULL's big sign behind the hero (scripts/shop_sigils.py): it winds up once when it is picked, then turns slowly, or sways if it has an
+ * up and a down. Its size never changes, and it holds still on a phone whose animations are off. */
+function Sign({ id, size, style }: { id: string; size: number; style: { position: "absolute"; left: number; bottom: number } }) {
+  const still = useReducedMotion(), turn = PULL_LOOKS[id]?.turn ?? 0, wind = useSharedValue(still ? 1 : 0), idle = useSharedValue(0);
+  useEffect(() => {
+    if (still) return;
+    wind.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
+    idle.value = turn ? withRepeat(withTiming(1, { duration: 48000, easing: Easing.linear }), -1) : withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [still, turn, wind, idle]);
+  const move = useAnimatedStyle(() => ({ opacity: Math.min(1, wind.value * 1.6), transform: [{ rotate: `${turn ? -(1 - wind.value) * turn * 57 + idle.value * 360 : (idle.value - 0.5) * 7}deg` }] }));
+  return <Animated.Image source={SHOP_ART[id]!} style={[style, { width: size, height: size }, move]} resizeMode="contain" />;
+}
+
 /** A gold button's words with the coin beside them. */
 const Coins = ({ n }: { n: string }) => <View style={st.packTop}><Image source={COIN} style={{ width: 22, height: 22 }} /><Text style={st.buyText} numberOfLines={1} adjustsFontSizeToFit>{n}</Text></View>;
 
 /** One piece on the shelf: its picture and its price, or a mark when it is owned or worn. */
 function Tile({ item, lang, lit, owned, worn, onPress }: { item: ShopItem; lang: Lang; lit: boolean; owned: boolean; worn: boolean; onPress: () => void }) {
-  const art = SHOP_ART[item.id], tag = worn ? sh(lang, "worn") : owned ? sh(lang, "owned") : String(item.shinies ?? item.embers);
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name[lang]}. ${tag}`} accessibilityState={{ selected: lit }} style={[st.tile, lit && st.tileLit]}>
+  const art = SHOP_ART[item.id], tone = lookOf(item)?.tone, tag = worn ? sh(lang, "worn") : owned ? sh(lang, "owned") : String(item.shinies ?? item.embers);
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name[lang]}. ${tag}`} accessibilityState={{ selected: lit }} style={[st.tile, tone ? { backgroundColor: `${tone}30`, borderColor: `${tone}70` } : null, lit && st.tileLit]}>
     {/* an outfit's tile shows the hero from the waist up */}
     {art !== undefined ? <Image source={art} style={item.kind === "set" ? st.bust : item.kind === "trail" ? st.long : st.thing} resizeMode="contain" />
       : <Nameplate frame={item.kind === "frame" ? frameDef(item.id) : null} radius={8} style={st.sample}><Text style={st.sampleText} numberOfLines={2}>{item.kind === "title" ? item.name[lang] : "Aa"}</Text></Nameplate>}
@@ -188,6 +229,16 @@ const st = StyleSheet.create({
   plate: { alignSelf: "center", marginTop: 26, backgroundColor: "rgba(28,14,38,0.94)", borderRadius: 14, paddingHorizontal: 22, paddingVertical: 10, zIndex: 2 },
   plateText: { color: "#fff3d0", fontSize: 20, fontWeight: "800", ...TITLE },
   body: { paddingHorizontal: 14, gap: 10, width: "100%", maxWidth: 560, alignSelf: "center" },
+  mates: { position: "absolute", right: 8, gap: 6, zIndex: 2 },
+  mate: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, backgroundColor: "rgba(18,8,24,0.82)", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  mateArt: { width: 34, height: 34 },
+  mateLong: { width: 56, height: 30 },
+  mateOwn: { position: "absolute", right: 5, bottom: 5, width: 9, height: 9, borderRadius: 5, backgroundColor: "#7cff9a", borderWidth: 1, borderColor: "#0c0614" },
+  whole: { position: "absolute", left: 10, bottom: 36, minHeight: 34, borderRadius: 17, borderWidth: 2, paddingHorizontal: 12, justifyContent: "center", backgroundColor: "rgba(18,8,24,0.86)", zIndex: 2 },
+  wholeText: { color: "#fff3d0", fontSize: 14, fontWeight: "800" },
+  packSoon: { borderColor: "#5a4070", borderStyle: "dashed" },
+  soon: { marginTop: 8, borderRadius: 9, backgroundColor: "#5a4070", paddingHorizontal: 10, paddingVertical: 2 },
+  soonText: { color: "#fff3d0", fontSize: 13, fontWeight: "800" },
   buttons: { flexDirection: "row", gap: 8 },
   kind: { color: "#ffb52e", fontSize: 12, fontWeight: "800", letterSpacing: 1.2 },
   name: { color: "#fff3d0", fontSize: 24, lineHeight: 29, fontWeight: "800", ...TITLE },
@@ -208,7 +259,7 @@ const st = StyleSheet.create({
   tile: { width: 84, height: 100, borderRadius: 14, borderWidth: 2, borderColor: "#5a4070", backgroundColor: "rgba(28,14,38,0.94)", overflow: "hidden", alignItems: "center" },
   tileLit: { borderColor: "#ffc94a", backgroundColor: "#4a2410" },
   bust: { width: 128, height: 128, marginTop: -4 },
-  thing: { width: 72, height: 70, marginTop: 3 },
+  thing: { width: 78, height: 74, marginTop: 2 },
   long: { width: 124, height: 62, marginTop: 8 },
   plus: { position: "absolute", right: -4, bottom: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: "#ffb52e", alignItems: "center", justifyContent: "center" },
   plusText: { color: "#4a1802", fontSize: 14, lineHeight: 17, fontWeight: "900" },

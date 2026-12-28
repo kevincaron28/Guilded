@@ -101,6 +101,18 @@ const SCENES = {
     await s.tap("Effects", "Effets"); await look("pull", /^(Whiteout|Blanc total)\./); await look("trail", /^(Falling Leaves|Feuilles mortes)\./); await look("grab", /^(Grave Grab|Poigne du tombeau)/);
     await s.tap("Names", "Noms"); await look("frame", /^(Moth frame|Cadre du papillon)\./); await look("embers", /^(Lantern frame|Cadre de la lanterne)/);
     await s.tap("Outfits", "Tenues"); await s.page.getByRole("button", { name: /^(Shinies|Brillants):/ }).first().click(); await s.page.waitForTimeout(700); await s.shot("shop-purse"); } },
+  // the shop open with its packs on hold (src/game/shopOpen.ts), and the pieces of a look seen together
+  "shop-hold": { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.embers = 520; a.shiny = wallet(263, { gravekeeper: 400 }); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { warrior: "gravekeeper" } } }; }), ...CLOSED, "demo.hold": "1" }), run: async (s) => {
+    const pick = async (name) => { await s.page.getByRole("button", { name }).first().click(); await s.page.waitForTimeout(1300); };
+    await s.shot("shop-hold-hub", { fold: true }); await s.tap("Shop", "Boutique"); await s.page.waitForTimeout(600); await s.shot("shop-hold-first", { fold: true });
+    for (const [key, name] of [["crow", /^(Crow Doctor|Docteur corbeau)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["stag", /^(Autumn Stag|Cerf d'automne)\./], ["moth", /^(Moth Hunter|Chasse-papillons)\./]]) {
+      await pick(name); await s.shot(`shop-hold-${key}`, { fold: true }); await pick(/^(See the whole look|Voir l'ensemble)$/); await s.shot(`shop-hold-${key}-whole`, { fold: true }); await pick(/^(Just this piece|Cette pièce seule)$/); }
+    await s.page.getByRole("button", { name: /^(Shinies|Brillants):/ }).first().click(); await s.page.waitForTimeout(700); await s.shot("shop-hold-purse"); } },
+  // each PULL and trail on the pedestal
+  "shop-effects": { day: "2027-02-03", sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(2000, {}); a.cosmetics = { titles: [], frames: [], looks: [], shop: {} }; }), ...CLOSED }), run: async (s) => {
+    await s.tap("Shop", "Boutique"); await s.tap("Effects", "Effets");
+    for (const n of ["Leaf Storm", "Whiteout", "Moth Moon", "Plague Toll", "Vigil", "Cherry Gust", "Falling Leaves", "First Snow", "Candlelight", "Moth Wake", "Guilty Paws", "Loose Feathers", "Swamp Bubbles", "Little Tune"]) {
+      await s.page.getByRole("button", { name: new RegExp(`^${n}\\.`) }).first().click(); await s.page.waitForTimeout(1300); await s.shot(`shop-effects-${n.toLowerCase().replaceAll(" ", "-")}`, { fold: true }); } } },
   // every wing, companion and finisher on the pedestal
   "shop-extras": { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(2000, { bandit_king: 400 }); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { rogue: "bandit_king" } } }; }), ...CLOSED }), run: async (s) => {
     const each = async (names, key) => { for (const [i, [en, fr]] of names.entries()) { await s.page.getByRole("button", { name: new RegExp(`^(${en}|${fr})\\.`) }).first().click(); await s.page.waitForTimeout(700); await s.shot(`shop-extras-${key}-${i}`, { fold: true }); } };

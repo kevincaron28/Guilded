@@ -7,7 +7,8 @@ import { FINISH_MOVES, HERO_LOOK, PET_MOVES, PULL_LOOKS, TRAIL_LOOKS, pullLookOf
 import { SET_IDS, SHOP_ATLAS } from "../play/atlas-shop";
 import { supporterPack } from "../ads/supporterPack";
 import { buyWithEmbers, buyWithShinies, chooseCosmetic, dressHero, frameDef, needsFirst, ownsShopItem, shownFrame, shownOutfit, shownPull, shownTitle, titleName, wearShopItem, wearsShopItem } from "./cosmetics";
-import { FOR_EMBERS, FOR_SHINIES, SHOP, colorsOf, seatWear, setTrial, shopItem } from "./shop";
+import { FOR_EMBERS, FOR_SHINIES, LOOKS, SHOP, colorsOf, lookOf, seatWear, setTrial, shopItem } from "./shop";
+import { SALE_OPEN, SHOP_OPEN } from "./shopOpen";
 import { openWallet, shinies } from "./shinies";
 
 const rich = (n = 100_000): Account => { const a = newAccount(); openWallet(a); a.shiny!.earned = n; return a; };
@@ -36,10 +37,25 @@ describe("The shop", () => {
       if (i.kind === "finish") expect(SHOP_ATLAS[`shop:${i.id}`], i.id).toBeDefined();
       const look = i.kind === "trail" ? TRAIL_LOOKS[i.id] : i.kind === "pull" ? PULL_LOOKS[i.id] : null;
       if (i.kind === "trail" || i.kind === "pull") { expect(look, i.id).toBeTruthy(); for (const b of look!.bits) expect(SHOP_ATLAS[`shop:bit:${b}`], b).toBeDefined(); }
+      if (i.kind === "pull") expect(SHOP_ATLAS[`shop:sign:${PULL_LOOKS[i.id]!.sign}`], i.id).toBeDefined();
     }
     for (const id of Object.keys(PET_MOVES)) expect(shopItem(id)?.kind, id).toBe("pet");
     for (const id of Object.keys(FINISH_MOVES)) expect(shopItem(id)?.kind, id).toBe("finish");
     expect(FOR_SHINIES).toHaveLength(64);
+  });
+
+  it("puts pieces painted for each other together: an outfit first, then at most one of each kind", () => {
+    const all = LOOKS.flatMap((l) => l.pieces);
+    expect(new Set(all).size).toBe(all.length);
+    for (const l of LOOKS) {
+      const kinds = l.pieces.map((id) => shopItem(id)!.kind);
+      expect([kinds[0], new Set(kinds).size], l.pieces[0]).toEqual(["set", kinds.length]);
+    }
+    expect(lookOf(color)).toBe(lookOf(set));
+  });
+
+  it("is not in the game yet, and sells nothing (shopOpen.ts: Kevin's word, and an update)", () => {
+    expect([SHOP_OPEN, SALE_OPEN]).toEqual([false, false]);
   });
 
   it("asks prices a pack can match, with every outfit in two more colours at the same price", () => {

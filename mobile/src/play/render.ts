@@ -389,7 +389,7 @@ let worn = NO_SETS;
 const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && worn[SET_IDS.indexOf(wear.set)] ? wear.set : null);
 
 /** What a walking hero leaves behind (the shop's trails): a few dozen small things a hero, used again and again. */
-const TRAIL_MS = 1300, TRAIL_MOST = 30;
+const TRAIL_MS = 1500, TRAIL_MOST = 30;
 function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now: number, lights: Batch, out: Batch): void {
   const look = TRAIL_LOOKS[id];
   if (!look) return;
@@ -398,19 +398,19 @@ function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now
   const dx = x - at.x, dy = y - at.y, gone = Math.hypot(dx, dy), gap = (look.steps ? 21 : 13) * (fx.lowEnd ? 2 : 1);
   if (gone > 260) { at.x = x; at.y = y; }
   else if (gone >= gap) {
-    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 6 : (Math.random() - 0.5) * 16;
+    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 7 : (Math.random() - 0.5) * 16;
     const d = at.drops[i] ??= { x: 0, y: 0, at: 0, bit: "", turn: 0, size: 0 };
     d.x = x - (dy / gone) * off; d.y = y + 11 + (dx / gone) * off * (look.steps ? 0.7 : 1); d.at = now;
     d.bit = `shop:bit:${look.bits[Math.floor(Math.random() * look.bits.length)]!}`;
     d.turn = look.steps ? Math.atan2(dy, dx) + Math.PI / 2 : look.turns ? Math.random() * 6.28 : (Math.random() - 0.5) * 0.7;
-    d.size = look.steps ? 13 : 13 + Math.random() * 6;
+    d.size = look.steps ? 17 : 17 + Math.random() * 8;
     at.x = x; at.y = y; at.n++;
   }
   for (const d of at.drops) {
     const p = (now - d.at) / TRAIL_MS;
     if (p >= 1) continue;
     const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : Math.min(1, (1 - p) * 1.7);
-    lights.fit("fx:dot", d.x, d.y, d.size * 2.2, 0, c4(r, g, b, 0.22 * a));
+    lights.fit("fx:dot", d.x, d.y, d.size * 2.9 * (1 - 0.35 * p), 0, c4(r, g, b, 0.4 * a));
     out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
   }
 }
@@ -590,17 +590,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
     } else if (e.k === "boom" && pullArt) {
-      // a PULL of the shop: the usual blast in its own colour, with rays; what it throws are particles (fx.ts)
-      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life), [cr, cg, cb] = pullArt.color;
-      k.fill.setColor(c4(cr, cg, cb, 0.24 * life));
+      // a PULL of the shop: its big sign grows out over the ground, under everyone's feet, inside a ring of its colour; what it throws are particles (fx.ts)
+      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life), [cr, cg, cb] = pullArt.color, sign = batch();
+      k.fill.setColor(c4(cr, cg, cb, 0.2 * life));
       canvas.drawCircle(x, y, rr, k.fill);
-      softStroke(k.glowStroke, cr, cg, cb, life, 16, (p) => canvas.drawCircle(x, y, rr, p));
-      softStroke(k.glowStroke, 1, 1, 1, life * 0.8, 6, (p) => canvas.drawCircle(x, y, rr * 0.8, p));
-      k.stroke.setColor(c4(cr * 0.6 + 0.4, cg * 0.6 + 0.4, cb * 0.6 + 0.4, 0.7 * life)); k.stroke.setStrokeWidth(4);
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2 + 0.2, to = rr * (i % 2 ? 0.74 : 1);
-        canvas.drawLine(x + Math.cos(a) * rr * 0.34, y + Math.sin(a) * rr * 0.34, x + Math.cos(a) * to, y + Math.sin(a) * to, k.stroke);
-      }
+      softStroke(k.glowStroke, cr, cg, cb, life, 14, (p) => canvas.drawCircle(x, y, rr, p));
+      sign.fit(`shop:sign:${pullArt.sign}`, x, y, rr * 1.9, (pullArt.turn ?? 0) * (1 - life * life), c4(1, 1, 1, Math.min(1, life * 2.2)));
+      sign.draw(canvas, images, k.plain, k.sampling);
     } else if (e.k === "boom" && HERO_LOOK.pull === "star") {
       // the supporter pack's PULL blast: the same reach and time as the gold one, as a violet and white-gold starburst
       const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life);

@@ -5,13 +5,14 @@ import { DETACHED, detachCharacter, moveCharacter, type LinkEvidence } from "./c
 
 // Puts away the second stored copy of a character (scripts/repair-character-copies.ts, owner-run, dry run first). The old row is unlinked the
 // way /character unlink does it: it keeps its id, professions and history under the server's hidden holding member, nothing is deleted or
-// merged, and --undo links it again. Left alone and only listed: a first-name row that could be another of the member's characters, and a
-// copy that a raid core, a coming raid's sign-up or an open application still points at (unlinking it would take the member off that list).
+// merged, and --undo links it again. Left alone and only listed: a first-name row that could be another of the member's characters, a
+// copy that a raid core, a coming raid's sign-up or an open application still points at (unlinking it would take the member off that list),
+// and a copy whose profession list is newer than the kept row's (that character's next login brings the kept row up to date).
 
 export interface StoredCopy extends CopyRow { id: string; guildId: string; memberId: string; realm: string; isMain: boolean; linkEvidence: string | null;
-  professions: { profession: string; skillLevel: number }[]; uses: number }
+  professions: { profession: string; skillLevel: number }[]; /** What still points at the row: "raid core spot", "coming raid sign-up"... */ uses: string[] }
 export interface PlannedCopy { old: StoredCopy; keep: StoredCopy }
-export interface CopyReview { row: StoredCopy; reason: "could be another character" | "still used by a raid list" }
+export interface CopyReview { row: StoredCopy; reason: "could be another character" | "still used" | "has the newer professions" }
 export interface CopyPlan { copies: PlannedCopy[]; review: CopyReview[] }
 
 /** Pure: which rows are old copies, the row each one gives way to, and what a person has to look at. */
@@ -23,7 +24,8 @@ export function planCopies(rows: readonly StoredCopy[]): CopyPlan {
     if (keep) {
       const order = compareCopies(keep, row) || keep.id.localeCompare(row.id);
       if (order > 0) continue; // this row is the one that stays
-      if (row.uses) plan.review.push({ row, reason: "still used by a raid list" });
+      if (row.uses.length) plan.review.push({ row, reason: "still used" });
+      else if (row.professions.length && (row.professionsUpdatedAt?.getTime() ?? 0) > (keep.professionsUpdatedAt?.getTime() ?? 0)) plan.review.push({ row, reason: "has the newer professions" });
       else plan.copies.push({ old: row, keep });
       continue;
     }
@@ -33,6 +35,9 @@ export function planCopies(rows: readonly StoredCopy[]): CopyPlan {
   }
   return plan;
 }
+
+const USES = [["coreSpots", "raid core spot"], ["coreBackups", "raid core backup"], ["activityCoreSpots", "activity core spot"], ["coreApplications", "open core application"],
+  ["raidSignups", "coming raid sign-up"], ["allianceSignups", "coming alliance raid sign-up"]] as const;
 
 /** Every linked Forever character that shares its member and first name with another row of that member. Read-only. */
 export async function loadCopies(database: Pick<PrismaClient, "character">, now = new Date()): Promise<StoredCopy[]> {
@@ -47,7 +52,7 @@ export async function loadCopies(database: Pick<PrismaClient, "character">, now 
   const first = (row: { guildId: string; memberId: string; name: string }) => `${row.guildId}\n${row.memberId}\n${row.name.normalize("NFC").trim().toLowerCase().split(/\s+/)[0]}`;
   const sharing = new Map<string, number>();
   for (const row of rows) sharing.set(first(row), (sharing.get(first(row)) ?? 0) + 1);
-  return rows.filter((row) => (sharing.get(first(row)) ?? 0) > 1).map(({ _count, ...row }) => ({ ...row, uses: Object.values(_count).reduce((sum, count) => sum + count, 0) }));
+  return rows.filter((row) => (sharing.get(first(row)) ?? 0) > 1).map(({ _count, ...row }) => ({ ...row, uses: USES.flatMap(([key, label]) => _count[key] ? [`${label}${_count[key] > 1 ? ` x${_count[key]}` : ""}`] : []) }));
 }
 
 export interface CopyBackup { version: 1; at: string; copies: { id: string; keepId: string; guildId: string; memberId: string; name: string; realm: string; isMain: boolean; linkEvidence: string | null; claim: string | null }[] }

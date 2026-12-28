@@ -33,7 +33,7 @@ try {
     const plan = planCopies((await loadCopies(prisma)).filter((row) => row.name.toLowerCase().startsWith(wanted)));
     console.log(`${apply ? "APPLY" : "DRY RUN"}: ${plan.copies.length} old cop${plan.copies.length === 1 ? "y" : "ies"} to put away, ${plan.review.length} left for a person to look at.`);
     for (const { old, keep } of plan.copies) console.log(`  old  ${old.id} ${line(old)}\n  stay ${keep.id} ${line(keep)}`);
-    for (const { row, reason } of plan.review) console.log(`  LEFT ALONE (${reason}) ${row.id} ${line(row)}`);
+    for (const { row, reason } of plan.review) console.log(`  LEFT ALONE (${reason}${row.uses.length ? `: ${row.uses.join(", ")}` : ""}) ${row.id} ${line(row)}`);
     if (apply && plan.copies.length) {
       // "wx": an earlier backup is never overwritten. It is read back before the first write to the database.
       writeFileSync(value("backup"), JSON.stringify(await copyBackup(prisma, plan.copies), null, 2), { flag: "wx" });

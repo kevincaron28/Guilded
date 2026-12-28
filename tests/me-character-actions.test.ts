@@ -102,6 +102,14 @@ describe("My Guilded: Make main", () => {
     expect(world.audits[0]).toMatchObject({ action: "CHARACTER_MAIN_SET", guildId: "g1", actorId: "m1", entityId: A2 });
   });
 
+  it("confirming the main the bot guessed marks it as picked and leaves one main", async () => {
+    const { post } = await setup();
+    expect(world.characters.find((r) => r["id"] === A1)!["mainChosenAt"] ?? null).toBeNull();
+    expect((await post(ME_CHARACTER_MAIN_PATH, { character: A1 })).headers["location"]).toContain("char=main");
+    expect(mains("m1")).toEqual([A1]);
+    expect(world.characters.find((r) => r["id"] === A1)!["mainChosenAt"]).toBeInstanceOf(Date);
+  });
+
   it("someone else's character: 403, no name leaked, nothing changed", async () => {
     const { post } = await setup();
     const answer = await post(ME_CHARACTER_MAIN_PATH, { character: B1 });
@@ -188,8 +196,8 @@ describe("My Guilded: Unlink", () => {
 
 describe("the table's forms", () => {
   const list = [
-    { id: A1, name: "Ray", isMain: true, trust: "confirmed" as const, level: 60, className: "Mage", race: null, serverName: "QG", inGuild: true, guildRank: null, armoryName: "Ray" },
-    { id: A2, name: "Rayne", isMain: false, trust: "reported" as const, level: 12, className: "Mage", race: null, serverName: "QG", inGuild: false, guildRank: null, armoryName: "Rayne" }
+    { id: A1, name: "Ray", isMain: true, mainChosen: true, trust: "confirmed" as const, level: 60, className: "Mage", race: null, serverName: "QG", inGuild: true, guildRank: null, armoryName: "Ray" },
+    { id: A2, name: "Rayne", isMain: false, mainChosen: false, trust: "reported" as const, level: 12, className: "Mage", race: null, serverName: "QG", inGuild: false, guildRank: null, armoryName: "Rayne" }
   ];
   const t = (en: string, fr: string) => en + (fr ? "" : "");
   it("Make main only on non-main rows; Unlink on all; CSRF in every form; no forms without a token", () => {
@@ -198,5 +206,15 @@ describe("the table's forms", () => {
     expect(html.match(/>Unlink</g)).toHaveLength(2);
     expect(html.match(/name="csrf" value="tok"/g)).toHaveLength(3);
     expect(meCharacterTable(list, t, "en")).not.toContain("<form");
+  });
+
+  it("a guessed main gets a Confirm button; a picked one does not", () => {
+    expect(meCharacterTable(list, t, "en", "tok")).not.toContain("Confirm as main");
+    const guessed = [{ ...list[0]!, mainChosen: false }, list[1]!];
+    const html = meCharacterTable(guessed, t, "en", "tok");
+    expect(html.match(/Confirm as main/g)).toHaveLength(1);
+    expect(html.match(/Make main/g)).toHaveLength(1);
+    expect(meCharacterTable(guessed, (_en, fr) => fr, "fr", "tok")).toContain("Confirmer comme principal");
+    expect(meCharacterTable(guessed, t, "en")).not.toContain("<form");
   });
 });

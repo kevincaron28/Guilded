@@ -189,6 +189,39 @@ describe("character panel", () => {
     expect(world.characters.map((r) => [r.id, r["isMain"]])).toEqual([["a", false], ["b", true]]);
   });
 
+  // 27 Dec 2026: a main the bot guessed right was missing from the menu, so it could never be confirmed and the promotion
+  // helper (which only trusts a picked main) never listed that member's alts.
+  const mainOptions = (view: Awaited<ReturnType<typeof characterPanel>>) => view.components.flatMap((r) => r.toJSON().components as unknown as { custom_id?: string; options?: { value: string; description?: string }[] }[])
+    .find((c) => c.custom_id === "linked:p:main:dg1")?.options;
+
+  it("offers the guessed main until the member confirms it, then only the others", async () => {
+    world.characters.push(ch("a", "m1", "Ray", true), ch("b", "m1", "Rayne"));
+    const db = database();
+    const before = await characterPanel(db, "u1", "dg1");
+    expect(mainOptions(before)?.map((o) => o.value)).toEqual(["a", "b"]);
+    expect(mainOptions(before)?.[0]?.description).toBe("Notre supposition : choisis-le pour confirmer");
+    expect(mainOptions(before)?.[1]?.description).toBe("Mage");
+    expect(before.content).toContain("⭐ **Ray** est seulement notre supposition");
+
+    const confirm = click("linked:p:main:dg1", "select", { value: "a" });
+    await run(confirm, db);
+    expect(shown(confirm)).toContain("est maintenant ton principal");
+    expect(world.characters.find((r) => r.id === "a")).toMatchObject({ isMain: true, mainChosenAt: expect.any(Date) });
+    expect(world.characters.find((r) => r.id === "b")).toMatchObject({ isMain: false });
+
+    const after = await characterPanel(db, "u1", "dg1");
+    expect(mainOptions(after)?.map((o) => o.value)).toEqual(["b"]);
+    expect(after.content).not.toContain("supposition");
+  });
+
+  it("lets a member with one character confirm it, and drops the menu once it is confirmed", async () => {
+    world.characters.push(ch("a", "m1", "Ray", true));
+    const db = database();
+    expect(mainOptions(await characterPanel(db, "u1", "dg1"))?.map((o) => o.value)).toEqual(["a"]);
+    await run(click("linked:p:main:dg1", "select", { value: "a" }), db);
+    expect(mainOptions(await characterPanel(db, "u1", "dg1"))).toBeUndefined();
+  });
+
   it("unlinks only after the confirmation: detached, BLOCKED, another main promoted, one officer log line worded for the panel; a stale confirm does nothing", async () => {
     world.characters.push(ch("a", "m1", "Ray", true), ch("b", "m1", "Rayne"));
     const db = database();

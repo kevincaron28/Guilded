@@ -111,6 +111,8 @@ describe("phone app my characters and promotion routes", () => {
     expect(body.characters).toHaveLength(1);
     expect(body.characters[0]).toMatchObject({ id: MINE, name: "Aria Stone", isMain: true, serverName: "Québec Gold", guildRank: "Initiate", level: 42 });
     expect(body.characters[0]).not.toHaveProperty("armoryName");
+    // Additive (27 Dec 2026): whether the main was picked or is only the bot's guess.
+    expect(body.characters[0]).toMatchObject({ mainChosen: false });
   });
 
   it("reports promotion progress per server for the signed-in member only", async () => {

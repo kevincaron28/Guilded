@@ -103,8 +103,8 @@ describe("reported, not verified", () => {
     };
     const list = await meCharacterList(database as never)("user");
     expect(list).toEqual([
-      { id: "a", name: "Ann Lee", isMain: true, trust: "confirmed", level: 31, className: "Mage", race: "Human", serverName: "Quebec Gold", inGuild: true, guildRank: "Officer", armoryName: "Ann Lee" },
-      { id: "b", name: "Bo <Script>", isMain: false, trust: "reported", level: null, className: "Rogue", race: null, serverName: "Quebec Gold", inGuild: false, guildRank: "Recruit", armoryName: "Bo <Script>" }
+      { id: "a", name: "Ann Lee", isMain: true, mainChosen: false, trust: "confirmed", level: 31, className: "Mage", race: "Human", serverName: "Quebec Gold", inGuild: true, guildRank: "Officer", armoryName: "Ann Lee" },
+      { id: "b", name: "Bo <Script>", isMain: false, mainChosen: false, trust: "reported", level: null, className: "Rogue", race: null, serverName: "Quebec Gold", inGuild: false, guildRank: "Recruit", armoryName: "Bo <Script>" }
     ]);
     const status = async () => ({ battleNet: false, companion: true, characters: 2, lastSynced: null });
     const html = await charactersMeSection(status, async () => list)({ account: { discordUserId: "user" }, lang: "fr", now: new Date(), t: (_en: string, fr: string) => fr } as never);

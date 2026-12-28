@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChannelType, Collection, PermissionFlagsBits, PermissionsBitField, type OverwriteData } from "discord.js";
 
@@ -16,7 +16,7 @@ const { withEdition } = await import("../src/services/edition-context.js");
 
 const { ViewChannel: VIEW, SendMessages: SEND } = PermissionFlagsBits;
 type Row = { id: string; coreId: string; raidKey: string; bossKey: string; messageId: string | null; plan: string; planAt: Date | null };
-type Payload = { embeds: { data: { title?: string; description?: string } }[]; components: { toJSON(): { components: { custom_id: string; label: string }[] } }[] };
+type Payload = { files?: { name: string }[]; attachments?: unknown[]; embeds: { data: { title?: string; description?: string; image?: { url: string } } }[]; components: { toJSON(): { components: { custom_id: string; label: string }[] } }[] };
 
 /** A database with one core, and a Discord server with the roles a core meets. */
 function world(over: Record<string, unknown> = {}, language = "en") {
@@ -54,7 +54,7 @@ function world(over: Record<string, unknown> = {}, language = "en") {
   const channel = (id: string, name: string, type: ChannelType, entries: OverwriteData[] = []) => {
     const cache = new Collection(entries.map((entry) => [String(entry.id), { id: String(entry.id), allow: new PermissionsBitField(entry.allow ?? 0n), deny: new PermissionsBitField(entry.deny ?? 0n) }]));
     const sent = new Map<string, Payload>(), order: string[] = [], pins: string[] = [];
-    const made = { id, name, type, parentId: null as string | null, sent, order, pins, permissionOverwrites: { cache, edit: async () => undefined, delete: async () => undefined },
+    const made = { id, name, type, parentId: null as string | null, sent, order, pins, attach: true, permissionsFor: () => ({ has: () => made.attach }), permissionOverwrites: { cache, edit: async () => undefined, delete: async () => undefined },
       setName: async (value: string) => { made.name = value; }, delete: async () => { channels.delete(id); },
       send: async (payload: Payload) => { const message = `m${next++}`; sent.set(message, payload); order.push(message); return { id: message }; },
       messages: {
@@ -79,7 +79,8 @@ beforeEach(() => { vi.clearAllMocks(); });
 describe("the boss lists", () => {
   it("names exactly the bosses the raid boards know, at the raid's own size", () => {
     const names = (key: string) => STRATEGY_RAIDS.find((raid) => raid.key === key)!.bosses.map((boss) => boss.name).sort();
-    expect(names("barrow")).toEqual(Object.values(RAID_CATALOG[3052]!.bosses).map((boss) => boss.en).sort());
+    // The secret ninth boss is in the guide only: its encounter id is not known to the raid boards.
+    expect(names("barrow")).toEqual([...Object.values(RAID_CATALOG[3052]!.bosses).map((boss) => boss.en), "Umbrinoth"].sort());
     expect(names("onyxia")).toEqual(["Onyxia"]);
     expect(names("hyjal")).toHaveLength(RAID_NAME_HINTS[2981]!.bossCount);
     expect(names("hyjal")).toEqual(expect.arrayContaining(Object.values(RAID_NAME_HINTS[2981]!.bosses)));
@@ -93,10 +94,19 @@ describe("the boss lists", () => {
     expect(strategyRaidFor(10, "classic-tbc")).toBeNull();
   });
 
+  it("has a picture for the overview and every boss of a guide, small enough to post", () => {
+    for (const raid of STRATEGY_RAIDS.filter((entry) => entry.guide)) {
+      const folder = new URL(`../data/raid-guides/${raid.key}/`, import.meta.url);
+      expect(readdirSync(folder).sort()).toEqual(["overview", ...raid.bosses.map((boss) => boss.key)].map((name) => `${name}.jpg`).sort());
+      for (const file of readdirSync(folder)) expect(statSync(new URL(file, folder)).size).toBeLessThan(500_000);
+    }
+    expect(STRATEGY_RAIDS.filter((entry) => entry.guide).map((entry) => entry.key)).toEqual(["barrow"]);
+  });
+
   it("fits a full plan on a card and every boss list in Discord's limit, and keeps boss names in English", () => {
-    for (const lang of ["en", "fr"] as const) for (const raid of STRATEGY_RAIDS) {
-      expect(bossCard(raid.bosses[0]!, "x".repeat(MAX_PLAN), new Date(), lang).description.length).toBeLessThanOrEqual(4096);
-      const list = strategyList({ raid, raidSize: raid.size, planned: new Set(raid.bosses.map((boss) => boss.key)), chatChannelId: "1".repeat(20), link: () => `https://discord.com/channels/${"1".repeat(20)}/${"1".repeat(20)}/${"1".repeat(20)}` }, lang).description;
+    for (const lang of ["en", "fr"] as const) for (const guide of [true, false]) for (const raid of STRATEGY_RAIDS) {
+      expect(bossCard(raid.bosses[0]!, "x".repeat(MAX_PLAN), new Date(), lang, guide).description.length).toBeLessThanOrEqual(4096);
+      const list = strategyList({ raid, guide, raidSize: raid.size, planned: new Set(raid.bosses.map((boss) => boss.key)), chatChannelId: "1".repeat(20), link: () => `https://discord.com/channels/${"1".repeat(20)}/${"1".repeat(20)}/${"1".repeat(20)}` }, lang).description;
       expect(list.length).toBeLessThanOrEqual(4096);
       for (const boss of raid.bosses) expect(list).toContain(boss.name);
       for (const boss of raid.bosses) expect(strategySaveId("c".repeat(25), raid.key, boss.key, new Date()).length).toBeLessThanOrEqual(100);
@@ -169,15 +179,18 @@ describe("the cards", () => {
     expect(room.pins).toEqual([room.order[0]]);
     expect(core["strategyMessageId"]).toBe(room.order[0]);
     expect(text(messages[0]!)).toContain(`[Chillhowl](https://discord.com/channels/discord/${room.id}/${room.order[1]})`);
-    expect(text(messages[0]!)).toContain("Plans written: 0 of 8");
-    expect(messages[1]!.components[0]!.toJSON().components[0]).toMatchObject({ custom_id: strategyEditId("k1", "barrow", "chillhowl"), label: "Write the plan" });
-    expect(rows).toHaveLength(8);
+    expect(text(messages[0]!)).toContain("Notes from our officers: 0 of 9");
+    // Kevin's pictures: the overview on the list, one on each boss's card.
+    expect(messages.map((payload) => payload.embeds[0]!.data.image?.url)).toEqual(["overview", ...STRATEGY_RAIDS[0]!.bosses.map((boss) => boss.key)].map((name) => `attachment://${name}.jpg`));
+    expect(messages.map((payload) => payload.files![0]!.name)).toEqual(["overview", ...STRATEGY_RAIDS[0]!.bosses.map((boss) => boss.key)].map((name) => `${name}.jpg`));
+    expect(messages[1]!.components[0]!.toJSON().components[0]).toMatchObject({ custom_id: strategyEditId("k1", "barrow", "chillhowl"), label: "Add our notes" });
+    expect(rows).toHaveLength(9);
   });
 
   it("speaks French on a French server", async () => {
     const { room } = await posted({}, "fr");
     expect(text(room.sent.get(room.order[0]!)!)).toContain("Seul ce core lit ce salon");
-    expect(text(room.sent.get(room.order[1]!)!)).toBe("Pas encore de plan.");
+    expect(room.sent.get(room.order[1]!)!.components[0]!.toJSON().components[0]!.label).toBe("Ajouter nos notes");
   });
 
   it("waits for the core's size, then fills in without a second list", async () => {
@@ -187,7 +200,7 @@ describe("the cards", () => {
     made.core["raidSize"] = 10;
     // Two at once (a double click) still post each card once.
     await Promise.all([forever(() => syncCoreStrategies(made.guild, made.database, "k1")), forever(() => syncCoreStrategies(made.guild, made.database, "k1"))]);
-    expect(made.room.order).toHaveLength(9);
+    expect(made.room.order).toHaveLength(10);
   });
 
   it("saves a plan, updates its card and the count, and never replaces a plan written meanwhile", async () => {
@@ -199,11 +212,39 @@ describe("the cards", () => {
     expect(row.plan).toBe("Tank by the door");
     await forever(() => syncCoreStrategies(guild, database, "k1", { raidKey: "barrow", bossKey: "chillhowl" }));
     expect(text(room.sent.get(row.messageId!)!)).toMatch(/^Tank by the door\n-# Updated <t:\d+:D>$/);
-    expect(text(room.sent.get(room.order[0]!)!)).toContain("✅ [Chillhowl]");
-    expect(text(room.sent.get(room.order[0]!)!)).toContain("Plans written: 1 of 8");
+    expect(text(room.sent.get(room.order[0]!)!)).toContain("📝 [Chillhowl]");
+    expect(text(room.sent.get(room.order[0]!)!)).toContain("Notes from our officers: 1 of 9");
     const stamp = parseStrategyId(strategySaveId("k1", "barrow", "chillhowl", row.planAt))!.stamp;
     expect(await saveCoreStrategy(database, { ...input, stamp, plan: "" })).toBe("saved");
     expect(row.plan).toBe("");
+  });
+
+  it("gives a channel made before the pictures the pictures too, once, and keeps its officers' notes", async () => {
+    const { rows, room, database, guild } = await posted();
+    // As the first version left it: text cards only, eight of them, one with a plan.
+    await saveCoreStrategy(database, { coreId: "k1", raidKey: "barrow", bossKey: "amethrax", plan: "Spread", stamp: "0" });
+    const old = rows.find((entry) => entry.bossKey === "amethrax")!.messageId!;
+    room.sent.set(old, { embeds: [{ data: { title: "Amethrax", description: "Spread" } }], components: [] });
+    const secret = rows.findIndex((entry) => entry.bossKey === "umbrinoth");
+    room.sent.delete(rows[secret]!.messageId!);
+    rows.splice(secret, 1);
+    await forever(() => syncCoreStrategies(guild, database, "k1"));
+    const card = room.sent.get(old)!;
+    expect(text(card)).toContain("Spread");
+    expect(card.embeds[0]!.data.image!.url).toBe("attachment://amethrax.jpg");
+    expect(card.files).toHaveLength(1);
+    expect(card.attachments).toEqual([]);
+    expect([...room.sent.values()].map(title)).toContain("Umbrinoth");
+    expect(room.sent.size).toBe(10);
+  });
+
+  it("falls back to text cards where the bot may not attach files", async () => {
+    const { room, guild, database } = await posted();
+    room.attach = false;
+    await forever(() => syncCoreStrategies(guild, database, "k1"));
+    const card = room.sent.get(room.order[1]!)!;
+    expect(card.files).toEqual([]);
+    expect(text(card)).toBe("No plan yet.");
   });
 
   it("keeps written plans when the core changes raid, and brings them back after the channel was deleted", async () => {
@@ -223,7 +264,7 @@ describe("the cards", () => {
     await createCoreChannels(made.guild, made.database, "k1", { strategies: true });
     await forever(() => syncCoreStrategies(made.guild, made.database, "k1"));
     expect([...made.strategies()!.sent.values()].find((payload) => title(payload) === "Amethrax")!.embeds[0]!.data.description).toContain("Spread");
-    expect(titles()).toHaveLength(9);
+    expect(titles()).toHaveLength(10);
   });
 });
 

@@ -22,7 +22,7 @@ export async function handleCoreStrategy(interaction: ButtonInteraction | ModalS
 
   if (interaction.isButton()) {
     const row = await prisma.raidCoreStrategy.findUnique({ where });
-    const field = new TextInputBuilder().setCustomId("plan").setLabel(fr ? "Le plan (vide = retirer)" : "The plan (blank removes it)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(MAX_PLAN)
+    const field = new TextInputBuilder().setCustomId("plan").setLabel(id.raid.guide ? fr ? "Nos notes (vide = retirer)" : "Our notes (blank removes them)" : fr ? "Le plan (vide = retirer)" : "The plan (blank removes it)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(MAX_PLAN)
       .setPlaceholder(fr ? "Positions, qui fait quoi, cooldowns, lien d'une vidéo" : "Positions, who does what, cooldowns, a video link");
     if (row?.plan) field.setValue(row.plan);
     await interaction.showModal(new ModalBuilder().setCustomId(strategySaveId(core.id, id.raid.key, id.boss.key, row?.planAt ?? null)).setTitle(id.boss.name.slice(0, 45))

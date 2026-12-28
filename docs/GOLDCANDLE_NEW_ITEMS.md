@@ -40,6 +40,7 @@ already in `GoldCandleMarketData`.
 
 - Items first seen in the last 3 days and listed now, 50 at most: what sells for the most gold a day first, then the newest.
 - Your own newer scan wins: its lowest price, and an item that a whole-house scan didn't find is left out.
+- The first price has its own column title. With great deals above, each part's line carries its title: Profit, then First price.
 - The percentage compares today's lowest price with the first price. Hover for when it was first seen and how many sell.
 - A click searches one of each, up to 20% over the price shown. It never shows a gain, because nobody knows yet what a new item is
   worth. Every buy still needs its clicks, and the spend limits hold.

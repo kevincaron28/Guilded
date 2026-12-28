@@ -269,8 +269,8 @@ local function applySort()
 end
 
 local function setHeaders(a, b, c, name)
-  list.header[1]:SetText(name or L("Item"))
-  list.header[2]:SetText(a or ""); list.header[3]:SetText(b or ""); list.header[4]:SetText(c or "")
+  list.titles = { name or L("Item"), a or "", b or "", c or "" }
+  for i, text in ipairs(list.titles) do list.header[i]:SetText(text) end
 end
 
 -- Scan views ---------------------------------------------------------------------------
@@ -365,7 +365,11 @@ end)
 local function drawScan(kindOverride)
   local scan = ns.scan
   local kind = kindOverride or view
-  setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor" or kind == "shop") and L("Profit") or L("Status"))
+  local title = (kind == "buy" or kind == "vendor" or kind == "shop") and L("Profit") or L("Status")
+  -- A search of new items shows each one's first price, never a profit.
+  if kind == "shop" then for _, t in pairs(ns.shopList or {}) do if type(t) == "table" and t.first then title = L("First price"); break end end end
+  local function headers(last) setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), last) end
+  headers(title)
   data = {}
   local status
   if not ns.ahOpen then
@@ -385,9 +389,13 @@ local function drawScan(kindOverride)
         hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
         onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
-      local deals = ns.greatDeals()
+      local deals, fresh = ns.greatDeals(), ns.newItems()
+      -- Profit for the deals, the first price for the new items: with both, each part's own line carries its title.
+      local both = #deals > 0 and #fresh > 0
+      if #fresh > 0 then headers(both and "" or L("First price")) end
+      local function partTitle(text) return both and ("|cff808080" .. text .. "|r") or nil end
       if #deals > 0 then
-        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r",
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r", c = partTitle(L("Profit")),
           onClick = function() ns.startShop(ns.dealShopList(deals)); ns.selectView("shop") end }
         for _, deal in ipairs(deals) do
           data[#data + 1] = { id = deal.id, name = qualityName(deal.id), a = "x" .. (deal.qty or 0), b = ns.money(deal.min), c = "|cff40c040+" .. ns.money(deal.gain) .. "|r",
@@ -396,9 +404,8 @@ local function drawScan(kindOverride)
         end
       end
       -- New on the auction house, from the companion's data: click one, or the first row for all.
-      local fresh = ns.newItems()
       if #fresh > 0 then
-        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r",
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r", c = partTitle(L("First price")),
           hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click."),
           onClick = function() ns.startShop(ns.newShopList(fresh)); ns.selectView("shop") end }
         for _, e in ipairs(fresh) do
@@ -2584,6 +2591,7 @@ end
 -- For tests and other addons: the window frame and the rows the list shows now.
 function ns.mainWindow() return window end
 function ns.listRows() return data end
+function ns.listTitles() return list and list.titles or {} end
 
 function ns.showDocked()
   if ns.inCombat() then return end

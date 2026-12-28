@@ -2055,6 +2055,31 @@ describe("GoldCandle", () => {
       expect(run(`return #NS.debugLog`)).toBe("0");
     });
 
+    it("never puts a first price under the title Profit", () => {
+      setup(); run(NEWS);
+      const header = () => run(`return table.concat(NS.listTitles(), "|")`);
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      // New items alone: the column is the first price.
+      expect(header()).toBe("Item|Qty|Price|First price");
+      // With great deals above them, each part's own line has its title.
+      run(`for d = 4, 1, -1 do NS.recordScan(2850, {{ price = 100000, qty = 5 }}, NOW - d * 86400) end
+        NS.recordScan(2850, {{ price = 100000, qty = 5 }}, NOW); NS.house().prices[2850].min = 40000; NS.redraw()`);
+      expect(run(`return #NS.greatDeals()`)).toBe("1");
+      expect(header()).toBe("Item|Qty|Price|");
+      expect(rows()).toMatch(/Great deals from the last whole-house scan: 1\. Click here to search them all\.\|\|\|Profit/);
+      expect(rows()).toMatch(/last 3 days: 3\. Click here to search them all\.\|\|\|First price/);
+      // The search of a new item, then of a deal.
+      run(`NS.startShop(NS.newShopList(NS.newItems())); NS.selectView("shop"); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|First price");
+      run(`NS.stopScan(); NS.startShop(NS.dealShopList(NS.greatDeals())); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|Profit");
+      // Deals alone, as before.
+      run(`GoldCandleMarketData = nil; NS.selectView("buy"); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|Profit");
+      expect(rows()).toMatch(/Great deals from the last whole-house scan: 1\. Click here to search them all\.\|\|\|$/m);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
     it("shows nothing for a companion that doesn't send it, old prices, or /gc market off", () => {
       setup();
       expect(ids()).toBe("");

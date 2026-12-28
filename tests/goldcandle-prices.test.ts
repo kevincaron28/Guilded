@@ -1,3 +1,4 @@
+import { dmRefused } from "../src/services/dm-refused.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   alertMet, checkGoldCandleAlerts, createGoldCandleData, formatGold, houseLabel, houseOf, latestPath, parseGold, parseLatest, resolveItem, searchItems
@@ -95,5 +96,22 @@ describe("GoldCandle prices", () => {
     expect(update).toHaveBeenCalledWith({ where: { id: "a" }, data: { active: false, firedAt: now, firedValue: 900n, delivered: true } });
     expect(update).toHaveBeenCalledWith({ where: { id: "c" }, data: { active: false, firedAt: now, firedValue: 150n, delivered: false } });
     expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps an alert on when Discord could not be reached, and sends it on the next pass", async () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    const alert = { id: "a", discordUserId: "u1", region: "us", house: 113, itemId: 5, itemName: "Linen Cloth", field: "min", op: "below", price: 1_000n, lang: "en" };
+    const update = vi.fn(async () => ({}));
+    const db = { goldCandleAlert: { findMany: vi.fn(async () => [alert]), update } };
+    const data = createGoldCandleData(async () => ({ ok: true, status: 200, json: async () => ({ t: now.getTime() / 1000 - 600, items: { "5": [900, 1_000, 3] } }) }));
+    const send = vi.fn<(user: string, text: string) => Promise<boolean>>().mockRejectedValueOnce(new Error("HTTP 503")).mockResolvedValue(true);
+    expect(await checkGoldCandleAlerts(db as never, data, send, now)).toEqual({ checked: 1, fired: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(await checkGoldCandleAlerts(db as never, data, send, now)).toEqual({ checked: 1, fired: 1 });
+    expect(update).toHaveBeenCalledWith({ where: { id: "a" }, data: { active: false, firedAt: now, firedValue: 900n, delivered: true } });
+  });
+  it("only Discord's refusals of this person count as not messageable", () => {
+    for (const code of [50007, 50278, 10013]) expect(dmRefused(Object.assign(new Error("refused"), { code }))).toBe(true);
+    for (const error of [new Error("HTTP 503"), Object.assign(new Error("reset"), { code: "ECONNRESET" }), Object.assign(new Error("slow"), { code: 20 }), null]) expect(dmRefused(error)).toBe(false);
   });
 });

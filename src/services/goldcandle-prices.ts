@@ -175,12 +175,14 @@ export function resolveItem(names: ReadonlyMap<number, [string, string]>, value:
 }
 
 type AlertStore = Pick<PrismaClient, "goldCandleAlert">;
+/** true: sent. false: this person can't be messaged (closed DMs). Throws when it failed for another reason. */
 type Sender = (discordUserId: string, text: string) => Promise<boolean>;
 
 /**
  * One pass over every active alert (main.ts, every 15 minutes): each house's prices are read once; a crossed line
  * sends one DM and turns the alert off (a member sets it again for the next time). A DM that cannot be sent (closed
  * DMs) still turns it off, marked undelivered, so it is not retried every 15 minutes; /craft market alerts shows it.
+ * When the send failed for another reason (Discord is down) the alert stays on for the next pass.
  */
 export async function checkGoldCandleAlerts(db: AlertStore, data: GoldCandleData, send: Sender, now = new Date()): Promise<{ checked: number; fired: number }> {
   const alerts = await db.goldCandleAlert.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, take: 5_000 });
@@ -201,7 +203,8 @@ export async function checkGoldCandleAlerts(db: AlertStore, data: GoldCandleData
     const text = fr
       ? `**GoldCandle** · ${alert.itemName} : ${what.toLowerCase()} ${verb} ${formatGold(Number(alert.price))} (maintenant ${formatGold(value)}) sur ${houseLabel(region, alert.house, "fr")}.\n${link}\nL'alerte est désactivée; refais /craft market alert pour la prochaine fois.`
       : `**GoldCandle** · ${alert.itemName}: ${what.toLowerCase()} ${verb} ${formatGold(Number(alert.price))} (now ${formatGold(value)}) on ${houseLabel(region, alert.house, "en")}.\n${link}\nThis alert is now off; set it again with /craft market alert.`;
-    const delivered = await send(alert.discordUserId, text).catch(() => false);
+    const delivered = await send(alert.discordUserId, text).catch(() => null);
+    if (delivered === null) continue;
     await db.goldCandleAlert.update({ where: { id: alert.id }, data: { active: false, firedAt: now, firedValue: BigInt(value), delivered } });
     fired++;
   }

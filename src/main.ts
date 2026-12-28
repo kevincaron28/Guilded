@@ -232,6 +232,7 @@ import { handleStarReaction } from "./services/starboard.js";
 import { logMessageDelete, logMessageEdit } from "./services/message-log.js";
 import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
+import { dmRefused } from "./services/dm-refused.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
 import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
 import { DASHBOARD_EVERY_MS, sendPlayCounts } from "./services/trash-pull-dashboard.js";
@@ -404,8 +405,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const goldCandleAlerts = async () => {
     if (goldCandlePaused) return;
     const send = async (userId: string, text: string) => {
-      const user = await readyClient.users.fetch(userId).catch(() => null);
-      return user ? user.send(text).then(() => true, () => false) : false;
+      try { await (await readyClient.users.fetch(userId)).send(text); return true; }
+      catch (error) { if (dmRefused(error)) return false; throw error; }
     };
     try { await checkGoldCandleAlerts(prisma, goldCandleData, send); }
     catch (error) {

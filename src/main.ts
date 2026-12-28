@@ -158,7 +158,7 @@ import { BACKUP_DIR, runBackup } from "./services/backup.js";
 import { asLang, tx } from "./i18n.js";
 import { queueSeasonEndCards, queueSeasonStartCard } from "./services/season-cards.js";
 import { loadClassBook } from "./services/ladder-classes.js";
-import { freezeSeasonRules, loadOfficialWindows, officialWindowAt, rotateOfficialSeasons, startOfficialSeason } from "./services/official-seasons.js";
+import { freezeSeasonRules, loadOfficialWindows, officialWindowAt, rotateOfficialSeasons, startOfficialSeason, type OfficialRotation } from "./services/official-seasons.js";
 import { refreshSeasonCalendar, setSeasonCalendar } from "./services/season-calendar.js";
 import { announceBlockedRaidSeasons, rotateRaidSeasons } from "./services/raid-season.js";
 import { postToLogChannel } from "./services/housekeeping.js";
@@ -714,7 +714,7 @@ client.once(Events.ClientReady, (readyClient) => {
   setTimeout(() => void trials(), 6 * 60 * 1000);
   setInterval(() => void trials(), 60 * 60 * 1000);
   // Opted-in guilds' dungeon runs go to the public leaderboards (/mod leaderboard, 7.0).
-  setInterval(() => void publishGuildRuns(prisma).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
+  setInterval(() => void publishGuildRuns(prisma, undefined, undefined, reportJobError("Public dungeon runs")).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
   // Once per start, 8 minutes in: fills the in-game guild of public runs stored before the column existed (idempotent, only rows without one).
   setTimeout(() => void backfillPublicRunGuilds(prisma, reportJobError("Public run guild backfill")).then((done) => console.info(`Public run guild backfill: ${done.runs} runs read, ${done.fromRuns} from run players, ${done.fromRosters} from rosters.`)).catch(reportJobError("Public run guild backfill")), 8 * 60 * 1000).unref?.();
   // Dungeon seasons follow the owner's calendar (/guilded-season, official-seasons.ts): every guild
@@ -751,11 +751,15 @@ client.once(Events.ClientReady, (readyClient) => {
         await remindSeason2(readyClient, prisma, botOwnerId).catch(reportJobError("Season 2 reminder"));
         return windows;
       })
-      .then((windows) => rotateOfficialSeasons(prisma, windows, new Date(), (discordId) => hostedPilot.allows(discordId), () => runBackup(prisma, new Date(), `${BACKUP_DIR}/seasons`, 24), startOfficialSeason(prisma)))
+      .then((windows) => rotateOfficialSeasons(prisma, windows, new Date(), (discordId) => hostedPilot.allows(discordId), () => runBackup(prisma, new Date(), `${BACKUP_DIR}/seasons`, 24), startOfficialSeason(prisma), reportJobError("Dungeon season change"))
+        // Seasons whose upload grace ended still get their results when the change of season itself could not run.
+        .catch((error: unknown) => { reportJobError("Dungeon seasons")(error); return [] as OfficialRotation[]; }))
       .then(async (rotated) => {
-        const finalized = await finalizeClosingSeasons(prisma, new Date(), id => hostedPilot.allows(id));
+        const finalized = await finalizeClosingSeasons(prisma, new Date(), id => hostedPilot.allows(id), reportJobError("Dungeon season results"))
+          .catch((error: unknown) => { reportJobError("Dungeon season results")(error); return []; });
         for (const guildId of finalized) if (!rotated.some(row=>row.guildId===guildId)) rotated.push({ guildId, season: "Upload grace finalized", ended: null });
-        for (const row of rotated) {
+        // The cards below are only queued in this tick: one guild that fails must not cost the next ones theirs.
+        for (const row of rotated) try {
           console.info(`Dungeon season rotated: ${row.ended ?? "none"} -> ${row.season} (guild ${row.guildId}).`);
           const guild = await prisma.guild.findUnique({ where: { id: row.guildId }, select: { discordId: true } });
           const discordGuild = guild ? readyClient.guilds.cache.get(guild.discordId) ?? null : null;
@@ -765,7 +769,7 @@ client.once(Events.ClientReady, (readyClient) => {
           const cardClasses = await loadClassBook(prisma, row.guildId).catch(() => new Map<string, string>());
           await queueSeasonEndCards(prisma, row.guildId, cardLang, cardClasses, openSeasons.filter(season => season.guildId === row.guildId).map(season => season.id)).catch(reportJobError("Season end cards"));
           if (row.season !== "Upload grace finalized") await queueSeasonStartCard(prisma, row.guildId, cardLang).catch(reportJobError("Season start card"));
-        }
+        } catch (error) { reportJobError("Season cards")(error); }
       })
       .catch(reportJobError("Dungeon seasons"))); })().finally(() => { rotating = false; });
   };

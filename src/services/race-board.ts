@@ -186,7 +186,7 @@ export function raceLine(row: RaceRow, rank: number, lang: Lang, hall = false, e
 }
 
 /** The board's title in each mode. */
-const raceBoardTitle = (cap: number, mode: "race" | "hall", lang: Lang) => mode === "hall"
+export const raceBoardTitle = (cap: number, mode: "race" | "hall", lang: Lang) => mode === "hall"
   ? (lang === "fr" ? `🏆 Temple de la renommée — niveau ${cap}` : `🏆 Hall of Fame — level ${cap}`)
   : (lang === "fr" ? `🏁 Course au niveau ${cap}` : `🏁 Race to ${cap}`);
 
@@ -437,9 +437,9 @@ export async function loadRaceBoardData(db: Pick<PrismaClient, "character" | "un
 }
 
 type HallDb = Pick<PrismaClient, "raceHallEntry" | "memberMilestone">;
-interface HallPayload { embeds: EmbedBuilder[]; files: AttachmentBuilder[]; allowedMentions: { parse: never[] }; attachments?: never[] }
-interface HallMessage { id: string; editable?: boolean; embeds?: { footer?: { text?: string | null } | null }[]; edit(payload: HallPayload): Promise<unknown>; delete?: () => Promise<unknown> }
-interface HallChannel {
+export interface HallPayload { content?: string; embeds: EmbedBuilder[]; files: AttachmentBuilder[]; allowedMentions: { parse: never[] }; attachments?: never[] }
+export interface HallMessage { id: string; editable?: boolean; embeds?: { footer?: { text?: string | null } | null }[]; edit(payload: HallPayload): Promise<unknown>; delete?: () => Promise<unknown> }
+export interface HallChannel {
   send(payload: HallPayload): Promise<{ id: string }>;
   messages?: { fetch(arg: string | { limit: number }): Promise<unknown> };
 }
@@ -821,13 +821,20 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
     const data = await loadRaceBoardData(prisma, guild.id, guild.gameEdition ?? "forever", new Date(), settings.timezone);
     const hall = hallMode(data, settings.raceEnded);
     const names = await memberNames(discordGuild, [...new Set(data.rows.flatMap(row => row.discordId ? [row.discordId] : []))]);
+    const { inRecapChannel, pinRacePost, raceListUrl, recapHallChannel, recapRacePost } = await import("./recap-channel.js");
+    const recap = inRecapChannel(settings);
     // Today's ranks are stored on every refresh; the card shows the change since the latest earlier day.
-    const moves = data.total && !hall ? await trackRanks(prisma, guild.id, "race", leaderboardOrder(data.rows).map(row => row.key)) : null;
-    const png = data.total && !hall ? await scoreCardPng(raceCard(data, lang, top, names, new Date(), moves, settings.timezone)).catch(() => null) : null;
+    const moves = data.total && !hall && !recap ? await trackRanks(prisma, guild.id, "race", leaderboardOrder(data.rows).map(row => row.key)) : null;
+    const png = data.total && !hall && !recap ? await scoreCardPng(raceCard(data, lang, top, names, new Date(), moves, settings.timezone)).catch(() => null) : null;
     const embed = raceBoardEmbed(data, lang, { image: png ? RACE_CARD_FILE : undefined, top, hall }).setTimestamp(new Date());
-    const payload = { embeds: [embed], files: png ? [cardAttachment(png, RACE_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
+    const recapPost = async () => recapRacePost(prisma, guild.id, data, lang, { url: raceListUrl((await import("../config.js")).config.PUBLIC_SITE_URL, settings.publicDungeonRuns, guild.id, lang), timeZone: settings.timezone });
+    const payload = recap ? await recapPost() : { embeds: [embed], files: png ? [cardAttachment(png, RACE_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
     const botId = discordGuild.client.user?.id ?? "";
-    let existing: Message | null = settings.raceBoardMessageId ? await channel.messages.fetch(settings.raceBoardMessageId).catch(() => null) : null;
+    let existing: Message | null = settings.raceBoardMessageId ? await channel.messages.fetch(settings.raceBoardMessageId).catch((error: unknown) => {
+      // In the busier recap channel the post is soon past the 50 messages searched below: only a deleted one is replaced, never one Discord failed to give.
+      if (recap && Number((error as { code?: unknown } | null)?.code) !== 10008) throw error;
+      return null;
+    }) : null;
     if (existing && existing.author.id !== botId) existing = null;
     if (!existing) {
       const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
@@ -838,11 +845,18 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
       if (existing.id !== settings.raceBoardMessageId) await guildService.updateSettings(guild.id, { raceBoardMessageId: existing.id });
     } else {
       const sent = await channel.send(payload);
+      existing = sent;
       await guildService.updateSettings(guild.id, { raceBoardMessageId: sent.id });
     }
     // The board is posted first, so it stays the first message; the Hall of Fame follows it.
-    const result = await syncHallOfFame(prisma, channel as unknown as HallChannel, guild.id, data, lang, settings.raceHallBackfilledAt ?? null, new Date(), id => names.get(id) ?? null).catch((error: unknown) => { console.error("Hall of Fame sync failed", error); return null; });
+    const hallChannel = channel as unknown as HallChannel;
+    const result = await syncHallOfFame(prisma, recap ? recapHallChannel(hallChannel) : hallChannel, guild.id, data, lang, settings.raceHallBackfilledAt ?? null, new Date(), id => names.get(id) ?? null).catch((error: unknown) => { console.error("Hall of Fame sync failed", error); return null; });
     if (result?.markBackfilled) await guildService.updateSettings(guild.id, { raceHallBackfilledAt: new Date() });
+    if (recap) {
+      // The post above was drawn before this refresh's new level 60s were stored: draw it again with them on it.
+      if (result?.posted && existing.editable) await existing.edit({ ...await recapPost(), attachments: [] });
+      await pinRacePost(existing);
+    }
     return true;
   } catch (error) {
     console.error("Failed to update race board", error);

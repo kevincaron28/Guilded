@@ -93,7 +93,8 @@ async function kindsOf(database: Db, guildId: string, posts: readonly Message[])
 }
 
 /** Reads the channel's newest posts and removes the expired ones, oldest first. Without `apply` it only says which would go. */
-export async function sweepHonorsChannel(channel: Channel, database: Db, guildId: string, botId: string, keepDays: number, now: Date, options: { apply: boolean; limit?: number }): Promise<HonorsSweep> {
+export async function sweepHonorsChannel(channel: Channel, database: Db, guildId: string, botId: string, keepDays: number, now: Date,
+  options: { apply: boolean; limit?: number; /** Tells another channel's short-lived posts apart (recap-channel.ts); this channel's kinds without it. */ kinds?: typeof kindsOf }): Promise<HonorsSweep> {
   const posts: Message[] = [];
   let before: string | undefined;
   for (let page = 0; page < PAGES; page++) {
@@ -103,7 +104,7 @@ export async function sweepHonorsChannel(channel: Channel, database: Db, guildId
     before = list[list.length - 1]?.id;
     if (messages.size < 100 || !before) break;
   }
-  const kinds = await kindsOf(database, guildId, posts.filter((post) => post.author.id === botId));
+  const kinds = await (options.kinds ?? kindsOf)(database, guildId, posts.filter((post) => post.author.id === botId));
   const latestWeek = [...kinds.values()].reduce<string | null>((latest, kind) => kind.week && (!latest || kind.week > latest) ? kind.week : latest, null);
   const expired = posts.filter((post) => honorsPostExpired(post, botId, kinds.get(post.id) ?? null, latestWeek, keepDays, now))
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp).slice(0, options.limit ?? HONORS_POSTS_PER_PASS);

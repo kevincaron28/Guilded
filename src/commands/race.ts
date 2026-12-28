@@ -6,10 +6,11 @@ import { editionLevelCap } from "../services/edition-facts.js";
 import { guildEdition } from "../services/game-edition.js";
 import { guildService } from "./context.js";
 import { addHallEntry, clampTop, createRaceChannel, editHallEntry, listHallEntries, loadRaceBoardData, MAX_TOP, memberNames, MIN_TOP, nearLevel, removeHallEntry, updateRaceBoard, type HallEditError } from "../services/race-board.js";
+import { inRecapChannel, losingRaceView, previewRecapCleanup, recapHallChannel, recapPreviewText, switchRecapOff, switchRecapOn } from "../services/recap-channel.js";
 
 // `/character race ...` (8.5 track B1): members find levelling partners (everyone is on the board, there is no hide option);
 // officers switch the board off or back on (it is on by default and posts once /setup has created or adopted its channel). Bilingual by the guild's language, like the board itself.
-export const RACE_ACTIONS = ["near", "board-on", "board-off", "top", "end", "resume", "hall-list", "hall-add", "hall-del", "hall-edit"] as const;
+export const RACE_ACTIONS = ["near", "board-on", "board-off", "top", "end", "resume", "hall-list", "hall-add", "hall-del", "hall-edit", "recap-preview", "recap-on", "recap-off"] as const;
 
 /** Pure: a YYYY-MM-DD date as noon UTC (so every time zone shows the same day), or null when it is not a real date within a day of now. */
 export function parseHallDate(text: string | null, now = new Date()): Date | null {
@@ -54,6 +55,7 @@ export async function executeRace(interaction: ChatInputCommandInteraction, cont
   }
   if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) throw new Error("Officer required / Officier requis.");
   if (action.startsWith("hall-")) { await executeHall(interaction, context, action, settings, reply); return; }
+  if (action.startsWith("recap-")) { await executeRecap(interaction, context.guildId, action, settings, cap); return; }
   if (action === "top") {
     const count = clampTop(interaction.options.getInteger("count") ?? undefined);
     await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardTop: count } });
@@ -84,10 +86,49 @@ export async function executeRace(interaction: ChatInputCommandInteraction, cont
       await interaction.editReply({ content: t(`Pick the channel with the channel option: I could not create the race-to-${cap} channel (needs Manage Channels).`, `Choisis le salon avec l'option channel : je n'ai pas pu créer le salon course-au-${cap} (il faut Gérer les salons).`) });
       return;
     }
-    await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardEnabled: true, raceBoardChannelId: channelId, ...(picked && picked.id !== settings?.raceBoardChannelId ? { raceBoardMessageId: null } : {}) } });
+    await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { raceBoardEnabled: true, raceBoardChannelId: channelId, ...(picked && picked.id !== settings?.raceBoardChannelId ? { raceBoardMessageId: null,
+      // An officer who picks a channel takes the race out of the recap channel (recap-on).
+      recapChannelEnabled: false, recapOldRaceChannelId: null, recapOldRaceMessageId: null } : {}) } });
     const posted = await updateRaceBoard(interaction.guild);
     await interaction.editReply({ content: t(`Race to ${cap} board ${posted ? "posted" : "saved; it appears on the next refresh"} in <#${channelId}>. It is edited in place, never re-posted.${openNote}`, `Tableau de la course au ${cap} ${posted ? "publié" : "enregistré ; il apparaîtra au prochain rafraîchissement"} dans <#${channelId}>. Il est modifié sur place, jamais republié.${openNote}`), allowedMentions: { parse: [] } });
   }
+}
+
+// One recap channel (services/recap-channel.ts): the race shares the weekly report channel. Officers preview it, switch it on, and can undo it.
+async function executeRecap(interaction: ChatInputCommandInteraction, guildId: string, action: string, settings: Awaited<ReturnType<typeof guildService.getSettings>>, cap: number): Promise<void> {
+  const fr = asLang(settings?.language) === "fr", lang = fr ? "fr" : "en", guild = interaction.guild;
+  const t = (en: string, french: string) => fr ? french : en;
+  if (!guild) throw new Error("Server only / Serveur seulement.");
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const say = (content: string) => interaction.editReply({ content, allowedMentions: { parse: [] } });
+  const recapId = settings?.weeklyReportChannelId;
+  if (action === "recap-off") {
+    if (!settings?.recapChannelEnabled) { await say(t("The race is not in the recap channel.", "La course n'est pas dans le salon du bilan.")); return; }
+    await switchRecapOff(prisma, guildId, settings, guild);
+    const posted = await updateRaceBoard(guild).catch(() => false), channelId = settings.recapOldRaceChannelId ?? settings.raceBoardChannelId;
+    await say(t(`The usual Race to ${cap} board ${posted ? "is back" : "comes back on the next refresh"}${channelId ? ` in <#${channelId}>` : ""}. Nothing is cleared any more.`, `Le tableau habituel de la course au ${cap} ${posted ? "est de retour" : "revient au prochain rafraîchissement"}${channelId ? ` dans <#${channelId}>` : ""}. Plus rien n'est retiré.`));
+    return;
+  }
+  const recap = recapId ? await guild.channels.fetch(recapId).catch(() => null) : null;
+  if (!settings || !recapId || !recap?.isTextBased()) { await say(t("Pick the WoW weekly report channel first (`/setup start`).", "Choisis d'abord le salon du bilan hebdo WoW (`/setup start`).")); return; }
+  if (action === "recap-preview") {
+    const race = settings.raceBoardChannelId ? await guild.channels.fetch(settings.raceBoardChannelId).catch(() => null) : null;
+    const sweep = await previewRecapCleanup(recap as never, prisma, guildId, interaction.client.user.id);
+    await say(recapPreviewText({ recapId, raceId: settings.raceBoardChannelId ?? null, sweep, lost: losingRaceView(race as never, recap as never) }, lang));
+    return;
+  }
+  if (inRecapChannel(settings)) { await say(t(`Already on in <#${recapId}>.`, `Déjà activé dans <#${recapId}>.`)); return; }
+  await switchRecapOn(prisma, guildId, settings);
+  if (!await updateRaceBoard(guild).catch(() => false)) {
+    // The bot could not post there: put everything back rather than leave the server without a race board.
+    const now = await prisma.guildSettings.findUnique({ where: { guildId } });
+    if (now) await switchRecapOff(prisma, guildId, now, guild);
+    await say(t(`I could not post in <#${recapId}>, so nothing has changed. Check that I can see it, write and attach files there.`, `Je n'ai pas pu publier dans <#${recapId}>, donc rien n'a changé. Vérifie que je peux le voir, y écrire et y joindre des fichiers.`));
+    return;
+  }
+  const old = settings.raceBoardChannelId && settings.raceBoardChannelId !== recapId ? settings.raceBoardChannelId : null;
+  await say(t(`The race is now one pinned post in <#${recapId}>. Daily recaps and level ${cap} cards leave it after 7 days; weekly recaps stay.${old ? ` <#${old}> is untouched, with all its cards: you can archive it.` : ""} Undo: /character race action:recap-off.`,
+    `La course est maintenant une publication épinglée dans <#${recapId}>. Les bilans du jour et les cartes de niveau ${cap} le quittent après 7 jours; les bilans hebdo restent.${old ? ` <#${old}> est intact, avec toutes ses cartes : tu peux l'archiver.` : ""} Annuler : /character race action:recap-off.`));
 }
 
 const hallError = (error: HallEditError, fr: boolean) => ({
@@ -121,7 +162,7 @@ async function executeHall(interaction: ChatInputCommandInteraction, context: { 
   const data = await loadRaceBoardData(prisma, context.guildId, edition);
   const names = interaction.guild ? await memberNames(interaction.guild, [...new Set(data.rows.flatMap(row => row.discordId ? [row.discordId] : []))]) : new Map<string, string>();
   const nameOf = (id: string) => names.get(id) ?? null;
-  const target = channel as unknown as Parameters<typeof addHallEntry>[1];
+  const own = channel as unknown as Parameters<typeof addHallEntry>[1], target = inRecapChannel(settings) ? recapHallChannel(own) : own;
   const className = interaction.options.getString("class");
   if (action === "hall-add") {
     const result = await addHallEntry(prisma, target, context.guildId, { name, className, reachedAt }, data.rows, lang, nameOf, undefined, edition);

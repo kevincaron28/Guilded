@@ -108,6 +108,11 @@ Holyroller") beside the full-name row, or one full name under two realm spelling
 the full name first, then the row with a game id, then the newest professions. Two rows are the same
 character only for one known member, the same full name, and never with two different game ids.
 
+The copy came from an old first-name report (an unclaimed character, last seen 6 November) that was
+linked on 17 December with its old level and professions; the Battle.net sign-in then only confirmed
+it, it never creates a character. Linking such a report (question, menu, `/character link`, officer)
+now gives the member the full-name character they already have, and refuses it when someone else has it.
+
 The bot reads and saves through that rule. To put the old rows away for good, on the server in the bot
 folder, **after** the bot with this rule is live (an older bot makes the copy again), backup first:
 

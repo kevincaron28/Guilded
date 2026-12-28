@@ -4,6 +4,8 @@ vi.mock("../src/services/guild.js", () => ({ createGuildService: () => ({}) }));
 import { compareCopies, compareProfessions, copyKey, firstNameGhosts, professionsOf, sameStoredCharacter, withoutOldCopies } from "../src/services/character-copies.js";
 import { copyBackup, loadCopies, planCopies, putCopiesAway, readCopyBackup, undoCopies, type StoredCopy } from "../src/services/character-copy-repair.js";
 import { findCharacter } from "../src/services/character-match.js";
+import { claimCharacter, linkUnclaimed, soleNewcomer } from "../src/services/character-autolink.js";
+import { linkView } from "../src/services/character-panel.js";
 import { linkPairedCharacter } from "../src/services/character-pairing.js";
 import { applyDiscoveredCharacters } from "../src/services/roster-discovery.js";
 import { loadGuildSkills } from "../src/services/profession-search.js";
@@ -147,6 +149,59 @@ describe("saving what an upload says", () => {
     const rows = [...oldSkills.map(skill => ({ ...skill, character: { ...old, isMain: false, member } })), ...realSkills.map(skill => ({ ...skill, character: { ...real, isMain: true, member } }))];
     const skills = await loadGuildSkills({ professionSkill: { findMany: vi.fn(async () => rows) } } as never, "g");
     expect(skills.map(skill => `${skill.character} ${skill.profession} ${skill.skillLevel}`)).toEqual(["Lebowski Holyroller Blacksmithing 300", "Lebowski Holyroller Mining 290"]);
+  });
+});
+
+// The live look of 28 December 2026: the copy was reported on 6 November and linked to Kevin on 17 December, beside the real character.
+describe("linking an old first-name report", () => {
+  const report = { id: "u1", guildId: "g", nameKey: "lebowski", name: "Lebowski", displayName: "Lebowski Holyroller", realm: "WoW Forever", gameEdition: "forever", className: "Paladin", race: "Undead", spec: null, level: 11, professions: oldSkills.map(skill => ({ name: skill.profession, skillLevel: skill.skillLevel })), professionsUpdatedAt: d("2026-11-06T00:00:00Z"), lastSeenAt: d("2026-11-06T00:00:00Z") };
+  type Row = Record<string, unknown>;
+  const text = (value: unknown) => String(value).toLowerCase();
+  const world = (characters: Row[], unclaimed: Row[] = [report], members: Row[] = []) => {
+    const holds = (row: Row, where: Row) => where["name"] === undefined || (typeof where["name"] === "object" ? text((where["name"] as { equals: string }).equals) === text(row["name"]) : where["name"] === row["name"]);
+    const database = {
+      character: {
+        findFirst: vi.fn<(args: { where: Row }) => Promise<Row | null>>(async ({ where }) => characters.find(row => holds(row, where)) ?? null),
+        findMany: vi.fn<(args: { where: Row }) => Promise<Row[]>>(async ({ where }) => where["detachedFromMemberId"] ? characters.filter(row => row["detachedAt"]) : characters.filter(row => !row["detachedAt"] && ((where["OR"] ?? [{}]) as Row[]).some(one => holds(row, one)))),
+        count: vi.fn(async () => 1), create: vi.fn(async () => ({})), update: vi.fn<(args: { where: { id: string }; data: Row }) => Promise<object>>(async () => ({}))
+      },
+      unclaimedCharacter: { findFirst: vi.fn(async () => unclaimed[0] ?? null), findMany: vi.fn(async () => [...unclaimed]), delete: vi.fn<(args: { where: { id: string } }) => Promise<void>>(async ({ where }) => { unclaimed.splice(unclaimed.findIndex(row => row["id"] === where.id), 1); }) },
+      member: { findMany: vi.fn(async () => members) }, characterVerifyClaim: { findFirst: vi.fn(async () => null), deleteMany: vi.fn(async () => ({})) }, professionSkill: { upsert: vi.fn(async () => ({})) }, guildRosterEntry: { findMany: vi.fn(async () => []) }
+    };
+    return { database, unclaimed };
+  };
+  const mine = { ...real, isMain: true, detachedAt: null, className: "Paladin", member: { displayName: "Kev" } };
+  it("gives the member the character they have, and never a second copy", async () => {
+    const { database, unclaimed } = world([mine], [{ ...report }]);
+    const result = await claimCharacter(database as never, "g", "kev", "u1");
+    expect(result).toMatchObject({ row: { id: "real", name: "Lebowski Holyroller" }, isMain: true });
+    expect(unclaimed).toEqual([]);
+    expect(database.character.create).not.toHaveBeenCalled();
+    expect(database.professionSkill.upsert).not.toHaveBeenCalled();
+  });
+  it("does not hand another member's character over under its first name", async () => {
+    const { database, unclaimed } = world([mine], [{ ...report }]);
+    let said = "";
+    try { await claimCharacter(database as never, "g", "someone", "u1"); } catch (error) { said = (error as Error).message; }
+    expect(said).toContain("Lebowski Holyroller is already linked to Kev");
+    expect(unclaimed).toHaveLength(1);
+    expect(database.character.create).not.toHaveBeenCalled();
+  });
+  it("an officer's link confirms the character the report stands for", async () => {
+    const { database, unclaimed } = world([mine], [{ ...report }]);
+    expect(await linkUnclaimed(database as never, "kev", report as never, { confirmed: true })).toEqual({ isMain: true });
+    expect(database.character.update.mock.calls.map(([args]) => [args.where.id, args.data["linkEvidence"]])).toEqual([["real", "officer"]]);
+    expect(unclaimed).toEqual([]);
+  });
+  it("asks nobody whether it is theirs, and leaves it out of the link menu", async () => {
+    const asked = world([mine], [{ ...report }], [{ id: "new", displayName: "New", discordUserId: "9" }]);
+    expect(await soleNewcomer(asked.database as never, "g", d("2026-11-01T00:00:00Z"))).toBe(null);
+    expect(asked.unclaimed).toEqual([]);
+    const free = { ...report, id: "u2", nameKey: "chad", name: "Chad", displayName: "Chad Ho" };
+    const { database } = world([mine, { ...mine, ...old, detachedAt: d("2026-12-28T00:00:00Z") }], [{ ...report }, free]);
+    const view = await linkView(database as never, { member: { id: "kev", guildId: "g", guild: { name: "QG", discordId: "d1" } }, lang: "en" } as never);
+    const menu = view.components[0]!.components[0]!.toJSON() as { options?: { label: string }[] };
+    expect(menu.options?.map(option => option.label)).toEqual(["Chad Ho"]);
   });
 });
 

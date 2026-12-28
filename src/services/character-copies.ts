@@ -25,6 +25,12 @@ export const isFirstNameOnly = (name: string): boolean => !tidy(name).includes("
 /** The full name a row stands for: its own, or the shown name of a first-name row. */
 export const copyKey = (row: Pick<CopyRow, "name" | "displayName">): string => tidy(fullNameOf({ name: row.name, displayName: row.displayName ?? null }) ?? row.name);
 
+/** The full name a pre-8.5 first-name row is shown under ("Lebowski" -> "Lebowski Holyroller"); null for a full name or an unknown last name. */
+export function shownFullName(row: Pick<CopyRow, "name" | "displayName" | "gameEdition">): string | null {
+  if ((row.gameEdition ?? "forever") !== "forever" || !isFirstNameOnly(row.name)) return null;
+  return fullNameOf({ name: row.name, displayName: row.displayName ?? null });
+}
+
 /** Two rows are one character: same member, same full name, WoW Forever, and never two different game ids. An unknown member is never a copy. */
 export function sameStoredCharacter(a: CopyRow, b: CopyRow): boolean {
   if (!a.memberId || a.memberId !== b.memberId) return false;

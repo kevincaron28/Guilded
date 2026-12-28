@@ -58,7 +58,7 @@ function setup(posts: Fake[], options: { rows?: unknown[]; badges?: string[] } =
     return new Map(newest.slice(from, from + limit).map((row) => [row.id, row]));
   });
   const channel = { isTextBased: () => true, messages: { fetch } };
-  const findMany = vi.fn(async (_query: unknown) => options.rows ?? [{ guildId: "g", channelId: "fame", cleanupKeepDays: 2, guild: { discordId: "guild" } }]);
+  const findMany = vi.fn<(query: unknown) => Promise<unknown[]>>(async () => options.rows ?? [{ guildId: "g", channelId: "fame", cleanupKeepDays: 2, guild: { discordId: "guild" } }]);
   const jobs = vi.fn(async ({ where }: { where: { guildId: string; status: string; id: { in: string[] } } }) => where.id.in.flatMap((id) => KEYS[id] ? [{ id, key: KEYS[id] }] : id.startsWith("many") ? [{ id, key: "achievement-unlock:m:3" }] : []));
   const database = { communityHonors: { findMany }, discordJob: { findMany: jobs },
     communityBadge: { findMany: vi.fn(async ({ where }: { where: { messageId: { in: string[] } } }) => where.messageId.in.filter((id) => options.badges?.includes(id)).map((messageId) => ({ messageId }))) } };

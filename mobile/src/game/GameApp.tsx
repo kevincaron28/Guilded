@@ -349,7 +349,7 @@ const SEASON_TEASE_DAYS = 14;
 /** 1.3: the season track's and the codex's tiles. The dated events have the banner (hubBanner). */
 function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page) => void) {
   const today = gameDay(), preview = seasonPreview();
-  const tiles: { key: string; title: string; sub: string; art: number; badge?: string; onPress: () => void }[] = [];
+  const tiles: { key: string; title: string; /** Short enough for under a medallion. */ sub: string; art: number; badge?: string; onPress: () => void }[] = [];
   const cur = currentSeason(today, preview);
   // a season to come shows on the hub for its last two weeks of waiting, so it never crowds a new player's first days
   const open = cur && account ? claimable(account, cur.def, today, preview).length : 0;
@@ -357,12 +357,11 @@ function seasonTiles(lang: "en" | "fr", account: Account | null, go: (page: Page
   if (cur && !(cur.phase === "soon" && daysBetween(today, cur.def.start) > SEASON_TEASE_DAYS) && !(cur.phase === "grace" && !open)) {
     const tier = account ? tierProgress(seasonState(account, cur.def).points).tier : 0;
     const sub = cur.phase === "soon" ? sw(lang, "seasonTileSoon", { date: shortDate(lang, cur.def.start) })
-      : cur.phase === "grace" ? sw(lang, "seasonTileGrace", { date: shortDate(lang, addDays(cur.def.end, GRACE_DAYS)) })
-        : open ? sw(lang, "seasonTileLive", { n: tier, open }) : sw(lang, "seasonTileLiveNone", { n: tier, days: Math.max(0, daysBetween(today, cur.def.end) + 1) });
+      : cur.phase === "grace" ? shortDate(lang, addDays(cur.def.end, GRACE_DAYS)) : sw(lang, "seasonTileTier", { n: tier });
     tiles.push({ key: "season", title: cur.def.name[lang], sub, art: SEASON_ART[cur.def.zone] ?? MENU_ART.season, badge: open ? String(open) : undefined, onPress: () => go("season") });
   }
   const count = codexCount(account);
-  if (unlocked("codex", today)) tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: sw(lang, "codexTileSub", { n: count.found, total: count.total }), art: MENU_ART.codex, onPress: () => go("codex") });
+  if (unlocked("codex", today)) tiles.push({ key: "codex", title: sw(lang, "codexTile"), sub: `${count.found}/${count.total}`, art: MENU_ART.codex, onPress: () => go("codex") });
   return tiles;
 }
 

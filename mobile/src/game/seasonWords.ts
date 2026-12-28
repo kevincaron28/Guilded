@@ -8,11 +8,8 @@ const S = {
   // hub tiles
   seasonTile: { en: "Season of Frost", fr: "Saison du Givre" },
   seasonTileSoon: { en: "Starts {date}", fr: "Commence le {date}" },
-  seasonTileLive: { en: "Tier {n}/30 · {open} to claim", fr: "Palier {n}/30 · {open} à réclamer" },
-  seasonTileLiveNone: { en: "Tier {n}/30 · ends in {days} d", fr: "Palier {n}/30 · fin dans {days} j" },
-  seasonTileGrace: { en: "Season over: claim by {date}", fr: "Saison finie : réclame avant le {date}" },
+  seasonTileTier: { en: "Tier {n}/30", fr: "Palier {n}/30" },
   codexTile: { en: "Codex", fr: "Codex" },
-  codexTileSub: { en: "{n} of {total} found", fr: "{n} sur {total} trouvés" },
   // season page
   seasonAbout: { en: "A free track earned by playing. Every finished run pays season points; every 100 points opens a tier. Nothing here makes you stronger: titles, frames, hero looks and embers.", fr: "Un parcours gratuit, gagné en jouant. Chaque partie finie donne des points de saison ; chaque 100 points ouvre un palier. Rien ici ne te rend plus fort : des titres, des cadres, des allures et des braises." },
   seasonSoon: { en: "Starts {date}, in {days} days. Come back then: everything you play from that day counts.", fr: "Commence le {date}, dans {days} jours. Reviens à ce moment-là : tout ce que tu joues à partir de ce jour compte." },

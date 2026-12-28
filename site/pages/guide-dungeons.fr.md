@@ -22,8 +22,9 @@ La recherche de groupe de la guilde est la même liste sur Discord, dans l’app
 - **Sur Discord**, un officier ou un membre publie un groupe avec `/dungeon group`. Chaque joueur apparaît comme sur une
   inscription de raid : classe, personnage, niveau, niveau d’objet, et pour un donjon sa cote de temps, sa note de rôle et ses
   essais de ce donjon cette saison. Une ligne sous les rôles donne le niveau moyen et le niveau d’objet moyen du groupe.
-- **Rejoignez avec un bouton** (Tank, Heal ou DPS). Si vous avez plusieurs personnages, vous choisissez lequel rejoint, et
-  vous pouvez le changer ensuite avec **Changer de perso**. Un personnage hors des niveaux, du type de royaume, de la faction
+- **Rejoignez avec un bouton** (Tank, Heal ou DPS). Si vous avez plusieurs personnages, un message privé montre lequel rejoint :
+  changez-le au besoin, puis appuyez sur le bouton vert **Confirmer**. La réponse dit que vous êtes inscrit, avec votre personnage et votre rôle.
+  Vous pouvez le changer ensuite avec **Changer de perso**. Un personnage hors des niveaux, du type de royaume, de la faction
   ou du royaume Hardcore du groupe est refusé, avec la raison.
 - **Sur le téléphone**, la page Groupes montre les mêmes groupes, les vôtres en premier, avec le niveau et le niveau d’objet de chaque joueur.
 - **Dans le jeu**, la page Groupes de la guilde (ou `/guilded groups`) montre les groupes ouverts, avec Tank, Heal et DPS pour

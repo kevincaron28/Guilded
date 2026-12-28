@@ -19,7 +19,7 @@ it("routes a pending officer announcement to its replacement private channel", a
   mocks.address.mockResolvedValue({ guildId: "guild", channelId: "replacement-private" });
   const d = discord();
   await dispatchDiscordJob(d.guild as never, job({ route: "officer", channelId: "deleted-private", message: { embeds: [{ description: "Private officer event", footer: { text: "Original footer" } }] } }) as never);
-  expect(mocks.address).toHaveBeenCalledWith(d.guild, "officer", null);
+  expect(mocks.address).toHaveBeenCalledWith(d.guild, "officer", null, false);
   expect(d.fetch).toHaveBeenCalledWith("replacement-private");
   expect(d.send.mock.calls[0]?.[0].embeds[0].data.footer.text).toContain("Original footer");
 });
@@ -28,6 +28,14 @@ it("does not fall back to a public channel when a private notification route is 
   mocks.address.mockResolvedValue(null);
   const d = discord();
   await expect(dispatchDiscordJob(d.guild as never, job({ route: "officer", channelId: "stale-private", message: {} }) as never)).rejects.toThrow(/Configure/);
+  expect(d.fetch).not.toHaveBeenCalled();
+});
+
+it("looks for a private core raid's report channel again as private, however often the post is retried", async () => {
+  mocks.address.mockResolvedValue(null);
+  const d = discord();
+  await expect(dispatchDiscordJob(d.guild as never, job({ route: "raidLog", coreId: "core", coreOnly: true, channelId: "deleted-journal", message: {} }) as never)).rejects.toThrow(/Configure/);
+  expect(mocks.address).toHaveBeenCalledWith(d.guild, "raidLog", "core", true);
   expect(d.fetch).not.toHaveBeenCalled();
 });
 

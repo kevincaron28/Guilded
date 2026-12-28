@@ -685,8 +685,9 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     await interaction.reply({ content: say(`Marked **${updated.name}** as ${word}.`, `**${updated.name}** est noté ${word}.`)
       + (found ? "" : say(" (Added to this raid's bosses.)", " (Ajouté aux boss de ce raid.)")), flags: MessageFlags.Ephemeral });
     if (updated.status === "KILLED") {
-      const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { title: true } });
-      await notify(interaction.guild, notifications.bossKilled(updated.name, raid?.title ?? "raid"));
+      const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { title: true, coreId: true, recruitingAt: true } });
+      // As for its start and end: a private core raid is never named in the guild's announcements.
+      if (raid && !isPrivateRaid(raid)) await notify(interaction.guild, notifications.bossKilled(updated.name, raid.title));
     }
     return;
   }

@@ -2,7 +2,9 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, type Lang } from "../i18n.js";
 import { createAuditService } from "./audit.js";
 import { corePrivateChannel } from "./core-privacy.js";
+import { applyAbsencesToRaid } from "./mobile-absences.js";
 import { closePugRequest, pugTargets } from "./pug-requests.js";
+import { takeOffAlliance } from "./raid-alliance.js";
 
 // Recruiting for a raid core's raid (owner, 27 December 2026): the only way such a raid leaves the core. An officer chooses
 // between this Discord only (the guild's signup channel) and other guilds too (the PUG board, services/pug-requests.ts).
@@ -21,20 +23,23 @@ export async function startRecruiting(db: Db, input: { guildId: string; raidId: 
   if (raid.recruitingAt) return "already";
   if (!(await db.guildSettings.findUnique({ where: { guildId: input.guildId }, select: { raidSignupChannelId: true } }))?.raidSignupChannelId) return "no-channel";
   await db.raid.updateMany({ where: { id: raid.id, guildId: input.guildId }, data: { recruitingAt: now, recruitingBy: input.by } });
+  await applyAbsencesToRaid(db, { ...raid, guildId: input.guildId, recruitingAt: now });
   await createAuditService(db).record({ guildId: input.guildId, actorId: input.by, action: "RAID_OFFICER", entityId: raid.id, metadata: { change: "recruit-start", title: raid.title } });
   return "started";
 }
 
-/** Makes a core raid private again: no public post, no public sharing, no request to other guilds. Answers how many players from outside the core stay signed up. */
-export async function stopRecruiting(db: Db, input: { guildId: string; raidId: string; by: string }, allows: (id: string) => boolean = () => true, now = new Date()): Promise<{ stopped: boolean; outsiders: number }> {
-  const raid = await db.raid.findFirst({ where: { id: input.raidId, guildId: input.guildId }, select: { id: true, title: true, coreId: true, recruitingAt: true } });
-  if (!raid?.coreId) return { stopped: false, outsiders: 0 };
+/** Makes a core raid private again: no public post, no public sharing, no copy in the alliance's guilds, no request to other guilds. Answers how many
+ *  of this guild's players from outside the core stay signed up, and whether it was shared with an alliance (whose sign-ups are gone). */
+export async function stopRecruiting(db: Db, input: { guildId: string; raidId: string; by: string }, allows: (id: string) => boolean = () => true, now = new Date()): Promise<{ stopped: boolean; outsiders: number; unshared: boolean }> {
+  const raid = await db.raid.findFirst({ where: { id: input.raidId, guildId: input.guildId }, select: { id: true, title: true, coreId: true, recruitingAt: true, allianceId: true } });
+  if (!raid?.coreId) return { stopped: false, outsiders: 0, unshared: false };
   await db.raid.updateMany({ where: { id: raid.id, guildId: input.guildId }, data: { recruitingAt: null, recruitingBy: null, publicPug: false } });
+  if (raid.allianceId) await takeOffAlliance(db, raid.id);
   const requests = await db.pugRequest.findMany({ where: { raidId: raid.id, status: "OPEN" }, select: { id: true } });
   for (const request of requests) await closePugRequest(db, request.id, "officer", allows, now);
   const outsiders = await db.raidSignup.count({ where: { raidId: raid.id, status: { not: "CANCELLED" }, member: { coreMemberships: { none: { coreId: raid.coreId } } } } });
   if (raid.recruitingAt) await createAuditService(db).record({ guildId: input.guildId, actorId: input.by, action: "RAID_OFFICER", entityId: raid.id, metadata: { change: "recruit-stop", title: raid.title, outsiders } });
-  return { stopped: !!raid.recruitingAt, outsiders };
+  return { stopped: !!raid.recruitingAt, outsiders, unshared: !!raid.allianceId };
 }
 
 export interface RecruitState {

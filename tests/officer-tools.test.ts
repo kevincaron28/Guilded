@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDoNotInviteService, dniMatches, dniWarning, type DniEntry } from "../src/services/do-not-invite.js";
-import { remindEndedTrials, trialEndedText, type TrialDelivery } from "../src/services/trial-reminders.js";
+import { discordTrialDelivery, remindEndedTrials, trialEndedText, type TrialDelivery } from "../src/services/trial-reminders.js";
 import { createRaidCoreService, DEFAULT_TRIAL_DAYS } from "../src/services/raid-core.js";
 
 const entry = (over: Partial<DniEntry>): DniEntry => ({ id: "e", name: "Grimbold Ashvane", realm: null, discordUserId: null, reason: "Ninja-looted", addedBy: "1", createdAt: new Date("2026-10-01T00:00:00Z"), ...over });
@@ -67,5 +67,20 @@ describe("trial tracking", () => {
     expect(update.mock.calls.map((call) => (call as unknown as [{ where: { id: string } }])[0].where.id)).toEqual(["s1", "s3"]);
     expect(trialEndedText({ guildId: "g", discordGuildId: "x", core: "Tuesday MC", member: "Newbie", startedAt: null, sponsorId: "77" }))
       .toBe("⏳ Trial ended: **Newbie** in **Tuesday MC** (sponsor <@77>). Approve or reject them on their application card, or with /mod application approve|reject.");
+  });
+
+  it("an officer log the bot can't write in, or a failing server, never blocks the other servers' notices", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const rows = ["refused", "down", "fine"].map((g) => ({ id: `spot-${g}`, trialStartedAt: null, trialSponsorId: null, member: { displayName: g }, core: { name: "c", guild: { id: g, discordId: g } } }));
+    const marked: string[] = [];
+    const db = { raidCoreMember: { findMany: async () => rows.filter((r) => !marked.includes(r.id)), update: async ({ where }: { where: { id: string } }) => { marked.push(where.id); } },
+      guildSettings: { findUnique: async ({ where }: { where: { guildId: string } }) => ({ logChannelId: `log-${where.guildId}` }) } };
+    const send = { refused: vi.fn(async () => { throw Object.assign(new Error("Missing Permissions"), { code: 50013 }); }), down: vi.fn(async () => { throw new Error("HTTP 503"); }), fine: vi.fn(async () => ({})) };
+    const client = { guilds: { cache: new Map(Object.entries(send).map(([id, fn]) => [id, { channels: { fetch: async () => ({ isSendable: () => true, send: fn }) } }])) } };
+    for (let hour = 0; hour < 3; hour++) await remindEndedTrials(db as never, discordTrialDelivery(client as never, db as never, () => true));
+    expect(send.fine).toHaveBeenCalledTimes(1);
+    expect(send.refused).toHaveBeenCalledTimes(1); // like no officer log: not tried every hour
+    expect(send.down).toHaveBeenCalledTimes(3); // tried again
+    expect(marked).toEqual(["spot-refused", "spot-fine"]);
   });
 });

@@ -13,7 +13,7 @@ function fakeDatabase(adminChannelId: string | null, rows: CommunityKudos[]) {
     database: {
       guildSettings: { findUnique: vi.fn(async () => ({ adminChannelId, language: "en" })) },
       communityKudos: {
-        findMany: vi.fn(async () => store.filter(row => row.status === "PENDING" && row.cardMessageId === null)),
+        findMany: vi.fn(async () => store.filter(row => row.status === "PENDING" && (row.cardMessageId === null || row.cardMessageId.startsWith("posting")))),
         updateMany: vi.fn(async ({ where, data }: { where: { id: string; cardMessageId: string | null }; data: { cardMessageId: string | null } }) => {
           const row = store.find(r => r.id === where.id && r.cardMessageId === where.cardMessageId);
           if (row) row.cardMessageId = data.cardMessageId;
@@ -25,9 +25,9 @@ function fakeDatabase(adminChannelId: string | null, rows: CommunityKudos[]) {
   };
 }
 
-const guildWith = (send: ReturnType<typeof vi.fn>, canSend = true) => ({
+const guildWith = (send: ReturnType<typeof vi.fn>, canSend = true, history: unknown[] = []) => ({
   members: { me: { id: "bot" } },
-  channels: { cache: new Map([["admin", { id: "admin", type: ChannelType.GuildText, send, permissionsFor: () => ({ has: () => canSend }) }]]), fetch: vi.fn(async () => null) }
+  channels: { cache: new Map([["admin", { id: "admin", type: ChannelType.GuildText, send, messages: { fetch: async () => history }, permissionsFor: () => ({ has: () => canSend }) }]]), fetch: vi.fn(async () => null) }
 }) as unknown as Guild;
 
 describe("helper nomination review cards", () => {
@@ -64,5 +64,26 @@ describe("helper nomination review cards", () => {
     const { database, store } = fakeDatabase("admin", [claim]);
     await expect(postNominationCards(guildWith(failing), database, "guild")).rejects.toThrow("Missing Access");
     expect(store[0]!.cardMessageId).toBeNull();
+  });
+
+  it("posts a card whose send was cut by a restart on a later check", async () => {
+    const send = vi.fn(async () => ({ id: "message-1" }));
+    for (const mark of ["posting", `posting:${Date.now() - 11 * 60_000}`]) {
+      const { database, store } = fakeDatabase("admin", [{ ...claim, cardMessageId: mark }]);
+      expect(await postNominationCards(guildWith(send), database, "guild")).toBe(1);
+      expect(store[0]!.cardMessageId).toBe("message-1");
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("never posts a second card: not while one is being sent, and not when the cut one reached Discord", async () => {
+    const send = vi.fn(async () => ({ id: "message-1" }));
+    const busy = fakeDatabase("admin", [{ ...claim, cardMessageId: `posting:${Date.now()}` }]);
+    expect(await postNominationCards(guildWith(send), busy.database, "guild")).toBe(0);
+    const history = [{ id: "already", author: { id: "bot" }, embeds: [{ footer: { text: nominationCard("en", claim, season).embeds[0]!.data.footer!.text } }] }];
+    const cut = fakeDatabase("admin", [{ ...claim, cardMessageId: "posting" }]);
+    await postNominationCards(guildWith(send, true, history), cut.database, "guild");
+    expect(cut.store[0]!.cardMessageId).toBe("already");
+    expect(send).not.toHaveBeenCalled();
   });
 });

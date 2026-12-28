@@ -167,9 +167,13 @@ type RotationDb = Pick<PrismaClient, "guildSettings" | "dungeonSeason"> & Partia
 type StartFn = (guildId: string, name: string, expectedId: string | null, endsAt: Date | undefined, rules: unknown, startsAt: Date) => Promise<unknown>;
 export interface OfficialRotation { guildId: string; season: string; ended: string | null }
 
-/** One tick: moves every allowed guild into the official season that is running now. */
+/**
+ * One tick: moves every allowed guild into the official season that is running now. A guild that fails is reported (`failed`) and
+ * tried again at the next tick; the others still move. Nothing moves without the backup, so a failed backup stops the whole tick.
+ */
 export async function rotateOfficialSeasons(database: RotationDb, windows: OfficialWindow[], now: Date, allows: (discordId: string) => boolean,
-  backup: () => Promise<unknown>, start: StartFn): Promise<OfficialRotation[]> {
+  backup: () => Promise<unknown>, start: StartFn,
+  failed: (error: unknown, guildId: string) => void = (error, guildId) => console.error(`Dungeon season change failed (guild ${guildId})`, error)): Promise<OfficialRotation[]> {
   const window = officialWindowAt(windows, now);
   if (!window) return [];
   // Never seed guild seasons from local overrides or a changing code default.
@@ -177,8 +181,13 @@ export async function rotateOfficialSeasons(database: RotationDb, windows: Offic
   if (!window.rules) throw new Error("Official dungeon rules must be frozen before guild seasons can start.");
   const rows = await database.guildSettings.findMany({ where: { guild: { gameEdition: currentEdition() } }, select: { guildId: true, guild: { select: { discordId: true } } } });
   const rotated: OfficialRotation[] = [];
-  let backedUp = false;
-  for (const row of rows) {
+  let backedUp = false, backupFailed = false;
+  const backupOnce = async () => {
+    if (backedUp) return;
+    try { await backup(); } catch (error) { backupFailed = true; throw error; }
+    backedUp = true;
+  };
+  for (const row of rows) try {
     if (!allows(row.guild.discordId)) continue;
     const active = await database.dungeonSeason.findFirst({ where: { guildId: row.guildId, status: "ACTIVE" }, orderBy: { startsAt: "desc" } });
     // Already in this season: retain its history and only add missing shared routes.
@@ -186,7 +195,7 @@ export async function rotateOfficialSeasons(database: RotationDb, windows: Offic
       // A scheduled next season can be moved or cancelled. Keep v2 ingestion's
       // event-time cutoff aligned with the authoritative calendar on every tick.
       if (currentIntegrityPolicy(active.ratingRules) && active.endsAt?.getTime() !== window.end?.getTime()) {
-        if (!backedUp) { await backup(); backedUp = true; }
+        await backupOnce();
         if (database.$transaction) await database.$transaction(async tx=>{
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${row.guildId},0))`;
           await lockDungeonCalendar(tx);
@@ -201,14 +210,17 @@ export async function rotateOfficialSeasons(database: RotationDb, windows: Offic
       // alike, without changing any already-frozen target or historical score.
       const added = validBracketedRules(active.ratingRules) && addedRules(active.ratingRules, window.rules.rules);
       if (added) {
-        if (!backedUp) { await backup(); backedUp = true; }
+        await backupOnce();
         await database.dungeonSeason.update({ where: { id: active.id }, data: { ratingRules: added.rules as unknown as Prisma.InputJsonValue } });
       }
       continue;
     }
-    if (!backedUp) { await backup(); backedUp = true; }
+    await backupOnce();
     await start(row.guildId, window.name, active?.id ?? null, window.end && window.end > now ? window.end : undefined, window.rules.rules, window.start);
     rotated.push({ guildId: row.guildId, season: window.name, ended: active?.name ?? null });
+  } catch (error) {
+    if (backupFailed) throw error;
+    failed(error, row.guildId);
   }
   return rotated;
 }

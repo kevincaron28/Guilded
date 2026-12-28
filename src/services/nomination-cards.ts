@@ -13,7 +13,11 @@ import { participationRules } from "./participation-rules.js";
 // officers' log) with Approve / Reject buttons; /setup participation claims and review still work.
 
 const say = (lang: Lang, en: string, fr: string) => lang === "fr" ? fr : en;
+// While a card is being sent its row holds "posting:<time>" ("posting" alone before 28 Dec 2026). A restart in between left it so for
+// ever; after this long nobody is sending it any more.
 const POSTING = "posting";
+const POSTING_STALE_MS = 10 * 60_000;
+const stillPosting = (mark: string | null, now: number): boolean => now - Number(mark?.slice(POSTING.length + 1) || 0) < POSTING_STALE_MS;
 
 export function nominationCard(lang: Lang, claim: CommunityKudos, season: CommunitySeason) {
   const decided = claim.status !== "PENDING";
@@ -50,18 +54,23 @@ export async function postNominationCards(guild: Guild, database: PrismaClient, 
   const me = guild.members.me;
   if (!channel || channel.type !== ChannelType.GuildText || !me || !channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) return 0;
   const lang = asLang(settings.language);
-  const pending = await database.communityKudos.findMany({ where: { status: "PENDING", cardMessageId: null, season: { guildId, game: "DISCORD", status: "ACTIVE" } },
+  const pending = await database.communityKudos.findMany({ where: { status: "PENDING", OR: [{ cardMessageId: null }, { cardMessageId: { startsWith: POSTING } }], season: { guildId, game: "DISCORD", status: "ACTIVE" } },
     include: { season: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 10 });
   let posted = 0;
   for (const { season, ...claim } of pending) {
+    if (claim.cardMessageId && stillPosting(claim.cardMessageId, Date.now())) continue;
     // Claim the row first so the immediate post and the periodic check never send two cards.
-    if ((await database.communityKudos.updateMany({ where: { id: claim.id, cardMessageId: null }, data: { cardMessageId: POSTING } })).count !== 1) continue;
+    const mark = `${POSTING}:${Date.now()}`;
+    if ((await database.communityKudos.updateMany({ where: { id: claim.id, cardMessageId: claim.cardMessageId }, data: { cardMessageId: mark } })).count !== 1) continue;
     try {
-      const message = await channel.send(nominationCard(lang, claim, season));
+      // A send cut by a restart may have reached Discord: that card is used instead of a second one.
+      const sent = claim.cardMessageId ? (await channel.messages.fetch({ limit: 100 }))
+        .find((row) => row.author.id === me.id && row.embeds.some((embed) => embed.footer?.text.endsWith(`ID ${claim.id}`))) : undefined;
+      const message = sent ?? await channel.send(nominationCard(lang, claim, season));
       await database.communityKudos.update({ where: { id: claim.id }, data: { cardMessageId: message.id } });
       posted++;
     } catch (error) {
-      await database.communityKudos.updateMany({ where: { id: claim.id, cardMessageId: POSTING }, data: { cardMessageId: null } });
+      await database.communityKudos.updateMany({ where: { id: claim.id, cardMessageId: mark }, data: { cardMessageId: claim.cardMessageId } });
       throw error;
     }
   }

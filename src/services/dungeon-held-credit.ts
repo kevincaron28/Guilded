@@ -21,9 +21,16 @@ const HELD_CREDIT_ROWS = 500;
 export async function creditHeldRunPlayers(tx: Tx, guildId: string,
   characters: readonly { name: string; realm: string; memberId: string }[], actorId: string, now = new Date()): Promise<{ players: number; runs: number }> {
   if (!tx.dungeonRunPlayer) return { players: 0, runs: 0 }; // in-memory test adapters without run players
+  if (!characters.length) return { players: 0, runs: 0 };
+  // Names first, then only the rows under a linked name: a busy guild has thousands of rows of players nobody links, and the first
+  // 500 of them used to hide a newly linked member's for good. Every row read below is credited, so the rest follows on the next import.
+  const waiting = { memberId: null, run: { guildId, valid: true, state: "COMPLETED", endedAt: { gte: new Date(now.getTime() - HELD_CREDIT_MAX_AGE_MS) } } };
+  const names = (await tx.dungeonRunPlayer.groupBy({ by: ["character"], where: waiting })).map((row) => row.character).filter((name) => findCharacter(characters, name, ""));
+  if (!names.length) return { players: 0, runs: 0 };
   const held = await tx.dungeonRunPlayer.findMany({
-    where: { memberId: null, run: { guildId, valid: true, state: "COMPLETED", endedAt: { gte: new Date(now.getTime() - HELD_CREDIT_MAX_AGE_MS) } } },
+    where: { ...waiting, character: { in: names } },
     select: { id: true, runId: true, character: true },
+    orderBy: { id: "asc" },
     take: HELD_CREDIT_ROWS
   });
   if (!held.length) return { players: 0, runs: 0 };

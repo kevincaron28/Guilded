@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { createGuildService } from "./guild.js";
+import { sharedChannels } from "./core-privacy.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
 import type { ScoreCard } from "./score-card.js";
 
@@ -42,7 +43,8 @@ async function coreApplicationChannel(guildId: string, coreId: string | null): P
   return (await prisma.raidCore.findFirst({ where: { id: coreId, guildId }, select: { applicationChannelId: true } }))?.applicationChannelId ?? null;
 }
 
-async function notifyAddress(discordGuild: DiscordGuild, kind: NotifyKind = "notify", coreId: string | null = null) {
+// `coreOnly`: a private core raid's report (core-privacy.ts). The core's own channel or nowhere, never one the whole guild reads.
+async function notifyAddress(discordGuild: DiscordGuild, kind: NotifyKind = "notify", coreId: string | null = null, coreOnly = false) {
   const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
   const settings = await guildService.getSettings(guild.id);
   if (kind === "officer" || kind === "application" || kind === "attendance") {
@@ -54,7 +56,7 @@ async function notifyAddress(discordGuild: DiscordGuild, kind: NotifyKind = "not
   const core = coreId && (kind === "raidLog" || kind === "loot") ? await prisma.raidCore.findFirst({ where: { id: coreId, guildId: guild.id }, select: { lootChannelId: true, raidLogChannelId: true } }) : null;
   const coreChannelId = kind === "raidLog" ? core?.raidLogChannelId : kind === "loot" ? core?.lootChannelId : null;
   // Raid reports and loot go to the core's own channel; with no core, to announcements.
-  const channelId = coreChannelId ?? settings?.notifyChannelId;
+  const channelId = coreOnly ? (sharedChannels(settings).has(coreChannelId) ? null : coreChannelId) : coreChannelId ?? settings?.notifyChannelId;
   if (!settings || !channelId) return null;
   return { guildId: guild.id, channelId, lang: asLang(settings.language) };
 }
@@ -67,8 +69,9 @@ async function notifyTarget(discordGuild: DiscordGuild, kind: NotifyKind = "noti
 }
 
 // A card is stored as plain data and drawn when the job is delivered, so retries need no stored image.
-async function durableMessage(guild: DiscordGuild, guildId: string, channelId: string, message: MessageCreateOptions, route: NotifyKind | "dungeon" | "officerReport", coreId: string | null = null, card: ScoreCard | null = null, cardOnly: { content?: string | undefined; embeds: EmbedBuilder[] } | null = null): Promise<boolean> {
-  const job = await enqueueDiscordJob(prisma, guildId, `message:${randomUUID()}`, "MESSAGE", { channelId, route, coreId, message: JSON.parse(JSON.stringify(message)), ...(card ? { card: JSON.parse(JSON.stringify(card)) } : {}), ...(card && cardOnly ? { cardOnly: JSON.parse(JSON.stringify({ content: cardOnly.content, embeds: cardOnly.embeds })) } : {}) } as Prisma.InputJsonValue);
+async function durableMessage(guild: DiscordGuild, guildId: string, channelId: string, message: MessageCreateOptions, route: NotifyKind | "dungeon" | "officerReport", coreId: string | null = null, card: ScoreCard | null = null, cardOnly: { content?: string | undefined; embeds: EmbedBuilder[] } | null = null, coreOnly = false, onSaved?: () => void): Promise<boolean> {
+  const job = await enqueueDiscordJob(prisma, guildId, `message:${randomUUID()}`, "MESSAGE", { channelId, route, coreId, ...(coreOnly ? { coreOnly } : {}), message: JSON.parse(JSON.stringify(message)), ...(card ? { card: JSON.parse(JSON.stringify(card)) } : {}), ...(card && cardOnly ? { cardOnly: JSON.parse(JSON.stringify({ content: cardOnly.content, embeds: cardOnly.embeds })) } : {}) } as Prisma.InputJsonValue);
+  onSaved?.();
   await deliverDiscordJob(prisma, job.id, current => dispatchDiscordJob(guild, current));
   return (await prisma.discordJob.findUnique({ where: { id: job.id } }))?.status === "DONE";
 }
@@ -85,17 +88,20 @@ export const resolveNotifyAddress = notifyAddress;
 // and optional buttons (the run post's Chronologie button).
 /** `cardOnly`: the reduced message sent instead when the card is drawn (card-only.ts). */
 export interface DungeonMessage { embed: EmbedBuilder; card?: ScoreCard | null; cardOnly?: { content?: string | undefined; embed: EmbedBuilder } | undefined; components?: ActionRowBuilder<ButtonBuilder>[]; content?: string | undefined }
-export async function notifyDungeon(discordGuild: DiscordGuild | null, post: Localized<DungeonMessage>): Promise<boolean> {
-  if (!discordGuild) return false;
+/** `onLost`: the post was not even saved as a job (which would retry on its own), so it is still owed. Not called when there is nowhere to post. */
+export async function notifyDungeon(discordGuild: DiscordGuild | null, post: Localized<DungeonMessage>, onLost?: () => void): Promise<boolean> {
+  if (!discordGuild) { onLost?.(); return false; }
+  let saved = false;
   try {
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     const channelId = settings?.dungeonChannelId ?? settings?.notifyChannelId;
     if (!channelId) return false;
     const message = post(asLang(settings?.language));
-    return durableMessage(discordGuild, guild.id, channelId, { ...(message.content ? { content: message.content } : {}), embeds: [message.embed], ...(message.components?.length ? { components: message.components } : {}) }, "dungeon", null, message.card ?? null, message.cardOnly ? { content: message.cardOnly.content, embeds: [message.cardOnly.embed] } : null);
+    return await durableMessage(discordGuild, guild.id, channelId, { ...(message.content ? { content: message.content } : {}), embeds: [message.embed], ...(message.components?.length ? { components: message.components } : {}) }, "dungeon", null, message.card ?? null, message.cardOnly ? { content: message.cardOnly.content, embeds: [message.cardOnly.embed] } : null, false, () => { saved = true; });
   } catch (error) {
     console.error("Failed to post dungeon announcement", error);
+    if (!saved) onLost?.();
     return false;
   }
 }
@@ -117,14 +123,14 @@ export async function notify(discordGuild: DiscordGuild | null, content: string 
 }
 
 // Same rules as notify(), for richer posts like the raid report. Pass
-// "raidLog" to prefer the raid-logs channel (falls back to announcements).
-export async function notifyEmbed(discordGuild: DiscordGuild | null, embed: EmbedBuilder | Localized<EmbedBuilder>, channel: NotifyKind = "notify", coreId: string | null = null, consentedChannelId?: string, card?: (lang: Lang) => ScoreCard): Promise<boolean> {
+// "raidLog" to prefer the raid-logs channel (falls back to announcements, except `coreOnly`: a private core raid).
+export async function notifyEmbed(discordGuild: DiscordGuild | null, embed: EmbedBuilder | Localized<EmbedBuilder>, channel: NotifyKind = "notify", coreId: string | null = null, consentedChannelId?: string, card?: (lang: Lang) => ScoreCard, coreOnly = false): Promise<boolean> {
   if (!discordGuild) return false;
   try {
-    const target = await notifyAddress(discordGuild, channel, coreId);
+    const target = await notifyAddress(discordGuild, channel, coreId, coreOnly);
     if (!target) return false;
     if (consentedChannelId && (target.channelId !== consentedChannelId || (await officerReportDestination(discordGuild))?.id !== consentedChannelId)) return false;
-    return durableMessage(discordGuild, target.guildId, target.channelId, { embeds: [typeof embed === "function" ? embed(target.lang) : embed] }, consentedChannelId ? "officerReport" : channel, coreId, card ? card(target.lang) : null);
+    return await durableMessage(discordGuild, target.guildId, target.channelId, { embeds: [typeof embed === "function" ? embed(target.lang) : embed] }, consentedChannelId ? "officerReport" : channel, coreId, card ? card(target.lang) : null, null, coreOnly);
   } catch (error) {
     console.error("Failed to post notification embed", error);
     return false;

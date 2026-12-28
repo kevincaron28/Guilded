@@ -12,11 +12,12 @@ const heldRows = [
   { id: "p-stranger", runId: "run-1", character: "Randomguy" }
 ];
 
-function fakeTx() {
+function fakeTx(rows = heldRows) {
   const updates: { id: string; memberId: string }[] = [];
   const tx = {
     dungeonRunPlayer: {
-      findMany: vi.fn(async () => heldRows),
+      groupBy: vi.fn(async () => [...new Set(rows.map((row) => row.character))].map((character) => ({ character }))),
+      findMany: vi.fn(async ({ where, take }: { where: { character: { in: string[] } }; take: number }) => rows.filter((row) => where.character.in.includes(row.character)).slice(0, take)),
       update: vi.fn(async ({ where, data }: { where: { id: string }; data: { memberId: string } }) => { updates.push({ id: where.id, memberId: data.memberId }); })
     }
   };
@@ -52,8 +53,18 @@ describe("held dungeon credit", () => {
     expect(await creditHeldRunPlayers(tx as never, "g", [{ name: "Crashin", realm: "", memberId: "m" }], "bot")).toEqual({ players: 0, runs: 0 });
     expect(updates).toEqual([]);
     expect(reconcile).not.toHaveBeenCalled();
-    tx.dungeonRunPlayer.findMany.mockResolvedValueOnce([]);
+    tx.dungeonRunPlayer.groupBy.mockResolvedValueOnce([]);
     expect(await creditHeldRunPlayers(tx as never, "g", [], "bot")).toEqual({ players: 0, runs: 0 });
+  });
+});
+
+describe("held dungeon credit in a busy guild", () => {
+  it("reaches a newly linked member however many players nobody links are in the guild's runs", async () => {
+    reconcile.mockClear();
+    const strangers = Array.from({ length: 600 }, (_, i) => ({ id: `s${i}`, runId: `run-${i}`, character: `Stranger${i} Nobody` }));
+    const { tx, updates } = fakeTx([...strangers, { id: "kev", runId: "run-600", character: "Kev Gold" }]);
+    expect(await creditHeldRunPlayers(tx as never, "g", [{ name: "Kev Gold", realm: "", memberId: "m" }], "bot")).toEqual({ players: 1, runs: 1 });
+    expect(updates).toEqual([{ id: "kev", memberId: "m" }]);
   });
 });
 

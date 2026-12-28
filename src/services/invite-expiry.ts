@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hostedPilot } from "../hosted-pilot.js";
+import { dmRefused } from "./dm-refused.js";
 import { markGuildChanged } from "./standings-feed.js";
 import { inGuildRow } from "./invite-in-guild.js";
 import { CLOSE_TEXT, GAME_STATE_TEXT, type CloseReason } from "./invite-expiry-text.js";
@@ -169,11 +170,18 @@ export async function sweepInviteExpiry(client: SweepClient, database: Database,
       // Marked as asked first, so a failure after the send never asks twice. A closed-DM member gets the same grace, then closes.
       const marked = await database.inviteRequest.updateMany({ where: { guildId: server.guildId, discordUserId: row.discordUserId, status: "PENDING", confirmAskedAt: null }, data: { confirmAskedAt: now } });
       if (!marked.count) continue;
-      asked += 1; total.asked += 1; touched += marked.count;
+      asked += 1; touched += marked.count;
       try {
         const user = await client.users.fetch(row.discordUserId);
         await user.send({ content: t(lang, "invite.stillWant", { server: server.guild.name, name: row.displayName, days: String(EXPIRY.graceDays) }), components: [confirmRow(lang, row.id)], allowedMentions: { parse: [] } });
-      } catch { /* DMs closed: skipped quietly */ }
+      } catch (error) {
+        // DMs closed: skipped quietly. Any other failure (Discord is down) is no question asked: the next pass asks, instead of closing later.
+        if (!dmRefused(error)) {
+          await database.inviteRequest.updateMany({ where: { guildId: server.guildId, discordUserId: row.discordUserId, status: "PENDING", confirmAskedAt: now }, data: { confirmAskedAt: null } });
+          continue;
+        }
+      }
+      total.asked += 1;
     }
     if (touched) markGuildChanged(server.guildId);
   }

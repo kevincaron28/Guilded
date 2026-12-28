@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
-import { allianceRow, allianceSeats, createAlliance, createInvite, inviteHash, joinAlliance, leaveAlliance, partnerSignup, promotePartners,
+import { allianceRow, allianceSeats, createAlliance, createInvite, inviteHash, joinAlliance, leaveAlliance, partnerSignup, PRIVATE_RAID_SHARE, promotePartners,
   recordAllianceLoot, removeAllianceLoot, shareRaid } from "../src/services/raid-alliance.js";
 
 // A small in-memory database for the alliance tables: equality, { not }, { in } and { notIn } filters, one level deep.
@@ -108,6 +108,18 @@ describe("alliance raids", () => {
     db.raid.rows.push({ id: "r2", guildId: "two", title: "Onyxia", status: "PLANNED", allianceId: null, tankLimit: 1, healerLimit: 2, dpsLimit: 2, meleeLimit: null, rangedLimit: null, coreId: null, signupsCloseAt: null });
     await expect(shareRaid(asDb(), "r2", "two", true)).rejects.toThrow(/Only the guild that started the alliance can share/);
     expect(db.raid.rows[1]!.allianceId).toBeNull();
+  });
+
+  it("refuses a private core raid until an officer recruits for it, and can still stop sharing one", async () => {
+    await allied();
+    Object.assign(db.raid.rows[0]!, { coreId: "core", recruitingAt: null });
+    await expect(shareRaid(asDb(), "r1", "host", true)).rejects.toThrow(PRIVATE_RAID_SHARE);
+    expect(db.raid.rows[0]!.allianceId).toBeNull();
+    Object.assign(db.raid.rows[0]!, { recruitingAt: new Date() });
+    await shareRaid(asDb(), "r1", "host", true);
+    Object.assign(db.raid.rows[0]!, { recruitingAt: null });
+    await shareRaid(asDb(), "r1", "host", false);
+    expect(db.raid.rows[0]!.allianceId).toBeNull();
   });
 
   it("counts every guild against the same role caps and waitlists the rest", async () => {

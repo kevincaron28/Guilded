@@ -15,10 +15,11 @@ export async function automationChannelAccess(guild: Guild, userId: string, chan
     && channel.permissionsFor(bot).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks]);
 }
 
-export async function runRecurringDeliveries(client: Client, db: PrismaClient, now = new Date()) {
+export async function runRecurringDeliveries(client: Client, db: PrismaClient, now = new Date(), onError: (error: unknown) => void = error => console.error("Recurring delivery failed for one server", error)) {
   const began = Date.now();
   const deliveryTime = () => new Date(now.getTime() + Math.max(0, Date.now() - began));
   const guilds = await db.guildSettings.findMany({ where: pilotGuildScope, include: { guild: true } });
+  // One server's failure is reported and never skips the others.
   for (const setting of guilds) await withGuildScope(db, setting.guildId, async () => {
     const guild = client.guilds.cache.get(setting.guild.discordId);
     if (!guild) return;
@@ -75,5 +76,5 @@ export async function runRecurringDeliveries(client: Client, db: PrismaClient, n
         }, now);
       }
     }
-  });
+  }).catch(onError);
 }

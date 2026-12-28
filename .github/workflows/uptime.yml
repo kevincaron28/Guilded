@@ -28,6 +28,8 @@ jobs:
     # One machine watches both (22 Dec 2026): GitHub's free plan runs 20 jobs at once across all of Kevin's repos, and the
     # two-job watch held 2 of them all day while GoldCandle shows waited for machines. Each target still has its own
     # watcher process, so a Goblin Ledger problem never stops the Guilded watch, and the first failure alerts at once.
+    # A Guilded failure ends the whole job (28 Dec 2026): GitHub's email and the next scheduled watch wait for the job to
+    # end, and Goblin Ledger's watcher had kept it open for 5 hours after the website stopped answering.
     runs-on: ubuntu-latest
     timeout-minutes: 350
     concurrency:
@@ -55,7 +57,7 @@ jobs:
             GITHUB_OUTPUT="$RUNNER_TEMP/out-$target" node scripts/external-uptime.mjs "$target" --watch-minutes "$MINUTES" > >(sed -u "s/^/[$target] /") 2>&1 &
             who[$!]=$target
           done
-          failed=()
+          failed=(); stopped=""
           while (( ${#who[@]} )); do
             # GitHub runs this with "bash -e": a command that may fail needs its own "||", or the script stops right here.
             done_pid=""; code=0; wait -n -p done_pid "${!who[@]}" || code=$?
@@ -63,8 +65,13 @@ jobs:
             target=${who[$done_pid]}; unset "who[$done_pid]"
             # No output file means nothing was down (the check writes it only when something is).
             why=$(sed -n 's/^failed=//p' "$RUNNER_TEMP/out-$target" 2>/dev/null || true)
-            if [[ -z "$why" && $code -ne 0 ]]; then why="$target: the check itself"; fi
+            if [[ -z "$why" && $code -ne 0 && -z "$stopped" ]]; then why="$target: the check itself"; fi
             if [[ -n "$why" ]]; then failed+=("$why"); alert "$why"; fi
+            if [[ $target == guilded && -n "$why" && ${#who[@]} -gt 0 ]]; then
+              # A moment for the other watcher when both are failing, then it is stopped (that is not a failure of its own).
+              for (( i = 0; i < ${GRACE_SECONDS:-60}; i++ )); do kill -0 "${!who[@]}" 2>/dev/null || break; sleep 1; done
+              stopped=1; kill "${!who[@]}" 2>/dev/null || true
+            fi
           done
           if (( ${#failed[@]} )); then
             (IFS=';'; echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"); exit 1

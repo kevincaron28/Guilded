@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { replayPendingRunPosts } from "./services/pending-run-posts.js";
+import { PROCESS_STARTED_AT, replayPendingRunPosts } from "./services/pending-run-posts.js";
 import { announceDungeonRuns } from "./services/import-followup.js";
 import { applySharpLimits, discordCacheOptions } from "./memory-limits.js";
 import { executeAutomation } from "./commands/automation.js";
@@ -51,6 +51,7 @@ import { updateProfessionDirectory } from "./services/profession-directory.js";
 import {
   Client,
   Collection,
+  DiscordAPIError,
   Events,
   GatewayIntentBits,
   Partials,
@@ -158,7 +159,7 @@ import { BACKUP_DIR, runBackup } from "./services/backup.js";
 import { asLang, tx } from "./i18n.js";
 import { queueSeasonEndCards, queueSeasonStartCard } from "./services/season-cards.js";
 import { loadClassBook } from "./services/ladder-classes.js";
-import { freezeSeasonRules, loadOfficialWindows, officialWindowAt, rotateOfficialSeasons, startOfficialSeason } from "./services/official-seasons.js";
+import { freezeSeasonRules, loadOfficialWindows, officialWindowAt, rotateOfficialSeasons, startOfficialSeason, type OfficialRotation } from "./services/official-seasons.js";
 import { refreshSeasonCalendar, setSeasonCalendar } from "./services/season-calendar.js";
 import { announceBlockedRaidSeasons, rotateRaidSeasons } from "./services/raid-season.js";
 import { postToLogChannel } from "./services/housekeeping.js";
@@ -196,7 +197,7 @@ import { armoryClientFromEnv } from "./services/blizzard-armory.js";
 import { fillArmoryGuilds } from "./services/armory-character-guilds.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
 import { syncOutsideArmory } from "./services/armory-outside.js";
-import { backgroundRunning, drainBackground, standingsParts, startCompanionApi } from "./companion-api.js";
+import { backgroundRunning, drainBackground, resumeImportsLeftWaiting, standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
 import { refreshPugBoard } from "./services/pug-board.js";
@@ -233,6 +234,7 @@ import { handleStarReaction } from "./services/starboard.js";
 import { logMessageDelete, logMessageEdit } from "./services/message-log.js";
 import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
+import { dmRefused } from "./services/dm-refused.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
 import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
 import { DASHBOARD_EVERY_MS, sendPlayCounts } from "./services/trash-pull-dashboard.js";
@@ -381,6 +383,8 @@ client.once(Events.ClientReady, (readyClient) => {
     post: (discordGuild, dungeons, guildId) => withGuildScope(prisma, guildId, () => announceDungeonRuns(discordGuild, dungeons, guildId)),
     log: (line) => console.info(line)
   }).catch(reportJobError("Pending run posts")), 15_000).unref?.();
+  // (28 Dec 2026) Uploads a stopped bot had received but not applied yet (import-resume.ts), after the owed cards above.
+  setTimeout(() => resumeImportsLeftWaiting(readyClient, PROCESS_STARTED_AT), 30_000).unref?.();
   setInterval(() => void ownerConsole.refresh().catch(reportJobError("Owner console board")), 5 * 60_000);
   setInterval(() => void refreshPugs(), 60_000);
   let mobileAlertsRunning = false;
@@ -405,8 +409,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const goldCandleAlerts = async () => {
     if (goldCandlePaused) return;
     const send = async (userId: string, text: string) => {
-      const user = await readyClient.users.fetch(userId).catch(() => null);
-      return user ? user.send(text).then(() => true, () => false) : false;
+      try { await (await readyClient.users.fetch(userId)).send(text); return true; }
+      catch (error) { if (dmRefused(error)) return false; throw error; }
     };
     try { await checkGoldCandleAlerts(prisma, goldCandleData, send); }
     catch (error) {
@@ -451,16 +455,28 @@ client.once(Events.ClientReady, (readyClient) => {
           if (!guild) return null;
           return guild.members.fetch(userId).then(() => true, (error: unknown) => (error && typeof error === "object" && "code" in error && Number(error.code) === 10007 ? false : null));
         },
-        post: async (channelId, payload) => {
+        post: async (channelId, payload, again) => {
           const channel = await readyClient.channels.fetch(channelId).catch((error: unknown) => (error && typeof error === "object" && "code" in error && [10003, 50001].includes(Number(error.code)) ? "gone" as const : null));
           if (channel === "gone") return "gone";
           if (!channel || !channel.isSendable()) return "failed";
+          if (again) {
+            // Discord may have posted it and lost the answer: never a second post for one broadcast.
+            const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+            if (!recent) return "failed";
+            const own = recent.find((message) => message.author.id === readyClient.user.id && message.content === payload.content
+              && message.embeds.some((embed) => embed.url === payload.embeds[0]?.["url"] && embed.timestamp === payload.embeds[0]?.["timestamp"]));
+            if (own) return { id: own.id };
+          }
           return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
         },
         remove: async (channelId, messageId) => {
-          const channel = await readyClient.channels.fetch(channelId).catch(() => null);
-          if (!channel || !channel.isTextBased()) return;
-          await channel.messages.delete(messageId).catch(() => undefined);
+          try {
+            const channel = await readyClient.channels.fetch(channelId);
+            if (channel?.isTextBased()) await channel.messages.delete(messageId);
+          } catch (error) {
+            // Discord's own refusal (the post or channel is gone, no access) is final; a failed connection is tried again.
+            if (!(error instanceof DiscordAPIError)) throw error;
+          }
         },
         warn: (platform, error) => {
           // One line per platform until it works again, not one every 2 minutes.
@@ -716,7 +732,7 @@ client.once(Events.ClientReady, (readyClient) => {
   setTimeout(() => void trials(), 6 * 60 * 1000);
   setInterval(() => void trials(), 60 * 60 * 1000);
   // Opted-in guilds' dungeon runs go to the public leaderboards (/mod leaderboard, 7.0).
-  setInterval(() => void publishGuildRuns(prisma).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
+  setInterval(() => void publishGuildRuns(prisma, undefined, undefined, reportJobError("Public dungeon runs")).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
   // Once per start, 8 minutes in: fills the in-game guild of public runs stored before the column existed (idempotent, only rows without one).
   setTimeout(() => void backfillPublicRunGuilds(prisma, reportJobError("Public run guild backfill")).then((done) => console.info(`Public run guild backfill: ${done.runs} runs read, ${done.fromRuns} from run players, ${done.fromRosters} from rosters.`)).catch(reportJobError("Public run guild backfill")), 8 * 60 * 1000).unref?.();
   // Dungeon seasons follow the owner's calendar (/guilded-season, official-seasons.ts): every guild
@@ -753,11 +769,15 @@ client.once(Events.ClientReady, (readyClient) => {
         await remindSeason2(readyClient, prisma, botOwnerId).catch(reportJobError("Season 2 reminder"));
         return windows;
       })
-      .then((windows) => rotateOfficialSeasons(prisma, windows, new Date(), (discordId) => hostedPilot.allows(discordId), () => runBackup(prisma, new Date(), `${BACKUP_DIR}/seasons`, 24), startOfficialSeason(prisma)))
+      .then((windows) => rotateOfficialSeasons(prisma, windows, new Date(), (discordId) => hostedPilot.allows(discordId), () => runBackup(prisma, new Date(), `${BACKUP_DIR}/seasons`, 24), startOfficialSeason(prisma), reportJobError("Dungeon season change"))
+        // Seasons whose upload grace ended still get their results when the change of season itself could not run.
+        .catch((error: unknown) => { reportJobError("Dungeon seasons")(error); return [] as OfficialRotation[]; }))
       .then(async (rotated) => {
-        const finalized = await finalizeClosingSeasons(prisma, new Date(), id => hostedPilot.allows(id));
+        const finalized = await finalizeClosingSeasons(prisma, new Date(), id => hostedPilot.allows(id), reportJobError("Dungeon season results"))
+          .catch((error: unknown) => { reportJobError("Dungeon season results")(error); return []; });
         for (const guildId of finalized) if (!rotated.some(row=>row.guildId===guildId)) rotated.push({ guildId, season: "Upload grace finalized", ended: null });
-        for (const row of rotated) {
+        // The cards below are only queued in this tick: one guild that fails must not cost the next ones theirs.
+        for (const row of rotated) try {
           console.info(`Dungeon season rotated: ${row.ended ?? "none"} -> ${row.season} (guild ${row.guildId}).`);
           const guild = await prisma.guild.findUnique({ where: { id: row.guildId }, select: { discordId: true } });
           const discordGuild = guild ? readyClient.guilds.cache.get(guild.discordId) ?? null : null;
@@ -767,7 +787,7 @@ client.once(Events.ClientReady, (readyClient) => {
           const cardClasses = await loadClassBook(prisma, row.guildId).catch(() => new Map<string, string>());
           await queueSeasonEndCards(prisma, row.guildId, cardLang, cardClasses, openSeasons.filter(season => season.guildId === row.guildId).map(season => season.id)).catch(reportJobError("Season end cards"));
           if (row.season !== "Upload grace finalized") await queueSeasonStartCard(prisma, row.guildId, cardLang).catch(reportJobError("Season start card"));
-        }
+        } catch (error) { reportJobError("Season cards")(error); }
       })
       .catch(reportJobError("Dungeon seasons"))); })().finally(() => { rotating = false; });
   };
@@ -779,8 +799,8 @@ client.once(Events.ClientReady, (readyClient) => {
     if (recurringBusy) return;
     recurringBusy = true;
     try {
-      await runRecurringDeliveries(readyClient, prisma).catch(reportJobError("Opt-in recurring delivery"));
-      await dispatchGroupWatches(readyClient, prisma).catch(reportJobError("Opt-in vacancy delivery"));
+      await runRecurringDeliveries(readyClient, prisma, new Date(), reportJobError("Opt-in recurring delivery")).catch(reportJobError("Opt-in recurring delivery"));
+      await dispatchGroupWatches(readyClient, prisma, new Date(), reportJobError("Opt-in vacancy delivery")).catch(reportJobError("Opt-in vacancy delivery"));
     } finally { recurringBusy = false; }
   };
   void recurring();

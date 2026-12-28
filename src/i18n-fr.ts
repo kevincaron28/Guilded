@@ -754,6 +754,7 @@ export const FR_TEXT: Record<string, string> = {
   "No Warcraft Logs reports pulled in yet. Officers: `/lead wcl-report url:<link>`.": "Aucun rapport Warcraft Logs pour l'instant. Officiers : `/lead wcl-report url:<lien>`.",
   "Only Officers and Guild Masters can pull Warcraft Logs reports.": "Seuls les officiers et les chefs de guilde peuvent importer des rapports Warcraft Logs.",
   "Pulling Warcraft Logs reports is not set up on this Guilded bot yet. The report link still works on forever.warcraftlogs.com; to ask for it, use /report bug.": "L'importation des rapports Warcraft Logs n'est pas encore configurée sur ce bot Guilded. Le lien du rapport fonctionne quand même sur forever.warcraftlogs.com; pour la demander, utilise /report bug.",
+  "Saved. (This raid is private to its core, which has no raid reports channel of its own, so nothing was posted.)": "Enregistré. (Ce raid est privé à son core, qui n'a pas de salon de rapports de raid à lui : rien n'a été publié.)",
   "Saved. (No raid logs or announcements channel is set, so nothing was posted.)": "Enregistré. (Aucun salon de journaux de raid ni d'annonces n'est configuré : rien n'a été publié.)",
   "Saved and posted in the raid logs channel.": "Enregistré et publié dans le salon des journaux de raid.",
   "Saved.": "Enregistré.",

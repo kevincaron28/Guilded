@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { cleanCharacterName } from "./character-display.js";
+import { isPrivateRaid } from "./core-privacy.js";
 
 // Phone app 1.0: the absence planner. A member says "I'm away from A to B" once; every planned raid of their server that starts
 // on one of those days (in the server's time zone) shows them as Can't come, the same answer as the Can't come button.
@@ -10,6 +11,7 @@ import { cleanCharacterName } from "./character-display.js";
 // overwritten: only members with no row on that raid get one, and a later Yes or Maybe from the member replaces it as usual.
 // Rows made here carry cancelledAt equal to signedUpAt, which an explicit Can't come never does (it stamps the later click time);
 // deleting an absence removes only such rows, and only on raids no other absence of the member still covers.
+// A private core raid (core-privacy.ts) is left alone for members outside its core; they are marked away when an officer recruits for it.
 
 type Db = Pick<PrismaClient, "member" | "memberAbsence" | "raid" | "raidSignup" | "guildSettings">;
 
@@ -116,7 +118,7 @@ export async function deleteAbsence(database: Db, discordUserId: string, input: 
 function plannedRaids(database: Db, guildId: string, now: Date) {
   return database.raid.findMany({
     where: { guildId, status: "PLANNED", isTest: false, scheduledAt: { gt: now } }, orderBy: { scheduledAt: "asc" }, take: 100,
-    select: { id: true, scheduledAt: true, signups: { select: { id: true, memberId: true, status: true, characterId: true, signedUpAt: true, cancelledAt: true } } }
+    select: { id: true, scheduledAt: true, coreId: true, recruitingAt: true, core: { select: { members: { select: { memberId: true } } } }, signups: { select: { id: true, memberId: true, status: true, characterId: true, signedUpAt: true, cancelledAt: true } } }
   });
 }
 
@@ -126,6 +128,7 @@ async function applyToExistingRaids(database: Db, member: { id: string; guildId:
   for (const raid of await plannedRaids(database, member.guildId, now)) {
     const day = localDay(raid.scheduledAt, timeZone);
     if (day < startsOn || day > endsOn || raid.signups.some((signup) => signup.memberId === member.id)) continue;
+    if (isPrivateRaid(raid) && !raid.core?.members.some((row) => row.memberId === member.id)) continue;
     const stamp = new Date();
     // skipDuplicates: an answer saved at the same moment (or the new-raid hook) wins instead of failing the save.
     await database.raidSignup.createMany({ data: [{ raidId: raid.id, memberId: member.id, status: "CANCELLED", role: "DPS", signedUpAt: stamp, cancelledAt: stamp }], skipDuplicates: true });
@@ -134,13 +137,15 @@ async function applyToExistingRaids(database: Db, member: { id: string; guildId:
   return changed;
 }
 
-/** Raid creation hook: the members away on the new raid's day get a Can't come row. Never throws (a raid is made whatever happens here). */
-export async function applyAbsencesToRaid(database: Pick<PrismaClient, "memberAbsence" | "raidSignup" | "guildSettings">, raid: { id: string; guildId: string; scheduledAt: Date; isTest?: boolean }): Promise<number> {
+/** Raid creation hook, also run when recruiting opens a core raid to the guild: the members away on the raid's day get a Can't come
+ *  row (on a private core raid, its core only). Never throws (a raid is made whatever happens here). */
+export async function applyAbsencesToRaid(database: Pick<PrismaClient, "memberAbsence" | "raidSignup" | "guildSettings">, raid: { id: string; guildId: string; scheduledAt: Date; isTest?: boolean; coreId?: string | null; recruitingAt?: Date | null }): Promise<number> {
   try {
     if (raid.isTest || !database.memberAbsence) return 0;
     const timeZone = (await database.guildSettings.findUnique({ where: { guildId: raid.guildId }, select: { timezone: true } }))?.timezone ?? DEFAULT_ZONE;
     const day = asDate(localDay(raid.scheduledAt, timeZone));
-    const rows = await database.memberAbsence.findMany({ where: { guildId: raid.guildId, startsOn: { lte: day }, endsOn: { gte: day }, member: { status: "ACTIVE", isTest: false } }, select: { memberId: true }, take: 300 });
+    const rows = await database.memberAbsence.findMany({ where: { guildId: raid.guildId, startsOn: { lte: day }, endsOn: { gte: day }, member: { status: "ACTIVE", isTest: false,
+      ...(raid.coreId && isPrivateRaid({ coreId: raid.coreId, recruitingAt: raid.recruitingAt ?? null }) ? { coreMemberships: { some: { coreId: raid.coreId } } } : {}) } }, select: { memberId: true }, take: 300 });
     const ids = [...new Set(rows.map((row) => row.memberId))];
     if (ids.length === 0) return 0;
     const stamp = new Date();

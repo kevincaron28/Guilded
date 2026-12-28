@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { visibleRaidWhere } from "./core-privacy.js";
 
 // Phone app (December 2026): loot on raid night. The raid running now (else the one starting within 12 hours, else the one that
 // ended in the last 12 hours): the loot given so far, which of my wishlist items dropped and who got them, and for each item given,
@@ -23,9 +24,11 @@ export async function raidLootFor(database: Db, discordUserId: string, guildDisc
   const member = await database.member.findFirst({ where: { discordUserId, status: "ACTIVE", isTest: false, guild: { discordId: guildDiscordId } }, select: { id: true, guildId: true } });
   if (!member) return null;
   const select = { id: true, title: true, status: true, scheduledAt: true } as const;
-  const raid = await database.raid.findFirst({ where: { guildId: member.guildId, isTest: false, status: "ACTIVE" }, orderBy: { scheduledAt: "desc" }, select })
-    ?? await database.raid.findFirst({ where: { guildId: member.guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: new Date(now.getTime() - WINDOW_MS), lte: new Date(now.getTime() + WINDOW_MS) } }, orderBy: { scheduledAt: "asc" }, select })
-    ?? await database.raid.findFirst({ where: { guildId: member.guildId, isTest: false, status: "COMPLETED", OR: [{ endedAt: { gte: new Date(now.getTime() - WINDOW_MS) } }, { endedAt: null, scheduledAt: { gte: new Date(now.getTime() - WINDOW_MS) } }] }, orderBy: { scheduledAt: "desc" }, select });
+  // A private core raid is its core's, during and after the raid too (core-privacy.ts).
+  const AND = [visibleRaidWhere(member.id)];
+  const raid = await database.raid.findFirst({ where: { guildId: member.guildId, AND, isTest: false, status: "ACTIVE" }, orderBy: { scheduledAt: "desc" }, select })
+    ?? await database.raid.findFirst({ where: { guildId: member.guildId, AND, isTest: false, status: "PLANNED", scheduledAt: { gte: new Date(now.getTime() - WINDOW_MS), lte: new Date(now.getTime() + WINDOW_MS) } }, orderBy: { scheduledAt: "asc" }, select })
+    ?? await database.raid.findFirst({ where: { guildId: member.guildId, AND, isTest: false, status: "COMPLETED", OR: [{ endedAt: { gte: new Date(now.getTime() - WINDOW_MS) } }, { endedAt: null, scheduledAt: { gte: new Date(now.getTime() - WINDOW_MS) } }] }, orderBy: { scheduledAt: "desc" }, select });
   const [awards, mine] = await Promise.all([
     raid ? database.lootAward.findMany({ where: { raidId: raid.id, guildId: member.guildId }, orderBy: { awardedAt: "asc" }, take: 60,
       select: { itemName: true, amount: true, bossName: true, memberId: true, member: { select: { displayName: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } } } }) : Promise.resolve([]),

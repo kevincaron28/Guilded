@@ -89,7 +89,8 @@ export async function ownGuildNames(database: Pick<typeof prisma, "wowGuild" | "
 // One post (card + short embed) per completed run, oldest first. True when there was at least one completed guild run.
 // 9.1: records and challenges are stored first (always), and called out on the run's post unless an officer switched that off.
 // A run no guildmate is ranked for and that set nothing gets no post unless an officer asks for them (/officer dungeon announce).
-export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dungeons: ImportResult["dungeons"], guildId?: string): Promise<boolean> {
+// `onLost` hears of each run whose post could not even be saved as a job (pending-run-posts.ts keeps those for the next start).
+export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dungeons: ImportResult["dungeons"], guildId?: string, onLost?: (runRef: string) => void): Promise<boolean> {
   // No server settings to read (a /testraid simulation): every run is posted.
   let postUnranked = !guildId;
   if (guildId) {
@@ -104,7 +105,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
   // Players outside the guild whose run is also public get their public season total (best effort, after the guild-run numbers).
   await applyPublicScores(prisma, dungeons.results);
   // Players with no guild text (a run carried for a party with no companion) get the guild other uploads saw for them (card-known-guilds.ts).
-  await fillKnownGuilds(prisma, dungeons.results, new Date(), await armoryForCards());
+  await armoryForCards().then((armory) => fillKnownGuilds(prisma, dungeons.results, new Date(), armory)).catch((error: unknown) => console.warn("Known guilds for the run card failed", error));
   // (10.0) Role grades of these runs, computed now so the card shows them (role-grades.ts).
   if (guildId) await gradeBeforePost(prisma, guildId, dungeons.results).catch(() => undefined);
   const timeZone = guildId ? await loadCardTimeZone(prisma, guildId) : undefined;
@@ -113,7 +114,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
     await notifyDungeon(discordGuild, (lang) => {
       const post = dungeonPosts(postable, lang, { ownGuild, ...(timeZone ? { timeZone } : {}) })[index] ?? runs[index]!;
       return { embed: post.embed, card: post.card, cardOnly: post.cardOnly, components: post.components, ...(post.content ? { content: post.content } : {}) };
-    });
+    }, () => onLost?.(runs[index]!.runRef));
     // A guild record gets its own card right after the run's post, so it is not lost among the run cards. Highlights were
     // removed above when an officer switched records off, so this follows the same switch. No mentions.
     const run = dungeons.results.find(result => result.runRef === runs[index]!.runRef);
@@ -128,7 +129,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
 // with /setup import apply, or the bot itself when auto-apply is on): link the newly discovered characters whose
 // full name is one member's Discord name, ask the players whose name fits otherwise "Is this your character?", move each default main to the highest level, announce the import, dungeon runs
 // and the leaderboard, and refresh the readiness board.
-export async function followUpImport(discordGuild: DiscordGuild | null, guildId: string, result: ImportResult, options: { since?: Date; refresh?: boolean } = {}): Promise<{ autoLinked: Pick<NameMatch, "character" | "member" | "linked">[]; calendar: CalendarSummary | null }> {
+export async function followUpImport(discordGuild: DiscordGuild | null, guildId: string, result: ImportResult, options: { since?: Date; refresh?: boolean; /** Called once the run posts were tried, with the run refs still owed (settlePendingRunPosts). */ onRunPosts?: (owed: string[]) => Promise<void> } = {}): Promise<{ autoLinked: Pick<NameMatch, "character" | "member" | "linked">[]; calendar: CalendarSummary | null }> {
   if (currentGuildScope()?.guild.id !== guildId) return withGuildScope(prisma, guildId, () => followUpImport(discordGuild, guildId, result, options));
   const autoLinked = discordGuild && result.discovery.discovered > 0
     ? await autoLinkUnclaimed(discordGuild, prisma, guildId, options).catch(() => [])
@@ -138,7 +139,9 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
   // `refresh: false` (a backlog of follow-ups for one guild): the idempotent board/directory refreshes are skipped, the
   // per-import parts (notices, cards, highlights, calendar, linking) still run for every import. The next refresh catches up.
   const refresh = options.refresh !== false;
-  if (refresh) await updateProfessionDirectory(discordGuild);
+  // Everything before the run cards is tried on its own: one failing step (a database hiccup) must not cost the cards.
+  const step = async (label: string, work: () => Promise<unknown>) => { try { await work(); } catch (error) { console.warn(`Import follow-up: ${label} failed`, error); } };
+  if (refresh) await step("profession directory", () => updateProfessionDirectory(discordGuild));
   // Levels arrive with every roster upload; the race board is a no-op unless the server opted in.
   if (discordGuild && refresh) await import("./race-board.js").then(module => module.updateRaceBoard(discordGuild)).catch(() => false);
   const matchedRaids = result.raids.filter((raid) => raid.matchedRaidTitle).length;
@@ -148,13 +151,17 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
   }
   // Only when something new is waiting: the same rows come back with every upload.
   if (result.held.fresh > 0) await notify(discordGuild, (lang) => heldNotice(result.held.rows, lang), "officer");
-  if (discordGuild && result.loot.recordedIds?.length) {
-    const awards = await prisma.lootAward.findMany({ where: { guildId, id: { in: result.loot.recordedIds } }, include: { member: true } });
+  const recordedLoot = result.loot.recordedIds;
+  if (discordGuild && recordedLoot?.length) await step("loot notices", async () => {
+    const awards = await prisma.lootAward.findMany({ where: { guildId, id: { in: recordedLoot } }, include: { member: true } });
     const raids = await prisma.raid.findMany({ where: { guildId, id: { in: awards.flatMap(award => award.raidId ? [award.raidId] : []) } }, select: { id: true, coreId: true } });
     const coreByRaid = new Map(raids.map(raid => [raid.id, raid.coreId]));
     for (const award of awards) await notify(discordGuild, notifications.lootAwarded(award.itemName, award.member.displayName, award.amount), "loot", award.raidId ? coreByRaid.get(award.raidId) ?? null : null);
-  }
-  if (await announceDungeonRuns(discordGuild, result.dungeons, guildId) && refresh) await updateDungeonLeaderboard(discordGuild);
+  });
+  const owed: string[] = [];
+  const announced = await announceDungeonRuns(discordGuild, result.dungeons, guildId, (runRef) => owed.push(runRef));
+  await options.onRunPosts?.(owed);
+  if (announced && refresh) await step("dungeon board", () => updateDungeonLeaderboard(discordGuild));
   // (9.3.2) A run with players of other guilds is also stored (and its card posted) in those guilds.
   if (result.dungeons.shareable?.length) void import("./cross-guild-post.js").then((module) => module.shareAndAnnounce(discordGuild?.client, { guildId, characterKeys: [], receivedAt: result.dungeons.receivedAt ?? new Date() }, result.dungeons.shareable)).catch(() => undefined);
   if (refresh && (result.readinessSnapshots.length > 0 || result.consumables > 0)) await postReadinessBoard(discordGuild, guildId);

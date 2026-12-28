@@ -26,7 +26,11 @@ export async function remindEndedTrials(database: Db, deliver: TrialDelivery, no
   let sent = 0;
   for (const spot of due) {
     const trial = { guildId: spot.core.guild.id, discordGuildId: spot.core.guild.discordId, core: spot.core.name, member: spot.member.displayName, startedAt: spot.trialStartedAt, sponsorId: spot.trialSponsorId };
-    const result = await deliver(trial, trialEndedText(trial));
+    // One server's failure never holds back the others; it is retried next hour too.
+    const result = await deliver(trial, trialEndedText(trial)).catch((error: unknown) => {
+      console.warn("Trial reminder failed:", error instanceof Error ? error.message : String(error));
+      return "unreachable" as const;
+    });
     // A server the bot can't reach now is retried next hour; without an officer log there is nothing to retry.
     if (result === "unreachable") continue;
     await database.raidCoreMember.update({ where: { id: spot.id }, data: { trialRemindedAt: now } });
@@ -42,7 +46,12 @@ export function discordTrialDelivery(client: Client, database: Pick<PrismaClient
     const settings = await database.guildSettings.findUnique({ where: { guildId: trial.guildId }, select: { logChannelId: true } });
     const channel = settings?.logChannelId ? await discordGuild.channels.fetch(settings.logChannelId).catch(() => null) : null;
     if (!channel?.isSendable()) return "no-channel";
-    await channel.send({ content: text, allowedMentions: { parse: [] } });
+    try { await channel.send({ content: text, allowedMentions: { parse: [] } }); }
+    catch (error) {
+      // The bot may not see (50001) or write in (50013) the log channel: the same as having none.
+      if (error && typeof error === "object" && "code" in error && [50001, 50013].includes(Number(error.code))) return "no-channel";
+      throw error;
+    }
     return "sent";
   };
 }

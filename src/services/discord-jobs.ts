@@ -312,7 +312,7 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     } else if (route !== undefined) {
       if (!["notify", "raidLog", "loot", "officer", "application", "attendance"].includes(String(route))) throw new Error("Unknown notification route");
       const { resolveNotifyAddress } = await import("./notify.js");
-      const address = await resolveNotifyAddress(guild, route as "notify" | "raidLog" | "loot" | "officer" | "application" | "attendance", typeof payload["coreId"] === "string" ? payload["coreId"] : null);
+      const address = await resolveNotifyAddress(guild, route as "notify" | "raidLog" | "loot" | "officer" | "application" | "attendance", typeof payload["coreId"] === "string" ? payload["coreId"] : null, payload["coreOnly"] === true);
       if (!address) throw noChannel("Configure the notification channel first");
       if (address.guildId !== job.guildId) return; // A reset retired this guild identity.
       channelId = address.channelId;

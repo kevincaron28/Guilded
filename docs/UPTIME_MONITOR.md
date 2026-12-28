@@ -24,6 +24,10 @@ that ends with everything up starts the next 5.5-hour watch itself (the workflow
 restarts the chain when it breaks. A run stops at the first failure that survives three tries, and a failed run does
 not chain, so an outage is reported again when the schedule next starts a run, not every few minutes.
 
+One run watches both. A Goblin Ledger failure leaves the Guilded watch running until its end; a Guilded failure ends the
+run within a minute, because GitHub's email and the next scheduled watch wait for that end (on 28 December 2026 a short
+website outage at 01:47 UTC was emailed at 06:45, and Guilded went unwatched in between).
+
 GitHub serves Goblin Ledger's `status.json` and sometimes answers 5xx for a minute, so when it does not answer, that
 check gets one more round (10 minutes) before it counts as down. Stale prices still alert at once.
 

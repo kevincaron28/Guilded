@@ -49,11 +49,11 @@ function fake(rows: Row[], settings: Array<{ guildId: string; discordId: string;
   };
 }
 
-function discordFake(opts: { missing?: Set<string>; dmClosed?: Set<string> } = {}) {
+function discordFake(opts: { missing?: Set<string>; dmClosed?: Set<string>; down?: boolean } = {}) {
   const sent: Array<{ user: string; content: string; components: unknown }> = [];
   const client = {
     guilds: { fetch: async () => ({ members: { fetch: async (id: string) => { if (opts.missing?.has(id)) throw Object.assign(new Error("Unknown Member"), { code: 10007 }); return { id }; } } }) },
-    users: { fetch: async (id: string) => ({ send: async (payload: { content: string; components: unknown }) => { if (opts.dmClosed?.has(id)) throw new Error("Cannot send messages to this user"); sent.push({ user: id, ...payload }); } }) }
+    users: { fetch: async (id: string) => ({ send: async (payload: { content: string; components: unknown }) => { if (opts.down) throw new Error("HTTP 503"); if (opts.dmClosed?.has(id)) throw Object.assign(new Error("Cannot send messages to this user"), { code: 50007 }); sent.push({ user: id, ...payload }); } }) }
   };
   return { client, sent };
 }
@@ -142,6 +142,17 @@ describe("rule 3 and 6: ask once, then expire (numbers in one place)", () => {
     expect(sent).toHaveLength(0);
     await sweepInviteExpiry(client as never, db as never, new Date(NOW.getTime() + 3 * DAY));
     expect(db.rows[0]!.closeReason).toBe("no_answer");
+  });
+  it("a question Discord could not send now is asked on a later pass, and nobody unasked is closed", async () => {
+    const db = fake([row({ createdAt: new Date(NOW.getTime() - 6 * DAY) })], settings1);
+    const opts = { down: true };
+    const { client, sent } = discordFake(opts);
+    expect(await sweepInviteExpiry(client as never, db as never, NOW)).toEqual({ asked: 0, closed: 0 });
+    expect(await sweepInviteExpiry(client as never, db as never, new Date(NOW.getTime() + 3 * DAY))).toEqual({ asked: 0, closed: 0 });
+    opts.down = false;
+    expect(await sweepInviteExpiry(client as never, db as never, new Date(NOW.getTime() + 4 * DAY))).toEqual({ asked: 1, closed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(db.rows[0]!.status).toBe("PENDING");
   });
   it("asks one question per member even with several old requests", async () => {
     const db = fake([row({ id: "a", createdAt: new Date(NOW.getTime() - 8 * DAY) }), row({ id: "b", createdAt: new Date(NOW.getTime() - 6 * DAY), displayName: "Amy Archer-Two" })], settings1);

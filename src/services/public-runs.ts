@@ -10,6 +10,7 @@ import { publicRouteKey, readRuleSnapshot } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
 import { SINGLE_WITNESS } from "./run-trust.js";
 import { sameRealm } from "./realm-check.js";
+import { isBoss, routesOfInstance } from "./dungeon-bosses.js";
 import { characterKey, characterReference } from "../../companion/character-identity.mjs";
 import { challengesAgree, readChallenge, type ChallengeEvidence } from "./challenge-evidence.js";
 import { observationReport, reconcileParticipation } from "./dungeon-observations.js";
@@ -19,8 +20,8 @@ import { observationReport, reconcileParticipation } from "./dungeon-observation
 // - the guild rules' own checks (validateRun: protocol, 3 min to 4 h, no future times, the
 //   recorder and a reporter were in the run, nobody listed twice);
 // - completed runs only, at most 30 days old, sent by someone who was in the run;
-// - impossible times: bosses closer together than a party can kill them, boss kills outside
-//   the run's start and end;
+// - impossible times: more bosses than the run had time for, three or more dead within ten seconds
+//   (two can die in one pull), boss kills outside the run's start and end;
 // - party agreement: party members share the addon's run id, so their uploads land on the
 //   same run. Each agreeing uploader adds a confirmation when it carries another player's report
 //   (a guild's copy of a member's report and that member's own upload are one report); a
@@ -50,6 +51,18 @@ export function ownCharacterIn(run: DungeonRunInput, main: string | null, others
   return claimed.find((name) => run.players.some((player) => characterKey(player.character, player.realm, edition) === characterKey(name, "", edition)));
 }
 
+const SAME_PULL_SEC = 10;
+/**
+ * One kill per boss: the client can report a boss twice within seconds, once as its own encounter and once from the combat log, or under
+ * two ids of the same boss. Two different bosses stay two kills, whatever the time between them.
+ */
+function distinctKills<K extends { id: number; kind?: "npc" | undefined; name?: string | undefined; at?: number | undefined }>(instanceId: number, kills: readonly K[]): K[] {
+  const bosses = routesOfInstance(instanceId).flatMap((route) => route.bosses);
+  const same = (a: K, b: K) => a.kind === b.kind && a.id === b.id || !!a.name && !!b.name && key(a.name) === key(b.name) || bosses.some((boss) => isBoss(boss, a) && isBoss(boss, b));
+  return kills.filter((kill, index) => !kills.slice(0, index).some((earlier) => same(earlier, kill)
+    && (kill.at === undefined || earlier.at === undefined || Math.abs(kill.at - earlier.at) <= SAME_PULL_SEC)));
+}
+
 export function checkPublicRun(run: DungeonRunInput, uploaderCharacter: string | null, now = new Date()): PublicCheck {
   const base = validateRun(run, now);
   if (!base.ok) return base;
@@ -58,14 +71,16 @@ export function checkPublicRun(run: DungeonRunInput, uploaderCharacter: string |
   const ended = run.endedAt!;
   if (ended < Math.floor(now.getTime() / 1000) - PUBLIC_LIMITS.maxAgeDays * 86_400) return { ok: false, reason: `older than ${PUBLIC_LIMITS.maxAgeDays} days` };
   if (uploaderCharacter && !run.players.some((player) => characterKey(player.character, player.realm, gameEditionOf(run)) === characterKey(uploaderCharacter, "", gameEditionOf(run)))) return { ok: false, reason: "your character was not in this run" };
-  const kills = (run.encounters ?? []).filter((encounter) => encounter.success);
+  const kills = distinctKills(run.instanceId, (run.encounters ?? []).filter((encounter) => encounter.success));
   if (kills.length && ended - started < kills.length * PUBLIC_LIMITS.minSecondsPerBoss) return { ok: false, reason: "impossible time for the bosses killed" };
   for (const kill of kills) {
     if (kill.at !== undefined && (kill.at < started - 5 || kill.at > ended + 5)) return { ok: false, reason: "a boss kill falls outside the run" };
   }
   const times = kills.flatMap((kill) => (kill.at === undefined ? [] : [kill.at])).sort((a, b) => a - b);
-  for (let index = 1; index < times.length; index++) {
-    if (times[index]! - times[index - 1]! < 10) return { ok: false, reason: "impossible time between two bosses" };
+  // Two bosses may die in one pull (Dreamscythe and Weaver, Nekrum and Sezz'ziz): that hid 27 good runs of one server from the boards
+  // (28 December 2026). Three within ten seconds is no pull a party makes; the time per boss above still holds for two.
+  for (let index = 2; index < times.length; index++) {
+    if (times[index]! - times[index - 2]! < SAME_PULL_SEC) return { ok: false, reason: "impossible time between two bosses" };
   }
   return { ok: true };
 }

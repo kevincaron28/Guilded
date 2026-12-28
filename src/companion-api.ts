@@ -500,14 +500,19 @@ function retryApplyLaterWith(input: Omit<AutoApplyInput, "retried" | "onApplied"
   void run();
 }
 
-/** Applies the uploads a stopped bot left waiting (import-resume.ts): called once, shortly after the start. */
+// Waiting uploads that failed for a reason another try does not change (this process): the hourly pass leaves them to a person.
+const hopelessImports = new Set<string>();
+/**
+ * Applies the uploads nothing is applying any more (import-resume.ts): shortly after the start those a stopped bot left waiting, then
+ * once an hour those stored before `startedAt` whose apply and its retries failed (a busy database used to leave them until a restart).
+ */
 export function resumeImportsLeftWaiting(client: Client, startedAt: Date): void {
   const base = (row: WaitingImport) => ({ guildId: row.guildId, discordId: row.discordId, importId: row.id, createdBy: row.createdBy, since: row.createdAt, client });
   inBackground("Uploads left waiting by a restart", () => resumeWaitingImports(prisma, {
     startedAt,
     // The checks of a new upload (companionAccess), as things are now: a sender who left, or is no officer any more, gets nothing applied.
     mayApply: async (row) => {
-      if (!hostedPilot.allows(row.discordId)) return false;
+      if (hopelessImports.has(row.id) || pendingApplyRetries.has(row.id) || !hostedPilot.allows(row.discordId)) return false;
       const discordGuild = client.guilds.cache.get(row.discordId);
       const member = await discordGuild?.members.fetch({ user: row.createdBy, force: true }).catch(() => null);
       if (!member) return false;
@@ -531,6 +536,7 @@ export function resumeImportsLeftWaiting(client: Client, startedAt: Date): void 
         console.info(applyFailureLogLine({ guildId: row.guildId, importId: row.id, failure, attempts: 1, ms: Date.now() - began, officer, retriedDuplicate: true }));
         // Only the journal hears it: the import stays listed for the officers (/setup import), and each start would post the same notice again.
         if (failure.transient) retryApplyLaterWith({ ...base(row), officer, tellOfficers: async () => undefined });
+        else { if (hopelessImports.size > 1_000) hopelessImports.clear(); hopelessImports.add(row.id); }
       }
     }),
     postRuns: async (row, results) => {

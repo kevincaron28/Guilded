@@ -2,6 +2,7 @@
 // in between leaves its import PREVIEWED; the companion saw it as sent and does not send the same file again. About 30 s after a start
 // those imports are applied, oldest first and one at a time, under the rules of the upload lanes (startApplyLane): a newer upload of the
 // same person replaces a waiting one, a later part of a split upload is never replaced.
+// The same pass runs every hour for uploads over half an hour old, whose apply and its retries failed (companion-api.ts).
 // Only imports the bot applies by itself are touched: they are marked when they are stored (payload.autoApply). An officer's upload in a
 // server without automatic imports, and a file sent with /setup import, carry no mark and keep waiting for a person, on purpose.
 import type { PrismaClient } from "../generated/prisma/client.js";
@@ -22,7 +23,7 @@ export interface WaitingImport { id: string; guildId: string; discordId: string;
  * (its server, its sender, the server's automatic imports setting); otherwise it stays as it is. Returns what was done.
  */
 export async function resumeWaitingImports(db: Pick<PrismaClient, "addonImport">, deps: {
-  /** Imports stored after this moment belong to a lane that is running in this process. */
+  /** Imports stored after this moment may still belong to a lane or a retry that is running in this process. */
   startedAt: Date;
   mayApply: (row: WaitingImport) => Promise<boolean>;
   /** Applies one import and follows it up; it reports its own failures and never throws. */

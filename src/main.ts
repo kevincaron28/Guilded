@@ -389,8 +389,6 @@ client.once(Events.ClientReady, (readyClient) => {
   }).catch(reportJobError("Pending run posts")), 15_000).unref?.();
   // (28 Dec 2026) Uploads a stopped bot had received but not applied yet (import-resume.ts), after the owed cards above.
   setTimeout(() => resumeImportsLeftWaiting(readyClient, PROCESS_STARTED_AT), 30_000).unref?.();
-  // Every hour the same for uploads over half an hour old: their apply failed and its retries too, and nothing else would try again.
-  setInterval(() => resumeImportsLeftWaiting(readyClient, new Date(Date.now() - 30 * 60_000)), 60 * 60_000).unref?.();
   setInterval(() => void ownerConsole.refresh().catch(reportJobError("Owner console board")), 5 * 60_000);
   setInterval(() => void refreshPugs(), 60_000);
   let mobileAlertsRunning = false;

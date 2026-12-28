@@ -187,4 +187,38 @@ describe("two wings of one map without leaving", () => {
     s.run("leave()");
     expect(uploaded()).toHaveLength(1);
   });
+  it.each([["189:library", "189:armory"], ["329:main", "329:main"], ["329:main", "329:service"]])("%s, trash on the way out, then back in for %s within 15 minutes: the clock starts at the second visit's first pull", (first, second) => {
+    forget();
+    const [a, b] = [wings(first)[0]!, wings(second)[0]!];
+    s.run(`enter(${a.instanceId}, "Map")`);
+    clear(killsOf(a));
+    s.run("tick(60); pull(); STAMP = STAMP + 10; rest(10); tick(30); leave()");
+    expect(s.run("return tostring(GuildedDB.dungeon.current)")).toBe("nil");
+    s.run("tick(300)");
+    const reenter = Number(s.run("return tostring(STAMP)"));
+    s.run(`enter(${b.instanceId}, "Map")`);
+    clear(killsOf(b));
+    s.run("tick(60); leave()");
+    const runs = uploaded();
+    expect(runs.map((run) => run.state)).toEqual(["COMPLETED", "COMPLETED"]);
+    expect(runs[1]!.startedAt!).toBeGreaterThanOrEqual(reenter);
+  });
+  it("a player who dies in the next wing and runs back, or steps out after its first boss, is still in that run", () => {
+    for (const how of ["dead", "boss down"] as const) {
+      forget();
+      const [a, b] = wings("329:main", "329:service") as [RouteBosses, RouteBosses];
+      s.run('enter(329, "Stratholme")');
+      clear(killsOf(a));
+      s.run("tick(60); pull(); STAMP = STAMP + 20; rest(20)");
+      const started = Number(s.run("return tostring(GuildedDB.dungeon.current.startedAt)"));
+      const kills = killsOf(b);
+      if (how === "boss down") { const kill = kills.shift()!; s.run(`tick(60); boss(${kill.id}, ${lua(kill.name)})`); }
+      s.run(`UnitIsDeadOrGhost = function() return ${how === "dead"} end; leave(); tick(120); UnitIsDeadOrGhost = function() return false end; enter(329, "Stratholme")`);
+      for (const kill of kills) s.run(`tick(180); boss(${kill.id}, ${lua(kill.name)})`);
+      s.run("tick(60); leave()");
+      const runs = uploaded();
+      expect(runs.map((run) => run.state), how).toEqual(["COMPLETED", "COMPLETED"]);
+      expect(runs[1]!.startedAt, how).toBe(started);
+    }
+  });
 });

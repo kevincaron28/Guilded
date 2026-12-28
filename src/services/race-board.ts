@@ -13,7 +13,7 @@ import { fullNameOf } from "./forever-names.js";
 import { isFirstNameOnly } from "./character-copies.js";
 import { localClassName, localRaceName } from "./character-display.js";
 import { professionName } from "./profession-style.js";
-import { canonicalProfessionText, mergeProfessionSkills } from "./profession-names.js";
+import { canonicalProfessionText, mergeProfessionSkills, mainProfessionsFirst } from "./profession-names.js";
 import { dayStart, participationDay } from "./participation-rules.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
 import { wrongChannelKind } from "./board-channel.js";
@@ -140,7 +140,8 @@ export const hallMode = (data: RaceBoardData, ended: boolean) => ended || (data.
 
 const bar = (level: number, cap: number) => { const filled = Math.round(Math.min(level, cap) / cap * 8); return "▰".repeat(filled) + "▱".repeat(8 - filled); };
 const stamp = (date: Date, style: "d" | "R") => `<t:${Math.floor(date.getTime() / 1000)}:${style}>`;
-const shortProfessions = (professions: string[], limit = 2) => professions.slice(0, limit).join(", ");
+// Main professions first: a level 60 card showed First Aid and Cooking 300 and left out Blacksmithing 250 (28 Dec 2026).
+const shortProfessions = (professions: string[], limit = 2) => mainProfessionsFirst(professions).slice(0, limit).join(", ");
 
 /**
  * Pure: the leaderboard picture, in the shared ladder layout. Top N (10-50, the officer's setting, 50 by default) in leaderboard
@@ -506,7 +507,7 @@ export async function refreshHallNames(db: HallDb, channel: HallChannel, guildId
 
 /** How long after the level-up a new post still takes the character's own newer profession list. */
 export const HALL_SKILLS_MS = 48 * 60 * 60_000;
-/** Pure: the profession text a Hall entry stores: the board row's three highest. */
+/** Pure: the profession text a Hall entry stores: the board row's first three, main professions before Cooking, First Aid and Fishing. */
 const hallProfessions = (row: Pick<RaceRow, "professions">): string | null => row.professions.length ? shortProfessions(row.professions, 3) : null;
 
 /**

@@ -8,6 +8,7 @@ import { asLootMode, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js
 import { asLang, t, tx, type Lang } from "../i18n.js";
 import { allocate, clip, fit, SIGNUP_TEXT_LIMIT } from "./signup-layout.js";
 import { openAllCoreChannels, setupCoreDiscord, syncCoreRole } from "./core-channels.js";
+import { syncCoreStrategies } from "./core-strategies.js";
 import { assertRealm, requiredRealm } from "./realm-check.js";
 import { weeklyScheduleData } from "./core-weekly-time.js";
 import { CHARACTER_REQUIRED, CharacterNeededError, ownedSignupCharacter } from "./signup-character.js";
@@ -579,13 +580,15 @@ export async function removeCoreRosterMessage(discordGuild: DiscordGuild | null,
 
 // A core's own category, channels and role (made when the core is created, since 5.0), then its
 // roster in its own channel. Never throws; the error says what permission is missing.
-export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string, coreId: string): Promise<{ created: string[]; error?: string }> {
+// `strategies: "make"` (a new core) also makes its strategies channel; "refresh" only brings an existing one up to date.
+export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string, coreId: string, options: { strategies?: "make" | "refresh" } = {}): Promise<{ created: string[]; error?: string }> {
   if (!discordGuild) return { created: [] };
   const result = await setupCoreDiscord(discordGuild, database, coreId,
-    (messageId, channelId) => removeCoreRosterMessage(discordGuild, database, guildId, messageId, channelId));
+    (messageId, channelId) => removeCoreRosterMessage(discordGuild, database, guildId, messageId, channelId), { strategies: options.strategies === "make" });
   // Every core's roster and signups stay readable by the whole guild (this core's new role too).
   await openAllCoreChannels(discordGuild, database, guildId);
   await syncCoreRoster(discordGuild, database, guildId, coreId);
+  if (options.strategies) await syncCoreStrategies(discordGuild, database, coreId);
   return result;
 }
 
@@ -593,7 +596,7 @@ export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, datab
 // their channels too).
 export async function ensureAllCoresDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string): Promise<void> {
   const cores = await database.raidCore.findMany({ where: { guildId }, select: { id: true } });
-  for (const core of cores) await ensureCoreDiscord(discordGuild, database, guildId, core.id);
+  for (const core of cores) await ensureCoreDiscord(discordGuild, database, guildId, core.id, { strategies: "refresh" });
 }
 
 // Reposts every core's roster (used when the roster channel is first set).

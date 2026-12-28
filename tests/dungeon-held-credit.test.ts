@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const reconcile = vi.fn(async () => new Map<string, number>());
 vi.mock("../src/services/dungeon-evidence-awards.js", () => ({ reconcileEvidenceAwards: reconcile }));
 
-const { creditHeldRunPlayers, describeRunCredit } = await import("../src/services/dungeon-held-credit.js");
+const { creditHeldRunPlayers, describeRunCredit, HELD_CREDIT_RUNS } = await import("../src/services/dungeon-held-credit.js");
 
 // A Ragefire party: Crashin (linked uploader) plus two guildmates who were not linked at import.
 const heldRows = [
@@ -36,7 +36,7 @@ describe("held dungeon credit", () => {
     const result = await creditHeldRunPlayers(tx as never, "g", characters, "bot");
     expect(result).toEqual({ players: 2, runs: 1 });
     expect(updates).toEqual([{ id: "p-xaldin", memberId: "m-xaldin" }, { id: "p-pirata", memberId: "m-pirata" }]);
-    expect(reconcile).toHaveBeenCalledWith(tx, "g", "run-1", ["m-xaldin", "m-pirata"], "bot", expect.any(Date));
+    expect(reconcile).toHaveBeenCalledWith(tx, "g", "run-1", ["m-xaldin", "m-pirata"], "bot", expect.any(Date), expect.anything());
   });
 
   it("matches a pre-8.5 first-name row to the full name in the run", async () => {
@@ -65,6 +65,36 @@ describe("held dungeon credit in a busy guild", () => {
     const { tx, updates } = fakeTx([...strangers, { id: "kev", runId: "run-600", character: "Kev Gold" }]);
     expect(await creditHeldRunPlayers(tx as never, "g", [{ name: "Kev Gold", realm: "", memberId: "m" }], "bot")).toEqual({ players: 1, runs: 1 });
     expect(updates).toEqual([{ id: "kev", memberId: "m" }]);
+  });
+});
+
+describe("a backlog of held runs (28 Dec 2026: every upload timed out)", () => {
+  it("credits a bounded number of runs per upload, all of a run's members, and the rest on the next uploads", async () => {
+    reconcile.mockClear();
+    let rows = Array.from({ length: 60 }, (_, i) => [{ id: `k${i}`, runId: `run-${i}`, character: "Kev Gold" }, { id: `x${i}`, runId: `run-${i}`, character: "Xal Din" }]).flat();
+    const characters = [{ name: "Kev Gold", realm: "", memberId: "m-kev" }, { name: "Xal Din", realm: "", memberId: "m-xal" }];
+    const runs: number[] = [];
+    for (let upload = 0; upload < 4; upload++) {
+      const { tx, updates } = fakeTx(rows);
+      runs.push((await creditHeldRunPlayers(tx as never, "g", characters, "bot")).runs);
+      rows = rows.filter((row) => !updates.some((update) => update.id === row.id));
+    }
+    expect(runs).toEqual([HELD_CREDIT_RUNS, HELD_CREDIT_RUNS, 60 - 2 * HELD_CREDIT_RUNS, 0]);
+    expect(rows).toEqual([]);
+    expect(reconcile.mock.calls.every((call) => (call as unknown[])[3]!.toString() === "m-kev,m-xal")).toBe(true);
+  });
+
+  it("shares the runs it read between all runs of one upload, never between two uploads", async () => {
+    reconcile.mockClear();
+    const rows = [1, 2, 3].map((i) => ({ id: `k${i}`, runId: `run-${i}`, character: "Kev Gold" }));
+    const characters = [{ name: "Kev Gold", realm: "", memberId: "m-kev" }];
+    await creditHeldRunPlayers(fakeTx(rows).tx as never, "g", characters, "bot");
+    await creditHeldRunPlayers(fakeTx(rows).tx as never, "g", characters, "bot");
+    const shared = reconcile.mock.calls.map((call) => (call as unknown[])[6]);
+    expect(shared[0]).toBeDefined();
+    expect(shared[1]).toBe(shared[0]);
+    expect(shared[2]).toBe(shared[0]);
+    expect(shared[3]).not.toBe(shared[0]);
   });
 });
 

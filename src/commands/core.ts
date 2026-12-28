@@ -201,7 +201,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       { timezone: settings?.timezone ?? "America/Toronto", createdBy: interaction.user.id });
     const realm = interaction.options.getString("realm")?.trim();
     const core = realm ? await coreService.setRealm(guildId, created0.id, realm) : created0;
-    const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id);
+    const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id, { strategies: "make" });
     const created = await fillCoreWeeklyRaids(prisma, guildId, core.id);
     const { runDiscordJobs } = await import("../services/discord-jobs.js");
     await runDiscordJobs(interaction.client);
@@ -216,6 +216,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
 📅 ${created.length} raid(s) préparé(s) pour les 6 prochains jours. Horaire : **${core.schedule}** (${core.weeklyTimezone}). La prochaine semaine s'ajoute automatiquement. Modifie l'horaire avec \`/core edit\`.`) : "")
         + (!core.weeklySchedule ? say(` Set the automatic schedule in \`/core edit\`, or create a raid with \`/lead create core:${core.name}\`.`, ` Configure l'horaire automatique dans \`/core edit\`, ou crée un raid avec \`/lead create core:${core.name}\`.`) : "")
         + (made?.categoryId ? say(` Its channels are ready${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`, ` Ses salons sont prêts${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`) : "")
+        + (made?.strategyChannelId ? say(` Its officers write the boss plans in <#${made.strategyChannelId}>, which only this core reads.`, ` Ses officiers écrivent les stratégies de boss dans <#${made.strategyChannelId}>, que seul ce core lit.`) : "")
         + (discord.error ? say(` Its channels could not be made: ${discord.error} It uses the shared channels until then (\`/core edit\` > Create channels & role).`, ` Ses salons n'ont pas pu être créés : ${discord.error} Il utilise les salons communs en attendant (\`/core edit\` > Créer salons et rôle).`) : "")
     });
     return;
@@ -426,7 +427,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   const pooled = toDelete.separatePool ? await prisma.epgpTransaction.count({ where: { guildId, coreId: toDelete.id } }) : 0;
   if (pooled > 0) throw new Error(`${toDelete.name} has ${pooled} entries in its own point pool. Deleting it would orphan them, so it can't be deleted while it keeps its own points.`);
   const hasDiscord = [toDelete.roleId, toDelete.categoryId, toDelete.rosterChannelId, toDelete.signupChannelId,
-    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId, toDelete.officerChannelId, toDelete.officerRoleId].some(Boolean);
+    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId, toDelete.officerChannelId, toDelete.strategyChannelId, toDelete.officerRoleId].some(Boolean);
   if (hasDiscord && !interaction.guild) throw new Error("I could not access this Discord server. The core was kept; retry /core delete in the server.");
   const cleanup = hasDiscord && interaction.guild ? await deleteCoreDiscord(interaction.guild, toDelete) : { removed: 0, failed: [] };
   if (cleanup.failed.length > 0) {

@@ -70,6 +70,14 @@ export function mergeProfessionSkills<T extends { name: string; skillLevel: numb
   return [...merged.values()];
 }
 
+/** Everyone can learn these beside their two main professions (Poisons is a class skill). */
+const SECONDARY = new Set(["Cooking", "First Aid", "Fishing", "Archaeology", "Poisons"]);
+/** "Cooking 300", "Blacksmithing 250" -> main professions first, each group from the highest skill down. For short lists that cannot show them all. */
+export function mainProfessionsFirst(professions: readonly string[]): string[] {
+  const parsed = professions.map(text => { const match = /^(.*?)\s+(\d+)$/.exec(text); return { text, side: Number(SECONDARY.has(normalizeProfessionName(match?.[1] ?? text))), skill: Number(match?.[2] ?? 0) }; });
+  return parsed.sort((a, b) => a.side - b.side || b.skill - a.skill || a.text.localeCompare(b.text)).map(item => item.text);
+}
+
 /** The key two spellings of one profession share ("Cuisine", "cooking " and "Cooking" are all "cooking"). Names that are not known stay as typed. */
 export const professionSlug = (name: string): string => normalizeProfessionName(name).toLowerCase();
 

@@ -167,7 +167,7 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
           );
           coreId = core.id;
           // Its own category, channels and role (5.0: made with the core).
-          const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id);
+          const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id, { strategies: "make" });
           const { runDiscordJobs } = await import("../services/discord-jobs.js");
           await runDiscordJobs(interaction.client);
           const note = discord.error ? `Created **${core.name}**. Its channels could not be made: ${discord.error}` : `Created **${core.name}** and its channels. Set its size, roles and launch schedule below.`;
@@ -276,12 +276,13 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
       }
       if (action === "finish") {
         await syncCoreRoster(interaction.guild, prisma, guildId, coreId);
-        const saved = await prisma.raidCore.findUnique({ where: { id: coreId }, select: { rosterChannelId: true } });
+        const saved = await prisma.raidCore.findUnique({ where: { id: coreId }, select: { rosterChannelId: true, strategyChannelId: true } });
         await i.update({
           content: `✅ **${core.name}** is ready.\n`
             + `• Create its raids with \`/lead create core:${core.name}\` (its members get signup priority).\n`
             + `• Change the roster any time (roles, bench, add, remove): \`/core edit core:${core.name}\`; rules: \`/core rules\`.\n`
-            + (saved?.rosterChannelId ? `• Its roster is posted in <#${saved.rosterChannelId}>.` : `• Its roster gets its own channel with the core's channels: \`/core edit core:${core.name}\` → Create channels.`),
+            + (saved?.rosterChannelId ? `• Its roster is posted in <#${saved.rosterChannelId}>.` : `• Its roster gets its own channel with the core's channels: \`/core edit core:${core.name}\` → Create channels.`)
+            + (saved?.strategyChannelId ? `\n• Its officers write the boss plans in <#${saved.strategyChannelId}>. Only this core reads it.` : ""),
           embeds: [], components: []
         });
         collector.stop("closed");

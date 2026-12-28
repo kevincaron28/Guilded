@@ -1,4 +1,6 @@
+import { EmbedBuilder } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import type { Lang } from "../i18n.js";
 import { raidEpRef } from "./ep-award.js";
 
 export interface RaidReport {
@@ -64,7 +66,13 @@ export async function buildRaidReport(database: Db, guildId: string, raidId: str
   };
 }
 
-export interface RaidAttendanceList { title: string; present: string[]; late: string[]; benched: string[]; absent: string[]; unrecorded: string[] }
+export interface RaidAttendanceList {
+  title: string; present: string[]; late: string[]; benched: string[]; absent: string[]; unrecorded: string[];
+  /** Open raids (open-raid-attendance.ts): characters the addon saw at a boss kill that no member is linked to, so nobody can be marked present. */
+  seenNames?: string[];
+  /** false: nobody pressed End, so the raid counted as over four hours after its start. */
+  ended?: boolean;
+}
 
 // Who was where, by Discord user id, for the officers. "unrecorded" signed up and has no
 // attendance entry at all.
@@ -78,6 +86,36 @@ export async function buildRaidAttendance(database: Db, guildId: string, raidId:
   const recorded = new Set(raid.attendance.map((row) => row.memberId));
   return { title: raid.title, present: of("PRESENT"), late: of("LATE"), benched: of("BENCHED"), absent: of("ABSENT"),
     unrecorded: [...new Set(raid.signups.filter((row) => !recorded.has(row.memberId)).map((row) => row.member.discordUserId))] };
+}
+
+// The officers' view of a raid: every member by attendance status. Names are mentions that
+// never ping (the delivery strips them).
+export function raidAttendanceEmbed(list: RaidAttendanceList, lang: Lang = "en"): EmbedBuilder {
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en;
+  const embed = new EmbedBuilder().setTitle(`🧾 ${say("Attendance", "Présences")} — ${list.title}`.slice(0, 250)).setColor(0xd4af37);
+  const groups: [string, string[]][] = [
+    [say("✅ Present", "✅ Présents"), list.present], [say("⏰ Late", "⏰ En retard"), list.late], [say("🪑 Benched", "🪑 Sur le banc"), list.benched],
+    [say("❌ Absent", "❌ Absents"), list.absent], [say("❓ Signed up, not recorded", "❓ Inscrits, non notés"), list.unrecorded]
+  ];
+  for (const [name, ids] of groups) {
+    if (!ids.length) continue;
+    let value = "";
+    for (const id of ids) { const next = `${value}${value ? " " : ""}<@${id}>`; if (next.length > 1000) { value += " …"; break; } value = next; }
+    embed.addFields({ name: `${name} (${ids.length})`, value });
+  }
+  const seen = list.seenNames ?? [];
+  if (seen.length) {
+    let value = "";
+    for (const name of seen) { const next = `${value}${value ? ", " : ""}${name}`; if (next.length > 1000) { value += " …"; break; } value = next; }
+    embed.addFields({ name: `${say("🎮 Seen in game, character not linked", "🎮 Vus en jeu, personnage non lié")} (${seen.length})`, value });
+  }
+  const nobody = !list.present.length && !list.late.length && !list.benched.length && !list.absent.length && !seen.length;
+  const lines = [
+    ...(nobody ? [say("No attendance was recorded for this raid.", "Aucune présence n'a été notée pour ce raid.")] : []),
+    ...(list.ended === false ? [say("Nobody pressed End for this raid, so it counts as over 4 hours after its start.", "Personne n'a appuyé sur Terminer pour ce raid : il compte comme fini 4 heures après son début.")] : [])
+  ];
+  if (lines.length) embed.setDescription(lines.join("\n"));
+  return embed;
 }
 
 export function formatDuration(minutes: number | null): string {

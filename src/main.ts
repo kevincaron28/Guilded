@@ -26,6 +26,7 @@ import { fillGuildWeeklyRaids } from "./services/core-weekly-raids.js";
 import { runRaidNudges } from "./services/raid-nudge.js";
 import { runLeaderPrompts } from "./services/open-raid.js";
 import { runOpenRaidVoice } from "./services/open-raid-voice.js";
+import { recordOpenRaidVoice, runOpenRaidAttendance } from "./services/open-raid-attendance.js";
 import { handleLeaderPanelButton, RAID_LEAD_PREFIX } from "./commands/raid-open.js";
 import { createRaidService } from "./services/raid.js";
 import { runAuctionAutoClose } from "./services/auction-close.js";
@@ -72,6 +73,8 @@ import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
 import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleCoreRecruit } from "./commands/core-recruit.js";
+import { handleCoreStrategy } from "./commands/core-strategies.js";
+import { STRATEGY_PREFIX } from "./services/core-strategies.js";
 import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
 import { expireTransfers } from "./services/character-transfer.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
@@ -829,6 +832,10 @@ client.once(Events.ClientReady, (readyClient) => {
     await runLeaderPrompts(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid leader messages"));
     // Open raids: their own voice channel from 2 hours before, deleted once empty after the raid.
     await runOpenRaidVoice(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid voice channels"));
+    // Open raids: who is in the raid's voice channel is marked present by itself.
+    await recordOpenRaidVoice(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid voice attendance"));
+    // Open raids: who came, in the officers' raid attendance channel, once each raid is over.
+    await runOpenRaidAttendance(prisma, pilotGuildScope).catch(reportJobError("Open raid attendance lists"));
   });
   const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
   const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));
@@ -1464,6 +1471,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       reportInteractionError("Core recruiting post", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not prepare that post.");
       if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(STRATEGY_PREFIX)) {
+    try {
+      await handleCoreStrategy(interaction);
+    } catch (error) {
+      reportInteractionError("Core boss plan", interaction, error);
+      const content = await buttonErrorText(interaction, error, "That didn't work, try again.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
     return;

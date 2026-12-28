@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drawDungeonBoard } from "../src/services/card-dungeon-board.js";
 import { assertCardRules } from "../src/services/card-kit.js";
-import { bestRunsEmbed } from "../src/services/dungeon-best-runs.js";
+import { bestRunsEmbed, newestRecordsEmbed } from "../src/services/dungeon-best-runs.js";
 import { provisionalSeasonRules } from "../src/services/dungeon-bracket-season.js";
 import { boardGuideEmbed, dungeonBoardCard, dungeonSeasonCard, type BoardEntry } from "../src/services/dungeon-leaderboard.js";
 import { ratingEmbed } from "../src/services/dungeon-rating.js";
@@ -32,7 +32,7 @@ const party = (...i: number[]) => i.map(n => p[n % p.length]!);
 // Times close to the public Season 2 boards; the parties are the made-up names above.
 const runs = ([[389, "Ragefire Chasm", 1105], [2999, "Ruins of Lordaeron", 1290], [36, "The Deadmines", 1935], [33, "Shadowfang Keep", 1988], [48, "Blackfathom Deeps", 2210], [90, "Gnomeregan", 3405], [47, "Razorfen Kraul", 2042], [129, "Souilles de Tranchebauge", 2514], [70, "Uldaman", 3120],
   [209, "Zul'Farrak", 2196], [349, "Maraudon", 4099], [2994, "Alcaz Prison", 1530], [109, "Sunken Temple", 2835], [289, "Scholomance", 2169], [229, "Blackrock Spire", 2440], [429, "Dire Maul", 1512], [329, "Stratholme", 1845]] as [number, string, number][])
-  .map(([instanceId, dungeonName, durationSec], i) => ({ instanceId, dungeonName, difficultyId: 1, durationSec, endedAt: at, players: party(i, i + 3, i + 7, i + 12, i + 16) }));
+  .map(([instanceId, dungeonName, durationSec], i) => ({ instanceId, dungeonName, difficultyId: 1, durationSec, endedAt: new Date(at.getTime() + i * 60_000), players: party(i, i + 3, i + 7, i + 12, i + 16) }));
 const bosses = ([["Darkmaster Gandling", "Scholomance", 71], ["Baron Rivendare", "Stratholme", 64], ["Princess Theradras", "Maraudon", 92], ["Chief Ukorz Sandscalp", "Zul'Farrak", 58], ["Shade of Eranikus", "Sunken Temple", 83], ["Archmage Arugal", "Shadowfang Keep", 47], ["Mekgineer Thermaplugg", "Gnomeregan", 96]] as [string, string, number][])
   .map(([boss, dungeonName, sec], i) => ({ encounterId: i, boss, dungeonName, difficultyId: 1, sec, endedAt: at, players: party(i + 2, i + 5, i + 9, i + 11, i + 14) }));
 const { rules } = provisionalSeasonRules();
@@ -47,7 +47,7 @@ for (const lang of ["fr", "en"] as const) {
   const png = (await scoreCardPng(card))!;
   writeFileSync(join(out, `card-after-${lang}.png`), png);
   writeFileSync(join(out, `alt-${lang}.txt`), altTextOf(png) ?? "");
-  writeFileSync(join(out, `post-after-${lang}.json`), JSON.stringify({ embeds: [boardGuideEmbed("Season 2", lang).toJSON(), bestRunsEmbed(runs, lang, bosses, true).toJSON()], button: lang === "fr" ? "Classement complet" : "Full rankings" }));
+  writeFileSync(join(out, `post-after-${lang}.json`), JSON.stringify({ embeds: [boardGuideEmbed("Season 2", lang).toJSON(), newestRecordsEmbed(runs, lang, bosses).toJSON()], button: lang === "fr" ? "Classement complet" : "Full rankings" }));
 }
 // The shapes other servers have: few players, one level group, no level groups, names of one word or very long, no class known.
 const plain = Array.from({ length: 19 }, (_, i): BoardEntry => ({ key: `p${i}`, name: p[i % p.length]!, points: 900 - i * 41 }));

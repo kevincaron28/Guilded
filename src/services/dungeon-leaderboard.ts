@@ -9,9 +9,9 @@ import { leaderboard } from "./dungeon-stats.js";
 import { activeSeason } from "./dungeon-import.js";
 import { createGuildService } from "./guild.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
-import { bestRunsEmbed, seasonBestRuns } from "./dungeon-best-runs.js";
+import { bestRunsEmbed, newestRecordsEmbed, seasonBestRuns } from "./dungeon-best-runs.js";
 import { guildBossRecords } from "./dungeon-records.js";
-import { dungeonRating, hasDungeonRating, howToScore, mainRole, ratingEmbed, type RatingRow } from "./dungeon-rating.js";
+import { dungeonRating, hasDungeonRating, mainRole, ratingEmbed, type RatingRow } from "./dungeon-rating.js";
 import { validBracketedRules, type DungeonBracket } from "./dungeon-november-rules.js";
 import { classOf, loadClassBook, type ClassBook } from "./ladder-classes.js";
 import { classColor, ladderMeta, scoreCardPng, type DungeonBoardGroup, type DungeonBoardRow, type ScoreCard } from "./score-card.js";
@@ -84,7 +84,7 @@ export function dungeonBoardCard(entries: readonly BoardEntry[], season: string,
   const fr = lang === "fr", name = seasonLabel(season, lang), rated = entries.some(row => row.counted !== undefined);
   const main = groups.find(group => group.rows.length >= BOARD_PODIUM) ?? groups.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
   const row = (rows: readonly BoardEntry[], entry: BoardEntry): DungeonBoardRow => {
-    const max = entry.best, count = entry.counted ?? entry.dungeons, move = moves?.get(entry.key), className = classOf(classes, entry.name);
+    const max = entry.best, count = entry.counted ?? entry.dungeons, move = moves?.get(entry.key), className = classFor(classes, entry.name);
     return { rank: 1 + rows.filter(other => other.points > entry.points).length, name: entry.name, score: String(Math.round(entry.points)), ...(className ? { className } : {}),
       ...(entry.role ? { role: entry.role } : {}), ...(count === undefined ? {} : { note: `${max ? `${count}/${max}` : count} ${fr ? (max ?? count) > 1 ? "donjons" : "donjon" : (max ?? count) === 1 ? "dungeon" : "dungeons"}` }),
       ...(move === undefined ? {} : { move }) };
@@ -104,11 +104,19 @@ export function dungeonBoardCard(entries: readonly BoardEntry[], season: string,
   };
 }
 
+/** A class for a ranked name: the full name first; its first word only when no other known character shares it, so two characters are never mixed. */
+function classFor(classes: ClassBook, name: string): string | undefined {
+  const full = name.trim().toLowerCase(), exact = classes.get(full), first = `${full.split(/\s+/)[0]} `;
+  return exact ?? ([...classes.keys()].some(known => known !== full && known.startsWith(first)) ? undefined : classOf(classes, name));
+}
+
 /** The text beside the picture: how to score, and where the full lists and the exact formula are. The ranks themselves are on the picture. */
 export function boardGuideEmbed(season: string, lang: Lang): EmbedBuilder {
   const fr = lang === "fr";
   return new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(`${fr ? "🏅 Comment marquer" : "🏅 How to score"} · ${seasonLabel(season, lang)}`.slice(0, 256))
-    .setDescription([howToScore(fr), fr ? "Chaque groupe de niveaux a son propre classement. La liste complète : `/dungeon leaderboard`." : "Each level group has its own ranking. The full list: `/dungeon leaderboard`."].join("\n"));
+    .setDescription(fr
+      ? "Termine le donjon vite, tue le boss final et joue avec la guilde. Ton meilleur temps par donjon compte; refaire plus lentement ne fait rien perdre.\nLe calcul exact : `/dungeon rules` · La liste complète : `/dungeon leaderboard`"
+      : "Finish the dungeon fast, kill the final boss and play with the guild. Your best time per dungeon counts; a slower repeat costs nothing.\nThe exact formula: `/dungeon rules` · The full list: `/dungeon leaderboard`");
 }
 
 const guildService = createGuildService(prisma);
@@ -211,9 +219,9 @@ ${emptyNote}`.trim().slice(0, 4096));
     const png = card ? await scoreCardPng(card).catch(() => null) : null;
     if (png && !board && ratingRows) rating = ratingEmbed(ratingRows, season.name, lang, season.ratingRules, undefined, true);
     if (png && board) {
-      // The picture lists the ranks: the text keeps how to score and the best times in one line each, never the same rows twice.
+      // The picture lists the ranks: the text keeps how to score and the newest records, never the same rows twice.
       rating = ratingRows ? boardGuideEmbed(season.name, lang) : null;
-      best = bestRunsEmbed(bestRuns, lang, bossRecords, true);
+      best = newestRecordsEmbed(bestRuns, lang, bossRecords);
     }
     const link = settings.publicDungeonRuns ? siteUrl(`/leaderboards/guild/${encodeURIComponent(guild.id)}?lang=${lang}`) : null;
     const components = png && board && link ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(lang === "fr" ? "Classement complet" : "Full rankings").setURL(link))] : [];

@@ -50,20 +50,36 @@ export async function seasonBestRuns(database: Pick<PrismaClient, "dungeonRun"> 
     .sort((a, b) => a.dungeonName.localeCompare(b.dungeonName) || a.difficultyId - b.difficultyId);
 }
 
-/** `compact`: beside the rankings card, one line per dungeon and the five newest boss records (the rest: /dungeon records). */
-export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly BossRecordRow[] = [], compact = false): EmbedBuilder {
+/** The name in English whatever language the uploader's game was in (owner, 22 Dec 2026). */
+const shownDungeon = (row: RecordRow) => dungeonDisplayName({ dungeonName: row.dungeonName, instanceId: row.instanceId });
+
+export const NEWEST_RECORDS = 6, NEWEST_BOSS_RECORDS = 3;
+/** The short text beside the rankings card (28 Dec 2026): the season's newest records first; every other one is in /dungeon records. */
+export function newestRecordsEmbed(rows: readonly RecordRow[], lang: Lang, bosses: readonly BossRecordRow[] = []): EmbedBuilder {
   const fr = lang === "fr";
-  const intro = compact ? (fr ? "Un record par donjon cette saison. Bats le chrono pour y mettre ton groupe." : "One record per dungeon this season. Beat the clock to put your group here.")
-    : fr ? "**Un meilleur temps par donjon et difficulté · saison actuelle**\nRejouer n’ajoute pas d’entrées : il faut battre le chrono. Les noms affichés sont ceux de la guilde."
+  const newest = [...rows].sort((a, b) => (b.endedAt?.getTime() ?? 0) - (a.endedAt?.getTime() ?? 0)).slice(0, NEWEST_RECORDS);
+  const lines = newest.map(row => {
+    const difficulty = row.difficultyId > 1 ? difficultyName(row.difficultyId) : "";
+    return `**${formatDuration(row.durationSec)}** · **${escapeMarkdown(shownDungeon(row))}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n-# ${row.players.map(name => escapeMarkdown(name)).join(", ").slice(0, 300)}`;
+  });
+  if (!rows.length) lines.push(fr ? "Le premier donjon terminé ouvrira le tableau." : "The first completed dungeon will open the board.");
+  const more = rows.length - newest.length;
+  lines.push(more > 0 ? (fr ? `Les ${more} autres meilleurs temps : \`/dungeon records\`` : `The ${more} other best times: \`/dungeon records\``) : (fr ? "Tous les records : `/dungeon records`" : "Every record: `/dungeon records`"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "⏱️ Derniers records de la guilde" : "⏱️ The guild's newest records").setDescription(lines.join("\n"));
+  const bossLines = bossRecordLines(bosses.slice(0, NEWEST_BOSS_RECORDS), 900);
+  if (bossLines.length) embed.addFields({ name: fr ? "⚔️ Derniers boss tués le plus vite" : "⚔️ Newest fastest boss kills", value: bossLines.join("\n") });
+  return embed;
+}
+
+export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly BossRecordRow[] = []): EmbedBuilder {
+  const fr = lang === "fr";
+  const intro = fr ? "**Un meilleur temps par donjon et difficulté · saison actuelle**\nRejouer n’ajoute pas d’entrées : il faut battre le chrono. Les noms affichés sont ceux de la guilde."
     : "**One fastest clear per dungeon and difficulty · current season**\nRepeats add no entries: beat the clock to improve. Only guild members are listed.";
   const lines = [intro];
   let shown = 0;
   for (const row of rows) {
     const difficulty = difficultyName(row.difficultyId);
-    // The name in English whatever language the uploader's game was in (owner, 22 Dec 2026).
-    const dungeon = dungeonDisplayName({ dungeonName: row.dungeonName, instanceId: row.instanceId }), names = row.players.map(name => escapeMarkdown(name)).join(", ");
-    const line = compact ? `**${formatDuration(row.durationSec)}** · **${escapeMarkdown(dungeon)}**${difficulty && row.difficultyId > 1 ? ` · ${escapeMarkdown(difficulty)}` : ""}\n-# ${names}`
-      : `\n🏅 **${escapeMarkdown(dungeon)}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n⏱️ **${formatDuration(row.durationSec)}** · ${names}`;
+    const line = `\n🏅 **${escapeMarkdown(shownDungeon(row))}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n⏱️ **${formatDuration(row.durationSec)}** · ${row.players.map(name => escapeMarkdown(name)).join(", ")}`;
     if (lines.join("\n").length + line.length > 2600) break;
     lines.push(line); shown++;
   }
@@ -72,7 +88,7 @@ export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly Bo
   const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "⏱️ Les meilleurs parcours" : "⏱️ Fastest dungeon clears")
     .setDescription(lines.join("\n"));
   // 9.1: the guild's fastest kill of each boss, all time, newest records first (the run's pull → kill time).
-  const bossLines = bossRecordLines(compact ? bosses.slice(0, 5) : bosses, 900);
+  const bossLines = bossRecordLines(bosses, 900);
   if (bossLines.length) embed.addFields({ name: fr ? "⚔️ Boss tués le plus vite · depuis toujours" : "⚔️ Fastest boss kills · all time", value: bossLines.join("\n") });
   return embed.setFooter({ text: fr ? "Les points de saison restent un classement distinct. Chronos depuis le premier combat." : "Season points remain a separate ranking. Times start at the first pull." });
 }

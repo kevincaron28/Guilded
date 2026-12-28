@@ -71,16 +71,17 @@ describe("one-minute fights", () => {
     expect(() => reroll(r)).toThrow();
   });
 
-  it("offers the main spell evolved from the fourth card", () => {
-    const r = run("mage", "brightvale-1", 5);
+  // with a power per class the first hand holds the class's own power, so the evolution comes one card sooner
+  it.each<[boolean, boolean[]]>([[false, [false, false, false, true]], [true, [false, false, true]]])("offers the main spell evolved in time (class powers: %s)", (powers, hands) => {
+    const r = stageRun("mage", newHero("mage"), "brightvale-1", 5, false, undefined, { powers });
     r.hp = r.maxHp = 100_000;
     const seen: boolean[] = [];
-    for (let i = 0; i < 1800 && seen.length < 4 && r.phase !== "done"; i++) {
+    for (let i = 0; i < 1800 && seen.length < hands.length && r.phase !== "done"; i++) {
       if (r.offers.length) { seen.push(r.offers.some((o) => o.kind === "weapon" && o.awake === true)); choose(r, Math.max(0, r.offers.findIndex((o) => o.kind === "weapon" && o.awake))); continue; }
       pull(r);
       step(r, 1 + ((r.tick >> 5) & 15));
     }
-    expect(seen).toEqual([false, false, false, true]);
+    expect(seen).toEqual(hands);
     expect(r.weapons[0]!.awake).toBe(true);
   });
 

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
 import {
-  ALL_PASSIVES, ALL_WEAPONS, ARSENAL_PASSIVES, ARSENAL_WEAPONS, ENGINE_VERSION, LEGACY_ENGINE, MAX_TOTEMS, MONSTERS, PASSIVES, PASSIVE_STEP, WEAPONS,
+  ALL_PASSIVES, ALL_WEAPONS, ARSENAL_PASSIVES, ARSENAL_WEAPONS, ENGINE_VERSION, HEROES, LEGACY_ENGINE, MAX_TOTEMS, MONSTERS, PASSIVES, PASSIVE_STEP, WEAPONS,
   choose, createDailyRun, createPartyRun, createRun, createStageRun, dailySeed, offersFor, passiveDef, step, stepParty, weaponDef, weaponStats,
   type PartyRun, type RunMods, type RunState, type SpawnEvent, type WeaponId
 } from "./engine";
@@ -99,7 +99,14 @@ describe("Trash Pull 1.3's arsenal", () => {
     expect(run.dealt).toHaveLength(ALL_WEAPONS.length);
     const seen = new Set<string>();
     for (let level = 2; level < 60; level++) for (const o of offersFor(run, level, 0)) if (NEW_IDS.has(o.id)) seen.add(o.id);
-    expect(seen.size).toBe(NEW_IDS.size);
+    expect(seen.size).toBeGreaterThan(0);
+    // each class sees its own share of the new cards; together the nine classes see every one, and so does one class without powers
+    const all = new Set<string>(), alone = new Set<string>();
+    for (const h of HEROES) { const r = stageRun(h.id, { ...newHero(h.id), level: 20 }, "frosthollow-1", 4242); for (let level = 2; level < 60; level++) for (const o of offersFor(r, level, 0)) if (NEW_IDS.has(o.id)) all.add(o.id); }
+    expect(all.size).toBe(NEW_IDS.size);
+    const classic = stageRun("mage", { ...newHero("mage"), level: 20 }, "frosthollow-1", 4242, false, undefined, { powers: false });
+    for (let level = 2; level < 60; level++) for (const o of offersFor(classic, level, 0)) if (NEW_IDS.has(o.id)) alone.add(o.id);
+    expect(alone.size).toBe(NEW_IDS.size);
     // the same stage without the arsenal never offers them
     const plain = { ...run, mods: { ...run.mods!, arsenal: false } };
     for (let level = 2; level < 60; level++) for (const o of offersFor(plain, level, 0)) expect(NEW_IDS.has(o.id)).toBe(false);

@@ -29,19 +29,6 @@ jobs:
       - run: mkdir -p apk && cp mobile/android/app/build/outputs/apk/release/*.apk apk/new.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: allies-apk, path: apk, retention-days: 3 }
-  before:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env: { MODE: allies }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh run download 52162483525 -n apks -D apk
-      - run: pip install --user pillow || pip install --user --break-system-packages pillow
-      - run: bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-allies-before
-      - if: always()
-        env: { T: "${{ github.token }}" }
-        run: bash scripts/phone-publish.sh allies-before
   after:
     needs: build
     runs-on: ubuntu-latest
@@ -52,7 +39,7 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh run download ${{ github.run_id }} -n allies-apk -D apk
       - run: pip install --user pillow || pip install --user --break-system-packages pillow
-      - run: bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-allies-after
+      - run: bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-allies-final
       - if: always()
         env: { T: "${{ github.token }}" }
-        run: bash scripts/phone-publish.sh allies-after
+        run: bash scripts/phone-publish.sh allies-final

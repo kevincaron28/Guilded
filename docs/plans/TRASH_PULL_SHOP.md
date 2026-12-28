@@ -2,8 +2,8 @@
 
 Kevin, 27 December 2026: "Where are trashpull in gsme shop? start researching and creating cosmetics and shop items for micro
 transactions maybe use po2 as insparation" ("po2" read as Path of Exile 2). Built on branch `claude/trash-pull-shop`. **Nothing is on
-sale**, and no player sees the shop: `mobile/src/game/shopOpen.ts` says whether a build shows it and whether its packs sell, both are off, and both wait for his yes. Aimed at the 2 February update,
-not at the 7 January launch.
+sale**, and no player sees the shop: `mobile/src/game/shopOpen.ts` says whether a build shows it (on for 1.4.0, not merged yet) and whether its packs sell (off, Kevin's yes). It opens
+with the first update after the 7 January launch; the sale is aimed at the 2 February update.
 
 ## What Path of Exile 2 does
 
@@ -105,7 +105,7 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
 - **Open, with purchases on hold** (Kevin, 27 December 2026, 9:40 PM: "I thinkw e should also launch the store with purchases on hold? and make
   sure everything in the store is top wuality, cool looking and encourages micro transactions"): `OPEN` on, `SALE` off. Players see all 64
   pieces, try one in a fight a day, and get them with the Shinies they earn. The four packs show their size and "Soon", with nothing to press,
-  no price and no date. Suggested for the first update after the January 7 launch; it waits for his yes.
+  no price and no date. It comes with 1.4.0, the first update after the January 7 launch.
 - **The rework of 28 December 2026**, after a critical look at every piece in the game: the six PULLs were one ring in six colours and now each
   has its own shape on the ground (`scripts/shop_sigils.py`); the eight trails are larger and brighter; six colours changed only the cloth and
   now change the metal, bone or fur and the flame too; the painted frames carry their sign at three places. An outfit shows what was painted
@@ -117,22 +117,24 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
 
 ## Left to do
 
-### Merging it, hidden: January 8, 2027
+### Opening it: version 1.4.0, the first update after January 7
 
-Kevin, 27 December 2026, 8:02 PM ("Yes to 2, 3 and 4", to "say yes to merging it, hidden, on January 8"). Not before the January 7 launch
-(1.3.3) is out for everyone, so nothing new touches that version. The yes covers the merge only. On the day:
+Kevin, 28 December 2026, 5:02 AM: "Plan it for then" (to "Should I plan the store opening for the first update after January 7?"). It takes the
+place of the hidden merge he had agreed to for January 8. The branch holds the update as it would go out: `OPEN` on, `SALE` off, version 1.4.0,
+the news card, and the words in [release-1.4.0.md](../../mobile/store/trash-pull/release-1.4.0.md). **Three yeses are still his: the merge, the send to
+the testers, the public release.** The days are a plan, and Google's review can move them.
 
-1. See in Play Console, or from Kevin, that 1.3.3 is out. If the launch moved, the merge moves with it.
-2. Merge `main` into `claude/trash-pull-shop` and settle any conflict on the branch. Check that no newer migration on `main` comes after
-   `20270516100000_trash_pull_packs`; give the shop's a later date if one does.
-3. Run the phone tests and the full project check (`quality.yml` on the branch). Every job has to be green on the exact commit that is merged.
-4. See that the shop is still hidden: `OPEN` and `SALE` are false in `mobile/src/game/shopOpen.ts` (shop.test.ts checks it),
-   `TRASH_PULL_SHOP_ACCOUNT_FILE` is unset on the bot's server, no `shinies` pack is active on Google Play, and a picture of the home with a normal save shows no Shop button.
-5. Open the pull request, look at other open ones that touch the same files, merge it, and see `main` green.
-6. The bot needs its next usual update to get the new table and the server's part; both do nothing without the key file.
-7. Delete the pictures branch `trash-pull-polish-shop-shots`.
+| When | What | Needs |
+| --- | --- | --- |
+| Until January 7 | The branch stays apart. Take `main` in whenever it changes, and run its checks | - |
+| January 8 | See that the launch version is out for everyone. If the launch moved, all of this moves with it. Take `main` in: no newer migration may come after `20270516100000_trash_pull_packs`. Phone tests, full project check green on the exact commit, pictures. Look at other open pull requests that touch the same files, merge, see `main` green | **Kevin's yes to the merge** |
+| January 8 or 9 | The bot's next usual update: the new table and the server's part, which do nothing without the key file. Store build, `check`, then `testers` | **Kevin's yes to the send** |
+| Once the testers have it | The five-minute phone check in release-1.4.0.md, frame rate with everything worn included | Kevin's phone |
+| Around January 15 | The public release, with the shop's line on the store page and the release words | **Kevin's yes** |
+| February 2 | The sale: server key, four packs, a test purchase, then `SALE` on, in an update of its own | **Kevin's yes, on its own** |
 
-Still separate, each on its own yes: the server's key, the packs on Google Play with a test purchase, a release with the shop in it, the sale.
+If something serious is found in 1.4.0, set `OPEN` back to false in the next version: the earned Shinies and pieces stay in the save, and the shop leaves the home.
+Delete the pictures branch `trash-pull-polish-shop-shots` once it is merged.
 
 - [x] Kevin's yes to build the second currency, its earning and the list above, hidden ("Build it hidden", 27 December 2026).
 - [x] Nine outfits and 18 colours, 8 trails, 6 PULLs, 6 painted frames, the wallet, the new page and the server (27 December 2026).
@@ -142,7 +144,8 @@ Still separate, each on its own yes: the server's key, the packs on Google Play 
       gulps, the crows whirl up into the sky (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
 - [x] Prices settled (Kevin, 27 December 2026, "Keep these prices"): outfits 400 Shinies, wings and companions 300, finishers and PULLs 200, colours, trails and frames 100.
 - [x] The weakest pieces redrawn, and looks shown together (28 December 2026).
-- [ ] Open the store with purchases on hold: Kevin's yes, with an update of its own.
+- [x] Open the store with purchases on hold, with the first update after January 7 (Kevin, 28 December 2026: "Plan it for then"). Built as 1.4.0 on the branch.
+- [ ] Merge 1.4.0, send it to the testers, make it public: each Kevin's own yes.
 - [ ] The server's key: a Google service account with access to orders, only Kevin can approve it in Play Console.
 
 - [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). The date is still his to confirm.

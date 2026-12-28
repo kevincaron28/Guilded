@@ -89,7 +89,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
   const buy = item.embers ? <GoldButton label={missing > 0 ? sh(lang, "short", { n: missing }) : sh(lang, "buyEmbers", { n: item.embers })} disabled={missing > 0} onPress={() => change((a) => { buyWithEmbers(a, item.id); })} style={{ flex: 1.15 }} />
     : first ? <GoldButton quiet label={sh(lang, "needs", { of: first.name[lang] })} onPress={() => pick(first.id)} style={{ flex: 1.15 }} room={width * 0.42} />
     : missing > 0 ? <GoldButton label={sh(lang, "toGo", { n: missing })} onPress={() => setPurse(true)} style={{ flex: 1.15 }}><Coins n={sh(lang, "toGo", { n: missing })} /></GoldButton>
-    : <GoldButton label={sh(lang, sure === item.id ? "sure" : "buy", { n: item.shinies! })} onPress={() => { if (sure === item.id) change((a) => { buyWithShinies(a, item.id); }); else setSure(item.id); }} style={{ flex: 1.15 }}><Coins n={sh(lang, sure === item.id ? "sure" : "buy", { n: item.shinies! })} /></GoldButton>;
+    : <GoldButton label={sh(lang, sure === item.id ? "sure" : SALE_OPEN ? "buy" : "get", { n: item.shinies! })} onPress={() => { if (sure === item.id) change((a) => { buyWithShinies(a, item.id); }); else setSure(item.id); }} style={{ flex: 1.15 }}><Coins n={sh(lang, sure === item.id ? "sure" : SALE_OPEN ? "buy" : "get", { n: item.shinies! })} /></GoldButton>;
 
   return <View style={st.page}>
     <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}>
@@ -111,7 +111,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
             <View key={k} style={st.earn}><Text style={[say.body, { flex: 1, textAlign: "left" }]}>{sh(lang, k)}</Text><Image source={COIN} style={st.coin} /><Text style={st.earnText}>+{n}</Text></View>)}
         </Panel>
         <Panel color="#a8782c" style={{ gap: 8 }}>
-          <Text style={st.name} accessibilityRole="header">{sh(lang, "packsTitle")}</Text>
+          <Text style={st.name} accessibilityRole="header">{sh(lang, SALE_OPEN ? "packsTitle" : "packsHold")}</Text>
           {!SALE_OPEN ? <>
             {/* on hold: what there will be, and nothing to press */}
             <View style={st.packs}>{PACKS.map((p) => <View key={p.id} accessible accessibilityLabel={`${p.n} ${sh(lang, "coins")}, ${sh(lang, "soon")}`} style={[st.pack, st.packSoon]}>
@@ -185,7 +185,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
             : <View style={st.buttons}>{buy}
               {plate ? null : <GoldButton quiet label={sh(lang, "tryIt")} disabled={tried} onPress={tryIt} style={{ flex: 1 }} room={width * 0.36} />}
             </View>}
-          {owned ? null : sure === item.id ? <Text style={say.small} accessibilityLiveRegion="polite">{sh(lang, "sureNote")}</Text> : money ? <Text style={say.small}>{sh(lang, "worth", { n: item.shinies!, price: money })}</Text> : null}
+          {owned ? null : sure === item.id ? <Text style={say.small} accessibilityLiveRegion="polite">{sh(lang, SALE_OPEN ? "sureNote" : "getNote")}</Text> : money ? <Text style={say.small}>{sh(lang, "worth", { n: item.shinies!, price: money })}</Text> : null}
           {all && lacking ? <Text style={say.small}>{sh(lang, "wholeCost", { n: lacking })}</Text> : null}
           {!owned && tried ? <Text style={say.small}>{sh(lang, "tried")}</Text> : null}
           <Text style={[say.small, { opacity: 0.85 }]}>{sh(lang, item.embers ? "fairEmbers" : "fair")}</Text>

@@ -54,8 +54,8 @@ describe("The shop", () => {
     expect(lookOf(color)).toBe(lookOf(set));
   });
 
-  it("is not in the game yet, and sells nothing (shopOpen.ts: Kevin's word, and an update)", () => {
-    expect([SHOP_OPEN, SALE_OPEN]).toEqual([false, false]);
+  it("is open, and sells no coins yet (shopOpen.ts: each is Kevin's word, and an update)", () => {
+    expect([SHOP_OPEN, SALE_OPEN]).toEqual([true, false]);
   });
 
   it("asks prices a pack can match, with every outfit in two more colours at the same price", () => {

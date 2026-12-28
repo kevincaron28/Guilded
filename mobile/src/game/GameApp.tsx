@@ -35,6 +35,7 @@ import { SHOP_ART } from "./shopArt";
 import type { Outfit } from "./shop";
 import { shinies } from "./shinies";
 import { useShinies } from "./useShinies";
+import { SHOP_OPEN } from "./shopOpen";
 import { sh } from "./shopWords";
 import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
@@ -325,7 +326,7 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
     ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : []),
     // the shop: only once it has opened (useShinies.ts), never with a red mark
-    ...(!fresh && account?.shiny ? [{ key: "shop", label: sh(lang, "title"), sub: `${shinies(account)}`, art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
+    ...(!fresh && account?.shiny && (SHOP_OPEN || account.shiny.bought > 0) ? [{ key: "shop", label: sh(lang, "title"), sub: `${shinies(account)}`, art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
   ];
   // one notice at a time, over the scene: the sign-up gift, a streak's gift, what is new, what just opened, the reminder's question
   const notice = giftNews ? <DragonfireNews lang={lang} hero={heroId} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>

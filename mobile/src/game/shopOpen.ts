@@ -3,8 +3,9 @@
 // what its reviewers see is what players get. Turning either on is Kevin's word, one line here, and an update.
 import { DEMO_HOLD, DEMO_STORE } from "../ads/demoStore";
 
-/** The shop is on the home, its pieces can be tried and got with Shinies earned by playing. */
-const OPEN = false;
+/** The shop is on the home, its pieces can be tried and got with Shinies earned by playing. On for 1.4.0, the first update after the
+ * January 7 launch (Kevin, 28 December 2026: "Plan it for then"). */
+const OPEN = true;
 /** Shinies can be bought in packs too (Google Play has to sell them, and the server has to check them: ads/packs.ts). Before that the packs say "Soon". */
 const SALE = false;
 

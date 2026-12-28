@@ -17,6 +17,10 @@ name another game or company. Tester feedback (13 December 2026) asked for this 
 "One purchase removes them for good. A supporter pack adds looks only, never power. No account needed." / "Un seul achat les
 retire pour de bon. Un pack mécène ajoute du style, jamais de puissance. Aucun compte nécessaire."
 
+**Draft, only with version 1.4.0, the update that opens the shop** (Kevin's yes first): one more line under "PLAY YOUR WAY", before the last one:
+"• A shop of outfits, wings and companions, earned by playing" / under "JOUE COMME TU VEUX": "• Une boutique de tenues, d'ailes et de compagnons, à gagner en jouant".
+When coin packs go on sale, both lines and the ads paragraph have to say so on the same day.
+
 ## English (en-US)
 
 **Short description (80 max, 80 used):**

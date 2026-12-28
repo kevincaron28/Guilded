@@ -8,6 +8,7 @@ import { normalizeProfessionName, professionSlug } from "./profession-names.js";
 import { displayCharacterName, emptyNameBook, loadFullNameBook, type FullNameBook } from "./character-display.js";
 import { nullItemDataProvider, type ItemDataProvider } from "./item-preview-data.js";
 import { categoryOf } from "./recipe-categories.js";
+import { compareProfessions, COPY_SELECT, withoutOldCopies } from "./character-copies.js";
 import { createHash } from "node:crypto";
 import { professionCategoryMessages, professionSummaryEmbed, type CategoryMessage } from "./profession-messages.js";
 
@@ -78,8 +79,9 @@ const pkey = (value: string) => professionSlug(value);
 /** Everything the profession posts and the gallery show, grouped by profession (spelling variants merged). */
 export async function loadProfessionPosts(db: Db, guildId: string, names: FullNameBook = emptyNameBook): Promise<ProfessionPost[]> {
   const shown = (name: string) => displayCharacterName(name, names);
-  const skills = await db.professionSkill.findMany({ where: { character: { member: { guildId, status: "ACTIVE" } } },
-    select: { profession: true, skillLevel: true, character: { select: { name: true, lastSeenAt: true } } } });
+  // An old copy of a character (its first name alone, another realm spelling) gives no skills beside the current one.
+  const skills = withoutOldCopies(await db.professionSkill.findMany({ where: { character: { member: { guildId, status: "ACTIVE" } } },
+    select: { profession: true, skillLevel: true, character: { select: COPY_SELECT } } }), row => row.character, compareProfessions);
   const recipes = await db.recipeKnown.findMany({ where: { guildId }, select: { character: true, profession: true, itemKey: true, itemName: true, scannedAt: true },
     orderBy: [{ itemName: "asc" }, { character: "asc" }] });
   const seenByName = new Map<string, Date | null>(skills.map(row => [key(row.character.name), row.character.lastSeenAt]));

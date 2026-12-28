@@ -6,6 +6,7 @@
 import { realmKey, characterReference, foreverSameName } from "../../companion/character-identity.mjs";
 import { resolveCharacter } from "./character-ref.js";
 import { currentEdition } from "./edition-context.js";
+import { compareCopies, sameStoredCharacter, type CopyRow } from "./character-copies.js";
 
 /** Manual pickers may use IDs, qualified names or an unambiguous bare name. */
 export function selectedCharacter<T extends { id?: string; name: string; realm: string; displayName?: string | null }>(characters: readonly T[], value: string): T | undefined {
@@ -39,6 +40,11 @@ export function findCharacter<T extends { name: string; realm: string; gameEditi
   const sameName = characters.filter((candidate) => candidate.name.toLowerCase() === wanted && inEdition(candidate));
   const exact = sameName.find((candidate) => realmKey(candidate.realm) === realmKey(realm));
   if (exact) return exact;
+  // One member's character stored under two realm spellings is one character, not an ambiguity (a third row was made, or data dropped).
+  if (sameName.length > 1 && (gameEdition ?? "forever") === "forever") {
+    const [first, ...rest] = [...sameName].sort((a, b) => compareCopies(a as CopyRow, b as CopyRow));
+    if (rest.every((row) => sameStoredCharacter(first as CopyRow, row as CopyRow))) return first;
+  }
   if (sameName.length) return sameName.length === 1 && (gameEdition ?? sameName[0]?.gameEdition ?? "forever") === "forever" ? sameName[0] : undefined;
   return gameEdition === undefined || gameEdition === "forever" ? looseForeverMatch(characters, name, gameEdition) : undefined;
 }

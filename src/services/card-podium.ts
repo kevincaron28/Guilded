@@ -15,14 +15,14 @@ import type { ScoreCard, WeeklyIcon, WeeklyVisual } from "./score-card.js";
 const PAD = 56, BANNER = 172, BODY = "#15110d";
 export const PODIUM_TOP = 30;
 
-interface Metal { light: string; dark: string; ring: string; ink: string; text: string; wash: string }
+export interface Metal { light: string; dark: string; ring: string; ink: string; text: string; wash: string }
 const METALS: Metal[] = [
   { light: "#fff0a8", dark: "#c8921c", ring: "#fff7cf", ink: "#3b2a05", text: "#ffd84d", wash: "#e0b84a" },
   { light: "#f6f8fb", dark: "#8f9ba8", ring: "#ffffff", ink: "#1f2630", text: "#e3e9f0", wash: "#aab6c3" },
   { light: "#f6c08e", dark: "#9a5a2a", ring: "#ffe2c4", ink: "#3a1f0a", text: "#f0b07a", wash: "#c9854f" }
 ];
 const SEG = ["#7c8cff", "#22c4b0", "#ff6f5e"] as const;
-const metalFor = (rank: number) => METALS[Math.min(3, Math.max(1, rank)) - 1]!;
+export const metalFor = (rank: number) => METALS[Math.min(3, Math.max(1, rank)) - 1]!;
 
 let uid = 0;
 const nextId = (prefix: string) => `${prefix}${uid++ % 100000}`;
@@ -41,7 +41,7 @@ async function bannerLayer(card: ScoreCard, bh: number): Promise<OverlayOptions>
 }
 
 /** A medal: the painted medal and ribbon when its picture loads, else a gradient disc on a drawn ribbon. The rank number is drawn on top as text. */
-async function medal(c: CardCanvas, cx: number, cy: number, r: number, rank: number, metal: Metal): Promise<void> {
+export async function medal(c: CardCanvas, cx: number, cy: number, r: number, rank: number, metal: Metal): Promise<void> {
   const art = `medal-${["gold", "silver", "bronze"][Math.min(3, Math.max(1, rank)) - 1]}` as PodiumArt, width = Math.round(r * 2.0);
   if (hasArt(art)) c.raw(artImage(art, cx - width / 2, cy - width * MEDAL_CENTRE, width));
   else {
@@ -68,7 +68,7 @@ function stackedBar(c: CardCanvas, x: number, y: number, w: number, h: number, p
   c.raw(`<defs><clipPath id="${clip}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/></clipPath></defs><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#ffffff" fill-opacity="0.13"/><g clip-path="url(#${clip})">${segs}</g>`);
 }
 
-function arrow(c: CardCanvas, x: number, y: number, move: number | "new" | undefined, tint: string): void {
+export function arrow(c: CardCanvas, x: number, y: number, move: number | "new" | undefined, tint: string): void {
   if (move === "new") c.raw(`<circle cx="${x}" cy="${y}" r="5" fill="${tint}"/>`);
   else if (typeof move === "number" && move !== 0) c.raw(`<path d="${move > 0 ? `M${x - 6} ${y + 5} L${x + 6} ${y + 5} L${x} ${y - 6} Z` : `M${x - 6} ${y - 5} L${x + 6} ${y - 5} L${x} ${y + 6} Z`}" fill="${move > 0 ? "#86e66a" : "#ff8a7a"}"/>`);
 }

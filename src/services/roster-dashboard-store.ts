@@ -7,6 +7,7 @@ import { characterName } from "./character-display.js";
 import { attachRosterActivity } from "./roster-activity.js";
 import { loadRosterGaps, type RosterGaps } from "./roster-gaps.js";
 import { loadRosterPresence, withoutDeparted } from "./roster-presence.js";
+import { professionsOf, withoutOldCopies } from "./character-copies.js";
 import { loadRosterVisual, type RosterVisual } from "./roster-visual.js";
 
 export const ROSTER_LIMIT = 1_000;
@@ -80,7 +81,7 @@ export async function loadRosterSnapshot(database: Pick<Prisma.TransactionClient
       // Bounded, explicit field selections: never include notes, credentials or Discord IDs.
       const linked = await database.character.findMany({
         where: { ...where, member: { guildId, status: "ACTIVE", isTest: false } },
-        select: { id: true, name: true, displayName: true, realm: true, className: true, race: true, level: true, memberId: true, isMain: true, updatedAt: true, lastSeenAt: true, professions: { select: { profession: true, skillLevel: true } } },
+        select: { id: true, name: true, displayName: true, realm: true, className: true, race: true, level: true, memberId: true, gameEdition: true, wowId: true, professionsUpdatedAt: true, isMain: true, updatedAt: true, lastSeenAt: true, professions: { select: { profession: true, skillLevel: true } } },
         orderBy: [{ name: "asc" }, { realm: "asc" }, { id: "asc" }], take: ROSTER_LIMIT + 1
       });
       const unclaimed = await database.unclaimedCharacter.findMany({
@@ -91,13 +92,15 @@ export async function loadRosterSnapshot(database: Pick<Prisma.TransactionClient
       const presence = database.guildRosterEntry ? await loadRosterPresence({ guildRosterEntry: database.guildRosterEntry }, guildId, guild.edition) : [];
       const stillHere = withoutDeparted(unclaimed.map((row) => ({ ...row, key: characterKey(row.name, row.realm, gameEditionOf({ gameEdition: guild.edition })) })), presence);
       const characters = new Map<string, RosterCharacter>();
-      for (const row of [...linked, ...stillHere]) {
+      // One row per character: an old copy (its first name alone, another realm spelling) is left out; the professions are the newest copy's.
+      for (const row of [...(guild.edition === "forever" ? withoutOldCopies(linked, (item) => item) : linked), ...stillHere]) {
         const key = characterKey(row.name, row.realm, gameEditionOf({ gameEdition: guild.edition }));
         if (characters.has(key)) continue; // A linked record wins over stale discovery data.
+        const skills = "memberId" in row && guild.edition === "forever" ? professionsOf(linked, row).professions : row.professions;
         characters.set(key, { key, name: characterName(row), realm: row.realm, className: row.className, race: row.race,
           ...("memberId" in row ? { characterId: row.id, updatedAt: row.updatedAt } : {}),
           level: row.level, memberId: "memberId" in row ? row.memberId : null, isMain: "isMain" in row ? row.isMain : null,
-          professions: rosterProfessions(row.professions), professionSkills: rosterProfessionSkills(row.professions), refreshedAt: row.lastSeenAt });
+          professions: rosterProfessions(skills), professionSkills: rosterProfessionSkills(skills), refreshedAt: row.lastSeenAt });
       }
       const truncated = linked.length > ROSTER_LIMIT || unclaimed.length > ROSTER_LIMIT || characters.size > ROSTER_LIMIT;
       return { guild, characters: [...characters.values()].slice(0, ROSTER_LIMIT).sort((a, b) => a.name.localeCompare(b.name) || a.realm.localeCompare(b.realm)), truncated };

@@ -4,6 +4,7 @@ import { mergeProfessionSkills } from "./profession-names.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import type { AddonCharacter } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
+import { isFirstNameOnly } from "./character-copies.js";
 import { normalizeClassName, normalizeRaceName } from "./character-import.js";
 import { characterKey, foreverSameName } from "../../companion/character-identity.mjs";
 import { parseWowId } from "./character-ref.js";
@@ -120,6 +121,13 @@ async function linkPairedCharacterOnce(database: PrismaClient, guildId: string, 
     // Only the rows that could match this name (it ran over the whole server's characters, joined to their members, for the
     // uploader and again for each alt: 3.6-4.7 s of an upload on 16 November). findCharacter's candidates all share the first name.
     const characters = await tx.character.findMany({ where: pairingCandidatesWhere(guildId, self) });
+    // An old saved file still names a character by its first name alone ("Lebowski"), beside this member's full names of that first name:
+    // that is a leftover of one of them (which one, nobody recorded), never a new character
+    // and never news about an old row. It made the double behind the wrong level 60 card.
+    if (gameEditionOf(self) === "forever" && parseWowId(self.id) === null && isFirstNameOnly(self.name)) {
+      const first = self.name.trim().normalize("NFC").toLowerCase();
+      if (characters.some((row) => row.memberId === memberId && row.name.normalize("NFC").toLowerCase().startsWith(`${first} `))) return "first-name-only" as const;
+    }
     const existing = findCharacter(characters, self.name, self.realm, gameEditionOf(self), parseWowId(self.id));
     if (existing && existing.memberId !== memberId) {
       // Another member has it: stronger proof moves it (history kept, both told, undo), equal proof goes

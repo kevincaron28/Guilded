@@ -22,7 +22,7 @@ const PORTRAIT_CLASSES = new Set(["warrior", "paladin", "hunter", "rogue", "prie
 const portraits = new Map<string, Buffer | null>();
 
 /** The class's Champion portrait (read once, kept), or null for a class without one. */
-async function portrait(className: string | undefined): Promise<Buffer | null> {
+export async function classPortrait(className: string | undefined): Promise<Buffer | null> {
   const key = (className ?? "").toLowerCase().replace(/[^a-z]/g, "");
   if (!PORTRAIT_CLASSES.has(key)) return null;
   if (portraits.has(key)) return portraits.get(key) ?? null;
@@ -32,7 +32,7 @@ async function portrait(className: string | undefined): Promise<Buffer | null> {
   return bytes;
 }
 
-async function roundBadge(bytes: Buffer, size: number): Promise<Buffer | null> {
+export async function roundBadge(bytes: Buffer, size: number): Promise<Buffer | null> {
   const mask = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
   try { return await sharp(bytes).resize(size, size, { fit: "cover" }).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer(); } catch { return null; }
 }
@@ -111,7 +111,7 @@ export async function renderRaidKillCard(visual: RaidKillVisual, art: Buffer): P
 
 async function drawRaider(c: CardCanvas, raider: RaidKillRaider, cx: number, cy: number, size: number, cell: number, faces: { input: Buffer; left: number; top: number }[]) {
   const color = classColor(raider.className);
-  const bytes = await portrait(raider.className);
+  const bytes = await classPortrait(raider.className);
   const round = bytes ? await roundBadge(bytes, size - 6) : null;
   c.raw(`<circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="#16110c" stroke="${color}" stroke-width="3"/>`);
   if (round) faces.push({ input: round, left: Math.round(cx - (size - 6) / 2), top: Math.round(cy - (size - 6) / 2) });

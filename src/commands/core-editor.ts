@@ -184,7 +184,12 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
           const before = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
           const created = await createCoreChannels(interaction.guild, prisma, core.id, { strategies: true });
           // The boss cards follow on their own: Discord takes a few seconds for a dozen messages.
-          void syncCoreStrategies(interaction.guild, prisma, core.id);
+          void syncCoreStrategies(interaction.guild, prisma, core.id).then(async (shown) => {
+            if (shown) return;
+            const fr = (await guildService.getSettings(guildId))?.language === "fr";
+            await i.followUp({ flags: MessageFlags.Ephemeral, content: fr ? "⚠️ Je n'ai pas pu mettre à jour les fiches de stratégie. Vérifie que je peux voir le salon de stratégies de ce core et y écrire, puis réessaie."
+              : "⚠️ I could not update the strategy cards. Check that I can see this core's strategies channel and post in it, then try again." });
+          }).catch(() => undefined);
           const old = await prisma.raidCore.findUnique({ where: { id: core.id } });
           // The roster message moved: the one left in the shared roster channel is removed.
           if (old && before.rosterChannelId !== old.rosterChannelId) {

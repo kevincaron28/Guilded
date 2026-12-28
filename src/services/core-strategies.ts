@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, type Guild as DiscordGuild } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { currentEdition } from "./edition-context.js";
+import { guildEdition } from "./game-edition.js";
 import { bossCard, findStrategyBoss, guidePath, strategyList, strategyRaidFor, type StrategyCard, type StrategyRaid } from "./core-strategy-cards.js";
 
 // A raid core's strategies channel (Kevin, 28 December 2026: "a channel dedicated for each core's strategies", then "Yes, do both"):
@@ -81,7 +81,9 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   const channel = await guild.channels.fetch(core.strategyChannelId).catch(() => null);
   if (channel?.type !== ChannelType.GuildText) return false;
   const lang = (await database.guildSettings.findUnique({ where: { guildId: core.guildId }, select: { language: true } }))?.language === "fr" ? "fr" as const : "en" as const;
-  const raid = strategyRaidFor(core.raidSize, currentEdition());
+  // The core's own guild says its WoW version, not the caller: the owner console and a menu left open have no guild of their own, and a wrong
+  // version would take the cards away.
+  const raid = strategyRaidFor(core.raidSize, await guildEdition(database, core.guildId));
   const rows = new Map(core.strategies.map((row) => [`${row.raidKey}:${row.bossKey}`, row]));
 
   // A message somebody deleted is posted again; any other refusal (a missing permission) stops here.
@@ -97,8 +99,8 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   // Without "Attach Files" there the cards are text cards, as for a raid without a guide.
   const me = guild.members.me;
   const mayAttach = !!me && channel.permissionsFor(me).has(PermissionFlagsBits.AttachFiles);
-  const overview = mayAttach ? await guidePicture(raid, "overview") : null;
-  const list = () => message(strategyList({ raid, guide: !!overview, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
+  const overview = mayAttach && raid?.overview ? await guidePicture(raid, "overview") : null;
+  const list = () => message(strategyList({ raid, guide: mayAttach && !!raid?.guide, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
     planned: new Set((raid?.bosses ?? []).filter((boss) => rows.get(`${raid!.key}:${boss.key}`)?.plan).map((boss) => boss.key)),
     link: (key) => { const id = raid && rows.get(`${raid.key}:${key}`)?.messageId; return id ? `https://discord.com/channels/${guild.id}/${channel.id}/${id}` : null; } }, lang), overview);
   const putList = async (id: string | null) => {

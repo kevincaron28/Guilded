@@ -299,9 +299,8 @@ export async function guildMapFor(db: ViewDb, guildId: string, viewerMemberId: s
     db.character.findMany({ where: { guildId, member: { status: "ACTIVE" } }, select: { name: true, displayName: true, className: true, level: true } })
   ]);
   const byName = new Map<string, CharacterInfo>();
-  for (const character of characters) {
-    byName.set(nameKey(character.name), character);
-    if (character.displayName) byName.set(nameKey(character.displayName), character);
-  }
+  // The character stored under a name wins over one only shown under it (an old "Lebowski" row shown as "Lebowski Holyroller").
+  for (const character of characters) if (character.displayName) byName.set(nameKey(character.displayName), character);
+  for (const character of characters) byName.set(nameKey(character.name), character);
   return { ...buildGuildMapView({ enabled, sharing, viewerMemberId, now, sightings, characters: byName, calls }), ...extras };
 }

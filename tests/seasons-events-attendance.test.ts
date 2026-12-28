@@ -209,15 +209,17 @@ describe("raid attendance for officers", () => {
   });
 
   it("lists members by status, with signups nobody recorded", async () => {
-    const member = (id: string) => ({ memberId: id, member: { discordUserId: `d-${id}` } });
+    const member = (id: string) => ({ memberId: id, member: { discordUserId: `d-${id}`, displayName: `Name_${id}` } });
     const database = { raid: { findFirst: vi.fn(async () => ({ title: "Raid — Core A",
       attendance: [{ ...member("a"), status: "PRESENT" }, { ...member("b"), status: "LATE" }, { ...member("c"), status: "ABSENT" }, { ...member("d"), status: "BENCHED" }],
       signups: [member("a"), member("e")] })) } } as unknown as PrismaClient;
     const list = await buildRaidAttendance(database, "guild", "raid");
-    expect(list).toEqual({ title: "Raid — Core A", present: ["d-a"], late: ["d-b"], benched: ["d-d"], absent: ["d-c"], unrecorded: ["d-e"] });
+    expect(list).toEqual({ title: "Raid — Core A", names: { "d-a": "Name_a", "d-b": "Name_b", "d-c": "Name_c", "d-d": "Name_d", "d-e": "Name_e" }, present: ["d-a"], late: ["d-b"], benched: ["d-d"], absent: ["d-c"], unrecorded: ["d-e"] });
     const fields = raidAttendanceEmbed(list, "fr").toJSON().fields!;
     expect(fields.map(field => field.name)).toEqual(["✅ Présents (1)", "⏰ En retard (1)", "🪑 Sur le banc (1)", "❌ Absents (1)", "❓ Inscrits, non notés (1)"]);
-    expect(fields[0]!.value).toBe("<@d-a>");
+    // Names, not mentions: Discord shows a mention of a member the reader's app has not loaded as "<@number>".
+    expect(fields[0]!.value).toBe("Name\\_a");
+    expect(raidAttendanceEmbed({ ...list, names: {} }, "fr").toJSON().fields![0]!.value).toBe("<@d-a>");
   });
 
   it("stays inside Discord's field limit for a full raid and says so when nothing was recorded", () => {

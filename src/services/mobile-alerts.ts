@@ -200,9 +200,9 @@ async function liveMember(database: PrismaClient, client: Client, guildId: strin
   if (scope.memberRoleId && !member.permissions.has("Administrator") && !member.roles.cache.has(scope.memberRoleId)) return null;
   return member;
 }
-/** A core raid nobody is recruiting for reaches the phones of its core and of those who answered it only, wherever it is posted. */
-const maySeeCoreRaid = (raid: { coreId?: string | null; recruitingAt?: Date | null; signups?: { memberId?: string }[]; core?: { members: { memberId: string }[] } | null }, memberId: string): boolean =>
-  !isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) || [...(raid.core?.members ?? []), ...(raid.signups ?? [])].some(row => row.memberId === memberId);
+/** A core raid nobody is recruiting for reaches the phones of its core and of those down for it (not a "can't come") only, wherever it is posted. */
+const maySeeCoreRaid = (raid: { coreId?: string | null; recruitingAt?: Date | null; signups?: { memberId?: string; status?: string }[]; core?: { members: { memberId: string }[] } | null }, memberId: string): boolean =>
+  !isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) || [...(raid.core?.members ?? []), ...(raid.signups ?? []).filter(row => row.status !== "CANCELLED")].some(row => row.memberId === memberId);
 async function canSeeRaid(member: GuildMember, channelId: string | null): Promise<boolean> {
   if (!channelId) return true;
   const channel = await member.guild.channels.fetch(channelId);

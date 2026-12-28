@@ -11,17 +11,22 @@ export const isPrivateRaid = (raid: PrivacyRaid): boolean => !!raid.coreId && !r
 /** Raids the whole guild may see. Use inside AND: it is an OR of its own. */
 export const PUBLIC_RAID_WHERE = { OR: [{ coreId: null }, { recruitingAt: { not: null } }] } satisfies Prisma.RaidWhereInput;
 
-/** Raids one member may see: the public ones, their own cores' (bench and trial included) and those they already answered. */
+/**
+ * Raids one member may see: the public ones, their own cores' (bench and trial included) and those they are down for. A "can't come" row
+ * shows nobody a private raid: the phone's absence planner writes one without the member knowing the raid, and an officer removing
+ * somebody leaves one too. A core member who can't come still sees it, as the core's.
+ */
 export const visibleRaidWhere = (memberId: string): Prisma.RaidWhereInput => ({ OR: [
   ...PUBLIC_RAID_WHERE.OR,
   { core: { is: { members: { some: { memberId } } } } },
-  { signups: { some: { memberId } } }
+  { signups: { some: { memberId, status: { not: "CANCELLED" } } } }
 ] });
 
 type CoreChannels = { signupChannelId: string | null; chatChannelId: string | null };
 type GuildChannels = { raidSignupChannelId?: string | null; coreChannelId?: string | null; notifyChannelId?: string | null; wowChatChannelId?: string | null };
 
-const sharedChannels = (settings: GuildChannels | null) =>
+/** The channels the guild uses for everyone. */
+export const sharedChannels = (settings: GuildChannels | null) =>
   new Set([settings?.raidSignupChannelId, settings?.coreChannelId, settings?.notifyChannelId, settings?.wowChatChannelId]);
 
 /**
@@ -45,10 +50,12 @@ export function raidPingChannel(raid: PrivacyRaid & { signupChannelId: string | 
 /** The channels a raid's signup post belongs in, the main one first. */
 export function raidPostChannels(raid: PrivacyRaid, core: CoreChannels | null, settings: GuildChannels | null): { main: string | null; core: string | null } {
   if (isPrivateRaid(raid)) return { main: corePrivateChannel(core, settings), core: null };
-  return { main: settings?.raidSignupChannelId ?? null, core: raid.coreId ? core?.signupChannelId ?? null : null };
+  // The core's copy stays where the private post was (its chat, when it has no sign-up channel): elsewhere that post would go stale,
+  // and be made a second time when recruiting stops.
+  return { main: settings?.raidSignupChannelId ?? null, core: raid.coreId ? corePrivateChannel(core, settings) ?? core?.signupChannelId ?? null : null };
 }
 
-/** One upcoming raid and who may see it: null = the whole guild, else its core's members and everyone who answered it. */
+/** One upcoming raid and who may see it: null = the whole guild, else its core's members and everyone down for it (not a "can't come"). */
 export interface RaidViewers {
   id: string; at: Date; viewers: ReadonlySet<string> | null;
   /** Private raids: who made it (Discord user id) and the core's characters, for the one invite-only in-game event (addon Calendar.lua). */
@@ -61,10 +68,10 @@ export async function raidViewers(database: Pick<PrismaClient, "raid">, guildId:
     where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 3 * 3_600_000), lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 60,
     select: { id: true, scheduledAt: true, coreId: true, recruitingAt: true, createdBy: true,
-      core: { select: { members: { select: { memberId: true, character: { select: { name: true } } } } } }, signups: { select: { memberId: true } } }
+      core: { select: { members: { select: { memberId: true, character: { select: { name: true } } } } } }, signups: { select: { memberId: true, status: true } } }
   });
   return raids.map((raid) => ({ id: raid.id, at: raid.scheduledAt,
-    viewers: isPrivateRaid(raid) ? new Set([...(raid.core?.members ?? []), ...raid.signups].map((row) => row.memberId)) : null,
+    viewers: isPrivateRaid(raid) ? new Set([...(raid.core?.members ?? []), ...raid.signups.filter((row) => row.status !== "CANCELLED")].map((row) => row.memberId)) : null,
     ...(isPrivateRaid(raid) ? { createdBy: raid.createdBy, invite: [...new Set((raid.core?.members ?? []).flatMap((row) => row.character ? [row.character.name.slice(0, 40)] : []))].slice(0, 60) } : {}) }));
 }
 

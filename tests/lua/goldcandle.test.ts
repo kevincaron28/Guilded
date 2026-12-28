@@ -2031,6 +2031,104 @@ describe("GoldCandle", () => {
     expect(run(`return #NS.debugLog`)).toBe("0");
   });
 
+  describe("new on the auction house (GL5)", () => {
+    // AddOns\\GoldCandleData\\Prices.lua with the companion's new items: { hour first seen, market price then }.
+    const NEWS = `NOW = 1800000000; GetServerTime = function() return NOW end; H = math.floor(NOW / 3600)
+      ITEMS[7910] = { "Star Ruby", 2, 20, 1000 }; ITEMS[13491] = { "Recipe: Elixir of the Mongoose", 2, 1, 1500 }
+      GoldCandleMarketData = { v = 1, written = NOW, region = "us", ruleset = "pvp", guessed = false, houses = { Horde = { house = 113, t = NOW - 600, items = {
+        [4306] = { 1100, 1200, 40, 950, 200 }, [7910] = { 60000, 62000, 3, 60000, 0 }, [13491] = { 950000, 950000, 1, 950000 },
+        [2592] = { 400, 380, 0, 360, 9 }, [2589] = { 50, 60, 900, 55, 5000 } },
+        new = { [4306] = { H - 50, 1000 }, [7910] = { H - 5, 80000 }, [13491] = { H - 20, 950000 }, [2592] = { H - 10, 500 }, [2589] = { H - 80, 90 }, [99] = { H - 1, 5 } } } } }`;
+    const ids = () => run(`local o = {} for _, e in ipairs(NS.newItems()) do o[#o + 1] = e.id end return table.concat(o, ",")`);
+    const rows = () => run(`local o = {} for _, r in ipairs(NS.listRows()) do o[#o + 1] = (r.name or "") .. "|" .. (r.a or "") .. "|" .. (r.b or "") .. "|" .. (r.c or "") end return table.concat(o, "\\n")`).replace(/\|c[0-9a-f]{8}|\|r/g, "");
+
+    it("lists what sells first, then the newest, from the last 3 days and listed now", () => {
+      setup(); run(NEWS);
+      // 2592 is sold out, 2589 was first seen 80 hours ago, 99 has no price row.
+      expect(ids()).toBe("4306,7910,13491");
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      const shown = rows();
+      expect(shown).toContain("New on the auction house, last 3 days: 3. Click here to search them all.");
+      expect(shown).toMatch(/Silk Cloth\|x40\|11s\|first 10s {2}\+10%/);
+      expect(shown).toMatch(/Star Ruby\|x3\|6g\|first 8g {2}-25%/);
+      expect(shown).toMatch(/Mongoose\|x1\|95g\|first 95g {2}steady/);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("never puts a first price under the title Profit", () => {
+      setup(); run(NEWS);
+      const header = () => run(`return table.concat(NS.listTitles(), "|")`);
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      // New items alone: the column is the first price.
+      expect(header()).toBe("Item|Qty|Price|First price");
+      // With great deals above them, each part's own line has its title.
+      run(`for d = 4, 1, -1 do NS.recordScan(2850, {{ price = 100000, qty = 5 }}, NOW - d * 86400) end
+        NS.recordScan(2850, {{ price = 100000, qty = 5 }}, NOW); NS.house().prices[2850].min = 40000; NS.redraw()`);
+      expect(run(`return #NS.greatDeals()`)).toBe("1");
+      expect(header()).toBe("Item|Qty|Price|");
+      expect(rows()).toMatch(/Great deals from the last whole-house scan: 1\. Click here to search them all\.\|\|\|Profit/);
+      expect(rows()).toMatch(/last 3 days: 3\. Click here to search them all\.\|\|\|First price/);
+      // The search of a new item, then of a deal.
+      run(`NS.startShop(NS.newShopList(NS.newItems())); NS.selectView("shop"); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|First price");
+      run(`NS.stopScan(); NS.startShop(NS.dealShopList(NS.greatDeals())); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|Profit");
+      // Deals alone, as before.
+      run(`GoldCandleMarketData = nil; NS.selectView("buy"); NS.redraw()`);
+      expect(header()).toBe("Item|Qty|Price|Profit");
+      expect(rows()).toMatch(/Great deals from the last whole-house scan: 1\. Click here to search them all\.\|\|\|$/m);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("shows nothing for a companion that doesn't send it, old prices, or /gc market off", () => {
+      setup();
+      expect(ids()).toBe("");
+      run(NEWS);
+      run(`KEEP = GoldCandleMarketData.houses.Horde.new; GoldCandleMarketData.houses.Horde.new = nil`);
+      expect(ids()).toBe("");
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(rows()).not.toContain("New on the auction house");
+      run(`GoldCandleMarketData.houses.Horde.new = { [4306] = "broken", [7910] = {}, [13491] = { 0, 0 } }`);
+      expect(ids()).toBe("");
+      run(`GoldCandleMarketData.houses.Horde.new = KEEP; GoldCandleMarketData.houses.Horde.t = NOW - 90000`);
+      expect(ids()).toBe("");
+      run(`GoldCandleMarketData.houses.Horde.t = NOW - 600; SlashCmdList.GOLDCANDLE("market off")`);
+      expect(ids()).toBe("");
+      run(`SlashCmdList.GOLDCANDLE("market on"); FACTION = "Alliance"`);
+      expect(ids()).toBe("");
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("follows your own newer scan: its price, and no item it found gone", () => {
+      setup(); run(NEWS);
+      run(`NS.recordScan(7910, {{ price = 70000, qty = 2 }}, NOW)`);
+      expect(run(`for _, e in ipairs(NS.newItems()) do if e.id == 7910 then return e.min .. "," .. e.qty end end`)).toBe("70000,2");
+      run(`NS.markMissing({ [7910] = true }, NOW)`);
+      expect(ids()).toBe("7910");
+    });
+
+    it("searches one of each with a click, as a cost and never as a gain", () => {
+      setup(); run(NEWS);
+      expect(run(`local l = NS.newShopList(NS.newItems()); return l[7910].max .. "," .. l[7910].qty .. "," .. l[7910].first .. "," .. tostring(l[7910].deal)`)).toBe("72000,1,80000,nil");
+      run(`fire_event("AUCTION_HOUSE_SHOW"); if not NS.mainWindow() or not NS.mainWindow():IsShown() then NS.toggleWindow() end; NS.selectView("buy"); NS.redraw()
+        LISTINGS[7910] = { { 61000, 2, 801 }, { 90000, 5, 802 } }
+        for _, r in ipairs(NS.listRows()) do if r.id == 7910 then r.onClick() break end end
+        NS.runTimers(); serve(); NS.redraw()`);
+      expect(run(`return NS.currentView()`)).toBe("shop");
+      expect(run(`local r = NS.scan.rows[1]; return #NS.scan.rows .. "," .. r.id .. "," .. r.qty .. "," .. r.price .. "," .. r.state`)).toBe("1,7910,1,61000,todo");
+      expect(rows()).toMatch(/Star Ruby\|x1\|6g 10s\|first 8g/);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("draws again once the game knows a new item's name", () => {
+      setup(); run(NEWS);
+      run(`HELD = ITEMS[7910]; ITEMS[7910] = nil; NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(rows()).toContain("item 7910|");
+      run(`ITEMS[7910] = HELD; fire_event("GET_ITEM_INFO_RECEIVED", 7910, true); NS.runTimers()`);
+      expect(rows()).toContain("Star Ruby|");
+    });
+  });
+
   it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {
     setup();
     run(`TSM_API = { GetCustomPriceValue = function(source, item) if item == "i:2850" and source == "dbmarket" then return 4500 end

@@ -269,8 +269,8 @@ local function applySort()
 end
 
 local function setHeaders(a, b, c, name)
-  list.header[1]:SetText(name or L("Item"))
-  list.header[2]:SetText(a or ""); list.header[3]:SetText(b or ""); list.header[4]:SetText(c or "")
+  list.titles = { name or L("Item"), a or "", b or "", c or "" }
+  for i, text in ipairs(list.titles) do list.header[i]:SetText(text) end
 end
 
 -- Scan views ---------------------------------------------------------------------------
@@ -282,8 +282,8 @@ local KIND_LABEL = { post = "Post", cancel = "Cancel", buy = "Buy", vendor = "Ve
 local function scanSummary(scan)
   local todo, doneN, skip, failed, value, cost = 0, 0, 0, 0, 0, 0
   for _, r in ipairs(scan.rows) do
-    -- Shopping list rows are bought for a use of yours, not resold: they count as cost, not gain.
-    if (r.state == "todo" or r.state == "confirm" or r.state == "busy") and r.list then todo = todo + 1; cost = cost + (r.total or (r.price or 0) * (r.qty or 1))
+    -- Shopping list rows are bought for a use of yours, not resold: they count as cost, not gain. So do new items.
+    if (r.state == "todo" or r.state == "confirm" or r.state == "busy") and (r.list or r.first) then todo = todo + 1; cost = cost + (r.total or (r.price or 0) * (r.qty or 1))
     elseif r.state == "todo" or r.state == "confirm" or r.state == "busy" then todo = todo + 1; value = value + (r.profit or (r.price or 0) * (r.qty or 1))
     elseif r.state == "done" then doneN = doneN + 1
     elseif r.state == "failed" then failed = failed + 1
@@ -319,6 +319,7 @@ local function rowFor(r)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
     elseif r.list then d.c = "|cffb0b0b0" .. string.format(L("list %s"), r.list) .. "|r"
+    elseif r.first then d.c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(r.first)) .. "|r"
     elseif r.kind == "shop" and not r.deal then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
     if r.list then
@@ -355,10 +356,20 @@ local function actionLabel(row)
   return string.format(L("Buy %d for %s"), row.qty or 1, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
+-- New items the game hasn't loaded yet show as "item 123" until their name arrives.
+local namesWanted = {}
+ns.on("GET_ITEM_INFO_RECEIVED", function(id)
+  if namesWanted[id] then namesWanted[id] = nil; ns.refresh() end
+end)
+
 local function drawScan(kindOverride)
   local scan = ns.scan
   local kind = kindOverride or view
-  setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor" or kind == "shop") and L("Profit") or L("Status"))
+  local title = (kind == "buy" or kind == "vendor" or kind == "shop") and L("Profit") or L("Status")
+  -- A search of new items shows each one's first price, never a profit.
+  if kind == "shop" then for _, t in pairs(ns.shopList or {}) do if type(t) == "table" and t.first then title = L("First price"); break end end end
+  local function headers(last) setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), last) end
+  headers(title)
   data = {}
   local status
   if not ns.ahOpen then
@@ -378,14 +389,33 @@ local function drawScan(kindOverride)
         hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
         onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
-      local deals = ns.greatDeals()
+      local deals, fresh = ns.greatDeals(), ns.newItems()
+      -- Profit for the deals, the first price for the new items: with both, each part's own line carries its title.
+      local both = #deals > 0 and #fresh > 0
+      if #fresh > 0 then headers(both and "" or L("First price")) end
+      local function partTitle(text) return both and ("|cff808080" .. text .. "|r") or nil end
       if #deals > 0 then
-        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r",
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r", c = partTitle(L("Profit")),
           onClick = function() ns.startShop(ns.dealShopList(deals)); ns.selectView("shop") end }
         for _, deal in ipairs(deals) do
           data[#data + 1] = { id = deal.id, name = qualityName(deal.id), a = "x" .. (deal.qty or 0), b = ns.money(deal.min), c = "|cff40c040+" .. ns.money(deal.gain) .. "|r",
             hint = string.format(L("Listed at %s%% of its market %s, %s. Click to search it now."), math.floor(100 * deal.min / deal.market + 0.5), ns.money(deal.market), ns.ago(deal.seen)),
             onClick = function() ns.startShop(ns.dealShopList({ deal })); ns.selectView("shop") end }
+        end
+      end
+      -- New on the auction house, from the companion's data: click one, or the first row for all.
+      if #fresh > 0 then
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r", c = partTitle(L("First price")),
+          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click."),
+          onClick = function() ns.startShop(ns.newShopList(fresh)); ns.selectView("shop") end }
+        for _, e in ipairs(fresh) do
+          if not ns.itemInfo(e.id) then namesWanted[e.id] = true end
+          local lines = { string.format(L("First seen %s at %s."), ns.ago(e.at), ns.money(e.first)) }
+          if e.sold > 0 then lines[#lines + 1] = string.format(L("%d sold in the last 24 hours."), e.sold) end
+          lines[#lines + 1] = L("Click to search it now.")
+          data[#data + 1] = { id = e.id, name = qualityName(e.id), a = "x" .. e.qty, b = ns.money(e.min),
+            c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(e.first)) .. "|r  " .. (ns.trendText((e.min - e.first) / e.first) or ""), hint = table.concat(lines, "\n"),
+            onClick = function() ns.startShop(ns.newShopList({ e })); ns.selectView("shop") end }
         end
       end
     end
@@ -2561,6 +2591,7 @@ end
 -- For tests and other addons: the window frame and the rows the list shows now.
 function ns.mainWindow() return window end
 function ns.listRows() return data end
+function ns.listTitles() return list and list.titles or {} end
 
 function ns.showDocked()
   if ns.inCombat() then return end

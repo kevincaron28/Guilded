@@ -403,7 +403,7 @@ local function infoLines(row)
     { L("Price"), money(row.price) .. " |cff9d9d9d" .. L("each") .. "|r" },
     { L("Quantity"), tostring(row.qty or 1) },
     { L("Total"), money(row.actualTotal or row.confirmTotal or row.total) },
-    { row.list and L("Shopping list") or L("Estimated gain"), row.list or money(row.profit) },
+    row.first and { L("First price"), money(row.first) } or { row.list and L("Shopping list") or L("Estimated gain"), row.list or money(row.profit) },
     { L("Limit per unit"), row.maxPrice and money(row.maxPrice) or "-" },
     { L("Why"), reason ~= "" and reason or (row.state == "done" and L("Bought") or "") },
   }

@@ -215,3 +215,51 @@ describe("officer raid view", () => {
     expect(deliveries).toEqual([]);
   });
 });
+
+describe("a raid check that fails for a while", () => {
+  // One phone, checked every minute; Discord is down from minute 2 to 12.
+  const min = (m: number) => new Date(now.getTime() + m * 60_000);
+  const world = () => {
+    vi.spyOn(hostedPilot, "allows").mockReturnValue(true);
+    const raids: Record<string, unknown>[] = [];
+    const device: Record<string, unknown> = { id: `phone-${Math.random()}`, enabled: true, generation: 1, expoPushToken: "ExpoPushToken[abcdefghijk]", locale: "en", snapshot: {}, checkedAt: now,
+      credential: { revokedAt: null, member: { id: "m", guildId: "g", discordUserId: "u", status: "ACTIVE", guild: { discordId: "d" } } } };
+    const queued: string[] = [];
+    const database = { guild: { findFirst: async () => ({ id: "g", scopeKey: "default" }) }, raid: { findMany: async () => [...raids], findFirst: async () => null },
+      mobileDevice: { findFirst: async () => ({ id: device["id"] }), findMany: async () => [{ ...device }], findUnique: async () => device, update: async () => ({}), updateMany: async ({ data }: { data: object }) => { Object.assign(device, data); return { count: 1 }; } },
+      mobileDelivery: { deleteMany: async () => ({}), findMany: async () => [], updateMany: async () => ({ count: 0 }), upsert: async ({ create }: { create: { payload: { kind: string; raidId: string } } }) => { queued.push(`${create.payload.kind}:${create.payload.raidId}`); } },
+      $transaction: async (work: (tx: unknown) => Promise<unknown>): Promise<unknown> => work(database) };
+    const member = { guild: { channels: { fetch: async () => ({ permissionsFor: () => ({ has: () => true }) }) } }, permissions: { has: () => true }, roles: { cache: new Map() } };
+    let down = false;
+    const client = { rest: { get: async () => [] }, guilds: { fetch: async () => { if (down) throw new Error("HTTP 503"); return { members: { fetch: async () => member } }; } } };
+    const check = async (from: number, to: number, failing: boolean) => { down = failing; for (let m = from; m <= to; m++) await runMobileAlerts(database as never, client as never, min(m), vi.fn() as never); };
+    const raid = (id: string, createdAt: Date) => raids.push({ id, title: "Barrow", scheduledAt: min(3 * 1440), createdAt, updatedAt: createdAt, signupChannelId: "c", status: "PLANNED", signups: [] });
+    return { device, queued, check, raid };
+  };
+
+  it("still announces a raid made meanwhile as new, once, and never an older one", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const w = world();
+    await w.check(1, 1, false);
+    w.raid("made-meanwhile", min(3));
+    w.raid("made-yesterday", min(-1440)); // visible to this member only since the outage
+    await w.check(2, 12, true);
+    expect(w.queued).toEqual([]);
+    await w.check(13, 20, false);
+    expect(w.queued).toEqual(["new:made-meanwhile"]);
+    w.raid("older-again", min(5)); // the clock is the last check again, not the start of the outage
+    await w.check(21, 22, false);
+    expect(w.queued).toEqual(["new:made-meanwhile"]);
+  });
+
+  it("starts over when push was turned on again during the failure", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const w = world();
+    await w.check(1, 1, false);
+    w.raid("before-enrolling", min(3));
+    await w.check(2, 8, true);
+    Object.assign(w.device, { generation: 2, checkedAt: min(8), snapshot: {} });
+    await w.check(13, 14, false);
+    expect(w.queued).toEqual([]);
+  });
+});

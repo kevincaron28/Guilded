@@ -49,7 +49,7 @@ function world(over: Record<string, unknown> = {}, language = "en") {
   };
 
   const roles = new Collection([["gm", "Guild Master"], ["officer", "Officer"], ["leader", "Raid Leader"], ["core", "Pull Before Ready"], ["coreofficer", "Pull Before Ready Officer"], ["wow", "World of Warcraft"]]
-    .map(([id, name]) => [id as string, { id: id as string, name: name as string }]));
+    .map(([id, name]) => [id as string, { id: id as string, name: name as string, setName: async () => undefined, delete: async () => undefined }]));
   const channels = new Collection<string, ReturnType<typeof channel>>();
   const channel = (id: string, name: string, type: ChannelType, entries: OverwriteData[] = []) => {
     const cache = new Collection(entries.map((entry) => [String(entry.id), { id: String(entry.id), allow: new PermissionsBitField(entry.allow ?? 0n), deny: new PermissionsBitField(entry.deny ?? 0n) }]));
@@ -65,7 +65,7 @@ function world(over: Record<string, unknown> = {}, language = "en") {
     return made;
   };
   const guild = { id: "discord", members: { me: { id: "bot" } },
-    roles: { everyone: { id: "everyone", permissions: { has: () => true } }, cache: roles, fetch: async (id?: string) => id ? roles.get(id) ?? null : roles, create: async ({ name }: { name: string }) => { const role = { id: `r${next++}`, name }; roles.set(role.id, role); return role; } },
+    roles: { everyone: { id: "everyone", permissions: { has: () => true } }, cache: roles, fetch: async (id?: string) => id ? roles.get(id) ?? null : roles, create: async ({ name }: { name: string }) => { const role = { id: `r${next++}`, name, setName: async () => undefined, delete: async () => undefined }; roles.set(role.id, role); return role; } },
     channels: { cache: channels, fetch: async (id?: string) => id ? channels.get(id) ?? null : channels,
       create: async ({ name, type, permissionOverwrites }: { name: string; type: ChannelType; permissionOverwrites: OverwriteData[] }) => channel(`c${next++}`, name, type, permissionOverwrites) } };
   return { core, rows, database: database as never, guild: guild as never, channels, channel, strategies: () => channels.find((entry) => entry.name.endsWith("-strategies")) };

@@ -22,7 +22,7 @@ for his yes. It holds everything in [1.3.3](release-1.3.3.md), the sign-up rewar
 ```
 Trash Pull 1.3.4: a better team!
 • AI allies spread out: the tank goes in front, the healer stays close
-• They raise you faster and step into safe circles
+• The nearest one raises you, and all of them step into safe circles
 • A new Fights page, with today's boss up front
 • The bar at the bottom is on every main page
 • Fixed: in co-op, a class card you own could come back weaker
@@ -34,7 +34,7 @@ Play a dungeon with AI allies and tell us how they fight.
 ```
 Trash Pull 1.3.4 : une meilleure équipe !
 • Les alliés IA se dispersent : le tank devant, le soigneur tout près
-• Ils te relèvent plus vite et vont dans les cercles sûrs
+• Le plus proche te relève, et tous vont dans les cercles sûrs
 • Une nouvelle page Combats, avec le boss du jour bien en vue
 • La barre du bas est sur chaque page principale
 • Corrigé : en coop, une carte de classe déjà prise pouvait revenir plus faible

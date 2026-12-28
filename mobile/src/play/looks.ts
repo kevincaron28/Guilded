@@ -49,15 +49,16 @@ export const PET_MOVES: Readonly<Record<string, { high?: number; perches?: boole
 };
 /** How a finisher takes the fallen boss: up out of the ground like the hand of bone, down from above, or away into the sky. */
 export const FINISH_MOVES: Readonly<Record<string, "falls" | "gulps" | "lifts">> = { bell_toll: "falls", toad_gulp: "gulps", crow_murder: "lifts" };
-/** The shop's PULL effects: what the blast throws and its colour, in place of the gold one. Same reach, same time. */
-export interface PullLook { bits: readonly string[]; color: Rgb }
+/** The shop's PULL effects, in place of the gold one: the blast's big sign (atlas-shop.ts shop:sign:<name>, scripts/shop_sigils.py), how far
+ * it turns on its way out (radians), what it throws and its colour. Same reach, same time. */
+export interface PullLook { sign: string; turn?: number; bits: readonly string[]; color: Rgb }
 export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {
-  pull_leaf_storm: { bits: LEAVES, color: [1, 0.55, 0.16] },
-  pull_blizzard: { bits: ["flake"], color: [0.62, 0.88, 1] },
-  pull_moth_moon: { bits: ["moth"], color: [0.66, 0.42, 1] },
-  pull_plague_toll: { bits: ["orb", "bubble"], color: [0.63, 1, 0.24] },
-  pull_vigil: { bits: ["flame"], color: [0.26, 0.48, 1] },
-  pull_cherry_gust: { bits: ["petal"], color: [1, 0.42, 0.68] }
+  pull_leaf_storm: { sign: "leaf_storm", turn: 2.4, bits: LEAVES, color: [1, 0.55, 0.16] },
+  pull_blizzard: { sign: "blizzard", turn: 0.5, bits: ["flake"], color: [0.62, 0.88, 1] },
+  pull_moth_moon: { sign: "moth_moon", bits: ["moth"], color: [0.66, 0.42, 1] },
+  pull_plague_toll: { sign: "plague_toll", bits: ["orb", "bubble"], color: [0.63, 1, 0.24] },
+  pull_vigil: { sign: "vigil", turn: 0.8, bits: ["flame"], color: [0.26, 0.48, 1] },
+  pull_cherry_gust: { sign: "cherry_gust", turn: 1.3, bits: ["petal"], color: [1, 0.42, 0.68] }
 };
 export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
 // `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight (a partner's comes with their seat: play/session.ts Partner).

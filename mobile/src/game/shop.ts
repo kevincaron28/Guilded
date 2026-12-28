@@ -96,6 +96,23 @@ export const shopItem = (id: string | null | undefined): ShopItem | null => BY_I
 /** An outfit and its other colours, the first one first. */
 export const colorsOf = (item: ShopItem): ShopItem[] => { const base = item.of ?? item.id; return SHOP.filter((i) => i.id === base || i.of === base); };
 
+/** Pieces painted for each other: an outfit first, then what goes with it, and their colour on the shelves. The shop shows them together;
+ * each is still got by itself, at its own price. */
+export interface Look { tone: string; pieces: readonly string[] }
+export const LOOKS: readonly Look[] = [
+  { tone: "#3fd0b4", pieces: ["gravekeeper", "ghostbone", "grave_grab"] },
+  { tone: "#c9a04a", pieces: ["bell_ringer", "bell_toll", "trail_song", "bell"] },
+  { tone: "#a884e8", pieces: ["moth_hunter", "moth_wings", "lantern_moth", "pull_moth_moon", "trail_moths", "moth"] },
+  { tone: "#5fc7c0", pieces: ["bandit_king", "scraps", "trail_paws"] },
+  { tone: "#6fa4ff", pieces: ["candle_keeper", "candle_wings", "pull_vigil", "trail_candles", "wax"] },
+  { tone: "#7fbe4e", pieces: ["toad_caller", "little_toad", "toad_gulp", "trail_bubbles", "lily"] },
+  { tone: "#7cc4f4", pieces: ["snowy_owl", "owl_wings", "owl_chick", "pull_blizzard", "trail_snow"] },
+  { tone: "#6d7fe0", pieces: ["crow_doctor", "crow_wings", "errand_crow", "crow_murder", "pull_plague_toll", "trail_feathers", "feather"] },
+  { tone: "#ff9040", pieces: ["autumn_stag", "leaf_wings", "acorn_squirrel", "root_grasp", "pull_leaf_storm", "trail_leaves", "maple"] }
+];
+/** The look a piece belongs to; an outfit's other colour belongs to its outfit's. */
+export const lookOf = (item: ShopItem): Look | null => LOOKS.find((l) => l.pieces.includes(item.of ?? item.id)) ?? null;
+
 /** Pieces worn one at a time by every hero. */
 export const WORN_BY_ALL = ["back", "pet", "finish", "trail", "pull"] as const;
 type ForAll = (typeof WORN_BY_ALL)[number];

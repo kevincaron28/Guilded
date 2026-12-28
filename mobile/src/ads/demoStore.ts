@@ -11,10 +11,10 @@ const PRICES: Record<string, string> = { [SUPPORTER_PRODUCT]: "CA$4.99" };
 // what an owner sees puts the product's id in localStorage "demo.owned".
 export const DEMO_STORE = process.env.EXPO_PUBLIC_DEMO_STORE === "1";
 
-const demoOwned = (): string[] => {
-  const kept = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage?.getItem("demo.owned");
-  return kept ? kept.split(",") : [];
-};
+const kept = (key: string): string | null => (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage?.getItem(key) ?? null;
+const demoOwned = (): string[] => kept("demo.owned")?.split(",") ?? [];
+/** A picture of the shop open with its packs on hold (game/shopOpen.ts): "demo.hold". */
+export const DEMO_HOLD = (): boolean => DEMO_STORE && !!kept("demo.hold");
 
 export const demoStore = (productId: string): BillingStore => ({
   // the sign-up gift is never sold

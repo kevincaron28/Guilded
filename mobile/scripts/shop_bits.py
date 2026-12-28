@@ -5,18 +5,18 @@ import math, os, random
 from collections import deque
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from shop_sigils import sigil
 
 BITS = "mobile/scripts/shop-bits/"
 INK = (26, 16, 34, 255)
 # where each cut piece is in its painting
 CUTS = {"leaf0": ("autumn-stag-druid", (1410, 385, 1483, 451)), "leaf1": ("autumn-stag-druid", (1350, 223, 1416, 272)), "leaf2": ("autumn-stag-druid", (1455, 316, 1493, 385)),
-        "leaf3": ("autumn-stag-druid", (1252, 261, 1340, 317)), "flake": ("snowy-owl-mage", (1660, 250, 1691, 285)), "flame": ("candle-keeper-priest", (1451, 300, 1476, 342)),
+        "leaf3": ("autumn-stag-druid", (1252, 261, 1340, 317)), 
         "orb": ("crow-doctor-warlock", (532, 334, 616, 418))}
-# each trail: its things, its light; each PULL: its things, its colour (mobile/src/game/shop.ts and mobile/src/play/looks.ts have the same)
+# each trail: its things, its light (mobile/src/play/looks.ts has the same); the PULLs' big signs are in shop_sigils.py
 TRAILS = {"leaves": (["leaf0", "leaf1", "leaf2", "leaf3"], (255, 150, 40)), "snow": (["flake"], (140, 200, 255)), "candles": (["flame"], (130, 190, 255)), "moths": (["moth"], (205, 180, 255)),
           "paws": (["paw"], (110, 240, 220)), "feathers": (["feather"], (120, 140, 230)), "bubbles": (["bubble"], (130, 230, 120)), "song": (["note"], (255, 215, 110))}
-PULLS = {"leaf_storm": (["leaf0", "leaf1", "leaf2", "leaf3"], (255, 140, 40)), "blizzard": (["flake"], (150, 210, 255)), "moth_moon": (["moth"], (205, 170, 255)),
-         "plague_toll": (["orb", "bubble"], (160, 255, 60)), "vigil": (["flame"], (120, 180, 255)), "cherry_gust": (["petal"], (255, 170, 210))}
+PULLS = ("leaf_storm", "blizzard", "moth_moon", "plague_toll", "vigil", "cherry_gust")
 
 
 def piece(im, box):
@@ -35,8 +35,17 @@ def piece(im, box):
     return Image.fromarray(a, "RGBA")
 
 
+def shade(im, r=15):
+    """Gives a flat drawing a round body: light from the top left, shadow opposite, a gleam where it bulges most."""
+    a = np.asarray(im).astype(float); on = a[..., 3] / 255; v = a[..., :3].max(-1) / 255 * on
+    h = np.asarray(Image.fromarray((v * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(float) / 255
+    gy, gx = np.gradient(h); k = np.clip(-(gx + gy * 1.25) * r * 2.1, -1, 1) * -1; c = a[..., :3]; paint = np.clip((v - 0.3) / 0.25, 0, 1)
+    lit = np.where(k[..., None] > 0, c + (255 - c) * np.clip(k, 0, 1)[..., None] * 0.75, c * (1 + np.clip(k, -1, 0)[..., None] * 0.5))
+    return Image.fromarray(np.dstack([c + (lit - c) * paint[..., None], a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def draw(paint, s=384):
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0)); paint(ImageDraw.Draw(im)); im = im.crop(im.getbbox()); k = 96 / max(im.size)
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0)); paint(ImageDraw.Draw(im)); im = im if paint in (bubble, flame) else shade(im); im = im.crop(im.getbbox()); k = 96 / max(im.size)
     return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 
@@ -80,6 +89,22 @@ def petal(d):
     side = lambda s: [(192 + s * 112 * math.sin(math.pi * (i / 14) ** 1.3), 36 + 300 * i / 14) for i in range(15)]
     d.polygon(side(1) + side(-1)[::-1], fill=(255, 176, 210), outline=(128, 40, 86, 255), width=12)
     d.polygon([(192, 300), (170, 200), (192, 96), (214, 200)], fill=(255, 214, 232))
+
+
+def flake(d):
+    for w, g, c in ((44, 9, (34, 62, 170, 255)), (20, 0, (226, 244, 255, 255))):
+        for j in range(6):
+            a = j / 6 * 2 * math.pi - math.pi / 2; at = lambda f, t=a, o=(192, 192): (o[0] + math.cos(t) * f, o[1] + math.sin(t) * f); d.line([(192, 192), at(168)], fill=c, width=w)
+            for f, l in ((66, 40), (112, 46)):
+                for s in (1, -1): d.line([at(f), at(l, a + s * 0.95, at(f))], fill=c, width=w - 4); q = at(l, a + s * 0.95, at(f)); e = (w - 4) / 2; d.ellipse((q[0] - e, q[1] - e, q[0] + e, q[1] + e), fill=c)
+            q = at(168); e = w / 2; d.ellipse((q[0] - e, q[1] - e, q[0] + e, q[1] + e), fill=c)
+    d.ellipse((160, 160, 224, 224), fill=(150, 206, 255), outline=(34, 62, 170), width=9)
+
+
+def flame(d):
+    for k, c in ((1, (22, 44, 150, 255)), (0.9, (48, 118, 255, 255)), (0.66, (124, 204, 255, 255)), (0.4, (255, 255, 255, 255))):
+        side = lambda s: [(192 + s * 104 * k * math.sin(math.pi * u ** 0.62) * (1 - 0.25 * u) + 40 * k * math.sin(u * 3.6) * u, 344 - (1 - k) * 34 - 320 * k * u) for u in np.linspace(0, 1, 40)]
+        d.polygon(side(1) + side(-1)[::-1], fill=c)
 
 
 def bell(d):
@@ -126,25 +151,29 @@ def put(im, bit, x, y, size, turn=0, alpha=1.0):
 
 def make(paintings, out, trim, sized):
     os.makedirs(BITS, exist_ok=True); bits = {n: piece(paintings[f], b) for n, (f, b) in CUTS.items()}
-    bits.update({f.__name__: draw(f) for f in (moth, paw, feather, bubble, note, petal, bell, lily)})
+    bits.update({f.__name__: draw(f) for f in (moth, paw, feather, bubble, note, petal, bell, lily, flake, flame)})
     for n, im in bits.items():
         bits[n] = im = im.crop(im.getbbox())
         if n not in ("bell", "lily"): im.save(f"{BITS}{n}.webp", lossless=True)
     for n in ("bell", "moth", "flame", "lily", "feather", "leaf0"): sized(bits[n], *(round(v * 72 / max(bits[n].size)) for v in bits[n].size)).save(f"{out}mark-{n}.webp", quality=90)
     for n, (things, light) in TRAILS.items():
-        r = random.Random(n); im = Image.new("RGBA", (420, 230), (0, 0, 0, 0)); steps = 9 if n == "paws" else 20
+        r = random.Random(n); W, H = 640, 330; im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); steps = 9 if n == "paws" else 15
+        path = lambda u: (W - 100 - u * (W - 160), H * 0.56 + math.sin(u * 5) * 52)   # u: 1 at the far end, 0 at the hero's feet
+        wake = Image.new("RGBA", im.size, (*light, 0)); d = ImageDraw.Draw(wake)
+        for j in range(22):   # brushed streaks of its light, closing on the feet
+            off, u0, u1, w = r.uniform(-1, 1), r.uniform(0, 0.25), r.uniform(0.55, 1), r.uniform(3, 12); last = None
+            for q in range(61):
+                u = u0 + (u1 - u0) * q / 60; x, y = path(u); y += off * 46 * (0.35 + 0.65 * math.sin(math.pi * min(1, u * 1.5 + 0.12))); f = math.sin(math.pi * q / 60) ** 0.6
+                if last: d.line([last, (x, y)], fill=(*light, int(150 * f * (1 - 0.6 * u))), width=max(1, round(w * f)))
+                last = (x, y)
+        im.alpha_composite(wake.filter(ImageFilter.GaussianBlur(14))); im.alpha_composite(wake.filter(ImageFilter.GaussianBlur(1.6)))
+        for j in range(26 if n != "paws" else 8):   # sparks in the wake
+            u = r.random() ** 1.4; x, y = path(u); x += r.uniform(-30, 30); y += r.uniform(-62, 58); q = r.uniform(3, 8) * (1 - 0.5 * u); d = ImageDraw.Draw(im); c = (*[min(255, v + 70) for v in light], int(230 * (1 - u * 0.7)))
+            d.polygon([(x, y - q * 2), (x + q * 0.5, y - q * 0.5), (x + q * 2, y), (x + q * 0.5, y + q * 0.5), (x, y + q * 2), (x - q * 0.5, y + q * 0.5), (x - q * 2, y), (x - q * 0.5, y - q * 0.5)], fill=c)
         for j in range(steps):
-            u = 1 - j / steps   # 1 at the far end, 0 at the hero's feet
-            x, y = 390 - u * 360, 130 + math.sin(u * 5) * 34 + ((24 if j % 2 else -24) if n == "paws" else r.uniform(-34, 30))
-            put(im, bits[r.choice(things)], x, y, 48 if n == "paws" else (62 - 28 * u) * r.uniform(.8, 1.15), -90 if n == "paws" else r.uniform(-180, 180) if n in ("leaves", "feathers") else r.uniform(-25, 25), max(.25, 1 - u * .85))
-        im.save(f"{out}trail_{n}.webp", quality=86)
-    for n, (things, c) in PULLS.items():
-        r = random.Random(n); im = Image.new("RGBA", (560, 560), (0, 0, 0, 0)); glow = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(glow)
-        d.ellipse((60, 60, 500, 500), fill=(*c, 60)); d.ellipse((62, 62, 498, 498), outline=(*c, 255), width=20); d.ellipse((112, 112, 448, 448), outline=(255, 255, 255, 170), width=7)
-        for j in range(20):
-            a = j / 20 * 2 * math.pi + .1; a0, a1 = (80, 214) if j % 2 else (104, 176); d.line([(280 + math.cos(a) * a0, 280 + math.sin(a) * a0), (280 + math.cos(a) * a1, 280 + math.sin(a) * a1)], fill=(*(min(255, v + 60) for v in c), 150), width=6)
-        im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(9))); im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(1.2)))
-        for j in range(30):
-            a = j * 2.399; far = 128 + (j / 30) ** .7 * 112; put(im, bits[r.choice(things)], 280 + math.cos(a) * far, 280 + math.sin(a) * far, r.uniform(38, 66), -math.degrees(a) - 60 if things[0] in ("leaf0", "petal") else r.uniform(-20, 20))
-        im.save(f"{out}pull_{n}.webp", quality=84)
+            u = 1 - j / steps; x, y = path(u); y += (38 if j % 2 else -38) if n == "paws" else r.uniform(-50, 46)
+            put(im, bits[r.choice(things)], x, y, 78 if n == "paws" else (104 - 50 * u) * r.uniform(.8, 1.2), -90 if n == "paws" else r.uniform(-180, 180) if n in ("leaves", "feathers") else r.uniform(-25, 25), max(.3, 1 - u * .8))
+        im.save(f"{out}trail_{n}.webp", quality=88)
+    art = lambda name: Image.open(f"{out}{name}.webp").convert("RGBA")
+    for n in PULLS: sigil(n, art, bits).save(f"{out}pull_{n}.webp", quality=88)
     coin().save(f"{out}shinies.webp", quality=92)

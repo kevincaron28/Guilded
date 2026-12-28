@@ -36,7 +36,7 @@ theclick.gg (winter pieces), all read on 27 December 2026.
 
 ## First collection: The Crypt Collection / La collection de la crypte
 
-Prices are proposals; Kevin decides. **Since the second currency (below) every piece is priced in Shinies and no piece has a product of
+**Since the second currency (below) every piece is priced in Shinies and no piece has a product of
 its own; the bundle is gone.** The table is kept for the names and the first prices.
 
 | Piece | French | For | Price | Product |
@@ -83,7 +83,7 @@ A phone believes only pieces it knows, on the hero they are for; an older versio
 
 "Lets create alot more items for sell and have a second currencly that is also obtainable from dailies ot other ways to encourage fred to
 play people to also earned payed cosmetics." This replaces real prices on each piece. He saw the plan and
-answered "Build it hidden" the same day. **Built on the branch, hidden; the prices are still his to confirm.**
+answered "Build it hidden" the same day. **Built on the branch, hidden; the prices are settled ("Keep these prices", the same evening).**
 
 - **Shinies / Brillants**: a teal bottle cap with a paw. Looks only. Embers stay for the Hall, are never sold and never convert.
 - **Prices**: outfit 400, wings or companion 300, finisher or PULL effect 200, new colour, trail or frame 100. Packs 200 / 400 / 1,100 /
@@ -107,15 +107,33 @@ answered "Build it hidden" the same day. **Built on the branch, hidden; the pric
 
 ## Left to do
 
+### Merging it, hidden: January 8, 2027
+
+Kevin, 27 December 2026, 8:02 PM ("Yes to 2, 3 and 4", to "say yes to merging it, hidden, on January 8"). Not before the January 7 launch
+(1.3.3) is out for everyone, so nothing new touches that version. The yes covers the merge only. On the day:
+
+1. See in Play Console, or from Kevin, that 1.3.3 is out. If the launch moved, the merge moves with it.
+2. Merge `main` into `claude/trash-pull-shop` and settle any conflict on the branch. Check that no newer migration on `main` comes after
+   `20270516100000_trash_pull_packs`; give the shop's a later date if one does.
+3. Run the phone tests and the full project check (`quality.yml` on the branch). Every job has to be green on the exact commit that is merged.
+4. See that the shop is still hidden: `TRASH_PULL_SHOP_ACCOUNT_FILE` is unset on the bot's server, no `shinies` pack is active on Google
+   Play, and a picture of the home with a normal save shows no Shop button.
+5. Open the pull request, look at other open ones that touch the same files, merge it, and see `main` green.
+6. The bot needs its next usual update to get the new table and the server's part; both do nothing without the key file.
+7. Delete the pictures branch `trash-pull-polish-shop-shots`.
+
+Still separate, each on its own yes: the server's key, the packs on Google Play with a test purchase, a release with the shop in it, the sale.
+
 - [x] Kevin's yes to build the second currency, its earning and the list above, hidden ("Build it hidden", 27 December 2026).
 - [x] Nine outfits and 18 colours, 8 trails, 6 PULLs, 6 painted frames, the wallet, the new page and the server (27 December 2026).
 - [x] The last 14: 5 wings (Moth, Crow, Snowy Owl, Maple, Candlelight), 5 companions (Lily the Toad, Quill the Crow, Professor Fluff,
       Wick the Moth, Sir Acorn) and 4 finishers (Bell Toll, Toad Gulp, Root Grasp, Murder of Crows), painted and in the game 27 December 2026.
       The toad leaps, the crow and the owl take off on the move, the moth always flies (looks.ts PET_MOVES); the bell falls from above, the toad
       gulps, the crows whirl up into the sky (FINISH_MOVES). Prompts: art-source/references/prompts-last-14.md in the project folder.
+- [x] Prices settled (Kevin, 27 December 2026, "Keep these prices"): outfits 400 Shinies, wings and companions 300, finishers and PULLs 200, colours, trails and frames 100.
 - [ ] The server's key: a Google service account with access to orders, only Kevin can approve it in Play Console.
 
-- [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). Prices and date are still his to confirm.
+- [x] Kevin's pick: all six pieces (27 December 2026, "Keep all six"). The date is still his to confirm.
 - [x] Outfits for the paladin, hunter, priest, shaman, warlock and druid: painted 27 December 2026, in the game the same day.
 - [x] Partners see it in co-op.
 - [x] Remove ads and the supporter pack are on the shop page too (they stay in Settings).

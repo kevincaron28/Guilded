@@ -195,7 +195,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
           if (old && before.rosterChannelId !== old.rosterChannelId) {
             await removeCoreRosterMessage(interaction.guild, prisma, guildId, before.rosterMessageId, before.rosterChannelId);
           }
-          await refresh(created.length ? `Created ${created.join(", ")}. The roster moved to the core's own channel; its raids post in its signups channel.` : `Everything already exists${old?.rosterChannelId ? ` (<#${old.rosterChannelId}>)` : ""}.`);
+          await refresh(created.length ? `Created ${created.join(", ")}.${before.rosterChannelId !== old?.rosterChannelId ? " The roster moved to the core's own channel; its raids post in its signups channel." : ""}` : `Everything already exists${old?.rosterChannelId ? ` (<#${old.rosterChannelId}>)` : ""}.`);
         } catch (error) {
           await refresh(error instanceof Error ? error.message : "Could not create the channels.");
         }

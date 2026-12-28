@@ -21,6 +21,8 @@ an officer asks to recruit outside the core. This holds on every server, for new
 `#<core>-strategies` (28 December 2026) holds the core's boss plans: a pinned list and one card per boss of the raid the core's size names
 (10 = Barrow Deeps, 20 = Hyjal Summit, 40 = Onyxia's Lair; the WoW Forever raids only).
 
+Every core's channel holds every raid that has a guide: the core's own raid first, on the pinned list, then each other raid with its own list and cards.
+
 Every raid comes with a guide for every guild (Kevin, 28 December 2026: "Every guild"), in `data/raid-guides/`: his overview on the pinned list and one
 picture per boss, the secret boss Umbrinoth of Barrow Deeps included (Onyxia's Lair has one picture, on Onyxia's card). The core's officers press
 **Add our notes** on a card. Where the bot may not attach files the cards are text, and an officer presses **Write the plan**. To give a raid a guide, add `overview.jpg` and one picture per boss key

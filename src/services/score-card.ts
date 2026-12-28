@@ -91,7 +91,15 @@ export interface ScoreCard { eyebrow?: string; title: string; subtitle: string; 
   /** Ticked rows (the bosses a raid killed): the banner layout draws them in one or two columns; the older layout ignores them. */
   checks?: string[];
   /** 23 Dec 2026: the redesigned weekly recap (one card, card-weekly-recap.ts). Weekly cards queued before it lack this and keep the banner layout. */
-  weeklyRecap?: WeeklyRecapVisual }
+  weeklyRecap?: WeeklyRecapVisual;
+  /** 28 Dec 2026: the dungeon rankings card (card-dungeon-board.ts), one ranking per level group. A dungeon board without a scoring row lacks this and keeps the ladder. */
+  dungeonBoard?: DungeonBoardVisual }
+
+/** One ranked character of the dungeon rankings card. `name` is the full name as the ranking shows it; the card never joins or completes names itself. */
+export interface DungeonBoardRow { rank: number; name: string; className?: string | undefined; role?: DungeonCardMember["role"]; score: string; /** "7/8 donjons": how many of the counted dungeons are filled. */ note?: string | undefined; move?: number | "new" | undefined }
+/** One level group (a separate competition). `total` counts everybody ranked in it, shown or not. */
+export interface DungeonBoardGroup { title: string; note?: string | undefined; rows: DungeonBoardRow[]; total: number }
+export interface DungeonBoardVisual { main: DungeonBoardGroup; others: DungeonBoardGroup[]; /** "autres" / "more". */ moreWord: string; updated: string }
 
 /**
  * The weekly recap card (23 Dec 2026, owner pick "One card"): a painted banner, up to four big figures with the change against the week

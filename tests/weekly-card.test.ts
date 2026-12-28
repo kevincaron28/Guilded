@@ -112,6 +112,25 @@ describe("the guild's own week (23 Dec 2026)", () => {
     expect(extras.pvp).toBeNull();
   });
 
+  it("counts every new level 60, newcomer and promotion of a big week, not only the first ones", async () => {
+    const start = new Date("2026-12-22T15:00:00Z"), end = new Date("2026-12-29T15:00:00Z");
+    // Like the database: a query's own limit cuts what it returns.
+    const limited = <T,>(rows: T[]) => ({ findMany: async ({ take }: { take?: number }) => rows.slice(0, take) });
+    const db = {
+      raceHallEntry: limited(Array.from({ length: 17 }, (_, i) => ({ name: `Hero ${i}`, className: "Mage" }))),
+      guildEventEntry: limited([...Array.from({ length: 230 }, (_, i) => ({ kind: "join", actor: `New ${i}`, target: null, rank: null })), { kind: "promote", actor: "Boss", target: "Last One", rank: "Membre" }]),
+      battlegroundReport: limited(Array.from({ length: 4000 }, () => ({ outcome: "win" })))
+    };
+    const extras = await weeklyRecapExtras(db as never, "g1", start, end, end);
+    expect(extras.newSixties).toHaveLength(17);
+    expect(extras.joined).toHaveLength(230);
+    expect(extras.promoted).toEqual([{ name: "Last One", rank: "Membre" }]);
+    expect(extras.pvp?.bgPlayed).toBe(4000);
+    const card = weeklyReportCard({ ...report, extras } as unknown as WeeklyReport, "en");
+    expect(card.weeklyRecap?.tiles.find((tile) => tile.label === "new level 60s")?.value).toBe("17");
+    expect(card.weeklyRecap?.panels.find((panel) => panel.key === "levels")?.more).toBe("+12 more");
+  });
+
   it("posts no card for a week with nothing in it, but does for a week with only raid pulls", () => {
     const empty = { ...report, guild: { ...report.guild, raids: 0, lootCount: 0 }, dungeons: { ...report.dungeons, runs: 0 } } as unknown as WeeklyReport;
     expect(weekIsEmpty(empty)).toBe(true);

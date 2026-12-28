@@ -99,6 +99,32 @@ A first-name row that collapsed several alts before 8.5 cannot be split automati
 (EP/GP, runs) belongs to whichever alt did it, which nothing recorded. The member's own next upload
 gives the row the full name of the alt they log in with; the other alts get their own rows.
 
+## Two stored copies of one character
+
+Found 28 December 2026: a level 60 card showed the professions of an old level 11 row. One member can
+hold the same character twice: a pre-8.5 row under the first name ("Lebowski", shown as "Lebowski
+Holyroller") beside the full-name row, or one full name under two realm spellings ("Forever",
+"WoW Forever", empty). `src/services/character-copies.ts` decides which row speaks for the character:
+the full name first, then the row with a game id, then the newest professions. Two rows are the same
+character only for one known member, the same full name, and never with two different game ids.
+
+The bot reads and saves through that rule. To put the old rows away for good, on the server in the bot
+folder, **after** the bot with this rule is live (an older bot makes the copy again), backup first:
+
+```bash
+npx tsx scripts/repair-character-copies.ts                         # dry run: every copy with its professions and dates
+npx tsx scripts/repair-character-copies.ts --name Lebowski         # the same, one name
+npx tsx scripts/repair-character-copies.ts --apply --backup copies-2026-12-28.json
+npx tsx scripts/repair-character-copies.ts --undo copies-2026-12-28.json --apply   # the way back
+```
+
+It unlinks the old row and deletes nothing. A first name that could be another alt, and a copy still
+on a core, a coming raid's sign-up or an open application, are only listed.
+
+A level 60 post drawn from an old list corrects itself within two days of the level-up, once the
+character's own game has saved a newer list (/reload or logout). After that, `/character race
+hall-edit` with only the entry's name or number rewrites it from today's data.
+
 ## Needs a real client check
 
 1. Two alts with the same first name on one PC: `/guilded status` and the companion upload show two

@@ -76,6 +76,16 @@ describe("level 60 posts in the recap channel", () => {
     expect(edit).toHaveBeenCalledOnce();
     expect(edit.mock.calls[0]![0]).toMatchObject({ embeds: [], attachments: [] });
   });
+  it("stay compact when newer professions redraw them", async () => {
+    const edit = vi.fn<(payload: HallPayload) => Promise<unknown>>(async () => undefined), send = vi.fn(async () => ({ id: "x" }));
+    const rows = [stored({ reachedAt: ago(1), professions: "Mining 150" })];
+    await syncHallOfFame(hallDb(rows), recapHallChannel({ send, messages: { fetch: vi.fn(async () => ({ id: "m1", edit })) } }), "g",
+      board([row("Aria Stone", 60, { reachedMaxAt: ago(1), professions: ["Mining 265"], professionsAt: now })]), "en", ago(40), now);
+    expect(edit).toHaveBeenCalledOnce();
+    expect(edit.mock.calls[0]![0]).toMatchObject({ embeds: [], attachments: [] });
+    expect(rows[0]!.professions).toContain("265");
+    expect(send).not.toHaveBeenCalled();
+  });
 });
 
 let n = 0;

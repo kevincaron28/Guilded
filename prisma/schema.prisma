@@ -1137,6 +1137,11 @@ model GuildSettings {
   raceBoardTop             Int     @default(50)
   raceEnded                Boolean @default(false)
   raceHallBackfilledAt     DateTime?
+  // 28 Dec 2026 (services/recap-channel.ts, /character race action:recap-on): the race shares the weekly report channel, as one pinned post, and
+  // daily recaps and level 60 cards leave that channel after a week. Off by default. The old race channel and message are kept for recap-off.
+  recapChannelEnabled      Boolean   @default(false)
+  recapOldRaceChannelId    String?
+  recapOldRaceMessageId    String?
   // 9.1 records and recaps (docs/plans/RECORDS_AND_RECAPS.md): record/challenge callouts on run posts and the daily recap card, both on by default.
   dungeonHighlightsEnabled Boolean @default(true)
   // Runs no guildmate is ranked for and that set nothing (farming, boosting) are not posted. Officers can have them posted again.

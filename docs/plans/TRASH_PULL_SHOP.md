@@ -36,7 +36,7 @@ theclick.gg (winter pieces), all read on 27 December 2026.
 
 ## First collection: The Crypt Collection / La collection de la crypte
 
-Prices are proposals; Kevin decides. **Since the second currency (below) every piece is priced in Shinies and no piece has a product of
+**Since the second currency (below) every piece is priced in Shinies and no piece has a product of
 its own; the bundle is gone.** The table is kept for the names and the first prices.
 
 | Piece | French | For | Price | Product |
@@ -83,7 +83,7 @@ A phone believes only pieces it knows, on the hero they are for; an older versio
 
 "Lets create alot more items for sell and have a second currencly that is also obtainable from dailies ot other ways to encourage fred to
 play people to also earned payed cosmetics." This replaces real prices on each piece. He saw the plan and
-answered "Build it hidden" the same day. **Built on the branch, hidden; the prices are still his to confirm.**
+answered "Build it hidden" the same day. **Built on the branch, hidden; the prices are settled ("Keep these prices", the same evening).**
 
 - **Shinies / Brillants**: a teal bottle cap with a paw. Looks only. Embers stay for the Hall, are never sold and never convert.
 - **Prices**: outfit 400, wings or companion 300, finisher or PULL effect 200, new colour, trail or frame 100. Packs 200 / 400 / 1,100 /

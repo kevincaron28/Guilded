@@ -172,6 +172,22 @@ function withExtraDuels(full, extra) {
 }
 
 /**
+ * A side file's table. A damaged one (a leftover cut off by a crash) is left out and named in `damaged` when Guilded.lua is there, so it
+ * never stops Guilded's own data; without Guilded.lua its error stands, as before.
+ */
+function readSideDatabase(text, name, file, guilded, damaged) {
+  try { return readDatabase(text, name); }
+  catch (error) {
+    if (!hasGuildedDatabase(guilded)) throw error;
+    damaged.push(file);
+    return null;
+  }
+}
+
+/** What to tell the member about side files that were left out (parseSavedFiles, `damaged`). */
+export const damagedFilesMessage = (files) => `Left out a saved file that could not be read: ${files.join(", ")}. What Guilded.lua holds is still sent. The file is read again when WoW next saves it.`;
+
+/**
  * The export of one or both saved files' texts. Returns { full, source: "guilded" | "standalone" | "both", noGuildKey }.
  * `noGuildKey`: the data comes from Guilded Dungeons alone and that addon has not saved the guild yet (an addon older than
  * 9.3.0, or no login in a guild yet): the bot cannot find the Discord server from it.
@@ -179,13 +195,20 @@ function withExtraDuels(full, extra) {
 /**
  * `parked` (Guilded.lua only): the finished runs of guilds Guilded parked when another guild's character logged in, one export per guild
  * ({ key, full }); `full` holds that guild's runs and this account's characters in it, nothing else. `options.skip`: run ids already acknowledged.
+ * `damaged` (only when there is one): the names of the side files that could not be read as Lua (cut off, or being written right now) and were
+ * left out because Guilded.lua is there. Nothing is remembered as sent for them: their next save changes the watched stamp and uploads them.
  * @param {{ guilded?: string | null, standalone?: string | null, standaloneAt?: number, duels?: string | null, duelsAt?: number }} files
  * @param {string} realm
  * @param {{ skip?: Set<string> }} [options]
  */
 export function parseSavedFiles({ guilded = null, standalone = null, standaloneAt = 0, duels = null, duelsAt = 0 }, realm, options = {}) {
-  const dungeonsDb = hasStandaloneDatabase(standalone) ? readDatabase(standalone, "GuildedDungeonsDB") : null;
-  const duelsDb = hasDuelsDatabase(duels) ? readDatabase(duels, "GuildedDuelsDB") : null;
+  const damaged = [];
+  const dungeonsDb = hasStandaloneDatabase(standalone) ? readSideDatabase(standalone, "GuildedDungeonsDB", STANDALONE_FILE, guilded, damaged) : null;
+  const duelsDb = hasDuelsDatabase(duels) ? readSideDatabase(duels, "GuildedDuelsDB", DUELS_FILE, guilded, damaged) : null;
+  if (damaged.length) {
+    const rest = { guilded, standalone: dungeonsDb ? standalone : null, standaloneAt, duels: duelsDb ? duels : null, duelsAt };
+    return { ...parseSavedFiles(rest, realm, options), damaged };
+  }
   if (hasGuildedDatabase(guilded) && duelsDb) {
     // Guilded records the duels while it is loaded (Guilded Duels stays quiet); Guilded Duels' file adds those it kept before.
     const result = parseSavedFiles({ guilded, standalone, standaloneAt }, realm, options);
@@ -258,14 +281,18 @@ export async function readSavedIdentity(watchFile) {
   return parseOffThread("identity", [texts], () => savedIdentityFrom(texts));
 }
 
-/** The identity of the saved files' texts (null for a file that is not there). */
+/**
+ * The identity of the saved files' texts (null for a file that is not there).
+ * @param {{ guilded?: string | null, standalone?: string | null, duels?: string | null }} files
+ */
 export function savedIdentityFrom({ guilded = null, standalone = null, duels = null }) {
   const sources = [];
   if (guilded && hasGuildedDatabase(guilded)) sources.push(readDatabase(guilded, "GuildedDB"));
-  if (standalone && hasStandaloneDatabase(standalone)) sources.push(readDatabase(standalone, "GuildedDungeonsDB"));
-  if (duels && hasDuelsDatabase(duels)) sources.push(readDatabase(duels, "GuildedDuelsDB"));
+  if (standalone && hasStandaloneDatabase(standalone)) sources.push(readSideDatabase(standalone, "GuildedDungeonsDB", STANDALONE_FILE, guilded, []));
+  if (duels && hasDuelsDatabase(duels)) sources.push(readSideDatabase(duels, "GuildedDuelsDB", DUELS_FILE, guilded, []));
   if (!sources.length) readDatabase(guilded ?? "", "GuildedDB"); // throws the usual "GuildedDB was not found" error
-  const character = sources.find((database) => database.character?.name)?.character ?? null;
-  const entries = sources.flatMap((database) => [database.character, ...(Array.isArray(database.alts) ? database.alts : []), ...Object.values(database.myCharacters ?? {})]);
+  const readable = sources.filter(Boolean); // a damaged side file is left out
+  const character = readable.find((database) => database.character?.name)?.character ?? null;
+  const entries = readable.flatMap((database) => [database.character, ...(Array.isArray(database.alts) ? database.alts : []), ...Object.values(database.myCharacters ?? {})]);
   return { character, entries };
 }

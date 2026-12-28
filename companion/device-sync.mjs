@@ -58,7 +58,8 @@ export function deviceUploadBody(full, options = {}) {
     });
     if (characters.length >= MAX_CHARACTERS) break;
   }
-  // Finished dungeon runs, newest first and capped: the bot checks and scores them like any run.
+  // Finished dungeon runs, this PC's own characters' first, then the newest, and capped: the bot checks and scores them like any run.
+  // Own first, so a run only this PC can report never waits behind 50 newer copies of guildmates' runs.
   // Runs one of this PC's characters played, and (9.1.4, run trust) runs a participant's addon sent this PC in game
   // (reporterNames). The bot counts them by corroboration: a party member in the officer-synced roster, or a second
   // companion that agrees (docs/plans/RUN_TRUST_2026-11-10.md). Until then they wait on the bot, not as "received".
@@ -68,7 +69,7 @@ export function deviceUploadBody(full, options = {}) {
   const heard = (run) => Array.isArray(run.reporterNames) && Array.isArray(run.players) && run.players.some(player => typeof player?.character === "string"
     && run.reporterNames.some(name => typeof name === "string" && foreverSameName(name, player.character)));
   const dungeonRuns = (Array.isArray(full?.dungeonRuns) ? full.dungeonRuns : []).filter(run => run && run.state === "COMPLETED" && !leaveOut(run, { enabled: options.groupRelay === true, acknowledged }) && (played(run) || heard(run)))
-    .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, MAX_RUNS);
+    .map(run => ({ run, own: played(run) ? 1 : 0 })).sort((a, b) => b.own - a.own || (b.run.endedAt ?? 0) - (a.run.endedAt ?? 0)).slice(0, MAX_RUNS).map(entry => entry.run);
   if (options.runsOnly) {
     // (9.3.1) A parked guild's runs: only the characters that vouch for them (one of them played a sent run), flagged so the bot stores
     // nothing of the device (guild, server pick, characters) and never guesses the server from a roster.

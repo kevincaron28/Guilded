@@ -97,10 +97,21 @@ function M.nextRaid()
   local function consider(title, at)
     if type(at) == "number" and at >= now() and (not best or at < best.at) then best = { title = tostring(title or "?"), at = at } end
   end
-  for _, raid in ipairs(ns.calendar and ns.calendar.discordRaids and ns.calendar.discordRaids() or {}) do consider(raid.title, raid.cal or raid.at) end
+  local raids = ns.calendar and ns.calendar.discordRaids and ns.calendar.discordRaids() or {}
+  for _, raid in ipairs(raids) do consider(raid.title, raid.cal or raid.at) end
+  -- (31 Dec 2026) A raid moved on Discord from 7:00 to 19:00 still showed 07:00 here: the calendar read before the move held the
+  -- old hour. An event that is one of the Discord raids is left out: Discord knows its hour. The calendar cuts a title at 30 letters.
+  local function known(event)
+    local title = string.lower(tostring(event.title or "")):sub(1, 30)
+    for _, raid in ipairs(raids) do
+      if raid.gref and raid.gref == tostring(event.ref) or event.botRaidId and event.botRaidId == raid.id then return true end
+      if title == string.lower(raid.title):sub(1, 30) and type(event.startsAt) == "number" and math.abs(event.startsAt - (raid.cal or raid.at)) < 24 * 3600 then return true end
+    end
+    return false
+  end
   local d = db()
   for _, event in ipairs(d and type(d.calendarEvents) == "table" and d.calendarEvents.events or {}) do
-    if event.kind == nil or event.kind == "RAID" then consider(event.title, event.startsAt) end
+    if (event.kind == nil or event.kind == "RAID") and not known(event) then consider(event.title, event.startsAt) end
   end
   return best
 end
@@ -387,7 +398,8 @@ local function drawLoot(p)
   end
   if core then p.team:Hide(); p.name:Hide() else
     p.team:ClearAllPoints(); p.team:SetPoint("TOPLEFT", p, "TOPLEFT", 24, -y - 6); p.team:Show()
-    p.name:ClearAllPoints(); p.name:SetPoint("TOPLEFT", p, "TOPLEFT", 160, -y - 2); p.name:Show()
+    local words = p.team.GetStringWidth and p.team:GetStringWidth()
+    p.name:ClearAllPoints(); p.name:SetPoint("TOPLEFT", p, "TOPLEFT", math.max(160, type(words) == "number" and math.ceil(words) + 24 + 14 or 0), -y - 2); p.name:Show()
     y = y + 30
   end
   p.save:ClearAllPoints(); p.save:SetPoint("TOPLEFT", p, "TOPLEFT", 24, -y)

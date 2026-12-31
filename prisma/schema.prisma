@@ -5134,12 +5134,14 @@ model BotLineMemory {
 }
 
 // The welcome a server's owner gets when the bot joins before /setup, and the one reminder a day later
-// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once.
+// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once. halfRemindedAt: the one
+// reminder for a setup that stopped halfway, also for servers from before the welcome.
 model SetupWelcome {
   discordGuildId String    @id
   welcomedAt     DateTime  @default(now())
   dmDelivered    Boolean   @default(false)
   remindedAt     DateTime?
+  halfRemindedAt DateTime?
 
   @@index([remindedAt, welcomedAt])
 }

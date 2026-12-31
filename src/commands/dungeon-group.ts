@@ -25,6 +25,7 @@ import { alertRecipients, dungeonLevelsFromTitle, dungeonNameFromTitle, parseLev
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { asLang, tx, type Lang } from "../i18n.js";
+import { FINDER_RAID, finderRaidChoice, openFinderRaid } from "./finder-raid.js";
 
 // /dungeon group: a 5-player signup with Tank/Healer/DPS buttons. When it is
 // full (or the leader presses Start) the bot creates a private temporary
@@ -99,10 +100,15 @@ export async function handleDungeonGuideButton(interaction: ButtonInteraction): 
   const lang = asLang(settings?.language);
   if (!finderIsMerged(settings)) { await interaction.showModal(dungeonGroupModal(lang, "DUNGEON")); return; }
   const fr = lang === "fr";
+  const choices = offeredActivities(true).map(id => ({ label: activityLabel(id, lang), value: id as string, emoji: FINDER_ACTIVITIES[id].emoji, description: fr ? FINDER_ACTIVITIES[id].hintFr : FINDER_ACTIVITIES[id].hintEn }));
+  // Raids sit after dungeons, for whoever may post one here (commands/finder-raid.ts).
+  const raid = await finderRaidChoice(interaction, record.id, settings, lang);
+  if (raid) choices.splice(1, 0, raid);
   await interaction.reply({ flags: MessageFlags.Ephemeral, content: fr ? "Quel type de groupe cherches-tu ?" : "What kind of group are you looking for?",
     components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(DUNGEON_GUIDE_KIND_ID)
-      .setPlaceholder(fr ? "Donjon, champ de bataille, arène ou PvP en monde ouvert" : "Dungeon, battleground, arena or world PvP")
-      .addOptions(offeredActivities(true).map(id => ({ label: activityLabel(id, lang), value: id, emoji: FINDER_ACTIVITIES[id].emoji, description: fr ? FINDER_ACTIVITIES[id].hintFr : FINDER_ACTIVITIES[id].hintEn }))))] });
+      .setPlaceholder(raid ? (fr ? "Donjon, raid, champ de bataille, arène ou PvP" : "Dungeon, raid, battleground, arena or PvP")
+        : fr ? "Donjon, champ de bataille, arène ou PvP en monde ouvert" : "Dungeon, battleground, arena or world PvP")
+      .addOptions(choices))] });
 }
 
 // The pinned menu: the kind picked, then its form.
@@ -111,6 +117,7 @@ export async function handleDungeonGuideSelect(interaction: StringSelectMenuInte
   const record = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
   const settings = await guildService.getSettings(record.id);
   const lang = asLang(settings?.language);
+  if (interaction.values[0] === FINDER_RAID) { await openFinderRaid(interaction, record.id, settings, lang); return; }
   const activity = activityFromId(interaction.values[0]);
   if (activity !== "DUNGEON" && !finderIsMerged(settings)) {
     await interaction.reply({ content: lang === "fr" ? "Les groupes PvP se publient dans leur salon dédié." : "Post PvP groups in the PvP groups channel.", flags: MessageFlags.Ephemeral });

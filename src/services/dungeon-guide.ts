@@ -7,6 +7,8 @@ import { type GroupKind } from "./dungeon-group.js";
 export const DUNGEON_GUIDE_PREFIX = "dguide:";
 export const DUNGEON_GUIDE_CREATE_ID = `${DUNGEON_GUIDE_PREFIX}create`;
 export const DUNGEON_GUIDE_KIND_ID = `${DUNGEON_GUIDE_PREFIX}kind`;
+/** The raid part of the menu (commands/finder-raid.ts): who the raid is for, then its form. */
+export const FINDER_RAID_PREFIX = `${DUNGEON_GUIDE_PREFIX}raid`;
 export const DUNGEON_GUIDE_ALERTS_ID = `${DUNGEON_GUIDE_PREFIX}alerts`;
 // 3 (5.0): the "My group alerts" button under the menu.
 export const GUIDE_VERSION = 4;
@@ -19,16 +21,18 @@ export const LFG_ROLE_NAMES: Record<GroupKind, string> = {
 
 export function dungeonSignupGuideText(lang: Lang): string {
   return (lang === "fr" ? [
-    "**Recherche de groupe : donjons et PvP**",
-    "• **Créer un groupe** : choisis l'activité (donjon, champ de bataille, arène, PvP en monde ouvert) et l'heure.",
+    "**Recherche de groupe : donjons, raids et PvP**",
+    "• **Créer un groupe** : choisis l'activité (donjon, raid, champ de bataille, arène, PvP en monde ouvert) et l'heure.",
     "• Donjon : 1 tank, 1 heal, 3 DPS. PvP : 2 à 40 joueurs. Les autres vont en file d'attente.",
-    "• Un vocal privé s'ouvre au départ. Un groupe expire après 24 h.",
+    "• Raid : choisis le raid, le jour et l'heure. Il est publié dans le salon d'inscription aux raids.",
+    "• Donjons et PvP : un vocal privé s'ouvre au départ, et le groupe expire après 24 h.",
     "• 🔔 **Mes alertes de groupe** : sois averti des groupes qui te conviennent."
   ] : [
-    "**Group finder: dungeons and PvP**",
-    "• **Post a group**: pick the activity (dungeon, battleground, arena, world PvP) and the time.",
+    "**Group finder: dungeons, raids and PvP**",
+    "• **Post a group**: pick the activity (dungeon, raid, battleground, arena, world PvP) and the time.",
     "• Dungeon: 1 tank, 1 healer, 3 DPS. PvP: 2 to 40 players. Extra players wait in the queue.",
-    "• A private voice channel opens when it starts. A group expires after 24 hours.",
+    "• Raid: pick the raid, the day and the time. It is posted in the raid signup channel.",
+    "• Dungeons and PvP: a private voice channel opens at the start, and the group expires after 24 hours.",
     "• 🔔 **My group alerts**: get told about groups that fit you."
   ]).join("\n");
 

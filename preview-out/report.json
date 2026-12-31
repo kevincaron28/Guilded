@@ -1,72 +1,47 @@
 {
- "at": "2026-12-31T15:42:23.165Z",
- "runsRead": 420,
- "season2Scored": 162,
- "sameScore": 9,
+ "at": "2026-12-31T15:46:24.448Z",
+ "runsRead": 400,
+ "season2Scored": 267,
+ "sameScore": 57,
  "different": [
   {
-   "live": 304,
-   "here": 359,
-   "name": "Lower Blackrock Spire"
-  },
-  {
    "live": 342,
-   "here": 400,
+   "here": 365,
    "name": "Scholomance"
   },
   {
    "live": 322,
-   "here": 400,
+   "here": 367,
    "name": "Upper Blackrock Spire"
   },
   {
-   "live": 229,
-   "here": 262,
+   "live": 159,
+   "here": 169,
    "name": "Scholomance"
-  },
-  {
-   "live": 298,
-   "here": 350,
-   "name": "Lower Blackrock Spire"
-  },
-  {
-   "live": 313,
-   "here": 400,
-   "name": "Upper Blackrock Spire"
-  },
-  {
-   "live": 252,
-   "here": 272,
-   "name": "Stratholme: Main Gate"
   },
   {
    "live": 324,
-   "here": 400,
+   "here": 346,
    "name": "Scholomance"
   },
   {
+   "live": 304,
+   "here": 310,
+   "name": "Lower Blackrock Spire"
+  },
+  {
    "live": 171,
-   "here": 203,
+   "here": 202,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 251,
-   "here": 322,
+   "here": 286,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 226,
-   "here": 294,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 195,
-   "here": 212,
-   "name": "Scholomance"
-  },
-  {
-   "live": 170,
-   "here": 202,
+   "here": 267,
    "name": "Stratholme: Service Gate"
   },
   {
@@ -75,134 +50,159 @@
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 216,
-   "here": 276,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 239,
-   "here": 317,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 191,
-   "here": 188,
-   "name": "Stratholme: Main Gate"
-  },
-  {
-   "live": 190,
-   "here": 203,
+   "live": 195,
+   "here": 209,
    "name": "Scholomance"
   },
   {
+   "live": 160,
+   "here": 170,
+   "name": "Scholomance"
+  },
+  {
+   "live": 229,
+   "here": 245,
+   "name": "Scholomance"
+  },
+  {
+   "live": 148,
+   "here": 158,
+   "name": "Scholomance"
+  },
+  {
+   "live": 239,
+   "here": 283,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 216,
+   "here": 255,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 170,
+   "here": 200,
+   "name": "Stratholme: Service Gate"
+  },
+  {
    "live": 275,
-   "here": 363,
+   "here": 313,
    "name": "Upper Blackrock Spire"
   },
   {
+   "live": 190,
+   "here": 202,
+   "name": "Scholomance"
+  },
+  {
    "live": 191,
-   "here": 235,
+   "here": 226,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 289,
-   "here": 356,
+   "here": 308,
    "name": "Scholomance"
   },
   {
    "live": 205,
-   "here": 246,
+   "here": 233,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 260,
-   "here": 338,
+   "here": 297,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 194,
-   "here": 239,
+   "here": 229,
    "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 121,
-   "here": 102,
-   "name": "Dire Maul: East"
   },
   {
    "live": 146,
-   "here": 164,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 179,
    "here": 172,
-   "name": "Dire Maul: West"
-  },
-  {
-   "live": 303,
-   "here": 348,
-   "name": "Stratholme: Main Gate"
+   "name": "Stratholme: Service Gate"
   },
   {
    "live": 181,
-   "here": 218,
+   "here": 213,
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 304,
-   "here": 349,
-   "name": "Stratholme: Main Gate"
+   "live": 298,
+   "here": 304,
+   "name": "Lower Blackrock Spire"
   },
   {
-   "live": 267,
-   "here": 350,
+   "live": 313,
+   "here": 356,
    "name": "Upper Blackrock Spire"
   },
   {
-   "live": 212,
-   "here": 216,
-   "name": "Stratholme: Main Gate"
+   "live": 267,
+   "here": 304,
+   "name": "Upper Blackrock Spire"
+  },
+  {
+   "live": 182,
+   "here": 186,
+   "name": "Lower Blackrock Spire"
   },
   {
    "live": 196,
-   "here": 239,
+   "here": 229,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 309,
-   "here": 400,
+   "here": 352,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 272,
-   "here": 305,
+   "here": 274,
    "name": "Lower Blackrock Spire"
   },
   {
    "live": 239,
-   "here": 316,
+   "here": 282,
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 123,
-   "here": 105,
-   "name": "Temple of Atal'Hakkar (Sunken Temple)"
-  },
-  {
    "live": 289,
-   "here": 400,
+   "here": 352,
    "name": "Alcaz Prison"
   },
   {
    "live": 184,
-   "here": 149,
+   "here": 160,
    "name": "Maraudon"
   },
   {
    "live": 147,
-   "here": 114,
+   "here": 132,
    "name": "Maraudon"
+  },
+  {
+   "live": 206,
+   "here": 220,
+   "name": "Scholomance"
+  },
+  {
+   "live": 195,
+   "here": 223,
+   "name": "Upper Blackrock Spire"
+  },
+  {
+   "live": 229,
+   "here": 271,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 226,
+   "here": 267,
+   "name": "Stratholme: Service Gate"
   }
  ],
  "pages": [
@@ -286,801 +286,1728 @@
  "checks": [
   {
    "tag": "new",
-   "name": "dungeon",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
    "name": "overview",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 4576,
+   "wide": [
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted"
+   ],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeons",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 392,
+   "scoreTop": 1470,
+   "height": 4583,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "dungeon",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 371,
+   "scoreTop": 371,
+   "height": 6947,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon-tanks",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 371,
+   "scoreTop": null,
+   "height": 5892,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wing",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 423,
+   "scoreTop": 423,
+   "height": 8614,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wings",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 423,
+   "scoreTop": 423,
+   "height": 11118,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "guilds",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 343,
+   "scoreTop": 343,
+   "height": 5947,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "player",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 465,
+   "scoreTop": 465,
+   "height": 6162,
+   "wide": [],
+   "scrollers": 3
   },
   {
    "tag": "new",
    "name": "players",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 3196,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "run-skipped",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "run",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1064,
+   "scoreTop": null,
+   "height": 2682,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "guild",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1298,
+   "scoreTop": 585,
+   "height": 13062,
+   "wide": [],
+   "scrollers": 4
+  },
+  {
+   "tag": "new",
+   "name": "run",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 984,
+   "scoreTop": null,
+   "height": 2537,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "duels",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 407,
+   "scoreTop": 407,
+   "height": 3186,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "new",
    "name": "pvp",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 456,
+   "scoreTop": 456,
+   "height": 4449,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "scoring",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1558,
+   "scoreTop": null,
+   "height": 4399,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "levels",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 9579,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "raid",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 328,
+   "scoreTop": 328,
+   "height": 5291,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "new",
    "name": "raids",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 343,
+   "scoreTop": 343,
+   "height": 5675,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "new",
    "name": "roles",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 12,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2572,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 371,
+   "scoreTop": 371,
+   "height": 6950,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "overview",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 4686,
+   "wide": [
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted"
+   ],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeons",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 392,
+   "scoreTop": 1522,
+   "height": 4771,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon-tanks",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 371,
+   "scoreTop": null,
+   "height": 5990,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wings",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 423,
+   "scoreTop": 423,
+   "height": 11027,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wing",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 423,
+   "scoreTop": 423,
+   "height": 8560,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "guilds",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 343,
+   "scoreTop": 343,
+   "height": 6250,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "players",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 3280,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "player",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 465,
+   "scoreTop": 465,
+   "height": 6246,
+   "wide": [],
+   "scrollers": 3
   },
   {
    "tag": "new",
    "name": "run-skipped",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "run",
-   "lang": "fr",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1064,
+   "scoreTop": null,
+   "height": 2921,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "guild",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1369,
+   "scoreTop": 610,
+   "height": 12481,
+   "wide": [],
+   "scrollers": 5
+  },
+  {
+   "tag": "new",
+   "name": "run",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 984,
+   "scoreTop": null,
+   "height": 2776,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "duels",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "pvp",
-   "lang": "fr",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 407,
+   "scoreTop": 407,
+   "height": 3277,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "new",
    "name": "scoring",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1661,
+   "scoreTop": null,
+   "height": 4690,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "pvp",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 508,
+   "scoreTop": 508,
+   "height": 4693,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "levels",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "raid",
-   "lang": "fr",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 9640,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "raids",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 343,
+   "scoreTop": 343,
+   "height": 5780,
+   "wide": [],
+   "scrollers": 1
+  },
+  {
+   "tag": "new",
+   "name": "raid",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 328,
+   "scoreTop": 328,
+   "height": 5520,
+   "wide": [],
+   "scrollers": 3
   },
   {
    "tag": "new",
    "name": "roles",
    "lang": "fr",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2804,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "overview",
+   "name": "dungeons",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 420,
+   "scoreTop": 1108,
+   "height": 3340,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 4825,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "dungeons",
+   "name": "overview",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "wings",
-   "lang": "en",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "dungeon-tanks",
-   "lang": "en",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2628,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wing",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 5876,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "players",
+   "name": "dungeon-tanks",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": null,
+   "height": 4392,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "guilds",
+   "name": "wings",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 7587,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "player",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 477,
+   "scoreTop": 477,
+   "height": 3922,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "guild",
+   "name": "guilds",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 4774,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "run-skipped",
+   "name": "players",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 2647,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "run",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 787,
+   "scoreTop": null,
+   "height": 2279,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "scoring",
+   "name": "run-skipped",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 847,
+   "scoreTop": null,
+   "height": 2379,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "duels",
+   "name": "guild",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1154,
+   "scoreTop": 708,
+   "height": 6496,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "pvp",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 484,
+   "scoreTop": 484,
+   "height": 3264,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "raids",
+   "name": "duels",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 431,
+   "scoreTop": 431,
+   "height": 2426,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "levels",
+   "name": "scoring",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1312,
+   "scoreTop": null,
+   "height": 3220,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "raid",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 352,
+   "scoreTop": 352,
+   "height": 2898,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "levels",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 7266,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "raids",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 3373,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "roles",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "overview",
-   "lang": "fr",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 1450,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeons",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 420,
+   "scoreTop": 1108,
+   "height": 3340,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 4825,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "wings",
+   "name": "overview",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2628,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "wing",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 5876,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "dungeon-tanks",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": null,
+   "height": 4392,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "players",
+   "name": "wings",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "new",
-   "name": "player",
-   "lang": "fr",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 395,
+   "scoreTop": 395,
+   "height": 7587,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "guilds",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 4851,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "guild",
+   "name": "player",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 477,
+   "scoreTop": 477,
+   "height": 3922,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "run",
+   "name": "players",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 2647,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "run-skipped",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 847,
+   "scoreTop": null,
+   "height": 2379,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "scoring",
+   "name": "run",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 787,
+   "scoreTop": null,
+   "height": 2279,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "pvp",
+   "name": "guild",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1156,
+   "scoreTop": 709,
+   "height": 6498,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "duels",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 431,
+   "scoreTop": 431,
+   "height": 2426,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "raids",
+   "name": "pvp",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 484,
+   "scoreTop": 484,
+   "height": 3285,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
-   "name": "raid",
+   "name": "scoring",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1312,
+   "scoreTop": null,
+   "height": 3220,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "levels",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 7266,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "raid",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 352,
+   "scoreTop": 352,
+   "height": 2925,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "new",
+   "name": "raids",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 367,
+   "scoreTop": 367,
+   "height": 3375,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "new",
    "name": "roles",
    "lang": "fr",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "overview",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 1476,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "dungeon",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "wings",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 1142,
+   "scoreTop": 1263,
+   "height": 31444,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "dungeons",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 966,
+   "scoreTop": 1060,
+   "height": 15999,
+   "wide": [],
+   "scrollers": 2
+  },
+  {
+   "tag": "live",
+   "name": "overview",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 759,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 4753,
+   "wide": [
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted",
+    "SPAN.muted"
+   ],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "dungeon-tanks",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "players",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 1142,
+   "scoreTop": 1263,
+   "height": 28544,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "wing",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 1121,
+   "scoreTop": 1242,
+   "height": 31783,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "live",
+   "name": "wings",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 1121,
+   "scoreTop": 1242,
+   "height": 31783,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "guilds",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 755,
+   "firstRow": 1105,
+   "scoreTop": 1105,
+   "height": 9107,
+   "wide": [],
+   "scrollers": 2
+  },
+  {
+   "tag": "live",
+   "name": "players",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 757,
+   "firstRow": 1126,
+   "scoreTop": 1219,
+   "height": 7281,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "run-skipped",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 761,
+   "scoreTop": 360,
+   "height": 2672,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "live",
    "name": "player",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "guild",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 757,
+   "firstRow": 3709,
+   "scoreTop": 3598,
+   "height": 15191,
+   "wide": [],
+   "scrollers": 4
   },
   {
    "tag": "live",
    "name": "duels",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 754,
+   "firstRow": 797,
+   "scoreTop": 797,
+   "height": 3508,
+   "wide": [],
+   "scrollers": 2
   },
   {
    "tag": "live",
    "name": "run",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": 737,
+   "scoreTop": 360,
+   "height": 2457,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "scoring",
+   "name": "guild",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "levels",
-   "lang": "en",
-   "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 755,
+   "firstRow": 1552,
+   "scoreTop": 634,
+   "height": 43740,
+   "wide": [],
+   "scrollers": 3
   },
   {
    "tag": "live",
    "name": "pvp",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 751,
+   "firstRow": 1081,
+   "scoreTop": 1081,
+   "height": 4688,
+   "wide": [],
+   "scrollers": 2
   },
   {
    "tag": "live",
-   "name": "raids",
+   "name": "scoring",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 756,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 3524,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "live",
+   "name": "levels",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 757,
+   "firstRow": 693,
+   "scoreTop": null,
+   "height": 9144,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "live",
    "name": "raid",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 754,
+   "firstRow": 1113,
+   "scoreTop": null,
+   "height": 8401,
+   "wide": [],
+   "scrollers": 2
+  },
+  {
+   "tag": "live",
+   "name": "raids",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 754,
+   "firstRow": 1213,
+   "scoreTop": null,
+   "height": 6023,
+   "wide": [],
+   "scrollers": 1
   },
   {
    "tag": "live",
    "name": "roles",
    "lang": "en",
    "width": 390,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 759,
+   "firstRow": 985,
+   "scoreTop": null,
+   "height": 3591,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "dungeon",
+   "name": "dungeons",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1076,
+   "scoreTop": 1076,
+   "height": 7715,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "overview",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2805,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "dungeons",
+   "name": "dungeon",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "dungeon-tanks",
-   "lang": "en",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
-  },
-  {
-   "tag": "live",
-   "name": "wings",
-   "lang": "en",
-   "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1217,
+   "scoreTop": 1217,
+   "height": 8819,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "wing",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1217,
+   "scoreTop": 1217,
+   "height": 8699,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "guilds",
+   "name": "wings",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1217,
+   "scoreTop": 1217,
+   "height": 8699,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "players",
+   "name": "dungeon-tanks",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1217,
+   "scoreTop": 1217,
+   "height": 8145,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "player",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 2290,
+   "scoreTop": 2180,
+   "height": 8623,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "run-skipped",
+   "name": "guilds",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1007,
+   "scoreTop": 1007,
+   "height": 6070,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "guild",
+   "name": "players",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1048,
+   "scoreTop": 1048,
+   "height": 2902,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "run",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 598,
+   "scoreTop": 402,
+   "height": 2089,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "duels",
+   "name": "run-skipped",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 598,
+   "scoreTop": 402,
+   "height": 2249,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "scoring",
+   "name": "guild",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1359,
+   "scoreTop": 720,
+   "height": 15507,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "pvp",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 983,
+   "scoreTop": 983,
+   "height": 3689,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "levels",
+   "name": "duels",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 878,
+   "scoreTop": 878,
+   "height": 2723,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
-   "name": "raids",
+   "name": "scoring",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": null,
+   "scoreTop": null,
+   "height": 2106,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "raid",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1030,
+   "scoreTop": null,
+   "height": 3581,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "live",
+   "name": "levels",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 572,
+   "scoreTop": null,
+   "height": 5336,
+   "wide": [],
+   "scrollers": 0
+  },
+  {
+   "tag": "live",
+   "name": "raids",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 1130,
+   "scoreTop": null,
+   "height": 3775,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "live",
    "name": "roles",
    "lang": "en",
    "width": 1280,
-   "failed": "Error: page.evaluate: ReferenceError: __name is not defined\n    at eval (eval at evaluate (:377:30), <anonymous>:1:17)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymou"
+   "status": 200,
+   "errors": [],
+   "overflow": 0,
+   "tabsOver": 0,
+   "firstRow": 765,
+   "scoreTop": null,
+   "height": 2167,
+   "wide": [],
+   "scrollers": 0
   },
   {
    "tag": "open",

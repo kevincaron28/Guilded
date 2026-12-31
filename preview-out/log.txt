@@ -1,75 +1,50 @@
 ◇ injected env (0) from .env.local
 ◇ injected env (0) from .env
-runs to read 694
+runs to read 589
 {
- "at": "2026-12-31T15:42:23.165Z",
- "runsRead": 420,
- "season2Scored": 162,
- "sameScore": 9,
+ "at": "2026-12-31T15:46:24.448Z",
+ "runsRead": 400,
+ "season2Scored": 267,
+ "sameScore": 57,
  "different": [
   {
-   "live": 304,
-   "here": 359,
-   "name": "Lower Blackrock Spire"
-  },
-  {
    "live": 342,
-   "here": 400,
+   "here": 365,
    "name": "Scholomance"
   },
   {
    "live": 322,
-   "here": 400,
+   "here": 367,
    "name": "Upper Blackrock Spire"
   },
   {
-   "live": 229,
-   "here": 262,
+   "live": 159,
+   "here": 169,
    "name": "Scholomance"
-  },
-  {
-   "live": 298,
-   "here": 350,
-   "name": "Lower Blackrock Spire"
-  },
-  {
-   "live": 313,
-   "here": 400,
-   "name": "Upper Blackrock Spire"
-  },
-  {
-   "live": 252,
-   "here": 272,
-   "name": "Stratholme: Main Gate"
   },
   {
    "live": 324,
-   "here": 400,
+   "here": 346,
    "name": "Scholomance"
   },
   {
+   "live": 304,
+   "here": 310,
+   "name": "Lower Blackrock Spire"
+  },
+  {
    "live": 171,
-   "here": 203,
+   "here": 202,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 251,
-   "here": 322,
+   "here": 286,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 226,
-   "here": 294,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 195,
-   "here": 212,
-   "name": "Scholomance"
-  },
-  {
-   "live": 170,
-   "here": 202,
+   "here": 267,
    "name": "Stratholme: Service Gate"
   },
   {
@@ -78,134 +53,159 @@ runs to read 694
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 216,
-   "here": 276,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 239,
-   "here": 317,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 191,
-   "here": 188,
-   "name": "Stratholme: Main Gate"
-  },
-  {
-   "live": 190,
-   "here": 203,
+   "live": 195,
+   "here": 209,
    "name": "Scholomance"
   },
   {
+   "live": 160,
+   "here": 170,
+   "name": "Scholomance"
+  },
+  {
+   "live": 229,
+   "here": 245,
+   "name": "Scholomance"
+  },
+  {
+   "live": 148,
+   "here": 158,
+   "name": "Scholomance"
+  },
+  {
+   "live": 239,
+   "here": 283,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 216,
+   "here": 255,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 170,
+   "here": 200,
+   "name": "Stratholme: Service Gate"
+  },
+  {
    "live": 275,
-   "here": 363,
+   "here": 313,
    "name": "Upper Blackrock Spire"
   },
   {
+   "live": 190,
+   "here": 202,
+   "name": "Scholomance"
+  },
+  {
    "live": 191,
-   "here": 235,
+   "here": 226,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 289,
-   "here": 356,
+   "here": 308,
    "name": "Scholomance"
   },
   {
    "live": 205,
-   "here": 246,
+   "here": 233,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 260,
-   "here": 338,
+   "here": 297,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 194,
-   "here": 239,
+   "here": 229,
    "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 121,
-   "here": 102,
-   "name": "Dire Maul: East"
   },
   {
    "live": 146,
-   "here": 164,
-   "name": "Stratholme: Service Gate"
-  },
-  {
-   "live": 179,
    "here": 172,
-   "name": "Dire Maul: West"
-  },
-  {
-   "live": 303,
-   "here": 348,
-   "name": "Stratholme: Main Gate"
+   "name": "Stratholme: Service Gate"
   },
   {
    "live": 181,
-   "here": 218,
+   "here": 213,
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 304,
-   "here": 349,
-   "name": "Stratholme: Main Gate"
+   "live": 298,
+   "here": 304,
+   "name": "Lower Blackrock Spire"
   },
   {
-   "live": 267,
-   "here": 350,
+   "live": 313,
+   "here": 356,
    "name": "Upper Blackrock Spire"
   },
   {
-   "live": 212,
-   "here": 216,
-   "name": "Stratholme: Main Gate"
+   "live": 267,
+   "here": 304,
+   "name": "Upper Blackrock Spire"
+  },
+  {
+   "live": 182,
+   "here": 186,
+   "name": "Lower Blackrock Spire"
   },
   {
    "live": 196,
-   "here": 239,
+   "here": 229,
    "name": "Stratholme: Service Gate"
   },
   {
    "live": 309,
-   "here": 400,
+   "here": 352,
    "name": "Upper Blackrock Spire"
   },
   {
    "live": 272,
-   "here": 305,
+   "here": 274,
    "name": "Lower Blackrock Spire"
   },
   {
    "live": 239,
-   "here": 316,
+   "here": 282,
    "name": "Stratholme: Service Gate"
   },
   {
-   "live": 123,
-   "here": 105,
-   "name": "Temple of Atal'Hakkar (Sunken Temple)"
-  },
-  {
    "live": 289,
-   "here": 400,
+   "here": 352,
    "name": "Alcaz Prison"
   },
   {
    "live": 184,
-   "here": 149,
+   "here": 160,
    "name": "Maraudon"
   },
   {
    "live": 147,
-   "here": 114,
+   "here": 132,
    "name": "Maraudon"
+  },
+  {
+   "live": 206,
+   "here": 220,
+   "name": "Scholomance"
+  },
+  {
+   "live": 195,
+   "here": 223,
+   "name": "Upper Blackrock Spire"
+  },
+  {
+   "live": 229,
+   "here": 271,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 226,
+   "here": 267,
+   "name": "Stratholme: Service Gate"
   }
  ]
 }

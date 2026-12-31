@@ -10,6 +10,7 @@ ns = ns or {}
 
 local FR = {
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
@@ -435,6 +436,7 @@ local FR = {
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
@@ -1254,6 +1256,7 @@ local DE = {
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).

@@ -21,6 +21,8 @@ local FR = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Les m\195\170mes groupes que la recherche de groupe Discord et le t\195\169l\195\169phone. Ce que tu cliques ici n\226\128\153est pas tout de suite sur Discord : chaque groupe dit quand \195\167a y arrive.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "Le bot le publie dans le salon de recherche de groupe de la guilde, avec les m\195\170mes r\195\168gles que Discord et le t\195\169l\195\169phone : ton propre personnage li\195\169, au plus trois groupes ouverts, dont deux JcJ.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Oubli\195\169 ici. Si c\226\128\153est d\195\169j\195\160 parti sur Discord, le groupe y est encore : ferme-le l\195\160-bas.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toute la guilde voit un \195\169v\195\169nement de guilde. Pour un raid que seul le core voit, cr\195\169e-le sur Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s \195\160 %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -1805,6 +1807,8 @@ local DE = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Dieselben Gruppen wie in der Discord-Gruppensuche und auf dem Handy. Was du hier dr\195\188ckst, ist nicht sofort auf Discord: Jede Gruppe sagt, wann es dort ankommt.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "Der Bot postet es im Gruppensuche-Kanal der Gilde, mit denselben Regeln wie Discord und das Handy: dein eigener verkn\195\188pfter Charakter, h\195\182chstens drei offene Gruppen, davon zwei PvP.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Hier vergessen. Wenn es schon auf Discord ist, steht die Gruppe dort noch: Schlie\195\159e sie dort.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Die ganze Gilde sieht einen Gildentermin. Einen Schlachtzug, den nur der Core sieht, erstellst du auf Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s bis %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -5132,6 +5136,8 @@ local ES = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Los mismos grupos que el buscador de Discord y el tel\195\169fono. Lo que pulsas aqu\195\173 no est\195\161 en Discord al momento: cada grupo dice cu\195\161ndo llega.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "El bot lo publica en el canal del buscador de grupos de la hermandad, con las mismas reglas que Discord y el tel\195\169fono: tu propio personaje vinculado, como mucho tres grupos abiertos, dos de ellos JcJ.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Olvidado aqu\195\173. Si ya lleg\195\179 a Discord, el grupo sigue all\195\173: ci\195\169rralo all\195\173.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toda la hermandad ve un evento de hermandad. Para una banda que solo vea el core, cr\195\169ala en Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s a %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).

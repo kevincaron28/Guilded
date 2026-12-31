@@ -1298,14 +1298,17 @@ function M.refreshPanel()
   local y = -14
   p.title:SetText(L(full and "Discord sign-ups" or "Guilded: sign up")); place(p.title, p, 16, y)
   for _, part in ipairs({ p.count, p.fresh, p.private, p.need, p.late }) do show(part, full) end
-  -- The game's own event window shows the start only: the hours get a line here when the raid has an end.
-  local hours = full and entry.endsAt ~= nil
+  -- The game's own event window shows the start only and no raid core: a line here for the hours when the raid has an end, and the core.
+  local about = {}
+  if full and entry.endsAt ~= nil then about[1] = M.whenText(entry) end
+  if full and entry.core then about[#about + 1] = entry.core end
+  local hours = #about > 0
   show(p.when, hours)
   if full then
     local board = M.board(entry)
     place(p.count, p, PANEL_WIDTH - 86, y); p.count:SetText(board.room and (board.total .. "/" .. board.room) or tostring(board.total))
     local down = 0
-    if hours then place(p.when, p, 16, -32); p.when:SetText(M.whenText(entry)); down = 16 end
+    if hours then place(p.when, p, 16, -32); p.when:SetText(table.concat(about, DOT)); down = 16 end
     place(p.fresh, p, 16, -32 - down); p.fresh:SetText(M.freshText(entry))
     place(p.private, p, PANEL_WIDTH - 110, -32 - down); p.private:SetText(entry.coreOnly and ("|cff9fb4ff" .. L("Core only") .. "|r") or "")
     local nobody = board.total == 0 and #board.wait == 0 and #board.maybe == 0

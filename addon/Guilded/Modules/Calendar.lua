@@ -1352,6 +1352,9 @@ local function refreshPanel()
   panel.loot:SetText(L("Loot") .. ": " .. L(loot.text))
   panel.lead:SetText(L("Leader") .. ": " .. (panelState.lead ~= false and (myName() or L("me")) or L("not me (someone presses Lead)")))
   local open = panelState.core == nil
+  -- A core's raid is private on Discord, but an event made here is a guild event: say so before it is made.
+  panel.hint:SetText(open and L("Click to change. The bot makes the Discord raid from this event.")
+    or L("The whole guild sees a guild event. For a raid only the core sees, make it on Discord."))
   if panel.loot.SetEnabled then panel.loot:SetEnabled(open); panel.lead:SetEnabled(open) end
   panel.cores = cores
 end
@@ -1386,7 +1389,7 @@ calendar.cyclePanel = cycle
 local function buildPanel(window)
   if panel or not CreateFrame then return end
   panel = CreateFrame("Frame", "GuildedCalendarPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  panel:SetSize(220, 150)
+  panel:SetSize(220, 166)
   panel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
   ns.skinned("frame", panel, "panel")
   if panel.SetBackdrop and not rawget(panel, "guildedFrameSkin") then
@@ -1406,14 +1409,28 @@ local function buildPanel(window)
   panel.core = button(-30, "core")
   panel.loot = button(-56, "loot")
   panel.lead = button(-82, "lead")
-  local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hint:SetPoint("TOP", 0, -110)
-  hint:SetWidth(200)
-  hint:SetText(L("Click to change. The bot makes the Discord raid from this event."))
+  panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  panel.hint:SetPoint("TOP", 0, -110)
+  panel.hint:SetWidth(200)
 end
 
+-- Is the event open in the game's window a raid Discord already has? Its description names the raid, or the raid list knows the event.
+function calendar.openEventIsOnDiscord()
+  local ok, info = pcall(function() return C_Calendar.GetEventInfo() end)
+  if ok and type(info) == "table" and tostring(info.description or ""):find("[Guilded raid:", 1, true) then return true end
+  local known, entry = pcall(function() return ns.raidSignup.entryForOpenEvent() end)
+  return known and type(entry) == "table" and entry.raidId ~= nil
+end
+
+-- (31 Dec 2026, seen in game: "Core: none (open raid)" on an event of Pull Before Ready) The choices are only for the raid the bot
+-- still has to make. For one Discord has, its core and loot are set there and nothing pressed here would change them, so the panel
+-- stays away and the sign-up list (RaidSignup.lua) stands alone.
 function calendar.showPanel(window)
   if not window then return end
+  if rawget(window, "mode") == "edit" and calendar.openEventIsOnDiscord() then
+    if panel then panel:Hide() end
+    return
+  end
   buildPanel(window)
   if not panel then return end
   local box = descriptionBox()

@@ -21,8 +21,9 @@ then `python3 scripts/guilded-preview/render.py OUT OUT`.
 ## Beside the game's calendar
 
 Opening a guild event in the game's calendar shows the same list in a panel beside it, with the role, Coming, Maybe, Can't and I'll be late, and a
-button to the raid page. The player who made the event gets it too, next to Guilded's own choices for that event; a new event that is still being
-written shows no list. An event Discord does not know keeps the small panel with the answer only (`M.refreshPanel`). Pictures: scenes `calendar-signups*`.
+button to the raid page. The line under its title gives the raid's core, and the hours when it has an end. The player who made the event gets the list too.
+Guilded's own choices (core, loot, leader) show only while Discord has no raid for the event: afterwards they are set on Discord, and the panel used
+to say "Core: none (open raid)" beside a core's raid. A new event that is still being written shows no list. An event Discord does not know keeps the small panel with the answer only (`M.refreshPanel`). Pictures: scenes `calendar-signups*`.
 
 ## What the bot sends
 

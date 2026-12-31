@@ -204,13 +204,13 @@ if (process.env.APP_PREVIEW) {
     await step("open", async () => { await page.goto(`http://127.0.0.1:${port}/webapp/`, { waitUntil: "load", timeout: 60000 }); await page.waitForTimeout(3000); });
     await step("stats", async () => { await words2("Stats"); await page.waitForTimeout(2500); });
     if (tag === "old") {
-      await step("player", () => press(new RegExp(first)));
+      await step("board", async () => { await page.getByText("60", { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 }); await page.getByText("TOP CHARACTERS").filter({ visible: true }).first().scrollIntoViewIfNeeded(); }); await step("player", () => press(new RegExp(first)));
       await step("duels", async () => { await press("Back"); await tab("Duels"); }); await step("raids", () => tab("Raids")); await step("pvp", () => tab("PvP")); await step("players", () => tab("Players"));
     } else {
       await step("menu", () => tab(lang === "fr" ? "Plus ▾" : "More ▾"));
       await step("dungeons", () => tab(W.dungeons)); await step("dungeon", () => press(/^Scholomance/)); await step("run", () => press(/^\d+:\d\d/)); await step("scoring", () => words2(W.how));
       await step("wings", async () => { await tab(W.dungeons).catch(() => {}); await press(W.back); await press(/^Scholomance/).catch(() => {}); await press(W.dungeons, 1).catch(() => {}); await press(/^Stratholme/); });
-      await step("wing-pick", () => press(lang === "fr" ? /Aile|Porte|Toutes/ : /Wing|Gate|All wings/));
+      await step("wing-pick", () => press(lang === "fr" ? /Main Gate|Porte|Toutes/ : /Wing|Gate|All wings/));
       await step("players", () => tab(W.players)); await step("filters", () => press(W.filters)); await step("role", () => press(W.role));
       await step("search", () => words2("☆ " + W.follow)); await step("player", async () => { await press(W.players).catch(() => {}); await press(new RegExp(first)); }); await step("gear", async () => { await words2(W.gear); await page.waitForTimeout(2500); });
       await step("guilds", async () => { await press(W.back); await tab(W.guilds); });
@@ -264,4 +264,4 @@ report["pages"] = list; report["checks"] = checks;
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 await browser.close(); server.close(); process.exit(0);
 // round 3
-// app round 1
+// app round 2

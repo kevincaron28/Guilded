@@ -745,6 +745,8 @@ export const FR_TEXT: Record<string, string> = {
   "Raids already posted stay unchanged.": "Les raids déjà publiés restent inchangés.",
   "Save and prepare the raids": "Enregistrer et préparer les raids",
   "Schedule unchanged (confirmation expired).": "Horaire inchangé (confirmation expirée).",
+  "Same days, change the time": "Mêmes jours, changer l'heure",
+  "Morning or evening?": "Le matin ou le soir ?",
   "Schedule unchanged (expired).": "Horaire inchangé (expiré).",
   "Size (10–30)": "Taille (10–30)",
   "Size or preset. The suggested roles can be edited.": "Taille ou modèle. Les rôles proposés sont modifiables.",

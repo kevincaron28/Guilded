@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction, MessageFlags } from "discord.js";
 import { prisma } from "../database.js";
 import { CORE_RAID_SIZES, coreComposition, planningOptions } from "../services/core-planning.js";
-import { parseWeeklySchedule, weeklyOccurrences, weeklyScheduleText } from "../services/core-weekly-time.js";
+import { eveningSchedule, parseWeeklySchedule, weeklyOccurrences, weeklyScheduleText } from "../services/core-weekly-time.js";
 import { syncCoreStrategies } from "../services/core-strategies.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { raidPresetsForEdition, presetComposition } from "../services/raid-presets.js";
@@ -73,19 +73,23 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
   const lang = settings?.language === "fr" ? "fr" : "en";
   const timezone = settings?.timezone ?? "America/Toronto";
   const slots = parseWeeklySchedule(core.weeklySchedule ?? "");
-  const pickerId = `days:${i.id}`;
+  const pickerId = `days:${i.id}`, sameId = `samedays:${i.id}`;
   await i.editReply({ content: `📅 **${core.name}**: ${tx(lang, "choose the raid days ({timezone}).", { timezone })}`,
     components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(pickerId)
       .setPlaceholder(tx(lang, "Raid days")).setMinValues(1).setMaxValues(7)
       .addOptions((lang === "fr" ? DAYS : DAYS_EN).map((label, day) => ({ label, value: String(day), default: slots.some(slot => slot.weekday === day) })))
-      .addOptions({ label: tx(lang, "Stop automatic creation"), value: "stop" }))] });
+      .addOptions({ label: tx(lang, "Stop automatic creation"), value: "stop" })),
+      // Discord sends nothing when a menu closes on the same choice, so changing only the hour needs its own button.
+      ...(slots.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(sameId)
+        .setLabel(tx(lang, "Same days, change the time")).setStyle(ButtonStyle.Primary))] : [])] });
   const message = await i.fetchReply();
-  const choice = await message.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && c.customId === pickerId }).catch(() => null);
-  if (!choice?.isStringSelectMenu()) { await i.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
+  const choice = await message.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && [pickerId, sameId].includes(c.customId) }).catch(() => null);
+  if (!choice || !(choice.isStringSelectMenu() || choice.customId === sameId)) { await i.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
   if (!await checkCoreAccess(choice, coreId)) return null;
-  if (choice.values.includes("stop")) {
+  const days = choice.isStringSelectMenu() ? choice.values : [...new Set(slots.map(slot => String(slot.weekday)))];
+  if (days.includes("stop")) {
     await choice.deferUpdate();
-    if (choice.values.length !== 1) { await i.editReply({ content: tx(lang, "Choose Stop on its own, or only days. Schedule unchanged."), components: [] }); return null; }
+    if (days.length !== 1) { await i.editReply({ content: tx(lang, "Choose Stop on its own, or only days. Schedule unchanged."), components: [] }); return null; }
     await saveCoreWeeklySchedule(prisma, guildId, coreId, "", i.user.id);
     await i.editReply({ content: tx(lang, "Automatic creation stopped. Posted raids are kept."), components: [] });
     return tx(lang, "Automatic creation stopped.");
@@ -106,15 +110,27 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
   try {
     await submitted.deferReply({ flags: MessageFlags.Ephemeral });
     await i.editReply({ components: [] });
-    const input = submitted.fields.getTextInputValue("custom").trim() || `${choice.values.map(value => DAYS[Number(value)]).join("/")} ${submitted.fields.getTextInputValue("time")}`;
-    const start = submitted.fields.getTextInputValue("start"), days = submitted.fields.getTextInputValue("days");
-    const planning = planningOptions(start, days);
-    const parsed = parseWeeklySchedule(input);
+    let input = submitted.fields.getTextInputValue("custom").trim() || `${days.map(value => DAYS[Number(value)]).join("/")} ${submitted.fields.getTextInputValue("time")}`;
+    const start = submitted.fields.getTextInputValue("start"), horizon = submitted.fields.getTextInputValue("days");
+    const planning = planningOptions(start, horizon);
+    let parsed = parseWeeklySchedule(input);
     if (!parsed.length) throw new Error(tx(lang, "Choose at least one raid start."));
+    // "7:00" is 7 in the morning on a 24-hour clock, but most raids are in the evening: ask, unless "am" was typed.
+    const evening = eveningSchedule(input);
+    if (evening) {
+      const morningId = `morning:${i.id}`, eveningId = `evening:${i.id}`;
+      await submitted.editReply({ content: tx(lang, "Morning or evening?"), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId(eveningId).setLabel(`🌙 ${weeklyScheduleText(evening)}`.slice(0, 80)).setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId(morningId).setLabel(`☀️ ${weeklyScheduleText(parsed)}`.slice(0, 80)).setStyle(ButtonStyle.Secondary))] });
+      const asked = await submitted.fetchReply();
+      const half = await asked.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && [morningId, eveningId].includes(c.customId) }).catch(() => null);
+      if (!half) { await submitted.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
+      await half.deferUpdate();
+      if (half.customId === eveningId) { parsed = evening; input = weeklyScheduleText(evening); }
+    }
     const occurrences = weeklyOccurrences(parsed, timezone, new Date(), planning);
     const confirmId = `confirm:${i.id}`;
     await submitted.editReply({ content: [`**${weeklyScheduleText(parsed)}** (${timezone})`, tx(lang, "Start: {start} · window: {days} days.", { start: planning.weeklyStartDate ?? tx(lang, "now"), days: planning.weeklyHorizonDays }), tx(lang, "{count} dates to prepare now (existing dates are reused).", { count: occurrences.length }), ...occurrences.slice(0, 6).map(row => `<t:${Math.floor(row.scheduledAt.getTime() / 1000)}:F>`), tx(lang, "Raids already posted stay unchanged."),
-      // "7:00" typed for an evening raid is saved as 7 in the morning (31 December 2026: a core card showed "mercredi 07h00").
       parsed.some(slot => slot.hour >= 1 && slot.hour < 12) ? tx(lang, "⚠️ This is in the morning. For the evening, type 19:00 or 7pm.") : ""].filter(Boolean).join("\n"),
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(confirmId).setLabel(tx(lang, "Save and prepare the raids")).setStyle(ButtonStyle.Success))] });
     const preview = await submitted.fetchReply();
@@ -122,7 +138,7 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
     if (!confirm) { await submitted.editReply({ content: tx(lang, "Schedule unchanged (confirmation expired)."), components: [] }); return null; }
     if (!await checkCoreAccess(confirm, coreId)) return null;
     await confirm.deferUpdate();
-    await saveCoreWeeklySchedule(prisma, guildId, coreId, input, i.user.id, { start, days });
+    await saveCoreWeeklySchedule(prisma, guildId, coreId, input, i.user.id, { start, days: horizon });
     const created = await fillCoreWeeklyRaids(prisma, guildId, coreId);
     // Publish the prepared raids now, as the old inline schedule editor did.
     const { runDiscordJobs } = await import("../services/discord-jobs.js");

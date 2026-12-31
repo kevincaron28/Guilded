@@ -1,3 +1,4 @@
+import { formatBlocked } from "./command-visibility.js";
 import { tx, type Lang } from "../i18n.js";
 import { officerSyncRecent } from "./officer-sync.js";
 
@@ -241,13 +242,13 @@ export function setupChecks(facts: SetupFacts, lang: Lang = "en", now = new Date
   }
   if (facts.commandAccess !== undefined) {
     const blocked = facts.commandAccess;
-    const howTo = T("Give the Raid Leader role \"Manage Events\" (Server Settings > Roles), or in Server Settings > Integrations > Guilded allow the Officer, Guild Master and Raid Leader roles on /lead, /officer and /organize.");
+    const howTo = T("Give the Raid Leader role \"Manage Events\" (Server Settings > Roles), or in Server Settings > Integrations > Guilded allow the Officer, Guild Master and Raid Leader roles on /lead, /officer, /organize, /mod and /config.");
     checks.push({
       label: T("Leader commands visible to your officer roles"), ok: blocked !== null && blocked.length === 0, optional: true,
       ...(blocked?.length ? { warn: true } : {}),
       fix: blocked === null
         ? `${T("I couldn't read the command settings. Check it once:")} ${howTo}`
-        : `${T("Hidden from: {list}.", { list: blocked.map((entry) => `${entry.role} → /${entry.command}`).join(", ") })} ${howTo}`
+        : `${T("Hidden from: {list}.", { list: formatBlocked(blocked) })} ${howTo}`
     });
   }
   if (facts.worldPvpPanelMissing) checks.push({
@@ -296,8 +297,13 @@ export function progressLine(done: number, total: number, lang: Lang = "en"): st
   return `${bar} ${shown >= total ? tx(lang, "All {total} required items done.", { total }) : tx(lang, "{done} of {total} required items done.", { done: shown, total })}`;
 }
 
+/** A refusal whose text already tells the officer what to change. */
+export class OfficerCanFixError extends Error {}
+
 /** A setup click Discord refused, in plain words with the fix (Discord's error codes), instead of the raw API text. */
 export function setupErrorNote(error: unknown, lang: Lang = "en"): string {
+  // Our own message already says what to change: no "press again, then /report bug" after it.
+  if (error instanceof OfficerCanFixError) return `⚠️ ${error.message}`;
   const code = (error as { code?: unknown } | null)?.code;
   const text = error instanceof Error ? error.message : String(error);
   const T = (english: string, vars: Record<string, string | number> = {}) => tx(lang, english, vars);

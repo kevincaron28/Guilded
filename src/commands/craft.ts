@@ -217,7 +217,7 @@ export async function executeCraft(interaction: ChatInputCommandInteraction): Pr
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const board = await postCraftRequest(interaction.guild, request.id);
     await interaction.editReply({
-      content: (board.posted ? `Request posted on the craft board: <#${board.threadId}>.` : `Request posted: ${describe(request)}. ID \`${request.id}\`.`)
+      content: (board.posted ? `Request posted on the craft board: ${board.link ?? ""}.` : `Request posted: ${describe(request)}. ID \`${request.id}\`.`)
         + " You'll get a DM when someone claims it."
         + (crafters.length ? `\n${exact ? `Guildmates who can make ${exact.itemName}` : `Guild ${profession} crafters`}: ${crafters.map((c) => c.skillLevel === null ? cleanCharacterName(c.character) : `${cleanCharacterName(c.character)} (${c.skillLevel})`).join(", ")}`
           : known.length === 0 ? "\nNo recorded crafter knows it yet, so everyone with the profession can see your post." : "")

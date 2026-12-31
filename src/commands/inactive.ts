@@ -2,7 +2,7 @@ import { SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { findInactive, formatInactive } from "../services/inactive.js";
-import { requireGuildContext } from "./context.js";
+import { memberLang, requireGuildContext } from "./context.js";
 
 export const inactiveCommand = new SlashCommandBuilder()
   .setName("inactive")
@@ -18,5 +18,5 @@ export async function executeInactive(interaction: ChatInputCommandInteraction):
   }
   const days = interaction.options.getInteger("days") ?? 30;
   const rows = await findInactive(prisma, context.guildId, days);
-  await interaction.reply({ content: formatInactive(rows, days).slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  await interaction.reply({ content: formatInactive(rows, days, await memberLang(context.guildId)).slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }

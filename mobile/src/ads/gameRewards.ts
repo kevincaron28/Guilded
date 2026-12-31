@@ -26,9 +26,12 @@ export const TRASH_PULL_REWARDED_UNIT = "ca-app-pub-6948243189424271/7650115955"
 /** Google's sample rewarded unit for Android: always serves test ads. */
 export const TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
 
-/** The real unit only in store builds (production channel); test ads everywhere else; null when a store build has no unit yet. */
+/** Update channels of the store builds (mobile/eas.json): "production" is Guilded's, "game" is Trash Pull's. */
+export const STORE_CHANNELS: readonly string[] = ["production", "game"];
+
+/** The real unit only in store builds (STORE_CHANNELS); test ads everywhere else; null when a store build has no unit yet. */
 export function rewardedUnitFor(state: { channel: string | null | undefined; dev: boolean }, unit = TRASH_PULL_REWARDED_UNIT): string | null {
-  if (state.dev || state.channel !== "production") return TEST_REWARDED_UNIT;
+  if (state.dev || !state.channel || !STORE_CHANNELS.includes(state.channel)) return TEST_REWARDED_UNIT;
   return unit || null;
 }
 

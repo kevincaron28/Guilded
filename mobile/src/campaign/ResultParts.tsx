@@ -8,6 +8,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { Confetti } from "../game/EventBanner";
 import { sceneOf, useBreath } from "../game/gameKit";
+import { LookAura, WASH } from "../game/LookAura";
 import { Glyph } from "../play/Glyph";
 import { HERO_LOOK } from "../play/looks";
 import { BOSSES, MONSTERS, pullReady, type HeroId, type RunState } from "../play/engine";
@@ -17,7 +18,7 @@ import { effectsText } from "./bits";
 import { portraitOf } from "./art";
 import { QUALITY_COLOR, QUALITY_NAME, SETS, SLOT_NAME, STATS, STAT_NAME, itemName, itemScore, itemStats, uniquePerk, type Item, type Slot } from "./gear";
 import { itemIcon } from "./uiArt";
-import { WIN_NIGHT, winArt } from "./winArt";
+import { DEFEAT_SCENE, WIN_NIGHT, winArt } from "./winArt";
 import { skinWin } from "../game/skins";
 import { c } from "./words";
 import { PRESS, appear } from "../game/motion";
@@ -60,6 +61,11 @@ export function VictoryScene({ zone, height }: { zone: string; height: number })
   </View>;
 }
 
+/** Behind a lost or left fight's result: a fallen helmet in the ruins, at the top of the page, the words in the dark below. */
+export function DefeatScene() {
+  return <View style={StyleSheet.absoluteFill} pointerEvents="none"><Image source={DEFEAT_SCENE} style={st.defeat} resizeMode="cover" /></View>;
+}
+
 /** The hero who won, large in the strike pose of the gear it wears, light turning behind it, coins thrown and its stars at its feet. */
 export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: number; stars: number; size: number }) {
   const art = HERO_LOOK.skin ? skinWin(HERO_LOOK.skin, hero) : winArt(hero, tier), wash = HERO_LOOK.tint;
@@ -71,8 +77,9 @@ export function VictoryHero({ hero, tier, stars, size }: { hero: HeroId; tier: n
     <View style={[st.ground, { width: size * 0.8, top: size * 0.9 }]} />
     <Animated.View entering={appear()}>
       <Animated.View style={float}>
+        {HERO_LOOK.look ? <LookAura look={{ id: HERO_LOOK.look }} size={size} /> : null}
         <Image source={art} style={{ width: size, height: size }} />
-        {wash ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] }]} /> : null}
+        {wash ? <Image source={art} style={[StyleSheet.absoluteFill, { width: size, height: size, tintColor: `rgb(${wash.slice(0, 3).map((v) => Math.round(v * 255)).join(",")})`, opacity: wash[3] * WASH }]} /> : null}
       </Animated.View>
     </Animated.View>
     <View style={[st.stars, { top: size - star * 0.85 }]}>
@@ -140,6 +147,7 @@ export function FallCard({ lang, fall, gear, short }: { lang: Lang; fall: Fall; 
 
 const st = StyleSheet.create({
   night: { position: "absolute", left: 0, right: 0, top: "24%", bottom: 0, width: "100%", height: "76%" },
+  defeat: { width: "100%", aspectRatio: 720 / 1248 },
   hero: { alignSelf: "stretch", alignItems: "center" },
   ground: { position: "absolute", height: 26, borderRadius: 100, backgroundColor: "rgba(0,0,0,0.45)" },
   stars: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
@@ -160,7 +168,7 @@ const st = StyleSheet.create({
   wearText: { ...TITLE, color: "#f6fff2", fontSize: 16, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
   fall: { alignItems: "center", marginTop: 14 },
   face: { width: 124, height: 124, marginBottom: 6 },
-  fallSub: { color: "#e8dcc8", fontSize: 15, fontWeight: "700", textAlign: "center", marginTop: 2 },
+  fallSub: { color: "#fff0dc", fontSize: 15, fontWeight: "700", textAlign: "center", marginTop: 2, textShadowColor: "#000", textShadowRadius: 5 },
   tip: { marginTop: 12, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, borderWidth: 1.5, borderColor: colors.gold, backgroundColor: "rgba(60,36,8,0.55)" },
   tipText: { color: "#ffe9c4", fontSize: 14, fontWeight: "700", textAlign: "center" }
 });

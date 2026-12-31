@@ -18,6 +18,7 @@ import { normalizeSections, renderGroups, renderSpec, type MeSectionInput } from
 import { appendSetCookie, noAdsCookie, noAdsUntil, type SupporterStore } from "./supporters.js";
 import type { LinkedSignIns } from "./linked-signins.js";
 import { generatedPageNoindex } from "./index-policy.js";
+import { endText } from "./raid-time.js";
 
 // The bot-served half of guilded.kcaron.top (7.0): Discord sign-in, /recruitment/ and /me/.
 // Requests arrive through the Cloudflare Worker (worker/index.mjs), which forwards cookies and
@@ -266,7 +267,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function publicRaidCard(ctx: WebContext, raid: PublicRaid): string {
     const { t, lang } = ctx;
-    const when = new Date(raid.scheduledAt).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
+    const when = new Date(raid.scheduledAt).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + endText(raid.plannedEndAt, "UTC", lang);
     return `<article class="card"><h3>${escapeHtml(raid.title)}</h3><p>${escapeHtml([raid.guildName, raid.coreName].filter(Boolean).join(" · "))}</p>`
       + tags(ctx, [raid.realm, factionLabel(raid.faction, lang), languageLabel(raid.language, lang), `${when} UTC`])
       + `<p>${ROLES.filter(role => raid.spots[role] > 0).map(role => `${raid.spots[role]} ${roleLabel(role, lang)}`).join(" · ")}</p>`

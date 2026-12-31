@@ -74,7 +74,7 @@ export function coreLootChangedText(lang: Lang, core: { name: string } & LootCor
   const method = coreLootText(lang, asLootMode(core.lootMode ?? guildLootMode), core.reservesPerPlayer);
   const followed = [
     done.card ? pick(lang, "its core card", "sa carte de core") : "",
-    done.raids ? pick(lang, `its ${done.raids} upcoming raid${done.raids === 1 ? "" : "s"}`, `ses ${done.raids} raid${done.raids === 1 ? "" : "s"} à venir`) : "",
+    done.raids ? pick(lang, done.raids === 1 ? "its upcoming raid" : `its ${done.raids} upcoming raids`, done.raids === 1 ? "son raid à venir" : `ses ${done.raids} raids à venir`) : "",
     done.recruitPost === "updated" ? pick(lang, "its recruiting post", "son message de recrutement") : ""
   ].filter(Boolean);
   return [

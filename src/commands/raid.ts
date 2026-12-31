@@ -20,7 +20,8 @@ import { raidEndCard } from "../services/end-cards.js";
 import { scoreCardPng } from "../services/score-card.js";
 import { executeRaidHistory, executeRaidSeason } from "./raid-season.js";
 import { bossProgress } from "../services/progress.js";
-import { parseRaidTime } from "../services/raid-time.js";
+import { discordEnd, discordWhen, whenOf, type PlannedTimes } from "../services/raid-time.js";
+import { askWhen } from "./when.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
 import { siteUrl } from "../site-url.js";
 import { createRaidService, DpsKindFullError, SignupsClosedError } from "../services/raid.js";
@@ -62,7 +63,7 @@ export const raidCommand = new SlashCommandBuilder()
   .setDescription("Manage guild raids and attendance.")
   .addSubcommand((sub) => sub.setName("create").setDescription("Create a raid.")
     .addStringOption((o) => o.setName("title").setDescription("Title (pick a past one, or type)").setMinLength(3).setAutocomplete(true).setRequired(true))
-    .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm").setAutocomplete(true).setRequired(true))
+    .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm to 11pm").setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("description").setDescription("Description"))
     .addStringOption((o) => o.setName("bosses").setDescription("Comma-separated boss names").setAutocomplete(true))
     .addStringOption((o) => o.setName("core").setDescription("Raid core (signup priority)").setAutocomplete(true))
@@ -77,7 +78,7 @@ export const raidCommand = new SlashCommandBuilder()
   // Open raids (December 2026, services/open-raid.ts): any member, no core, a loot method and a volunteer leader.
   .addSubcommand((sub) => sub.setName("open").setDescription("Post an open guild raid (no core) and lead it.")
     .addStringOption((o) => o.setName("title").setDescription("Title").setMinLength(3).setMaxLength(100).setAutocomplete(true).setRequired(true))
-    .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm").setAutocomplete(true).setRequired(true))
+    .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm to 11pm").setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("loot").setDescription("Loot method (default: need roll, MS > OS)")
       .addChoices(...OPEN_RAID_LOOT.map(value => ({ name: lootLabel("en", value)!, value, name_localizations: { fr: lootLabel("fr", value)! } }))))
     .addStringOption((o) => o.setName("preset").setDescription("Seat preset").setAutocomplete(true))
@@ -107,7 +108,7 @@ export const raidCommand = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("edit").setDescription("Edit a planned raid.")
     .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true))
     .addStringOption((o) => o.setName("title").setDescription("New title"))
-    .addStringOption((o) => o.setName("time").setDescription("New time, e.g. friday 8pm"))
+    .addStringOption((o) => o.setName("time").setDescription("New time, e.g. friday 8pm to 11pm"))
     .addStringOption((o) => o.setName("description").setDescription("New description"))
     .addIntegerOption((o) => o.setName("tanks").setDescription("Tank cap").setMinValue(0))
     .addIntegerOption((o) => o.setName("healers").setDescription("Healer cap").setMinValue(0))
@@ -182,10 +183,10 @@ async function requireRaidManager(interaction: ChatInputCommandInteraction, guil
 const isRaidManager = async (interaction: ChatInputCommandInteraction, guildId: string, subcommand: string) =>
   requireRaidManager(interaction, guildId, subcommand).then(() => true, () => false);
 
-// "friday 8pm" etc. in the guild's timezone (see services/raid-time.ts).
-async function readRaidTime(guildId: string, value: string): Promise<Date> {
+// "friday 8pm to 11pm" etc. in the guild's timezone, asking what is unclear (commands/when.ts). Null: the question expired.
+async function askRaidTime(interaction: ChatInputCommandInteraction, guildId: string, value: string, lang: Lang, sameDay?: Date) {
   const settings = await guildService.getSettings(guildId);
-  return parseRaidTime(value, settings?.timezone ?? "America/Toronto");
+  return askWhen(interaction, { time: value }, { zone: settings?.timezone ?? "America/Toronto", lang, expired: t(lang, "when.expired"), ...(sameDay ? { sameDay } : {}) });
 }
 
 // Buttons on the live signup post, so signing up needs no command. Only
@@ -287,7 +288,7 @@ const failedSignupSyncs = new Map<string, Set<string>>();
 export const pendingSignupRaidIds = (guildId: string): string[] => [...(failedSignupSyncs.get(guildId) ?? [])];
 
 /** Where a new raid was posted, or why nobody sees it yet and what to do. */
-async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
+export async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
   const say = (en: string, fr: string) => lang === "fr" ? fr : en;
   const posted = await prisma.raid.findUnique({ where: { id: raidId }, select: { signupChannelId: true, signupMessageId: true } });
   if (posted?.signupMessageId && posted.signupChannelId) return say(`It is in <#${posted.signupChannelId}>, with its signup buttons.`, `Il est dans <#${posted.signupChannelId}>, avec ses boutons d'inscription.`);
@@ -444,8 +445,8 @@ async function inferCoreId(guildId: string, title: string): Promise<string | nul
 }
 
 /** The reply that names next week's raid and how to end the series. */
-export function nextWeeklyText(lang: Lang, next: { title: string; scheduledAt: Date }): string {
-  const when = `<t:${Math.floor(next.scheduledAt.getTime() / 1000)}:F>`;
+export function nextWeeklyText(lang: Lang, next: { title: string } & PlannedTimes): string {
+  const when = `<t:${Math.floor(next.scheduledAt.getTime() / 1000)}:F>${discordEnd(next.plannedEndAt, lang)}`;
   return lang === "fr"
     ? `Raid hebdomadaire : le prochain **${next.title}** est prévu le ${when}. Pour sauter une semaine : /lead cancel. Pour arrêter la répétition : /lead edit avec weekly:False.`
     : `Weekly raid: the next **${next.title}** is set for ${when}. Skip a week with /lead cancel; end the repeat with /lead edit weekly:False.`;
@@ -489,12 +490,15 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
         coreGuessed = true;
       }
     }
+    const planned = await askRaidTime(interaction, context.guildId, interaction.options.getString("time", true), lang);
+    if (!planned) return;
     const raid = await raidService.create({
       ...(core ? { coreId: core.id } : {}),
       guildId: context.guildId,
       title,
       ...(preset ? { preset } : {}),
-      scheduledAt: await readRaidTime(context.guildId, interaction.options.getString("time", true)),
+      scheduledAt: planned.start,
+      plannedEndAt: planned.end,
       createdBy: interaction.user.id,
       ...(interaction.options.getBoolean("weekly") ? { repeatWeekly: true } : {}),
       ...(closeHours === null ? {} : { signupsCloseHours: closeHours }),
@@ -508,14 +512,14 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     });
     if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raid.id);
     // Discord shows <t:...> in each reader's own timezone, so this doubles as a check.
-    const when = Math.floor(raid.scheduledAt.getTime() / 1000);
+    const when = discordWhen(whenOf(raid), lang);
     const coreNote = core
       ? say(` for the **${core.name}** core (its ${core.members.length} members get signup priority)${coreGuessed ? " — guessed from your other raids/cores, pass core: to change it" : ""}`,
         ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après tes autres raids et cores; ajoute core: pour le changer" : ""}`)
       : "";
     const createSettings = await guildService.getSettings(context.guildId);
     const zone = createSettings?.timezone ?? "America/Toronto";
-    await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}.`, `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}.`)
+    await interaction.editReply({ components: [], content: say(`Created raid **${raid.title}** for ${when}${coreNote}.`, `Raid **${raid.title}** créé pour ${when}${coreNote}.`)
       + (core ? "" : `\n${await openRaidPostNote(interaction.guild, raid.id, createSettings?.raidSignupChannelId, lang)}`)
       + say(`\nWrong time? \`/lead edit\` changes this raid. Times you type follow **${zone}**; \`/config timezone\` changes that.`,
         `\nMauvaise heure ? \`/lead edit\` change ce raid. Les heures tapées suivent **${zone}**; \`/config timezone\` change ça.`)
@@ -609,7 +613,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
       : "";
     const statusWord = say(raid.status, ({ PLANNED: "PRÉVU", ACTIVE: "EN COURS", COMPLETED: "TERMINÉ", CANCELLED: "ANNULÉ" } as const)[raid.status]);
     const weekly = raid.repeatWeekly ? say("\nRepeats weekly", "\nRevient chaque semaine") : "";
-    const text = `**${raid.title}** — ${statusWord}\n${say("Start", "Début")}: <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>${weekly}\n${say("Signups", "Inscriptions")}: ${raid._count.signups}\n${say("Attendance records", "Présences notées")}: ${raid._count.attendance}\n${bosses}${notes}`;
+    const text = `**${raid.title}** — ${statusWord}\n${say("Start", "Début")}: <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>${discordEnd(raid.plannedEndAt, lang)}${weekly}\n${say("Signups", "Inscriptions")}: ${raid._count.signups}\n${say("Attendance records", "Présences notées")}: ${raid._count.attendance}\n${bosses}${notes}`;
     await interaction.reply({ content: text.length > 1950 ? `${text.slice(0, 1940)}…` : text, flags: MessageFlags.Ephemeral });
     return;
   }
@@ -635,11 +639,15 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     const ranged = interaction.options.getInteger("ranged");
     const closeHours = interaction.options.getInteger("close_hours");
     const weekly = interaction.options.getBoolean("weekly");
+    const before = time === null ? null : await prisma.raid.findFirst({ where: { id: raidId, guildId: context.guildId }, select: { scheduledAt: true } });
+    const planned = time === null ? null : await askRaidTime(interaction, context.guildId, time, lang, before?.scheduledAt);
+    if (time !== null && !planned) return;
     const raid = await raidService.edit(raidId, context.guildId, {
       ...(weekly === null ? {} : { repeatWeekly: weekly }),
       ...(closeHours === null ? {} : { signupsCloseHours: closeHours }),
       ...(title === null ? {} : { title }),
-      ...(time === null ? {} : { scheduledAt: await readRaidTime(context.guildId, time) }),
+      // No end typed: the raid keeps its length.
+      ...(planned ? { scheduledAt: planned.start, ...(planned.end ? { plannedEndAt: planned.end } : {}) } : {}),
       ...(description === null ? {} : { description }),
       ...(tanks === null ? {} : { tankLimit: tanks }),
       ...(healers === null ? {} : { healerLimit: healers }),
@@ -649,10 +657,12 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     });
     if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raidId);
     await tellPromoted(interaction, raid.promoted);
+    const when = planned ? ` ${discordWhen(whenOf(raid), lang)}.` : "";
     await interaction.editReply({
+      components: [],
       content: lang === "fr"
-        ? `Raid **${raid.title}** mis à jour.${raid.promoted.length ? ` ${raid.promoted.length} joueur(s) ont quitté la liste d’attente.` : ""}`
-        : `Updated raid **${raid.title}**.${raid.promoted.length ? ` Moved ${raid.promoted.length} player(s) off the waitlist.` : ""}`
+        ? `Raid **${raid.title}** mis à jour.${when}${raid.promoted.length ? ` ${raid.promoted.length} joueur(s) ont quitté la liste d’attente.` : ""}`
+        : `Updated raid **${raid.title}**.${when}${raid.promoted.length ? ` Moved ${raid.promoted.length} player(s) off the waitlist.` : ""}`
     });
     return;
   }

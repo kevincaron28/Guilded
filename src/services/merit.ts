@@ -20,10 +20,13 @@ export function createMeritService(database: PrismaClient) {
   return {
     async getAttendanceRates(guildId: string, days = 30, now = new Date()): Promise<Map<string, number>> {
       const since = new Date(now.getTime() - days * 86_400_000);
-      const raids = await database.raid.findMany({
+      const completed = await database.raid.findMany({
         where: { guildId, status: "COMPLETED", endedAt: { gte: since } },
-        select: { id: true }
+        select: { id: true, open: true }
       });
+      // Open raids are run by members: the ones somebody skipped must not lower their loot priority. A guild that runs nothing else keeps them.
+      const own = completed.filter((raid) => !raid.open);
+      const raids = own.length ? own : completed;
       const rates = new Map<string, number>();
       if (raids.length === 0) return rates;
       const rows = await database.raidAttendance.findMany({

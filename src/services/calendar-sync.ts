@@ -612,7 +612,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
     select: {
-      id: true, title: true, scheduledAt: true, description: true, gameEventRef: true, coreId: true, recruitingAt: true,
+      id: true, title: true, scheduledAt: true, plannedEndAt: true, description: true, gameEventRef: true, coreId: true, recruitingAt: true,
       core: { select: { name: true, members: { select: { memberId: true, bench: true, character: { select: { name: true } },
         member: { select: { characters: { where: { isMain: true }, take: 1, select: { name: true } } } } } } } },
       // (31 Dec 2026) The seats of each role, for the open spots on the addon's Signups page.
@@ -647,6 +647,8 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
       // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
       id: raid.id, title: raid.title.slice(0, raid.gameEventRef ? 40 : 30), at: raid.scheduledAt.toISOString(),
+      // (31 Dec 2026) The planned end, when somebody set one: the phone app shows it. Named endAt because `end` is a keyword in Lua.
+      ...(raid.plannedEndAt ? { endAt: raid.plannedEndAt.toISOString() } : {}),
       // (14 Dec 2026) The raid's hour in the server's time zone: the hour an officer's addon writes into the in-game calendar.
       wall: wallText(raid.scheduledAt, timezone ?? DEFAULT_ZONE),
       ...(raid.gameEventRef ? { gref: raid.gameEventRef.slice(0, 80) } : {}),

@@ -1,3 +1,4 @@
+import { finderIsMerged } from "../services/group-finder.js";
 import { bindGuildScope } from "../services/guild-scope.js";
 import { currentGuildScope } from "../services/guild-scope.js";
 import { isPermissionRoleName } from "../permissions.js";
@@ -582,7 +583,9 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     const checks = setupChecks(await gatherFacts(guild, guildId, settings), lang);
     const done = setupComplete(checks);
     // 8.5: with the PvP module and race board on (the defaults), its missing channels count too, so the button still works when every core channel exists.
-    const missingPvp = settings.pvpModuleEnabled ? BG_SETUP_PARTS.filter((part) => !settings[BG_SETUP_FIELDS[part].channel]).length : 0;
+    const missingPvp = settings.pvpModuleEnabled ? BG_SETUP_PARTS.filter((part) => !settings[BG_SETUP_FIELDS[part].channel]
+      // Setup doesn't make a second group channel beside the group finder, so it isn't missing.
+      && !(part === "groups" && finderIsMerged(settings))).length : 0;
     const missingChannels = ALL_CHANNELS.filter((field) => !settings[field]).length + missingPvp + (settings.raceBoardEnabled && !settings.raceBoardChannelId ? 1 : 0);
     await guild.roles.fetch();
     const missingRoles = REQUIRED_ROLES.filter((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role))).length;
@@ -598,29 +601,30 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     ].join("\n").slice(0, 4000));
     // Its own field, so a long checklist on a brand-new server never cuts the next steps off.
     embed.addFields({ name: T("Next steps"), value: [
-      T("1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players."),
-      T("2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL, store: `${STORE_URL} · ${COMPANION_DOWNLOAD_URL}` }),
-      T("3. Raid leaders: `/core setup` builds a raid core (name, players, rules) with menus; then `/lead create core:<name>`."),
-      T("4. Try everything safely: `/setup testraid start` (fake raid, removed with `/setup testraid cleanup`)."),
-      T("5. `/help` lists every command by role.")
+      T("1. Raid times use **{zone}**. If your guild plays elsewhere, change it now with `/config timezone`.", { zone: settings.timezone }),
+      T("2. Give your officers their role, then press **Post a getting-started message for members** below."),
+      T("3. First raid: `/lead create`, with a title and a time like \"friday 8pm\". It is posted with its signup buttons. A fixed team? `/core setup`."),
+      T("4. WoW players only: install the addon ({url}). On Windows, the companion (optional, {store}) sends runs and duels here by itself, and one officer with it confirms everyone's character links.", { url: ADDON_URL, store: `${STORE_URL} · ${COMPANION_DOWNLOAD_URL}` }),
+      T("5. Just looking? `/setup testraid start` makes a fake raid, `/setup testraid cleanup` removes it. `/help` lists every command.")
     ].join("\n").slice(0, 1024) });
     // A missing channel/role after an update used to mean walking back through
     // every wizard step just to reach the one that creates it. These fix
     // everything at once, right from the checklist, in the standard categories
     // (bot-created names) — to link an existing channel instead, use /config.
+    // What fixes something or comes next first; the extras after. A button with nothing left to create is not shown.
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
-      button("st-open", "Streams (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
-      button("create-all-channels", missingChannels ? T("Create missing channels ({count})", { count: missingChannels }) : T("All channels exist"), ButtonStyle.Success, missingChannels === 0),
-      button("create-roles", missingRoles ? T("Create missing roles ({count})", { count: missingRoles }) : T("All roles exist"), ButtonStyle.Success, missingRoles === 0),
-      button("lock-boards", T("Lock board channels"), ButtonStyle.Secondary)
+      ...(missingChannels ? [button("create-all-channels", T("Create missing channels ({count})", { count: missingChannels }), ButtonStyle.Success)] : []),
+      ...(missingRoles ? [button("create-roles", T("Create missing roles ({count})", { count: missingRoles }), ButtonStyle.Success)] : []),
+      button("post-guide", T("Post a getting-started message for members"), done ? ButtonStyle.Success : ButtonStyle.Secondary, !settings.notifyChannelId),
+      button("update-messages", T("Update bot messages")),
+      button("lock-boards", T("Lock board channels"))
     ));
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button("update-messages", T("Update bot messages"), ButtonStyle.Success),
-      button("lfg-roles", T("Create LFG ping roles")),
-      button("post-guide", T("Post a getting-started message for members"), ButtonStyle.Secondary, !settings.notifyChannelId),
       button("organize", T("Tidy my channels into categories")),
-      button("create-community", T("Set up community"))
+      button("create-community", T("Set up community")),
+      button("lfg-roles", T("Create LFG ping roles")),
+      button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
+      button("st-open", "Streams (" + (lang === "fr" ? "facultatif" : "optional") + ")")
     ));
     // Link an existing channel instead of creating one: pick which, then the channel.
     const plan = retirePlan(guildId);
@@ -1486,14 +1490,18 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
   if (interaction.guild && interaction.guildId && interaction.member) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const context = await requireGuildContext(interaction);
   if (!context || !interaction.guild) return;
-  const startLang = asLang((await guildService.getSettings(context.guildId))?.language);
+  const saved = await guildService.getSettings(context.guildId);
+  // The first time setup is opened on a server, it speaks the officer's own Discord language; the two buttons still change it.
+  const untouched = saved && Number(saved.updatedAt) - Number(saved.createdAt) < 1000 && !saved.notifyChannelId && !saved.raidSignupChannelId;
+  const startLang = untouched && interaction.locale?.startsWith("fr") ? "fr" : asLang(saved?.language);
   if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
     await interaction.editReply({ content: tx(startLang, "Only server admins or Officers / Guild Masters can run setup. (The server owner always can.)") });
     return;
   }
   const guild = interaction.guild;
   const guildId = context.guildId;
-  if (!await guildService.getSettings(guildId)) await guildService.ensureSettings(guildId);
+  if (!saved) await guildService.ensureSettings(guildId);
+  if (untouched && startLang !== asLang(saved.language)) await guildService.updateSettings(guildId, { language: startLang });
   // Guilded Lite (hosted, awaiting approval): roles and channels only.
   const lite = hostedPilot.tier(guild.id) === "lite";
 

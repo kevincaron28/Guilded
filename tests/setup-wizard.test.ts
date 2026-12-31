@@ -151,8 +151,8 @@ describe("setup wizard screens", () => {
     // The next steps have their own field, so a long checklist never cuts them off.
     const text = embed.fields?.find((field) => field.name === "Next steps")?.value ?? "";
     expect(embed.description).not.toContain("Next steps");
-    expect(text).toContain("WoW linking is only for WoW players");
-    expect(text).toContain("Character linking and the companion are optional");
+    expect(text).toContain("WoW players only: install the addon");
+    expect(text).toContain("the companion (optional");
   });
 
   it("explains the actual applicant-role timing when rules are required", async () => {

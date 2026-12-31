@@ -1,3 +1,4 @@
+import { channelAccessNote } from "../services/channel-access.js";
 import { serializeRaidPosts, syncRaidPosts } from "../services/raid-signup-posts.js";
 import { corePrivateChannel, isPrivateRaid, raidPostChannels } from "../services/core-privacy.js";
 import { privateRaidNote, stopRecruiting } from "../services/raid-recruit.js";
@@ -284,6 +285,16 @@ async function savedForRaid(guildId: string, title: string, coreSize: number | n
 const failedSignupSyncs = new Map<string, Set<string>>();
 export const pendingSignupRaidIds = (guildId: string): string[] => [...(failedSignupSyncs.get(guildId) ?? [])];
 
+/** Where a new raid was posted, or why nobody sees it yet and what to do. */
+async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en;
+  const posted = await prisma.raid.findUnique({ where: { id: raidId }, select: { signupChannelId: true, signupMessageId: true } });
+  if (posted?.signupMessageId && posted.signupChannelId) return say(`It is in <#${posted.signupChannelId}>, with its signup buttons.`, `Il est dans <#${posted.signupChannelId}>, avec ses boutons d'inscription.`);
+  if (!channelId) return say("⚠️ Nobody sees it yet: no raid signup channel is set. Pick one with `/config channel`, or press **Create missing channels** in `/setup start`.",
+    "⚠️ Personne ne le voit encore : aucun salon d'inscription n'est défini. Choisis-en un avec `/config channel`, ou appuie sur **Créer les salons manquants** dans `/setup start`.");
+  return await channelAccessNote(guild, channelId, lang) || say(`It will be posted in <#${channelId}> in a moment.`, `Il sera publié dans <#${channelId}> dans un instant.`);
+}
+
 export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: string, raidId: string, delivery = false): Promise<void> {
   if (!delivery) {
     const job = await enqueueDiscordJob(prisma, guildId, `raid:${raidId}`, "RAID_POST", { raidId });
@@ -498,10 +509,14 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     const when = Math.floor(raid.scheduledAt.getTime() / 1000);
     const coreNote = core
       ? say(` for the **${core.name}** core (its ${core.members.length} members get signup priority)${coreGuessed ? " — guessed from your other raids/cores, pass core: to change it" : ""}`,
-        ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après vos autres raids et cores; ajoutez core: pour le changer" : ""}`)
+        ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après tes autres raids et cores; ajoute core: pour le changer" : ""}`)
       : "";
-    await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}. If that time looks wrong, fix it with \`/lead edit\`.`,
-      `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}. Si l'heure semble fausse, corrigez-la avec \`/lead edit\`.`)
+    const createSettings = await guildService.getSettings(context.guildId);
+    const zone = createSettings?.timezone ?? "America/Toronto";
+    await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}.`, `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}.`)
+      + (core ? "" : `\n${await openRaidPostNote(interaction.guild, raid.id, createSettings?.raidSignupChannelId, lang)}`)
+      + say(`\nWrong time? \`/lead edit\` changes this raid. Times you type follow **${zone}**; \`/config timezone\` changes that.`,
+        `\nMauvaise heure ? \`/lead edit\` change ce raid. Les heures tapées suivent **${zone}**; \`/config timezone\` change ça.`)
       + (core ? `\n${await privateRaidNote(prisma, context.guildId, core.id, lang)}` : "") });
     return;
   }

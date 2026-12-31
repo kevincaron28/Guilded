@@ -478,7 +478,7 @@ end
 function ns.publishLocalStandings()
   local d = db()
   if not d then return false, "no data" end
-  if not (ns.isOfficer and ns.isOfficer()) then return false, "This is for officers: the guild master and the rank just below. Ask your guild master for that rank." end
+  if not (ns.isOfficer and ns.isOfficer()) then return false, "This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers." end
   local baseGp = (d.standings and d.standings.baseGp) or 0
   local players, count = {}, 0
   for name, account in pairs(d.epgp or {}) do

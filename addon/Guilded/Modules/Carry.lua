@@ -1148,7 +1148,7 @@ ns.commandHandlers["carry"] = function(args)
     if want ~= "on" and want ~= "off" then ns.message(L("/guilded carry guild on | off")); return end
     if setGuildOff(want == "off") then
       ns.message(want == "off" and L("Carrying records is turned off for the whole guild by an officer.") or L("Carrying records is allowed for the guild again."))
-    else ns.message(L("This is for officers: the guild master and the rank just below. Ask your guild master for that rank.")) end
+    else ns.message(L("This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers.")) end
     return
   end
   ns.message(carry.statusLine())

@@ -128,7 +128,19 @@ scene("window-leader-2-loot", leader(2))
 scene("window-leader-2-loot-done", leader(2, function() NS.leaderSetup.saveLoot("RESERVE", NS.L("Main raid")) end))
 scene("window-leader-3-raid", leader(3))
 scene("window-leader-3-raid-done", leader(3, function() NS.leaderSetup.addRaid(NS.L("Raid night")) end))
-scene("window-leader-4-share", leader(4))
+-- As the guild master: only they pick the officer ranks (Modules/OfficerRanks.lua).
+local function asGuildMaster(fn)
+  return function()
+    local rank, set = GetGuildInfo, NS.getSettings()
+    local kept = { set.officerRanks, set.officerShare }
+    GetGuildInfo = function() return "Pull Before Ready", "Guild Master", 0 end
+    fn()
+    GetGuildInfo, set.officerRanks, set.officerShare = rank, kept[1], kept[2]
+  end
+end
+scene("window-leader-4-officers", asGuildMaster(leader(4, function() NS.officerRanks.setRank(2, true) end)))
+scene("window-leader-4-officers-look", leader(4))
+scene("window-leader-5-share", leader(5))
 scene("window-leader-member", popup(function() local rank = NS.isOfficer; NS.isOfficer = function() return false end; NS.getDb().setupWizard = nil; NS.firstRunSetup.open(); NS.isOfficer = rank end))
 scene("window-setup", popup(function() NS.options.openSetup() end))
 scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
@@ -148,6 +160,7 @@ scene("menu-quick", popup(function()
   for _, f in ipairs(FRAMES) do if f:GetName() == "GuildedMinimapButton" then f:Show(); f:GetScript("OnClick")(f, "RightButton"); return end end
   error("no minimap button")
 end))
+scene("window-game-options-officers", asGuildMaster(popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show(); press("Officers") end)))
 scene("window-game-options", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show() end))
 scene("popup-duel-card", popup(function() NS.duels.showCard(NS.duels.sampleCard(), true) end))
 scene("popup-run-result", popup(function() local _, r = next(NS.getDb().dungeon.runs); NS.runResults.show(r) end))

@@ -1,5 +1,5 @@
--- Guild leader setup (NV3, 26 Dec 2026): four pages inside the first-run window (Modules/FirstRunSetup.lua) for whoever runs the
--- guild: add the Discord bot, pick the loot rule, put the first raid night in the guild calendar, tell the guild.
+-- Guild leader setup (NV3, 26 Dec 2026): five pages inside the first-run window (Modules/FirstRunSetup.lua) for whoever runs the
+-- guild: add the Discord bot, pick the loot rule, put the first raid night in the guild calendar, pick the officer ranks, tell the guild.
 --
 --   /guilded setup leader      open it any time (guild leader and officers)
 --
@@ -23,11 +23,12 @@ local MODE_HELP = {
   MS_OS_PLUS1 = "MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled.",
 }
 
-M.STEPS = { "bot", "loot", "raid", "share" }
+M.STEPS = { "bot", "loot", "raid", "officers", "share" }
 M.TITLES = {
   bot = "Add the Discord bot",
   loot = "Choose your loot rule",
   raid = "Plan the first raid night",
+  officers = "Your officers",
   share = "Tell your guild",
 }
 -- The page with the "Add Guilded to your Discord" button: what the bot does and asks for is on it, and it can be typed on a phone.
@@ -124,6 +125,7 @@ function M.stepDone(key)
     local raid, there = added()
     return (raid ~= nil and there) or M.nextRaid() ~= nil
   end
+  if key == "officers" then return ns.officerRanks ~= nil and ns.officerRanks.isShared() end
   return key == "share" and state().sharedAt ~= nil
 end
 
@@ -259,16 +261,25 @@ function M.body(key)
       return { good(string.format(L("Next raid: %s"), known.title .. ", " .. dayText(known.at) .. " " .. hourText(known.at))), L("A raid night is planned already. Press Next, or add another one below.") }
     end
     return { L("Pick a day and an hour. The button puts the night in the guild calendar, where your guildmates can sign up.") }
+  elseif key == "officers" then
+    local picks = ns.officerRanks
+    if not (ns.isGuildMaster and ns.isGuildMaster()) then
+      return { L("Officers plan raids, hand out loot and points, and change the guild's settings in Guilded."),
+        string.format(L("Only the guild master picks them. Officer ranks now: %s."), picks.rankText()) }
+    end
+    return { L("Officers plan raids, hand out loot and points, and change the guild's settings in Guilded."),
+      L("Tick the guild ranks that may do that. Everybody's Guilded follows your choice by itself."),
+      picks.isShared() and good(string.format(L("Officer ranks now: %s."), picks.rankText())) or nil }
   end
   return { L("Your guildmates need the addon too. This line goes to guild chat when you press the button, never by itself:"),
-    "|cff40ff40" .. M.shareText() .. "|r",
-    L("Officers: their tools open for the guild master and the rank just below. Give your officers that second rank in the guild window.") }
+    "|cff40ff40" .. M.shareText() .. "|r" }
 end
 
 -- ---------------------------------------------------------------------
 -- The controls under the text: one panel per step, inside the first-run window
 -- ---------------------------------------------------------------------
 local panels = {}
+local MAX_RANK_ROWS, RANK_COLUMN = 12, 250 -- the officers page: a tick per guild rank, two columns
 local chosen -- the loot rule ticked and not saved yet
 
 local function button(parent, text, x, y, width, click)
@@ -295,7 +306,7 @@ local function redraw() if ns.firstRunSetup then ns.firstRunSetup.render() end e
 
 -- win: the first-run window; copyBox(parent, caption, text, y): its read-only link box; answer(yes): the welcome question.
 function M.build(win, copyBox, answer)
-  for _, key in ipairs({ "welcome", "bot", "loot", "raid", "share" }) do
+  for _, key in ipairs({ "welcome", "bot", "loot", "raid", "officers", "share" }) do
     local p = CreateFrame("Frame", nil, win)
     p:SetSize(win:GetWidth(), 10)
     panels[key] = p
@@ -304,7 +315,7 @@ function M.build(win, copyBox, answer)
   p.question = label(p, "GameFontNormal", 24, 0, 500)
   p.question:SetText(L("Do you lead a guild?"))
   p.hint = label(p, "GameFontHighlight", 24, 20, 500)
-  p.hint:SetText(L("Four short steps: the Discord bot, the loot rule, the first raid night and a line for your guild."))
+  p.hint:SetText(L("Five short steps: the Discord bot, the loot rule, the first raid night, your officers and a line for your guild."))
   p.yes = button(p, "Yes, set up my guild", 24, 60, 180, function() answer(true) end)
   p.no = button(p, "No, just me", 214, 60, 120, function() answer(false) end)
   p.no:ClearAllPoints(); p.no:SetPoint("LEFT", p.yes, "RIGHT", 8, 0)
@@ -360,6 +371,18 @@ function M.build(win, copyBox, answer)
     redraw()
   end)
 
+  p = panels.officers
+  p.rows = {}
+  for i = 1, MAX_RANK_ROWS do
+    local row = ns.skinned("check", CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate"))
+    row.name = label(p, "GameFontHighlight", 0, 0, RANK_COLUMN - 44)
+    row:SetScript("OnClick", function(self)
+      if row.rank then ns.officerRanks.setRank(row.rank, self:GetChecked() and true or false) end
+      redraw()
+    end)
+    p.rows[i] = row
+  end
+
   p = panels.share
   p.send = button(p, "Share in guild chat", 24, 0, 170, function() M.share(); redraw() end)
   p.box = copyBox(p, L("Or copy it for Discord"), M.shareText(), -36)
@@ -396,6 +419,25 @@ local function drawLoot(p)
   return y + 32 + height(p.note, 12)
 end
 
+-- One tick per guild rank below the guild master, in two columns. Only the guild master sees them.
+local function drawOfficers(p)
+  local shown = 0
+  if ns.isGuildMaster and ns.isGuildMaster() then
+    for _, rank in ipairs(ns.officerRanks.ranks()) do
+      local row = not rank.master and p.rows[shown + 1]
+      if row then
+        local x, y = 24 + (shown % 2) * RANK_COLUMN, math.floor(shown / 2) * 30
+        shown = shown + 1
+        row.rank = rank.index
+        row:ClearAllPoints(); row:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y); row:SetChecked(rank.on); row:Show()
+        row.name:ClearAllPoints(); row.name:SetPoint("TOPLEFT", p, "TOPLEFT", x + 36, -y - 8); row.name:SetText(rank.name); row.name:Show()
+      end
+    end
+  end
+  for i = shown + 1, #p.rows do p.rows[i].rank = nil; p.rows[i]:Hide(); p.rows[i].name:Hide() end
+  return math.ceil(shown / 2) * 30
+end
+
 -- Shows the controls of one step `top` pixels under the window's top; returns the height they take (0: none).
 function M.render(win, key, top)
   for name, p in pairs(panels) do if name ~= key then p:Hide() end end
@@ -411,6 +453,7 @@ function M.render(win, key, top)
       p.day:SetText(at and dayText(at) or "?"); p.hour:SetText(at and hourText(at) or "?")
       tall = 124
     end
+  elseif key == "officers" then tall = drawOfficers(p)
   elseif key == "share" then
     p.send:SetText(L(sharedNow and "Shared" or "Share in guild chat"))
     if sharedNow then p.send:Disable() else p.send:Enable() end
@@ -433,4 +476,4 @@ function M.open()
   chosen = nil
   return ns.firstRunSetup ~= nil and ns.firstRunSetup.open(false, false, "leader")
 end
-ns.commandHelp[#ns.commandHelp + 1] = { officer = true, text = "/guilded setup leader - guild leaders: add the Discord bot, pick the loot rule, plan the first raid night, tell the guild" }
+ns.commandHelp[#ns.commandHelp + 1] = { officer = true, text = "/guilded setup leader - guild leaders: add the Discord bot, pick the loot rule, plan the first raid night, pick the officer ranks, tell the guild" }

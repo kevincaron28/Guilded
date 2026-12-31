@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { PermissionFlagsBits } from "discord.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { guildService } from "../src/commands/context.js";
 import { handleOfficerButton, handleOfficerModal, officerAccess, resolveRole, type OfficerDeps } from "../src/commands/officer-tools.js";
 import { applicationChannelOverwrites, coreApplicationChannelName } from "../src/services/core-channels.js";
 import { applicationChannelFor } from "../src/services/notify.js";
@@ -66,6 +67,7 @@ describe("officer permissions", () => {
   });
 
   it("opens the edit form for an open raid's poster, and for no other member or core raid", async () => {
+    const settings = vi.spyOn(guildService, "getSettings").mockResolvedValue(null);
     const press = async (over: object) => {
       const { deps } = setup({ raid: { ...raid, createdBy: "officer1", leaderMemberId: null, ...over } });
       const interaction = click(officerId("raid", "r1", "edit"), false);
@@ -76,6 +78,7 @@ describe("officer permissions", () => {
     expect((await press({ open: true, createdBy: own })).showModal).toHaveBeenCalled();
     expect((await press({ open: true, createdBy: "somebody-else" })).showModal).not.toHaveBeenCalled();
     expect((await press({ open: false, createdBy: own })).showModal).not.toHaveBeenCalled();
+    settings.mockRestore();
   });
 
   it("rejects a member's modal submission", async () => {

@@ -13,6 +13,7 @@ local FR = {
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objet> [secondes] - tout le monde tape /roll (sp\195\169 principale) ou /roll 99 (secondaire) et Guilded les liste, le moins de +1 d'abord",
@@ -443,6 +444,7 @@ local DE = {
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <Gegenstand> [Sekunden] - alle tippen /roll (Hauptspezialisierung) oder /roll 99 (Zweitspezialisierung) und Guilded listet sie, die wenigsten +1 zuerst",
@@ -1268,6 +1270,7 @@ local ES = {
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objeto> [segundos] - todos escriben /roll (principal) o /roll 99 (secundaria) y Guilded las lista, primero quien tenga menos +1",

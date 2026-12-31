@@ -52,6 +52,11 @@ local built = false
 local ui = { tabs = {}, officerOnly = {}, currentTab = nil, scope = "main" }
 -- Read-only view of the window state, for tests (tests/lua/window.test.ts).
 ns.windowState = function() return ui end
+-- True while the officer looks at the page that lists the answers and rolls (Council.lua).
+ns.lootPageShown = function()
+  local tab, main = ui.tabs[ui.currentTab or 0], _G.GuildedPanel
+  return tab ~= nil and tab.name == "Council" and main ~= nil and main.IsShown ~= nil and main:IsShown() == true
+end
 
 local function settings()
   return ns.getSettings and ns.getSettings()
@@ -726,6 +731,27 @@ local function buildEpgpPage(page)
     "Opens the Guilded window on its Loot page. The guild window has no Loot tab.")
 end
 
+-- Epic items seen dropping (Loot.lua), on every page where an officer hands out loot: one press starts the item the way this core
+-- decides loot. On a core with MS > OS +1 that press is the whole job: it asks the raid to roll.
+local function buildDrops(page, top)
+  local list = { rows = {} }
+  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, top)
+  for i = 1, 4 do
+    local y = top - 16 - (i - 1) * 20
+    local row = {}
+    row.button = at(newButton(page, L("Drop"), 60, function()
+      if row.index then run("drops " .. row.index) end
+    end, 20), page, 0, y)
+    row.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 66, y - 4)
+    row.label:SetWidth(PAGE_WIDTH - 66)
+    list.rows[i] = row
+  end
+  list.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, top - 20)
+  list.empty:SetWidth(PAGE_WIDTH)
+  ui.dropLists = ui.dropLists or {}
+  table.insert(ui.dropLists, list)
+end
+
 -- Loot: GP bidding on an item, or giving it directly at a set price.
 local function buildLootPage(page)
   at(newLabel(page, "Item (click the box, then shift-click the item)"), page, 0, 0)
@@ -796,21 +822,7 @@ local function buildLootPage(page)
   end), page, 0, -314)
   forModule("bidding", at(newLabel(page, "Pugs without the addon bid by whispering you a number.", "GameFontDisableSmall"), page, 116, -319))
 
-  -- Epic items seen dropping (Loot.lua): one click starts each the way this core decides loot.
-  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -342)
-  ui.dropRows = {}
-  for i = 1, 4 do
-    local y = -358 - (i - 1) * 20
-    local row = {}
-    row.button = at(newButton(page, L("Drop"), 60, function()
-      if row.index then run("drops " .. row.index) end
-    end, 20), page, 0, y)
-    row.label = at(newLabel(page, "", "GameFontHighlightSmall"), page, 66, y - 4)
-    row.label:SetWidth(PAGE_WIDTH - 66)
-    ui.dropRows[i] = row
-  end
-  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -362)
-  ui.dropEmpty:SetWidth(PAGE_WIDTH)
+  buildDrops(page, -342)
   ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -440)
   ui.tradeText:SetWidth(PAGE_WIDTH)
 end
@@ -984,14 +996,15 @@ local function buildCouncilPage(page)
   at(newLabel(page, "Time"), page, 0, -52)
   ui.councilSeconds = 60
   ui.councilSecondsButtons = {}
+  local function pickSeconds(seconds)
+    ui.councilSeconds = seconds
+    for s, button in pairs(ui.councilSecondsButtons) do
+      if s == seconds then button:LockHighlight() else button:UnlockHighlight() end
+    end
+  end
   local x = 60
   for _, seconds in ipairs({ 30, 60, 120 }) do
-    local b = at(newButton(page, seconds .. "s", 50, function()
-      ui.councilSeconds = seconds
-      for s, button in pairs(ui.councilSecondsButtons) do
-        if s == seconds then button:LockHighlight() else button:UnlockHighlight() end
-      end
-    end), page, x, -48)
+    local b = at(newButton(page, seconds .. "s", 50, function() pickSeconds(seconds) end), page, x, -48)
     ui.councilSecondsButtons[seconds] = b
     x = x + 54
   end
@@ -1032,22 +1045,33 @@ local function buildCouncilPage(page)
   ui.councilRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
     { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
   at(ui.councilRows.frame, page, 0, -168)
-  local whisper = at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
+  local whisper = at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -314)
   whisper:SetWidth(PAGE_WIDTH - 8); whisper:SetJustifyH("LEFT")
+  buildDrops(page, -344)
   -- (31 Dec 2026, game check of 10.4.0) A core on MS > OS +1 or on set prices uses this page too, and read "loot council" and a GP box
   -- on it. The words, the box and what the first button opens follow the core's own way.
+  -- The officer's own roll, in the row of the button that is hidden then: a popup would lie on this page.
+  local rollMain = at(newButton(page, "Roll main spec", 110, function() run("council want") end), page, 234, -48)
+  local rollOff = at(newButton(page, "Roll off-spec", 100, function() run("council os") end), page, 350, -48)
+  if rollOff.ClearAllPoints then rollOff:ClearAllPoints(); rollOff:SetPoint("LEFT", rollMain, "RIGHT", 6, 0) end
   local shown
   ui.councilWords = function()
+    local can = ns.council and ns.council.canRoll and ns.council.canRoll()
+    if can then rollMain:Show(); rollOff:Show() else rollMain:Hide(); rollOff:Hide() end
     local now = kind()
     if now == shown then return end
     shown = now
     local council = now == "council"
-    open:SetText(L(council and "Open council" or "Open item"))
+    local rolling = now == "msos" or now == "roll"
+    open:SetText(L(council and "Open council" or rolling and "Ask for rolls" or "Open item"))
+    -- On a core that always rolls, the first button does just that.
+    if rolling then rolls:Hide() else rolls:Show() end
+    if not ns.council or not ns.council.current then pickSeconds(rolling and 30 or 60) end -- a roll is quicker than an answer
     top:SetText(L(council and "Award top pick" or "Award first in line"))
-    awardFor:SetText(L(council and "Award for" or (now == "msos" or now == "roll") and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
+    awardFor:SetText(L(council and "Award for" or rolling and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
       or "Every item has its set price. The highest PR that wants it gets it and pays that price."))
     whisper:SetText(L(council and "Members without the addon whisper you: bis, upgrade, os or pass."
-      or now == "roll" and "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first." or "Members without the addon whisper you: want, os or pass."))
+      or rolling and "One announcement, one roll each: /roll 100 for main spec, /roll 99 for off-spec. Any main spec roll beats every off-spec roll." or "Members without the addon whisper you: want, os or pass."))
     if council then gpLabel:Show(); ui.councilGpBox:Show() else gpLabel:Hide(); ui.councilGpBox:Hide() end
     fitButton(open); fitButton(top); settleRows(page)
   end
@@ -2624,20 +2648,22 @@ refresh = function()
       end
     end
     ui.lootRows.draw()
-    if ui.dropRows and ns.loot and ns.loot.drops then
+    if ns.loot and ns.loot.drops then
       local drops = ns.loot.drops()
-      for i, row in ipairs(ui.dropRows) do
-        local entry = drops[i]
-        row.index = entry and i or nil
-        if entry then
-          row.button:Show()
-          row.label:SetText(entry.link .. (entry.holder and ("  |cff999999" .. entry.holder .. "|r") or ""))
-        else
-          row.button:Hide()
-          row.label:SetText("")
+      for _, list in ipairs(ui.dropLists or {}) do
+        for i, row in ipairs(list.rows) do
+          local entry = drops[i]
+          row.index = entry and i or nil
+          if entry then
+            row.button:Show()
+            row.label:SetText(entry.link .. (entry.holder and ("  |cff999999" .. entry.holder .. "|r") or ""))
+          else
+            row.button:Hide()
+            row.label:SetText("")
+          end
         end
+        list.empty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
       end
-      ui.dropEmpty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
       ui.tradeText:SetText(ns.loot.tradesText and ns.loot.tradesText() or "")
     end
     -- Keep the bid countdown moving while bidding is open.

@@ -34,22 +34,30 @@ end
 local function councilList(gp)
   local session = ns.council and ns.council.current
   if not session then return nil end
-  local items = {}
-  for i, r in ipairs(ns.council.ranked()) do
-    local item = { name = r.name, answer = ns.council.answerText(session, r), pr = not (session.kind == "msos" or session.kind == "roll") and r.pr or nil, note = table.concat(ns.council.notes(r), ", "), lit = r.reserved and true or false }
+  local items, ranked, group, rank = {}, ns.council.ranked(), nil, nil
+  for _, r in ipairs(ranked) do
+    local item = { name = r.name, answer = ns.council.answerText(session, r), pr = session.kind ~= "roll" and r.pr or nil, note = table.concat(ns.council.notes(r), ", "), lit = r.reserved and true or false }
     if session.kind == "priority" then
       -- The highest priority (or the winner of the visible roll) is the only one who can get it, once the time is up.
       if not session.open and session.eligibleWinner == r.name then item.act, item.command, item.lit = "award", "council award " .. ns.util.nameArg(r.name), true end
-    elseif session.kind == "msos" or session.kind == "roll" then
-      -- Main spec, then the fewest +1, then the roll: the first in line is lit; officers can still name someone else.
+    elseif session.kind == "roll" then
+      -- Two groups, main spec above off-spec; in each, the fewest +1, then the roll. The first in line is lit; officers can name anyone.
+      if r.tier ~= group then
+        group, rank = r.tier, 0
+        local count = 0
+        for _, other in ipairs(ranked) do if other.tier == r.tier then count = count + 1 end end
+        items[#items + 1] = { header = string.format("%s (%d)", L(r.tier == "os" and "Off-spec" or "Main spec"), count) }
+      end
+      rank = rank + 1
+      item.rank = rank
       if not session.open then item.act, item.command = "award", "council award " .. ns.util.nameArg(r.name) end
       item.lit = session.eligibleWinner == r.name
     else
       item.act, item.command = "award", "council award " .. ns.util.nameArg(r.name) .. " " .. math.max(0, math.floor(tonumber(gp) or 0))
     end
-    items[i] = item
+    items[#items + 1] = item
   end
-  return { id = "council" .. tostring(session.id), head = ns.council.headText(), items = items, empty = L("No answers yet.") }
+  return { id = "council" .. tostring(session.id), head = ns.council.headText(), items = items, empty = ns.council.emptyText() }
 end
 
 -- Another officer's council: their list, to vote on.
@@ -150,10 +158,14 @@ function module.build(parent, ui, opts)
       local index = (board.page - 1) * PER_PAGE + i
       local item = list.items[index]
       row.item = item
-      if item then
+      if item and item.header then
+        for _, key in ipairs({ "rank", "answer", "pr", "note" }) do row[key]:SetText("") end
+        row.name:SetText("|cffffd100" .. item.header .. "|r")
+        row.lit:Hide(); row.button:Hide(); row:Show()
+      elseif item then
         local name = ns.displayName and ns.displayName(item.name) or item.name
         local facts = panel and panel.rosterFacts and panel.rosterFacts(item.name)
-        row.rank:SetText(tostring(index))
+        row.rank:SetText(tostring(item.rank or index))
         row.name:SetText(panel and panel.classColored and panel.classColored(name, facts and facts.class) or name)
         row.answer:SetText(item.answer)
         row.pr:SetText(item.pr and string.format("PR %.2f", item.pr) or "")

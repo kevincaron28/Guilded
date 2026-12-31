@@ -343,6 +343,9 @@ export const addonSnapshotSchema = z.object({
   personal: z.literal(true).optional(),
   groupAnswers: z.array(addonGroupAnswerSchema).max(30).default([]),
   groupPosts: z.array(addonGroupPostSchema).max(10).default([]),
+  // (31 Dec 2026) Guildmates' group finder clicks and posts this PC's addon heard in game (Modules/SignupSync.lua): from an officer's upload only.
+  relayedGroupAnswers: z.array(addonGroupAnswerSchema).max(100).default([]),
+  relayedGroupPosts: z.array(addonGroupPostSchema).max(30).default([]),
   supplyAnswers: z.array(addonSupplyAnswerSchema).max(60).default([]),
   recipes: z.array(addonRecipeSetSchema).max(800).default([]),
   recipeNames: z.record(z.string(), z.string().max(100)).default({}),
@@ -421,7 +424,7 @@ export type AddonSnapshot = z.infer<typeof addonSnapshotSchema>;
 const ROW_SCHEMAS = {
   transactions: addonTransactionSchema, epgpTransactions: addonEpgpTransactionSchema, readiness: addonReadinessSchema,
   attunements: addonAttunementSchema, raids: addonRaidSchema, loot: addonLootSchema, characters: addonCharacterSchema,
-  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, relayedAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema, supplyAnswers: addonSupplyAnswerSchema,
+  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, relayedAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema, relayedGroupAnswers: addonGroupAnswerSchema, relayedGroupPosts: addonGroupPostSchema, supplyAnswers: addonSupplyAnswerSchema,
   recipes: addonRecipeSetSchema, cooldowns: addonCooldownSetSchema, battlegroundReports: battlegroundReportSchema
 } as const;
 

@@ -11,7 +11,7 @@ vi.mock("../src/services/dungeon-group.js", async (original) => {
   const real = await original<typeof import("../src/services/dungeon-group.js")>();
   return { ...real, createDungeonGroupService: () => ({ join: join_, leave }) };
 });
-const { applyGroupAnswers, groupsForAddon, planGroupAnswers } = await import("../src/services/finder-addon.js");
+const { applyGroupAnswers, enqueueGroupAnswers, groupsForAddon, planGroupAnswers } = await import("../src/services/finder-addon.js");
 const { groupsToLua } = await import("../companion/standings-format.mjs");
 const { readAddonExport } = await import("../companion/lua-export.mjs");
 const { parseAddonSnapshot } = await import("../src/integrations/addon.js");
@@ -80,6 +80,19 @@ describe("the addon's clicks", () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 
+  it("and what an officer's addon heard from guildmates goes apart, under the name the game delivered it from", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "qg-groups-"));
+    try {
+      const file = join(dir, "Guilded.lua");
+      await writeFile(file, `GuildedDB = { ["sharedGroupAnswers"] = { ["g1"] = { ["Bob"] = { ["action"] = "JOIN", ["role"] = "HEALER", ["at"] = 1798000000, ["name"] = "Boss" }, ["Ann"] = { ["action"] = "LEAVE", ["at"] = 1798000100 } } },
+        ["sharedGroupPosts"] = { ["Bob"] = { ["id"] = "p1798000000123", ["dungeon"] = "wsg", ["size"] = 12, ["roles"] = { "TANK" }, ["role"] = "DPS", ["note"] = "fun", ["at"] = 1798000000 }, ["Cy"] = { ["dungeon"] = "brd", ["at"] = 1798000000 } }, ["exports"] = {} }`, "utf8");
+      const snapshot = parseAddonSnapshot(await readAddonExport(file, "Forever"));
+      expect(snapshot.relayedGroupAnswers.map(a => [a.groupId, a.character, a.action, a.role ?? null])).toEqual([["g1", "Ann", "LEAVE", null], ["g1", "Bob", "JOIN", "HEALER"]]);
+      expect(snapshot.relayedGroupPosts).toEqual([expect.objectContaining({ id: "p1798000000123", character: "Bob", dungeon: "wsg", size: 12, roles: ["TANK"], role: "DPS", note: "fun" })]);
+      expect([snapshot.groupAnswers, snapshot.groupPosts]).toEqual([[], []]);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
   it("belong to the uploader's linked characters, the last click per member and group", () => {
     const at = (m: number) => minutesAgo(m);
     const jobs = planGroupAnswers([
@@ -92,6 +105,32 @@ describe("the addon's clicks", () => {
       { groupId: "g1", memberId: "m1", characterId: "alt", action: "JOIN", role: "DPS", at: at(5).toISOString() },
       { groupId: "g2", memberId: "m1", characterId: "main", action: "LEAVE", at: at(3).toISOString() }
     ]);
+  });
+});
+
+describe("enqueueGroupAnswers: each click once, however many uploads bring it (31 Dec 2026)", () => {
+  const jobsDb = () => {
+    const rows: { key: string; payload: unknown }[] = [];
+    return { rows, discordJob: {
+      findMany: async ({ where }: { where: { OR: { key: { startsWith: string } }[] } }) => rows.filter(row => where.OR.some(or => row.key.startsWith(or.key.startsWith))),
+      createMany: async ({ data }: { data: { key: string; payload: unknown }[] }) => { const fresh = data.filter(row => !rows.some(have => have.key === row.key)); rows.push(...fresh); return { count: fresh.length }; } } };
+  };
+  const click = (action: "JOIN" | "LEAVE", minutes: number, over: object = {}) => ({ groupId: "g1", memberId: "m1", characterId: "main", action, at: minutesAgo(minutes).toISOString(), ...over });
+
+  it("takes the same click from the member's own companion and from two officers once", async () => {
+    const db = jobsDb();
+    expect(await enqueueGroupAnswers(db as never, "g", [click("JOIN", 10, { role: "TANK" })])).toBe(1);
+    expect(await enqueueGroupAnswers(db as never, "g", [click("JOIN", 10, { role: "TANK" })])).toBe(0);
+    expect(db.rows).toHaveLength(1);
+    expect(db.rows[0]!.payload).toEqual({ answers: [click("JOIN", 10, { role: "TANK" })] });
+  });
+
+  it("never brings back a Join older than a Leave that arrived first, and keeps other members and groups apart", async () => {
+    const db = jobsDb();
+    expect(await enqueueGroupAnswers(db as never, "g", [click("LEAVE", 5)])).toBe(1);
+    expect(await enqueueGroupAnswers(db as never, "g", [click("JOIN", 10), click("JOIN", 10, { memberId: "m2" }), click("JOIN", 10, { groupId: "g2" })])).toBe(2);
+    expect(await enqueueGroupAnswers(db as never, "g", [click("JOIN", 1)])).toBe(1);
+    expect(await enqueueGroupAnswers(db as never, "g", [])).toBe(0);
   });
 });
 

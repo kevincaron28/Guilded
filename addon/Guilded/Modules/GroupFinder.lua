@@ -10,6 +10,8 @@
 --     companion uploads it and the bot applies it like a button press on Discord (same seats, waitlist and level check).
 --   * Conflict rule, the same on both sides: the LATEST change per member wins. Here a click newer than the standings shows as
 --     "waiting for the next upload"; the bot skips a click older than the member's last change made on Discord or the phone.
+--   * (31 Dec 2026) No companion here: the click goes to the online officers (SignupSync.lua) and an officer's companion takes it to
+--     Discord; the list of groups comes from an officer too (OfficerBridge.lua). The page says each time that it is not on Discord yet.
 -- The leader's Invite group sends the party invites (util.partyInvite); nothing here is automatic: every answer is a click.
 --
 -- Posting a new group (23 Dec 2026, roadmap "posting a new group from the addon"): Post a group picks a dungeon (English names, as on
@@ -34,6 +36,10 @@ ns.groupFinder = M
 local DOT = " \194\183 "
 local PER_PAGE = 3
 local KEEP_ANSWERS = 2 * 86400
+-- A list an officer handed over: an open group ends after a day on Discord, so an old copy never shows it for longer.
+local HANDED_GROUP = 86400
+-- Without a companion only the list itself shows that a click arrived; after this long the list is taken as the truth.
+local NO_APP_WAIT = 12 * 3600
 -- After the standings file is this much newer than a click, the list is taken as the truth.
 local GRACE = 120
 local ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DPS = "DPS" }
@@ -80,6 +86,19 @@ local function standingsStamp()
   return ns.util and ns.util.isoEpoch and type(stamp) == "string" and ns.util.isoEpoch(stamp) or 0
 end
 
+local function hasApp() return not (ns.raidSignup and ns.raidSignup.hasApp) or ns.raidSignup.hasApp() end
+-- How a click or a post gets to Discord. It is never there right away, and the player is told so each time.
+function M.routeText(click)
+  if not hasApp() then return L("Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.") end
+  if type(click) == "table" and click.savedAt then return L("On its way to Discord.") end
+  return L("Not on Discord yet: it goes there after your next /reload or logout.")
+end
+local function clean(text, max)
+  if type(text) ~= "string" then return "" end
+  text = text:gsub("[%c|]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  return string.sub(text, 1, max)
+end
+
 -- The role used by the next Join: the last one picked, DPS at first.
 function M.role()
   local d = db()
@@ -96,14 +115,16 @@ end
 function M.groups()
   local list = type(GuildedGroups) == "table" and type(GuildedGroups.list) == "table" and GuildedGroups.list or {}
   local stamp, myName, out = standingsStamp(), me(), {}
+  local handed = type(GuildedGroups) == "table" and GuildedGroups.handed
   for _, group in ipairs(list) do
-    if type(group) == "table" and type(group.id) == "string" and type(group.title) == "string" then
-      local entry = { id = group.id, kind = group.kind or "DUNGEON", title = group.title, dungeon = group.dungeon or "", min = tonumber(group.min), max = tonumber(group.max),
-        activity = group.activity or "", size = tonumber(group.size) or 5, status = group.status == "STARTED" and "STARTED" or "OPEN", leader = group.leader or "", needs = {}, members = {}, counts = { TANK = 0, HEALER = 0, DPS = 0 } }
+    local made = type(group) == "table" and type(group.at) == "string" and ns.util and ns.util.isoEpoch and ns.util.isoEpoch(group.at) or nil
+    if type(group) == "table" and type(group.id) == "string" and type(group.title) == "string" and not (handed and (not made or made < epoch() - HANDED_GROUP)) then
+      local entry = { id = group.id, kind = group.kind or "DUNGEON", title = clean(group.title, 80), made = made, dungeon = clean(group.dungeon, 60), min = tonumber(group.min), max = tonumber(group.max),
+        activity = group.activity or "", size = tonumber(group.size) or 5, status = group.status == "STARTED" and "STARTED" or "OPEN", leader = clean(group.leader, 40), needs = {}, members = {}, counts = { TANK = 0, HEALER = 0, DPS = 0 } }
       for _, role in ipairs(type(group.needs) == "table" and group.needs or {}) do if ROLE_TEXT[role] then entry.needs[role] = true end end
       for _, row in ipairs(type(group.members) == "table" and group.members or {}) do
         if type(row) == "table" and type(row[1]) == "string" then
-          local member = { name = row[1], role = ROLE_OF[row[2]] or "DPS", class = row[3] or "", level = tonumber(row[4]), waiting = row[5] == true }
+          local member = { name = clean(row[1], 40), role = ROLE_OF[row[2]] or "DPS", class = row[3] or "", level = tonumber(row[4]), waiting = row[5] == true }
           if sameName(member.name, myName) then entry.mineRow = member end
           entry.members[#entry.members + 1] = member
           if not member.waiting then entry.counts[member.role] = entry.counts[member.role] + 1 end
@@ -111,7 +132,16 @@ function M.groups()
       end
       entry.leaderIsMe = sameName(entry.leader, myName)
       local answer = answerFor(group.id)
-      if type(answer) == "table" and not ns.util.listKnowsClick(answer, stamp, GRACE) then entry.pending = answer end
+      if type(answer) == "table" then
+        if hasApp() then
+          if not ns.util.listKnowsClick(answer, stamp, GRACE) then entry.pending = answer end
+        else
+          -- A newer list from an officer proves nothing about this click: it is done once the list shows what it asked for.
+          local shows
+          if answer.action == "LEAVE" then shows = entry.mineRow == nil else shows = entry.mineRow ~= nil and entry.mineRow.role == answer.role end
+          if not shows and stamp < (tonumber(answer.at) or 0) + NO_APP_WAIT then entry.pending = answer end
+        end
+      end
       out[#out + 1] = entry
     end
   end
@@ -149,8 +179,8 @@ end
 function M.mineText(entry)
   local pending = entry.pending
   if pending then
-    if pending.action == "LEAVE" then return L("Leaving: reaches Discord with the next companion upload.") end
-    return string.format(L("Joining as %s: reaches Discord with the next companion upload."), L(ROLE_TEXT[pending.role] or "DPS"))
+    if pending.action == "LEAVE" then return L("Leaving.") .. " " .. M.routeText(pending) end
+    return string.format(L("Joining as %s."), L(ROLE_TEXT[pending.role] or "DPS")) .. " " .. M.routeText(pending)
   end
   if entry.mineRow then
     return entry.mineRow.waiting and string.format(L("You are on the waitlist as %s."), L(ROLE_TEXT[entry.mineRow.role]))
@@ -191,10 +221,11 @@ function M.answer(entry, action, role)
   ns.util.noteClick(answers()[entry.id])
   if action == "JOIN" then
     M.setRole(role)
-    say(string.format(L("Joining %s as %s."), entry.title, L(ROLE_TEXT[role])) .. " " .. L("It reaches Discord with the next companion upload."))
+    say(string.format(L("Joining %s as %s."), entry.title, L(ROLE_TEXT[role])) .. " " .. M.routeText())
   else
-    say(string.format(L("Leaving %s."), entry.title) .. " " .. L("It reaches Discord with the next companion upload."))
+    say(string.format(L("Leaving %s."), entry.title) .. " " .. M.routeText())
   end
+  if ns.signupSync and ns.signupSync.shareGroup then pcall(ns.signupSync.shareGroup, entry.id) end
   if M.refreshView then M.refreshView() end
   return true
 end
@@ -340,12 +371,6 @@ function M.validLevels(text)
   return text:match("^%d%d?%s*%-%s*%d%d?$") ~= nil or text:match("^%d%d?%+?$") ~= nil
 end
 
-local function clean(text, max)
-  if type(text) ~= "string" then return "" end
-  text = text:gsub("[%c|]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-  return string.sub(text, 1, max)
-end
-
 -- The bot's answer to one of my posts (GuildedGroupPosts, written by the companion), or nil.
 local function resultFor(id)
   local list = type(GuildedGroupPosts) == "table" and GuildedGroupPosts or nil
@@ -365,6 +390,12 @@ function M.posts()
     if type(post) == "table" then
       local result = resultFor(id)
       local entry = { id = id, post = post, state = "pending", at = tonumber(post.at) or 0 }
+      -- Without a companion no answer comes back: the group itself, in the list an officer brought, says it was posted.
+      if not result and not hasApp() then
+        for _, group in ipairs(M.groups()) do
+          if group.leaderIsMe and group.made and group.made >= entry.at - 60 and group.made <= entry.at + POST_WAIT + 3600 then result = { status = "posted", title = group.title } end
+        end
+      end
       if result and (result.status == "posted" or result.status == "refused") then
         entry.state, entry.result = result.status, result
         post.done = true
@@ -416,10 +447,12 @@ function M.postText(entry)
     local result = entry.result or {}
     local why = result.code == "invalid" and pvpPlace(entry.post.dungeon) and L(OLD_BOT) or REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
     return string.format(L("Not posted: %s"), why)
+  elseif entry.state == "expired" and not hasApp() then
+    return string.format(L("No answer for %s: no officer's app took it in time, or Discord refused it. Look on Discord before you post it again."), name)
   elseif entry.state == "expired" then
     return string.format(L("Not posted: %s"), L(REFUSALS["too-old"]))
   end
-  return string.format(L("Posting %s: reaches Discord with the next companion upload."), name)
+  return string.format(L("Posting %s."), name) .. " " .. M.routeText(entry.post)
 end
 
 -- Saves a new group for the companion. form = { dungeon = key, levels, when, roles = { TANK = true, ... }, role, note, size }; the key is
@@ -456,7 +489,9 @@ function M.post(form)
   d.groupPosts[id] = { dungeon = place and place.key or DUNGEONS[index].key, size = size, levels = levels ~= "" and levels or nil, when = clean(form.when, 20) ~= "" and clean(form.when, 20) or nil,
     roles = roles, role = role, note = note ~= "" and note or nil, at = at, name = name }
   M.setRole(role)
-  say(string.format(L("Posting %s: reaches Discord with the next companion upload."), dungeonText(d.groupPosts[id])))
+  if ns.util and ns.util.noteClick then ns.util.noteClick(d.groupPosts[id]) end
+  say(string.format(L("Posting %s."), dungeonText(d.groupPosts[id])) .. " " .. M.routeText())
+  if ns.signupSync and ns.signupSync.sharePost then pcall(ns.signupSync.sharePost, id) end
   if M.refreshView then M.refreshView() end
   return true, id
 end
@@ -495,7 +530,7 @@ function M.buildPage(page, ui)
   local newLabel, newButton, at = ui.newLabel, ui.newButton, ui.at
   local view = { offset = 0, blocks = {} }
   M.view = view
-  local intro = at(newLabel(page, "The same groups as the Discord group finder and the phone. Your clicks reach Discord with the next companion upload; new groups show after it refreshes the standings.", "GameFontHighlightSmall"), page, 0, 0)
+  local intro = at(newLabel(page, "The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there.", "GameFontHighlightSmall"), page, 0, 0)
   if ui.width and intro.SetWidth then intro:SetWidth(ui.width) end
   if intro.SetJustifyH then intro:SetJustifyH("LEFT") end
   for i = 1, PER_PAGE do
@@ -508,6 +543,8 @@ function M.buildPage(page, ui)
     block.leave = at(newButton(page, "Leave", 70, function() if block.entry then M.answer(block.entry, "LEAVE") end end), page, 228, block.top - 84)
     block.invite = at(newButton(page, "Invite group", 100, function() if block.entry then M.invite(block.entry) end end), page, 304, block.top - 84)
     block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, block.top - 112)
+    if ui.width and block.mine.SetWidth then block.mine:SetWidth(ui.width - 4) end
+    if block.mine.SetJustifyH then block.mine:SetJustifyH("LEFT") end
     -- The buttons hang from the text (three to five lines), and the line on your own seat from the buttons.
     anchor(block.tank, "TOPLEFT", block.text, "BOTTOMLEFT", 0, -6)
     for _, pair in ipairs({ { block.heal, block.tank }, { block.dps, block.heal }, { block.leave, block.dps }, { block.invite, block.leave } }) do
@@ -663,7 +700,7 @@ function M.buildPostForm(page, ui, view)
   end), frame, 282, -212)
   form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -246)
   if ui.width and form.status.SetWidth then form.status:SetWidth(ui.width) end
-  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP. It reaches Discord with the next companion upload.", "GameFontDisableSmall"), frame, 0, -282)
+  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP.", "GameFontDisableSmall"), frame, 0, -282)
   if ui.width and hint.SetWidth then hint:SetWidth(ui.width) end
   form.refresh = function()
     frame:Show()
@@ -697,7 +734,8 @@ function M.forgetPost(id)
   local d = db()
   if not (d and d.groupPosts and d.groupPosts[id]) then return false end
   d.groupPosts[id] = nil
-  say(L("Forgotten here. If the companion already sent it, the group still shows on Discord: close it there."))
+  if ns.signupSync and ns.signupSync.withdrawPost then pcall(ns.signupSync.withdrawPost, id) end
+  say(L("Forgotten here. If it already went to Discord, the group still shows there: close it there."))
   if M.refreshView then M.refreshView() end
   return true
 end

@@ -56,6 +56,27 @@ function guildRealm(s: LuaSession, localRealm: string, home: string | null = nul
 }
 
 describe("officer companion bridge", () => {
+  // (31 Dec 2026) A player without the companion sees the guild's open groups and can join one.
+  it("brings the guild's open groups, as many as fit, and never lets them keep the raids from being sent", () => {
+    const groups = (count: number, note = "") => `GuildedGroups = { updatedAt = "x", list = {} }; for i = 1, ${count} do GuildedGroups.list[i] = { id = "g" .. i, title = "Group " .. i .. "${note}", at = "2026-10-05T20:00:00Z", leader = "Officer", needs = { "TANK" }, members = { { "Officer", "D", "MAGE", 60, false } } } end`;
+    const sent = (setup: string) => {
+      const officer = client(true); snapshot(officer); officer.run(setup);
+      officer.run('NS.commandHandlers.bridge({"on"})');
+      const member = client(); deliver(member, packets(officer));
+      expect(member.run("return GuildedRaids[1].id")).toBe("raid1");
+      return member;
+    };
+    const few = sent(groups(2));
+    expect(few.run("return #GuildedGroups.list .. GuildedGroups.list[2].members[1][1] .. tostring(GuildedGroups.handed)")).toBe("2Officertrue");
+    const many = Number(sent(groups(15, "x".repeat(900))).run("return #GuildedGroups.list"));
+    expect(many).toBeGreaterThan(2); expect(many).toBeLessThan(15);
+    // Raids that nearly fill the message on their own: the groups stay behind, the raids go.
+    const full = sent(`${groups(5)}; for i = 2, 8 do GuildedRaids[i] = { id = "raid" .. i, title = "Raid", at = "2026-10-06T20:00:00Z", note = string.rep("n", 4000) } end`);
+    expect(full.run("return tostring(GuildedGroups) .. #GuildedRaids")).toBe("nil8");
+    // An officer whose bot sends no groups, or who only has a handed copy, says nothing about them.
+    expect(sent("GuildedGroups = nil").run("return tostring(GuildedGroups)")).toBe("nil");
+    expect(sent(groups(1) + "; GuildedGroups.handed = true").run("return tostring(GuildedGroups)")).toBe("nil");
+  });
   it.each(segmentRealms)("receives on %s from the home segment, including older senders and cached reloads", receiverRealm => {
     const officer = client(true); snapshot(officer);
     guildRealm(officer, "Classic Beta PvP");

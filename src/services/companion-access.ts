@@ -116,6 +116,8 @@ export function personalSnapshot(snapshot: AddonSnapshot, owned: { name: string;
     // (31 Dec 2026) What the member answered to raids in game, their own characters only: it was left out here, so a member's click never
     // reached Discord through their own companion. Guildmates' answers (relayedAnswers) are taken from officers only and stay out.
     personal: true, signupAnswers: snapshot.signupAnswers.filter(own), supplyAnswers: (snapshot.supplyAnswers ?? []).filter(own),
+    // (31 Dec 2026) And their group finder clicks and posts, left out here the same way.
+    groupAnswers: (snapshot.groupAnswers ?? []).filter(own), groupPosts: (snapshot.groupPosts ?? []).filter(own),
     // 8.5: the member's own dungeon runs and guildmates' runs reported by someone who played them
     // (guildmate-relay.ts). The usual run validation and one-row-per-run-id still apply on import.
     dungeonRuns: relayableDungeonRuns(snapshot.dungeonRuns, ownNames, undefined, ownIds)

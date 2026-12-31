@@ -55,6 +55,16 @@ describe("companion authorization", () => {
     expect(result.personal).toBe(true);
   });
 
+  it("keeps the member's own group finder clicks and posts, and never a guildmate's they heard (31 Dec 2026)", () => {
+    const click = (character: string) => ({ groupId: "g1", character, realm: "R", action: "JOIN", role: "TANK", at: new Date() });
+    const post = (character: string) => ({ id: `p-${character}-1`, character, realm: "R", dungeon: "brd", at: new Date() });
+    const snapshot = parseAddonSnapshot({ source: "Guilded", exportedAt: new Date(), groupAnswers: [click("Me"), click("Other")], groupPosts: [post("Me"), post("Other")],
+      relayedGroupAnswers: [click("Other"), click("Me")], relayedGroupPosts: [post("Other")] });
+    const result = personalSnapshot(snapshot, [{ name: "Me", realm: "R" }]);
+    expect([result.groupAnswers, result.groupPosts].map((rows) => rows.map((row) => row.character))).toEqual([["Me"], ["Me"]]);
+    expect([result.relayedGroupAnswers, result.relayedGroupPosts]).toEqual([[], []]);
+  });
+
   it("keeps a member's own battleground reports and drops everyone else's", () => {
     const report = { version: 1, reportId: "self-report-001", adapter: "forever-postmatch-v1", edition: "forever",
       character: "Me", realm: "R", realmType: "normal", mode: "casual", mapId: 489, bracket: "60",

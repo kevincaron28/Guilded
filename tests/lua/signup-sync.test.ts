@@ -60,7 +60,7 @@ function player(name: string, options: { app?: boolean; officer?: boolean; raids
     ${options.core ? `GuildedCoreRaids = { ${options.core} }` : ""}
     GuildedStandings = ${options.raids === "" ? "nil" : `{ updatedAt = "${options.stamp ?? STAMP}" }`}
   `);
-  s.load("Util.lua"); s.load("Transport.lua"); s.load("Modules/OfficerBridge.lua"); s.load("Modules/Calendar.lua"); s.load("Modules/RaidSignup.lua"); s.load("Modules/SignupSync.lua");
+  s.load("Util.lua"); s.load("Transport.lua"); s.load("Modules/OfficerBridge.lua"); s.load("Modules/Calendar.lua"); s.load("Modules/RaidSignup.lua"); s.load("Modules/SignupSync.lua"); s.load("Modules/GroupFinder.lua");
   s.run(String.raw`NS.comm.send = function(prefix, text, channel, target) if prefix == "GuildedSignup" then SENT[#SENT + 1] = { text, channel, target or "" } end return true end
     NS.comm.register = function() end`);
   const made = { name, session: s, app, officer, online: true };
@@ -114,7 +114,7 @@ describe("SignupSync.lua: a guild raid", () => {
     hear(boss, `A1|open1|A|H|-|-|0|0|${NOW + 1}|WARRIOR`, "GUILD", "Ann");
     expect(seen(boss, "open1")).toBe("out:Ann");
     // The player is told how it gets to Discord.
-    expect(ann.session.run("return CHAT[1]")).toContain("Online guildmates see it now, and an officer's Guilded app takes it to Discord.");
+    expect(ann.session.run("return CHAT[1]")).toContain("Online guildmates see it now. Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.");
   });
 
   it("sends I'll be late too", () => {
@@ -284,5 +284,88 @@ describe("SignupSync.lua: a core's own raid is private", () => {
     const kept = boss.session.run(`local code = assert(NS.backup.build()); local data = NS.backup.decode(NS.backup.b64decode((code:match("([^:]+)$")))).data
       return tostring(data.kept) .. tostring(data.coreHandover) .. tostring(data.sharedAnswers)`);
     expect(kept).toBe("yesnilnil");
+  });
+});
+
+// (31 Dec 2026) The guild group finder: a member's click or post reaches Discord through any officer's app.
+describe("SignupSync.lua: the group finder", () => {
+  const GROUPS = (members = `{ "Ann", "T", "WARRIOR", 60, false }`, stamp = STAMP, at = iso(-3600)) =>
+    `GuildedGroups = { updatedAt = "${stamp}", handed = true, list = { { id = "g1", kind = "DUNGEON", activity = "", title = "Blackrock Depths", dungeon = "Blackrock Depths", size = 5, status = "OPEN", leader = "Ann", at = "${at}", needs = { "HEALER", "DPS" }, members = { ${members} } } } }`;
+  const press = (who: Player, action: string, role = "HEALER") => who.session.run(`NS.groupFinder.answer(NS.groupFinder.groups()[1], "${action}", "${role}")`);
+  const kept = (who: Player) => who.session.run(`local out = {}; for id, list in pairs(DB.sharedGroupAnswers or {}) do for name, c in pairs(list) do out[#out + 1] = id .. ":" .. name .. ":" .. c.action .. ":" .. tostring(c.role) end end table.sort(out); return table.concat(out, " ")`);
+  const posts = (who: Player) => who.session.run(`local out = {}; for name, p in pairs(DB.sharedGroupPosts or {}) do out[#out + 1] = table.concat({ name, p.dungeon, tostring(p.size), tostring(p.levels), tostring(p.when), table.concat(p.roles, "+"), p.role, tostring(p.note) }, "/") end table.sort(out); return table.concat(out, " ")`);
+  const mine = (who: Player) => who.session.run(`return NS.groupFinder.mineText(NS.groupFinder.groups()[1])`);
+
+  it("brings a click to every officer who has the app, and to nobody else's saved data", () => {
+    const boss = player("Boss", { app: true, officer: true }), noApp = player("Cy", { officer: true }), member = player("Out", { app: true }), bob = player("Bob");
+    for (const one of players) one.session.run(GROUPS());
+    press(bob, "JOIN"); settle();
+    expect(wire).toEqual([{ from: "Bob", channel: "GUILD", to: "", text: expect.stringMatching(/^F1\|g1\|J\|H\|\d+$/) }]);
+    expect(kept(boss)).toBe("g1:Bob:JOIN:HEALER");
+    expect(kept(noApp) + kept(member)).toBe("");
+    expect(mine(bob)).toBe("Joining as Healer. Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.");
+    // A second click in the same second is still the later one.
+    press(bob, "LEAVE"); settle();
+    expect(kept(boss)).toBe("g1:Bob:LEAVE:nil");
+  });
+
+  it("only ever speaks for the player the game names, and drops what is malformed, old or from outside the guild", () => {
+    const boss = player("Boss", { app: true, officer: true });
+    const click = (at = NOW) => `F1|g1|J|T|${at}`;
+    hear(boss, click(), "WHISPER", "Bob"); hear(boss, click(), "GUILD", "Stranger");
+    hear(boss, click(NOW - 3 * 86_400), "GUILD", "Bob"); hear(boss, click(NOW + 5000), "GUILD", "Bob");
+    for (const bad of ["F1|g 1|J|T|1", "F1|g1|X|T|1", `F1|g1|J|T|${NOW}|Ann`, `P1|p1234567|brd||||T|T|${NOW - 7 * 3600}|`, `P1|p1234567|BRD;||||T|T|${NOW}|`, "P1|x"]) hear(boss, bad, "GUILD", "Bob");
+    expect(kept(boss) + posts(boss)).toBe("");
+    hear(boss, click(), "GUILD", "Bob");
+    expect(kept(boss)).toBe("g1:Bob:JOIN:TANK");
+  });
+
+  it("brings a post with everything the form holds, one per player, and forgets it when its maker does", () => {
+    const boss = player("Boss", { app: true, officer: true }), bob = player("Bob");
+    const post = (form: string) => bob.session.run(`local ok, id = NS.groupFinder.post(${form}); return tostring(ok) .. ":" .. tostring(id)`);
+    post(`{ dungeon = "brd", levels = "55-60", when = "20:00", roles = { TANK = true, HEALER = true }, role = "DPS", note = "quick | run" }`); settle();
+    expect(posts(boss)).toBe("Bob/brd/nil/55-60/20:00/TANK+HEALER/DPS/quick run");
+    expect(bob.session.run("return CHAT[#CHAT]")).toBe("Posting Blackrock Depths. Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.");
+    // Somebody else cannot take it back.
+    const id = bob.session.run("return NS.groupFinder.posts()[1].id");
+    hear(boss, `N1|${id}`, "GUILD", "Ann");
+    expect(posts(boss)).not.toBe("");
+    bob.session.run(`NS.groupFinder.forgetPost("${id}")`); settle();
+    expect(posts(boss)).toBe("");
+    bob.session.run("NOW = NOW + 5");
+    post(`{ dungeon = "wsg", size = "12", role = "TANK" }`); settle();
+    expect(posts(boss)).toBe("Bob/wsg/12/nil/nil//TANK/nil");
+  });
+
+  it("the longest post fits in one message", () => {
+    const boss = player("Boss", { app: true, officer: true }), bob = player("Bob");
+    bob.session.run(`NS.groupFinder.post({ dungeon = "worldpvp", size = "40", levels = "55 - 60", when = "${"9".repeat(30)}", roles = { TANK = true, HEALER = true, DPS = true }, role = "HEALER", note = "${"n".repeat(80)}" })`);
+    settle();
+    expect(posts(boss)).toBe(`Bob/worldpvp/40/55 - 60/${"9".repeat(20)}/TANK+HEALER+DPS/HEALER/${"n".repeat(40)}`);
+  });
+
+  it("tells an officer who comes online later, until the list shows it", () => {
+    const bob = player("Bob"); bob.session.run(GROUPS());
+    press(bob, "JOIN"); bob.session.run(`NS.groupFinder.post({ dungeon = "brd", role = "TANK" })`); settle();
+    const boss = player("Boss", { app: true, officer: true });
+    boss.session.run(`fire_event("PLAYER_ENTERING_WORLD")`); wait(120);
+    expect(kept(boss)).toBe("g1:Bob:JOIN:HEALER");
+    expect(posts(boss)).toContain("Bob/brd/");
+    // A newer list without the click proves nothing; one that shows it ends the wait, and the group Bob leads says the post arrived.
+    bob.session.run(GROUPS(undefined, iso(600)));
+    expect(mine(bob)).toContain("Joining as Healer.");
+    bob.session.run(GROUPS(`{ "Ann", "T", "WARRIOR", 60, false }, { "Bob", "H", "PRIEST", 60, false }`, iso(600)));
+    expect(mine(bob)).toBe("You are in as Healer.");
+    expect(bob.session.run("return NS.groupFinder.posts()[1].state")).toBe("pending");
+    bob.session.run(`GuildedGroups.list[2] = { id = "g2", title = "Blackrock Depths - tonight", leader = "Bob", at = "${iso(300)}", members = {} }`);
+    expect(bob.session.run("return NS.groupFinder.postText(NS.groupFinder.posts()[1])")).toBe("Posted on Discord: Blackrock Depths - tonight. It shows in this list after the next companion refresh.");
+  });
+
+  it("never claims a post failed for certain when no answer can come back, and drops old groups of a handed list", () => {
+    const bob = player("Bob");
+    bob.session.run(`NS.groupFinder.post({ dungeon = "brd", role = "TANK" }); NOW = NOW + 7 * 3600`);
+    expect(bob.session.run("return NS.groupFinder.postText(NS.groupFinder.posts()[1])")).toBe("No answer for Blackrock Depths: no officer's app took it in time, or Discord refused it. Look on Discord before you post it again.");
+    bob.session.run(GROUPS(undefined, STAMP, iso(-20 * 3600)));
+    expect(bob.session.run("return #NS.groupFinder.groups()")).toBe("0");
   });
 });

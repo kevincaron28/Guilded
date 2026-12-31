@@ -1,8 +1,8 @@
 ◇ injected env (0) from .env.local
 ◇ injected env (0) from .env
-runs to read 591
+runs to read 593
 {
- "at": "2026-12-31T16:42:04.434Z",
+ "at": "2026-12-31T17:08:52.465Z",
  "runsRead": 400,
  "season2Scored": 264,
  "sameScore": 257,

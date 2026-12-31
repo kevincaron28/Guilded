@@ -50,7 +50,7 @@ def put(who, prefs=None):
     owner = shell(f"stat -c %U /data/data/{PKG}").strip(); shell(f"chown {owner}:{owner} {DB}*; restorecon -R /data/data/{PKG}/databases")
 def updates():
     """what the phone's own update store holds: which code opened last, and the space taken"""
-    f = shell(f"ls /data/data/{PKG}/files/.expo-internal/*.db 2>/dev/null | tail -1").strip()
+    f = shell(f"find /data/data/{PKG} -name 'updates.db' 2>/dev/null | tail -1").strip()
     if not f: return "no update store yet"
     rows = shell(f"sqlite3 {f} \"select hex(id), status, datetime(last_accessed/1000,'unixepoch'), successful_launch_count, failed_launch_count, datetime(commit_time/1000,'unixepoch') from updates order by last_accessed desc\"").strip().replace("\n", " ; ")
     return f"{rows} | {shell(f'du -sk /data/data/{PKG}/files/.expo-internal | cut -f1').strip()} KB, {shell(f'ls /data/data/{PKG}/files/.expo-internal | wc -l').strip()} files"
@@ -109,32 +109,20 @@ def part(title, fn):
     except Exception as e: say("PROBLEM", title, repr(e))
 
 root(); shell("wm size 1080x1920; wm density 420; settings put global auto_time 0; setprop persist.sys.timezone America/Toronto"); adb("logcat", "-c")
-def one():
-    net(False); adb("install", "-r", "-g", APK); say("installed", " ".join(re.findall(r"version(?:Name|Code)=\S+", shell(f"dumpsys package {PKG}"))[:2]))
-    opening("a1-first-no-internet"); put("veteran"); opening("a2-135-save-no-internet"); hub_speed("1.3.5"); pages("old"); fight("old"); fight("old-lose", lose=True)
-part("1. 1.3.5 as the store has it, first open with no internet, then a played save", one)
-def two():
-    put("veteran"); opening("b0-135-again", 18, False); stop(); before = stored(); publish("new"); net(True); opening("b1-update-arrives", 40); after = stored(); say("the save is the same with the update:", before == after and len(before) > 100, len(before), len(after), "characters")
-    stop(); opening("b2-second-open", 20); hub_speed("update"); pages("new")
-part("2. the update, on a good connection, with an existing save", two)
-def three():
-    net(False); stop(); opening("c1-update-no-internet", 20); fight("new"); fight("new-lose", lose=True)
-part("3. no internet with the update already on the phone, and fights", three)
-def four():
-    net(True); shell(f"pm clear {PKG}"); time.sleep(2); opening("d1-new-player-good-internet", 40)
-    say("    app data after a new player's first open:", shell(f"du -sk /data/data/{PKG} | cut -f1").strip(), "KB")
-part("4. a new player, good connection", four)
-def five():
-    net(True, "umts", "umts"); shell(f"pm clear {PKG}"); time.sleep(2); opening("e1-new-player-slow", 40); shell(f"am force-stop {PKG}"); time.sleep(2); say("closed halfway through the download:", updates())
-    opening("e2-slow-second-open", 40)
-    for n in range(12):
-        time.sleep(20); u = updates(); say(f"  {40 + 20 * (n + 1)} s:", u[-60:])
-    stop(); opening("e3-slow-third-open", 40); net(True, "gsm", "gprs"); shell(f"pm clear {PKG}"); time.sleep(2); opening("e4-new-player-very-slow", 40)
-part("5. a new player, slow connection, closing the game halfway", five)
-def six():
-    net(True); shell(f"pm clear {PKG}"); time.sleep(2); opening("f0", 30, False); put("veteran"); opening("f1-update-on", 25, False); stop(); before = stored()
-    publish("old"); opening("f2-back-to-135", 40); say("the save is the same after going back:", stored() == before, len(before)); stop(); opening("f3-back-second-open", 20); fight("back")
-part("6. going back to 1.3.5's own code", six)
-def seven(): stop(); publish("new"); opening("g1-forward-again", 40)
-part("7. the update once more after going back", seven)
+def rx(): return sum(int(l.split(":")[1].split()[0]) for l in shell("cat /proc/net/dev").splitlines() if ":" in l and not l.strip().startswith("lo:"))
+def ready(): return bool(re.search(r"state change: DownloadComplete", adb("logcat", "-d", check=False)))
+def slow(name, speed, delay):
+    """a new player on a slow line: what opens, how long until the update is on the phone, and the next open; then every open after that"""
+    net(True); net(False); shell(f"pm clear {PKG}"); time.sleep(1)
+    net(True, speed, delay); r0 = rx(); t0 = time.time(); opening(f"{name}-1", 20, False); done = None
+    while time.time() - t0 < 200:
+        if ready(): done = round(time.time() - t0); break
+        if re.search(r"state change: (CheckError|DownloadError)", adb("logcat", "-d", check=False)) and time.time() - t0 > 45: break
+        time.sleep(2)
+    got = (rx() - r0) / 1024; say(f"  {name}: update on the phone after {done} s, {got:.0f} KB received in {time.time() - t0:.0f} s = {got * 8 / (time.time() - t0):.0f} kbit/s on average")
+    for n in (2, 3, 4):
+        stop(); r0 = rx(); opening(f"{name}-{n}", 14, False); say(f"  {name} open {n}: {(rx() - r0) / 1024:.0f} KB received")
+adb("install", "-r", "-g", APK); net(False); opening("z0-embedded", 14, False)
+for name, speed, delay in (("8mbit", "2000:8000", "60:120"), ("3mbit", "1000:3000", "80:200"), ("1mbit", "500:1000", "100:300"), ("384kbit", "umts", "umts")):
+    part(f"slow line {name}", lambda: slow(name, speed, delay))
 log = adb("logcat", "-d", "-v", "threadtime", check=False); say("crashes in the last log:", len([l for l in log.splitlines() if walk.smoke.CRASH.search(l) and PKG in l]))

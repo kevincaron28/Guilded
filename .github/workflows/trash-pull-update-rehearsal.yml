@@ -29,18 +29,13 @@ jobs:
         with: { ref: claude/trash-pull-1-3-5-update, path: new, persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: old/mobile/package-lock.json }
-      - name: Make both sets of code
+      - name: How big is the answer to "is there an update"
         run: |
-          set -euo pipefail
-          git -C new rev-parse HEAD | tee /tmp/new.txt; grep -q "^$NEW" /tmp/new.txt
-          for t in old new; do (cd $t/mobile && npm ci --no-audit --no-fund && npx --no-install expo export --platform android --output-dir dist && ls -l dist/_expo/static/js/android && du -sh dist); done
-          python3 - <<'E'
-          import json,os,gzip,glob
-          def read(t):
-              m=json.load(open(f'{t}/mobile/dist/metadata.json'))['fileMetadata']['android']; return {a['path'] for a in m['assets']}, f"{t}/mobile/dist/{m['bundle']}"
-          (o,_),(n,b)=read('old'),read('new'); extra=n-o; size=sum(os.path.getsize('new/mobile/dist/'+p) for p in extra)
-          print(f"files a 1.3.5 phone has to download: {len(extra)} pictures, {size/1024:.0f} KB; code {os.path.getsize(b)/1024:.0f} KB, {len(gzip.compress(open(b,'rb').read(),9))/1024:.0f} KB compressed")
-          E
+          H=(-H "expo-platform: android" -H "expo-runtime-version: 1.3.5" -H "expo-protocol-version: 1" -H "expo-api-version: 1" -H "accept: multipart/mixed,application/expo+json,application/json")
+          U=https://u.expo.dev/$EAS_GAME_PROJECT_ID
+          for c in game game-rehearsal; do for e in identity gzip br zstd; do curl -s "${H[@]}" -H "expo-channel-name: $c" -H "accept-encoding: $e" -o /tmp/m -w "$c $e: %{http_code} %{size_download} bytes in %{time_total} s\n" $U; done; done
+          curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" $U | grep -a -o '"id":"[^"]*"' | head -1 | tee /tmp/id; ID=$(cut -d'"' -f4 /tmp/id)
+          curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" -H "expo-current-update-id: $ID" -o /tmp/m -w "same update already on the phone: %{http_code} %{size_download} bytes\n" $U; head -c 300 /tmp/m
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: for i in $(seq 1 60); do gh run download 53002514080 -R $GITHUB_REPOSITORY -n rehearsal-apk -D apk 2>/dev/null && break; sleep 30; done; ls -l apk  # the test build of 1.3.5's own commit, made by the run before this one
       - run: pip install --user pillow || pip install --user --break-system-packages pillow

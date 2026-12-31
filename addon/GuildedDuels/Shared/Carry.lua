@@ -29,11 +29,14 @@ local ANNOUNCE_SECONDS, ANNOUNCE_MIN_GAP = 600, 300
 -- (9.3.3) The marker's `at` moves only when the companion writes new standings, so its age alone cannot tell a stopped companion
 -- (that window moves to the shared Util helper with the companion's heartbeat). A check from what this PC can see instead: the
 -- companion reads the saved data only at a /reload or logout, and its receipts reach the addon only at the next load. So only a record
--- that was already held when this session loaded, and that the companion has written after (`got` older than the marker's `at` read
--- at the load), can say the companion is not uploading. A record received during this session never does, however long it is held.
--- Standing down ends at the next load whose receipts clear those records. A record handed to a carrier is offered to a different
--- carrier only after REOFFER_SECONDS without a receipt.
-local UNCONFIRMED_GRACE, REOFFER_SECONDS = 60, 86400
+-- that a save held (`saved`: the first /reload or logout after it came, never the time it came) and that the companion has written after
+-- (`saved` older than the marker's `at` read at the load) can say the companion is not uploading. A record received during this session
+-- never does, however long it is held.
+-- Standing down ends at the next load whose receipts clear those records. (28 December 2026) One record the bot never answers must not stop
+-- a companion that works: records of a save that brought other receipts, or an earlier one, say nothing, and neither does a record
+-- STAND_DOWN_SECONDS after its save (the carrier then tries again; a bit under a day, so someone who plays every evening does).
+-- A record handed to a carrier is offered to a different carrier only after REOFFER_SECONDS without a receipt.
+local UNCONFIRMED_GRACE, REOFFER_SECONDS, STAND_DOWN_SECONDS = 60, 86400, 20 * 3600
 local HI_GAP = 300
 local PER_SENDER_PER_HOUR, SENDER_ASSEMBLIES, MAX_ASSEMBLIES, ASSEMBLY_SECONDS = 20, 3, 30, 120
 local DONE_KEEP, SENT_KEEP, OWN_CACHE_SECONDS = 400, 200, 60
@@ -107,16 +110,30 @@ function carry.noteLoad()
   local features = type(GuildedCompanionFeatures) == "table" and GuildedCompanionFeatures or nil
   carry.markerAtLoad = features and (tonumber(features.bt) or tonumber(features.at)) or nil
 end
--- A record held since before this load that the companion wrote after, and still no receipt: it is not uploading what it was handed.
+-- At a /reload or logout, just before the game writes the file: the records this save is the first to hold.
+function carry.noteSave()
+  local root = ns.getDb and ns.getDb()
+  local s = root and type(root.carry) == "table" and root.carry or nil
+  for _, record in pairs(s and type(s.records) == "table" and s.records or {}) do
+    if type(record) == "table" and not tonumber(record.saved) then record.saved = now() end
+  end
+end
+-- A receipt came for `record`: the companion uploaded the save that held it (and with it everything saved before).
+local function noteReceipted(s, record)
+  local saved = type(record) == "table" and tonumber(record.saved) or nil
+  if saved then s.receiptedSave = math.max(tonumber(s.receiptedSave) or 0, saved) end
+end
+-- A record saved lately that the companion wrote after, and still no receipt: it is not uploading what it was handed.
 function carry.unconfirmed()
   local loaded, markerAt = carry.loadedAt, carry.markerAtLoad
   if not loaded or not markerAt then return false end
   local root = ns.getDb and ns.getDb()
   local records = root and type(root.carry) == "table" and type(root.carry.records) == "table" and root.carry.records or nil
   if not records then return false end
+  local receipted = tonumber(root.carry.receiptedSave) or 0
   for _, record in pairs(records) do
-    local got = type(record) == "table" and tonumber(record.got) or nil
-    if got and got < loaded and got + UNCONFIRMED_GRACE < markerAt then return true end
+    local saved = type(record) == "table" and tonumber(record.saved) or nil
+    if saved and saved > receipted and saved + UNCONFIRMED_GRACE < markerAt and loaded - saved < STAND_DOWN_SECONDS then return true end
   end
   return false
 end
@@ -814,6 +831,7 @@ function carry.applyReceipts()
       s.sentTo[id] = nil
       local record = s.records[id]
       if record then
+        noteReceipted(s, record)
         s.records[id] = nil
         n = n + 1
         -- Tell the player it came from, if this PC heard from them lately (they may be offline: the next carrier answers them too).
@@ -824,6 +842,7 @@ function carry.applyReceipts()
       end
     elseif s.records[id] then
       carry.receiptsSeen[id] = true
+      noteReceipted(s, s.records[id])
       s.records[id] = nil
     else
       carry.receiptsSeen[id] = true
@@ -1186,6 +1205,8 @@ local function onEvent(_, event, ...)
   if event == "CHAT_MSG_ADDON" then
     local prefix, text, channel, sender = ...
     onAddonMessage(prefix, text, channel, sender)
+  elseif event == "PLAYER_LOGOUT" then
+    carry.noteSave()
   elseif event == "PLAYER_LOGIN" then
     carry.noteLoad()
     if ns.comm and ns.comm.register then ns.comm.register(PREFIX) end
@@ -1205,7 +1226,7 @@ end
 
 if CreateFrame then
   local frame = CreateFrame("Frame")
-  for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do
+  for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do
     if compat and compat.registerEvent then compat.registerEvent(frame, event) else frame:RegisterEvent(event) end
   end
   frame:SetScript("OnEvent", function(...)

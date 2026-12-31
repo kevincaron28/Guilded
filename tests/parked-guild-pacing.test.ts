@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine } from "../companion/engine.mjs";
-import { minimalParkedExport, RETRY_MS, MAX_PER_SYNC } from "../companion/parked-runs.mjs";
+import { chooseParked, emptyRecord, minimalParkedExport, noteOutcome, RETRY_MS, MAX_PER_SYNC } from "../companion/parked-runs.mjs";
 import { parseSavedFiles } from "../companion/addon-files.mjs";
 import { DEVICE_FEATURES, DeviceError, handleDeviceUpload, type DeviceRow, type DeviceStore, type ServerCandidate } from "../src/services/companion-device.js";
 
@@ -314,5 +314,12 @@ describe("signed mode", () => {
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.length).toBeLessThan(8); // not once per sync for ever
     expect(logs.some((entry) => entry.message.startsWith("Dungeon runs of Parked Guild-TestRealm:"))).toBe(true);
+  });
+
+  it("a parked guild tried while the PC clock was a year ahead is asked again after the clock is corrected", () => {
+    const year = 365 * 86_400_000, t = Date.now();
+    const record = noteOutcome(emptyRecord(), "G-R", ["a"], "error", t + year);
+    const picked = chooseParked(record, [{ key: "G-R", ids: ["a"] }], t + 2 * 3_600_000);
+    expect(picked.length).toBe(1);
   });
 });

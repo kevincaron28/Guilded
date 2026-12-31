@@ -31,7 +31,7 @@ written shows no list. An event Discord does not know keeps the small panel with
 | Field | What |
 | --- | --- |
 | `signups[n][7] = "L"` | this player said they will be late |
-| `endAt` | the planned end, only when the raid has one (`Raid.plannedEndAt`) |
+| `endAt` | the planned end, only when the raid has one (`Raid.plannedEndAt`, [RAID_TIMES.md](RAID_TIMES.md)) |
 | `seats = { t, h, d, m, r }` | tanks, healers, all DPS, melee, ranged; only those an officer set |
 | `crew = { ... }` | private core raids only: the core's players, the only ones besides the sign-ups the addon may tell that raid to |
 | `silent = { ... }` | private core raids only: the core's players, the bench apart, with no answer yet |

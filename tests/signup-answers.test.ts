@@ -280,6 +280,8 @@ describe("Discord signups on their way to the addon", () => {
     const withEnd = (endAt: string) => standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [{ ...row, endAt }] });
     expect(lua).not.toContain("endAt");
     expect(withEnd("2026-11-12T05:30:00.000Z")).toContain(', endAt = "2026-11-12T05:30:00.000Z", core = ');
+    // The bot sends it from the raid itself.
+    expect((await upcomingRaidsForAddon({ raid: { findMany: async () => [{ ...raid, plannedEndAt: T("2026-11-12T05:30:00Z") }] } } as never, "g1", T("2026-11-10T00:00:00Z")))[0]).toMatchObject({ endAt: "2026-11-12T05:30:00.000Z" });
     expect(withEnd("2026-11-12T01:00:00.000Z")).not.toContain("endAt");
     expect(withEnd('2026" }')).not.toContain("endAt");
     // An officer recruits for it: the whole guild sees the raid, never who of the core has not answered.

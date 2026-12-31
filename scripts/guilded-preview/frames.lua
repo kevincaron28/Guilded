@@ -32,8 +32,10 @@ local function plain(text)
   text = text:gsub("|T.-|t", "\1"):gsub("|A.-|a", "\1"):gsub("||", "|")
   return text
 end
+-- TEXT_WIDER (dump.mjs --wider): the game rounds every letter to whole pixels, so its lines come out up to 11% wider than this
+-- table in a window below 100% (measured on the game check's own captures, 31 December 2026).
 local function lineWidth(text, size)
-  local w, k = 0, size <= 10 and 1.06 or size <= 12 and 0.99 or 0.96
+  local w, k = 0, (size <= 10 and 1.06 or size <= 12 and 0.99 or 0.96) * (TEXT_WIDER or 1)
   for ch in plain(text):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
     w = w + (ch == "\1" and 1.2 or (FONT_WIDTHS[ch] or 0.6) * k) * size
   end
@@ -200,7 +202,10 @@ function methods.ClearAllPoints(self) self._points = {}; dirty() end
 function methods.GetNumPoints(self) return #self._points end
 function methods.GetPoint(self, i)
   local p = self._points[i or 1]
-  if p then return p.point, p.rel, p.relPoint, p.x, p.y end
+  if not p then return end
+  -- The game keeps offsets in screen pixels: at any window size but 100% they come back a hair off (113.99999 for 114).
+  local off = scaleOf(self) == 1 and 1 or 1 - 1 / 2 ^ 20
+  return p.point, p.rel, p.relPoint, p.x * off, p.y * off
 end
 local function sized(self, w, h)
   local changed = (w and w ~= self._width) or (h and h ~= self._height)

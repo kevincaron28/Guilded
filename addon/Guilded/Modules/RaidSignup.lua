@@ -256,7 +256,7 @@ function M.events()
   local now = epoch()
   local myName, stamp = me(), standingsStamp()
   local scan = d and d.calendarEvents and d.calendarEvents.events or {}
-  local raids = ns.calendar and ns.calendar.discordRaids and ns.calendar.discordRaids() or {}
+  local raids = ns.calendar and ns.calendar.discordRaids and (ns.calendar.allRaids or ns.calendar.discordRaids)() or {}
   for _, raid in ipairs(raids) do
     if raid.id ~= "" and not raid.id:find("^discord:") then
       local link, game

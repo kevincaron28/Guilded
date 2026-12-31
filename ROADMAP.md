@@ -90,15 +90,23 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 ## Leaderboards easier to read — requested 31 December 2026 (Kevin: "The leaderboards website and scoring is a bit hecticle the way everything is layout go page by page on the webisite while researching and suggest upgrades", then "Build all five")
 
-State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Nothing is merged or live: Kevin sees before and after pictures first, then says yes to the merge and the bot redeploy. No score, rank or formula changes, and every old address keeps working.
+State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Kevin was sent before and after pictures and said "Merge and go live" (31 December). It goes in and live right after the 10.4.0 release, not before. No score, rank or formula changes, and every old address keeps working.
 
 | # | Upgrade | State |
 | --- | --- | --- |
-| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | built, waiting for Kevin's yes |
-| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | built, waiting for Kevin's yes |
-| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | built, waiting for Kevin's yes |
-| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | built, waiting for Kevin's yes |
-| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | built, waiting for Kevin's yes |
+| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Kevin said yes on 31 December; goes live after 10.4.0 |
+
+**On the phone app** (Kevin, 31 December 2026: "make sure this carries over to the mobile application"). The app draws its own leaderboard screens from the bot's JSON, so the website change does not reach it and does not break it.
+
+| # | Part | State |
+| --- | --- | --- |
+| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
+| 2 | The same five upgrades on the app's Stats tab and character page | being built, own pull request |
+| 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
 
 **Smaller fixes from the same review, not started:**
 
@@ -122,6 +130,19 @@ State on 31 December 2026: all five are written and tested on the branch `fix/le
 
 1. A run's target is adjusted for the group's levels. Upgrade 1 already says the adjusted target in words on the run's page (no score changes); the target column elsewhere still shows the dungeon's own.
 2. Scores saved under "Forever" and "WoW Forever" count as two players. Joining them would move some ranks.
+
+## Officer commands and setup — requested 31 December 2026 (Kevin: "There are many commands and officer buttons and it can be a bit cunfusing, also make sure a new server setup or other servers dont have trouble installing or changing things in the bot")
+
+Done: setup and settings on every kind of server (#2070), a new owner's first evening (#2075), and `/officer panel` as one menu by subject (its own pull request, waits for Kevin's yes on the pictures). `scripts/verify-setup.ts` runs the real commands against a pretend Discord in the PostgreSQL checks; extend it with any new setting.
+
+| Item | What | Size | Status |
+| --- | --- | --- | --- |
+| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Open |
+| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Open |
+| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Open |
+| OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Open |
+| OM5 | The Officer role made by setup has Manage Events only, so an Officer sees `/lead` but not `/officer`, `/mod`, `/config` or `/organize` until an admin allows the role in Integrations. The checklist says so; Discord lets no bot change it | Kevin's choice | Open |
+| OM6 | A walk on a real new Discord server, with the hosted bot, before inviting many guilds: new servers wait for approval first (`HOSTED_GUILD_IDS`) | Small | Needs a new server |
 
 ## Addon next steps — requested 23 December 2026 (Kevin: "add all 5 to roadmap mor tommorow")
 

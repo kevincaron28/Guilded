@@ -11,6 +11,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
+**31 December 2026 (second round of the game check).** The first check of 10.4.0 found five faults, all fixed: French buttons over each other at any window size but 100%, a "Council" page with a GP box for a core on MS over OS +1 (its button also opened a council instead of a +1 roll), a moved raid at its old hour in the setup guide, GP announced that was never recorded, and members' names one line off on the gear list. `tests/lua/layout.test.ts` now draws every screen in English and French, small and normal, and fails when anything lies on anything. Next version: the "Dropped this raid" list with one click per item is only on the GP bids page; the council, +1 and priority pages should have it too.
+
 **31 December 2026 (newcomer pass, Kevin: "make sure release 1.4 is great and will attract new people").** The addon was walked as a new guild leader without the bot, a new member with only the addon, and a guild with the bot. Fixed in 10.4.0: a member's Calendar button on Home did nothing (it opens the raid sign-up now), a loot rule ticked and not saved was lost on Next, Home has a way into the setup until it is done, empty pages say in plain words what fills them, the "standings not here yet" lines are translated, and a won item counts 4 hours of trading on WoW Forever. For the version after, most important first:
 1. **Officer ranks for the whole guild.** Only guild ranks 0 and 1 open the officer tools; the guild master can change it, but only for the PC it is typed on. So an officer of rank 2 or lower has no officer tools in a new guild. It needs a safe way to share the choice (signed by the guild master's own client, or from the bot's rank settings) and one place to set it in the leader setup. 10.4.0 only says it plainly.
 2. The leader's loot rule reaches the other officers and members without Discord (today it stays on the leader's PC).
@@ -87,6 +89,19 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md). Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md) (release plan, 23 December 2026).
+
+## Officer commands and setup — requested 31 December 2026 (Kevin: "There are many commands and officer buttons and it can be a bit cunfusing, also make sure a new server setup or other servers dont have trouble installing or changing things in the bot")
+
+Done: setup and settings on every kind of server (#2070), a new owner's first evening (#2075), and `/officer panel` as one menu by subject (its own pull request, waits for Kevin's yes on the pictures). `scripts/verify-setup.ts` runs the real commands against a pretend Discord in the PostgreSQL checks; extend it with any new setting.
+
+| Item | What | Size | Status |
+| --- | --- | --- | --- |
+| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Open |
+| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Open |
+| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Open |
+| OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Open |
+| OM5 | The Officer role made by setup has Manage Events only, so an Officer sees `/lead` but not `/officer`, `/mod`, `/config` or `/organize` until an admin allows the role in Integrations. The checklist says so; Discord lets no bot change it | Kevin's choice | Open |
+| OM6 | A walk on a real new Discord server, with the hosted bot, before inviting many guilds: new servers wait for approval first (`HOSTED_GUILD_IDS`) | Small | Needs a new server |
 
 ## Addon next steps — requested 23 December 2026 (Kevin: "add all 5 to roadmap mor tommorow")
 

@@ -19,7 +19,7 @@ classements et les sondages dans son serveur.
 
 ## Lite tout de suite, Guilded complet après approbation
 
-Ajouter le bot place votre serveur sur **Guilded Lite** immédiatement et envoie une demande d’accès
+Ajouter le bot donne au moins **Guilded Lite** à votre serveur immédiatement et demande tout seul l’accès
 complet. Aucun formulaire à remplir.
 
 | Fonctionne tout de suite (Lite) | Se débloque après approbation |
@@ -29,10 +29,11 @@ complet. Aucun formulaire à remplir.
 | `/dungeon group` et inscriptions `/raid` de base | Classements des donjons et page publique de la guilde |
 | | Rapports hebdomadaires, rappels, sondages et activités |
 
-**Combien de temps faut-il pour l’approbation ?** Les serveurs sont approuvés à la main. Quand
-l’approbation automatique est active, un serveur est aussi approuvé tout seul après quelques jours
-d’utilisation normale : `/setup start` terminé, quelques membres, et Guilded utilisé dans la semaine.
-L’hébergement est limité (50 serveurs Lite à la fois) : l’approbation n’est donc pas garantie.
+**Combien de temps faut-il pour l’approbation ?** Quand l’approbation automatique est active et
+qu’il reste de la place, votre serveur a tout Guilded dès l’ajout du bot, ou après quelques jours
+d’utilisation normale. Sinon, il reste en Lite jusqu’à ce que KCaron l’approuve à la main. Le message
+d’accueil du bot indique si vous êtes en Lite, et le propriétaire du serveur reçoit un message privé une
+fois l’approbation donnée. L’hébergement est limité : l’approbation n’est donc pas garantie.
 Guilded est gratuit : un soutien facultatif n’achète jamais l’approbation ni la priorité.
 Détails : [guide du bot hébergé](/docs/HOSTED_PILOT.html#fr).
 

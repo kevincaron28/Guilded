@@ -11,6 +11,7 @@ ns = ns or {}
 local FR = {
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
@@ -302,7 +303,6 @@ local FR = {
   ["Abandon"] = "Abandonner",
   ["Check"] = "V\195\169rifier",
   ["Recent runs"] = "Donjons r\195\169cents",
-  ["Bosses"] = "Boss",
   ["Deaths %d"] = "Morts %d",
   ["waiting for the first pull"] = "en attente du premier pull",
   ["No dungeon run in progress. Enter a dungeon: the timer starts on the first pull and stops on the last boss."] = "Aucun donjon en cours. Entre dans un donjon : le chrono part au premier pull et s'arr\195\170te au dernier boss.",
@@ -432,6 +432,7 @@ local FR = {
 local DE = {
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
@@ -970,7 +971,6 @@ local DE = {
   ["%d steps"] = "%d Schritte",
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
-  ["Invite"] = "Einladen",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s f\195\188r die markierte Zeile (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
   ["%d waiting for a guild invite."] = "%d warten auf eine Gildeneinladung.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
@@ -1052,7 +1052,6 @@ local DE = {
   ["This character: %d runs, %d completed, %d dungeons. Click a dungeon for details."] = "Dieser Charakter: %d L\195\164ufe, %d abgeschlossen, %d Dungeons. Klicke auf einen Dungeon f\195\188r Details.",
   ["present"] = "vorhanden",
   ["absent"] = "fehlt",
-  ["none"] = "keine",
   ["registers"] = "registriert sich",
   ["does not register"] = "registriert sich nicht",
   ["Sync with Discord in 3 steps (Windows only):"] = "In 3 Schritten mit Discord synchronisieren (nur Windows):",
@@ -1248,6 +1247,7 @@ local DE = {
 local ES = {
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
@@ -1572,7 +1572,7 @@ local ES = {
   ["Leveling"] = "Subir de nivel",
   ["Levels %d-%d"] = "Niveles %d-%d",
   ["Live timer"] = "Cron\195\179metro",
-  ["Card art"] = "Ilustraci\195\179n",
+  ["Card art"] = "Arte",
   ["Shows the dungeon's painting behind the result card. Turn it off to save a little memory."] = "Muestra la pintura de la mazmorra detr\195\161s de la tarjeta de resultado. Desact\195\173vala para ahorrar algo de memoria.",
   ["Local audit"] = "Registro de auditor\195\173a local",
   ["Loot and GP bidding are on the Loot tab."] = "El bot\195\173n y las pujas de GP est\195\161n en la pesta\195\177a Bot\195\173n.",
@@ -1613,7 +1613,7 @@ local ES = {
   ["No scores yet."] = "A\195\186n no hay puntuaciones.",
   ["No standing yet."] = "A\195\186n no hay clasificaci\195\179n.",
   ["No target"] = "Sin tiempo objetivo",
-  ["none"] = "ninguno",
+  ["none"] = "ninguna",
   ["None yet."] = "A\195\186n no hay nada.",
   ["Not completed this season"] = "Sin completar esta temporada",
   ["Not counted in best %d"] = "No cuenta entre las %d mejores",
@@ -1786,7 +1786,6 @@ local ES = {
   ["%d steps"] = "%d pasos",
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
-  ["Invite"] = "Invitar",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s para la fila resaltada (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
   ["%d waiting for a guild invite."] = "%d esperan una invitaci\195\179n a la hermandad.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
@@ -1868,7 +1867,6 @@ local ES = {
   ["This character: %d runs, %d completed, %d dungeons. Click a dungeon for details."] = "Este personaje: %d recorridos, %d completados, %d mazmorras. Haz clic en una mazmorra para ver los detalles.",
   ["present"] = "presente",
   ["absent"] = "ausente",
-  ["none"] = "ninguna",
   ["registers"] = "se registra",
   ["does not register"] = "no se registra",
   ["Sync with Discord in 3 steps (Windows only):"] = "Sincroniza con Discord en 3 pasos (solo Windows):",

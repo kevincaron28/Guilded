@@ -114,9 +114,8 @@ def ready():
     f = shell(f"find /data/data/{PKG} -name 'updates.db' 2>/dev/null | tail -1").strip()
     return bool(f) and "|1|" in shell(f"sqlite3 {f} \"select 'x', status, 1 from updates where hex(id) like '01A2CD%'\"")
 def line(kbit, ms):
-    """slows this machine's own connection, which the test phone goes through (the emulator's own setting gives almost no data)"""
-    subprocess.run(["sudo", "bash", os.path.join(here, "slow-line.sh"), str(kbit), str(ms)])
-    if kbit: say(f"line {kbit} kbit/s, {ms} ms, measured:", subprocess.run(["curl", "-s", "-m", "60", "-r", "0-600000", "-o", "/dev/null", "-w", "%{size_download} bytes in %{time_total} s = %{speed_download} bytes/s", "https://registry.npmjs.org/react-native/-/react-native-0.70.0.tgz"], capture_output=True, text=True).stdout)
+    open("/tmp/line", "w").write(f"{kbit} {ms}")
+    say(f"line {kbit} kbit/s, {ms} ms, measured:", subprocess.run(["curl", "-s", "-x", "http://127.0.0.1:3128", "-m", "60", "-r", "0-300000", "-o", "/dev/null", "-w", "%{size_download} bytes in %{time_total} s", "https://registry.npmjs.org/react-native/-/react-native-0.70.0.tgz"], capture_output=True, text=True).stdout)
 def slow(name, speed, delay):
     """a new player on a slow line: what opens, how long until the update is on the phone, and the next open; then every open after that"""
     line(0, 0); net(True); shell(f"pm clear {PKG}"); time.sleep(1); line(speed, delay); r0 = rx(); t0 = time.time(); opening(f"{name}-1", 20, False); done = None
@@ -126,7 +125,11 @@ def slow(name, speed, delay):
     got = (rx() - r0) / 1024; say(f"  {name}: update on the phone after {done} s, {got:.0f} KB received in {time.time() - t0:.0f} s = {got * 8 / (time.time() - t0):.0f} kbit/s on average")
     for n in (2, 3, 4):
         stop(); r0 = rx(); opening(f"{name}-{n}", 14, False); say(f"  {name} open {n}: {(rx() - r0) / 1024:.0f} KB received")
-adb("install", "-r", "-g", APK); shell("logcat -G 16M"); net(True); time.sleep(20)
+adb("install", "-r", "-g", APK); shell("logcat -G 16M"); line(0, 0)
+for _ in range(6):
+    net(False); net(True); time.sleep(10); shell(f"pm clear {PKG}"); opening("z-net", 20, False)
+    if ready(): break
+else: say("::error::the test phone has no internet"); sys.exit(4)
 for name, speed, delay in (("10mbit", 10000, 40), ("3mbit", 3000, 80), ("1mbit", 1000, 120), ("300kbit", 300, 200)):
     part(f"slow line {name}", lambda: slow(name, speed, delay))
 line(0, 0)

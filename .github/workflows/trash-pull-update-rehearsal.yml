@@ -19,7 +19,7 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 100
-    env: { MODE: update, EMU_ARGS: "-cores 2 -memory 2048" }
+    env: { MODE: update, EMU_ARGS: "-cores 2 -memory 2048 -http-proxy http://127.0.0.1:3128" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -36,6 +36,12 @@ jobs:
           for c in game game-rehearsal; do for e in identity gzip br zstd; do curl -s "${H[@]}" -H "expo-channel-name: $c" -H "accept-encoding: $e" -o /tmp/m -w "$c $e: %{http_code} %{size_download} bytes in %{time_total} s\n" $U; done; done
           curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" $U | grep -a -o '"id":"[^"]*"' | head -1 | tee /tmp/id; ID=$(cut -d'"' -f4 /tmp/id)
           curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" -H "expo-current-update-id: $ID" -o /tmp/m -w "same update already on the phone: %{http_code} %{size_download} bytes\n" $U; head -c 300 /tmp/m
+          for c in game game-rehearsal; do curl -s "${H[@]}" -H "expo-channel-name: $c" $U -o /tmp/$c; python3 - $c <<'E'
+          import re,json,sys,hashlib
+          t=open('/tmp/'+sys.argv[1],encoding='utf8',errors='replace').read(); m=json.JSONDecoder().raw_decode(t[t.index('{"id"'):])[0]
+          print("SERVED", sys.argv[1], m["id"], m["createdAt"], m["runtimeVersion"], "code", m["launchAsset"]["hash"], len(m["assets"]), "pictures", hashlib.sha256("".join(sorted(a["hash"] for a in m["assets"])).encode()).hexdigest()[:16])
+          E
+          done
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: for i in $(seq 1 60); do gh run download 53002514080 -R $GITHUB_REPOSITORY -n rehearsal-apk -D apk 2>/dev/null && break; sleep 30; done; ls -l apk  # the test build of 1.3.5's own commit, made by the run before this one
       - run: pip install --user pillow || pip install --user --break-system-packages pillow
@@ -43,6 +49,7 @@ jobs:
         env: { RAW: "${{ secrets.EXPO_TOKEN }}" }
         run: |
           EXPO_TOKEN=$(printf '%s' "$RAW" | tr -d '\r\n\t '); echo "::add-mask::$EXPO_TOKEN"; export EXPO_TOKEN REHEARSAL_ROOT="$PWD"; unset RAW
+          nohup python3 scripts/slow-proxy.py > /tmp/proxy.log 2>&1 &
           bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-update
       - if: always()
         env: { T: "${{ github.token }}" }

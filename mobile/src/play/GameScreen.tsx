@@ -34,6 +34,7 @@ import { TITLE } from "./font";
 import { CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PULL_UP, PullCount, Shout, blitzView, cardAt, pullAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
+import { LoadingScene } from "./LoadingScene";
 import { HEFT } from "./heft";
 import { PRESS, pop } from "../game/motion";
 
@@ -646,7 +647,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
+    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
@@ -1001,7 +1002,6 @@ const styles = StyleSheet.create({
   downTitle: { color: "#e0624f", fontSize: 26, ...TITLE },
   downText: { color: "#e8e1d0", fontSize: 13, textAlign: "center", marginTop: 4 },
   center: { alignItems: "center", justifyContent: "center" },
-  loading: { color: colors.muted, fontSize: 14 },
   top: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 16 },
   topSide: { flex: 1, minWidth: 0 },
   unit: { flexDirection: "row", alignItems: "center" },

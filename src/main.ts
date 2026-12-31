@@ -123,7 +123,8 @@ import { PROFESSION_CATEGORY_PREFIX } from "./services/profession-messages.js";
 import {
   cleanupDungeonGroups, DUNGEON_GROUP_PREFIX, handleDungeonGroupButton, handleDungeonGuideButton, handleDungeonGuideModal, handleDungeonGuideSelect
 } from "./commands/dungeon-group.js";
-import { DUNGEON_GUIDE_PREFIX } from "./services/dungeon-guide.js";
+import { DUNGEON_GUIDE_PREFIX, FINDER_RAID_PREFIX } from "./services/dungeon-guide.js";
+import { handleFinderRaidModal, handleFinderRaidSelect, releaseOpenRaids } from "./commands/finder-raid.js";
 import { answerCandidate, answerMessage, FAQ_MODAL_PREFIX, handleFaqModal } from "./commands/faq.js";
 import { GROUP_ALERT_OPEN_ID, GROUP_ALERT_PREFIX, handleGroupAlertComponent, openGroupAlerts } from "./commands/group-alerts.js";
 import { runDailyRecaps, runWeeklyRecords, runWeeklyReports } from "./commands/stats.js";
@@ -1026,7 +1027,11 @@ client.on(Events.GuildMemberUpdate, async (before, after) => {
 client.on(Events.GuildMemberRemove, async (member) => {
   if (!hostedPilot.allows(member.guild.id)) return;
   try {
-    await forEachGuildScope(prisma, member.guild.id, () => handleMemberLeave(member.guild, member));
+    await forEachGuildScope(prisma, member.guild.id, async () => {
+      await handleMemberLeave(member.guild, member);
+      const record = await prisma.guild.findUnique({ where: guildWhere(member.guild.id), select: { id: true } });
+      if (record && !member.user?.bot) await releaseOpenRaids(member.guild, record.id, member.id, text => postToLogChannel(member.guild, text));
+    });
   } catch (error) {
     console.error("GuildMemberRemove handling failed", error);
     void errorReportService.report(client, error, { source: "GuildMemberRemove", guildId: member.guild.id, guildName: member.guild.name, userId: member.id });
@@ -1354,6 +1359,18 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
         else if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral });
       }).catch(() => undefined);
     });
+    return;
+  }
+  if ((interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(FINDER_RAID_PREFIX)) {
+    try {
+      if (interaction.isModalSubmit()) await handleFinderRaidModal(interaction);
+      else await handleFinderRaidSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Group finder raid", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not post the raid.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(BANK_REQUEST_PREFIX)) {

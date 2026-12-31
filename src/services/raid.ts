@@ -17,6 +17,7 @@ import { fittingCoreSpec } from "./core-spec.js";
 import { editionClass } from "./edition-facts.js";
 import { guildEdition } from "./game-edition.js";
 import { applyAbsencesToRaid } from "./mobile-absences.js";
+import { MAX_RAID_HOURS } from "./raid-time.js";
 
 const activeSignupStatuses: RaidSignupStatus[] = ["SIGNED_UP"];
 
@@ -51,6 +52,8 @@ export interface CreateRaidInput {
   guildId: string;
   title: string;
   scheduledAt: Date;
+  /** When it is planned to end, if somebody said so. */
+  plannedEndAt?: Date | null;
   createdBy: string;
   description?: string;
   bosses?: string[];
@@ -107,6 +110,12 @@ function deadline(scheduledAt: Date, hours: number, now = new Date()): Date {
 const TIME_MOVED = { reminderSentAt: null, nudgeSentAt: null, leaderPromptAt: null } as const;
 const rearmDmReminders = (raidId: string, tx: Pick<Prisma.TransactionClient, "raidDmReminder">) =>
   tx.raidDmReminder.updateMany({ where: { raidId, sentAt: { not: null } }, data: { sentAt: null } });
+
+/** The planned end `later` milliseconds on, with the raid it belongs to. */
+const endMoved = (raid: { plannedEndAt?: Date | null }, later: number) => raid.plannedEndAt ? { plannedEndAt: new Date(raid.plannedEndAt.getTime() + later) } : {};
+const checkEnd = (start: Date, end: Date | null | undefined) => {
+  if (end && (end.getTime() <= start.getTime() || end.getTime() - start.getTime() > MAX_RAID_HOURS * HOUR_MS)) throw new Error("The end must be after the start, within 12 hours.");
+};
 
 type RaidDb = Pick<PrismaClient, "raid" | "raidSignup" | "raidCoreMember"> & Partial<Pick<PrismaClient, "raidCore">>;
 
@@ -216,6 +225,7 @@ export function createRaidService(database: PrismaClient) {
           throw new Error(`${label} limit must be a non-negative integer.`);
         }
       }
+      checkEnd(input.scheduledAt, input.plannedEndAt);
       checkLimits([input.meleeLimit, input.rangedLimit]);
       const bosses = input.bosses?.map((name) => name.trim()).filter(Boolean) ?? [];
       let coreLimits: { tankLimit?: number | null; healerLimit?: number | null; dpsLimit?: number | null } = {};
@@ -230,6 +240,7 @@ export function createRaidService(database: PrismaClient) {
           ...(input.coreId ? { coreId: input.coreId } : {}),
           title: input.title.trim(),
           scheduledAt: input.scheduledAt,
+          ...(input.plannedEndAt ? { plannedEndAt: input.plannedEndAt } : {}),
           createdBy: input.createdBy,
           description: input.description?.trim() || null,
           repeatWeekly: input.repeatWeekly ?? false,
@@ -268,7 +279,7 @@ export function createRaidService(database: PrismaClient) {
       if (later.some((other) => sameSlot(other.scheduledAt, raid.scheduledAt))) return null;
       const created = await database.raid.create({
         data: {
-          guildId, title: raid.title, scheduledAt: new Date(next), createdBy: raid.createdBy, description: raid.description,
+          guildId, title: raid.title, scheduledAt: new Date(next), ...endMoved(raid, next - raid.scheduledAt.getTime()), createdBy: raid.createdBy, description: raid.description,
           tankLimit: raid.tankLimit, healerLimit: raid.healerLimit, dpsLimit: raid.dpsLimit, meleeLimit: raid.meleeLimit, rangedLimit: raid.rangedLimit, repeatWeekly: true,
           // The same deadline, the same time before the start.
           ...(raid.signupsCloseAt ? { signupsCloseAt: new Date(next - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime())) } : {}),
@@ -312,6 +323,8 @@ export function createRaidService(database: PrismaClient) {
       title?: string;
       description?: string | null;
       scheduledAt?: Date;
+      // Null takes the end off. Left out, a raid that moves keeps its length.
+      plannedEndAt?: Date | null;
       tankLimit?: number | null;
       healerLimit?: number | null;
       dpsLimit?: number | null;
@@ -334,6 +347,8 @@ export function createRaidService(database: PrismaClient) {
         checkLimits([input.tankLimit, input.healerLimit, input.dpsLimit, input.meleeLimit, input.rangedLimit]);
         // A new time keeps an existing deadline the same number of hours before it.
         const start = input.scheduledAt ?? raid.scheduledAt;
+        const end = input.plannedEndAt !== undefined ? { plannedEndAt: input.plannedEndAt } : endMoved(raid, start.getTime() - raid.scheduledAt.getTime());
+        checkEnd(start, end.plannedEndAt);
         const signupsCloseAt = input.signupsCloseHours === 0 ? null
           : input.signupsCloseHours !== undefined ? deadline(start, input.signupsCloseHours)
           : raid.signupsCloseAt && input.scheduledAt ? new Date(start.getTime() - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime()))
@@ -342,6 +357,7 @@ export function createRaidService(database: PrismaClient) {
           where: { id: raid.id },
           data: {
             ...(signupsCloseAt === undefined ? {} : { signupsCloseAt }),
+            ...(input.plannedEndAt === undefined && input.scheduledAt === undefined ? {} : end),
             ...(input.title === undefined ? {} : { title: input.title.trim() }),
             ...(input.description === undefined ? {} : { description: input.description?.trim() || null }),
             // A new time gets its reminders again.
@@ -389,7 +405,7 @@ export function createRaidService(database: PrismaClient) {
         return tx.raid.update({ where: { id: raid.id }, data: { status: "PLANNED", recruitingAt: null, recruitingBy: null, publicPug: false,
           // A raid the core's own weekly dates made keeps repeating through them.
           ...(options.weekly && !raid.weeklyOccurrence ? { repeatWeekly: true } : {}),
-          ...(moved ? { scheduledAt: new Date(start), ...TIME_MOVED,
+          ...(moved ? { scheduledAt: new Date(start), ...endMoved(raid, start - raid.scheduledAt.getTime()), ...TIME_MOVED,
             ...(raid.signupsCloseAt ? { signupsCloseAt: new Date(start - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime())) } : {}) } : {}) } });
       });
     },
@@ -523,13 +539,18 @@ export function createRaidService(database: PrismaClient) {
     async clashingSignups(raidId: string, guildId: string, memberId: string) {
       const raid = await getRaid(raidId, guildId);
       const at = raid.scheduledAt.getTime();
-      return database.raidSignup.findMany({
+      const others = await database.raidSignup.findMany({
         where: {
           memberId, raidId: { not: raidId }, status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] },
-          raid: { guildId, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gt: new Date(at - CLASH_WINDOW_MS), lt: new Date(at + CLASH_WINDOW_MS) } }
+          raid: { guildId, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gt: new Date(at - MAX_RAID_HOURS * HOUR_MS), lt: new Date(at + MAX_RAID_HOURS * HOUR_MS) } }
         },
-        include: { raid: { select: { id: true, title: true, scheduledAt: true } } },
+        include: { raid: { select: { id: true, title: true, scheduledAt: true, plannedEndAt: true } } },
         orderBy: { raid: { scheduledAt: "asc" } }
+      });
+      // The first of the two ends when it says so, else about CLASH_WINDOW_MS after its start.
+      return others.filter(({ raid: other }) => {
+        const [first, second] = other.scheduledAt.getTime() < at ? [other, raid] : [raid, other];
+        return second.scheduledAt.getTime() < (first.plannedEndAt?.getTime() ?? first.scheduledAt.getTime() + CLASH_WINDOW_MS);
       });
     },
 

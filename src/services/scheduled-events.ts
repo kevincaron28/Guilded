@@ -10,6 +10,7 @@ import { isPrivateRaid } from "./core-privacy.js";
 import { eventRules } from "./community-rules.js";
 import { communityActivityChannel, communitySeasonLabel } from "./community-display.js";
 import { assertCommunityChannelAudience } from "./community-access.js";
+import { MAX_RAID_HOURS } from "./raid-time.js";
 
 export type EventSourceType = "raid" | "community";
 export interface EventSource {
@@ -41,7 +42,7 @@ async function readSource(database: Db, guildId: string, type: EventSourceType, 
   if (type === "raid") {
     const raid = await database.raid.findFirst({ where: { id, guildId, isTest: false }, include: { core: true } });
     if (!raid) return null;
-    const endsAt = new Date(raid.scheduledAt.getTime() + 4 * 3_600_000);
+    const endsAt = raid.plannedEndAt ?? new Date(raid.scheduledAt.getTime() + 4 * 3_600_000);
     return { type, id, title: raid.title, description: raid.description ?? "", startsAt: raid.scheduledAt, endsAt,
       state: raid.status === "CANCELLED" ? "cancelled" : raid.status === "COMPLETED" || now >= endsAt ? "completed" : raid.status === "ACTIVE" || now >= raid.scheduledAt ? "active" : "scheduled",
       channelId: raid.signupChannelId, messageId: raid.signupMessageId,
@@ -142,7 +143,7 @@ export async function queueScheduledEvent(database: Db, guildId: string, type: E
 
 export async function queueGuildScheduledEvents(database: Db, guildId: string, now = new Date()): Promise<void> {
   const [raids, activities, links] = await Promise.all([
-    database.raid.findMany({ where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 4 * 3_600_000) } }, select: { id: true } }),
+    database.raid.findMany({ where: { guildId, isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - MAX_RAID_HOURS * 3_600_000) } }, select: { id: true } }),
     database.communityActivity.findMany({ where: { season: { guildId }, kind: "EVENT", status: "OPEN", endsAt: { gt: now } }, select: { id: true } }),
     database.discordEventLink.findMany({ where: { guildId, settled: false }, select: { sourceType: true, sourceId: true } })
   ]);

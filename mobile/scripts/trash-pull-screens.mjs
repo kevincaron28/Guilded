@@ -163,8 +163,8 @@ const SCENES = {
   "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter", crown: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.pull(); await s.blasts("supporter-pull", 1); } },
   // the banner's fall picture by picture, on a clock of our own (30 a second, however slow the browser is), and the crown on every hero at home and in a fight
-  "banner-film": { day: "2027-02-20", slow: true, film: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes.warrior = clone(c.heroes.mage); c.hero = "warrior"; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
-    await s.pull(); await s.film("banner-film", 90); } },
+  ...Object.fromEntries(["warrior", "paladin", "priest"].map((hero) => [`banner-film-${hero}`, { day: "2027-02-20", slow: true, film: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.film(`banner-film-${hero}`, 90); } }])),
   "banner-heroes": { day: "2027-02-20", sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { for (const h of HEROES) c.heroes[h] = { ...clone(c.heroes.mage), level: 14 }; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     for (let i = 1; i <= 9; i++) { await s.shot(`banner-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
   ...Object.fromEntries(HEROES.map((hero) => [`banner-fight-${hero}`, { day: "2027-02-20", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
@@ -283,7 +283,7 @@ const problems = [];
 
 async function scene(name, lang, size) {
   const def = SCENES[name], tag = `${lang}-${size}`;
-  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: def.slow && size === "large" ? 1 : 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: def.slow && !def.film && size === "large" ? 1 : 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
   const at = Date.parse(`${def.day}T15:00:00Z`);
   await ctx.addInitScript(({ at, store, lang }) => {
     const shift = at - Date.now(), Real = Date;

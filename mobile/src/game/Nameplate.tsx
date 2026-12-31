@@ -39,14 +39,14 @@ function PaintedCorners({ skin }: { skin: PlateId }) {
 /** The whole painted plate, dragons and all, as wide as it is given: the hub's account bar and the gift's news. The children
  * stand in its opening. Everything follows the height (the painting is 322 high; its opening runs from 140 to 282). */
 export function PaintedPlate({ skin, back, height, style, children }: { skin: PlateId; back: string; height: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const art = FRAME_ART[skin], k = height / 322, end = { width: Math.round(330 * k), height };
+  const art = FRAME_ART[skin], in_ = skin === "banner" ? 148 : 180, k = height / 322, end = { width: Math.round(330 * k), height };
   return <View style={[{ height }, style]}>
     <View style={{ position: "absolute", left: 150 * k, right: 150 * k, top: 130 * k, bottom: 32 * k, backgroundColor: back, borderRadius: 40 * k }} />
     <View style={{ position: "absolute", left: end.width - 1, right: end.width - 1, height }}><Image source={art.bar} resizeMode="stretch" style={{ width: "100%", height }} /></View>
     <Image source={art.end} style={[end, { position: "absolute", left: 0 }]} />
     <Image source={art.end} style={[end, { position: "absolute", right: 0, transform: [{ scaleX: -1 }] }]} />
     <View style={[st.crestRow, { top: 0 }]}><Image source={art.crest} style={{ width: 200 * k, height: 168 * k }} /></View>
-    <View style={{ position: "absolute", left: 180 * k, right: 180 * k, top: 142 * k, bottom: 42 * k, alignItems: "center", justifyContent: "center" }}>{children}</View>
+    <View style={{ position: "absolute", left: in_ * k, right: in_ * k, top: 142 * k, bottom: 42 * k, alignItems: "center", justifyContent: "center" }}>{children}</View>
   </View>;
 }
 

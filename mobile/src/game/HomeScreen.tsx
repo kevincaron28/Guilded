@@ -72,7 +72,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
           <View style={st.plateRow}>
             <Text style={st.plateLevel}>{r.level}</Text>
             <View style={{ flexShrink: 1 }}>
-              <Text style={[st.plateTitle, (title?.length ?? 0) > (frame.painted === "banner" ? 8 : 11) && { fontSize: (width < 400 ? 9.5 : 11) - (frame.painted === "banner" && title!.length > 11 ? 1.5 : 0) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
+              <Text style={[st.plateTitle, (title?.length ?? 0) > (frame.painted === "banner" ? 8 : 11) && { fontSize: (width < 400 ? 9.5 : 11) - (frame.painted === "banner" ? (title!.length > 11 ? 2.5 : 1) : 0) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{title ?? hw(lang, "renownLevel", { n: r.level })}</Text>
               <View style={[st.track, st.plateTrack]}><View style={[st.fill, { height: 4, backgroundColor: "#ffb35a", width: `${r.need ? Math.round((100 * r.into) / r.need) : 100}%` }]} /></View>
             </View>
           </View>
@@ -103,8 +103,8 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       {/* who wears the War Banner has it planted behind them */}
-      {shownPull(account)?.style === "banner" ? <Animated.View entering={appear()} style={{ position: "absolute", bottom: heroSize * 0.08, left: "50%", marginLeft: -heroSize * 0.56 }} pointerEvents="none">
-        <Image source={STANDING_BANNER} style={{ height: heroSize * 1.14, width: heroSize * 1.14 * BANNER_ASPECT }} resizeMode="contain" />
+      {shownPull(account)?.style === "banner" ? <Animated.View entering={appear()} style={{ position: "absolute", bottom: heroSize * 0.06, left: "50%", marginLeft: -heroSize * 0.63 }} pointerEvents="none">
+        <Image source={STANDING_BANNER} style={{ height: heroSize * 1.22, width: heroSize * 1.22 * BANNER_ASPECT }} resizeMode="contain" />
       </Animated.View> : null}
       <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
         <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look?.skin ? null : look} {...(look?.skin ? { plain: skinHero(look.skin, heroId), plainName: `skin-${heroId}` } : {})} /></Animated.View>

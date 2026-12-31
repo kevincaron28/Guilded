@@ -445,7 +445,7 @@ function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: 
       // the ground answers a warrior's slam and a druid's call: cracks, or roots, running out from the hero
       const root = HEROES[e.d]?.id === "druid", ice = HEROES[e.d]?.id === "mage", life = e.ttl / 20, far = r * Math.min(1, 1.25 - life);
       if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, fx.pullColor ? life * 0.55 : life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
-      else if (root || HEROES[e.d]?.id === "warrior") {
+      else if (root || (HEROES[e.d]?.id === "warrior" && !fx.planted)) { // the War Banner cracks the ground itself
         const path = Skia.PathBuilder.Make(); // one path for all of them
         for (let i = 0; i < 11; i++) {
           const a = i * 0.571 + 0.2 * Math.sin(i * 5);
@@ -672,7 +672,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
-  fx.pullColor = pullArt?.color ?? (warPull ? BANNER_LIGHT : null);
+  fx.pullColor = pullArt?.color ?? (warPull ? BANNER_LIGHT : null); fx.planted = warPull;
   fx.watch(run, now);
   const groundFx = batch();
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }

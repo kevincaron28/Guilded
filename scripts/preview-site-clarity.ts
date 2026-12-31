@@ -223,7 +223,7 @@ async function shoot(base: string, tag: "new" | "live", langs: ("en" | "fr")[]) 
           return { lang: document.documentElement.lang, title: document.title, overflow: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight, wide, noindex: !!document.querySelector('meta[name=robots][content*=noindex]') }; });
         const file = `${OUT}/${tag}-${shot.name}-${lang}-${width}`;
         let top = 0, found = true;
-        if (shot.at) { const spot = page.locator(shot.at).first(); found = await spot.count() > 0; if (found) { const box = await spot.boundingBox(); top = Math.max(0, (box?.y ?? 0) + await page.evaluate(() => scrollY) - 40); } }
+        if (shot.at) { const spot = page.locator(shot.at + " >> visible=true").first(); found = await spot.count() > 0; if (found) { const box = await spot.boundingBox(); top = Math.max(0, (box?.y ?? 0) + await page.evaluate(() => scrollY) - 40); } }
         const height = shot.at ? (width === 390 ? 900 : 620) : (width === 390 ? 2600 : 1900);
         await page.screenshot({ path: `${file}.jpg`, type: "jpeg", quality: 78, fullPage: true, clip: { x: 0, y: top, width, height: Math.max(200, Math.min(height, facts.height - top)) } });
         if (shot.name === "guild" && tag === "new") await page.screenshot({ path: `${file}-long.jpg`, type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(facts.height, width === 390 ? 9000 : 6500) } });

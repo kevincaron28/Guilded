@@ -2695,10 +2695,11 @@ ns.on("MAIL_SHOW", function()
     local to, added = ns.fillMail()
     if added == nil then return end -- another character's items are attached: it said so
     if not to then ns.tell(L("Nothing in your bags to mail. Choose where groups go in the Mail tab, Banker."))
-    else ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, to)) end
+    else ns.mailHint(to); ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, to)) end
   end)
   setBackdrop(fill, { 0.30, 0.23, 0.05, 1 }, GOLD)
-  if SendMailFrame then fill:SetPoint("BOTTOMLEFT", SendMailFrame, "BOTTOMLEFT", 20, 96) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
+  -- The same place as Open all, which only shows on the inbox: on the page itself it covered the money boxes.
+  if SendMailFrame and lastTab then fill:SetPoint("LEFT", lastTab, "RIGHT", 8, 0) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
   fill:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2713,10 +2714,31 @@ ns.on("MAIL_SHOW", function()
   ns.refreshMail()
 end)
 
--- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click goes
--- to the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
+-- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click fills
+-- the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
 -- queued for it); right-click changes its role. You still press Send.
-local altPanel
+-- (0.9.0) GoldCandle never opens the Send Mail page itself. Pressing the game's tab from an addon marks the mail
+-- window's own state as the addon's, and the game then refuses to close the window ("GoldCandle has been blocked").
+-- From the inbox, the name waits until the player clicks Send Mail.
+local altPanel, waiting, hooked
+-- The Send Mail tab as the game writes it, in the game's own language.
+local function sendTabName()
+  local text = MailFrameTab2 and MailFrameTab2.GetText and MailFrameTab2:GetText()
+  return type(text) == "string" and text ~= "" and text or SENDMAIL or "Send Mail"
+end
+function ns.mailHint(name, waits)
+  if not altPanel then return end
+  altPanel.hint:SetText(not name and "" or waits and "|cffd4b038" .. string.format(L("Now click \"%s\": %s"), sendTabName(), name) .. "|r" or string.format(L("To: %s"), name))
+end
+local function sendPageOpen() return not SendMailFrame or SendMailFrame:IsShown() end
+local function fillFor(name)
+  waiting = nil
+  local added = ns.fillMailFor(name)
+  if added == nil then ns.mailHint(); return end -- another character's items are attached: it said so
+  ns.mailHint(name)
+  if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, name))
+  else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), name)) end
+end
 local ALT_ROWS = 12
 function ns.refreshAltPanel()
   if not altPanel or not altPanel:IsShown() then return end
@@ -2738,7 +2760,7 @@ end
 local function buildAltPanel()
   if altPanel or not MailFrame then return end
   altPanel = CreateFrame("Frame", nil, MailFrame, "BackdropTemplate")
-  altPanel:SetSize(270, 46 + ALT_ROWS * 24)
+  altPanel:SetSize(270, 68 + ALT_ROWS * 24)
   altPanel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
   setBackdrop(altPanel)
   local title = altPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -2749,6 +2771,16 @@ local function buildAltPanel()
   altPanel.empty:SetWidth(250)
   altPanel.empty:SetJustifyH("LEFT")
   altPanel.empty:SetText(L("Log in once on each character so GoldCandle knows it."))
+  altPanel.hint = altPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  altPanel.hint:SetPoint("BOTTOMLEFT", 10, 10)
+  altPanel.hint:SetWidth(250)
+  altPanel.hint:SetJustifyH("LEFT")
+  if SendMailFrame and not hooked then
+    hooked = true
+    SendMailFrame:HookScript("OnShow", function()
+      if waiting and not ns.inCombat() then fillFor(waiting); ns.refreshAltPanel() end
+    end)
+  end
   altPanel.rows = {}
   for i = 1, ALT_ROWS do
     local b = flatButton(altPanel, "", 250, 22, nil)
@@ -2760,12 +2792,12 @@ local function buildAltPanel()
       if not row or ns.inCombat() then return end
       if button == "RightButton" then
         ns.cycleMailRole(row.name)
+      elseif sendPageOpen() then
+        fillFor(row.name)
       else
-        if MailFrameTab2 and MailFrameTab2.Click and not (SendMailFrame and SendMailFrame:IsShown()) then MailFrameTab2:Click() end
-        local added = ns.fillMailFor(row.name)
-        if added == nil then return end -- another character's items are attached: it said so
-        if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, row.name))
-        else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), row.name)) end
+        waiting = row.name
+        ns.mailHint(row.name, true)
+        ns.tell(string.format(L("Now click \"%s\": the mail for %s fills in by itself."), sendTabName(), row.name))
       end
       ns.refreshAltPanel()
     end)
@@ -2794,7 +2826,8 @@ ns.on("MAIL_SHOW", function()
   if altPanel then altPanel:Show(); ns.refreshAltPanel() end
 end)
 ns.on("BAG_UPDATE_DELAYED", function() ns.refreshAltPanel() end)
-ns.on("MAIL_SEND_SUCCESS", function() ns.after(0.5, ns.refreshAltPanel) end)
+ns.on("MAIL_SEND_SUCCESS", function() ns.mailHint(); ns.after(0.5, ns.refreshAltPanel) end)
+ns.on("MAIL_CLOSED", function() waiting = nil; ns.mailHint() end)
 
 -- The card after Open all: gold collected, sales and their real profit, items, expired, what is left; with the sale
 -- sound (GoldCandle's chime by default).

@@ -407,6 +407,14 @@ describe("GoldCandle", () => {
       function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
       fire_event("MAIL_SHOW"); CreateFrame = create`);
     expect(run(`local tab, all = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == OpenAllMail then all = all + 1 end end; return tab .. "," .. all`)).toBe("1,0");
+    // Fill mail takes the same place on the Send Mail page, clear of the money boxes.
+    setup();
+    run(`MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); SendMailFrame = CreateFrame("Frame"); MailFrameTab2 = CreateFrame("Button")
+      local create = CreateFrame
+      POINTS = {}
+      function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
+      fire_event("MAIL_SHOW"); CreateFrame = create`);
+    expect(run(`local tab, page = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == SendMailFrame then page = page + 1 end end; return tab .. "," .. page`)).toBe("2,0");
   });
 
   describe("characters filed under their last name (the Forever client gives it where the realm goes)", () => {
@@ -1885,6 +1893,11 @@ describe("GoldCandle", () => {
     expect(run(`NS.fillMailFor("Lebowski-Holyroller"); return SENT_TO .. "," .. WIDTH .. "," .. tostring(CURSOR)`)).toBe("Lebowski Holyroller,164,0");
     // No room to spare: never narrower than the game made it.
     expect(run(`MONEY_LEFT = 200; NS.fillMailFor("Bo"); return WIDTH`)).toBe("100");
+    // The Postage label itself says where the room ends; attached items change the postage and move it.
+    run(`SEND_MAIL_COST = "Postage:"; LABEL_LEFT = 285
+      SendMailCostMoneyFrame.GetRegions = function() return { GetText = function() return "Postage:" end, GetLeft = function() return LABEL_LEFT end } end`);
+    expect(run(`NS.fillMailFor("Bo"); return WIDTH`)).toBe("179");
+    expect(run(`LABEL_LEFT = 270; fire_event("MAIL_SEND_INFO_UPDATE"); fire_event("MAIL_SEND_INFO_UPDATE"); NS.runTimers(); return WIDTH`)).toBe("164");
   });
 
   // (31 December 2026, Kevin: "when i clicked a character to mail it made the game crash".) The game's To box, with the
@@ -1916,10 +1929,12 @@ describe("GoldCandle", () => {
         CreateFontString = function() return { SetFontObject = function() end, SetText = function(self, t) self.t = t end, GetStringWidth = function(self) return #(self.t or "") * 7 end } end }
       SendMailCostMoneyFrame = { GetLeft = function() return 290 end }
       -- The mail window, and a real click on the character's line in the Send to list.
-      PAGE = false
+      PAGE = PAGE or false
       SendMailFrame = CreateFrame("Frame"); SendMailFrame.IsShown = function() return PAGE end
       MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); MailFrameTab2 = CreateFrame("Button")
-      MailFrameTab2.Click = function() PAGE = not NO_PAGE end
+      PRESSED = 0; MailFrameTab2.Click = function() PRESSED = PRESSED + 1 end
+      -- The player's own click on the Send Mail tab.
+      function OPEN_PAGE() PAGE = true; if SendMailFrame.scripts.OnShow then SendMailFrame.scripts.OnShow(SendMailFrame) end end
       local create, frames = CreateFrame, {}
       function CreateFrame(...) local f = create(...); frames[#frames + 1] = f; return f end
       fire_event("MAIL_SHOW"); CreateFrame = create
@@ -1928,7 +1943,7 @@ describe("GoldCandle", () => {
   it("a click on a character in the Send to list never sets off the To box's own events again and again", () => {
     for (const deferred of [false, true]) {
       setup();
-      run(`DEFERRED = ${deferred}; ${TO_BOX}`);
+      run(`PAGE = true; DEFERRED = ${deferred}; ${TO_BOX}`);
       expect(run(`CLICK("Amy Banker"); return SendMailNameEditBox.text .. "," .. USED .. "," .. tostring(PAGE)`)).toBe("Amy Banker,1,true");
       expect(run(`for _ = 1, 50 do FRAME() end; return tostring(PENDING) .. "," .. tostring(EVENTS <= 2)`)).toBe("false,true");
       // The game's box keeps its own font, and nothing of GoldCandle listens to it.
@@ -1944,7 +1959,7 @@ describe("GoldCandle", () => {
   for (const only of ["SetFont", "SetWidth"]) it(`a click on "Lebowski Assets" ends when ${only} alone raises the To box's event`, () => {
     for (const deferred of [false, true]) {
       setup();
-      run(`DEFERRED, ONLY = ${deferred}, "${only}"; ${TO_BOX.replaceAll("Amy Banker", "Lebowski Assets").replaceAll('"Amy"', '"Lebowski Assets"')}`);
+      run(`PAGE = true; DEFERRED, ONLY = ${deferred}, "${only}"; ${TO_BOX.replaceAll("Amy Banker", "Lebowski Assets").replaceAll('"Amy"', '"Lebowski Assets"')}`);
       expect(run(`CLICK("Lebowski Assets"); for _ = 1, 50 do FRAME() end; return SendMailNameEditBox.text .. "," .. USED .. "," .. #HOOKS .. "," .. tostring(PENDING) .. "," .. tostring(EVENTS <= 1)`))
         .toBe("Lebowski Assets,1,0,false,true");
       expect(run(`return tostring(CALLS.SetFont)`)).toBe("nil");
@@ -1953,8 +1968,20 @@ describe("GoldCandle", () => {
 
   it("items are only put on an open Send Mail page: anywhere else the same call would use them", () => {
     setup();
-    run(`NO_PAGE = true; ${TO_BOX}`);
-    expect(run(`CLICK("Amy Banker"); return USED .. "," .. tostring(PAGE)`)).toBe("0,false");
+    run(TO_BOX);
+    expect(run(`CLICK("Amy Banker"); return USED .. "," .. SendMailNameEditBox.text`)).toBe("0,");
+  });
+
+  // (31 December 2026, the game check: "GoldCandle has been blocked from an action only available to the Blizzard UI".)
+  it("never presses the game's Send Mail tab: from the inbox, the name waits for the player's own click", () => {
+    setup();
+    run(TO_BOX);
+    expect(run(`CLICK("Amy Banker"); return PRESSED .. "," .. USED .. "," .. SendMailNameEditBox.text`)).toBe("0,0,");
+    expect(run(`OPEN_PAGE(); return PRESSED .. "," .. USED .. "," .. SendMailNameEditBox.text`)).toBe("0,1,Amy Banker");
+    // Filled once: opening the page again fills nothing.
+    expect(run(`SendMailNameEditBox.text = ""; OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
+    // A closed mailbox forgets the name.
+    expect(run(`PAGE = false; CLICK("Amy Banker"); fire_event("MAIL_CLOSED"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
   });
 
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {

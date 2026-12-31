@@ -8,6 +8,7 @@ This file covers what changed since 0.8.0. *Le français suit l'anglais.*
 - **In the Buy tab, under the great deals**: the items seen for sale on your auction house for the first time in the last 3 days, with how many are listed, today's lowest price, the first price and how far it moved. What sells for the most gold comes first, 50 at most.
 - **Click one to search it**, or click the first line to search one of each, up to 20% over the price shown. Every buy still needs your click, and your spend limits hold.
 - **It needs Guilded companion 10.4.0 or newer**, which brings the list from the GoldCandle app with the prices. With an older companion, or none, the Buy tab stays as it was.
+- **The same companion version starts two things that came with 0.8.0**: guild prices, and **Sells fast / slowly** in item tooltips.
 
 ## Fix
 
@@ -25,6 +26,7 @@ Voici ce qui a changé depuis la version 0.8.0.
 - **Dans l'onglet Acheter, sous les bonnes affaires** : les objets vus en vente dans ton hôtel des ventes pour la première fois ces 3 derniers jours, avec le nombre en vente, le prix le plus bas du jour, le premier prix et l'écart entre les deux. Ce qui se vend pour le plus d'or vient en premier, 50 objets au plus.
 - **Clique sur un objet pour le chercher**, ou sur la première ligne pour en chercher un de chaque, jusqu'à 20 % au-dessus du prix affiché. Chaque achat demande toujours ton clic, et tes limites d'achat s'appliquent.
 - **Il faut le compagnon Guilded 10.4.0 ou plus récent**, qui apporte la liste de l'appli GoldCandle avec les prix. Avec un compagnon plus ancien, ou sans compagnon, l'onglet Acheter reste comme avant.
+- **La même version du compagnon met en marche deux nouveautés de la 0.8.0** : les prix de guilde, et la mention **Se vend vite / lentement** dans les infobulles des objets.
 
 ## Correction
 

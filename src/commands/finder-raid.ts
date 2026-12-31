@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, LabelBuilder, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
-  type Guild as DiscordGuild, type ButtonInteraction, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction
+  type Guild as DiscordGuild, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
 import type { GuildSettings } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
@@ -16,7 +16,7 @@ import { raidPresetLabel, raidPresetsForEdition } from "../services/raid-presets
 import { privateRaidNote } from "../services/raid-recruit.js";
 import { nextDays, readStartTime, zonedTime } from "../services/raid-time.js";
 import { createRaidService } from "../services/raid.js";
-import { guildService } from "./context.js";
+import { guildService, requireGuildContext } from "./context.js";
 import { checkCoreAccess, hasCurrentPermission } from "./core-access.js";
 import { askMorningOrEvening } from "./morning-evening.js";
 import { openRaidRefusal } from "./raid-open.js";
@@ -185,14 +185,16 @@ const raidName = (preset: RaidInput["preset"], lang: Lang) => preset.id.startsWi
 
 async function postOpenRaid(interaction: ModalSubmitInteraction, discordGuild: DiscordGuild, loot: string, input: RaidInput): Promise<string> {
   const { guildId, lang, scheduledAt } = input;
-  const member = await guildService.ensureMember(guildId, interaction.user.id, (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  // As /raid open: on a server with several in-game guilds, only that guild's members.
+  const context = await requireGuildContext(interaction);
+  if (!context) return pick(lang, "This only works inside the server.", "Ça ne marche que dans le serveur.");
   const title = raidName(input.preset, lang);
   // Two quick presses of Submit, or the same form sent twice, never post the raid twice.
   if (await prisma.raid.findFirst({ where: { guildId, open: true, createdBy: interaction.user.id, scheduledAt, title, status: "PLANNED", isTest: false }, select: { id: true } })) {
     throw new MemberAnswerError(pick(lang, "You already posted this raid for that time.", "Tu as déjà publié ce raid à cette heure."));
   }
   const raid = await createRaidService(prisma).create({
-    guildId, title, scheduledAt, createdBy: interaction.user.id, open: true, preset: input.preset.id, leaderMemberId: member.id,
+    guildId, title, scheduledAt, createdBy: interaction.user.id, open: true, preset: input.preset.id, leaderMemberId: context.memberId,
     lootMethod: isOpenRaidLoot(loot) ? loot : DEFAULT_OPEN_RAID_LOOT, ...(isOpenRaidLoot(loot) ? {} : { lootDefault: true }), ...(input.note ? { description: input.note } : {})
   });
   await syncSignupEmbed(discordGuild, guildId, raid.id);

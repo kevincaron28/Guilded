@@ -19,6 +19,19 @@ describe("end of dungeon run summary", () => {
     expect(session.run('return NS.runResults.displayName({name="Scarlet Monastery",instanceId=189,encounters={}})')).toBe("Scarlet Monastery");
     expect(session.run('return NS.runResults.displayName({name="Gnomeregan",instanceId=90,encounters={{name="Herod",success=true}}})')).toBe("Gnomeregan");
   });
+  it("names the wing or gate of the other shared maps from the last boss killed", () => {
+    session = newLuaSession(); session.run('NS={getDb=function() return {} end}');
+    session.load("Modules/RunResults.lua");
+    const shown = (instanceId: number, name: string, ...bosses: string[]) =>
+      session.run(`return NS.runResults.displayName({name="${name}",instanceId=${instanceId},encounters={${bosses.map((boss) => `{name="${boss}",success=true}`).join(",")}}})`);
+    expect(shown(229, "Blackrock Spire", "Highlord Omokk", "Overlord Wyrmthalak")).toBe("Lower Blackrock Spire");
+    expect(shown(229, "Blackrock Spire", "General Drakkisath")).toBe("Upper Blackrock Spire");
+    expect(shown(329, "Stratholme", "Baron Rivendare")).toBe("Stratholme: Service Gate");
+    expect(shown(429, "Dire Maul", "King Gordok")).toBe("Dire Maul: North");
+    // No last boss, or two of them: the map's own name.
+    expect(shown(229, "Blackrock Spire", "Highlord Omokk")).toBe("Blackrock Spire");
+    expect(shown(329, "Stratholme", "Balnazzar", "Baron Rivendare")).toBe("Stratholme");
+  });
   it("displays Forever full names without estimating Forever ratings for another edition", () => {
     session = newLuaSession(); session.run('NS={getDb=function() return {displayNames={Kevin="Kevin Caron"}} end}');
     session.load("Modules/RunResults.lua");

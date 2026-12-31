@@ -177,7 +177,7 @@ WoW started from zero, on an officer character, out of any group, with `/console
 | 7 | `/guilded graveyard`, See an example, Close the example | The names, times and places fit. The Guild menu has no Hardcore page on this character |
 | 8 | `/guilded sim start`, then `/guilded bid start 10 Lionheart Helm` and `/guilded sim bids`. Press Award on one row, then its "Confirm?". Last, `/guilded sim clear` **before any `/reload`** | Bids show as rows, each with its own button. The points are back where they were after the clear |
 | 9 | `/guilded supplies` | It names the next raid with flasks and food. Press + once, see the number go up, then - once. No `/reload` in between. With no raid in the next 7 days it says so: then report **not tested** |
-| 10 | Raids, Signups | The private core raid of 7 January shows for the player who made it. See the warning below |
+| 10 | Raids, Signups | The core's next private raid shows for the player who made it. See the warning below |
 | 11 | Every page once in the small window, in French (`/guilded lang fr`, `/reload`, then `/guilded lang auto`, `/reload`) | Nothing cut or covered, no error window |
 | 12 | Home: press each button once, and come back to Home | Each opens its page. "Set up my guild" or "Finish setup" shows only while that setup is not finished |
 | 13 | If a soulbound drop that can still be traded is **already** in the bags, hover it. Loot nothing for this | The tooltip's trade time says whether the game gives 4 hours or 2. Guilded counts 4 on WoW Forever. No such item: not tested |
@@ -186,7 +186,7 @@ WoW started from zero, on an officer character, out of any group, with `/console
 
 ### Core raids: real invites, and the check that stops everything
 
-For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **the core's characters and whoever signed up for that raid**, for example a recruit. It does it by itself, once, up to 14 days ahead. With the raid of 7 January that can happen at the first click after the install, if the calendar has no event for that raid yet. It is what the feature is for. Add or delete nothing by hand.
+For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **the core's characters and whoever signed up for that raid**, for example a recruit. It does it by itself, once, up to 14 days ahead. For the core's next raid that can happen at the first click after the install, if the calendar has no event for that raid yet. When the raid's time is changed in Discord later, the same event moves with it, at a click after the next `/reload`, and nobody is invited twice. It is what the feature is for. Add or delete nothing by hand.
 
 Look at the game calendar on that day, whether the event is new or was there already:
 

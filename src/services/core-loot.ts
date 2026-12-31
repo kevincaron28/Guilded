@@ -104,8 +104,10 @@ export async function refreshGuildLoot(discordGuild: DiscordGuild | null, databa
 // marked on its award (LootAward.pricingSnapshot, no column of its own) and never counts. The next raid starts from zero.
 
 export const PLUS_ONE = "ms-os-plus1";
-export const plusOneSnapshot = (offspec: boolean, via: "discord" | "addon") => ({ preset: PLUS_ONE, response: offspec ? "offspec" : "main", via });
-const isOffspec = (snapshot: unknown): boolean => typeof snapshot === "object" && snapshot !== null && (snapshot as { response?: unknown }).response === "offspec";
+/** main: a +1. offspec: won for off-spec. other: given to someone who did not ask for it (enchanter, bank). Only main counts. */
+export type PlusOneResponse = "main" | "offspec" | "other";
+export const plusOneSnapshot = (response: PlusOneResponse, via: "discord" | "addon") => ({ preset: PLUS_ONE, response, via });
+const counts = (snapshot: unknown): boolean => !(typeof snapshot === "object" && snapshot !== null && ["offspec", "other"].includes(String((snapshot as { response?: unknown }).response)));
 
 export interface PlusOneRow { memberId: string; name: string; plus: number; offspec: number }
 /** Who won what in one raid, the most main-spec items first. */
@@ -114,7 +116,7 @@ export async function plusOneCounts(database: Pick<PrismaClient, "lootAward">, g
   const rows = new Map<string, PlusOneRow>();
   for (const award of awards) {
     const row = rows.get(award.memberId) ?? { memberId: award.memberId, name: award.member.displayName, plus: 0, offspec: 0 };
-    if (isOffspec(award.pricingSnapshot)) row.offspec++; else row.plus++;
+    if (counts(award.pricingSnapshot)) row.plus++; else row.offspec++;
     rows.set(award.memberId, row);
   }
   return [...rows.values()].sort((a, b) => b.plus - a.plus || b.offspec - a.offspec || a.name.localeCompare(b.name));
@@ -124,5 +126,35 @@ export async function plusOneCounts(database: Pick<PrismaClient, "lootAward">, g
 export function plusOneText(lang: Lang, title: string, rows: PlusOneRow[]): string {
   const head = pick(lang, `🎲 **${title}**: main spec rolls first, and players without a +1 roll before the others.`, `🎲 **${title}** : la spé principale tire en premier, et les joueurs sans +1 passent avant les autres.`);
   if (!rows.length) return `${head}\n${pick(lang, "Nobody has a +1 yet in this raid.", "Personne n'a encore de +1 dans ce raid.")}`;
-  return [head, ...rows.slice(0, 40).map((row) => `• ${row.name}: ${row.plus ? `**+${row.plus}**` : "0"}${row.offspec ? ` · ${pick(lang, `${row.offspec} off-spec (not counted)`, `${row.offspec} hors spé (pas compté)`)}` : ""}`)].join("\n").slice(0, 1990);
+  return [head, ...rows.slice(0, 40).map((row) => `• ${row.name}: ${row.plus ? `**+${row.plus}**` : "0"}${row.offspec ? ` · ${pick(lang, `${row.offspec} not counted (off-spec, bank)`, `${row.offspec} pas compté (hors spé, banque)`)}` : ""}`)].join("\n").slice(0, 1990);
+}
+
+type CorrectionDb = Pick<PrismaClient, "lootAward" | "addonHeldEntry" | "$transaction">;
+/** The raid's awards an officer can correct, newest first. One that cost GP is left out: its GP is corrected in the ledger. */
+export async function correctableAwards(database: Pick<PrismaClient, "lootAward">, guildId: string, raidId: string) {
+  const rows = await database.lootAward.findMany({ where: { guildId, raidId, amount: 0 }, orderBy: { awardedAt: "desc" }, take: 25,
+    select: { id: true, itemName: true, pricingSnapshot: true, member: { select: { displayName: true } } } });
+  return rows.map((row) => ({ id: row.id, item: row.itemName, name: row.member.displayName, counts: counts(row.pricingSnapshot) }));
+}
+
+/** Corrects one award: "remove" takes it out of the loot history, "uncount" keeps it without a +1, "count" makes it a +1. Null when it is already gone. */
+export async function correctAward(database: CorrectionDb, guildId: string, awardId: string, change: "remove" | "uncount" | "count", actorId: string): Promise<{ item: string; name: string } | null> {
+  return database.$transaction(async (tx) => {
+    const award = await tx.lootAward.findFirst({ where: { id: awardId, guildId, amount: 0 }, select: { id: true, itemName: true, sourceRef: true, member: { select: { displayName: true } } } });
+    if (!award) return null;
+    const answer = { item: award.itemName, name: award.member.displayName };
+    if (change !== "remove") {
+      await tx.lootAward.update({ where: { id: award.id }, data: { pricingSnapshot: plusOneSnapshot(change === "count" ? "main" : "other", "discord") } });
+      return answer;
+    }
+    await tx.lootAward.delete({ where: { id: award.id } });
+    // Recorded in game: the officer's companion still has the row and would send it again, so it is remembered as dismissed.
+    if (award.sourceRef) {
+      const now = new Date();
+      const data = { character: answer.name.slice(0, 100), reason: "REMOVED", detail: answer.item.slice(0, 200), lastSeenAt: now, dismissedAt: now, dismissedBy: actorId };
+      await tx.addonHeldEntry.upsert({ where: { guildId_kind_sourceRef: { guildId, kind: "LOOT", sourceRef: award.sourceRef } },
+        create: { guildId, kind: "LOOT", sourceRef: award.sourceRef, ...data }, update: data });
+    }
+    return answer;
+  });
 }

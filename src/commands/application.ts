@@ -13,7 +13,7 @@ import { warnDoNotInvite } from "../services/do-not-invite.js";
 import { syncApprovedMemberRoles } from "../services/housekeeping.js";
 import { notifyInteractive, resolveNotifyChannel } from "../services/notify.js";
 import { hasCorePermission, hasPermission, isCoreOfficer } from "../permissions.js";
-import { requireGuildContext, guildService } from "./context.js";
+import { requireGuildContext, guildService, memberLang } from "./context.js";
 import { asLang, type Lang } from "../i18n.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
 import { className as classFromText } from "../services/recruitment.js";
@@ -225,16 +225,18 @@ export async function executeApplication(interaction: ChatInputCommandInteractio
   if (subcommand === "list") {
     const rawStatus = interaction.options.getString("status") as ApplicationStatus | null;
     const applications = (await applicationService.list(context.guildId, rawStatus ?? undefined)).filter((app) => everyCore || (app.coreId !== null && ownCores.has(app.coreId)));
-    await interaction.reply(applications.length
+    const fr = await memberLang(context.guildId) === "fr";
+    // Officers only, so the answer is private: it was posted for the whole channel until 31 December 2026.
+    await interaction.reply({ flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] }, content: (applications.length
       ? applications.map((app) => `\`${app.id}\` — **${cleanCharacterName(app.character)}** (<@${app.member.discordUserId}>)${app.core ? ` — ${app.core.name}` : ""} — ${app.status}`).join("\n")
-      : "No applications found.");
+      : fr ? "Aucune candidature." : "No applications.").slice(0, 2000) });
     return;
   }
   const id = interaction.options.getString("id", true);
   if (subcommand === "view") {
     const app = await applicationService.get(context.guildId, id);
     if (!app || !mayReview(app)) throw new Error("Application not found");
-    await interaction.reply(`\`${app.id}\` **${cleanCharacterName(app.character)}** — ${app.status}${app.core ? `\nCore: ${app.core.name}` : ""}\nClass/spec: ${app.className} / ${app.spec}${app.role ? ` (${ROLE_TEXT[app.role]})` : ""}\nExperience: ${app.experience}\nAvailability: ${app.availability}${app.notes ? `\nNotes: ${app.notes}` : ""}`);
+    await interaction.reply({ flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] }, content: `\`${app.id}\` **${cleanCharacterName(app.character)}** — ${app.status}${app.core ? `\nCore: ${app.core.name}` : ""}\nClass/spec: ${app.className} / ${app.spec}${app.role ? ` (${ROLE_TEXT[app.role]})` : ""}\nExperience: ${app.experience}\nAvailability: ${app.availability}${app.notes ? `\nNotes: ${app.notes}` : ""}`.slice(0, 2000) });
     return;
   }
   const application = await applicationService.get(context.guildId, id);

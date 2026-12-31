@@ -74,6 +74,7 @@ end
 local function page(name, after)
   return function() closeAll(); NS.openToolsPage(name); RUN_TIMERS(1, 1); if after then after(); RUN_TIMERS(1, 1) end end
 end
+local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
 local function press(label)
   for _, f in ipairs(FRAMES) do
     if f:IsVisible() and f.GetText and f:GetObjectType() == "Button" and f:GetText() and f:GetText():find(NS.L and NS.L(label) or label, 1, true) then f:Click(); return true end
@@ -84,6 +85,41 @@ for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board
   "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
   scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
 end
+-- Raid sign-up: a full 40-player raid, one nobody answered yet, one with no size set, and an event that is only in the game's calendar.
+local function signups(pick) return page("Signups", function() local view = NS.raidSignup.view; for _, e in ipairs(NS.raidSignup.events()) do if e.title == pick then NS.raidSignup.open(e) end end; assert(view.entry.title == pick, pick) end) end
+scene("page-signups-forty", signups("Onyxia's Lair"))
+scene("page-signups-empty", signups("Molten Core"))
+scene("page-signups-no-size", signups("Hyjal Summit"))
+scene("page-signups-calendar", page("Signups", function()
+  local db = NS.getDb()
+  local kept = db.calendarEvents
+  db.calendarEvents = { events = { { ref = "900", title = "Guild picnic", startsAt = NOW + 2 * DAY, invites = { { name = ROSTER[2][1], class = ROSTER[2][2], status = "ACCEPTED" }, { name = ROSTER[5][1], class = ROSTER[5][2], status = "ACCEPTED" }, { name = ROSTER[7][1], status = "TENTATIVE" }, { name = ROSTER[9][1], status = "DECLINED" } } } } }
+  for _, e in ipairs(NS.raidSignup.events()) do if e.calendarOnly then NS.raidSignup.open(e) end end
+  db.calendarEvents = kept
+end))
+-- The list beside the game's own event window: Guilded's panel is the real one, the game's window a plain stand-in.
+local gameWindow
+local function besideCalendar(title)
+  return popup(function()
+    if not gameWindow then
+      gameWindow = CreateFrame("Frame", nil, UIParent); gameWindow:SetSize(300, 420); gameWindow:SetFrameStrata("DIALOG")
+      gameWindow:SetPoint("TOPLEFT", UIParent, "CENTER", -310, 270)
+      local back = gameWindow:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(gameWindow); back:SetColorTexture(0.13, 0.12, 0.11, 1)
+      gameWindow.label = gameWindow:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); gameWindow.label:SetPoint("TOPLEFT", gameWindow, "TOPLEFT", 14, -14); gameWindow.label:SetWidth(270)
+    end
+    gameWindow.label:SetText("The game's own event window stands here.")
+    gameWindow:Show()
+    local kept = C_Calendar and C_Calendar.GetEventInfo
+    C_Calendar = C_Calendar or {}
+    C_Calendar.GetEventInfo = function() return { title = title } end
+    NS.raidSignup.showSignupPanel(gameWindow)
+    C_Calendar.GetEventInfo = kept
+  end)
+end
+scene("calendar-signups", besideCalendar("Chillhowl 10"))
+scene("calendar-signups-forty", besideCalendar("Onyxia's Lair"))
+scene("calendar-signups-empty", besideCalendar("Molten Core"))
+scene("calendar-signups-unknown", besideCalendar("Guild picnic"))
 -- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
 scene("page-standings-guild", page("Standings", function()
   local db = NS.getDb()
@@ -100,9 +136,14 @@ scene("page-crafting-advanced", page("Crafting", function() press("Advanced") en
 -- The Post a group form, from the list each time.
 local function postForm(after) return page("Guild groups", function() NS.groupFinder.view.mode = "list"; NS.groupFinder.refreshView(); press("Post a group"); if after then after() end end) end
 scene("page-guild-groups-post", postForm())
+-- A join and a post that are not on Discord yet, on a PC without the companion.
+scene("page-guild-groups-waiting", page("Guild groups", function()
+  NS.raidSignup.hasApp = function() return false end
+  NS.groupFinder.answer(NS.groupFinder.groups()[1], "JOIN", "TANK"); NS.groupFinder.answer(NS.groupFinder.groups()[2], "LEAVE")
+  NS.groupFinder.post({ dungeon = "brd", role = "TANK" }); NS.groupFinder.refreshView()
+end))
 scene("page-guild-groups-post-pvp", postForm(function() press("Battleground"); press("Next") end))
 scene("page-guild-groups-post-world-pvp", postForm(function() press("World PvP") end))
-local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
 scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
 scene("window-promotion", popup(function() NS.promotion.open() end))
 scene("window-invites", popup(function() NS.inviteQueue.open() end))

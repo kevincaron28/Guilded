@@ -28,7 +28,9 @@ local SKIP = {
   diagnostics = true, peerRoster = true, events = true, exports = true, standings = true, items = true,
   calendarCheck = true, character = true, preRestore = true, recipeBook = true, calendarEvents = true,
   consumeScan = true, lootRules = true, biddingSession = true, councilSession = true,
-  dungeonBoard = true, trialNoticeShown = true, raidLoot = true
+  dungeonBoard = true, trialNoticeShown = true, raidLoot = true,
+  -- A core's private raids and guildmates' own answers never travel in a backup code (SignupSync.lua).
+  coreHandover = true, sharedAnswers = true, sharedGroupAnswers = true, sharedGroupPosts = true
 }
 -- The copy kept for /guilded restore undo is a whole second set of data in the saved file,
 -- so it is dropped after this long (or at once with /guilded restore forget).

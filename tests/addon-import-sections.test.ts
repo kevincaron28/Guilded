@@ -7,7 +7,7 @@ type Row = Record<string, unknown>;
 
 // A transaction client: the models these tests look at are spies, every other model answers
 // "nothing here" so the rest of apply() runs as for an empty upload.
-function fakeDatabase(options: { characters?: { id: string; name: string; realm: string; memberId: string }[]; failUpdate?: () => boolean } = {}) {
+function fakeDatabase(options: { characters?: { id: string; name: string; realm: string; memberId: string }[]; failUpdate?: () => boolean; jobs?: { key: string; kind: string }[] } = {}) {
   const characters = options.characters ?? [{ id: "c1", name: "Kevin", realm: "R", memberId: "m1" }];
   const imports = new Map<string, { id: string; status: string; payload: unknown; createdBy: string; pairedMemberId: string | null }>();
   const spies = {
@@ -17,6 +17,7 @@ function fakeDatabase(options: { characters?: { id: string; name: string; realm:
     create: vi.fn(async ({ data }: { data: Row }) => data)
   };
   const known: Record<string, unknown> = {
+    ...(options.jobs ? { discordJob: { findMany: async () => [], upsert: async ({ create }: { create: Row }) => create, createMany: async ({ data }: { data: { key: string; kind: string }[] }) => { options.jobs!.push(...data); return { count: data.length }; } } } : {}),
     $executeRaw: async () => 0,
     guildSettings: { findUnique: async () => null },
     addonImport: {
@@ -29,6 +30,7 @@ function fakeDatabase(options: { characters?: { id: string; name: string; realm:
     character: {
       findMany: async () => characters.map((character) => ({ ...character, member: { id: character.memberId } })),
       findUnique: async () => ({ professionsUpdatedAt: null }),
+      update: async ({ data }: { data: Row }) => data,
       updateMany: spies.touch
     },
     inspectedCharacterSnapshot: { findMany: async () => [], create: spies.snapshotCreate },
@@ -48,6 +50,29 @@ function fakeDatabase(options: { characters?: { id: string; name: string; realm:
 
 const digest = (inspectedAt: string) => ({ character: "Kevin", realm: "R", inspectedAt, professions: [], findings: [], items: [], consumables: [] });
 const entry = (ref: string) => ({ character: "Kevin", realm: "R", epAmount: 10, gpAmount: 0, type: "EP_AWARD", reason: "Raid attendance", sourceRef: ref });
+
+// (31 Dec 2026) Group finder clicks and posts: the uploader's own always; guildmates' only from an officer's upload, one per click or post.
+describe("addon import apply: group finder clicks and posts", () => {
+  const at = () => new Date(Date.now() - 60_000).toISOString();
+  const run = async (payload: Row) => {
+    const jobs: { key: string; kind: string }[] = [];
+    const db = fakeDatabase({ characters: [{ id: "c1", name: "Boss", realm: "R", memberId: "m1" }, { id: "c2", name: "Bob", realm: "R", memberId: "m2" }],
+      jobs });
+    db.add("i1", { character: { name: "Boss", realm: "R" }, ...payload });
+    await db.service.apply("g", "i1", "officer");
+    return jobs.filter((job) => job.kind.startsWith("GROUP_")).map((job) => `${job.kind} ${job.key.split(":").slice(1, 3).join(":")}`).sort();
+  };
+  const click = (character: string) => ({ groupId: "g1", character, realm: "R", action: "JOIN", role: "TANK", at: at() });
+  const post = (character: string) => ({ id: "p1234567", character, realm: "R", dungeon: "brd", roles: [], role: "TANK", at: at() });
+
+  it("takes an officer's own and the ones their addon heard, for linked players only", async () => {
+    expect(await run({ groupAnswers: [click("Boss")], groupPosts: [post("Boss")], relayedGroupAnswers: [click("Bob"), click("Stranger")], relayedGroupPosts: [post("Bob"), post("Stranger")] }))
+      .toEqual(["GROUP_ANSWERS g1:m1", "GROUP_ANSWERS g1:m2", "GROUP_POST m1:p1234567", "GROUP_POST m2:p1234567"]);
+  });
+  it("never takes a guildmate's from a member's own upload, nor under the uploader's own list", async () => {
+    expect(await run({ personal: true, groupAnswers: [click("Boss"), click("Bob")], groupPosts: [post("Bob")], relayedGroupAnswers: [click("Bob")], relayedGroupPosts: [post("Bob")] })).toEqual(["GROUP_ANSWERS g1:m1"]);
+  });
+});
 
 describe("addon import apply: batched writes and unchanged sections", () => {
   it("writes all new ledger entries in one insert", async () => {

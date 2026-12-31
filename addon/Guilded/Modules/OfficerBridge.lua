@@ -165,6 +165,8 @@ local function apply(snapshot, stamp, sender)
   if not GuildedStandings or not GuildedStandings.updatedAt or GuildedStandings.updatedAt < stamp then
     GuildedNextRaid = snapshot.nextRaid ~= false and snapshot.nextRaid or nil
     GuildedRaids = snapshot.raids
+    -- (31 Dec 2026) The guild's open groups too, so a player without the companion can join one (GroupFinder.lua). An older officer sends none.
+    if type(snapshot.groups) == "table" then GuildedGroups = { updatedAt = stamp, list = snapshot.groups, handed = true } end
   end
   if ns.onLootChange then pcall(ns.onLootChange) end
   if ns.onCalendarChange then pcall(ns.onCalendarChange) end
@@ -214,10 +216,22 @@ local function capture()
     -- every guildmate's. Never relay those potentially private events.
     if type(raid.id) == "string" and not string.match(raid.id, "^discord:") then table.insert(raids, raid) end
   end
+  -- The open groups, newest first, as many as fit in a small part of the message: they never keep the raids and points from being sent.
+  local own = type(GuildedGroups) == "table" and not GuildedGroups.handed and type(GuildedGroups.list) == "table" and GuildedGroups.list or nil
+  local groups, room = own and {}, 6000
+  for _, group in ipairs(own or {}) do
+    local okay, text = pcall(encode, group)
+    room = room - (okay and #text or 0)
+    if room < 0 then break end
+    if okay then groups[#groups + 1] = group end
+  end
   -- The companion is bound to the officer's guild; explicit off stays off.
-  apply({ guild = key, guildHome = guildHome(), loot = type(GuildedLoot) == "table" and publicLoot(GuildedLoot) or false,
+  local snapshot = { guild = key, guildHome = guildHome(), loot = type(GuildedLoot) == "table" and publicLoot(GuildedLoot) or false,
     nextRaid = type(GuildedNextRaid) == "table" and type(GuildedNextRaid.id) == "string" and not string.match(GuildedNextRaid.id, "^discord:") and GuildedNextRaid or false,
-    raids = raids }, file.updatedAt, ns.playerName())
+    raids = raids, groups = groups }
+  local okay, text = pcall(encode, snapshot)
+  if not okay or #text * 2 > MAX_BYTES then snapshot.groups = nil end
+  apply(snapshot, file.updatedAt, ns.playerName())
 end
 -- DATA|2 wire text: printable ASCII except "%" and "|" stays; every other byte becomes %XX.
 local function escape2(text)
@@ -282,6 +296,8 @@ local function request()
   ns.comm.send(PREFIX, "REQ|1|" .. (d.officerBridge and sameGuild(d.officerBridge.snapshot) and d.officerBridge.updatedAt or "0"), "GUILD")
 end
 ns.requestGuildBridge = request
+-- The same data format for a core's raids, whispered to its own players (SignupSync.lua).
+ns.bridgeCodec = { encode = function(value) return encode(value) end, decode = decode, escape = escape2, unescape = unescape2 }
 local function receive(text, sender)
   if not ns.isOfficerName(sender) then return end
   local version, stamp, index, total, payload = string.match(text, "^DATA|([12])|([^|]+)|(%d+)|(%d+)|(.*)$")
@@ -354,6 +370,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_GUILD_UPDATE" then
       local key, d = guildKey(), db()
       if lastGuild ~= key then pending, lastShare, othersStamp = nil, nil, nil end
+      if lastGuild and lastGuild ~= key and type(GuildedGroups) == "table" and GuildedGroups.handed then GuildedGroups = nil end
       if lastGuild and lastGuild ~= key then GuildedNextRaid, GuildedRaids, GuildedCoreRaids = nil, nil, nil end
       lastGuild = key
       if d and d.officerBridge and sameGuild(d.officerBridge.snapshot) then

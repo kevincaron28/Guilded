@@ -65,9 +65,9 @@ describe("GroupFinder.lua: the guild's groups in game", () => {
     const s = withGroups(`PLAYER = "Kev"`);
     expect(s.run(`return tostring(NS.groupFinder.answer(NS.groupFinder.groups()[1], "JOIN", "TANK"))`)).toBe("true");
     expect(s.run(`local a = DB.groupAnswers.g1; return a.action .. " " .. a.role .. " " .. a.name .. " " .. a.at`)).toBe(`JOIN TANK Kev ${NOW}`);
-    expect(s.run(`return NS.groupFinder.mineText(NS.groupFinder.groups()[1])`)).toBe("Joining as Tank: reaches Discord with the next companion upload.");
+    expect(s.run(`return NS.groupFinder.mineText(NS.groupFinder.groups()[1])`)).toBe("Joining as Tank. Not on Discord yet: it goes there after your next /reload or logout.");
     expect(s.run(`return NS.groupFinder.role()`)).toBe("TANK");
-    expect(s.run(`return CHAT[#CHAT]`)).toContain("It reaches Discord with the next companion upload.");
+    expect(s.run(`return CHAT[#CHAT]`)).toContain("Not on Discord yet: it goes there after your next /reload or logout.");
   });
 
   it("refuses Leave for a group the player is not in, and saves it for one they are in", () => {

@@ -17,6 +17,8 @@ import { markGuildChanged } from "./standings-feed.js";
 //     then refreshes the Discord post (discord-jobs.ts GROUP_ANSWERS). The phone hears the change at once (finder-events.ts).
 //   * Conflict rule, as for raid sign-ups: the LATEST change per member wins. An answer older than the member's last change of that
 //     group (joined, changed role on Discord or the phone) is skipped, so an old upload never undoes a newer choice.
+//   * (31 Dec 2026) A click may come more than once: from the member's own companion after every /reload, and from each officer whose
+//     addon heard it (relayedGroupAnswers). Each click is applied once (enqueueGroupAnswers), and never after a later one of the same member.
 
 /** One group as the addon reads it. Names are the characters' (the one each player joined with, else their main). */
 export interface AddonGroup {
@@ -92,6 +94,27 @@ export function planGroupAnswers(answers: readonly AddonGroupAnswer[], character
       ...(answer.action === "JOIN" ? { role: answer.role ?? "DPS" } : {}), at: answer.at.toISOString() });
   }
   return [...jobs.values()];
+}
+
+const groupAnswerPrefix = (groupId: string, memberId: string) => `group-answer:${groupId}:${memberId}:`;
+
+/**
+ * Inside the import transaction: one job per click, keyed by who, which group and when. Leaving a group deletes the seat and so its time:
+ * without this, a Join uploaded again after the member left on Discord would put them back in.
+ */
+export async function enqueueGroupAnswers(tx: JobsDb, guildId: string, jobs: readonly GroupAnswerJob[]): Promise<number> {
+  if (!jobs.length) return 0;
+  const known = await tx.discordJob.findMany({ where: { guildId, kind: "GROUP_ANSWERS", OR: jobs.map(job => ({ key: { startsWith: groupAnswerPrefix(job.groupId, job.memberId) } })) }, select: { key: true } });
+  const fresh = jobs.filter(job => {
+    const prefix = groupAnswerPrefix(job.groupId, job.memberId);
+    return !known.some(row => row.key.startsWith(prefix) && Number(row.key.slice(prefix.length)) >= Date.parse(job.at));
+  });
+  if (!fresh.length) return 0;
+  const { count } = await tx.discordJob.createMany({
+    data: fresh.map(job => ({ guildId, key: `${groupAnswerPrefix(job.groupId, job.memberId)}${Date.parse(job.at)}`, kind: "GROUP_ANSWERS", payload: { answers: [JSON.parse(JSON.stringify(job))] } })),
+    skipDuplicates: true
+  });
+  return count;
 }
 
 export interface GroupAnswerOutcome {

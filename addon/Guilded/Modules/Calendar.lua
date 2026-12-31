@@ -606,6 +606,12 @@ calendar.sync = syncEvents
 -- Discord raids -> the in-game calendar
 -- ---------------------------------------------------------------------
 
+-- A planned end counts only after the start and within a day of it.
+function calendar.endEpoch(text, at)
+  local ends = isoEpoch(text)
+  return ends and at and ends > at and ends - at <= 86400 and ends or nil
+end
+
 local function readRaids(list, coreOnly)
   local out = {}
   if type(list) ~= "table" then return out end
@@ -619,12 +625,18 @@ local function readRaids(list, coreOnly)
         -- (14 Dec 2026) Where the raid goes in the calendar: its hour in the server's time zone (wall, from the bot), read as a
         -- calendar hour. An older companion sends no wall: the real instant, as before.
         cal = calendar.wallEpoch(raid.wall) or at,
+        -- (31 Dec 2026) When it is planned to end, if somebody said so. The game's calendar only takes a start.
+        endsAt = calendar.endEpoch(raid.endAt, at),
         -- (11 Dec 2026) The bot made this raid from an in-game event: that event's id, so it is never made in game a second time.
         gref = type(raid.gref) == "string" and raid.gref ~= "" and raid.gref or nil,
         signups = type(raid.signups) == "table" and raid.signups or nil,
         open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead,
         -- Who said "can't come" on Discord (names; 8 Dec 2026, missing from an older companion).
         out = type(raid.out) == "table" and raid.out or nil,
+        -- (31 Dec 2026) The seats of each role ({ t, h, d, m, r }, only those an officer set) and, on a core's own raid, who gave no answer yet.
+        seats = type(raid.seats) == "table" and raid.seats or nil, silent = coreOnly and type(raid.silent) == "table" and raid.silent or nil,
+        -- The core's players by name: with the sign-ups, the only ones this raid may ever be told to in game (SignupSync.lua).
+        crew = coreOnly and type(raid.crew) == "table" and raid.crew or nil,
         coreOnly = coreOnly, make = coreOnly and raid.make == true or nil, invite = coreOnly and type(raid.invite) == "table" and raid.invite or nil }) end
   end
   table.sort(out, function(a, b) return a.at < b.at end)
@@ -637,7 +649,15 @@ function calendar.discordRaids() return readRaids(GuildedRaids) end
 -- (27 Dec 2026, owner: "make sure they dont also sync to everyones calendar in game but only to those that are supposed to see")
 -- Raids of this player's own raid cores that no officer recruits for (GuildedCoreRaids). Never a guild event, never passed on to
 -- guildmates. The addon of whoever made the raid (`make`) adds one event only the invited players see, then invites the core.
-function calendar.coreRaids() return readRaids(GuildedCoreRaids, true) end
+-- A core player whose PC runs no companion has the list a core mate handed over in whispers (SignupSync.lua); it makes no event.
+function calendar.coreRaids()
+  if type(GuildedCoreRaids) == "table" then return readRaids(GuildedCoreRaids, true) end
+  local handed, stamp = nil, nil
+  if ns.signupSync and ns.signupSync.handed then handed, stamp = ns.signupSync.handed() end
+  local out = readRaids(handed, true)
+  for _, raid in ipairs(out) do raid.make, raid.invite, raid.stamp = nil, nil, stamp and isoEpoch(stamp) or nil end
+  return out
+end
 function calendar.allRaids()
   local out = calendar.discordRaids()
   for _, raid in ipairs(calendar.coreRaids()) do out[#out + 1] = raid end

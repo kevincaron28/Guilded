@@ -358,18 +358,42 @@ export function parseAddonExportDatabase(database, realm) {
       ...(answer.lead === true ? { lead: true } : {}),
       // (11 Dec 2026) Melee or ranged picked on the sign-up panel, and a role the addon guessed (class, talents) the player has not confirmed.
       ...(answer.kind === "M" || answer.kind === "R" ? { kind: answer.kind } : {}),
-      ...(answer.guessed === true ? { roleGuessed: true } : {})
+      ...(answer.guessed === true ? { roleGuessed: true } : {}),
+      // (31 Dec 2026) "I'll be late" switched on or off on the sign-up page.
+      ...(typeof answer.late === "boolean" ? { late: answer.late } : {})
+    }));
+
+  // (31 Dec 2026) Raid answers guildmates gave in game and this PC's addon heard from them (addon Modules/SignupSync.lua): the name is the
+  // one the game delivered the message from. The bot takes them from an officer's upload only.
+  const relayedAnswers = Object.entries(database.sharedAnswers ?? {})
+    .filter(([raidId, answers]) => /^[a-zA-Z0-9_-]{1,80}$/.test(String(raidId)) && answers && typeof answers === "object")
+    .flatMap(([raidId, answers]) => Object.entries(answers).map(([name, answer]) => ({ raidId: String(raidId), name: String(name), answer })))
+    .filter(({ name, answer }) => name && name.length <= 60 && Number(answer?.at) > 0 && ["ACCEPTED", "TENTATIVE", "DECLINED"].includes(answer.status))
+    .sort((a, b) => Number(b.answer.at) - Number(a.answer.at)).slice(0, 200)
+    .map(({ raidId, name, answer }) => ({
+      raidId, character: name, realm, status: String(answer.status),
+      ...(["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
+      at: new Date(Number(answer.at) * 1000).toISOString(),
+      ...(answer.lead === true ? { lead: true } : {}),
+      ...(answer.kind === "M" || answer.kind === "R" ? { kind: answer.kind } : {}),
+      ...(answer.guessed === true ? { roleGuessed: true } : {}),
+      ...(typeof answer.late === "boolean" ? { late: answer.late } : {})
     }));
 
   // (23 Dec 2026) Group finder answers given in game (addon Modules/GroupFinder.lua): Join as a role, or Leave, per group.
-  const groupAnswers = Object.entries(database.groupAnswers ?? {})
+  const groupAnswerRows = (rows, max) => rows
     .filter(([groupId, answer]) => /^[a-zA-Z0-9_-]{1,80}$/.test(String(groupId)) && answer?.name && Number(answer.at) > 0 && ["JOIN", "LEAVE"].includes(answer.action))
-    .slice(0, 30)
+    .sort(([, a], [, b]) => Number(b.at) - Number(a.at)).slice(0, max)
     .map(([groupId, answer]) => ({
       groupId: String(groupId), character: String(answer.name), realm, action: String(answer.action),
       ...(answer.action === "JOIN" && ["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
       at: new Date(Number(answer.at) * 1000).toISOString()
     }));
+  const groupAnswers = groupAnswerRows(Object.entries(database.groupAnswers ?? {}), 30);
+  // (31 Dec 2026) And those guildmates gave, heard by this PC's addon (addon Modules/SignupSync.lua): { [group] = { [name] = click } }, the
+  // name being the one the game delivered the message from. The bot takes them from an officer's upload only.
+  const relayedGroupAnswers = groupAnswerRows(Object.entries(database.sharedGroupAnswers ?? {})
+    .flatMap(([groupId, clicks]) => Object.entries(clicks && typeof clicks === "object" ? clicks : {}).map(([name, click]) => [groupId, { ...click, name }])), 100);
 
   // (24 Dec 2026) Raid supplies promised in game (addon Modules/RaidSupplies.lua): db.supplyAnswers["raid:item"] = { qty, at, name }.
   const supplyAnswers = Object.entries(database.supplyAnswers ?? {})
@@ -380,11 +404,11 @@ export function parseAddonExportDatabase(database, realm) {
 
   // (23 Dec 2026) New groups posted in game (addon Modules/GroupFinder.lua "Post a group"), until the bot answered them (`done`).
   const cleanText = (value, max) => typeof value === "string" ? value.replace(/[\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
-  const groupPosts = Object.entries(database.groupPosts ?? {})
+  const groupPostRows = (rows, max) => rows
     .filter(([id, post]) => /^[a-zA-Z0-9_-]{4,40}$/.test(String(id)) && post?.name && Number(post.at) > 0 && post.done !== true
       && typeof post.dungeon === "string" && /^[a-z0-9_-]{1,20}$/.test(post.dungeon))
     .sort(([, a], [, b]) => Number(b.at) - Number(a.at))
-    .slice(0, 5)
+    .slice(0, max)
     .map(([id, post]) => {
       const roles = Object.values(post.roles && typeof post.roles === "object" ? post.roles : {}).filter((role) => ["TANK", "HEALER", "DPS"].includes(role));
       const levels = cleanText(post.levels, 9), when = cleanText(post.when, 20), note = cleanText(post.note, 60);
@@ -397,6 +421,10 @@ export function parseAddonExportDatabase(database, realm) {
         at: new Date(Number(post.at) * 1000).toISOString()
       };
     });
+  const groupPosts = groupPostRows(Object.entries(database.groupPosts ?? {}), 5);
+  // (31 Dec 2026) Guildmates' posts heard in game: { [name] = { id, ... } }, one waiting at a time each.
+  const relayedGroupPosts = groupPostRows(Object.entries(database.sharedGroupPosts ?? {})
+    .filter(([, post]) => typeof post?.id === "string").map(([name, post]) => [post.id, { ...post, name }]), 30);
 
   // Who can craft what, and profession cooldowns (addon Modules/Recipes.lua).
   const recipeData = buildRecipes(database.recipeBook, realm);
@@ -460,8 +488,11 @@ export function parseAddonExportDatabase(database, realm) {
     ...(calendarEvents.length ? { calendarEvents } : {}),
     ...(calendarScannedAt ? { calendarScannedAt } : {}),
     ...(signupAnswers.length ? { signupAnswers } : {}),
+    ...(relayedAnswers.length ? { relayedAnswers } : {}),
     ...(groupAnswers.length ? { groupAnswers } : {}),
     ...(groupPosts.length ? { groupPosts } : {}),
+    ...(relayedGroupAnswers.length ? { relayedGroupAnswers } : {}),
+    ...(relayedGroupPosts.length ? { relayedGroupPosts } : {}),
     ...(supplyAnswers.length ? { supplyAnswers } : {}),
     raids,
     loot,

@@ -1,3 +1,4 @@
+import { isPrivateRaid } from "./core-privacy.js";
 import { DEFAULT_ZONE, wallText } from "./calendar-time.js";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import type { AddonCalendarEvent } from "../integrations/addon.js";
@@ -611,7 +612,11 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
     select: {
-      id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } }, gameEventRef: true,
+      id: true, title: true, scheduledAt: true, description: true, gameEventRef: true, coreId: true, recruitingAt: true,
+      core: { select: { name: true, members: { select: { memberId: true, bench: true, character: { select: { name: true } },
+        member: { select: { characters: { where: { isMain: true }, take: 1, select: { name: true } } } } } } } },
+      // (31 Dec 2026) The seats of each role, for the open spots on the addon's Signups page.
+      tankLimit: true, healerLimit: true, dpsLimit: true, meleeLimit: true, rangedLimit: true,
       // Open raids (services/open-raid.ts): the loot method and the leader's character, for the addon's Signups page.
       open: true, lootMethod: true, leaderMemberId: true, calendarUnlinked: true,
       leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
@@ -619,7 +624,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       signups: {
         orderBy: { signedUpAt: "asc" }, take: 80,
         select: {
-          role: true, status: true, signedUpAt: true, characterName: true, memberId: true, spec: true,
+          role: true, status: true, signedUpAt: true, characterName: true, memberId: true, spec: true, late: true,
           character: { select: { name: true, className: true } },
           member: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true, className: true } } } }
         }
@@ -635,6 +640,11 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     // Who said "can't come" (names only), so the addon can set that player's own in-game calendar answer to Declined
     // (owner, 8 Dec 2026: the in-game event showed him Confirmed while Discord said Absent).
     const out = near ? cancelledNames(raid.signups ?? []) : [];
+    const seats = near ? raidSeats(raid) : null;
+    // Only on a private core raid, whose list goes to that core alone: a raid the whole guild sees never names a core's silent members.
+    const privateCore = near && isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null });
+    const crew = privateCore ? crewNames(raid.core?.members ?? []) : [];
+    const silent = near && privateCore ? unansweredNames(raid.core?.members ?? [], raid.signups ?? []) : [];
     return {
       // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
       // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
@@ -645,9 +655,36 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
       ...(signups.length ? { signups } : {}),
       ...(out.length ? { out } : {}),
+      ...(seats ? { seats } : {}),
+      ...(silent.length ? { silent } : {}),
+      ...(crew.length ? { crew } : {}),
       ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(lead ? { lead } : {}) } : {})
     };
   });
+}
+
+/** The seats an officer set for a raid ({ t, h, d, m, r }: tanks, healers, all DPS, melee, ranged), only those that are set; null for none. */
+export function raidSeats(raid: { tankLimit?: number | null; healerLimit?: number | null; dpsLimit?: number | null; meleeLimit?: number | null; rangedLimit?: number | null }): AddonRaidSeats | null {
+  const seats: AddonRaidSeats = {};
+  for (const [key, limit] of [["t", raid.tankLimit], ["h", raid.healerLimit], ["d", raid.dpsLimit], ["m", raid.meleeLimit], ["r", raid.rangedLimit]] as const) {
+    if (typeof limit === "number" && limit >= 0) seats[key] = limit;
+  }
+  return Object.keys(seats).length ? seats : null;
+}
+export type AddonRaidSeats = Partial<Record<"t" | "h" | "d" | "m" | "r", number>>;
+
+type CoreSpot = { memberId: string; bench?: boolean; character?: { name: string } | null; member?: { characters?: readonly { name: string }[] } | null };
+const spotName = (spot: CoreSpot) => (spot.character?.name ?? spot.member?.characters?.[0]?.name ?? "").trim().slice(0, 40);
+
+/** A core's players by character, bench included: with the sign-ups, the only ones an addon may tell its private raid to, at most 60. */
+export const crewNames = (members: readonly CoreSpot[]): string[] => [...new Set(members.map(spotName).filter(Boolean))].slice(0, 60);
+
+/** A core's members (the bench apart: nobody waits for them) with no answer at all to its raid, by their character in that core, at most 40. */
+export function unansweredNames(members: readonly CoreSpot[],
+  signups: readonly { memberId?: string }[]): string[] {
+  const answered = new Set(signups.map(signup => signup.memberId));
+  const names = members.filter(spot => !spot.bench && !answered.has(spot.memberId)).map(spotName);
+  return [...new Set(names.filter(Boolean))].slice(0, 40);
 }
 
 /** (12 Dec 2026) The addon's Raid sign-up tab counts in-game answers of characters linked to nobody too (DPS unless the class

@@ -49,7 +49,7 @@ function withSignup(extra = ""): LuaSession {
       discordRaids = function()
         local out = {}
         for _, raid in ipairs(GuildedRaids) do
-          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), core = raid.core, signups = raid.signups, out = raid.out }
+          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), endsAt = raid.endsAt, core = raid.core, signups = raid.signups, out = raid.out, seats = raid.seats, silent = raid.silent, coreOnly = raid.coreOnly }
         end
         return out
       end,
@@ -236,6 +236,40 @@ describe("RaidSignup.lua command", () => {
   });
 });
 
+const NOWPLUS = (s: LuaSession) => s.run(`NOW = NOW + 5`);
+
+describe("RaidSignup.lua I'll be late", () => {
+  const flags = `local a = DB.signupAnswers.r1; return a.status .. "/" .. a.role .. "/" .. tostring(a.late) .. "/" .. tostring(NS.raidSignup.events()[1].mine.late)`;
+
+  it("saves the mark without touching the answer, and drops it once a newer list has it", () => {
+    const s = withSignup(`GuildedRaids[1].signups[7][3] = "SHAMAN"`);
+    expect(s.run(`return tostring(NS.raidSignup.setLate(NS.raidSignup.events()[1], true))`)).toBe("true");
+    expect(s.run(flags)).toBe("ACCEPTED/DPS/true/true");
+    expect(s.run(`return NS.raidSignup.mineText(NS.raidSignup.events()[1])`)).toBe("Signed up as DPS. You'll be late.");
+    // Off again before anything was sent.
+    s.run(`NS.raidSignup.setLate(NS.raidSignup.events()[1], false)`);
+    expect(s.run(flags)).toBe("ACCEPTED/DPS/false/nil");
+    // Saved, sent, and a list written after it: Discord's word counts from here on.
+    s.run(`NS.raidSignup.setLate(NS.raidSignup.events()[1], true); NS.util.listKnowsClick = function() return true end; NS.raidSignup.events()`);
+    expect(s.run(flags)).toBe("ACCEPTED/DPS/nil/nil");
+  });
+
+  it("keeps the mark with another answer, ends it with can't come, and needs a sign-up first", () => {
+    const s = withSignup();
+    s.run(`NS.raidSignup.setLate(NS.raidSignup.events()[1], true); NS.raidSignup.answer(NS.raidSignup.events()[1], "TENTATIVE", "HEALER")`);
+    expect(s.run(flags)).toBe("TENTATIVE/HEALER/true/true");
+    s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "DECLINED")`);
+    expect(s.run(`return tostring(DB.signupAnswers.r1.late)`)).toBe("nil");
+    expect(s.run(`return tostring(NS.raidSignup.setLate(NS.raidSignup.events()[1], true))`)).toBe("false");
+  });
+
+  it("tells a player without the Guilded app how the answer gets to Discord", () => {
+    const s = withSignup(`NS.syncNow = { companionSeenAge = function() return nil end }`);
+    s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "ACCEPTED", "DPS")`);
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Signed up for Molten Core as DPS. Online guildmates see it now. Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.");
+  });
+});
+
 describe("RaidSignup.lua page", () => {
   // Plain widgets standing in for the tools window's helpers.
   const PAGE = String.raw`
@@ -247,6 +281,7 @@ describe("RaidSignup.lua page", () => {
       function w:Hide() self.shown = false end
       function w:IsShown() return self.shown end
       function w:SetWidth(v) self.width = v end
+      function w:SetHeight(v) self.height = v end
       function w:SetScript(name, fn) self[name] = fn end
       function w:LockHighlight() self.locked = true end
       function w:UnlockHighlight() self.locked = false end
@@ -263,33 +298,85 @@ describe("RaidSignup.lua page", () => {
     NS.raidSignup.buildPage(PAGE, UI)
   `;
 
-  it("shows each raid with its counts and a click on Sign up saves the answer for the selected role", () => {
+  const names = `local out = {}; for _, column in ipairs(NS.raidSignup.view.columns) do local list = {}
+    for _, row in ipairs(column.rows) do if row.name:IsShown() then list[#list + 1] = row.name:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. (row.side:GetText() ~= "" and ("=" .. row.side:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or "") end end
+    out[#out + 1] = column.title:GetText() .. " " .. column.count:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. ": " .. table.concat(list, ", ") end; return table.concat(out, " / ")`;
+
+  it("names everyone by role, and a click on Coming saves the answer for the selected role", () => {
     const s = withSignup();
     s.run(PAGE);
     const view = (expr: string) => s.run(`return ${expr}`);
-    expect(view(`NS.raidSignup.view.blocks[1].text:GetText()`)).toContain("1. Molten Core");
-    expect(view(`NS.raidSignup.view.blocks[1].text:GetText()`)).toContain("1 T · 2 H · 2 D");
-    expect(view(`tostring(NS.raidSignup.view.blocks[2].text:IsShown())`)).toBe("false");
-    // Pick Tank, then Sign up.
+    expect(view(`NS.raidSignup.view.title:GetText()`)).toBe("Molten Core");
+    // Two Shaman DPS whose spec nobody knows: marked, in the shorter column first.
+    expect(s.run(names)).toBe("Tanks 1: Ann / Healers 2: Bea, Cy / Melee 1: Kev=DPS / Ranged 1: Dee=DPS");
+    expect(view(`NS.raidSignup.view.extras[1].label:GetText():match("Waitlist %(1%)") and NS.raidSignup.view.extras[1].names:GetText():match("Fay")`)).toBe("Fay");
+    expect(view(`NS.raidSignup.view.extras[2].names:GetText():match("Eve")`)).toBe("Eve");
+    expect(view(`tostring(NS.raidSignup.view.extras[3].label:GetText())`)).toBe("");
+    // Kev already answered: picking another role changes that answer at once.
+    NOWPLUS(s);
     s.run(`NS.raidSignup.view.roleButtons.TANK.click()`);
-    // The chosen role is lit, and so is the answer already given.
     expect(view(`tostring(NS.raidSignup.view.roleButtons.TANK.locked) .. ":" .. tostring(NS.raidSignup.view.roleButtons.DPS.locked)`)).toBe("true:false");
-    s.run(`NS.raidSignup.view.blocks[1].yes.click()`);
     expect(view(`DB.signupAnswers.r1.role .. "/" .. DB.signupAnswers.r1.status`)).toBe("TANK/ACCEPTED");
-    expect(view(`NS.raidSignup.view.blocks[1].text:GetText()`)).toContain("2 T · 2 H · 1 D");
-    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("|cff55dd55Signed up as Tank.|r");
-    expect(view(`tostring(NS.raidSignup.view.blocks[1].yes.locked) .. ":" .. tostring(NS.raidSignup.view.blocks[1].no.locked)`)).toBe("true:false");
-    // Can't clears it.
-    s.run(`NS.raidSignup.view.blocks[1].no.click()`);
-    expect(view(`NS.raidSignup.view.blocks[1].mine:GetText()`)).toBe("|cff999999You can't make it.|r");
-    expect(view(`tostring(NS.raidSignup.view.blocks[1].yes.locked) .. ":" .. tostring(NS.raidSignup.view.blocks[1].no.locked)`)).toBe("false:true");
+    expect(s.run(names)).toContain("Tanks 2: Ann, Kev");
+    expect(view(`NS.raidSignup.view.mine:GetText()`)).toBe("|cff55dd55Signed up as Tank.|r");
+    expect(view(`tostring(NS.raidSignup.view.yes.locked) .. ":" .. tostring(NS.raidSignup.view.no.locked)`)).toBe("true:false");
+    // Can't clears it, and names him under Can't come.
+    s.run(`NS.raidSignup.view.no.click()`);
+    expect(view(`NS.raidSignup.view.mine:GetText()`)).toBe("|cff999999You can't make it.|r");
+    expect(view(`tostring(NS.raidSignup.view.yes.locked) .. ":" .. tostring(NS.raidSignup.view.no.locked)`)).toBe("false:true");
+    expect(view(`NS.raidSignup.view.extras[3].names:GetText():match("Kev")`)).toBe("Kev");
+    expect(view(`tostring(NS.raidSignup.view.late:IsShown())`)).toBe("false");
   });
 
-  it("wraps the top text to the page width instead of letting it run off the edge", () => {
-    const s = withSignup();
+  it("shows the open spots and what is missing when the officer set a size", () => {
+    const s = withSignup(`GuildedRaids[1].seats = { t = 2, h = 2, d = 6, m = 3, r = 3 }
+      GuildedRaids[1].signups[4][6] = "M"; GuildedRaids[1].signups[7][6] = "R"; GuildedRaids[1].signups[4][7] = "L"`);
     s.run(PAGE);
-    expect(s.run(`return PAGEWIDGETS[1].width`)).toBe("500");
-    expect(s.run(`return tostring(PAGEWIDGETS[1].text:find("^Your answers") ~= nil)`)).toBe("true");
+    expect(s.run(names)).toBe("Tanks 1/2: Ann, open spot / Healers 2/2: Bea, Cy / Melee 1/3: Dee=late, open spot, open spot / Ranged 1/3: Kev, open spot, open spot");
+    expect(s.run(`return NS.raidSignup.view.need:GetText()`)).toBe("|cffffb840Still needed: 1 tank, 2 melee, 2 ranged|r");
+    expect(s.run(`local b = NS.raidSignup.board(NS.raidSignup.events()[1]); return b.total .. "/" .. b.room`)).toBe("5/10");
+    // Only a DPS total: the missing DPS are said without a kind.
+    s.run(`GuildedRaids[1].seats = { t = 1, h = 2, d = 3 }`);
+    expect(s.run(`return NS.raidSignup.needText(NS.raidSignup.board(NS.raidSignup.events()[1]))`)).toContain("Still needed: 1 DPS");
+    s.run(`GuildedRaids[1].seats = { t = 1 }`);
+    expect(s.run(`local b = NS.raidSignup.board(NS.raidSignup.events()[1]); return NS.raidSignup.needText(b) .. tostring(b.room)`)).toBe("|cff59d96bEvery spot is filled.|rnil");
+  });
+
+  it("fits a long list: every row above the answer bar, the rest counted", () => {
+    const s = withSignup(`for i = 1, 40 do table.insert(GuildedRaids[1].signups, { "Mage" .. i, "D", "MAGE", "S", ${NOW - 100} + i }) end`);
+    s.run(PAGE);
+    expect(s.run(names)).toMatch(/Ranged 40: Mage1, .*, \+\d+ more$/);
+  });
+
+  it("names a core's silent members on its own raid only, and drops this player once they answered", () => {
+    const s = withSignup(`GuildedRaids[1].coreOnly = true; GuildedRaids[1].silent = { "Zed", "Kev", "Ann" }; GuildedRaids[1].signups[7] = nil`);
+    const silent = `local out = {}; for _, row in ipairs(NS.raidSignup.board(NS.raidSignup.events()[1]).silent) do out[#out + 1] = row.name end; return table.concat(out, ",")`;
+    // Ann is on the list: a stale name never shows twice.
+    expect(s.run(silent)).toBe("Zed,Kev");
+    s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "DECLINED")`);
+    expect(s.run(silent)).toBe("Zed");
+    s.run(PAGE);
+    expect(s.run(`return NS.raidSignup.view.sub:GetText()`)).toContain("Only the core sees this");
+  });
+
+  it("says how old the Discord list is, from the newest stamp the companion wrote", () => {
+    const s = withSignup();
+    expect(s.run(`return NS.raidSignup.freshText()`)).toBe("|cffffb840Discord list: 1 h ago|r");
+    s.run(`GuildedPublicRaids = { fetchedAt = "2026-11-10T11:56:00Z" }`);
+    expect(s.run(`return NS.raidSignup.freshText()`)).toBe("|cff59d96bDiscord list: 4 min ago|r");
+    s.run(`GuildedStandings = nil`);
+    expect(s.run(`return NS.raidSignup.freshText()`)).toBe("|cffffb840Discord list not received yet|r");
+  });
+
+  it("opens on the raid asked for, and falls back to the next one when it is over", () => {
+    const s = withSignup(`table.insert(GuildedRaids, { id = "r2", title = "Hyjal Summit", at = "2026-11-13T02:00:00.000Z", core = "", note = "" })
+      NS.openToolsPage = function(name) OPENED = name end`);
+    s.run(PAGE);
+    s.run(`NS.raidSignup.open(NS.raidSignup.events()[2])`);
+    expect(s.run(`return OPENED .. ":" .. NS.raidSignup.view.title:GetText()`)).toBe("Signups:Hyjal Summit");
+    expect(s.run(`return NS.raidSignup.view.need:GetText()`)).toContain("Nobody has signed up yet");
+    s.run(`table.remove(GuildedRaids); NS.raidSignup.refreshView()`);
+    expect(s.run(`return NS.raidSignup.view.title:GetText()`)).toBe("Molten Core");
   });
 
   it("says so when no raid is known", () => {
@@ -365,7 +452,8 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
 
   it("finds the open event's raid, confirms the guess on the first click, cycles on the next, and answers with role and kind", () => {
     const s = withSignup(`C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }`);
-    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    // Kev has not answered yet.
+    s.run(`GuildedRaids[1].signups[7] = nil; NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
     expect(s.run(`local p, g = NS.raidSignup.panelState(); return p .. ":" .. tostring(g)`)).toBe("MELEE:true");
     // Answering while guessed sends the guess, marked.
     s.run(`NS.raidSignup.panelAnswer("TENTATIVE")`);
@@ -375,6 +463,79 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     expect(s.run(`return NS.raidSignup.cyclePick() .. NS.raidSignup.cyclePick()`)).toBe("RANGEDTANK");
     s.run(`NS.raidSignup.panelAnswer("ACCEPTED")`);
     expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. tostring(a.kind) .. ":" .. tostring(a.guessed) .. ":" .. DB.signupPicks.Kev`)).toBe("ACCEPTED:TANK:nil:nil:TANK");
+  });
+
+  it("starts from the role already given, so pressing an answer never changes it by surprise", () => {
+    const s = withSignup(`C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }; GuildedRaids[1].signups[7][2] = "H"`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`local p, g = NS.raidSignup.panelState(); return p .. ":" .. tostring(g)`)).toBe("HEALER:false");
+    s.run(`NS.raidSignup.panelAnswer("TENTATIVE")`);
+    expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role`)).toBe("TENTATIVE:HEALER");
+  });
+
+  // Frames that remember what was put in them, for the panel's own content.
+  const REAL = String.raw`
+    local function region()
+      local r = { shown = true, text = "" }
+      setmetatable(r, { __index = function(_, k) if k ~= "entry" then return function(self) return self end end end })
+      function r:SetText(t) self.text = t end
+      function r:GetText() return self.text end
+      function r:Show() self.shown = true end
+      function r:Hide() self.shown = false end
+      function r:IsShown() return self.shown end
+      function r:IsVisible() return self.shown end
+      function r:SetSize(w, h) self.w, self.h = w, h end
+      function r:SetScript(name, fn) local t = rawget(self, "scripts") or {}; rawset(self, "scripts", t); t[name] = fn end
+      function r:HookScript(name, fn) self:SetScript(name, fn) end
+      return r
+    end
+    LABELS = {}
+    function CreateFrame(_, name)
+      local f = region()
+      function f:CreateFontString() local r = region(); LABELS[#LABELS + 1] = r; return r end
+      function f:CreateTexture() return region() end
+      if name then _G[name] = f end
+      return f
+    end
+    function shown() local out = {}; for _, l in ipairs(LABELS) do if l.shown and l.text ~= "" then out[#out + 1] = (l.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end end return table.concat(out, " / ") end
+  `;
+
+  it("lists who is coming beside the event, and follows a change while it is open", () => {
+    const s = withSignup(`${REAL}
+      C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }
+      GuildedRaids[1].seats = { t = 2, h = 2, m = 1, r = 1 }; GuildedRaids[1].coreOnly = true; GuildedRaids[1].silent = { "Zed" }; GuildedRaids[1].signups[1][7] = "L"`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    const text = s.run(`return shown()`);
+    for (const part of ["Discord sign-ups", "5/6", "Core only", "Still needed: 1 tank", "Tanks", "1/2", "Ann", "late", "1 open spot", "Bea", "Cy", "Dee", "> Kev", "Waitlist (1)  Fay", "Maybe (1)  Eve", "No answer yet (1)  Zed", "Signed up as DPS."]) expect(text).toContain(part);
+    s.run(`NOW = NOW + 5; NS.raidSignup.panelAnswer("DECLINED")`);
+    expect(s.run(`return shown()`)).toContain("Can't come (1)  Kev");
+    expect(s.run(`return shown()`)).toContain("You can't make it.");
+  });
+
+  it("shows the raid's hours when it has a planned end, also past midnight, and nothing more when it has none", () => {
+    const s = withSignup(`${REAL}
+      C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`return shown()`)).not.toMatch(/\d\d:\d\d to /);
+    const start = s.run(`return NS.raidSignup.whenText({ at = NOW })`);
+    expect(s.run(`return NS.raidSignup.whenText({ at = NOW, endsAt = NOW + 50400 })`)).toBe(`${start} to ${s.run(`return date("%H:%M", NOW + 50400)`)}`);
+    s.run(`GuildedRaids[1].endsAt = NS.util.isoEpoch(GuildedRaids[1].at) + 10800; NS.raidSignup.refreshPanel()`);
+    expect(s.run(`return shown()`)).toMatch(/\d\d:\d\d to \d\d:\d\d/);
+  });
+
+  it("is only the answer for an event Discord does not know, and stays away from a new event its maker is still writing", () => {
+    const s = withSignup(`${REAL}
+      TITLE = "molten core"
+      C_Calendar = { GetEventInfo = function() return { title = TITLE } end }
+      CalendarViewEventFrame = CreateFrame("Frame"); CalendarCreateEventFrame = CreateFrame("Frame")`);
+    s.run(`TITLE = "Guild picnic"; NS.raidSignup.showSignupPanel(CalendarViewEventFrame)`);
+    expect(s.run(`return shown()`)).not.toContain("Discord sign-ups");
+    expect(s.run(`return shown()`)).toContain("No Discord raid for this event yet");
+    // The maker's window: nothing for a new event, the list for one Discord knows.
+    s.run(`NS.raidSignup.showSignupPanel(CalendarCreateEventFrame, true)`);
+    expect(s.run(`return tostring(GuildedSignupPanel:IsShown())`)).toBe("false");
+    s.run(`TITLE = "molten core"; NS.raidSignup.showSignupPanel(CalendarCreateEventFrame, true)`);
+    expect(s.run(`return tostring(GuildedSignupPanel:IsShown()) .. shown()`)).toMatch(/^true.*Discord sign-ups/);
   });
 
   // 14 Dec 2026: calendar hours are read in the server's time zone; a player on another clock gets the real start.

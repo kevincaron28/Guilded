@@ -145,6 +145,15 @@ scene("window-leader-4-officers", asGuildMaster(leader(4, function() NS.officerR
 scene("window-leader-4-officers-look", leader(4))
 scene("window-leader-5-share", leader(5))
 scene("window-leader-member", popup(function() local rank = NS.isOfficer; NS.isOfficer = function() return false end; NS.getDb().setupWizard = nil; NS.firstRunSetup.open(); NS.isOfficer = rank end))
+-- Items to hand over (Modules/Trades.lua): three this player carries, two that others hold.
+scene("window-trades", popup(function()
+  local function epic(id, name) return "|cffa335ee|Hitem:" .. id .. "::|h[" .. name .. "]|h|r" end
+  for _, t in ipairs({ { 12640, "Lionheart Helm", "Nora Lightwell", 2, 20 }, { 18814, "Choker of the Fire Lord", "Nora Lightwell", 5, 95 }, { 17063, "Band of Accuria", "Nora Lightwell", 2, 45 },
+    { 16921, "Halo of Transcendence", ROSTER[7][1], 3, 60 }, { 18832, "Brutality Blade", ROSTER[8][1], 9, 130 } }) do
+    NS.loot.addTrade({ link = epic(t[1], t[2]), holder = t[3], winner = ROSTER[t[4]][1], at = NOW - t[5] * 60 })
+  end
+  NS.trades.open()
+end))
 scene("window-setup", popup(function() NS.options.openSetup() end))
 scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
 scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
@@ -301,5 +310,19 @@ scene("page-raid-loot", page("Raid loot", lootNight(9)))
 scene("page-raid-loot-empty", page("Raid loot", function() local raid = IsInRaid; IsInRaid = function() return true end; lootNight(0)(); IsInRaid = raid end))
 scene("popup-roll", popup(function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end; whisper("GuildedLC", "ROLL|c9|30|Lionheart Helm", "RAID") end))
 scene("page-reserves-rolls", chatRolls("RESERVE", "Reserves"))
+-- A core with soft reserves: the page is listed only then.
+scene("page-reserves-core", page("Reserves", function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  NS.getSettings().lootMode = "RESERVE"; NS.onLootChange(); NS.windowState().selectTabByName("Reserves") end))
+-- Items still to hand over and a message on the window's own line: in 10.4.0, from the fourth item on, the lines about them lay on it.
+scene("page-loot-trade-waiting", page("Loot", function()
+  if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  for _, trade in ipairs(NS.loot.openTrades()) do trade.done = true end
+  NS.getSettings().lootMode = "EPGP"; NS.onLootChange()
+  for i, name in ipairs({ "Lionheart Helm", "Halo of Transcendence", "Brutality Blade", "Band of Accuria" }) do
+    NS.loot.addTrade({ link = "|cffa335ee|Hitem:" .. 12639 + i .. "::|h[" .. name .. "]|h|r", holder = ROSTER[7][1], winner = ROSTER[i + 1][1], at = NOW - i * 20 * 60 })
+  end
+  NS.windowState().selectTabByName("Loot")
+  NS.message(NS.L("Bidding is already running for %s. Award or cancel it first."):format("Lionheart Helm"))
+end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

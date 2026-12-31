@@ -41,6 +41,9 @@ local FR = {
   ["Main spec"] = "Sp\195\169 principale",
   ["Ask for rolls"] = "Demander les jets",
   ["One announcement, one roll each: /roll 100 for main spec, /roll 99 for off-spec. Any main spec roll beats every off-spec roll."] = "Une annonce, un jet chacun : /roll 100 pour la sp\195\169 principale, /roll 99 hors-sp\195\169. Un jet sp\195\169 principale bat tous les jets hors-sp\195\169.",
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "D'autres joueurs portent ces objets. Clique sur Fait quand un objet est remis.",
+  ["You won %s. %s carries it and will trade it to you."] = "Tu as gagn\195\169 %s. %s le porte et va te l'\195\169changer.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Aucun objet ouvert pour l'instant. Jets MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Aucun objet ouvert pour l'instant. Priorit\195\169 EPGP.",
@@ -99,6 +102,23 @@ local FR = {
   ["Officer ranks now: %s."] = "Rangs officiers en ce moment : %s.",
   ["Five short steps: the Discord bot, the loot rule, the first raid night, your officers and a line for your guild."] = "Cinq petites \195\169tapes : le bot Discord, la r\195\168gle de butin, la premi\195\168re soir\195\169e de raid, tes officiers et un mot pour ta guilde.",
   ["/guilded setup leader - guild leaders: add the Discord bot, pick the loot rule, plan the first raid night, pick the officer ranks, tell the guild"] = "/guilded setup leader - ma\195\174tres de guilde : ajouter le bot Discord, choisir la r\195\168gle de butin, pr\195\169voir la premi\195\168re soir\195\169e de raid, choisir les rangs officiers, pr\195\169venir la guilde",
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "\195\128 remettre",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Les objets attribu\195\169s \195\160 quelqu'un d'autre que le joueur qui les porte, avec un bouton \195\137changer pour chacun.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s n'est pas dans tes sacs.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s n'est pas dans ton groupe. Cible ce joueur et clique encore sur \195\137changer.",
+  ["Walk up to %s, then press Trade again."] = "Approche-toi de %s, puis clique encore sur \195\137changer.",
+  ["Handed over: %s to %s."] = "Remis : %s \195\160 %s.",
+  ["Items to hand over"] = "Objets \195\160 remettre",
+  ["Nothing to hand over."] = "Rien \195\160 remettre.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Tu portes ces objets. Place-toi \195\160 c\195\180t\195\169 du gagnant et clique sur \195\137changer.",
+  ["Trade"] = "\195\137changer",
+  ["Put it in"] = "Y mettre",
+  ["held by %s"] = "chez %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "L'objet se place tout seul dans l'\195\169change. Tu v\195\169rifies et tu acceptes, comme d'habitude.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - les objets que tu dois encore remettre \195\160 leur gagnant, avec un bouton \195\137changer pour chacun",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s a attribu\195\169 %s \195\160 %s. C'est toi qui l'as : clique sur \195\137changer dans la fen\195\170tre quand tu es \195\160 c\195\180t\195\169.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -1846,6 +1866,9 @@ local DE = {
   ["Main spec"] = "Hauptspec",
   ["Ask for rolls"] = "W\195\188rfeln lassen",
   ["One announcement, one roll each: /roll 100 for main spec, /roll 99 for off-spec. Any main spec roll beats every off-spec roll."] = "Eine Ansage, ein Wurf pro Spieler: /roll 100 f\195\188r Hauptspec, /roll 99 f\195\188r Zweitspec. Jeder Hauptspec-Wurf schl\195\164gt alle Zweitspec-W\195\188rfe.",
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "Andere tragen diese Gegenst\195\164nde. Dr\195\188cke Erledigt, sobald einer \195\188bergeben ist.",
+  ["You won %s. %s carries it and will trade it to you."] = "Du hast %s gewonnen. %s tr\195\164gt es und handelt es dir.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Noch kein Gegenstand offen. MS > OS-W\195\188rfe, +1.",
   ["No item open yet. EPGP priority."] = "Noch kein Gegenstand offen. EPGP-Priorit\195\164t.",
@@ -1904,6 +1927,23 @@ local DE = {
   ["Officer ranks now: %s."] = "Offiziersr\195\164nge jetzt: %s.",
   ["Five short steps: the Discord bot, the loot rule, the first raid night, your officers and a line for your guild."] = "F\195\188nf kurze Schritte: der Discord-Bot, die Beuteregel, der erste Raidabend, deine Offiziere und eine Zeile f\195\188r deine Gilde.",
   ["/guilded setup leader - guild leaders: add the Discord bot, pick the loot rule, plan the first raid night, pick the officer ranks, tell the guild"] = "/guilded setup leader - Gildenleiter: Discord-Bot hinzuf\195\188gen, Beuteregel w\195\164hlen, ersten Raidabend planen, Offiziersr\195\164nge w\195\164hlen, der Gilde Bescheid geben",
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "Zu \195\188bergeben",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Gegenst\195\164nde, die an jemand anderen gingen als an den, der sie tr\195\164gt, jeweils mit einem Handeln-Knopf.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s ist nicht in deinen Taschen.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s ist nicht in deiner Gruppe. W\195\164hle die Person als Ziel und dr\195\188cke noch einmal Handeln.",
+  ["Walk up to %s, then press Trade again."] = "Geh zu %s und dr\195\188cke noch einmal Handeln.",
+  ["Handed over: %s to %s."] = "\195\156bergeben: %s an %s.",
+  ["Items to hand over"] = "Gegenst\195\164nde zu \195\188bergeben",
+  ["Nothing to hand over."] = "Nichts zu \195\188bergeben.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Du tr\195\164gst diese Gegenst\195\164nde. Stell dich neben den Gewinner und dr\195\188cke Handeln.",
+  ["Trade"] = "Handeln",
+  ["Put it in"] = "Hineinlegen",
+  ["held by %s"] = "bei %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "Der Gegenstand wird f\195\188r dich in den Handel gelegt. Du pr\195\188fst und nimmst an, wie immer.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - Gegenst\195\164nde, die du ihrem Gewinner noch geben musst, jeweils mit einem Handeln-Knopf",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s hat %s an %s vergeben. Du tr\195\164gst es: Dr\195\188cke im Fenster Handeln, wenn du daneben stehst.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -5200,6 +5240,9 @@ local ES = {
   ["Main spec"] = "Especializaci\195\179n principal",
   ["Ask for rolls"] = "Pedir tiradas",
   ["One announcement, one roll each: /roll 100 for main spec, /roll 99 for off-spec. Any main spec roll beats every off-spec roll."] = "Un anuncio, una tirada cada uno: /roll 100 para la principal, /roll 99 para la secundaria. Cualquier tirada principal gana a todas las secundarias.",
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "Otros llevan estos objetos. Pulsa Hecho cuando se haya entregado uno.",
+  ["You won %s. %s carries it and will trade it to you."] = "Has ganado %s. %s lo lleva y te lo dar\195\161.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Ning\195\186n objeto abierto todav\195\173a. Tiradas MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Ning\195\186n objeto abierto todav\195\173a. Prioridad EPGP.",
@@ -5258,6 +5301,23 @@ local ES = {
   ["Officer ranks now: %s."] = "Rangos de oficial ahora: %s.",
   ["Five short steps: the Discord bot, the loot rule, the first raid night, your officers and a line for your guild."] = "Cinco pasos cortos: el bot de Discord, la regla de bot\195\173n, la primera noche de banda, tus oficiales y una l\195\173nea para tu hermandad.",
   ["/guilded setup leader - guild leaders: add the Discord bot, pick the loot rule, plan the first raid night, pick the officer ranks, tell the guild"] = "/guilded setup leader - l\195\173deres: a\195\177adir el bot de Discord, elegir la regla de bot\195\173n, planear la primera noche de banda, elegir los rangos de oficial, avisar a la hermandad",
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "Por entregar",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Objetos que fueron para alguien distinto de quien los lleva, con un bot\195\179n Comerciar para cada uno.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s no est\195\161 en tus bolsas.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s no est\195\161 en tu grupo. Selecciona a esa persona y pulsa Comerciar otra vez.",
+  ["Walk up to %s, then press Trade again."] = "Ac\195\169rcate a %s y pulsa Comerciar otra vez.",
+  ["Handed over: %s to %s."] = "Entregado: %s a %s.",
+  ["Items to hand over"] = "Objetos por entregar",
+  ["Nothing to hand over."] = "Nada que entregar.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Llevas estos objetos. Ponte junto al ganador y pulsa Comerciar.",
+  ["Trade"] = "Comerciar",
+  ["Put it in"] = "Ponerlo",
+  ["held by %s"] = "lo tiene %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "El objeto se pone solo en el comercio. T\195\186 lo revisas y aceptas, como siempre.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - objetos que a\195\186n debes entregar a su ganador, con un bot\195\179n Comerciar para cada uno",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s dio %s a %s. Lo llevas t\195\186: pulsa Comerciar en la ventana cuando est\195\169s al lado.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).

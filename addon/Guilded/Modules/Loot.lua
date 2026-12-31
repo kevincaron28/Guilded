@@ -566,6 +566,30 @@ function loot.startDrop(index)
   if ns.onLootChange then pcall(ns.onLootChange) end
 end
 
+-- Trades not done yet, and the seconds the game leaves for one (Trades.lua shows both).
+function loot.openTrades()
+  local state, out = dropState(), {}
+  for _, trade in ipairs(state and state.trades or {}) do if not trade.done then out[#out + 1] = trade end end
+  return out
+end
+function loot.tradeLeft(trade)
+  local now = serverNow()
+  return math.max(0, tradeSeconds() - (now - (tonumber(trade.at) or now)))
+end
+-- A trade another officer's addon reported. False when it is known already, over, or dated ahead.
+function loot.addTrade(trade)
+  local state = dropState()
+  local age = serverNow() - trade.at
+  if not state or age > tradeSeconds() or age < -300 then return false end
+  for _, known in ipairs(state.trades) do
+    if known.at == trade.at and known.winner == trade.winner and nameOfLink(known.link) == nameOfLink(trade.link) then return false end
+  end
+  while #state.trades >= MAX_DROPS do table.remove(state.trades, 1) end
+  state.trades[#state.trades + 1] = trade
+  if ns.onLootChange then pcall(ns.onLootChange) end
+  return true
+end
+
 -- Called when loot is recorded (Core.lua): if a player other than the winner holds the item,
 -- remember the trade and say so.
 function loot.noteAward(item, winner)
@@ -576,13 +600,17 @@ function loot.noteAward(item, winner)
     local entry = state.items[i]
     if nameOfLink(entry.link) == wanted and not entry.awarded then
       entry.awarded, entry.started = winner, true
+      -- A corpse does not say who took the item: this player has it when it is in their bags.
+      if not entry.holder and winner ~= ns.playerName() and ns.trades and ns.trades.carrying(entry.link) then entry.holder = ns.playerName() end
       if entry.holder and entry.holder ~= winner then
-        table.insert(state.trades, { link = entry.link, holder = entry.holder, winner = winner, at = entry.at })
+        local trade = { link = entry.link, holder = entry.holder, winner = winner, at = entry.at }
+        table.insert(state.trades, trade)
         if entry.holder == ns.playerName() then
           ns.message(string.format(L("Trade %s to %s (you can trade it for %d hours after it dropped)."), entry.link, winner, loot.tradeHours()))
         else
           ns.message(string.format(L("%s holds %s: remind them to trade it to %s within %d hours."), entry.holder, entry.link, winner, loot.tradeHours()))
         end
+        if ns.trades then ns.trades.owed(trade) end
       end
       if ns.onLootChange then pcall(ns.onLootChange) end
       return

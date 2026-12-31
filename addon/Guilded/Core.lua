@@ -610,6 +610,13 @@ function ns.recordedHere(rawName, coreId)
   return ep, gp
 end
 
+-- A guild that keeps points per raid core records none while no core is picked: a page or a message must not promise GP then.
+ns.pointsNeedCore = function()
+  local rules = ns.getLootRules and ns.getLootRules()
+  if not (rules and rules.coreOnly) then return false end
+  local core = ns.loot and ns.loot.core()
+  return not (core and core.pool and core.id)
+end
 local function changeEpgp(rawName, rawAmount, reason, kind, quiet)
   local spec = EPGP_KINDS[kind]
   local name = normalizeName(rawName)

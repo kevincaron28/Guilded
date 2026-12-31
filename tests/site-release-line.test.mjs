@@ -21,7 +21,7 @@ describe("home version line", () => {
     const { github } = JSON.parse(readFileSync("site/releases.json", "utf8")).guilded;
     expect(github.publishedAt, "set guilded.github.publishedAt with the version").toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // Change both together at each release.
-    expect([github.version, github.publishedAt]).toEqual(["10.3.0", "2026-12-23"]);
-    expect(readFileSync("dist/site/index.html", "utf8")).toContain('<time datetime="2026-12-23" data-en="December 23, 2026" data-fr="23 décembre 2026">December 23, 2026</time>');
+    expect([github.version, github.publishedAt]).toEqual(["10.4.0", "2026-12-31"]);
+    expect(readFileSync("dist/site/index.html", "utf8")).toContain('<time datetime="2026-12-31" data-en="December 31, 2026" data-fr="31 décembre 2026">December 31, 2026</time>');
   });
 });

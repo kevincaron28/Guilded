@@ -26,7 +26,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Auction house": "Hôtel des ventes",
   "Alert": "Alerte",
   "Move a character to your other server.": "Déplacer un personnage vers ton autre serveur.",
-  "Buttons for the officer tools.": "Boutons pour les outils des officiers.",
+  "The officer menu.": "Le menu des officiers.",
   "Post it here": "Le publier ici",
   "Post a raid from a saved template.": "Publier un raid à partir d'un modèle enregistré.",
   "When, if not the template's usual time": "Quand, si ce n'est pas l'heure habituelle du modèle",

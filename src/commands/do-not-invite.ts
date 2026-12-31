@@ -2,7 +2,7 @@ import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction, ty
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { createDoNotInviteService, DNI_KINDS, type DniEntry, type DniExpiry, type DniKind } from "../services/do-not-invite.js";
-import { requireGuildContext } from "./context.js";
+import { memberLang, requireGuildContext } from "./context.js";
 
 const service = createDoNotInviteService(prisma);
 const PAGE = 10;
@@ -78,7 +78,8 @@ export async function executeDni(interaction: ChatInputCommandInteraction): Prom
   const pages = Math.max(1, Math.ceil(total / PAGE));
   let text = "";
   for (const line of entries.map(dniLine)) { if (text.length + line.length > 1800) break; text += `${text ? "\n" : ""}${line}`; }
-  await reply(text ? `${text}\n_Page ${page} of ${pages} · ${total} active_` : "The do-not-invite list is empty.");
+  const fr = await memberLang(context.guildId) === "fr";
+  await reply(text ? `${text}\n_Page ${page} ${fr ? "sur" : "of"} ${pages} · ${total} ${fr ? "en vigueur" : "active"}_` : fr ? "La liste à ne pas inviter est vide." : "The do-not-invite list is empty.");
 }
 
 export async function dniChoices(guildId: string, query: string) {

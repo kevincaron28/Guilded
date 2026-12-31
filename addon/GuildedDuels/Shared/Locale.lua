@@ -14,6 +14,7 @@ local FR = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
@@ -344,6 +345,7 @@ local DE = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
@@ -724,7 +726,6 @@ local DE = {
   ["%d steps"] = "%d Schritte",
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
-  ["Invite"] = "Einladen",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s f\195\188r die markierte Zeile (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
   ["%d waiting for a guild invite."] = "%d warten auf eine Gildeneinladung.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
@@ -759,7 +760,6 @@ local DE = {
   ["You"] = "Du",
   ["present"] = "vorhanden",
   ["absent"] = "fehlt",
-  ["none"] = "keine",
   ["registers"] = "registriert sich",
   ["does not register"] = "registriert sich nicht",
   ["Sync with Discord in 3 steps (Windows only):"] = "In 3 Schritten mit Discord synchronisieren (nur Windows):",
@@ -795,7 +795,6 @@ local DE = {
   ["Fewer options"] = "Weniger Optionen",
   ["Ask: %s"] = "Anfrage an: %s",
   ["Ask: anyone"] = "Anfrage an: jeden",
-  ["level %d"] = "Stufe %d",
   ["against"] = "gegen",
   ["Duration"] = "Dauer",
   ["the opponent fled"] = "der Gegner ist geflohen",
@@ -897,7 +896,7 @@ local DE = {
   ["Rating"] = "Wertung",
   ["Season %s"] = "Saison %s",
   ["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duelle: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d.",
-  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Alle werden ab dem ersten Duell gerankt.",
+  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Rang ab dem ersten Duell.",
   ["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Deine Bilanz: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d. Klicke auf einen Spieler, um deine Bilanz gegen ihn zu sehen.",
   ["You have not duelled %s in this season."] = "Du hast dich in dieser Saison nicht mit %s duelliert.",
   -- 9.3.1 UI polish
@@ -983,6 +982,7 @@ local ES = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
@@ -1243,7 +1243,7 @@ local ES = {
   ["No other officer with ledger sync on has been seen yet. Sync needs two officers online at the same time."] = "A\195\186n no se ha visto a otro oficial con la sincronizaci\195\179n del registro activada. Debe haber dos oficiales conectados a la vez.",
   ["No points yet. They come from Discord after an officer imports the runs."] = "A\195\186n no hay puntos. Llegan desde Discord cuando un oficial importa los recorridos.",
   ["No standing yet."] = "A\195\186n no hay clasificaci\195\179n.",
-  ["none"] = "ninguno",
+  ["none"] = "ninguna",
   ["None yet."] = "A\195\186n no hay nada.",
   ["Not recorded"] = "Sin registrar",
   ["Nothing runs automatically. Refresh the roster before a bulk preview."] = "Nada se ejecuta autom\195\161ticamente. Actualiza la plantilla antes de previsualizar acciones en bloque.",
@@ -1363,7 +1363,6 @@ local ES = {
   ["%d steps"] = "%d pasos",
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
-  ["Invite"] = "Invitar",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s para la fila resaltada (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
   ["%d waiting for a guild invite."] = "%d esperan una invitaci\195\179n a la hermandad.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
@@ -1398,7 +1397,6 @@ local ES = {
   ["You"] = "T\195\186",
   ["present"] = "presente",
   ["absent"] = "ausente",
-  ["none"] = "ninguna",
   ["registers"] = "se registra",
   ["does not register"] = "no se registra",
   ["Sync with Discord in 3 steps (Windows only):"] = "Sincroniza con Discord en 3 pasos (solo Windows):",
@@ -1434,7 +1432,6 @@ local ES = {
   ["Fewer options"] = "Menos opciones",
   ["Ask: %s"] = "Pedir a: %s",
   ["Ask: anyone"] = "Pedir a: cualquiera",
-  ["level %d"] = "nivel %d",
   ["against"] = "contra",
   ["Duration"] = "Duraci\195\179n",
   ["the opponent fled"] = "el rival huy\195\179",
@@ -1970,7 +1967,7 @@ FR["Not counted on the ladder."] = "Non compt\195\169 au classement."
 FR["Rating"] = "Cote"
 FR["Season %s"] = "Saison %s"
 FR["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duels : %d victoires, %d d\195\169faites (%d%%), s\195\169rie %s, cote %d."
-FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 \195\160 chaque saison. Tout le monde est class\195\169 d\195\168s le premier duel."
+FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 chaque saison. Tous class\195\169s d\195\168s le premier duel."
 FR["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Ton bilan : victoires %d, d\195\169faites %d (%d%%), s\195\169rie %s, cote %d. Clique sur un joueur pour voir ton bilan contre lui."
 FR["You have not duelled %s in this season."] = "Tu n'as pas affront\195\169 %s cette saison."
 -- World PvP places and the map probe

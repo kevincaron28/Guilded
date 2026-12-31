@@ -1054,7 +1054,7 @@ function module.updateAlert()
   setDismissed(nil)
   if not alert then
     alert = ns.skinned("button", CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate"))
-    alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -112) -- above the bid and council popups (-140)
     if alert.RegisterForClicks then alert:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     alert:SetScript("OnClick", function(_, button)
       if button == "RightButton" then dismiss() else module.open() end

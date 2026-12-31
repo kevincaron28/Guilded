@@ -223,10 +223,13 @@ describe("leaderboard and personal pages", () => {
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toContain('<meta name="robots" content="noindex">');
     });
-    it("marks guild boards and filtered boards noindex, and keeps the plain boards indexable (22 Dec 2026)", async () => {
+    it("marks guild boards without a published page and filtered boards noindex, and keeps the plain boards indexable (22 Dec 2026)", async () => {
       const { request } = setup([], true);
       const noindex = '<meta name="robots" content="noindex">';
-      expect((await request("GET", "/leaderboards/guild/quebec-gold/")).body).toContain(noindex);
+      // One page per guild since 31 December 2026: what the officers of this guild published shows here, so search engines may list it.
+      expect((await request("GET", "/leaderboards/guild/quebec-gold/")).body).not.toContain(noindex);
+      expect((await request("GET", "/leaderboards/guild/quebec-gold/?period=week")).body).toContain(noindex);
+      expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain(noindex);
       expect((await request("GET", "/leaderboards/?season=all&bracket=15-29")).body).toContain(noindex);
       const plain = (await request("GET", "/leaderboards/")).body;
       expect(plain).not.toContain(noindex);
@@ -284,15 +287,16 @@ describe("leaderboard and personal pages", () => {
       expect(fr.body).toContain("score de donjon WoW Forever | Guilded</title>");
       expect(fr.body).toContain("https://worldofwarcraft.blizzard.com/fr-fr/forever/us/armory/guild/quebec-gold");
     });
-    it("titles a run page and a guild page, and keeps both out of search (guild boards noindex since 22 Dec 2026)", async () => {
+    it("titles a run page and a guild page, and keeps a run and a guild that asked for it out of search", async () => {
       const { request } = setup([], true);
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toMatch(/<title>Ragefire Chasm: 25:00 clear, score \d+, WoW Forever dungeon run \| Guilded<\/title>/);
       expect(run.body).not.toContain("application/ld+json");
+      expect(run.body).toContain('content="noindex"');
       const guild = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(guild.body).toContain("WoW Forever guild dungeon score and ranking | Guilded</title>");
       expect(guild.body).toContain("/armory/guild/quebec-gold");
-      expect(guild.body).toContain('content="noindex"');
+      expect(guild.body).not.toContain('content="noindex"');
       expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain('content="noindex"');
     });
   });
@@ -847,10 +851,11 @@ describe("leaderboard and personal pages", () => {
     expect(guilds.status).toBe(200);
     expect(guilds.body).toContain("Classement des guildes");
     expect(guilds.body).toMatch(/<td><span class="medal m1" aria-label="#1">1<\/span><\/td><td(?: class="wrap")?><a href="\/forever\/leaderboards\/guild\/quebec-gold\?lang=fr">Quebec Gold<\/a>/);
-    expect(guilds.body).toContain('href="/g/quebec-gold/"');
+    // One page per guild (31 Dec 2026): the guild's name is the only link to it.
+    expect(guilds.body).not.toContain('href="/g/');
     const season = await request("GET", "/leaderboards/guild/quebec-gold/");
     expect(season.body).toContain("#1 / 1");
-    expect(season.body).toContain("Guild page →");
+    expect(season.body).not.toContain('href="/g/');
     expect(season.body).not.toContain("<b>Bad</b>");
     const guild = await request("GET", "/leaderboards/guild/quebec-gold?period=week");
     expect(guild.status).toBe(200);

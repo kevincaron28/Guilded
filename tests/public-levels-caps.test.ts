@@ -33,9 +33,10 @@ describe("Race to 60 read caps", () => {
     expect(log).toHaveBeenCalledTimes(1);
   });
 
+  // The first read of each source is the board; the linked characters are read once more for their full names (lost-letters.ts).
   it("reads every source highest level first, in pages, with a stable order", async () => {
     const reads: Record<string, { orderBy?: unknown; take?: number; skip?: number }> = {};
-    const source = (name: string) => ({ findMany: vi.fn(async (args: { orderBy?: unknown; take?: number; skip?: number }) => { reads[name] = args; return []; }) });
+    const source = (name: string) => ({ findMany: vi.fn(async (args: { orderBy?: unknown; take?: number; skip?: number }) => { reads[name] ??= args; return []; }) });
     const db = {
       guildSettings: { findMany: vi.fn(async () => [{ guildId: "g1", publicSlug: "qg", guild: { name: "Quebec Gold", discordId: "d1", page: null } }]) },
       character: source("linked"), guildRosterEntry: source("roster"), deviceCharacter: source("device"), armoryRosterEntry: source("armory"),

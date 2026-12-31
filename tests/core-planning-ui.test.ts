@@ -50,6 +50,21 @@ describe("core planning forms", () => {
     expect(mocks.update).toHaveBeenCalledWith({ where: { id: "core" }, data: { raidSize: 10, tankLimit: 1, healerLimit: 3, dpsLimit: 6 } });
     expect(result).toContain("raids already posted stay as they are");
   });
+  it("opens the time form when the days stay the same, and asks morning or evening for 7:00", async () => {
+    mocks.core.mockResolvedValue({ id: "core", name: "December launch", weeklySchedule: "mercredi 07h00", weeklyHorizonDays: 6 });
+    const evening = { ...access(), customId: "evening:click", deferUpdate: vi.fn() };
+    const submitted = { ...access(), fields: { getTextInputValue: (key: string) => ({ time: "7:00", start: "", days: "6", custom: "" })[key] }, editReply: vi.fn(),
+      fetchReply: vi.fn().mockResolvedValueOnce({ awaitMessageComponent: async () => evening }).mockResolvedValue({ awaitMessageComponent: async () => { throw new Error("expired"); } }) };
+    const same = { ...access(), customId: "samedays:click", isStringSelectMenu: () => false, showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => submitted) };
+    const i = { ...access(), id: "click", user: { id: "leader" }, editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => same })) };
+    expect(await editCoreSchedule(i as never, "guild", "core")).toBeNull();
+    expect(i.editReply.mock.calls[0]![0].components).toHaveLength(2);
+    const labels = submitted.editReply.mock.calls[0]![0].components[0].toJSON().components.map((button: { label: string }) => button.label);
+    expect(labels).toEqual(["\u{1F319} mercredi 19h00", "\u2600\uFE0F mercredi 07h00"]);
+    expect(submitted.editReply.mock.calls[1]![0].content).toContain("mercredi 19h00");
+    expect(submitted.editReply.mock.calls[1]![0].content).not.toContain("in the morning");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
   it("does not save a schedule unless the officer confirms its dated preview", async () => {
     const submitted = { ...access(), fields: { getTextInputValue: (key: string) => ({ time: "20:00", start: "2026-12-04", days: "28", custom: "" })[key] },
       reply: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => { throw new Error("expired"); } })) };

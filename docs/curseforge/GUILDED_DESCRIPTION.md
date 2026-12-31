@@ -1,18 +1,22 @@
-<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1712677, Markdown mode), synced 10 Dec 2026. Edit the live page and copy it back here. -->
+<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1712677, Markdown mode), synced 31 Dec 2026. Edit the live page and copy it back here. -->
 
 ## English
 
-Guilded puts your guild's everyday tools in one in-game window, for WoW Forever. Install it and type **/guilded**. No Discord needed to start. The addon is in English, French, German and Spanish.
+One window in the game for your guild's raids, loot, dungeon runs and crafters. Made for WoW Forever, and it also runs on Classic Era, TBC Anniversary, Mists Classic and Retail. Free, and it works without Discord. English, French, German and Spanish.
 
-Season 2 starts on 9 December with the raid launch: dungeons, duels, battlegrounds and World PvP follow the same season calendar, and the endgame dungeons are ready.
+### Start in three steps
 
-### New in 9.6
+1. Install Guilded and log in. The first window asks if you lead a guild.
+2. **Guild leaders:** four short steps pick your loot rule and put the first raid night in the guild calendar. **Members:** type **/guilded** and look around.
+3. Want it on Discord too? Add the free bot from guildedwow.com/guide/start. The Windows companion then keeps the game and Discord in step by itself.
 
-*   A cleaner window in the game's own style: icons in the sidebar and gold tabs
-*   Guilded inside the game's windows: a Guilded tab on the guild and Social windows, "Guilded:" lines in a player's menu, guild crafters under the profession windows
-*   Raid nights on the in-game guild calendar: Discord raids become calendar events, and answers in game and on Discord follow each other
-*   Ready to promote for officers: one scrolling list, the Member, Veteran and Raider steps, and promotion with one key (Ctrl+Shift+P)
-*   An officer To invite window with search, and pasting a big backup code no longer freezes the game
+### New in 10.4
+
+*   A setup guide for new guild leaders
+*   A raid recap window: bosses, tries, loot and who came
+*   Raid supplies: see the flasks and food the next raid needs and say what you'll bring
+*   Post dungeon, battleground and world PvP groups to Discord from the game
+*   Standings as a table, and an Award button on every bid
 
 ### Key features
 
@@ -47,17 +51,21 @@ Found a bug? In Discord, type `/report bug`. Independent fan project, not affili
 
 ## Français
 
-Guilded réunit les outils quotidiens de ta guilde dans une seule fenêtre en jeu, pour WoW Forever. Installe-le et tape **/guilded**. Pas besoin de Discord pour commencer. L'addon est en français, en anglais, en allemand et en espagnol.
+Une seule fenêtre en jeu pour les raids, le butin, les donjons et les artisans de ta guilde. Fait pour WoW Forever, il marche aussi sur Classic Era, TBC Anniversary, Mists Classic et Retail. C'est gratuit, et ça marche sans Discord. En français, anglais, allemand et espagnol.
 
-La saison 2 commence le 9 décembre avec le lancement des raids : donjons, duels, champs de bataille et JcJ mondial suivent le même calendrier de saison, et les donjons de fin de jeu sont prêts.
+### Commencer en trois étapes
 
-### Nouveautés 9.6
+1. Installe Guilded et connecte-toi. La première fenêtre demande si tu diriges une guilde.
+2. **Maîtres de guilde :** quatre étapes courtes choisissent la règle de butin et mettent la première soirée de raid dans le calendrier de guilde. **Membres :** tape **/guilded** et regarde.
+3. Tu le veux aussi sur Discord ? Ajoute le bot gratuit depuis guildedwow.com/fr/guide/start. Le compagnon Windows garde ensuite le jeu et Discord à jour tout seul.
 
-*   Une fenêtre plus soignée dans le style du jeu : icônes dans la barre de gauche et onglets dorés
-*   Guilded dans les fenêtres du jeu : onglet Guilded sur les fenêtres de guilde et sociale, lignes « Guilded: » dans le menu d'un joueur, artisans de guilde sous les fenêtres de métier
-*   Soirées de raid dans le calendrier de guilde : les raids de Discord deviennent des événements, et les réponses en jeu et sur Discord se suivent
-*   Prêts à promouvoir pour les officiers : une liste qui défile, les étapes Membre, Vétéran et Raider, et la promotion en une touche (Ctrl+Maj+P)
-*   Fenêtre À inviter avec recherche pour les officiers, et coller un gros code de sauvegarde ne fige plus le jeu
+### Nouveautés 10.4
+
+*   Un guide pour les nouveaux maîtres de guilde
+*   Un bilan du raid : boss, essais, butin et présents
+*   Les provisions du raid : vois les flacons et la nourriture du prochain raid et dis ce que tu apportes
+*   Publie des groupes de donjon, de champ de bataille et de PvP mondial sur Discord depuis le jeu
+*   Le classement en tableau, et un bouton Attribuer sur chaque mise
 
 ### Fonctions principales
 

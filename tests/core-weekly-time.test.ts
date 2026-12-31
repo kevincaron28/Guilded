@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWeeklySchedule, weeklyOccurrences, weeklyScheduleData, weeklyScheduleText } from "../src/services/core-weekly-time.js";
+import { eveningSchedule, parseWeeklySchedule, weeklyOccurrences, weeklyScheduleData, weeklyScheduleText } from "../src/services/core-weekly-time.js";
 
 const zone = "America/Toronto";
 const times = (text: string, now: string) => weeklyOccurrences(parseWeeklySchedule(text), zone, new Date(now)).map(row => row.scheduledAt.toISOString());
@@ -39,5 +39,12 @@ describe("weekly core times", () => {
   it("rejects invalid zones and more than fourteen weekly starts", () => {
     expect(() => weeklyScheduleData("mardi 20h", "EST-fake", "leader")).toThrow(/horaire/);
     expect(() => parseWeeklySchedule(Array.from({ length: 15 }, (_, hour) => `mardi ${hour}h`).join("; "))).toThrow(/14/);
+  });
+  it("offers the evening for a bare morning hour, and leaves 7am and evening hours alone", () => {
+    expect(weeklyScheduleText(eveningSchedule("mercredi 7:00")!)).toBe("mercredi 19h00");
+    expect(weeklyScheduleText(eveningSchedule("mercredi 07h00; jeudi 20h")!)).toBe("mercredi 19h00; jeudi 20h00");
+    expect(eveningSchedule("wednesday 7am")).toBeNull();
+    expect(eveningSchedule("wednesday 7pm; thursday 20h; friday 12h")).toBeNull();
+    expect(eveningSchedule("off")).toBeNull();
   });
 });

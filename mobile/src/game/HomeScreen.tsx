@@ -23,6 +23,7 @@ import { g } from "./words";
 import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
+import { LookAura, WASH } from "./LookAura";
 import { Nameplate, PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
 import { GLASS, HERO_ART, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
@@ -99,8 +100,9 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
+        <LookAura look={look} size={heroSize} />
         <Animated.Image source={look?.skin ? skinHero(look.skin, heroId) : HERO_ART[heroId]} style={[{ width: heroSize, height: heroSize }, bobStyle]} resizeMode="contain" />
-        {look && !look.skin ? <Animated.Image source={HERO_ART[heroId]} style={[StyleSheet.absoluteFill, { width: heroSize, height: heroSize }, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength }]} resizeMode="contain" /> : null}
+        {look && !look.skin ? <Animated.Image source={HERO_ART[heroId]} style={[StyleSheet.absoluteFill, { width: heroSize, height: heroSize }, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength * WASH }]} resizeMode="contain" /> : null}
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
       <Pressable onPress={() => turn(1)} accessibilityRole="button" accessibilityLabel={g(lang, "nextHero")} hitSlop={10} style={[st.arrow, { right: 10 }]}><Text style={st.arrowText}>▶</Text></Pressable>

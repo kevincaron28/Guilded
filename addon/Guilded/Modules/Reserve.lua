@@ -532,6 +532,23 @@ local function rollFor(itemText)
   if s then remember(s, id, itemText) end
   local found = holders(id)
   if #found == 0 then ns.message(whoText(itemText)); return end
+  -- Who reserved it and is not here cannot roll: they are named, never waited for.
+  if ns.util.groupChannel() and ns.groupMembers then
+    local here, inGroup, away = {}, {}, {}
+    for _, name in ipairs(ns.groupMembers()) do inGroup[#inGroup + 1] = name end
+    for _, name in ipairs(found) do
+      local present = name == ns.playerName()
+      for _, member in ipairs(inGroup) do if present then break end present = member == name or ns.util.sameCharacter(member, name) end
+      table.insert(present and here or away, name)
+    end
+    if #away > 0 then announce(string.format(L("%s: not in the group, so not in the roll: %s."), itemName(id), table.concat(away, ", "))) end
+    if #here == 0 then ns.message(L("Nobody here reserved it. Hand it out like any other item.")); return end
+    if #here == 1 and #found > 1 then
+      announce(string.format(L("%s: only %s is here with a reserve for it."), itemName(id), here[1]))
+      return
+    end
+    found = here
+  end
   if #found == 1 then
     announce(string.format(L("%s: only %s reserved it."), itemName(id), found[1]))
     return

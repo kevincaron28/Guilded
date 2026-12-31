@@ -190,6 +190,22 @@ describe("Reserve.lua keeper side", () => {
     expect(s.run("return #GAMES")).toBe("0");
   });
 
+  it("leaves reservers who are not in the group out of the roll, and names them", () => {
+    const s = withReserve("Boss", true);
+    cmd(s, "open");
+    for (const name of ["Ann", "Bob", "Cy"]) addon(s, name, "ADD|19364|Ashkandi");
+    s.run(`function IsInGroup() return true end; NS.groupMembers = function() return HERE end; HERE = { "Boss", "Ann", "Cy" }`);
+    cmd(s, `roll ${SWORD}`);
+    expect(s.run("return table.concat(GAMES, '|')")).toBe("Ann,Cy");
+    expect(sent(s, "Ashkandi: not in the group, so not in the roll: Bob.")).not.toBe("0");
+    s.run(`GAMES = {}; HERE = { "Boss", "Bob" }`);
+    cmd(s, `roll ${SWORD}`);
+    expect(sent(s, "Ashkandi: only Bob is here with a reserve for it.")).not.toBe("0");
+    s.run(`HERE = { "Boss" }`);
+    cmd(s, `roll ${SWORD}`);
+    expect(s.run("return #GAMES .. CHAT_LOG[#CHAT_LOG]")).toBe("0Nobody here reserved it. Hand it out like any other item.");
+  });
+
   it("does not tell the group a roll-off started when Guilded Games or no group blocks it", () => {
     const s = withReserve("Boss", true);
     cmd(s, "open");

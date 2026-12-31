@@ -27,6 +27,7 @@ jobs:
           DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
           DISCORD_TOKEN: placeholder
           DISCORD_CLIENT_ID: '1'
+          DISCORD_GUILD_ID: '1'
           HOSTED_PILOT: 'false'
           HOSTED_GUILD_IDS: ''
       - name: Keep the pictures on this branch

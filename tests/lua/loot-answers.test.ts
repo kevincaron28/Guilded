@@ -129,10 +129,10 @@ describe("rolls in chat", () => {
     const s = officer("council");
     s.run(`NS.runCommand("rolls Lionheart Helm 20")`);
     s.run(`fire_event("CHAT_MSG_SYSTEM", "Kev rolls 41 (1-100)"); fire_event("CHAT_MSG_SYSTEM", "Ann rolls 77 (1-100)"); fire_event("CHAT_MSG_SYSTEM", "Zed rolls 99 (1-99)")`);
-    expect(s.run("return ROWS()")).toBe("1/Ann/main spec/rolled 77, +0/-\n2/Kev/main spec/rolled 41, +0/-\n3/Zed/off-spec/rolled 99, +0/-");
+    expect(s.run("return ROWS()")).toBe(["/|cffffd100Main spec (2)|r///-", "1/Ann/rolled 77/+0/-", "2/Kev/rolled 41/+0/-", "/|cffffd100Off-spec (1)|r///-", "1/Zed/rolled 99/+0/-"].join("\n"));
     expect(s.run("return BOARD.head.text")).toContain("(rolls in chat) - 20s left");
     s.run(`for _, t in ipairs(TIMERS) do if t.seconds == 20 then t.fn() end end`);
-    expect(s.run("return ROWS()").split("\n")[0]).toBe("1/Ann/main spec/rolled 77, +0/[Award]");
+    expect(s.run("return ROWS()").split("\n")[1]).toBe("1/Ann/rolled 77/+0/[Award]");
     s.run(`PRESS("Ann"); PRESS("Ann")`);
     expect(s.run("return LAST()")).toBe("Ann/Lionheart Helm/0");
     expect(s.run("return tostring(NS.council.current)")).toBe("nil");

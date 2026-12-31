@@ -7,7 +7,7 @@
 --   PRIORITY  every item has a set GP price; it goes to the highest PR of the players who want
 --             it, and they pay that price (Modules/Council.lua, priority kind)
 --   MS_OS_PLUS1  main spec before off-spec; whoever already won a main-spec item in this raid (+1)
---             comes after the others, and a tie is rolled (Modules/Council.lua, msos kind). No GP.
+--             comes after the others: one announcement, one /roll each (Modules/Council.lua, roll kind). No GP.
 --
 -- Which core is being run: the raid the bot expects next (its core), or the one you pick with
 -- /guilded core <name>. With no core the guild's default system is used.
@@ -27,7 +27,7 @@ local MODE_LABEL = {
   EPGP = "GP bids", COUNCIL = "loot council", RESERVE = "soft reserves", PRIORITY = "EPGP priority (set prices)",
   MS_OS_PLUS1 = "MS > OS rolls, +1"
 }
-local DEFAULT_SECONDS = { EPGP = 30, COUNCIL = 60, PRIORITY = 45, MS_OS_PLUS1 = 45 }
+local DEFAULT_SECONDS = { EPGP = 30, COUNCIL = 60, PRIORITY = 45, MS_OS_PLUS1 = 30 }
 
 local function L(text) return ns.L and ns.L(text) or text end
 
@@ -394,10 +394,10 @@ function loot.drop(args)
     call("council", { "start", item, tostring(seconds) })
   elseif mode == "MS_OS_PLUS1" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
-    if not (ns.council and ns.council.startMainOff) then ns.message(L("Priority loot is not loaded.")) return end
+    if not (ns.council and ns.council.startRolls) then ns.message(L("Priority loot is not loaded.")) return end
     -- The +1 count belongs to a raid: without one every player would stay at 0 all night.
     if ns.getActiveRaid and not ns.getActiveRaid() then ns.message(L("Start the raid first with /guilded start: the +1 count is kept per raid.")) return end
-    ns.council.startMainOff(item, seconds)
+    ns.council.startRolls(item, seconds)
   elseif mode == "PRIORITY" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
     if loot.pricingContext() and ns.getActiveRaid and not ns.getActiveRaid() then

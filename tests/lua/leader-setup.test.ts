@@ -230,7 +230,7 @@ describe("the loot page", () => {
     s.run(`M.saveLoot("MS_OS_PLUS1", "Main raid")`);
     expect(s.run(`return M.core().mode .. "|" .. NS.loot.mode() .. "|" .. NS.loot.label(NS.loot.mode())`)).toBe("MS_OS_PLUS1|MS_OS_PLUS1|MS > OS rolls, +1");
     s.run(`NS.runCommand("sim start"); NS.runCommand("drop Cape")`);
-    expect(s.run(`return NS.council.current.kind`)).toBe("msos");
+    expect(s.run(`return NS.council.current.kind`)).toBe("roll");
     s.run(`NS.council.current = nil; NS.runCommand("end"); NS.runCommand("sim clear")`);
   });
 

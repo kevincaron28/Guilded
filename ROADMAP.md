@@ -94,27 +94,32 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 ## Leaderboards easier to read — requested 31 December 2026 (Kevin: "The leaderboards website and scoring is a bit hecticle the way everything is layout go page by page on the webisite while researching and suggest upgrades", then "Build all five")
 
-State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Kevin was sent before and after pictures and said "Merge and go live" (31 December). It goes in and live right after the 10.4.0 release, not before. No score, rank or formula changes, and every old address keeps working.
+State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin: "Merge and go live"), since the bot restart of 6:30 PM Eastern on commit 698a5163. Seen on the live site after it, on a phone and a computer width, in English and French. Pages behind a sign-in were not looked at. No score, rank or formula changes, and every old address keeps working.
 
 | # | Upgrade | State |
 | --- | --- | --- |
-| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Live since 31 December (#2086) |
+| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Live since 31 December (#2086) |
+| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Live since 31 December (#2086) |
+| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Live since 31 December (#2086) |
+| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Live since 31 December (#2086) |
 
 **On the phone app** (Kevin, 31 December 2026: "make sure this carries over to the mobile application"). The app draws its own leaderboard screens from the bot's JSON, so the website change does not reach it and does not break it.
 
 | # | Part | State |
 | --- | --- | --- |
-| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
-| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; merge only after the bot is live |
-| 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | Live since 31 December (#2086) |
+| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; waits for Kevin's yes |
+| 3 | Send it to phones as an update inside app 1.3.1, now that Google has approved 1.3.1 and the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+
+**Left from the five upgrades** (seen on the live pages, 31 December 2026):
+
+- **Best run per dungeon, on player pages:** the table keeps the shortest run of each dungeon, so a run that stopped after two bosses hides a full, scored one, and only one wing of Stratholme, Dire Maul or Blackrock Spire shows. It was already so before the upgrades. Keep one row per wing, and the best scored run, else the fastest full clear (`src/services/public-leaderboard.ts`, the `best` map of the player page). The score at the top of the page is right.
+- **Race to 60 in French** writes the class in English ("Priest", "Warrior").
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 
-State on 31 December 2026: written with tests on the branch `fix/site-clarity-fixes`, built on top of `fix/leaderboards-easier-to-read`. Kevin, 31 December: "Merge and go live". It goes out with the five upgrades above, right after 10.4.0, in one bot restart. Not merged and not live yet. No score, rank or formula changes.
+State on 31 December 2026: merged (#2101, Kevin: "Merge and go live") and running since the same bot restart as the five upgrades above. No score, rank or formula changes.
 
 | # | Fix | What it does |
 | --- | --- | --- |
@@ -127,8 +132,8 @@ State on 31 December 2026: written with tests on the branch `fix/site-clarity-fi
 **Left from these five:**
 
 - **Addon, after 10.4.0:** `capitalized()` in `addon/Guilded/Util.lua` (and its copies in GuildedDuels and GuildedDungeons, and `Core.lua` line 82) takes the first byte of a name, so a first letter such as Ð or É is lost at each pass. It must take the whole first letter. Until then new runs keep arriving with cut names, and the website repairs only what it shows.
-- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done.
-- **Phone app:** the week's top runs print a bare score (`mobile/src/stats/StatsTab.tsx`, `SummaryCard`): add the word "score". The app's public guild page asks for `/g/<name>/guild.json`, which the website answers with 404 because the Worker does not forward that address (`worker/index.mjs`, `guildPage`).
+- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done. On the live site the role grades page still prints "Nø ubt" and Race to 60 "Nø øubt"; the PvP and guild pages print the whole name.
+- **Phone app:** the word "score" before the week's top runs, and guild pages that did not open (the Worker now forwards `/g/<name>/guild.json`), are in #2094.
 
 **Smaller fixes from the same review, not started** (numbers kept; the ones built above are marked):
 

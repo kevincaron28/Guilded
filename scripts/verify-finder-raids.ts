@@ -101,6 +101,8 @@ async function send(world: World, userId: string, target: string, fields: Record
   return a.state;
 }
 const refused = async (work: Promise<unknown>, text: RegExp) => assert.rejects(work, (error: unknown) => error instanceof MemberAnswerError && text.test(error.message));
+/** This server's raids only: the database also holds what the scripts before this one made. */
+const raidsHere = (world: World) => prisma.raid.count({ where: { guildId: world.guild.id } });
 const day = nextDays(ZONE, 5, "en")[3]!.value;
 const posts = (world: World, name: string) => world.discord.messagesIn(world.channel(name));
 const form = (over: Record<string, string> = {}) => ({ raid: "hyjal", day, time: "7:00", loot: "MS_OS_PLUS1", note: "", ...over });
@@ -227,28 +229,28 @@ for (const language of ["en", "fr"] as const) {
   await refused(send(world, LEADER, world.core!.id, form({ time: "8 pm" })), language === "fr" ? /déjà un raid/ : /already has a raid/);
   // Another size takes that raid's seats; a core with no channel of its own posts nowhere.
   await send(world, LEADER, world.core!.id, form({ raid: "onyxia", time: "9 pm" }));
-  assert.equal((await prisma.raid.findFirstOrThrow({ where: { title: { startsWith: "Onyxia" } } })).healerLimit, 8);
-  const alt = await prisma.raidCore.findFirstOrThrow({ where: { name: "Alt Night" } });
+  assert.equal((await prisma.raid.findFirstOrThrow({ where: { guildId: world.guild.id, title: { startsWith: "Onyxia" } } })).healerLimit, 8);
+  const alt = await prisma.raidCore.findFirstOrThrow({ where: { guildId: world.guild.id, name: "Alt Night" } });
   const nowhere = await send(world, LEADER, alt.id, form({ raid: "barrow", time: "9 pm" }));
   assert.match(nowhere.last.content, language === "fr" ? /rien n'est publié/ : /nothing was posted/);
   assert.equal(posts(world, "raid-signup").length, 0);
 
   // 6. A core's officer who leads nothing else: open raids and that core only. A member who guesses the form's id gets nothing.
   assert.deepEqual(values((await pickRaid(world, CORE_OFFICER)).last), ["open", world.core!.id]);
-  const before = await prisma.raid.count();
+  const before = await raidsHere(world);
   const wrongCore = await send(world, CORE_OFFICER, alt.id, form({ time: "10 pm" })); assert.match(wrongCore.last.content, /access/);
   await send(world, MEMBER, world.core!.id, form({ time: "10 pm" }));
   assert.equal((await pickFor(world, MEMBER, world.core!.id)).modal, null);
-  assert.equal(await prisma.raid.count(), before);
+  assert.equal(await raidsHere(world), before);
   await prisma.raidCore.update({ where: { id: alt.id }, data: { archivedAt: new Date() } });
-  await send(world, LEADER, alt.id, form({ time: "10 pm" })); assert.equal(await prisma.raid.count(), before);
+  await send(world, LEADER, alt.id, form({ time: "10 pm" })); assert.equal(await raidsHere(world), before);
 
   // 7. Raid Leaders only: members lose the choice, a form already open is refused, a core's officer keeps the core.
   world = await server(language, { cores: true, leadersOnly: true });
   assert.ok(!values(await menu(world, MEMBER)).includes("RAID"));
   assert.match((await send(world, MEMBER, "open", form({ time: "8 pm" }))).last.content, language === "fr" ? /seuls les chefs de raid/ : /only Raid Leaders/);
   assert.deepEqual(values((await pickRaid(world, CORE_OFFICER)).last), [world.core!.id]);
-  await send(world, LEADER, "open", form({ time: "8 pm" })); assert.equal(await prisma.raid.count(), 1);
+  await send(world, LEADER, "open", form({ time: "8 pm" })); assert.equal(await raidsHere(world), 1);
 
   // 8. No signup channel: members are not offered it, a Raid Leader is told what to set. No cores: a Raid Leader gets the form at once.
   world = await server(language, { channel: false });

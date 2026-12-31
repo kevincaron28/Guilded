@@ -46,7 +46,7 @@ export async function fillCoreWeeklyRaids(database: PrismaClient, guildId: strin
       }
       pending.push({
         guildId, coreId, weeklyOccurrence, title: `Raid — ${core.name}`, description: core.description,
-        scheduledAt: occurrence.scheduledAt, createdBy: core.weeklyCreatedBy, repeatWeekly: false,
+        scheduledAt: occurrence.scheduledAt, plannedEndAt: occurrence.plannedEndAt, createdBy: core.weeklyCreatedBy, repeatWeekly: false,
         tankLimit: core.tankLimit, healerLimit: core.healerLimit, dpsLimit: core.dpsLimit
       });
     }
@@ -70,7 +70,7 @@ export async function fillGuildWeeklyRaids(database: PrismaClient, guildId: stri
 // raid /lead create core: makes (the core's limits, planned absences applied), posted in the core's signup channel by the
 // durable post job. It has no weekly identity, so the weekly fill never claims or repeats it.
 export async function createCoreOneOffRaid(database: PrismaClient, guildId: string, coreId: string,
-  input: { scheduledAt: Date; title?: string | null; description?: string | null; createdBy: string; preset?: string }) {
+  input: { scheduledAt: Date; plannedEndAt?: Date | null; title?: string | null; description?: string | null; createdBy: string; preset?: string }) {
   const core = await database.raidCore.findFirst({ where: { id: coreId, guildId }, select: { name: true, description: true, archivedAt: true, tankLimit: true, healerLimit: true, dpsLimit: true } });
   if (!core) throw new Error("Raid core not found in this guild.");
   if (core.archivedAt) throw new Error("ARCHIVED");
@@ -80,7 +80,7 @@ export async function createCoreOneOffRaid(database: PrismaClient, guildId: stri
   const coreSize = seats.every(limit => limit != null) ? seats.reduce<number>((sum, limit) => sum + limit!, 0) : null;
   const preset = input.preset && presetComposition(input.preset).raidSize !== coreSize ? input.preset : undefined;
   const raid = await createRaidService(database).create({
-    guildId, coreId, title: (input.title?.trim() || `Raid — ${core.name}`).slice(0, 100), scheduledAt: input.scheduledAt,
+    guildId, coreId, title: (input.title?.trim() || `Raid — ${core.name}`).slice(0, 100), scheduledAt: input.scheduledAt, plannedEndAt: input.plannedEndAt ?? null,
     createdBy: input.createdBy, ...(preset ? { preset } : {}), ...(description ? { description } : {})
   });
   await enqueueDiscordJob(database, guildId, `raid:${raid.id}`, "RAID_POST", { raidId: raid.id });

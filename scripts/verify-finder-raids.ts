@@ -43,10 +43,14 @@ async function server(language: "en" | "fr", options: { cores?: boolean; channel
 }
 type World = Awaited<ReturnType<typeof server>>;
 
-/** One press or form by one person. `half`: what they press when asked morning or evening. */
-function act(world: World, userId: string, customId: string, extra: Record<string, unknown> = {}, half?: "evening" | "morning") {
+/** What someone answers to the questions about the date (commands/when.ts): a button, or the date form opened, looked at and sent. Then nothing: it expires. */
+type Answer = "evening" | "morning" | "ok" | { date: string; time: string; see?: (form: any) => void };
+const BUTTON = { evening: "when-pm:", morning: "when-am:", ok: "when-ok:" };
+/** One press or form by one person. */
+function act(world: World, userId: string, customId: string, extra: Record<string, unknown> = {}, ...answers: Answer[]) {
   const { discord } = world, member = discord.guild.members.cache.get(userId)!;
-  const state: { last: any; all: any[]; modal: any } = { last: null, all: [], modal: null };
+  const state: { last: any; all: any[]; modal: any; forms: any[] } = { last: null, all: [], modal: null, forms: [] };
+  let formOpen = false;
   const accept = (payload: any) => {
     const json = JSON.parse(JSON.stringify({ ...(state.last ?? {}), ...payload, ...(payload.components ? { components: payload.components.map((c: any) => c.toJSON?.() ?? c) } : {}) }));
     assert.equal(messageProblem(json), null);
@@ -57,14 +61,24 @@ function act(world: World, userId: string, customId: string, extra: Record<strin
     editReply: async (p: any) => { assert.ok(i.deferred || i.replied); accept(p); }, followUp: async (p: any) => accept(p),
     deferReply: async () => { assert.ok(!i.deferred && !i.replied); i.deferred = true; }, deferUpdate: async () => { i.deferred = true; },
     showModal: async (m: any) => { assert.ok(!i.deferred && !i.replied); i.replied = true; state.modal = m.toJSON(); modalProblem(state.modal); },
-    fetchReply: async () => ({ awaitMessageComponent: async ({ filter }: any) => {
-      const ids = state.last.components.flatMap((row: any) => row.components.map((c: any) => c.custom_id));
-      const id = ids.find((one: string) => half && one.startsWith(half));
-      if (!id) throw new Error("expired");
+    fetchReply: async () => ({ awaitMessageComponent: ({ filter }: any) => {
+      // While the date form is open nobody presses anything else.
+      if (formOpen) return new Promise(() => undefined);
+      const answer = answers.shift();
+      if (!answer) return Promise.reject(new Error("expired"));
+      const ids: string[] = state.last.components.flatMap((row: any) => row.components.map((c: any) => c.custom_id));
+      const id = ids.find((one) => one.startsWith(typeof answer === "string" ? BUTTON[answer] : "when-fix:"));
+      assert.ok(id, `no such button in ${JSON.stringify(state.last)}`);
       assert.ok(!filter({ user: { id: OTHER }, customId: id }), "somebody else's press is ignored");
-      const press = { user: { id: userId }, customId: id, deferUpdate: async () => undefined };
+      const press = { user: { id: userId }, customId: id, id: discord.id(), isModalSubmit: () => false, update: async (p: any) => accept(p),
+        showModal: async (m: any) => { formOpen = true; const modal = m.toJSON(); modalProblem(modal); state.forms.push(modal); if (typeof answer !== "string") answer.see?.(modal); },
+        awaitModalSubmit: async ({ filter: mine }: any) => {
+          const sent = { customId: state.forms.at(-1).custom_id, user: { id: userId }, isModalSubmit: () => true, deferUpdate: async () => { formOpen = false; }, fields: { getTextInputValue: (name: "date" | "time") => (answer as { date: string; time: string })[name] } };
+          assert.ok(mine(sent) && !mine({ ...sent, user: { id: OTHER } }));
+          return sent;
+        } };
       assert.ok(filter(press));
-      return press;
+      return Promise.resolve(press);
     } }), ...extra };
   return { i, state };
 }
@@ -81,8 +95,8 @@ async function menu(world: World, userId: string) { const a = act(world, userId,
 const values = (screen: any): string[] => screen.components[0].components[0].options.map((o: any) => o.value);
 async function pickRaid(world: World, userId: string) { const a = act(world, userId, "dguide:kind", { values: ["RAID"] }); await handleDungeonGuideSelect(a.i); return a.state; }
 async function pickFor(world: World, userId: string, target: string) { const a = act(world, userId, "dguide:raidfor", { values: [target] }); await handleFinderRaidSelect(a.i); return a.state; }
-async function send(world: World, userId: string, target: string, fields: Record<string, string>, half?: "evening" | "morning") {
-  const a = act(world, userId, `dguide:raid:${target}`, { fields: { fields: new Map(Object.keys(fields).map((key) => [key, 1])), getTextInputValue: (id: string) => fields[id] ?? "", getStringSelectValues: (id: string) => fields[id] ? [fields[id]] : [] } }, half);
+async function send(world: World, userId: string, target: string, fields: Record<string, string>, ...answers: Answer[]) {
+  const a = act(world, userId, `dguide:raid:${target}`, { fields: { fields: new Map(Object.keys(fields).map((key) => [key, 1])), getTextInputValue: (id: string) => fields[id] ?? "", getStringSelectValues: (id: string) => fields[id] ? [fields[id]] : [] } }, ...answers);
   await handleFinderRaidModal(a.i);
   return a.state;
 }
@@ -103,7 +117,7 @@ for (const language of ["en", "fr"] as const) {
   shots[`${language}-open-form`] = opened.modal;
   const sent = await send(world, MEMBER, "open", form({ note: language === "fr" ? "rerolls bienvenus" : "alts welcome" }), "evening");
   shots[`${language}-half`] = sent.all[0]; shots[`${language}-open-done`] = sent.last;
-  assert.equal(sent.all[0].components[0].components.length, 2);
+  assert.equal(sent.all[0].components[0].components.length, 3);
   const open = await prisma.raid.findFirstOrThrow({ where: { guildId: world.guild.id }, include: { leader: true } });
   assert.equal(open.title, "Hyjal Summit"); assert.equal(open.open, true); assert.equal(open.coreId, null); assert.equal(open.publicPug, false);
   assert.equal(localParts(open.scheduledAt, ZONE).hour, 19); assert.equal(open.leader?.discordUserId, MEMBER);
@@ -121,7 +135,8 @@ for (const language of ["en", "fr"] as const) {
   assert.match(third.last.content, language === "fr" ? /déjà 2 raids ouverts/ : /already have 2 open raids/);
   shots[`${language}-limit`] = third.last;
   assert.equal(await prisma.raid.count({ where: { guildId: world.guild.id } }), 2);
-  await refused(send(world, LEADER, "open", form({ time: "soon" })), language === "fr" ? /pas compris/ : /could not read/);
+  const unread = await send(world, LEADER, "open", form({ time: "soon" }));
+  assert.match(unread.all[0].content, language === "fr" ? /pas compris/ : /couldn't read/); shots[`${language}-unread`] = unread.all[0];
   const unanswered = await send(world, LEADER, "open", form());
   assert.match(unanswered.last.content, language === "fr" ? /expiré/ : /expired/);
   assert.equal(await prisma.raid.count({ where: { guildId: world.guild.id } }), 2);
@@ -134,16 +149,51 @@ for (const language of ["en", "fr"] as const) {
   shots[`${language}-edit-form`] = edit.state.modal;
   const boxes = Object.fromEntries(edit.state.modal.components.map((row: any) => [row.components[0].custom_id, row.components[0].value ?? ""]));
   assert.equal(boxes["time"], `${day} 19:00`);
-  const submitEdit = (userId: string, time: string, half?: "evening" | "morning") => { const a = act(world, userId, edit.state.modal.custom_id, { fields: { getTextInputValue: (id: string) => id === "time" ? time : boxes[id] ?? "" } }, half); return handleOfficerModal(a.i).then(() => a.state.last); };
+  const submitEdit = (userId: string, time: string, ...answers: Answer[]) => { const a = act(world, userId, edit.state.modal.custom_id, { fields: { getTextInputValue: (id: string) => id === "time" ? time : boxes[id] ?? "" } }, ...answers); return handleOfficerModal(a.i).then(() => a.state.last); };
   await submitEdit(MEMBER, `${day} 20:00`);
   assert.equal((await prisma.raid.findUniqueOrThrow({ where: { id: open.id } })).healerLimit, 5, "a new hour keeps the seats");
   assert.equal(localParts((await prisma.raid.findUniqueOrThrow({ where: { id: open.id } })).scheduledAt, ZONE).hour, 20);
   await submitEdit(MEMBER, `${language === "fr" ? "demain" : "tomorrow"} 8:30`, "evening");
   assert.deepEqual([20, 30], (({ hour, minute }) => [hour, minute])(localParts((await prisma.raid.findUniqueOrThrow({ where: { id: open.id } })).scheduledAt, ZONE)));
+  // An end added, kept with a new hour on the raid's own day, then taken out of the box.
+  const now = async () => prisma.raid.findUniqueOrThrow({ where: { id: open.id } });
+  const clock = (date: Date | null) => { if (!date) return null; const { hour, minute, day } = localParts(date, ZONE); return [day, hour, minute]; };
+  const on = Number(day.slice(8)), next = Number(nextDays(ZONE, 5, "en")[4]!.value.slice(8));
+  const edited = await submitEdit(MEMBER, language === "fr" ? `${day} 20h à 0h30` : `${day} 8pm to 12:30am`);
+  assert.deepEqual([clock((await now()).scheduledAt), clock((await now()).plannedEndAt)], [[on, 20, 0], [next, 0, 30]]);
+  assert.match(edited.content, language === "fr" ? /:F> à <t:/ : /:F> to <t:/);
+  assert.match(JSON.stringify(posts(world, "raid-signup")[0]), language === "fr" ? /:F> à <t:\d+:t>/ : /:F> to <t:\d+:t>/);
+  await submitEdit(MEMBER, language === "fr" ? "21h à 23h" : "9pm to 11pm");
+  assert.deepEqual([clock((await now()).scheduledAt), clock((await now()).plannedEndAt)], [[on, 21, 0], [on, 23, 0]]);
+  await submitEdit(MEMBER, `${day} 21:00`);
+  assert.equal((await now()).plannedEndAt, null);
+  // A date that can be two days: nothing moves until it is fixed, and what was typed is still in the form.
+  let refill: any = null;
+  await submitEdit(MEMBER, "05/01 20h", { date: language === "fr" ? "12 mars" : "Mar 12", time: "20h", see: (one) => { refill = one; } }, "ok");
+  assert.deepEqual(refill.components.map((label: any) => label.component.value), ["05/01", "20h"]);
+  assert.equal(clock((await now()).scheduledAt)![0], 12);
   assert.match((await submitEdit(OTHER, `${day} 21:00`)).content, /Only Officers/);
   const stranger = act(world, OTHER, editId); await handleOfficerButton(stranger.i); assert.equal(stranger.state.modal, null);
   const noCancel = act(world, OTHER, `raidlead:${open.id}:CANCEL`); await handleLeaderPanelButton(noCancel.i);
   assert.equal((await prisma.raid.findUniqueOrThrow({ where: { id: open.id } })).status, "PLANNED");
+
+  // 3b. "Other date…": the day is typed, shown in full, then posted with its end, past midnight.
+  assert.equal(opened.modal.components[1].component.options.at(-1).value, "other");
+  await prisma.raid.updateMany({ where: { guildId: world.guild.id, NOT: { id: open.id } }, data: { status: "CANCELLED" } });
+  let blank: any = null;
+  const far = await send(world, MEMBER, "open", form({ day: "other", time: language === "fr" ? "20h à 0h30" : "8 pm to 12:30 am" }),
+    { date: language === "fr" ? "20 janv" : "jan 20", time: language === "fr" ? "20h à 0h30" : "8 pm to 12:30 am", see: (one) => { blank = one; } }, "ok");
+  assert.deepEqual(blank.components.map((label: any) => label.component.value ?? null), [null, language === "fr" ? "20h à 0h30" : "8 pm to 12:30 am"]);
+  shots[`${language}-other-ask`] = far.all[0]; shots[`${language}-other-form`] = blank; shots[`${language}-other-check`] = far.all[1]; shots[`${language}-other-done`] = far.last;
+  const typedDay = await prisma.raid.findFirstOrThrow({ where: { guildId: world.guild.id }, orderBy: { createdAt: "desc" } });
+  assert.deepEqual([clock(typedDay.scheduledAt), clock(typedDay.plannedEndAt)], [[20, 20, 0], [21, 0, 30]]);
+  shots[`${language}-other-post`] = structuredClone(posts(world, "raid-signup").at(-1));
+  await prisma.raid.delete({ where: { id: typedDay.id } });
+  // Left at the check: nothing is posted.
+  const count = await prisma.raid.count();
+  assert.match((await send(world, MEMBER, "open", form({ day: "other" }), { date: "jan 20", time: "8pm" })).last.content, language === "fr" ? /expiré/ : /expired/);
+  assert.equal(await prisma.raid.count(), count);
+  await prisma.raid.updateMany({ where: { guildId: world.guild.id }, data: { status: "PLANNED" } });
 
   // 4. Its leader leaves the server: the raid stays, asks for a leader, and the officers' log says so.
   const log: string[] = [];

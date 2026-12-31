@@ -145,6 +145,7 @@ const STRINGS = {
   "openRaid.tooMany": { en: "You already have {count} open raids planned. Run or cancel one first.", fr: "Tu as déjà {count} raids ouverts prévus. Fais-en un ou annule-le d'abord." },
   "openRaid.leadersOnly": { en: "On this server, only Raid Leaders and officers post raids. Ask one of them.", fr: "Sur ce serveur, seuls les chefs de raid et les officiers publient des raids. Demande à l'un d'eux." },
   "openRaid.panel.edit": { en: "✏️ Edit", fr: "✏️ Modifier" },
+  "when.expired": { en: "Nothing was saved: the question about the date expired. Try again when you are ready.", fr: "Rien n'a été enregistré : la question sur la date a expiré. Réessaie quand tu veux." },
   "openRaid.leaderLeft": { en: "👑 {name} left the server. **{raid}** ({when}) stays planned and now needs a leader: a signed-up member presses 👑 Lead on the post, or an officer cancels it.", fr: "👑 {name} a quitté le serveur. **{raid}** ({when}) reste prévu et n'a plus de meneur : un membre inscrit appuie sur 👑 Mener sur la publication, ou un officier l'annule." },
   "openRaid.panel.title": { en: "👑 Leader panel for **{raid}**.", fr: "👑 Panneau du meneur pour **{raid}**." },
   "openRaid.panel.notLeader": { en: "Only this raid's leader (or a Raid Leader) can do that.", fr: "Seul le meneur de ce raid (ou un chef de raid) peut faire ça." },

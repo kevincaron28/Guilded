@@ -24,6 +24,9 @@ import { markGuildChanged } from "../services/standings-feed.js";
 import { addEnemy, enemySwitches, loadGankLogEmbed, removeEnemy, suggestEnemy, ENEMY_NAME_MAX, ENEMY_NOTE_MAX, type EnemyOutcome } from "../services/enemy-list.js";
 import { loadPvpGroups, pvpGroupLine } from "../services/pvp-group.js";
 import { createPvpGroupFromModal, PVP_FORM_ACTION, pvpGroupModal, showPvpLooking } from "./pvp-group.js";
+import { t as tr } from "../i18n.js";
+import { discordWhen } from "../services/raid-time.js";
+import { askWhen } from "./when.js";
 
 /** Officer switches for the world PvP extras (all on by default); the value picks the GuildSettings column. */
 const WORLD_PVP_EXTRAS = [
@@ -42,7 +45,7 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
     .addChannelOption(o => o.setName("channel").setDescription("Existing channel defining who can see this group").setRequired(true).addChannelTypes(ChannelType.GuildText))
     .addStringOption(o => o.setName("mode").setDescription("Format").setRequired(true).addChoices(...["casual", "rated", "blitz"].map(value => ({ name: value, value }))))
     .addStringOption(o => o.setName("map").setDescription("Map or random queue").setRequired(true).setMaxLength(70))
-    .addStringOption(o => o.setName("start").setDescription("ISO start with offset, e.g. 2026-11-05T20:00:00-05:00").setRequired(true))
+    .addStringOption(o => o.setName("start").setDescription("When, e.g. friday 8pm to 10pm").setRequired(true))
     .addIntegerOption(o => o.setName("min-level").setDescription("Minimum level").setRequired(true).setMinValue(10).setMaxValue(90))
     .addIntegerOption(o => o.setName("max-level").setDescription("Maximum level").setRequired(true).setMinValue(10).setMaxValue(90))
     .addStringOption(o => o.setName("faction").setDescription("Faction").setRequired(true).addChoices(...["Alliance", "Horde"].map(value => ({ name: value, value }))))
@@ -307,17 +310,19 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
   if (sub === "create") {
     const channel = await requireTeamChannel(i.guild, command?.options.getChannel("channel", true).id ?? input?.channelId ?? i.channelId ?? "", actor);
     if (!normalRealm()) throw new Error(t("Battleground groups are off on Hardcore realms.", "Les groupes de champs de bataille sont désactivés sur les royaumes Hardcore."));
-    const start = text("start", true);
-    if (!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(start)) throw new Error(t("Include the time zone offset (for example 2026-11-20T20:00-05:00).", "Inclus le décalage horaire (par exemple 2026-11-20T20:00-05:00)."));
+    const lang = fr ? "fr" as const : "en" as const;
+    const settings = await prisma.guildSettings.findUnique({ where: { guildId: ctx.guildId }, select: { timezone: true } });
+    const when = await askWhen(i, { time: text("start", true) }, { zone: settings?.timezone ?? "America/Toronto", lang, expired: tr(lang, "when.expired") });
+    if (!when) return;
     const guild = await prisma.guild.findUniqueOrThrow({ where: { id: ctx.guildId }, select: { gameEdition: true } });
     const mode = text("mode", true);
     const session = await createBattleground(prisma, ctx.guildId, {
-      name: text("name", true), channelId: channel.id, startsAt: new Date(start), durationMinutes: 120,
+      name: text("name", true), channelId: channel.id, startsAt: when.start, durationMinutes: when.end ? Math.round((when.end.getTime() - when.start.getTime()) / 60_000) : 120,
       tanks: integer("tanks") ?? 0, healers: integer("healers") ?? 1, dps: integer("dps") ?? (mode === "blitz" ? 1 : 4),
       plan: { version: 1, edition: guild.gameEdition, realmType: "normal", mode, map: text("map", true),
         minLevel: integer("min-level", true), maxLevel: integer("max-level", true), faction: text("faction", true) },
     });
-    await i.editReply({ content: t(`Created planning session ${session.id}. View /bg view; join /bg join.`, `Séance créée : ${session.id}. Voir /bg view; inscription /bg join.`), allowedMentions: { parse: [] } });
+    await i.editReply({ components: [], content: t(`Created planning session ${session.id}: ${discordWhen(when, lang)}. View /bg view; join /bg join.`, `Séance créée : ${session.id}, ${discordWhen(when, lang)}. Voir /bg view; inscription /bg join.`), allowedMentions: { parse: [] } });
     return;
   }
   if (sub === "mine" || sub === "upcoming") {
@@ -370,7 +375,7 @@ export function battlegroundCreateModal(mode: string, faction: string, fr: boole
   return new ModalBuilder().setCustomId(`${BG_PREFIX}${guildId}:create-form:${mode}:${faction}`).setTitle(fr ? "Planifier un champ de bataille" : "Plan a battleground")
     .addComponents(bgField("name", fr ? "Nom du groupe" : "Group name", fr ? "Groupe du vendredi" : "Friday group", 50),
       bgField("map", fr ? "Carte ou file aléatoire" : "Map or random queue", fr ? "Aléatoire" : "Random", 70),
-      bgField("start", fr ? "Début avec décalage horaire" : "Start with timezone offset", "2026-11-05T20:00:00-05:00", 40),
+      bgField("start", fr ? "Date et heure, avec ou sans la fin" : "Date and time, with or without the end", fr ? "vendredi 20h à 22h" : "friday 8pm to 10pm", 60),
       bgField("levels", fr ? "Niveaux minimum-maximum" : "Minimum-maximum levels", mode === "blitz" ? "90-90" : "10-19", 7),
       bgField("roles", fr ? "Places tank/heal/DPS" : "Tank/healer/DPS slots", mode === "blitz" ? "0/1/1" : "0/1/4", 8));
 }

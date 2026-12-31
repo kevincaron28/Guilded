@@ -1420,6 +1420,8 @@ model Raid {
   title           String
   description     String?
   scheduledAt     DateTime
+  // When it is planned to end, if somebody said so (31 Dec 2026). Null: no end shown, as for every raid made before. endedAt is when it did end.
+  plannedEndAt    DateTime?
   status          RaidStatus       @default(PLANNED)
   // Created by /testraid; removed by /testraid cleanup.
   isTest          Boolean          @default(false)

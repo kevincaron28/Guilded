@@ -14,11 +14,11 @@ import { MemberAnswerError } from "../services/member-answer.js";
 import { DEFAULT_OPEN_RAID_LOOT, OPEN_RAID_LOOT, isOpenRaidLoot, lootLabel } from "../services/open-raid.js";
 import { raidPresetLabel, raidPresetsForEdition } from "../services/raid-presets.js";
 import { privateRaidNote } from "../services/raid-recruit.js";
-import { nextDays, readStartTime, zonedTime } from "../services/raid-time.js";
+import { discordWhen, whenOf, type When } from "../services/raid-time.js";
 import { createRaidService } from "../services/raid.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { checkCoreAccess, hasCurrentPermission } from "./core-access.js";
-import { askMorningOrEvening } from "./morning-evening.js";
+import { askWhen, dayOptions, timeLabel } from "./when.js";
 import { openRaidRefusal } from "./raid-open.js";
 import { openRaidPostNote, syncSignupEmbed } from "./raid.js";
 
@@ -126,8 +126,7 @@ export function raidForm(lang: Lang, settings: Settings, core?: { id: string; na
     .addOptions(presets.slice(0, 25).map(preset => ({ label: sizeName(preset, lang), value: preset.id, default: preset.id === usual?.id,
       description: `${seats(preset).tankLimit} tanks, ${seats(preset).healerLimit} ${pick(lang, "healers", "heals")}, ${seats(preset).dpsLimit} DPS` })));
   const days = new StringSelectMenuBuilder().setCustomId("day").setPlaceholder(pick(lang, "Pick the day", "Choisis le jour")).setRequired(true)
-    .addOptions(nextDays(zoneOf(settings), FINDER_RAID_DAYS, lang, now));
-  const time = new TextInputBuilder().setCustomId("time").setPlaceholder(pick(lang, "e.g. 7 pm", "ex. 19h")).setStyle(TextInputStyle.Short).setMaxLength(12).setRequired(true);
+    .addOptions(dayOptions(zoneOf(settings), FINDER_RAID_DAYS, lang, now));
   const note = new TextInputBuilder().setCustomId("note").setPlaceholder(pick(lang, "e.g. alts welcome, first bosses only", "ex. rerolls bienvenus, premiers boss seulement")).setStyle(TextInputStyle.Short).setMaxLength(200).setRequired(false);
   const loot = new StringSelectMenuBuilder().setCustomId("loot").setRequired(true)
     .addOptions(OPEN_RAID_LOOT.map(method => ({ label: lootLabel(lang, method)!.slice(0, 100), value: method, default: method === DEFAULT_OPEN_RAID_LOOT })));
@@ -136,22 +135,9 @@ export function raidForm(lang: Lang, settings: Settings, core?: { id: string; na
     .addLabelComponents(
       new LabelBuilder().setLabel("Raid").setDescription(pick(lang, "Sets the number of tanks, healers and DPS", "Fixe le nombre de tanks, heals et DPS")).setStringSelectMenuComponent(raids),
       new LabelBuilder().setLabel(pick(lang, "Day", "Jour")).setStringSelectMenuComponent(days),
-      new LabelBuilder().setLabel(pick(lang, "Start time", "Heure de début")).setDescription(pick(lang, `Server time (${zoneOf(settings)})`, `Heure du serveur (${zoneOf(settings)})`).slice(0, 100)).setTextInputComponent(time),
+      timeLabel(zoneOf(settings), lang),
       ...(core ? [] : [new LabelBuilder().setLabel(pick(lang, "Loot", "Butin")).setStringSelectMenuComponent(loot)]),
       new LabelBuilder().setLabel(pick(lang, "Note (optional)", "Note (facultatif)")).setTextInputComponent(note));
-}
-
-/** The raid's start from the form, asking morning or evening for a bare "7:00". Null: the question was left unanswered. */
-async function startOf(interaction: ModalSubmitInteraction, day: string, typed: string, zone: string, lang: Lang): Promise<Date | null> {
-  const clock = readStartTime(typed);
-  const date = day.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!clock || !date) throw new MemberAnswerError(pick(lang, `I could not read "${typed}" as a time. Try 7 pm or 19:00, then press **Post a group** again.`,
-    `Je n'ai pas compris l'heure « ${typed} ». Essaie 19h ou 19h30, puis appuie encore sur **Créer un groupe**.`));
-  const typedStart = zonedTime(Number(date[1]), Number(date[2]), Number(date[3]), clock.hour, clock.minute, zone);
-  const start = clock.unclear ? await askMorningOrEvening(interaction, typedStart, zone, lang) : typedStart;
-  if (!start) return null;
-  if (start.getTime() <= Date.now()) throw new MemberAnswerError(pick(lang, "That time has already passed. Pick a later one: press **Post a group** again.", "Cette heure est déjà passée. Choisis-en une autre : appuie encore sur **Créer un groupe**."));
-  return start;
 }
 
 /** The form sent: posts the open raid, or plans the core's private one. */
@@ -172,19 +158,19 @@ export async function handleFinderRaidModal(interaction: ModalSubmitInteraction)
   const core = target === OPEN ? null : await prisma.raidCore.findFirst({ where: { id: target, guildId: guild.id, archivedAt: null }, select: CORE_SELECT });
   if (target !== OPEN && !core) { await interaction.editReply({ content: coreGone(lang) }); return; }
   if (core && !await checkCoreAccess(interaction, core)) return;
-  const scheduledAt = await startOf(interaction, chosen("day"), interaction.fields.getTextInputValue("time"), zoneOf(settings), lang);
-  if (!scheduledAt) { await interaction.editReply({ content: pick(lang, "No raid was posted: the question expired.", "Aucun raid publié : la question a expiré."), components: [] }); return; }
-  const input = { guildId: guild.id, preset, scheduledAt, note, lang };
+  const when = await askWhen(interaction, { date: chosen("day"), time: interaction.fields.getTextInputValue("time") }, { zone: zoneOf(settings), lang,
+    expired: pick(lang, "No raid was posted: the question expired.", "Aucun raid publié : la question a expiré."), confirm: pick(lang, "✅ Yes, post the raid", "✅ Oui, publier le raid") });
+  if (!when) return;
+  const input = { guildId: guild.id, preset, when, note, lang };
   const content = core ? await planCoreRaid(interaction, interaction.guild, core, input) : await postOpenRaid(interaction, interaction.guild, chosen("loot"), input);
   await interaction.editReply({ content, components: [] });
 }
 
-interface RaidInput { guildId: string; preset: { id: string; name: string; raidSize: number }; scheduledAt: Date; note: string; lang: Lang }
-const whenText = (date: Date) => { const at = Math.floor(date.getTime() / 1000); return `<t:${at}:F> (<t:${at}:R>)`; };
+interface RaidInput { guildId: string; preset: { id: string; name: string; raidSize: number }; when: When; note: string; lang: Lang }
 const raidName = (preset: RaidInput["preset"], lang: Lang) => preset.id.startsWith("group") ? pick(lang, `${preset.raidSize}-player raid`, `Raid à ${preset.raidSize} joueurs`) : preset.name;
 
 async function postOpenRaid(interaction: ModalSubmitInteraction, discordGuild: DiscordGuild, loot: string, input: RaidInput): Promise<string> {
-  const { guildId, lang, scheduledAt } = input;
+  const { guildId, lang } = input, scheduledAt = input.when.start;
   // As /raid open: on a server with several in-game guilds, only that guild's members.
   const context = await requireGuildContext(interaction);
   if (!context) return pick(lang, "This only works inside the server.", "Ça ne marche que dans le serveur.");
@@ -194,27 +180,27 @@ async function postOpenRaid(interaction: ModalSubmitInteraction, discordGuild: D
     throw new MemberAnswerError(pick(lang, "You already posted this raid for that time.", "Tu as déjà publié ce raid à cette heure."));
   }
   const raid = await createRaidService(prisma).create({
-    guildId, title, scheduledAt, createdBy: interaction.user.id, open: true, preset: input.preset.id, leaderMemberId: context.memberId,
+    guildId, title, scheduledAt, plannedEndAt: input.when.end, createdBy: interaction.user.id, open: true, preset: input.preset.id, leaderMemberId: context.memberId,
     lootMethod: isOpenRaidLoot(loot) ? loot : DEFAULT_OPEN_RAID_LOOT, ...(isOpenRaidLoot(loot) ? {} : { lootDefault: true }), ...(input.note ? { description: input.note } : {})
   });
   await syncSignupEmbed(discordGuild, guildId, raid.id);
   const settings = await guildService.getSettings(guildId);
-  return [`✅ **${raid.title}** · ${whenText(raid.scheduledAt)}`, await openRaidPostNote(discordGuild, raid.id, settings?.raidSignupChannelId, lang),
+  return [`✅ **${raid.title}** · ${discordWhen(whenOf(raid), lang)}`, await openRaidPostNote(discordGuild, raid.id, settings?.raidSignupChannelId, lang),
     pick(lang, "You lead it: pick your role on the post like everyone else. To edit or cancel it, press **👑 Lead** there.",
       "C'est toi qui le mènes : choisis ton rôle sur le message, comme tout le monde. Pour le modifier ou l'annuler, appuie sur **👑 Mener** au même endroit.")].join("\n");
 }
 
 async function planCoreRaid(interaction: ModalSubmitInteraction, discordGuild: DiscordGuild, core: { id: string; name: string }, input: RaidInput): Promise<string> {
-  const { guildId, lang, scheduledAt } = input;
+  const { guildId, lang } = input, scheduledAt = input.when.start;
   if (await prisma.raid.findFirst({ where: { guildId, coreId: core.id, scheduledAt, status: "PLANNED", isTest: false }, select: { id: true } })) {
     throw new MemberAnswerError(pick(lang, `**${core.name}** already has a raid at that time.`, `**${core.name}** a déjà un raid à cette heure.`));
   }
-  const raid = await createCoreOneOffRaid(prisma, guildId, core.id, { scheduledAt, title: `${input.preset.id.startsWith("group") ? "Raid" : input.preset.name} — ${core.name}`,
+  const raid = await createCoreOneOffRaid(prisma, guildId, core.id, { scheduledAt, plannedEndAt: input.when.end, title: `${input.preset.id.startsWith("group") ? "Raid" : input.preset.name} — ${core.name}`,
     description: input.note, createdBy: interaction.user.id, preset: input.preset.id });
   await createAuditService(prisma).record({ guildId, actorId: interaction.user.id, action: "CORE_OFFICER", entityId: core.id,
     metadata: { change: "one-off-raid", from: "group-finder", raidId: raid.id, title: raid.title, scheduledAt: raid.scheduledAt.toISOString() } });
   await syncSignupEmbed(discordGuild, guildId, raid.id);
-  return [`✅ **${raid.title}** · ${whenText(raid.scheduledAt)}`, await privateRaidNote(prisma, guildId, core.id, lang)].join("\n");
+  return [`✅ **${raid.title}** · ${discordWhen(whenOf(raid), lang)}`, await privateRaidNote(prisma, guildId, core.id, lang)].join("\n");
 }
 
 /** Someone left the Discord server: their open raids stay, without them as leader. The post asks for a new one and the officers' log says so. */

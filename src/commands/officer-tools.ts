@@ -8,8 +8,8 @@ import { hasPermission, isCoreOfficer } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { createRaidService } from "../services/raid.js";
 import { RAID_PRESETS } from "../services/raid-presets.js";
-import { formatRaidTime, parseRaidTime, typedRaidTime, unclearMorning } from "../services/raid-time.js";
-import { askMorningOrEvening } from "./morning-evening.js";
+import { discordEnd, discordWhen, formatRaidTime, typedWhen, whenOf } from "../services/raid-time.js";
+import { askWhen } from "./when.js";
 import { createCoreApplicationChannel } from "../services/core-channels.js";
 import { syncCoreRoster } from "../services/raid-core.js";
 import { cleanCharacterName } from "../services/character-display.js";
@@ -137,8 +137,8 @@ async function audit(deps: OfficerDeps, guildId: string, actorId: string, action
   await createAuditService(deps.db).record({ guildId, actorId, action, entityId, metadata });
 }
 
-const raidLine = (raid: { title: string; status: string; scheduledAt: Date; signupsCloseAt: Date | null }, lang: "en" | "fr") =>
-  `**${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:f> · ${raid.status}${raid.status === "PLANNED" && raid.signupsCloseAt && raid.signupsCloseAt.getTime() <= Date.now() ? ` · 🔒 ${pick(lang, "signups locked", "inscriptions verrouillées")}` : ""}`;
+const raidLine = (raid: { title: string; status: string; scheduledAt: Date; plannedEndAt?: Date | null; signupsCloseAt: Date | null }, lang: "en" | "fr") =>
+  `**${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:f>${discordEnd(raid.plannedEndAt, lang)} · ${raid.status}${raid.status === "PLANNED" && raid.signupsCloseAt && raid.signupsCloseAt.getTime() <= Date.now() ? ` · 🔒 ${pick(lang, "signups locked", "inscriptions verrouillées")}` : ""}`;
 
 function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signupsCloseAt: Date | null; coreId?: string | null; recruitingAt?: Date | null; repeatWeekly?: boolean; weeklyOccurrence?: string | null }, lang: "en" | "fr") {
   if (raid.status === "CANCELLED") return [row(button(officerId("raid", raid.id, "reopen"), pick(lang, "Reopen raid", "Rouvrir le raid"), ButtonStyle.Success),
@@ -214,7 +214,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
         await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("raid", raid.id)).setTitle(pick(lang, "Edit raid details", "Modifier le raid")).addComponents(
           field("title", pick(lang, "Title", "Titre"), raid.title, true),
           // Prefilled in a form the time reader takes back, so changing only the hour works.
-          field("time", pick(lang, "Date and time (e.g. friday 8pm)", "Date et heure (ex. vendredi 20h)"), typedRaidTime(raid.scheduledAt, timezone), true),
+          field("time", pick(lang, "Date and time (e.g. jan 15 8pm to 11pm)", "Date et heure (ex. 15 janvier 20h à 23h)"), typedWhen(whenOf(raid), timezone, lang), true),
           field("size", pick(lang, "Raid size (10/20/25/30/40, blank = keep)", "Taille (10/20/25/30/40, vide = garder)"), size, false, TextInputStyle.Short, 3),
           field("notes", pick(lang, "Notes", "Notes"), raid.description ?? "", false, TextInputStyle.Paragraph, 1000)));
         return;
@@ -396,7 +396,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
     case "oneoff":
       if (core.archivedAt) { await reply(interaction, pick(lang, "This core is archived: unarchive it first.", "Ce core est archivé : désarchive-le d'abord.")); return; }
       await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id, "oneoff")).setTitle(pick(lang, "One-off raid", "Raid ponctuel")).addComponents(
-        field("time", pick(lang, "Date and time (e.g. saturday 8pm)", "Date et heure (ex. samedi 20h)"), "", true),
+        field("time", pick(lang, "Date and time (e.g. saturday 8pm to 11pm)", "Date et heure (ex. samedi 20h à 23h)"), "", true),
         field("title", pick(lang, "Title", "Titre"), `Raid — ${core.name}`, false),
         field("notes", pick(lang, "Notes (optional)", "Notes (facultatif)"), "", false, TextInputStyle.Paragraph, 1000)));
       return;
@@ -612,15 +612,13 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
       const sameSize = seats.every(limit => limit != null) && Number(sizeText) === seats.reduce<number>((sum, limit) => sum + limit!, 0);
       const preset = sizeText && !sameSize ? SIZES.get(Number(sizeText)) : undefined;
       if (sizeText && !sameSize && !preset) throw new Error(pick(lang, "Raid size must be 10, 20, 25, 30 or 40.", "La taille doit être 10, 20, 25, 30 ou 40."));
-      let scheduledAt = timeText && timeText !== typedRaidTime(raid.scheduledAt, timezone) && timeText !== formatRaidTime(raid.scheduledAt, timezone, lang) ? parseRaidTime(timeText, timezone) : undefined;
-      if (scheduledAt && unclearMorning(timeText)) {
-        const asked = await askMorningOrEvening(interaction, scheduledAt, timezone, lang);
-        if (!asked) { await interaction.editReply({ content: pick(lang, "Nothing was changed: the question expired.", "Rien n'a été modifié : la question a expiré."), components: [] }); return; }
-        scheduledAt = asked;
-      }
+      // The box as it was filled in changes nothing; an end taken out of it takes the raid's end off.
+      const when = timeText && timeText !== typedWhen(whenOf(raid), timezone, lang) ? await askWhen(interaction, { time: timeText }, { zone: timezone, lang, sameDay: raid.scheduledAt,
+        expired: pick(lang, "Nothing was changed: the question expired.", "Rien n'a été modifié : la question a expiré."), confirm: pick(lang, "✅ Yes, move the raid", "✅ Oui, déplacer le raid") }) : undefined;
+      if (when === null) return;
       const updated = await createRaidService(deps.db).edit(raid.id, guildId, {
         ...(title && title !== raid.title ? { title } : {}),
-        ...(scheduledAt ? { scheduledAt } : {}),
+        ...(when ? { scheduledAt: when.start, plannedEndAt: when.end } : {}),
         ...(notes !== (raid.description ?? "") ? { description: notes || null } : {}),
         ...(preset ? { tankLimit: preset.tankLimit, healerLimit: preset.healerLimit, dpsLimit: preset.dpsLimit } : {})
       });
@@ -629,20 +627,19 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
         after: { title: updated.title, scheduledAt: updated.scheduledAt.toISOString(), ...(preset ? { size: preset.raidSize } : {}) }
       });
       await deps.refreshRaid(interaction, guildId, raid.id);
-      await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${updated.title}**${scheduledAt ? ` · <t:${Math.floor(updated.scheduledAt.getTime() / 1000)}:F>` : ""}`, components: [] });
+      await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${updated.title}**${when ? ` · ${discordWhen(whenOf(updated), lang)}` : ""}`, components: [] });
       return;
     }
     const core = await deps.db.raidCore.findFirst({ where: { id: id.entityId, guildId } });
     if (!core) { await interaction.editReply({ content: missing }); return; }
     if (id.form === "oneoff") {
       const timezone = (await guildService.getSettings(guildId))?.timezone ?? "America/Toronto";
-      let scheduledAt: Date;
-      try { scheduledAt = parseRaidTime(interaction.fields.getTextInputValue("time").trim(), timezone); }
-      catch { throw new MemberAnswerError(pick(lang, "I could not read that date and time. Try e.g. \"saturday 8pm\" or \"2027-01-09 20:00\".", "Je n'ai pas compris cette date et heure. Essaie p. ex. « samedi 20h » ou « 2027-01-09 20:00 ».")); }
-      if (scheduledAt.getTime() <= Date.now()) throw new MemberAnswerError(pick(lang, "That time has passed: pick a future date.", "Cette heure est passée : choisis une date à venir."));
+      const when = await askWhen(interaction, { time: interaction.fields.getTextInputValue("time") }, { zone: timezone, lang,
+        expired: pick(lang, "No raid was made: the question expired.", "Aucun raid créé : la question a expiré."), confirm: pick(lang, "✅ Yes, post the raid", "✅ Oui, publier le raid") });
+      if (!when) return;
       let raid;
       try {
-        raid = await createCoreOneOffRaid(deps.db, guildId, core.id, { scheduledAt, title: interaction.fields.getTextInputValue("title"), description: interaction.fields.getTextInputValue("notes"), createdBy: actorId });
+        raid = await createCoreOneOffRaid(deps.db, guildId, core.id, { scheduledAt: when.start, plannedEndAt: when.end, title: interaction.fields.getTextInputValue("title"), description: interaction.fields.getTextInputValue("notes"), createdBy: actorId });
       } catch (error) {
         if (error instanceof Error && error.message === "ARCHIVED") throw new MemberAnswerError(pick(lang, "This core is archived: unarchive it first.", "Ce core est archivé : désarchive-le d'abord."));
         throw error;
@@ -651,7 +648,7 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
       // Posted now in the core's signup channel, as the weekly dates editor does.
       const { runDiscordJobs } = await import("../services/discord-jobs.js");
       await runDiscordJobs(interaction.client).catch(() => undefined);
-      await interaction.editReply({ content: `✅ ${pick(lang, "Raid created", "Raid créé")}: **${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>\n${await privateRaidNote(deps.db, guildId, core.id, lang)}\n-# ${pick(lang, "Core members get priority, as on its weekly raids.", "Les membres du core ont la priorité, comme pour ses raids hebdomadaires.")}` });
+      await interaction.editReply({ components: [], content: `✅ ${pick(lang, "Raid created", "Raid créé")}: **${raid.title}** · ${discordWhen(whenOf(raid), lang)}\n${await privateRaidNote(deps.db, guildId, core.id, lang)}\n-# ${pick(lang, "Core members get priority, as on its weekly raids.", "Les membres du core ont la priorité, comme pour ses raids hebdomadaires.")}` });
       return;
     }
     if (id.form === "minimums") {

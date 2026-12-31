@@ -611,7 +611,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
     select: {
-      id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } }, gameEventRef: true,
+      id: true, title: true, scheduledAt: true, plannedEndAt: true, description: true, core: { select: { name: true } }, gameEventRef: true,
       // Open raids (services/open-raid.ts): the loot method and the leader's character, for the addon's Signups page.
       open: true, lootMethod: true, leaderMemberId: true, calendarUnlinked: true,
       leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
@@ -639,6 +639,8 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
       // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
       id: raid.id, title: raid.title.slice(0, raid.gameEventRef ? 40 : 30), at: raid.scheduledAt.toISOString(),
+      // (31 Dec 2026) The planned end, when somebody set one: the phone app shows it.
+      ...(raid.plannedEndAt ? { end: raid.plannedEndAt.toISOString() } : {}),
       // (14 Dec 2026) The raid's hour in the server's time zone: the hour an officer's addon writes into the in-game calendar.
       wall: wallText(raid.scheduledAt, timezone ?? DEFAULT_ZONE),
       ...(raid.gameEventRef ? { gref: raid.gameEventRef.slice(0, 80) } : {}),

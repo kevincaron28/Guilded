@@ -1,6 +1,6 @@
 # 10.4.0 release acceptance
 
-Status: prepared 31 December 2026 (Kevin, 31 December 2026: "we need to release everything we are holding back today and do a polish round to make sure everything is perfect"). Merging this PR, the bot redeploy, the GitHub release, uploading to CurseForge and the Microsoft Store submission wait for the in-game checks below and Kevin's typed OK.
+Status: prepared 31 December 2026 (Kevin, 31 December 2026: "we need to release everything we are holding back today and do a polish round to make sure everything is perfect"). Merging this PR, the bot redeploy, the GitHub release, uploading to CurseForge and the Microsoft Store submission wait for the in-game checks below; Kevin allowed the release if they pass.
 
 | Provider | State |
 | --- | --- |
@@ -21,6 +21,8 @@ Status: prepared 31 December 2026 (Kevin, 31 December 2026: "we need to release 
 - `npx tsc --noEmit -p .`, `npx eslint .`, `node addon/Guilded/validate-addon.mjs`, `npx vitest run`, the addon zips, the edition zips of all five versions and the Windows release artifact check: results in the PR's CI.
 
 ## Checks owed in game, before the release
+
+The list the PC session follows, with what not to press: docs/V10_4_0_PC_STEPS.md.
 
 One officer character on WoW Forever, WoW started from zero after the install.
 
@@ -43,12 +45,6 @@ One officer character on WoW Forever, WoW started from zero after the install.
 
 - `/health` ok, botVersion 10.4.0; one "Guilded 10.4.0 is live" post per server.
 
-## Ship steps (PC session, after Kevin's OK)
+## Ship steps (after the game check passes)
 
-1. Merge the "Release 10.4.0" PR; wait for green CI on main.
-2. `redeploy-oracle.bat --yes` from `C:\Users\Kev\Desktop\Quebec Gold Bot` on clean, pulled main (it dumps the database first); check `127.0.0.1:8787/health`.
-3. Build the zips and installer at main (`node scripts/release/build-zips.mjs --apply`), then `gh release create v10.4.0 "%USERPROFILE%\Desktop\guilded-release-10.4.0\*" --title "Guilded 10.4.0" --notes-file docs\V10_4_0_RELEASE_NOTES.md --latest`.
-4. `node scripts/release/upload-installer.mjs --apply` (server and R2).
-5. `node scripts/release/curseforge.mjs` (dry run first), then `--apply`.
-6. Website PR: `site/releases.json` (10.4.0, installer size and sha256, `addonZips` from `SHA256SUMS`), signed with `node scripts/release/sign-feed.mjs --apply`; CurseForge pointers once approved.
-7. Microsoft Store: submit 10.4.0.0.
+Kevin, 31 December 2026, asked whether 10.4.0 may go out for everyone if the game check passes: "Yes, if it passes". In this order: merge the "Release 10.4.0" PR and wait for green CI on main; build the files; GitHub release v10.4.0; bot redeploy (its "is live" post links to that release); installer on the server and the mirror; website PR, signed; CurseForge; Microsoft Store 10.4.0.0. Each command: docs/V10_4_0_RELEASE_PC_STEPS.md.

@@ -57,7 +57,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   { id: "weekly", label: "Toggle weekly report", style: ButtonStyle.Secondary, help: "Turns the weekly guild report post on or off.", confirm: "Switch the weekly report for that server." },
   { id: "testmark", label: "Toggle test server", style: ButtonStyle.Secondary, help: "Test servers stay off public pages (or /guilded-console test).", confirm: "Switch the test-server mark for that server." },
   { id: "send", label: "Message admin channel", style: ButtonStyle.Primary, help: "Posts text you type to the server's private admin channel, signed as from the bot owner. Never sent automatically.", confirm: "Post your text to that server's admin channel." },
-  { id: "leave", label: "Leave server", style: ButtonStyle.Danger, help: "Makes the bot leave the server. You must type LEAVE to confirm. Not available for the home server.", confirm: "Remove the bot from that server." }
+  { id: "leave", label: "Leave server", style: ButtonStyle.Danger, help: "Leaves the server; a new invite waits for you. Type LEAVE to confirm. Not available for the home server.", confirm: "Remove the bot from that server." }
 ];
 export const actionInfo = (id: string): ActionInfo | undefined => ACTIONS.find(action => action.id === id);
 

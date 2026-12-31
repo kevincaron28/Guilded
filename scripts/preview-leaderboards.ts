@@ -198,3 +198,4 @@ for (const lang of ["en", "fr"]) for (const [name, path, open] of [["menu", "/le
 report["pages"] = list; report["checks"] = checks;
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 await browser.close(); server.close(); process.exit(0);
+// round 3

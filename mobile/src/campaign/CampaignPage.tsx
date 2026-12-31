@@ -48,7 +48,8 @@ import { keyTwists, newKeys, settleKey, type KeyOutcome } from "./keys";
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
-import { FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
+import "./loadingArt";
+import { DefeatScene, FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
 
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
 import { PRESS, appear } from "../game/motion";
@@ -319,7 +320,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   const more = !!a && (a.levelAfter > a.levelBefore || !!finished.season?.points || !!finished.season?.codex.found.length || a.bestHeat || a.bounties.length > 0 || a.bountyBonus > 0 || a.unlocked.length > 0);
   const betterInBag = save.bag.some((it) => itemScore(it) > (h.gear[it.slot] ? itemScore(h.gear[it.slot]!) : 0));
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
-    {result.won ? <VictoryScene zone={found.zone.id} height={tall} /> : null}
+    {result.won ? <VictoryScene zone={found.zone.id} height={tall} /> : <DefeatScene />}
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.resultPage, short && { paddingTop: 24 }]}>
       <Animated.View entering={appear()}><Outlined size={short ? 44 : result.won ? (title.length > 9 ? 52 : 62) : title.length > 9 ? 44 : 50} color={tone} edge={result.won ? "#6a2a00" : "#2a0808"} width={5}>{title}</Outlined></Animated.View>
       <Text style={[styles.resultStage, result.won && styles.resultStageWon]}>{found.stage.name[lang]}{r.firstClear ? ` · ${c(lang, "firstClear")}` : ""}</Text>
@@ -463,7 +464,7 @@ export const styles = StyleSheet.create({
   startText: { color: "#4a1802", fontWeight: "900", fontSize: 21, ...TITLE },
   ghostBtn: { minHeight: 46, borderWidth: 2, borderColor: "#ffb52e", borderBottomWidth: 4, borderBottomColor: "#7a4a10", borderRadius: 14, backgroundColor: "rgba(18,8,24,0.86)", paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   ghostText: { color: "#ffd98a", fontWeight: "800", fontSize: 17, ...TITLE },
-  resultWrap: { backgroundColor: "rgba(8,4,14,0.93)" },
+  resultWrap: { backgroundColor: "#0c0614" },
   resultPage: { padding: 22, paddingTop: 48, paddingBottom: 18 },
   resultTitle: { fontSize: 52, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, ...TITLE },
   resultStageWon: { color: "#fff3d8", fontWeight: "800", textShadowColor: "#000", textShadowRadius: 6 },
@@ -471,7 +472,7 @@ export const styles = StyleSheet.create({
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
   spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 8, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
   spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },
-  spoilWord: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  spoilWord: { color: "#d8cbb4", fontSize: 11, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 4 },
   rewardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },

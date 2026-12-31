@@ -104,18 +104,23 @@ describe("filling a core raid night", () => {
 });
 
 describe("two raids at the same time (a player in two cores)", () => {
-  it("looks for the player's other signups within 4 hours of this raid", async () => {
+  it("looks for the player's other signups around this raid, and keeps those that overlap it", async () => {
     const scheduledAt = new Date("2026-10-02T00:00:00Z");
     let query: { where: Record<string, unknown> } | undefined;
-    const database = {
-      raid: { findFirst: async () => ({ id: "r1", guildId: "g", scheduledAt }) },
-      raidSignup: { findMany: async (args: { where: Record<string, unknown> }) => { query = args; return []; } }
-    };
-    await createRaidService(database as never).clashingSignups("r1", "g", "m1");
+    const at = (hours: number, end?: number) => ({ raid: { title: `${hours}`, scheduledAt: new Date(scheduledAt.getTime() + hours * 3_600_000), plannedEndAt: end === undefined ? null : new Date(scheduledAt.getTime() + end * 3_600_000) } });
+    const clashes = async (plannedEndAt: Date | null, rows: unknown[]) => (await createRaidService({
+      raid: { findFirst: async () => ({ id: "r1", guildId: "g", scheduledAt, plannedEndAt }) },
+      raidSignup: { findMany: async (args: { where: Record<string, unknown> }) => { query = args; return rows; } }
+    } as never).clashingSignups("r1", "g", "m1")).map(row => row.raid.title);
+    // No end said: raids that start less than four hours apart, as before.
+    expect(await clashes(null, [at(-5), at(-3), at(0), at(3), at(4), at(6)])).toEqual(["-3", "0", "3"]);
+    // An end that was said counts instead: a two-hour raid leaves room for the next one, a six-hour one does not.
+    expect(await clashes(new Date(scheduledAt.getTime() + 2 * 3_600_000), [at(3)])).toEqual([]);
+    expect(await clashes(new Date(scheduledAt.getTime() + 6 * 3_600_000), [at(5), at(-5, 1), at(-3, -1)])).toEqual(["5", "-5"]);
     expect(CLASH_WINDOW_MS).toBe(4 * 3_600_000);
     expect(query?.where).toMatchObject({
       memberId: "m1", raidId: { not: "r1" }, status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] },
-      raid: { guildId: "g", status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gt: new Date("2026-10-01T20:00:00Z"), lt: new Date("2026-10-02T04:00:00Z") } }
+      raid: { guildId: "g", status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gt: new Date("2026-10-01T12:00:00Z"), lt: new Date("2026-10-02T12:00:00Z") } }
     });
   });
 });

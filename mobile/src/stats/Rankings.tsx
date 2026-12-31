@@ -94,7 +94,7 @@ export function PlayersBoard({ origin, lang, choice, onChoice, onScoring, onPick
     ]} /> : null}
     {!boards && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} /> : !boards ? <ActivityIndicator color={colors.gold} /> : <>
       <Card style={boardStyles.board}>
-        <View style={boardStyles.head}><Text style={boardStyles.label}>{w("players", lang)}</Text>
+        <View style={boardStyles.head}><Text style={[boardStyles.label, boardStyles.headLabel]}>{w("players", lang)}</Text>
           <Pressable onPress={onSearch} accessibilityRole="button" hitSlop={12} style={boardStyles.headLink}><Text style={common.textButtonLabel}>☆ {w("follow", lang)}</Text><Glyph name="next" /></Pressable></View>
         {!current?.characters.length ? <EmptyState art="pvp" message={w("none", lang)} /> : !rows.length ? <Text style={common.muted}>{w("noMatch", lang)}</Text>
           : <PlayerRows origin={origin} lang={lang} rows={firstRows(rows, whole)} onPick={onPick} />}
@@ -121,7 +121,7 @@ export function GuildsBoard({ origin, lang, choice, onChoice, onScoring, myGuild
     ]} /> : null}
     {!boards && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} /> : !boards ? <ActivityIndicator color={colors.gold} /> : <>
       <Card style={boardStyles.board}>
-        <View style={boardStyles.head}><Text style={boardStyles.label}>{w("guilds", lang)}</Text></View>
+        <View style={boardStyles.head}><Text style={[boardStyles.label, boardStyles.headLabel]}>{w("guilds", lang)}</Text></View>
         {!current?.guilds.length ? <EmptyState art="pvp" message={w("none", lang)} /> : !rows.length ? <Text style={common.muted}>{w("noMatch", lang)}</Text>
           : <GuildRows origin={origin} lang={lang} rows={firstRows(rows, whole)} myGuild={myGuild} onPick={onGuild} />}
       </Card>
@@ -134,7 +134,7 @@ export function GuildsBoard({ origin, lang, choice, onChoice, onScoring, myGuild
 
 export const boardStyles = StyleSheet.create({
   board: { gap: 0, paddingVertical: 10 },
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }, headLink: { flexDirection: "row", alignItems: "center", gap: 6 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 4 }, headLabel: { flex: 1 }, headLink: { flexDirection: "row", alignItems: "center", gap: 6 },
   label: { color: colors.gold, fontSize: 12, letterSpacing: 1.7, fontWeight: "700" },
   classIcon: { width: 22, height: 22, resizeMode: "contain" },
   search: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44 },

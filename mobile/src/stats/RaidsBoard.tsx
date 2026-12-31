@@ -135,9 +135,9 @@ const styles = StyleSheet.create({
   label: { color: colors.gold, fontSize: 12, letterSpacing: 1.7, fontWeight: "700" },
   mine: { backgroundColor: "rgba(212,175,55,0.12)", borderRadius: 8, borderLeftWidth: 3, borderLeftColor: colors.gold },
   pinned: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 12 },
-  pinnedText: { color: colors.gold, fontSize: 14, fontWeight: "700" },
+  pinnedText: { color: colors.gold, fontSize: 14, fontWeight: "700", flexShrink: 1 },
   group: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderColor: colors.line },
-  groupText: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  groupText: { color: colors.text, fontSize: 15, fontWeight: "600", flexShrink: 1 },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 8, marginBottom: 4, overflow: "hidden" },
   barFill: { height: 6, backgroundColor: colors.gold }
 });

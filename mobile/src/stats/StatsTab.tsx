@@ -61,7 +61,7 @@ function Overview({ origin, lang, myGuild, onSection, onPick, onGuild, onScoring
   const boards = useBoards(origin, lang, undefined);
   const summary = useSummary(origin, lang);
   const top = boards.data ? openBracket(boards.data.brackets, null) : undefined;
-  const head = (label: string, all: string, section: Section) => <View style={boardStyles.head}><Text style={boardStyles.label}>{`${label} · ${(top?.name ?? "").toUpperCase()}`}</Text>
+  const head = (label: string, all: string, section: Section) => <View style={boardStyles.head}><Text style={[boardStyles.label, boardStyles.headLabel]}>{`${label} · ${(top?.name ?? "").toUpperCase()}`}</Text>
     <Pressable onPress={() => onSection(section)} accessibilityRole="button" accessibilityLabel={all} hitSlop={12} style={boardStyles.headLink}><Text style={common.textButtonLabel}>{all}</Text><Glyph name="next" /></Pressable></View>;
   return <Screen onRefresh={async () => { await Promise.all([boards.reload(), summary.reload()]); }}>
     {!boards.data && boards.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={boards.retry} /> : !top ? <ActivityIndicator color={colors.gold} /> : <>

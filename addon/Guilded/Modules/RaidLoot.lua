@@ -318,11 +318,11 @@ function M.rollText(row)
   if (row.roll or 0) > 0 then return row.roll .. (word ~= "" and " " .. word or "") end
   return word
 end
-local function rollNames(row, spec, marks)
+local function rollNames(row, spec)
   local out = {}
   for _, r in ipairs(row.rolls or {}) do
     if r.spec == spec then
-      out[#out + 1] = shown(r.name) .. " " .. ((r.roll or 0) > 0 and tostring(r.roll) or "?") .. ((marks or (r.plus or 0) > 0) and string.format(" (+%d)", r.plus or 0) or "")
+      out[#out + 1] = shown(r.name) .. " " .. ((r.roll or 0) > 0 and tostring(r.roll) or "?") .. ((r.plus or 0) > 0 and string.format(" (+%d)", r.plus) or "")
     end
   end
   return out
@@ -428,7 +428,7 @@ function M.draw()
   local detail = {}
   if chosen then
     M.askRolls(chosen)
-    local main, off = rollNames(chosen, "m", true), rollNames(chosen, "o", true)
+    local main, off = rollNames(chosen, "m"), rollNames(chosen, "o")
     page.title:SetText(chosen.item)
     if #main > 0 then detail[#detail + 1] = "|cffffd100" .. string.format("%s (%d)", L("Main spec"), #main) .. "|r  " .. table.concat(main, ", ") end
     if #off > 0 then detail[#detail + 1] = "|cffffd100" .. string.format("%s (%d)", L("Off-spec"), #off) .. "|r  " .. table.concat(off, ", ") end

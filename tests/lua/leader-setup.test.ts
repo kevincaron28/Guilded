@@ -225,6 +225,15 @@ describe("the loot page", () => {
     expect(s.run(`return #NS.localGuild.rules().cores`)).toBe("1");
   });
 
+  it("offers MS over OS, +1, the rule most new guilds start with, and it runs the drop that way", () => {
+    const s = addon();
+    s.run(`M.saveLoot("MS_OS_PLUS1", "Main raid")`);
+    expect(s.run(`return M.core().mode .. "|" .. NS.loot.mode() .. "|" .. NS.loot.label(NS.loot.mode())`)).toBe("MS_OS_PLUS1|MS_OS_PLUS1|MS > OS rolls, +1");
+    s.run(`NS.runCommand("sim start"); NS.runCommand("drop Cape")`);
+    expect(s.run(`return NS.council.current.kind`)).toBe("msos");
+    s.run(`NS.council.current = nil; NS.runCommand("end"); NS.runCommand("sim clear")`);
+  });
+
   it("goes from the setup to the first loot given without another setting", () => {
     const s = addon();
     s.run(`NS.runCommand("setup leader"); W.go(2)

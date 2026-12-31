@@ -171,6 +171,17 @@ describe("item tooltip data", () => {
     expect(s.run(`local c = NS.getLootRules().cores; return c[1].offspec .. ":" .. c[1].minEp .. "|" .. c[2].offspec .. ":" .. c[2].minEp`)).toBe("25:100|100:0");
   });
 
+  it("uses the method the file names over the mode kept for older addons", () => {
+    const s = withSync();
+    s.run(`
+      GuildedStandings = { updatedAt = "2026-09-27T00:00:00Z", baseGp = 0, players = {} }
+      GuildedLoot = { default = "COUNCIL", defaultMethod = "MS_OS_PLUS1", cores = {
+        { id = "c1", name = "A", mode = "COUNCIL", method = "MS_OS_PLUS1", players = {} }, { id = "c2", name = "B", mode = "COUNCIL", method = "ODD", players = {} } } }
+      fire_event("PLAYER_ENTERING_WORLD")
+    `);
+    expect(s.run(`local r = NS.getLootRules(); return r.default .. "|" .. r.cores[1].mode .. "|" .. r.cores[2].mode`)).toBe("MS_OS_PLUS1|MS_OS_PLUS1|COUNCIL");
+  });
+
   it("has no loot rules when the file carries none", () => {
     const s = withSync();
     s.run(`GuildedStandings = { updatedAt = "2026-09-27T00:00:00Z", baseGp = 0, players = {} }; fire_event("PLAYER_ENTERING_WORLD")`);

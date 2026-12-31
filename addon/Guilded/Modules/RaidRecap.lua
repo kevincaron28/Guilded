@@ -192,7 +192,7 @@ local function lootOf(night)
   local db = ns.getDb and ns.getDb()
   for _, row in ipairs(db and db.loot or {}) do
     local at = type(row) == "table" and (type(row.at) == "number" and row.at or ns.util.isoEpoch(row.at)) or nil
-    if at and at >= night.startedAt - 600 and at <= night.lastAt + 1800 and type(row.item) == "string" and type(row.player) == "string" then
+    if at and not row.voided and at >= night.startedAt - 600 and at <= night.lastAt + 1800 and type(row.item) == "string" and type(row.player) == "string" then
       local item = plain(string.match(row.item, "%[(.-)%]") or row.item, 80)
       recorded[string.lower(item)] = true
       add(item, row.player)

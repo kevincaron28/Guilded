@@ -934,12 +934,13 @@ end
 
 -- Local guild: set up a guild's raid teams and loot without Discord, in three numbered steps, each
 -- with one line saying what it is for. Every button says what happened in chat.
-local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY" }
+local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1" }
 local LOOT_MODE_HELP = {
   EPGP = "GP bids: players earn EP for raiding and bid GP on each item; the highest bid wins and pays it.",
   COUNCIL = "Loot council: raiders answer BiS, upgrade or off-spec, and officers decide who gets the item.",
   RESERVE = "Soft reserves: players reserve items before the raid; when one drops, its reservers roll (SR = how many each).",
   PRIORITY = "EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it.",
+  MS_OS_PLUS1 = "MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled.",
 }
 local function buildLocalGuildPage(page)
   local y = 0
@@ -2055,7 +2056,7 @@ local TAB_DEFS = {
     link = function() if ns.openRosterAdmin then ns.openRosterAdmin() end end },
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
-  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
+  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true, MS_OS_PLUS1 = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
   { name = "Dungeons", label = "My season", hint = "your season score and your best run per dungeon", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
   { name = "Dungeon runs", label = "Runs", hint = "the run being recorded now and your recent runs", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("run") },
   { name = "Guild groups", label = "Groups", hint = "the guild's open groups from Discord and the phone: join or leave", group = "Dungeons", module = "groupfinder", build = function(page) if ns.groupFinder and ns.groupFinder.buildPage then ns.groupFinder.buildPage(page, { newLabel = newLabel, newButton = newButton, newEdit = newEdit, newCheck = newCheck, at = at, width = PAGE_WIDTH }) end end },
@@ -3110,7 +3111,7 @@ end
 selectTabByNameNow = function(name)
   if name == "Loot" and ns.loot and ns.loot.mode then
     local mode = ns.loot.mode()
-    if mode == "RESERVE" then name = "Reserves" elseif mode == "COUNCIL" or mode == "PRIORITY" then name = "Council" end
+    if mode == "RESERVE" then name = "Reserves" elseif mode == "COUNCIL" or mode == "PRIORITY" or mode == "MS_OS_PLUS1" then name = "Council" end
   end
   -- 9.6.8: the old season names open the Dungeons page of this window on My season.
   local dungeonTab

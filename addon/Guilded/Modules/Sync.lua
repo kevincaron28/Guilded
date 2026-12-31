@@ -293,9 +293,14 @@ local function cleanValues(source)
   return out
 end
 
+-- A method older addons do not know comes beside a mode they do (MS > OS rolls, +1).
+local function lootMethod(mode, method)
+  return method == "MS_OS_PLUS1" and method or tostring(mode or "EPGP")
+end
+
 local function adoptLootRules(file, updatedAt)
   local rules = {
-    updatedAt = updatedAt, default = tostring(file.default or "EPGP"), minimumBid = tonumber(file.minimumBid) or 10,
+    updatedAt = updatedAt, default = lootMethod(file.default, file.defaultMethod), minimumBid = tonumber(file.minimumBid) or 10,
     -- The guild keeps points per raid core only: an award needs a core (Core.lua refuses one without).
     coreOnly = file.coreOnly == true,
     values = cleanValues(file.values), cores = {}
@@ -325,7 +330,7 @@ local function adoptLootRules(file, updatedAt)
       end
       table.insert(rules.cores, {
         roster = roster,
-        id = tostring(core.id or ""), name = core.name, mode = tostring(core.mode or "EPGP"), pool = core.pool == true,
+        id = tostring(core.id or ""), name = core.name, mode = lootMethod(core.mode, core.method), pool = core.pool == true,
         reserves = tonumber(core.reserves) or 1, baseGp = baseGp, values = cleanValues(core.values), players = players,
         -- 4.6: the share of the price an off-spec win costs (percent) and the EP a player needs
         -- before priority counts them ahead of those below it.

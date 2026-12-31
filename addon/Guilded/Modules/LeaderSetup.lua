@@ -13,13 +13,14 @@ local M = {}
 ns.leaderSetup = M
 
 local DAY = 86400
-local MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY" }
+local MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1" }
 -- The same words as the Local guild page (Minimap.lua).
 local MODE_HELP = {
   EPGP = "GP bids: players earn EP for raiding and bid GP on each item; the highest bid wins and pays it.",
   COUNCIL = "Loot council: raiders answer BiS, upgrade or off-spec, and officers decide who gets the item.",
   RESERVE = "Soft reserves: players reserve items before the raid; when one drops, its reservers roll (SR = how many each).",
   PRIORITY = "EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it.",
+  MS_OS_PLUS1 = "MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled.",
 }
 
 M.STEPS = { "bot", "loot", "raid", "share" }

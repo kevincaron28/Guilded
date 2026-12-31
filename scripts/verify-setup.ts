@@ -17,6 +17,7 @@ const { executeConfig } = await import("../src/commands/settings.js");
 const { executeRaid } = await import("../src/commands/raid.js");
 const { withEdition } = await import("../src/services/edition-context.js");
 const { GAME_EDITIONS } = await import("../companion/game-edition.mjs");
+const { executeOfficerPanel, handleOfficerPanel, PANEL_SUBJECTS } = await import("../src/commands/officer-panel.js");
 const { prisma } = await import("../src/database.js");
 
 type Options = ConstructorParameters<typeof FakeDiscord>[0];
@@ -162,7 +163,40 @@ for (const french of [false, true]) {
   assert.match(shown, /America\/Toronto/);
   assert.doesNotMatch(shown, /create-all-channels|"disabled":true/, "nothing is left to create after the one-press setup");
 }
+// 7. The officer menu: every screen opens and every button answers, on an empty server and on one with a core and a raid.
+for (const french of [false, true]) for (const full of [false, true]) {
+  await clear();
+  const discord = server({ channels: [{ name: "general" }] });
+  const screen = await setup(discord, french);
+  const guildId = (await prisma.guild.findFirstOrThrow({ where: { discordId: FAKE_GUILD_ID } })).id;
+  if (full) {
+    const core = await prisma.raidCore.create({ data: { guildId, name: "Pull Before Ready", schedule: "Wednesday 8 PM" } });
+    await prisma.raid.create({ data: { guildId, coreId: core.id, title: "Barrow Deeps", createdBy: "test", scheduledAt: new Date(Date.now() + 86_400_000) } });
+  }
+  const typed = fakeCommand(discord, { command: "officer", sub: "panel" });
+  await executeOfficerPanel(typed.interaction);
+  const home = typed.last as unknown;
+  const answer = async (shown: unknown, id: string, values?: string[], ephemeral = true): Promise<unknown> => {
+    await handleOfficerPanel(typed.press(shown, id, values, ephemeral) as never);
+    return structuredClone(typed.last) as unknown;
+  };
+  for (const subject of PANEL_SUBJECTS) {
+    const opened = (await answer(home, `opanel:${guildId}:go-${subject.key}`, undefined, false)) as { components: { components: { custom_id: string; options?: { value: string }[] }[] }[] };
+    const pick = opened.components.flatMap((row) => row.components).find((part) => part.options);
+    assert.equal(Boolean(pick), full && Boolean(subject.pick), `${subject.key}: the list to pick from`);
+    if (pick) assert.ok(((await answer(opened, pick.custom_id, [pick.options![0]!.value])) as { components: unknown[] }).components.length, `${subject.key}: nothing opened for the pick`);
+    for (const tool of subject.tools) {
+      const before = typed.replies.length + typed.modals.length;
+      await answer(opened, `opanel:${guildId}:${tool.key}`);
+      assert.ok(typed.replies.length + typed.modals.length > before, `${tool.path} did not answer`);
+      assert.deepEqual(typed.open, [], `${tool.path} answers where everyone can read`);
+      if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}${full ? " full" : ""}] ${tool.path} →`, JSON.stringify((typed.last as { content?: string }).content ?? "").slice(0, 300));
+    }
+    await answer(opened, `opanel:${guildId}:home`);
+  }
+  assert.deepEqual(typed.refusals, []); assert.deepEqual(screen.refusals, []);
+}
 await clear();
 await prisma.$disconnect();
-console.log("Setup and settings: new, existing, restricted, older servers and every WoW version passed.");
+console.log("Setup and settings: new, existing, restricted, older servers, every WoW version and the officer menu passed.");
 process.exit(0);

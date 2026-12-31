@@ -6,6 +6,8 @@
 --   RESERVE   soft reserves: the reservers of a dropped item roll for it (Modules/Reserve.lua)
 --   PRIORITY  every item has a set GP price; it goes to the highest PR of the players who want
 --             it, and they pay that price (Modules/Council.lua, priority kind)
+--   MS_OS_PLUS1  main spec before off-spec; whoever already won a main-spec item in this raid (+1)
+--             comes after the others, and a tie is rolled (Modules/Council.lua, msos kind). No GP.
 --
 -- Which core is being run: the raid the bot expects next (its core), or the one you pick with
 -- /guilded core <name>. With no core the guild's default system is used.
@@ -20,11 +22,12 @@ ns = ns or {}
 local loot = {}
 ns.loot = loot
 
-local MODES = { EPGP = true, COUNCIL = true, RESERVE = true, PRIORITY = true }
+local MODES = { EPGP = true, COUNCIL = true, RESERVE = true, PRIORITY = true, MS_OS_PLUS1 = true }
 local MODE_LABEL = {
-  EPGP = "GP bids", COUNCIL = "loot council", RESERVE = "soft reserves", PRIORITY = "EPGP priority (set prices)"
+  EPGP = "GP bids", COUNCIL = "loot council", RESERVE = "soft reserves", PRIORITY = "EPGP priority (set prices)",
+  MS_OS_PLUS1 = "MS > OS rolls, +1"
 }
-local DEFAULT_SECONDS = { EPGP = 30, COUNCIL = 60, PRIORITY = 45 }
+local DEFAULT_SECONDS = { EPGP = 30, COUNCIL = 60, PRIORITY = 45, MS_OS_PLUS1 = 45 }
 
 local function L(text) return ns.L and ns.L(text) or text end
 
@@ -169,7 +172,7 @@ function loot.quoteFor(item)
     source = officerPrice ~= nil and "officer" or (override ~= nil and "override" or "slot"), provisional = override == nil and slot == "unknown" }
 end
 
--- "EPGP", "COUNCIL", "RESERVE" or "PRIORITY", and where that came from.
+-- "EPGP", "COUNCIL", "RESERVE", "PRIORITY" or "MS_OS_PLUS1", and where that came from.
 function loot.mode()
   local context = loot.pricingContext()
   if context then return context.mode, "core" end
@@ -184,6 +187,18 @@ end
 
 function loot.label(mode)
   return L(MODE_LABEL[mode] or mode)
+end
+
+-- The +1 count of the running raid: how many main-spec items a player won in it. An off-spec win
+-- never counts; an award recorded without an answer does (the bot counts the same way).
+function loot.plusOnes(name)
+  local raid, d = ns.getActiveRaid and ns.getActiveRaid(), ns.getDb and ns.getDb()
+  if not (raid and raid.id and d and name) then return 0 end
+  local count = 0
+  for _, row in pairs(d.loot or {}) do
+    if type(row) == "table" and row.raid == raid.id and row.player == name and row.response ~= "offspec" then count = count + 1 end
+  end
+  return count
 end
 
 function loot.reserveLimit()
@@ -374,6 +389,10 @@ function loot.drop(args)
   if mode == "COUNCIL" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
     call("council", { "start", item, tostring(seconds) })
+  elseif mode == "MS_OS_PLUS1" then
+    if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
+    if not (ns.council and ns.council.startMainOff) then ns.message(L("Priority loot is not loaded.")) return end
+    ns.council.startMainOff(item, seconds)
   elseif mode == "PRIORITY" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
     if loot.pricingContext() and ns.getActiveRaid and not ns.getActiveRaid() then
@@ -660,7 +679,7 @@ ns.commandHandlers["drop"] = function(args)
       if s then s.lootMode = wanted end
       ns.message(describe())
     else
-      ns.message(L("/guilded drop mode EPGP | COUNCIL | RESERVE | PRIORITY | auto"))
+      ns.message(L("/guilded drop mode EPGP | COUNCIL | RESERVE | PRIORITY | MS_OS_PLUS1 | auto"))
     end
     if ns.onLootChange then pcall(ns.onLootChange) end
     return

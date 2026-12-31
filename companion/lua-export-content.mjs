@@ -295,6 +295,8 @@ export function parseAddonExportDatabase(database, realm) {
       ...(row.at ? { awardedAt: row.at } : {}),
       ...(row.raid ? { raidRef: row.raid } : {}),
       ...(row.pricing ? { pricing: row.pricing } : {}),
+      // MS > OS rolls, +1: whether the win counts as a +1 (main spec) or not.
+      ...(row.response === "main" || row.response === "offspec" ? { response: row.response } : {}),
       ...(row.boss ? { boss: row.boss } : {})
     });
   }

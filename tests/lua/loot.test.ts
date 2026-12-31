@@ -253,3 +253,20 @@ describe("Loot.lua: what Home says when every core decides the same way (6.3)", 
     expect(s.run("return NS.loot.describe()")).toContain("the guild's default");
   });
 });
+
+describe("Loot.lua: MS > OS rolls, +1", () => {
+  it("starts its own kind of session, and counts main-spec wins of the running raid only", () => {
+    const s = withLoot();
+    s.run(`RULES.cores[1].mode = "MS_OS_PLUS1"
+      NS.council.startMainOff = function(item, seconds) CALLS[#CALLS + 1] = "msos:" .. item .. "|" .. seconds end
+      NS.getActiveRaid = function() return { id = "r1" } end
+      NS.getDb = function() return { loot = { { raid = "r1", player = "Ann", response = "main" }, { raid = "r1", player = "Ann" },
+        { raid = "r1", player = "Ann", response = "offspec" }, { raid = "r0", player = "Ann", response = "main" } } } end`);
+    pick(s, "Tuesday MC");
+    expect(s.run("return NS.loot.label(NS.loot.mode())")).toBe("MS > OS rolls, +1");
+    cmd(s, "drop", "Sword");
+    expect(calls(s)).toBe("msos:Sword|45");
+    expect(s.run("return NS.loot.plusOnes('Ann')")).toBe("2");
+    expect(s.run("return NS.loot.plusOnes('Bob')")).toBe("0");
+  });
+});

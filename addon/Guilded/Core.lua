@@ -1704,6 +1704,8 @@ local function recordLoot(args)
     at = now(), by = playerName(), raid = activeRaid and activeRaid.id,
     boss = bosses and bosses[#bosses] and bosses[#bosses].name or nil }
   if ns.lootAwardQuote then row.pricing = ns.lootAwardQuote end
+  -- MS > OS rolls, +1: "main" counts as a +1 in this raid, "offspec" does not (Council.lua).
+  if ns.lootAwardResponse then row.response = ns.lootAwardResponse end
   table.insert(db.loot, row)
   logEvent("LOOT", row)
   send("LOOT|" .. name .. "|" .. item .. "|" .. row.cost)

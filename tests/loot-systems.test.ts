@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseAddonExportText } from "../companion/lua-export-content.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { asLootMode, describeRules, effectiveRules, LOOT_MODES } from "../src/services/core-rules.js";
 import { createItemValueService, describeValues, GUILD_DEFAULT, parseItemValues } from "../src/services/item-values.js";
@@ -237,6 +238,19 @@ describe("the loot block written for the addon", () => {
     expect(lua).toContain('{ name = "Ann", ep = 300, gp = 90, account = "" },');
     expect(lua).toContain('{ name = "Jaina", member = "Kev", role = "TANK", spot = "main", backup = false },');
     expect(lua).toContain('{ name = "Anduin", member = "Kev", role = "HEALER", spot = "bench", backup = true },');
+  });
+
+  it("adds the real method next to a mode older addons know, only when there is one", () => {
+    const lua = standingsToLua({ ...BASE, loot: { ...LOOT, default: "COUNCIL", defaultMethod: "MS_OS_PLUS1", cores: [{ ...LOOT.cores[0], mode: "COUNCIL", method: "MS_OS_PLUS1" }] } });
+    expect(lua).toContain('default = "COUNCIL", defaultMethod = "MS_OS_PLUS1",');
+    expect(lua).toContain('mode = "COUNCIL", method = "MS_OS_PLUS1", pool = true,');
+    expect(standingsToLua({ ...BASE, loot: { ...LOOT, defaultMethod: 'x" evil' } })).not.toContain("defaultMethod");
+  });
+
+  it("sends whether a win was main or off-spec, and nothing it does not know", () => {
+    const row = (id: string, response: string) => `{ ["id"] = "${id}", ["player"] = "Ann", ["item"] = "Sword", ["cost"] = 0, ["at"] = "2026-12-31T00:00:00Z"${response ? `, ["response"] = "${response}"` : ""} }`;
+    const out = parseAddonExportText(`GuildedDB = { ["loot"] = { ${row("1", "main")}, ${row("2", "offspec")}, ${row("3", "")}, ${row("4", "bis")} } }`, "Realm") as { loot: { response?: string }[] };
+    expect(out.loot.map((entry) => entry.response)).toEqual(["main", "offspec", undefined, undefined]);
   });
 
   it("writes nil when the bot sent no rules", () => {

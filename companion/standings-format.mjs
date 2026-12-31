@@ -23,11 +23,14 @@ function pricingToLua(p) {
 }
 
 // How each raid core decides loot (see the addon's Modules/Loot.lua).
+// The real method when older addons do not know it (MS > OS rolls, +1): `mode` stays one they know.
+const methodToLua = (value, key) => value === "MS_OS_PLUS1" ? ` ${key} = "MS_OS_PLUS1",` : "";
+
 function lootToLua(loot) {
   if (!loot) return ["GuildedLoot = nil"];
   return [
     "GuildedLoot = {",
-    `  default = ${luaString(loot.default)},`,
+    `  default = ${luaString(loot.default)},${methodToLua(loot.defaultMethod, "defaultMethod")}`,
     // Every EP/GP entry needs a raid core: the addon refuses an award with no core chosen.
     `  coreOnly = ${loot.coreOnly ? "true" : "false"},`,
     `  minimumBid = ${Math.max(0, Math.trunc(loot.minimumBid ?? 10))},`,
@@ -37,7 +40,7 @@ function lootToLua(loot) {
     "  cores = {",
     ...(loot.cores ?? []).flatMap((core) => [
       "    {",
-      `      id = ${luaString(core.id)}, name = ${luaString(core.name)}, mode = ${luaString(core.mode)}, pool = ${core.separatePool ? "true" : "false"},`,
+      `      id = ${luaString(core.id)}, name = ${luaString(core.name)}, mode = ${luaString(core.mode)},${methodToLua(core.method, "method")} pool = ${core.separatePool ? "true" : "false"},`,
       `      reserves = ${Math.max(1, Math.trunc(core.reserves ?? 1))}, baseGp = ${Math.max(0, Math.trunc(core.baseGp ?? 0))},`,
       `      offspec = ${Math.max(0, Math.min(100, Math.trunc(core.offspecPercent ?? 50)))}, minEp = ${Math.max(0, Math.trunc(core.minEp ?? 0))},`,
       `      pricing = ${pricingToLua(core.pricing)},`,

@@ -36,10 +36,14 @@ local function councilList(gp)
   if not session then return nil end
   local items = {}
   for i, r in ipairs(ns.council.ranked()) do
-    local item = { name = r.name, answer = ns.council.answerText(session, r), pr = r.pr, note = table.concat(ns.council.notes(r), ", "), lit = r.reserved and true or false }
+    local item = { name = r.name, answer = ns.council.answerText(session, r), pr = session.kind ~= "msos" and r.pr or nil, note = table.concat(ns.council.notes(r), ", "), lit = r.reserved and true or false }
     if session.kind == "priority" then
       -- The highest priority (or the winner of the visible roll) is the only one who can get it, once the time is up.
       if not session.open and session.eligibleWinner == r.name then item.act, item.command, item.lit = "award", "council award " .. ns.util.nameArg(r.name), true end
+    elseif session.kind == "msos" then
+      -- Main spec, then the fewest +1, then the roll: the first in line is lit; officers can still name someone else.
+      if not session.open then item.act, item.command = "award", "council award " .. ns.util.nameArg(r.name) end
+      item.lit = session.eligibleWinner == r.name
     else
       item.act, item.command = "award", "council award " .. ns.util.nameArg(r.name) .. " " .. math.max(0, math.floor(tonumber(gp) or 0))
     end

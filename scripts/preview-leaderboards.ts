@@ -74,16 +74,17 @@ const boards = (await json<Boards>("/leaderboards/boards.json?dungeons=1&limit=5
 const top = boards.brackets.find((bracket) => bracket.key === "60")!.characters;
 const pathOf = (c: { name: string; realm: string | null }) => `/leaderboards/character/${encodeURIComponent(c.realm ? `${c.name}-${c.realm}` : c.name)}`;
 const ids = new Set<string>();
-for (const c of top.slice(0, 14)) { for (const id of runLinks(await text(pathOf(c)))) ids.add(id); await wait(150); }
+for (const c of top.slice(0, 22)) { for (const row of (await text(pathOf(c))).matchAll(/<tr><td>(\d{4}-\d\d-\d\d)<\/td>([\s\S]*?)<\/tr>/g)) if (row[1]! >= "2026-12-10") for (const id of runLinks(row[2]!)) ids.add(id); await wait(150); }
 for (const d of boards.dungeons) for (const run of d.fastest) ids.add(run.runId);
 for (const page of ["/leaderboards/", "/leaderboards/dungeons/"]) for (const id of runLinks(await text(page))) ids.add(id);
 console.log("runs to read", ids.size);
 const read: { run: LeaderRun; score: number | null }[] = [];
-const queue = [...ids].slice(0, 420);
+const queue = [...ids].slice(0, 400);
 await Promise.all([0, 1, 2].map(async () => { for (let id = queue.shift(); id; id = queue.shift()) { const got = readRun(id, await text(`/leaderboards/run/${id}`)); if (got) read.push(got); await wait(120); } }));
 const runs = read.map((row) => row.run).sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
 
 const season2 = season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], S2, "current-v1", SCORING_V2, BOSS_SCORING_V2).rules;
+(season2 as { curve?: unknown }).curve = { version: 1, exponent: 0.75 };
 const calendar: OfficialWindow[] = [{ number: 1, name: "Season 1", start: new Date("2026-11-04T23:00:00Z"), end: S2 }, { number: 2, name: "Season 2", start: S2, end: null, rules: snapshotRules(season2, S2) }];
 // The scores this branch works out from what the live run pages say, against the scores those pages print.
 const compared = read.filter((row) => row.run.endedAt >= S2 && row.score !== null).map((row) => ({ live: row.score!, here: rateRun(row.run, season2).score?.points ?? null, name: row.run.dungeonName, id: row.run.runId }));
@@ -163,7 +164,7 @@ const browser = await chromium.launch();
 const checks: Record<string, unknown>[] = [];
 async function shoot(base: string, tag: string, langs: ("en" | "fr")[]) {
   for (const width of [390, 1280]) for (const lang of langs) {
-    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1, locale: lang });
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1, locale: lang }); await context.addInitScript("globalThis.__name = (f) => f");
     await Promise.all([0, 1, 2].map(async (lane) => { const page = await context.newPage(); const errors: string[] = []; page.on("pageerror", (error) => errors.push(String(error)));
       for (const [index, [name, path]] of list.entries()) { if (index % 3 !== lane) continue;
         const url = `${base}${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
@@ -185,7 +186,7 @@ await shoot("http://127.0.0.1:8811", "new", ["en", "fr"]);
 await shoot(LIVE, "live", ["en"]);
 // The menus open, as on a phone.
 for (const lang of ["en", "fr"]) for (const [name, path, open] of [["menu", "/leaderboards/raids/", ".hub-tabs summary"], ["picker", "/leaderboards/characters/", ".board-bar .pick summary"], ["filters", "/leaderboards/dungeons/", ".board-bar .pick:last-of-type summary"], ["gear", hero, ".pfold summary"]] as const) for (const width of [390, 1280]) {
-  const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1 }); const page = await context.newPage();
+  const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1 }); await context.addInitScript("globalThis.__name = (f) => f"); const page = await context.newPage();
   await page.goto(`http://127.0.0.1:8811${path}?lang=${lang}`); const button = page.locator(open).first(); if (await button.count()) { await button.click(); await page.waitForTimeout(200); }
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   checks.push({ tag: "open", name, lang, width, overflow: over }); await page.screenshot({ path: `${OUT}/open-${name}-${lang}-${width}.jpg`, type: "jpeg", quality: 75 }); await context.close();

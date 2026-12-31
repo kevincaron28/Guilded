@@ -530,7 +530,8 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     NS.isGuildMember = function(n) return n ~= "Outsider" end
     CAN_EDIT = true
     C_Calendar.EventCanEdit = function() return CAN_EDIT end
-    C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title } or nil end
+    INVITE_TYPE = 0 -- an invite event; a guild sign-up event is 1
+    C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title, inviteType = INVITE_TYPE } or nil end
     C_Calendar.EventInvite = function(name) INVITED = (INVITED or 0) + 1; table.insert(OPENED.invites, { name = name, inviteStatus = 0 }) end
     C_Calendar.EventSetInviteStatus = function(i, status) OPENED.invites[i].inviteStatus = status end`;
   const statusOf = (s: LuaSession, name: string) =>
@@ -556,6 +557,48 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     cmd(s, "sync"); // the next scan sees them on the list
     expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 200))`)).toBe("nil");
     expect(s.run("return INVITED")).toBe("2");
+  });
+
+  // (31 Dec 2026, owner in game: "i keep getting this popup") "Members are automatically invited to sign up for this event."
+  it("never invites to a guild sign-up event, nor to one whose kind the game does not say", () => {
+    for (const kind of ["1", "nil"]) {
+      const s = withCalendar();
+      s.run(`${SETUP}; INVITE_TYPE = ${kind}`);
+      cmd(s, "sync");
+      for (const at of [60, 62, 80, 100, 120]) expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + ${at}))`)).toBe("nil");
+      expect(s.run("return tostring(INVITED)")).toBe("nil");
+    }
+    const late = withCalendar(); // read as an invite event, but the event open at the click is a sign-up event
+    late.run(SETUP);
+    cmd(late, "sync");
+    expect(late.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    late.run("INVITE_TYPE = 1");
+    for (const at of [62, 80, 100]) late.run(`NS.calendar.onWorldClick(NOW_UTC + ${at})`);
+    expect(late.run("return tostring(INVITED)")).toBe("nil");
+  });
+
+  it("still marks a can't-come player Out on a sign-up event, only where the game offers that status", () => {
+    const run = (options: string) => {
+      const s = withCalendar();
+      s.run(`${SETUP}; INVITE_TYPE = 1; GuildedRaids[1].out = { "Ann" }; C_Calendar.EventGetStatusOptions = function() return ${options} end`);
+      cmd(s, "sync");
+      s.run(`NS.calendar.onWorldClick(NOW_UTC + 60); NS.calendar.onWorldClick(NOW_UTC + 62); NS.calendar.onWorldClick(NOW_UTC + 80)`);
+      expect(s.run("return tostring(INVITED)")).toBe("nil");
+      return statusOf(s, "Ann-Realm");
+    };
+    expect(run("{ { status = 4 }, { status = 6 } }")).toBe("4");
+    expect(run("{ { status = 6 } }")).toBe("1");
+  });
+
+  it("stops inviting to an event after the game's first calendar error window", () => {
+    const s = withCalendar();
+    s.run(`${SETUP}; C_Calendar.EventInvite = function() INVITED = (INVITED or 0) + 1; fire_event("CALENDAR_UPDATE_ERROR", "SOME_REASON") end`);
+    cmd(s, "sync");
+    for (const at of [60, 62, 80, 100, 120]) s.run(`NS.calendar.onWorldClick(NOW_UTC + ${at})`);
+    expect(s.run("return INVITED")).toBe("1");
+    cmd(s, "sync"); // nor after the next read
+    for (const at of [200, 202, 220]) s.run(`NS.calendar.onWorldClick(NOW_UTC + ${at})`);
+    expect(s.run("return INVITED")).toBe("1");
   });
 
   it("finds the guild character of a Discord name, and skips a name two characters share", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { APPS, TRASH_PULL_SIGNUPS_OPEN, appsBlock, showsApps } from "../site/apps.mjs";
+import { TRASH_PULL_SIGNUPS_OPEN, appsBlock, showsApps } from "../site/apps.mjs";
 
 describe("Our games and apps block (site/apps.mjs)", () => {
   it("shows on guides and articles only, never on leaderboard or other data pages", () => {
@@ -18,10 +18,11 @@ describe("Our games and apps block (site/apps.mjs)", () => {
     }
   });
 
-  it("keeps the Trash Pull link off until Play sign-ups open", () => {
-    // Flip this expectation in the same change that turns TRASH_PULL_SIGNUPS_OPEN on.
-    expect(TRASH_PULL_SIGNUPS_OPEN).toBe(false);
-    expect(APPS.find(app => app.id === "trashpull")?.live).toBe(false);
+  it("links Trash Pull since Play takes sign-ups, in words that stay true once the game is out", () => {
+    expect(TRASH_PULL_SIGNUPS_OPEN).toBe(true);
+    const html = appsBlock("bilingual");
+    expect(html).toContain('data-en="See it on Google Play" data-fr="Voir sur Google Play"');
+    expect(html).not.toContain("Coming soon");
   });
 
   it("has English and French text, and a single-language form", () => {

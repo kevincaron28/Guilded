@@ -2,10 +2,9 @@
 // ROADMAP.md "Earn from the website"). It goes on the home page, the guides and the articles only, never on a leaderboard or other page that
 // shows game data: Blizzard's API terms (2.8) forbid using that data to promote our own products.
 //
-// TRASH_PULL_SIGNUPS_OPEN is the switch for Trash Pull's link. Keep it false until Trash Pull's Google Play listing takes
-// sign-ups, so nobody is sent to a page they can't use; while it is false the card says "coming soon" and has no link.
-// Set it to true (one line) and rebuild the site to turn the link on.
-export const TRASH_PULL_SIGNUPS_OPEN = false;
+// TRASH_PULL_SIGNUPS_OPEN is the switch for Trash Pull's link: on since its Google Play page takes sign-ups (28 December 2026).
+// While it is false the card says "coming soon" and has no link. The link's words fit the page before and after the game comes out.
+export const TRASH_PULL_SIGNUPS_OPEN = true;
 
 export const APPS = [
   {
@@ -23,7 +22,7 @@ export const APPS = [
     en: "A fast dungeon game for your phone: pull the trash, beat the bosses and team up with friends in co-op raids.",
     fr: "Un jeu de donjon rapide pour votre téléphone : tirez les monstres, battez les boss et faites équipe avec vos amis en raid coopératif.",
     href: "https://play.google.com/store/apps/details?id=top.kcaron.trashpull",
-    cta: { en: "Sign up on Google Play", fr: "S’inscrire sur Google Play" },
+    cta: { en: "See it on Google Play", fr: "Voir sur Google Play" },
     soon: { en: "Coming soon to Google Play", fr: "Bientôt sur Google Play" },
     live: TRASH_PULL_SIGNUPS_OPEN
   }

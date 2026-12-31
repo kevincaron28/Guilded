@@ -26,7 +26,7 @@ export const SKIN_CELL = 140, SKIN_PITCH = 142, SKIN_PX = 2.5;
  * Set by the campaign before a stage starts; 0 and -1 mean the plain look (daily crypt, co-op partners).
  */
 /** What a hero wears from the shop (game/shop.ts): an outfit, wings, a companion, a boss finisher, a trail and a PULL, by the piece's id. */
-export interface Wear { set?: string; back?: string; pet?: string; finish?: string; trail?: string; pull?: string }
+export interface Wear { set?: string; back?: string; pet?: string; finish?: string; trail?: string; pull?: string; /** The War Banner pack's crown (game/cosmetics.ts CROWNS), not a shop piece. */ crown?: string }
 type Rgb = readonly [number, number, number];
 /** The shop's trails: the small things a walking hero leaves (atlas-shop.ts shop:bit:<name>) and their light. `steps`: left and right,
  * pointing the way walked; `turns`: each lies its own way. The shop's pictures of them: mobile/scripts/shop_bits.py. */
@@ -60,10 +60,10 @@ export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {
   pull_vigil: { sign: "vigil", turn: 0.8, bits: ["flame"], color: [0.26, 0.48, 1] },
   pull_cherry_gust: { sign: "cherry_gust", turn: 1.3, bits: ["petal"], color: [1, 0.42, 0.68] }
 };
-export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
+export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "banner" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
 // `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight (a partner's comes with their seat: play/session.ts Partner).
 // 1.3 (game/cosmetics.ts LOOKS): `tint` is the season's hero look, a colour wash (red, green, blue, strength) over the hero.
 // `skin` is a painted set, drawn instead of the gear tier's picture and never together with a tint.
-// `pull` is the PULL blast worn (cosmetics.ts PULLS): null is the usual gold one, "star" the supporter pack's violet starburst.
-/** The PULL my hero's shop piece gives it (null: the usual gold, or the supporter pack's star). */
+// `pull` is the PULL blast worn (cosmetics.ts PULLS): null is the usual gold one, "banner" the War Banner pack's (play/banner.ts).
+/** The PULL my hero's shop piece gives it (null: the usual gold, or the War Banner's). */
 export const pullLookOf = (hero: string): PullLook | null => PULL_LOOKS[HERO_LOOK.wear?.(hero).pull ?? ""] ?? null;

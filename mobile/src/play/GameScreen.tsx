@@ -73,6 +73,8 @@ const WALLS: Record<string, number> = {
 /** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
 const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;
 const CHEST_PNG = require("../../assets/play/ui/chest.webp") as number;
+/** The War Banner pack's sheet (atlas-banner.ts), loaded only while its crown or its PULL is worn in the fight. */
+const BANNER_SHEET = require("../../assets/play/atlas-banner.webp") as number;
 const SHOP_ATLAS_PNG = require("../../assets/play/atlas-shop.webp") as number;
 const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -89,6 +91,7 @@ export function warmShopArt(wear: Wear): void {
   if (needsShopAtlas(wear)) void loadGameImage(SHOP_ATLAS_PNG);
   const set = wear.set ? SET_SHEETS[wear.set] : undefined;
   if (set !== undefined) void loadGameImage(set, true);
+  if (wear.crown) void loadGameImage(BANNER_SHEET, true);
 }
 /** Whether something worn is drawn from the shop's shared sheet (an outfit has its own). */
 const needsShopAtlas = (w: Wear | null | undefined): boolean => !!w && !!(w.back || w.pet || w.finish || w.trail || w.pull);
@@ -201,7 +204,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // what the hero and any partner wear from the shop (game/shop.ts)
   const { shopArt, setSheets } = useMemo(() => {
     const worn = [HERO_LOOK.wear?.(session.run.hero), ...session.partners.map((p) => p.wear)];
-    return { shopArt: worn.some(needsShopAtlas), setSheets: [...new Set(worn.flatMap((w) => (w?.set && SET_SHEETS[w.set] !== undefined ? [SET_SHEETS[w.set]!] : [])))] };
+    return { shopArt: worn.some(needsShopAtlas), setSheets: [...(HERO_LOOK.pull === "banner" || worn.some((w) => w?.crown) ? [BANNER_SHEET] : []), ...new Set(worn.flatMap((w) => (w?.set && SET_SHEETS[w.set] !== undefined ? [SET_SHEETS[w.set]!] : [])))] };
   }, [session]);
   const atlas5 = useGameImage(shopArt ? SHOP_ATLAS_PNG : null);
   // the outfits' own sheets, the same way as a painted set: the usual hero stands in until each is read
@@ -368,7 +371,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- the frame loop ----
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5)) return;
-    const sets = setImages.size ? SET_IDS.map((id) => setImages.get(SET_SHEETS[id]!)) : undefined;
+    const sets = setImages.size ? [...SET_IDS.map((id) => setImages.get(SET_SHEETS[id]!)), setImages.get(BANNER_SHEET)] : undefined;
     const images: Images = { atlas, atlas2, atlas3, atlas4, atlas5, sets, skin, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];

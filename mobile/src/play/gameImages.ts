@@ -7,8 +7,8 @@ import { Skia, loadData, type SkImage } from "@shopify/react-native-skia";
 /** Kept at most: the two sheets every campaign fight uses, one more (a raid's, a named foe's), and the last few floors and walls. */
 const KEEP = 9;
 const ready = new Map<number, SkImage>();
-/** The outfits' sheets (shop-sheets.ts) are small and up to five are worn in one party: kept apart, so they never push out the big ones. */
-const KEEP_SMALL = 6;
+/** The outfits' sheets (shop-sheets.ts) are small and up to five are worn in one party, with the War Banner's: kept apart, so they never push out the big ones. */
+const KEEP_SMALL = 7;
 const small = new Map<number, SkImage>();
 const coming = new Map<number, Promise<SkImage | null>>();
 

@@ -150,6 +150,9 @@ export function toggleWear(w: ShopWear, item: ShopItem): void {
 export const wears = (w: ShopWear | undefined, item: ShopItem): boolean =>
   item.kind === "set" ? w?.sets?.[item.hero!] === item.id : forAll(item.kind) ? w?.[item.kind] === item.id : false;
 
+/** The War Banner pack's crown, by the pack's id (game/cosmetics.ts CROWNS): worn like a piece, never sold here. */
+export const WAR_CROWN = "supporter";
+
 /** What shows on a hero: only what is owned, plus the piece being tried. */
 export type Outfit = Wear;
 export function outfitOf(w: ShopWear | undefined, hero: HeroId, owns: (id: string) => boolean, trying?: ShopItem | null): Outfit {
@@ -167,6 +170,7 @@ export function seatWear(raw: unknown, hero: HeroId): Outfit {
     const item = typeof r[kind] === "string" ? shopItem(r[kind] as string) : null;
     if (item?.kind === kind && (kind !== "set" || item.hero === hero)) out[kind] = item.id;
   }
+  if (r["crown"] === WAR_CROWN) out.crown = WAR_CROWN;
   return out;
 }
 

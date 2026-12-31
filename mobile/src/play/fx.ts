@@ -40,6 +40,8 @@ const ENDING_COLOR: Record<string, Rgba> = {
   mage: [0.6, 0.9, 1, 1], warlock: [0.68, 0.4, 1, 1], druid: [0.5, 0.95, 0.35, 1]
 };
 
+const BANNER_SPARKS: Rgba[] = [[1, 0.84, 0.43, 1], [0.75, 0.47, 1, 1], [1, 0.59, 0.24, 1]];
+
 /** The painted hit spark, or the soft dot on a sheet without it. */
 const HIT_PAINTED = "fx:hit" in ATLAS;
 /** How long a chest stays (ms): 150 closed, 200 bursting open, then open, the last 400 fading. */
@@ -69,6 +71,9 @@ export class Fx {
   hurt = 0;
   /** 0-1: the gold glow after a level-up. */
   glow = 0;
+  /** Where and when the War Banner last hit (real time, ms), and the last PULL of any kind. */
+  banner: { x: number; y: number; at: number } | null = null;
+  boomAt = -1e9;
   /** The experience bar as drawn: eases toward the real value, so a shard fills it smoothly. */
   xpShown = 0;
   /** Loot beams where an elite or the boss fell (world units, real time ms): purple for epic, orange for legendary. */
@@ -223,7 +228,7 @@ export class Fx {
           break;
         case "boom": {
           const x = run.x / SUB, y = run.y / SUB;
-          this.trauma = 1; this.glow = 1;
+          this.trauma = 1; this.glow = 1; this.boomAt = now;
           const art = pullLookOf(run.hero);
           if (art) {
             // a PULL of the shop: its own colour, and its own things flying out (as many pieces as the usual one)
@@ -238,13 +243,15 @@ export class Fx {
             cue("boom");
             break;
           }
-          if (HERO_LOOK.pull === "star") {
-            // the supporter pack's blast: violet and white-gold, with stars thrown out (as many pieces as the usual one)
-            this.ring(x, y, 420, [0.66, 0.4, 1, 1], 0.55); this.ring(x, y, 260, [1, 0.94, 0.75, 1], 0.4);
-            this.burst(x, y, 1, { sprite: "fx:dot", color: [0.86, 0.72, 1, 0.9], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
-            this.burst(x, y, 44, { sprite: "fx:spark", color: [0.72, 0.48, 1, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
-            this.burst(x, y, 26, { sprite: "fx:star", color: [1, 0.9, 0.55, 1], speed: [160, 520], life: [0.5, 1], size: [14, 26], additive: true, spin: 6, drag: 1.8 });
-            this.burst(x, y, 26, { sprite: "fx:puff", color: [0.42, 0.32, 0.55, 0.6], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+          if (HERO_LOOK.pull === "banner") {
+            // the War Banner hits: dust off the ground, gold and violet sparks and torn cloth; the waves and the cracks are render.ts's
+            const few = this.lowEnd ? 0.6 : 1, room = this.cap - Math.ceil(100 * few);
+            if (this.particles.length > room) this.particles.splice(0, this.particles.length - Math.max(0, room));
+            this.trauma = 0; this.glow = 0.5; this.banner = { x, y, at: now };
+            this.burst(x, y, 1, { sprite: "fx:dot", color: [1, 0.89, 0.67, 0.65], speed: [0, 0], life: [0.12, 0.14], size: [130, 140], additive: true, grow: 1.2 });
+            for (const c of BANNER_SPARKS) this.burst(x, y, Math.ceil(16 * few), { sprite: "fx:spark", color: c, speed: [160, 560], life: [0.35, 0.9], size: [9, 18], additive: true, align: true, drag: 1.6, ay: 260 });
+            for (let i = 0; i < 4; i++) this.burst(x, y - 72, Math.ceil(5 * few), { sprite: `wb:rag${i}`, color: [1, 1, 1, 1], speed: [70, 330], life: [0.9, 1.7], size: [8, 14], spin: 7, drag: 2.4, ay: 90 });
+            this.burst(x, y + 6, Math.ceil(26 * few), { sprite: "fx:puff", color: [0.73, 0.66, 0.55, 0.55], speed: [60, 250], life: [0.45, 0.95], size: [20, 40], grow: 1.5, drag: 2.8 });
             cue("boom");
             break;
           }
@@ -274,6 +281,8 @@ export class Fx {
   private wolf: { x: number; y: number } | undefined;
   /** The colour of the PULL I wear from the shop, if any: my class's ending throws that one, so the two read as one blast. */
   pullColor: readonly number[] | null = null;
+  /** My PULL is the War Banner. */
+  planted = false;
   private ended: { x: number; y: number; at: number }[] = [];
 
   /** A class's PULL leaves something behind: its colours thrown out once, over the blast. */
@@ -282,7 +291,8 @@ export class Fx {
     if (this.ended.some((e) => e.x === x && e.y === y)) return;
     this.ended.push({ x, y, at: now });
     const w = this.pullColor, c: Rgba = w ? [w[0]!, w[1]!, w[2]!, 1] : ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
-    this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42);
+    // the War Banner has waves of its own: the class adds one soft ring to them
+    if (this.planted) this.ring(x, y, 300, [c[0], c[1], c[2], 0.35], 0.42); else { this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42); }
     this.burst(x, y, 26, { sprite: hero === "rogue" ? "fx:puff" : "fx:star", color: c, speed: [140, 460], life: [0.5, 1], size: hero === "rogue" ? [30, 54] : [12, 22], additive: hero !== "rogue", spin: 5, drag: 2 });
     if (hero === "priest" || hero === "druid") this.burst(x, y, 16, { sprite: "fx:star", color: [0.55, 1, 0.6, 1], speed: [20, 90], life: [0.7, 1.2], size: [8, 14], additive: true, ay: -130, spin: 4 });
   }

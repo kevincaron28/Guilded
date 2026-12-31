@@ -265,6 +265,6 @@ const shortId = (v: unknown): string | undefined => (typeof v === "string" && /^
 export const seatAccountOf = (raw: unknown): SeatAccount => {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const title = shortId(r["title"]), frame = shortId(r["frame"]), w = r["wear"] && typeof r["wear"] === "object" ? r["wear"] as Record<string, unknown> : {}, wear: Wear = {};
-  for (const kind of ["set", "back", "pet", "finish", "trail", "pull"] as const) { const id = shortId(w[kind]); if (id) wear[kind] = id; }
+  for (const kind of ["set", "back", "pet", "finish", "trail", "pull", "crown"] as const) { const id = shortId(w[kind]); if (id) wear[kind] = id; }
   return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(Object.keys(wear).length ? { wear } : {}), ...(r["shield"] === true ? { shield: true } : {}), ...(r["held"] === true ? { held: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}), ...(r["powers"] === true ? { powers: true } : {}) };
 };

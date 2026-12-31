@@ -6,7 +6,7 @@
 // Playwright's page.route does not see WebSockets: without the two, each picture would make an account on the live server.
 //
 // Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--part 1/4] [--log]
-/* global localStorage, document, getComputedStyle -- used inside the page, not here */
+/* global localStorage, document, getComputedStyle, performance, requestAnimationFrame, cancelAnimationFrame -- used inside the page, not here */
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
@@ -79,6 +79,9 @@ const online = (at, off, party) => (ws) => {
 /** The Great Pull with the first `n` headliners beaten, this many monsters cleared and these prizes taken. */
 const PULLED = (n, kills, claimed) => ({ "great-pull-2027": { stamps: ["brightvale", "harrowfields", "gloamwood", "mirefen", "sunscar", "frosthollow", "cinderdeep", "blightmarch"].flatMap((z) => [`${z}-8`, `${z}-9`]).slice(0, n), n: { kills }, claimed, gifts: { n: 7, last: "2027-01-14" } } });
 
+/** All of the War Banner pack, worn. */
+const WAR_BANNER = { title: "supporter", frame: "supporter", pull: "supporter", crown: "supporter" };
+
 /** Each scenario: the save, the day, and the steps to its screens. `s` has tap (by its English and French label), shot and page. */
 const SCENES = {
   "new-player": { day: "2027-01-07", store: () => ({}), run: async (s) => { await s.shot("hub-new", { fold: true }); await s.home("Fights", "Combats"); await s.shot("fights-new"); } },
@@ -147,18 +150,27 @@ const SCENES = {
   ...Object.fromEntries([["", "druid", {}], ["-bell", "paladin", { finish: "bell_toll", back: "candle_wings", pet: "owl_chick" }], ["-toad", "shaman", { finish: "toad_gulp", back: "moth_wings", pet: "little_toad" }], ["-roots", "rogue", { finish: "root_grasp", back: "leaf_wings", pet: "acorn_squirrel" }], ["-crows", "warlock", { finish: "crow_murder", back: "crow_wings", pet: "errand_crow" }]].map(([key, hero, more]) => [`shop-end${key}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { ...WORN, ...more } }; }), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(4000); await s.play(400000, { every: [1, 2, 3, 4].map((n) => `shop-end${key}-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall(`shop-end${key}-fall`); await s.page.waitForTimeout(3500); await s.shot(`shop-end${key}-result`, { fold: true }); } }])),
   // a group fight: partners wearing the shop's pieces, in the lobby's list and in the dungeon (the made-up relay above)
-  "shop-party": { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], party: [["Tessaline", "hunter", { set: "sunset_moth", back: "ghostbone", trail: "trail_moths" }], ["Brix", "paladin", { set: "midnight_bell", pet: "scraps", trail: "trail_song" }], ["Pim", "priest", { set: "rose_wax", trail: "trail_candles" }]],
+  "shop-party": { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], party: [["Tessaline", "hunter", { set: "sunset_moth", back: "ghostbone", trail: "trail_moths" }], ["Brix", "paladin", { set: "midnight_bell", pet: "scraps", trail: "trail_song", crown: "supporter" }], ["Pim", "priest", { set: "rose_wax", trail: "trail_candles" }]],
     store: () => ({ ...save("young", (c, a) => { c.heroes.mage.level = 14; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { mage: "snowy_owl" }, pet: "scraps", trail: "trail_snow" } }; }), ...CLOSED }), run: async (s) => {
       await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("shop-party", { fold: true });
       await s.page.getByText(/^(Start the run|Lancer la partie)$/).last().click(); await s.page.waitForTimeout(6000);
       for (let i = 0; i < 6; i++) { await s.shot(`shop-party-fight-${i}`, { fold: true }); if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.page.waitForTimeout(7000); } } },
-  // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
+  // what an owner of the War Banner pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
   "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");
     await s.tap("Wear the whole set", "Porter tout l'ensemble"); await s.shot("supporter-worn");
     await s.page.goto(new URL("/", s.page.url()).href); await s.page.waitForTimeout(3500); await s.shot("supporter-hub", { fold: true }); } },
-  "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
-    await s.pull(); await s.blasts("supporter-pull", 3); } },
+  "supporter-pull": { day: "2027-02-20", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "supporter", frame: "supporter", pull: "supporter", crown: "supporter" }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.blasts("supporter-pull", 1); } },
+  // the banner's fall picture by picture, on a clock of our own (30 a second, however slow the browser is), and the crown on every hero at home and in a fight
+  ...Object.fromEntries(["warrior", "paladin", "priest"].map((hero) => [`banner-film-${hero}`, { day: "2027-02-20", slow: true, film: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.film(`banner-film-${hero}`, 90); } }])),
+  "banner-heroes": { day: "2027-02-20", sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { for (const h of HEROES) c.heroes[h] = { ...clone(c.heroes.mage), level: 14 }; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    for (let i = 1; i <= 9; i++) { await s.shot(`banner-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
+  ...Object.fromEntries(HEROES.map((hero) => [`banner-fight-${hero}`, { day: "2027-02-20", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000); for (let i = 0; i < 4; i++) { if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.shot(`banner-fight-${hero}-${i}`, { fold: true }); await s.page.waitForTimeout(400); } } }])),
+  "banner-win": { day: "2027-02-20", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], ...WAR_BANNER }; }), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
+    await s.pull(); await s.play(300000, { until: s.over }); await s.page.waitForTimeout(3500); await s.shot("banner-win", { fold: true }); } },
   // the gift for signing up before the launch, delivered: the news on the home, wearing it, then the picker in Settings and a fight
   dragonfire: { day: "2027-01-07", store: () => ({ ...save("young"), ...CLOSED, "demo.owned": "dragonfire_set" }), run: async (s) => {
     await s.shot("dragonfire-news", { fold: true });
@@ -271,7 +283,7 @@ const problems = [];
 
 async function scene(name, lang, size) {
   const def = SCENES[name], tag = `${lang}-${size}`;
-  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: def.slow && size === "large" ? 1 : 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+  const ctx = await browser.newContext({ viewport: SIZE[size], deviceScaleFactor: def.slow && !def.film && size === "large" ? 1 : 2, hasTouch: true, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
   const at = Date.parse(`${def.day}T15:00:00Z`);
   await ctx.addInitScript(({ at, store, lang }) => {
     const shift = at - Date.now(), Real = Date;
@@ -282,6 +294,17 @@ async function scene(name, lang, size) {
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }
   }, { at, store: def.gifts ? def.store() : claimed(def.day, def.store()), lang });
+  // a film: from __film() on, the page's clock and its frames move only when __tick(ms) says so
+  if (def.film) await ctx.addInitScript(() => {
+    const raf = requestAnimationFrame.bind(globalThis), real = performance.now.bind(performance);
+    let on = false, at = 0, id = 1e6, queue = new Map();
+    globalThis.requestAnimationFrame = (cb) => { if (!on) return raf((t) => (on ? queue.set(++id, cb) : cb(t))); queue.set(++id, cb); return id; };
+    const cancel = cancelAnimationFrame.bind(globalThis);
+    globalThis.cancelAnimationFrame = (n) => { if (!queue.delete(n)) cancel(n); };
+    performance.now = () => (on ? at : real());
+    globalThis.__film = () => { at = real(); on = true; };
+    globalThis.__tick = (ms) => { at += ms; const now = queue; queue = new Map(); for (const cb of now.values()) cb(at); };
+  });
   await ctx.routeWebSocket(() => true, online(at, def.offline, def.party));
   const page = await ctx.newPage();
   await page.route((url) => !url.href.startsWith(origin) && !/^(data|blob):/.test(url.href), (route) => {
@@ -319,6 +342,8 @@ async function scene(name, lang, size) {
     async pull() { await page.getByRole("button", { name: /^PULL!/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(1500); },
     /** The result is up: its big button is there. */
     over: () => page.getByRole("button", { name: /^(NEXT PULL!|PULL SUIVANT !|AGAIN|ENCORE|REVENGE!|REVANCHE !)$/ }).filter({ visible: true }).count(),
+    /** The PULL is charged: what it heals shows on its button. */
+    charged: () => page.getByText(/^\S*\s*\+\d+%$/).filter({ visible: true }).count(),
     /** The last boss's bar is up, with at most this much of its Health left. */
     bossNear: (pct) => page.evaluate((most) => /yells|Tusker the Unbroken/.test(document.body.innerText) && [...document.querySelectorAll("div")].some((el) => !el.children.length && /^\d+%$/.test(el.textContent ?? "") && Number.parseInt(el.textContent, 10) <= most), pct),
     /** Pictures as fast as they come while the boss goes down, keeping the ones around its end (its fall lasts a second and a half). */
@@ -337,7 +362,7 @@ async function scene(name, lang, size) {
       for (let done = 0, turn = 0; done < times && Date.now() < end; turn++) {
         if (await s.over()) break;
         if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
-        if (await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+        if (await button.count() && await s.charged()) {
           // the button beats while it waits, so Playwright's own click would never find it still
           const at = await button.first().boundingBox(); if (!at) continue;
           await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); done++;
@@ -346,6 +371,22 @@ async function scene(name, lang, size) {
         }
         const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
         await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
+      }
+    },
+    /** Plays until the PULL is charged, stops the clock, presses it and takes a picture for every thirtieth of a second. */
+    async film(label, frames) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 200000, button = page.getByRole("button", { name: /^PULL ?: / });
+      for (let turn = 0; Date.now() < end; turn++) {
+        if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
+        if (await button.count() && await s.charged()) break;
+        const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
+        await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
+      }
+      const at = await button.first().boundingBox();
+      await page.evaluate(() => globalThis.__film()); await page.waitForTimeout(200);
+      for (let i = 0; i < frames; i++) {
+        if (i === 6) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await page.waitForTimeout(150); }
+        await page.evaluate(() => globalThis.__tick(1000 / 30)); await s.shot(`${label}-${String(i).padStart(3, "0")}`, { fold: true });
       }
     },
     /** The class's power: a picture of the first hand, its middle card taken, some of the fight, then the PULL and what comes after. */
@@ -359,7 +400,7 @@ async function scene(name, lang, size) {
           if (!hands++) { await page.waitForTimeout(500); await s.shot(`${label}-cards`, { fold: true }); }
           await card.nth(1).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400); continue;
         }
-        if (hands && shots >= 3 && await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+        if (hands && shots >= 3 && await button.count() && await s.charged()) {
           const at = await button.first().boundingBox(); if (!at) continue;
           await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); pulls++;
           for (let i = 0; i < 9; i++) await s.shot(`${label}-pull${pulls}-${i}`, { fold: true });

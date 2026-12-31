@@ -11,7 +11,6 @@ import type { Lang } from "../i18n";
 import { HEROES, type HeroId } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
-import { PORTRAITS } from "../play/art";
 import { PULL_LOOKS } from "../play/looks";
 import { readable } from "../play/readable";
 import { UPGRADE_ICON } from "../campaign/uiArt";
@@ -137,7 +136,7 @@ export function ShopPage({ lang, hero, onExit, onTry }: { lang: Lang; /** The he
           {adFree.ads.owned ? null : <GoldButton quiet label={aw(lang, "removeAdsBuy", { price: adFree.ads.price ?? "" })} disabled={adFree.ads.busy} onPress={() => void buyRemoveAds()} />}
           {adFree.note ? <Text style={say.small} accessibilityLiveRegion="polite">{aw(lang, adFree.note)}</Text> : null}
         </Panel> : null}
-        <SupporterCard lang={lang} account={account} portrait={PORTRAITS[hero]} change={change} inShop />
+        <SupporterCard lang={lang} account={account} hero={hero} change={change} inShop />
         <Pressable onPress={() => void (async () => { await supporterPack.restore(); await restoreRemoveAds(); })()} accessibilityRole="button" style={st.restore}><Text style={say.link}>{sh(lang, "restore")}</Text></Pressable>
         <GoldButton quiet label={sh(lang, "back")} onPress={() => setPurse(false)} />
       </View> : <>

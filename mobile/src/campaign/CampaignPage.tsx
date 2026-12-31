@@ -472,7 +472,7 @@ export const styles = StyleSheet.create({
   rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
   spoils: { flexDirection: "row", justifyContent: "space-around", marginTop: 8, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "rgba(255,181,46,0.35)" },
   spoil: { alignItems: "center", flex: 1, justifyContent: "flex-end", gap: 2 },
-  spoilWord: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  spoilWord: { color: "#d8cbb4", fontSize: 11, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 4 },
   rewardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },

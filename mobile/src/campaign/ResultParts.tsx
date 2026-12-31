@@ -168,7 +168,7 @@ const st = StyleSheet.create({
   wearText: { ...TITLE, color: "#f6fff2", fontSize: 16, textShadowColor: "#0c3a0a", textShadowRadius: 4 },
   fall: { alignItems: "center", marginTop: 14 },
   face: { width: 124, height: 124, marginBottom: 6 },
-  fallSub: { color: "#e8dcc8", fontSize: 15, fontWeight: "700", textAlign: "center", marginTop: 2 },
+  fallSub: { color: "#fff0dc", fontSize: 15, fontWeight: "700", textAlign: "center", marginTop: 2, textShadowColor: "#000", textShadowRadius: 5 },
   tip: { marginTop: 12, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, borderWidth: 1.5, borderColor: colors.gold, backgroundColor: "rgba(60,36,8,0.55)" },
   tipText: { color: "#ffe9c4", fontSize: 14, fontWeight: "700", textAlign: "center" }
 });

@@ -38,3 +38,21 @@ jobs:
           git add -f preview-out
           git commit -m "Preview pictures" || exit 0
           git push origin HEAD:claude/site-clarity-preview
+
+  quick-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run lint
+        if: always()
+      - run: npx tsx scripts/export-edition-rules.ts
+        if: always()
+      - run: npx vitest run tests/guild-page.test.ts tests/guild-directory.test.ts tests/armory-sync.test.ts tests/index-policy.test.ts tests/leaderboard-full-clear-records.test.ts tests/public-leaderboard.test.ts tests/worker-routing.test.ts tests/public-guild-pages.test.ts tests/site-live-strip.test.mjs tests/lost-letters.test.ts tests/public-levels-caps.test.ts
+        if: always()

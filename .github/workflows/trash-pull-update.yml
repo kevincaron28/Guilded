@@ -1,0 +1,117 @@
+name: Trash Pull update without the store
+# Sends new code and pictures to Trash Pull phones that already have the store version, through the game's own Expo project
+# (docs/plans/TRASH_PULL_LAUNCH.md, "Art fixes on top of 1.3.5"). Google Play is not involved: its approved version stays as it is.
+# Manual only. "live" and "back" reach every phone with that version, so each one needs Kevin's yes.
+#   check      builds the update and measures it. Nothing leaves GitHub.
+#   rehearsal  puts it on the channel game-rehearsal, which no store build reads.
+#   live       puts it on the channel game: every phone with this store version gets it when the game opens.
+#   back       puts the store version's own code on the channel game again.
+# It can only change code and pictures. The launcher icon, the reminder icon, permissions and native packages need a store build.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options:
+          - check
+          - rehearsal
+          - live
+          - back
+        default: check
+      store_version:
+        description: The version the phones have, for example 1.3.5 (the update reaches no other)
+        type: string
+        required: true
+      store_commit:
+        description: The full commit that store build was made from
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: trash-pull-update
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_VARIANT: game
+      # The Trash Pull Expo project, as in game-store-build.yml. Never Guilded's.
+      EAS_GAME_PROJECT_ID: e3f3fc27-9c23-4569-85f6-5dd4cb6610f7
+      EAS_CLI: eas-cli@27.11.0
+      MODE: ${{ inputs.mode }}
+      STORE_VERSION: ${{ inputs.store_version }}
+      STORE_COMMIT: ${{ inputs.store_commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that only code and pictures changed since the store build
+        run: |
+          set -euo pipefail
+          [[ "$STORE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::store_commit must be the full commit."; exit 1; }
+          git merge-base --is-ancestor "$STORE_COMMIT" HEAD || { echo "::error::That commit is not on main."; exit 1; }
+          git diff --stat "$STORE_COMMIT" HEAD -- mobile | tail -40
+          if ! git diff --quiet "$STORE_COMMIT" HEAD -- mobile/plugins mobile/modules mobile/react-native.config.js; then
+            echo "::error::Native code changed since the store build. This needs a new store build."; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/store"
+          git show "$STORE_COMMIT:mobile/package-lock.json" > "$RUNNER_TEMP/store/package-lock.json"
+          node -e '
+            const read = (file) => { const { packages } = JSON.parse(require("fs").readFileSync(file, "utf8")); delete packages[""].version; return JSON.stringify(packages); };
+            if (read(process.argv[1]) !== read("mobile/package-lock.json")) { console.error("::error::A package changed since the store build. This needs a new store build."); process.exit(1); }
+          ' "$RUNNER_TEMP/store/package-lock.json"
+          if [ "$MODE" = "back" ]; then git checkout --detach "$STORE_COMMIT"; fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - name: Check that this is the game, at the version the phones have
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npx --no-install expo config --type public --json > "$RUNNER_TEMP/config.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+            // Without the variant the update would open Guilded inside the game.
+            if (c.extra?.variant !== "game" || c.android?.package !== "top.kcaron.trashpull") fail("not the game");
+            if (c.extra?.eas?.projectId !== process.env.EAS_GAME_PROJECT_ID || !String(c.updates?.url).endsWith(process.env.EAS_GAME_PROJECT_ID)) fail("wrong Expo project");
+            if (c.version !== process.env.STORE_VERSION) fail(`mobile/app.config.js says ${c.version}: phones on ${process.env.STORE_VERSION} would never get this`);
+          ' "$RUNNER_TEMP/config.json"
+      - name: Measure the update
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npx --no-install expo export --platform android --output-dir "$RUNNER_TEMP/export"
+          bundle=$(find "$RUNNER_TEMP/export" -name '*.hbc' -printf '%s\n' | sort -n | tail -1)
+          pictures=$(git diff --name-only --diff-filter=AM "$STORE_COMMIT" HEAD -- assets | sed 's#^mobile/##' | xargs -r -d '\n' du -bc | tail -1 | cut -f1)
+          {
+            echo "## Trash Pull update for $STORE_VERSION ($MODE)"
+            echo ""
+            echo "- Code: $(( ${bundle:-0} / 1024 )) KB before compression"
+            echo "- New or changed pictures and sounds: $(( ${pictures:-0} / 1024 )) KB (what the phone already has is not downloaded again)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Send it
+        if: inputs.mode != 'check'
+        working-directory: mobile
+        env:
+          RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXPO_TOKEN=$(printf '%s' "$RAW_EXPO_TOKEN" | tr -d '\r\n\t ')
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::The EXPO_TOKEN repository secret is not set."; exit 1; fi
+          echo "::add-mask::$EXPO_TOKEN"
+          export EXPO_TOKEN
+          channel=game
+          if [ "$MODE" = "rehearsal" ]; then channel=game-rehearsal; fi
+          npx --yes "$EAS_CLI" update --channel "$channel" --environment production --platform android --non-interactive --message "Trash Pull $STORE_VERSION $MODE $(git rev-parse --short HEAD)"
+          echo "- Sent to the channel \`$channel\`" >> "$GITHUB_STEP_SUMMARY"

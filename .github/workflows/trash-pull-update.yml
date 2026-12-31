@@ -1,0 +1,61 @@
+name: Trash Pull small update (no Google Play)
+# Publishes a JavaScript-only change of Trash Pull to the phones that already have the version named below, through the game's own
+# Expo project and its "game" channel (mobile/eas.json). The game looks for it when it opens. Nothing goes to Google Play.
+# Manual only (Run workflow), after the owner's yes to that change: every player of that version gets it.
+# A native or dependency change needs a new store build instead (game-store-build.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version it is for, as in mobile/app.config.js (for example 1.3.5)
+        required: true
+      message:
+        description: What changes, in one short line
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: trash-pull-update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Raw secret: the first step strips whitespace, as in game-store-build.yml.
+      RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      APP_VARIANT: game
+      # Trash Pull's own Expo project (public id, pinned in game-store-build.yml too), never Guilded's.
+      EAS_GAME_PROJECT_ID: e3f3fc27-9c23-4569-85f6-5dd4cb6610f7
+      VERSION: ${{ inputs.version }}
+      MESSAGE: ${{ inputs.message }}
+    steps:
+      - name: Check the secret
+        run: |
+          token=$(printf '%s' "$RAW_EXPO_TOKEN" | tr -d '\r\n\t ')
+          if [ -z "$token" ]; then echo "::error::The EXPO_TOKEN repository secret is not set."; exit 1; fi
+          echo "::add-mask::$token"
+          echo "EXPO_TOKEN=$token" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - name: Check that this is the game, its own project and the version asked for
+        working-directory: mobile
+        run: |
+          npx --no-install expo config --type public --json > "$RUNNER_TEMP/config.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (c.android.package !== "top.kcaron.trashpull" || c.extra?.variant !== "game") fail("not the game");
+            if (c.extra?.eas?.projectId !== process.env.EAS_GAME_PROJECT_ID) fail("wrong Expo project");
+            if (c.version !== process.env.VERSION) fail(`mobile/app.config.js says ${c.version}, not ${process.env.VERSION}`);
+          ' "$RUNNER_TEMP/config.json"
+      - run: npx --yes eas-cli@27.11.0 update --channel game --environment production --platform android --non-interactive --message "$MESSAGE"
+        working-directory: mobile

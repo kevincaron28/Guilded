@@ -67,6 +67,20 @@ release goes first: waiting for them costs more than they bring.
 3. **The store page:** put the Great Pull picture in (`great-pull-en.jpg` and `great-pull-fr.jpg` in `mobile/store/trash-pull/screens/launch/`). It shows no days left, so it
    stays right until the event ends.
 4. **Look at the game from Google Play on a phone**, and at the first counts on the dashboard an hour later.
+5. **Link the game in AdMob** (Apps > Trash Pull > Add store, `top.kcaron.trashpull`). Google only links an app that anyone can install, then reviews it, usually
+   in 2 to 3 days ([Google](https://support.google.com/admob/answer/10564477)). Until then few real ads come. A bonus button without an ad simply isn't shown.
+
+## Ads: why none had come by 31 December 2026
+
+Seen in AdMob that day: not one ad request from Trash Pull in 7 days. Two causes, both on our side:
+
+1. **The store build asked for Google's test ads.** It is built for the update channel `game`, and only `production` counted as a store build
+   (`rewardedUnitFor`). Test ads pay nothing. Fixed in `mobile/src/ads/gameRewards.ts`. It is JavaScript only, so "Trash Pull small update"
+   (`.github/workflows/trash-pull-update.yml`) can send it to 1.3.5 without a new version on Google Play, on Kevin's yes.
+2. **AdMob's European consent message covers the three other apps, not this one.** The game then most likely gets no answer from Google's consent check, and asks for no ad.
+   AdMob > Privacy & messaging > European regulations: add Trash Pull, with https://guildedwow.com/trash-pull-privacy/ as its privacy policy.
+
+With 2 done and 1 not yet sent, 1.3.5 should show Google's test ad behind a bonus button, from renown level 2: a way to see one before the launch.
 
 ## Later dates to remember
 

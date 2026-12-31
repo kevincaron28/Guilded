@@ -95,4 +95,17 @@ describe("standalone game variant", () => {
     expect(workflow).toContain('"$package" != "top.kcaron.trashpull"');
     expect(workflow).not.toMatch(/r0adkll|fastlane|upload-google-play|eas submit/i);
   });
+
+  it("sends a small update only by hand, to the game's own project and channel, for the version named", () => {
+    const update = readFileSync(".github/workflows/trash-pull-update.yml", "utf8");
+    const build = readFileSync(".github/workflows/game-store-build.yml", "utf8");
+    const project = /id="([0-9a-f-]{36})"/.exec(build)?.[1];
+    expect(project).toBeDefined();
+    expect(update).toContain(`EAS_GAME_PROJECT_ID: ${project}`);
+    expect(update).toContain("APP_VARIANT: game");
+    expect(update).toContain("--channel game ");
+    expect(update).toContain("c.version !== process.env.VERSION");
+    expect(update).toMatch(/^on:\n {2}workflow_dispatch:\n {4}inputs:/m);
+    expect(update).not.toMatch(/^ {2}(push|schedule|pull_request):/m);
+  });
 });

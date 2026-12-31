@@ -64,7 +64,7 @@ import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
 import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
 import { BOARD_CSS, boardBar, boardHead, filterFold, openBracket, pickMenu, rankList, type PickItem, type RankRow } from "./leaderboard-board.js";
-import { appRun, appScoring, countedRuns } from "./leaderboard-app-json.js";
+import { appDungeon, appRun, appScoring, countedRuns } from "./leaderboard-app-json.js";
 import { SCORE_CSS, exampleRun, paceWords, scoreFormula, scoreNotes, scoreScale, scoreSteps } from "./score-explain.js";
 import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
@@ -2620,13 +2620,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       await scoreExample(season), periodName(ctx, season), now());
     return { status: 200, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(answer) };
   }
+  // Without ?dungeon=: every dungeon and wing with its level range, record and number of runs, as on the Dungeons page.
   // ?dungeon=<instance id> [&wing=<route key>] [&season=<id>]: each run once, best score first, 50 at most.
   async function dungeonRunsJson(ctx: WebContext): Promise<WebResponse> {
     const send = (status: number, value: unknown): WebResponse => ({ status, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(value) });
     const { filters, period } = await pageFilters(ctx);
-    if (!filters.instanceId) return send(404, { error: "not found" });
     await ensureIndex(ctx, period);
     const rules = periodRules(period);
+    if (!filters.instanceId) return send(200, {
+      season: periodName(ctx, period), seasonId: period.id, brackets: rules.brackets.map((b) => ({ key: b.key, name: bracketName(ctx, b.key) })),
+      dungeons: dungeonRecords((await periodRuns(period)).filter((run) => !run.challenge), rules)
+        .map((row) => appDungeon(row, localDungeonName(row.run, ctx.lang))).sort((a, b) => a.name.localeCompare(b.name))
+    });
     const here = (await periodRuns(period)).filter((run) => !run.challenge && run.instanceId === filters.instanceId);
     const wings = dungeonRecords(here, rules).filter((row) => row.wing).sort((a, b) => localDungeonName(a.run, ctx.lang).localeCompare(localDungeonName(b.run, ctx.lang)));
     const wing = wings.find((row) => row.wing === ctx.request.query.get("wing")) ?? null;

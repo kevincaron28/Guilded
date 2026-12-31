@@ -100,6 +100,14 @@ State on 31 December 2026: all five are written and tested on the branch `fix/le
 | 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Kevin said yes on 31 December; goes live after 10.4.0 |
 | 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Kevin said yes on 31 December; goes live after 10.4.0 |
 
+**On the phone app** (Kevin, 31 December 2026: "make sure this carries over to the mobile application"). The app draws its own leaderboard screens from the bot's JSON, so the website change does not reach it and does not break it.
+
+| # | Part | State |
+| --- | --- | --- |
+| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
+| 2 | The same five upgrades on the app's Stats tab and character page | being built, own pull request |
+| 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+
 **Smaller fixes from the same review, not started:**
 
 1. Overview: name what each podium number counts, and drop the duel and PvP podiums until there is more to show.

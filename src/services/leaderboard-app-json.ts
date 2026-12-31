@@ -1,6 +1,6 @@
 import { bossTally } from "./dungeon-boss-scoring.js";
 import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
-import type { LeaderPlayer, LeaderRun, RankedRun } from "./public-leaderboard.js";
+import type { DungeonRecordRow, LeaderPlayer, LeaderRun, RankedRun } from "./public-leaderboard.js";
 import { scoreBasis, type ScoreBasis, type ScoreRow } from "./public-score.js";
 import { SCORE_MAX, SCORE_MIN, SCORE_ON_TARGET, paceWords, scoreFormula, scoreNotes, scoreStepRows } from "./score-explain.js";
 
@@ -26,6 +26,12 @@ export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRu
     players: (run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null }))
   };
 }
+
+/** One dungeon or wing for the phone's list: its level range, its record and who holds it, and how many runs it has. */
+export const appDungeon = ({ run, bracket, wing, record, runs }: DungeonRecordRow, name: string) => ({
+  instanceId: run.instanceId, wing, name, bracket, runs,
+  record: record && { runId: record.runId, durationSec: record.durationSec, players: (record.players as LeaderPlayer[]).map(nameOf) }
+});
 
 /** The runs a season score adds up, best first: what the player page's bars show. */
 export const countedRuns = (row: ScoreRow, dungeonName: (run: LeaderRun) => string): { runId: string; dungeon: string; points: number; durationSec: number }[] =>

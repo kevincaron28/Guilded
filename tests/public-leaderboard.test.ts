@@ -654,7 +654,11 @@ describe("leaderboard and personal pages", () => {
     for (const run of scored) { expect(run.pace).toMatch(/target/i); expect(run.targetSec).toBeGreaterThan(0); expect(run.players.length).toBeGreaterThan(0); }
     const first = (await request("GET", `/leaderboards/run/${scored[0]!.runId}?lang=en`)).body;
     expect(first).toContain(scored[0]!.pace!);
-    expect((await request("GET", "/leaderboards/dungeon-runs.json?lang=en")).status).toBe(404);
+    const list = JSON.parse((await request("GET", "/leaderboards/dungeon-runs.json?lang=en")).body) as { brackets: { key: string }[]; dungeons: { instanceId: number; name: string; bracket: string | null; runs: number; record: { durationSec: number; players: string[] } | null }[] };
+    const chasm = list.dungeons.find((row) => row.instanceId === 389)!;
+    expect(chasm).toMatchObject({ name: "Ragefire Chasm", runs: runs.total });
+    expect(list.brackets.map((b) => b.key)).toContain(chasm.bracket);
+    expect(chasm.record!.durationSec).toBe(Math.min(...runs.runs.map((run) => run.durationSec)));
     expect((await request("POST", "/leaderboards/dungeon-runs.json?dungeon=389")).status).not.toBe(200);
   });
 

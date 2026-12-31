@@ -103,13 +103,13 @@ describe("The shop", () => {
     const a = rich();
     await supporterPack.start({ async price() { return null; }, async purchases() { return [{ productId: supporterPack.productId, state: "purchased" }]; }, async buy() { return "cancelled"; }, async restore() {} }, { async read() { return true; }, async save() {} });
     chooseCosmetic(a, "pull", "supporter");
-    expect(shownPull(a)?.style).toBe("star");
+    expect(shownPull(a)?.style).toBe("banner");
     buyWithShinies(a, "pull_blizzard");
     dressHero(a);
     expect([shownPull(a), pullLookOf("mage")]).toEqual([null, PULL_LOOKS["pull_blizzard"]]);
     chooseCosmetic(a, "pull", "supporter");
     dressHero(a);
-    expect([shownPull(a)?.style, pullLookOf("mage")]).toEqual(["star", null]);
+    expect([shownPull(a)?.style, pullLookOf("mage")]).toEqual(["banner", null]);
   });
 
   it("lets a piece be tried in one fight, then gives the hero its own clothes back", () => {

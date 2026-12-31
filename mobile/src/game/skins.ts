@@ -17,10 +17,16 @@ const ART: Readonly<Record<SkinId, Readonly<Record<HeroId, readonly [hub: number
     druid: [require("../../assets/game/skins/dragonfire/druid.webp") as number, require("../../assets/game/skins/dragonfire/druid-win.webp") as number]
   }
 };
+/** The painted nameplates: a hero set's, or the War Banner pack's. */
+export type PlateId = SkinId | "banner";
+/** The colour in a painted plate's opening. */
+export const PLATE_BACK: Readonly<Record<PlateId, string>> = { dragonfire: "rgba(38,8,10,0.92)", banner: "rgba(30,12,56,0.94)" };
 /** A painted nameplate's pieces: the left end (mirrored for the right), a sliver of its two bars, the crest and a corner gem. */
-export const FRAME_ART: Readonly<Record<SkinId, Readonly<Record<"end" | "bar" | "crest" | "gem", number>>>> = {
+export const FRAME_ART: Readonly<Record<PlateId, Readonly<Record<"end" | "bar" | "crest" | "gem", number>>>> = {
   dragonfire: { end: require("../../assets/game/skins/dragonfire/frame-end.webp") as number, bar: require("../../assets/game/skins/dragonfire/frame-bar.png") as number,
-    crest: require("../../assets/game/skins/dragonfire/frame-crest.webp") as number, gem: require("../../assets/game/skins/dragonfire/frame-gem.webp") as number }
+    crest: require("../../assets/game/skins/dragonfire/frame-crest.webp") as number, gem: require("../../assets/game/skins/dragonfire/frame-gem.webp") as number },
+  banner: { end: require("../../assets/game/banner/frame-end.webp") as number, bar: require("../../assets/game/banner/frame-bar.png") as number,
+    crest: require("../../assets/game/banner/frame-crest.webp") as number, gem: require("../../assets/game/banner/frame-gem.webp") as number }
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -16,7 +16,7 @@ import type { CoopLink } from "./relay";
 import { CoopSession } from "./session";
 
 const FIGHT = DUNGEONS[0]!.stage.id;
-const ALL = { set: "bandit_king", back: "ghostbone", pet: "scraps", finish: "grave_grab" };
+const ALL = { set: "bandit_king", back: "ghostbone", pet: "scraps", finish: "grave_grab", crown: "supporter" };
 const seat = (hero: "rogue" | "mage", wear?: unknown): Seat => ({ name: hero, hero, save: { ...newHero(hero), level: 12 }, account: seatAccountOf({ hall: {}, renown: 0, wear }) });
 const link = { start: { seed: 7, dungeon: FIGHT, heroic: false, heat: {} }, frames: [], input: () => undefined, done: () => undefined } as unknown as CoopLink;
 
@@ -29,7 +29,8 @@ describe("the shop in a group fight", () => {
     expect(HERO_LOOK.wear?.("rogue")).toEqual(ALL);
   });
   it("believes only pieces it knows, on the hero they are for", () => {
-    expect(seatWear({ ...ALL, back: "scraps", pet: 4, finish: "from_the_future" }, "mage")).toEqual({});
+    expect(seatWear({ ...ALL, back: "scraps", pet: 4, finish: "from_the_future", crown: "tin foil" }, "mage")).toEqual({});
+    expect(seatWear({ crown: "supporter" }, "mage")).toEqual({ crown: "supporter" });
     expect(seatAccountOf({ wear: { set: "<script>", back: "ghostbone" } }).wear).toEqual({ back: "ghostbone" });
     expect(seatAccountOf({ wear: "all" })).toEqual({ hall: {}, renown: 0 });
   });

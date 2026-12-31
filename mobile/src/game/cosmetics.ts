@@ -2,7 +2,7 @@
 // titles the account has reached, plus titles earned in a season or an event), a nameplate frame (a coloured frame around the
 // player's name and portrait on the hub and in party lists) and a hero look (a colour wash over the hero in a run and on the
 // hub, campaign, Endless Horde and event runs only: the crypts and co-op show the plain hero). Saved in the account (campaign/account.ts).
-// The supporter pack (ads/supporterPack.ts) adds one of each of SUPPORTER, worn only while Google Play says it is owned;
+// The War Banner pack (ads/supporterPack.ts) adds one of each of SUPPORTER, worn only while Google Play says it is owned;
 // so does the sign-up gift (ads/signupReward.ts) with DRAGONFIRE.
 import type { HeroId, Text } from "../play/engine";
 import { TITLES, renownLevel, type Account } from "../campaign/account";
@@ -11,8 +11,9 @@ import { ownsDragonfire } from "../ads/signupReward";
 import { ownsSupporterPack } from "../ads/supporterPack";
 import type { Lang } from "../i18n";
 import { HERO_LOOK, type SkinId } from "../play/looks";
+import type { PlateId } from "./skins";
 import { gotPiece, spendShinies, type Wallet } from "./shinies";
-import { FOR_SHINIES, outfitOf, parseWear, shopItem, takeTrial, toggleWear, wears as wearsPiece, type Outfit, type ShopItem, type ShopWear } from "./shop";
+import { FOR_SHINIES, WAR_CROWN, outfitOf, parseWear, shopItem, takeTrial, toggleWear, wears as wearsPiece, type Outfit, type ShopItem, type ShopWear } from "./shop";
 
 const t = (en: string, fr: string): Text => ({ en, fr });
 
@@ -50,14 +51,14 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   { id: "night_burner", name: t("Night Burner", "Brûleur de nuit") },
   // the shop, for embers (game/shop.ts)
   { id: "window_shopper", name: t("Window Shopper", "Lèche-vitrine") },
-  // the supporter pack
-  { id: "supporter", name: t("Supporter", "Mécène") },
+  // the War Banner pack
+  { id: "supporter", name: t("Banner Lord", "Porte-étendard") },
   // the gift for signing up on Google Play before the launch
   { id: "dragonfire", name: t("Dragonfire", "Feu de dragon") }
 ];
 
 /** Nameplate frames: the frame's colour, its glow, and an inner line for the double frames. `pulse`: its border breathes between its two colours. */
-export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string; pulse?: boolean; /** Drawn with a painted set's crest and gems (Nameplate.tsx). */ painted?: SkinId; /** A small sign over the middle: shopArt.ts mark-<name>. */ mark?: string }
+export interface FrameDef { id: string; name: Text; color: string; glow: string; inner?: string; pulse?: boolean; /** Drawn with a painted set's crest and gems (Nameplate.tsx). */ painted?: PlateId; /** A small sign over the middle: shopArt.ts mark-<name>. */ mark?: string }
 export const FRAMES: FrameDef[] = [
   { id: "rime", name: t("Rime frame", "Cadre de givre"), color: "#8fd0ee", glow: "#6fc4ff" },
   { id: "aurora", name: t("Aurora frame", "Cadre d'aurore"), color: "#5fe3b4", glow: "#3fffc0", inner: "#b58cff" },
@@ -89,8 +90,8 @@ export const FRAMES: FrameDef[] = [
   // the shop, for embers (game/shop.ts)
   { id: "lantern", name: t("Lantern frame", "Cadre de la lanterne"), color: "#d99a3a", glow: "#ffc46a", inner: "#5a3a1a" },
   { id: "ghostfire", name: t("Ghostfire frame", "Cadre de feu spectral"), color: "#2fd6a0", glow: "#5affc8", inner: "#c9b48a" },
-  // the supporter pack
-  { id: "supporter", name: t("Supporter frame", "Cadre de mécène"), color: "#8f5cff", glow: "#ffe08a", inner: "#e9d8ff", pulse: true },
+  // the War Banner pack
+  { id: "supporter", name: t("War Banner frame", "Cadre de l'étendard"), color: "#e0a436", glow: "#a56bff", inner: "#8f5cff", painted: "banner" },
   // the sign-up gift: a banner's royal blue and gold
   { id: "dragonfire", name: t("Dragonfire frame", "Cadre Feu de dragon"), color: "#f0a92c", glow: "#ff6a1a", inner: "#8f1420", painted: "dragonfire" }
 ];
@@ -115,24 +116,28 @@ export const LOOKS: LookDef[] = [
 ];
 
 /** PULL blasts: how the one-minute fights' PULL looks (play/render.ts and play/fx.ts draw it). The usual one is gold and orange. */
-export interface PullDef { id: string; name: Text; style: "star" }
+export interface PullDef { id: string; name: Text; style: "banner" }
 export const PULLS: PullDef[] = [
-  { id: "supporter", name: t("Starburst PULL", "PULL étoilé"), style: "star" }
+  { id: "supporter", name: t("War Banner PULL", "PULL de l'étendard"), style: "banner" }
 ];
+/** Crowns: on the hero's head everywhere it shows, on partners' phones too (play/banner.ts, game/CrownArt.tsx). */
+export interface CrownDef { id: string; name: Text }
+export const CROWNS: CrownDef[] = [{ id: WAR_CROWN, name: t("War crown", "Couronne de guerre") }];
 
-/** The supporter pack: its title, frame and PULL blast all go by this id. Never kept in the account's lists. */
+/** The War Banner pack (ads/supporterPack.ts; first planned as a plain supporter pack, never sold): its title, frame, PULL and crown
+ * all go by this id. Never kept in the account's lists. */
 export const SUPPORTER = "supporter";
 /** The sign-up gift: its title, frame and hero look, the same way. */
 export const DRAGONFIRE = "dragonfire" as const;
 /** What only Google Play can give: never read from a save's lists. */
 const FROM_PLAY: ReadonlySet<string> = new Set([SUPPORTER, DRAGONFIRE]);
-export type CosmeticKind = "title" | "frame" | "look" | "pull";
+export type CosmeticKind = "title" | "frame" | "look" | "pull" | "crown";
 
-export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string; pull?: string; /** What is worn from the shop (game/shop.ts); only what is owned shows. */ shop?: ShopWear }
+export interface Cosmetics { titles: string[]; frames: string[]; looks: string[]; title?: string; frame?: string; look?: string; pull?: string; crown?: string; /** What is worn from the shop (game/shop.ts); only what is owned shows. */ shop?: ShopWear }
 export const newCosmetics = (): Cosmetics => ({ titles: [], frames: [], looks: [] });
 
 const known = (ids: readonly { id: string }[]) => new Set(ids.map((x) => x.id));
-const TITLE_IDS = known(EARNED_TITLES), FRAME_IDS = known(FRAMES), LOOK_IDS = known(LOOKS), PULL_IDS = known(PULLS);
+const TITLE_IDS = known(EARNED_TITLES), FRAME_IDS = known(FRAMES), LOOK_IDS = known(LOOKS), PULL_IDS = known(PULLS), CROWN_IDS = known(CROWNS);
 
 export function parseCosmetics(raw: unknown): Cosmetics | null {
   if (!raw || typeof raw !== "object") return null;
@@ -144,6 +149,7 @@ export function parseCosmetics(raw: unknown): Cosmetics | null {
   if (typeof r["frame"] === "string" && FRAME_IDS.has(r["frame"])) out.frame = r["frame"];
   if (typeof r["look"] === "string" && LOOK_IDS.has(r["look"])) out.look = r["look"];
   if (typeof r["pull"] === "string" && PULL_IDS.has(r["pull"])) out.pull = r["pull"];
+  if (typeof r["crown"] === "string" && CROWN_IDS.has(r["crown"])) out.crown = r["crown"];
   const shop = parseWear(r["shop"]);
   if (shop) out.shop = shop;
   return out;
@@ -170,10 +176,11 @@ const gifted = (): string[] => (ownsDragonfire() ? [DRAGONFIRE] : []);
 export const frameChoices = (a: Wearer): string[] => [...(a.cosmetics?.frames ?? []), ...shopFrames(a), ...bought(), ...gifted()];
 export const lookChoices = (a: Wearer): string[] => [...(a.cosmetics?.looks ?? []), ...gifted()];
 export const pullChoices = (): string[] => bought();
+export const crownChoices = (): string[] => bought();
 
 /** Picks what to show (null: back to the default). Only an owned cosmetic can be picked. Returns whether it changed. */
 export function chooseCosmetic(a: Account, kind: CosmeticKind, id: string | null): boolean {
-  const owned = kind === "title" ? titleChoices(a) : kind === "frame" ? frameChoices(a) : kind === "look" ? lookChoices(a) : pullChoices();
+  const owned = kind === "title" ? titleChoices(a) : kind === "frame" ? frameChoices(a) : kind === "look" ? lookChoices(a) : kind === "pull" ? pullChoices() : crownChoices();
   if (id !== null && !owned.includes(id)) return false;
   const c = a.cosmetics ?? newCosmetics();
   if (id === null) delete c[kind]; else c[kind] = id;
@@ -204,8 +211,15 @@ export const shownPull = (a: Wearer | null): PullDef | null => {
   return id && pullChoices().includes(id) ? PULLS.find((p) => p.id === id) ?? null : null;
 };
 
-/** The supporter pack: whether all of it is worn, and putting it all on. */
-const SUPPORTER_KINDS = ["title", "frame", "pull"] as const;
+export const shownCrown = (a: Wearer | null): CrownDef | null => {
+  const id = a?.cosmetics?.crown;
+  return id && crownChoices().includes(id) ? CROWNS.find((c) => c.id === id) ?? null : null;
+};
+/** An outfit with the crown on it, when one is worn. */
+const crowned = (a: Wearer | null, outfit: Outfit): Outfit => { const c = shownCrown(a); return c ? { ...outfit, crown: c.id } : outfit; };
+
+/** The War Banner pack: whether all of it is worn, and putting it all on. */
+const SUPPORTER_KINDS = ["title", "frame", "pull", "crown"] as const;
 export const wearsSupporter = (a: Wearer): boolean => SUPPORTER_KINDS.every((kind) => a.cosmetics?.[kind] === SUPPORTER);
 export const wearSupporter = (a: Account): void => { for (const kind of SUPPORTER_KINDS) chooseCosmetic(a, kind, SUPPORTER); };
 /** Puts the whole sign-up gift on. */
@@ -218,11 +232,11 @@ export function dressHero(a: Account | null): void {
   HERO_LOOK.tint = look && !look.skin ? [...look.tint, look.strength] : null;
   HERO_LOOK.pull = shownPull(a)?.style ?? null;
   const shop = a?.cosmetics?.shop, trying = takeTrial();
-  HERO_LOOK.wear = (hero) => outfitOf(shop, hero as HeroId, (id) => gotPiece(a, id), trying);
+  HERO_LOOK.wear = (hero) => crowned(a, outfitOf(shop, hero as HeroId, (id) => gotPiece(a, id), trying));
 }
 
 /** What a hero shows from the shop, on the home and in the shop itself (`trying`: the piece being looked at). */
-export const shownOutfit = (a: Wearer | null, hero: HeroId, trying?: ShopItem | null): Outfit => outfitOf(a?.cosmetics?.shop, hero, (id) => gotPiece(a, id), trying);
+export const shownOutfit = (a: Wearer | null, hero: HeroId, trying?: ShopItem | null): Outfit => crowned(a, outfitOf(a?.cosmetics?.shop, hero, (id) => gotPiece(a, id), trying));
 
 /** Owned, whichever way it was paid. */
 export const ownsShopItem = (a: Wearer | null, item: ShopItem): boolean =>

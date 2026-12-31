@@ -11,7 +11,7 @@ import { TITLE } from "../play/font";
 import { hw } from "../campaign/hallWords";
 import { readAccount, renownLevel, writeAccount, type Account } from "../campaign/account";
 import { readCampaign } from "../campaign/save";
-import { FRAMES, LOOKS, PULLS, chooseCosmetic, rgb, frameChoices, lookChoices, pullChoices, shownFrame, shownPull, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
+import { FRAMES, LOOKS, CROWNS, PULLS, chooseCosmetic, rgb, frameChoices, lookChoices, crownChoices, pullChoices, shownCrown, shownFrame, shownPull, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
 import { Nameplate } from "./Nameplate";
@@ -24,7 +24,7 @@ import { appear } from "./motion";
 export function StylePicker({ lang, account, hero, portrait, heroColor, change, heading, shop }: { /** Ends with the supporter pack: Settings and the season page, never an event's page. */ shop?: boolean; /** The page's own section title, in its own look. */ heading?: ReactNode; lang: Lang; account: Account; hero: HeroId; portrait: number; heroColor: string; change: (fn: (a: Account) => void) => void }) {
   useSupporterPack(); // the choices grow when Google Play says the pack is owned
   useSignupReward(); // or the sign-up gift
-  const title = shownTitle(account), pull = shownPull(account), pulls = pullChoices(), frame = shownFrame(account), look = shownLook(account);
+  const title = shownTitle(account), pull = shownPull(account), pulls = pullChoices(), crown = shownCrown(account), crowns = crownChoices(), frame = shownFrame(account), look = shownLook(account);
   const titles = titleChoices(account), frames = frameChoices(account), looks = lookChoices(account);
   const chip = (on: boolean, label: string, onPress: () => void, key: string) => <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[st.chip, on && st.chipOn]}>
     <Text style={[st.chipText, on && { color: colors.ink }]} numberOfLines={1}>{label}</Text>
@@ -72,8 +72,15 @@ export function StylePicker({ lang, account, hero, portrait, heroColor, change, 
         {PULLS.filter((p) => pulls.includes(p.id)).map((p) => chip(pull?.id === p.id, p.name[lang], () => change((a) => { chooseCosmetic(a, "pull", p.id); }), p.id))}
       </View>
     </> : null}
+    {crowns.length ? <>
+      <Text style={st.small}>{sw(lang, "kindCrown")}</Text>
+      <View style={st.chips}>
+        {chip(!crown, sw(lang, "styleCrownNone"), () => change((a) => { chooseCosmetic(a, "crown", null); }), "none")}
+        {CROWNS.filter((c) => crowns.includes(c.id)).map((c) => chip(crown?.id === c.id, c.name[lang], () => change((a) => { chooseCosmetic(a, "crown", c.id); }), c.id))}
+      </View>
+    </> : null}
     <Text style={[st.small, { marginTop: 6 }]}>{sw(lang, "styleNote")}</Text>
-    {shop ? <SupporterCard lang={lang} account={account} portrait={portrait} change={change} /> : null}
+    {shop ? <SupporterCard lang={lang} account={account} hero={hero} change={change} /> : null}
   </>;
 }
 

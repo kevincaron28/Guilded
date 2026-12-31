@@ -10,6 +10,8 @@ import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
+import { BANNER_ATLAS, CLOTH_AT, CRACK_AT, CROWN_SIZE, FALL_MS, GONE_AT, POLE_AT } from "./atlas-banner";
+import { GONE_MS, STAND_MS, bannerAt, crownFlare, crownSpot, crownTurn } from "./banner";
 import { SET_CELL, SET_IDS, SET_PITCH, SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
 import { ARENA_THEMES, BOSS_LOOKS, FINISH_MOVES, HERO_LOOK, PET_MOVES, SKIN_CELL, SKIN_PITCH, SKIN_PX, TRAIL_LOOKS, pullLookOf, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, LIGHT_R, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, STAR_FALL, SUN_R, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type HeroId, type PowerState, type RunState, type Shot, type ShrineKind } from "./engine";
@@ -25,6 +27,7 @@ import { STICK_RADIUS, type StickState } from "./stick";
  * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run.
  * `atlas5` is the shop's wings, companions, finishers and the small things of its trails and PULLs (atlas-shop.ts), loaded only while one is worn.
  * `sets` are the sheets of the outfits worn in this fight, by their place in atlas-shop.ts SET_IDS: until one is read, the hero's own clothes stand in.
+ * The last of `sets` is the War Banner pack's (atlas-banner.ts), while its crown or its PULL is worn.
  * `skin` is the small sheet of the painted set my hero wears (looks.ts SKIN_CELL), loaded only while it is worn. */
 export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; sets?: readonly (SkImage | null | undefined)[]; skin?: SkImage | null; floor: SkImage; wall: SkImage }
 
@@ -45,6 +48,8 @@ for (const [k] of SKIN_AT) SPRITES.set(k, { sheet: 5, w: SKIN_CELL, h: SKIN_CELL
 const SET_SHEET = 6;
 const CELLS: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`${side}${f}`, i * SET_PITCH, row * SET_PITCH]));
 SET_IDS.forEach((id, i) => { for (const [f] of CELLS) SPRITES.set(`shop:${id}:${f}`, { sheet: SET_SHEET + i, w: SET_CELL, h: SET_CELL, px: SHOP_PX }); });
+const BANNER_SHEET = SET_SHEET + SET_IDS.length;
+for (const [k, [, , w, h, px]] of Object.entries(BANNER_ATLAS)) SPRITES.set(k, { sheet: BANNER_SHEET, w, h, px });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -71,6 +76,7 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(SHOP_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, x, y] of SKIN_AT) rects.set(k, Skia.XYWHRect(x, y, SKIN_CELL, SKIN_CELL));
   for (const [f, x, y] of CELLS) { const box = Skia.XYWHRect(x, y, SET_CELL, SET_CELL); for (const id of SET_IDS) rects.set(`shop:${id}:${f}`, box); }
+  for (const [k, [x, y, w, h]] of Object.entries(BANNER_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   // each sprite knows its own box: a frame draws hundreds, and looked every one up by name three times
   for (const [k, e] of SPRITES) { const r = rects.get(k); if (r) e.rect = r; }
   return {
@@ -276,6 +282,10 @@ function poseOf(isBoss: boolean, id: string, side: "l" | "r", fr: PoseId): Pose 
   }
   return pose;
 }
+
+/** The War Banner's two waves: seconds late, how far, how wide, their colour and how long they run. */
+const BANNER_LIGHT = [0.68, 0.42, 1] as const;
+const BANNER_WAVES = [[0, 1, 12, 1, 0.8, 0.39, 0.42], [0.07, 0.86, 8, 0.67, 0.35, 1, 0.5]] as const;
 
 /** The weapon glow by item quality (2 green, 3 blue, 4 purple). */
 const WEAPON_GLOW: Record<number, [number, number, number]> = { 2: [0.2, 1, 0.1], 3: [0.1, 0.5, 1], 4: [0.7, 0.3, 1] };
@@ -568,6 +578,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   worn = images.sets ?? NO_SETS;
   const heroWear = HERO_LOOK.wear?.(run.hero), pullArt = run.blitz ? pullLookOf(run.hero) : null;
   const zoom = view.width / viewUnits(view, !!run.blitz);
+  // the War Banner: how long ago the PULL was pressed and the banner hit (ms; not yet: negative)
+  const warPull = !!run.blitz && !pullArt && HERO_LOOK.pull === "banner", falling = warPull && run.blitz?.pullAt ? ((run.blitz.pullAt - run.tick - alpha) / STEPS_PER_SECOND) * 1000 : null;
+  const bannerHit = falling !== null ? -falling : fx.banner ? now - fx.banner.at : Infinity;
+  const pullPress = run.blitz?.pullAt ? (PULL_STEPS / STEPS_PER_SECOND) * 1000 - ((run.blitz.pullAt - run.tick - alpha) / STEPS_PER_SECOND) * 1000 : now - fx.boomAt + (PULL_STEPS / STEPS_PER_SECOND) * 1000;
+  const flareHit = pullPress - (PULL_STEPS / STEPS_PER_SECOND) * 1000, flare = pullPress < 5000 ? crownFlare(pullPress, flareHit) : 0, turned = crownTurn(now, pullPress < 5000 ? pullPress : 0, pullPress < 5000 ? flareHit : 0);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
   const camX = fx.kickX + Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
@@ -657,7 +672,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
-  fx.pullColor = pullArt?.color ?? null;
+  fx.pullColor = pullArt?.color ?? (warPull ? BANNER_LIGHT : null);
   fx.watch(run, now);
   const groundFx = batch();
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
@@ -671,6 +686,25 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     drawPowersOnFloor(canvas, k, images, run, t, lowEnd);
   }
   for (const s of everyShot) if (s.a?.k === "totem" && onScreen(s.x / SUB, s.y / SUB, 60)) drawTotem(canvas, k, images, s, t);
+
+  // the War Banner's ground: the light where it will land, then the cracks, glowing and cooling, and two waves of dust and light
+  if (falling !== null && falling < FALL_MS) {
+    const q = 1 - falling / FALL_MS;
+    k.fill.setColor(c4(0.02, 0, 0.05, 0.4 * q)); canvas.drawOval(Skia.XYWHRect(heroX - 72 + 34 * q, heroY - 48 + 21 * q, 144 - 68 * q, 90 - 42 * q), k.fill);
+    softStroke(k.glowStroke, 0.74, 0.47, 1, 0.8 * q, 4, (p) => canvas.drawOval(Skia.XYWHRect(heroX - 74 + 44 * q, heroY - 49 + 27 * q, 148 - 88 * q, 92 - 54 * q), p));
+  } else if (fx.banner && bannerHit < STAND_MS + GONE_MS && onScreen(fx.banner.x, fx.banner.y, 240)) {
+    const { x, y } = fx.banner, s = bannerHit / 1000, there = Math.min(1, (STAND_MS + GONE_MS - bannerHit) / GONE_MS), grow = 0.45 + 0.55 * Math.min(1, s / 0.12);
+    const ground = batch(), light = batch(), wide = unitsOf("wb:crack") * grow, hot = Math.max(0, 1 - s / 1.5);
+    ground.fit("wb:crack", x + CRACK_AT[0], y + CRACK_AT[1], wide, 0, c4(1, 1, 1, there));
+    light.fit("wb:light", x + CRACK_AT[0], y + CRACK_AT[1], wide, 0, c4(1, 1, 1, Math.min(1, hot + 0.2 * (1 + 0.25 * Math.sin(t * 7))) * there));
+    ground.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate); light.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
+    for (const [late, far, width, r, g, b, long] of BANNER_WAVES) {
+      const u = (s - late) / long;
+      if (u <= 0 || u >= 1) continue;
+      const rr = 20 + 205 * far * (1 - (1 - u) ** 2.6);
+      softStroke(k.glowStroke, r, g, b, (1 - u) ** 0.8, width * (1 - 0.5 * u), (p) => canvas.drawOval(Skia.XYWHRect(x - rr, y - rr * 0.62, rr * 2, rr * 1.24), p));
+    }
+  }
 
   // lantern aura and the engine's pulses, swings and warnings
   if (lantern) {
@@ -728,18 +762,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       softStroke(k.glowStroke, cr, cg, cb, life, 14, (p) => canvas.drawCircle(x, y, rr, p));
       sign.fit(`shop:sign:${pullArt.sign}`, x, y, rr * 1.9, (pullArt.turn ?? 0) * (1 - life * life), c4(1, 1, 1, Math.min(1, life * 2.2)));
       sign.draw(canvas, images, k.plain, k.sampling);
-    } else if (e.k === "boom" && HERO_LOOK.pull === "star") {
-      // the supporter pack's PULL blast: the same reach and time as the gold one, as a violet and white-gold starburst
-      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life);
-      k.fill.setColor(c4(0.5, 0.25, 1, 0.3 * life));
-      canvas.drawCircle(x, y, rr, k.fill);
-      softStroke(k.glowStroke, 0.66, 0.4, 1, life, 16, (p) => canvas.drawCircle(x, y, rr, p));
-      softStroke(k.glowStroke, 1, 0.94, 0.72, life, 7, (p) => canvas.drawCircle(x, y, rr * 0.8, p));
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2 + 0.2, long = i % 2 === 0, from = rr * 0.3, to = rr * (long ? 1.04 : 0.72);
-        k.stroke.setColor(long ? c4(1, 0.93, 0.66, 0.9 * life) : c4(0.78, 0.6, 1, 0.85 * life)); k.stroke.setStrokeWidth(long ? 6 : 4);
-        canvas.drawLine(x + Math.cos(a) * from, y + Math.sin(a) * from, x + Math.cos(a) * to, y + Math.sin(a) * to, k.stroke);
-      }
+    } else if (e.k === "boom" && warPull && images.sets?.[SET_IDS.length]) {
+      // the War Banner draws its own blast, above
     } else if (e.k === "boom" || e.k === "burst") {
       // one-minute fights: the PULL's blast (gold) and a card's burst (blue-white; gold when it evolved a spell), racing out
       const full = e.k === "boom" ? 16 : 12, life = e.ttl / full, rr = r * (1.08 - 0.8 * life * life), gold = e.k === "boom" || e.d === 1;
@@ -769,7 +793,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
   if (run.blitz?.pullAt) {
-    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = !pullArt && HERO_LOOK.pull === "star", [pr, pg, pb] = pullArt?.color ?? [1, 0.6, 0.2];
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = warPull, [pr, pg, pb] = pullArt?.color ?? [1, 0.6, 0.2];
     for (let i = 0; i < 3; i++) {
       const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
       softStroke(k.glowStroke, star ? 0.62 : pr, star ? 0.36 : pg, star ? 1 : pb, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
@@ -918,6 +942,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     stand(pearl ? SPRITES.get("env:ward_pearl") : look.sprite, y, x + ox, y - r * 0.25 - hop - drop + oy, units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, a, false,
       hitNow || (enter < 1 && enter > 0.85) || !!tint, tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), m.elite && !m.boss ? 2 : 1);
   }
+  let crownX: number | null = null, crownY = 0;
   {
     const age = now - fx.cast.at, strike = fx.cast.at && age >= 0 && age < heft.pose ? 1 - age / heft.pose : 0;
     const side = Math.cos(strike > 0 && fx.cast.dir !== null && facesBlow(heft) ? fx.cast.dir : (run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
@@ -963,6 +988,24 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       // the shop's wings sit behind the shoulders, folding a little with each step; its outfit takes the plain hero's place, a fifth larger in its box so the body keeps its size
       if (wear?.back) stand(SPRITES.get(`shop:${wear.back}:${wingFrame(run.moving, t)}`), heroY - 0.01, heroX + hx, heroY - 21 + breathe + hy, 82, ha * 0.6);
       stand(SPRITES.get(set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey), heroY, heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3]) : undefined);
+      if (wear?.crown) {
+        const wide = CROWN_SIZE[0] * (1 + 0.08 * flare), on = crownSpot(set ?? (images.skin ? `skin-${run.hero}` : hasSprite(heroKey) ? look : run.hero), heroKey.endsWith("a") ? 4 : fr, side === "l", heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, wide);
+        if (on) {
+          radial(canvas, k.glow, on.x, on.y, 15 + 17 * flare, [c4(1, 0.78, 0.35, 0.3 + 0.5 * flare), c4(1, 0.7, 0.3, 0)], null); k.glow.setShader(null);
+          crownX = on.x; crownY = on.y - 1.6 * flare; stand(SPRITES.get(`wb:crown${turned}`), heroY + 0.01, crownX, crownY, wide, ha);
+        }
+      }
+    }
+  }
+  // the War Banner: falling behind the hero, planted where it hit, then burning away
+  const war = bannerHit < STAND_MS + GONE_MS ? bannerAt(bannerHit) : null;
+  if (war) {
+    const bx = falling !== null ? heroX : fx.banner!.x, by = (falling !== null ? heroY : fx.banner!.y) - 3, foot = by - war.up, z = by - 0.5;
+    if (war.gone) stand(SPRITES.get(war.gone), z, bx + GONE_AT[0], by + GONE_AT[1], unitsOf(war.gone));
+    else {
+      const lit = war.white > 0 ? c4(1, 0.93, 0.78, 0.75 * war.white) : undefined;
+      stand(SPRITES.get("wb:pole"), z, bx + POLE_AT[0], foot + POLE_AT[1], unitsOf("wb:pole"), 0, false, !!lit, lit);
+      stand(SPRITES.get(war.cloth!), z + 0.001, bx + CLOTH_AT[0], foot + CLOTH_AT[1], unitsOf(war.cloth!), 0, false, !!lit, lit);
     }
   }
   if (wear?.pet && run.alive) companion(fx, "me", wear.pet, heroX, heroY, run.face, t, now);
@@ -1026,7 +1069,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (p.pow && run.tick < p.pow.bear && hasSprite(asBear)) stand(SPRITES.get(asBear), py, px, py - 14, 90, 0, true);
     else {
       if (p.wear?.back) stand(SPRITES.get(`shop:${p.wear.back}:${wingFrame(p.moving, t)}`), py - 0.01, px, py - 20, 79);
-      stand(SPRITES.get(`${sprite}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - (set ? 18 : 12), set ? 69.6 : 58, 0, true);
+      const step = p.moving ? frameOf(t, 9, 4) : 0;
+      stand(SPRITES.get(`${sprite}:${side}${step}`), py, px, py - (set ? 18 : 12), set ? 69.6 : 58, 0, true);
+      const on = p.wear?.crown ? crownSpot(set ?? p.hero, step, side === "l", px, py - (set ? 18 : 12), set ? 69.6 : 58, 0, CROWN_SIZE[0]) : null;
+      if (on) stand(SPRITES.get(`wb:crown${turned}`), py + 0.01, on.x, on.y, CROWN_SIZE[0]);
     }
     if (p.wear?.pet) companion(fx, `partner ${i}`, p.wear.pet, px, py, p.face, t, now);
   }
@@ -1081,6 +1127,15 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   chests.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  // glints on the crown's stones, more and larger at the PULL
+  if (crownX !== null) {
+    const glints = batch();
+    for (let i = 0; i < 3; i++) {
+      const p = t * 0.8 + i / 3, u = p % 1, n = Math.floor(p) * 3 + i, s = Math.sin(u * Math.PI) ** 2 * (4 + 8 * flare);
+      if (s > 0.8) glints.fit("fx:star", crownX + Math.sin(n * 2.4) * 8, crownY + Math.cos(n * 3.7) * 4, s, 0, c4(1, 0.96, 0.8, 0.9));
+    }
+    glints.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
+  }
   if (run.pow) drawBindings(canvas, k, images, run, fx, onScreen, t, lowEnd);
   // choosing a card behind a shield (a party of real players): the hero stands in a bubble that thins as it takes
   // harm, clear enough to see through where five stand together

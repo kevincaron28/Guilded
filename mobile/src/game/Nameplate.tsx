@@ -4,10 +4,9 @@
 import { useEffect, type ReactNode } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import type { SkinId } from "../play/looks";
 import type { FrameDef } from "./cosmetics";
 import { SHOP_ART } from "./shopArt";
-import { FRAME_ART } from "./skins";
+import { FRAME_ART, type PlateId } from "./skins";
 
 export function Nameplate({ frame, style, radius = 14, low, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; /** Close to the top of the screen: the sign over the middle sits lower. */ low?: boolean; children: ReactNode }) {
   if (!frame) return <View style={style}>{children}</View>;
@@ -29,7 +28,7 @@ function Breath({ color, radius }: { color: string; radius: number }) {
 }
 
 /** A painted frame round a box of any size: its gem on each corner and its crest over the middle. */
-function PaintedCorners({ skin }: { skin: SkinId }) {
+function PaintedCorners({ skin }: { skin: PlateId }) {
   const art = FRAME_ART[skin];
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     {CORNERS.map((c) => <Image key={c} source={art.gem} style={[st.paintedGem, st[`${c}Gem`]]} />)}
@@ -39,7 +38,7 @@ function PaintedCorners({ skin }: { skin: SkinId }) {
 
 /** The whole painted plate, dragons and all, as wide as it is given: the hub's account bar and the gift's news. The children
  * stand in its opening. Everything follows the height (the painting is 322 high; its opening runs from 140 to 282). */
-export function PaintedPlate({ skin, back, height, style, children }: { skin: SkinId; back: string; height: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+export function PaintedPlate({ skin, back, height, style, children }: { skin: PlateId; back: string; height: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const art = FRAME_ART[skin], k = height / 322, end = { width: Math.round(330 * k), height };
   return <View style={[{ height }, style]}>
     <View style={{ position: "absolute", left: 150 * k, right: 150 * k, top: 130 * k, bottom: 32 * k, backgroundColor: back, borderRadius: 40 * k }} />

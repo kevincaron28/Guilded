@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 import { newAccount, parseAccount } from "../campaign/account";
-import { SUPPORTER, chooseCosmetic, dressHero, frameChoices, frameDef, pullChoices, shownFrame, shownPull, shownTitle, titleChoices, titleName, wearSupporter, wearsSupporter } from "../game/cosmetics";
+import { SUPPORTER, chooseCosmetic, crownChoices, dressHero, frameChoices, frameDef, pullChoices, shownCrown, shownFrame, shownOutfit, shownPull, shownTitle, titleChoices, titleName, wearSupporter, wearsSupporter } from "../game/cosmetics";
 import { sw } from "../game/seasonWords";
 import { HERO_LOOK } from "../play/looks";
 import type { BillingStore, Memory, StorePurchase } from "./oneTime";
@@ -20,13 +20,13 @@ const phone = (value = false): Memory & { value: boolean } => { const m = { valu
 
 afterEach(() => { supporterPack.resetForTest(); resetRemoveAdsForTest(); dressHero(null); });
 
-describe("The supporter pack", () => {
+describe("The War Banner pack", () => {
   it("gives nothing and offers nothing until Google Play sells it", async () => {
     await supporterPack.start(play({ owned: [], price: null }), phone());
     expect(supporterPack.state()).toMatchObject({ owned: false, price: null });
     const a = newAccount();
-    expect([titleChoices(a), frameChoices(a), pullChoices()]).toEqual([[], [], []]);
-    for (const kind of ["title", "frame", "pull"] as const) expect(chooseCosmetic(a, kind, SUPPORTER)).toBe(false);
+    expect([titleChoices(a), frameChoices(a), pullChoices(), crownChoices()]).toEqual([[], [], [], []]);
+    for (const kind of ["title", "frame", "pull", "crown"] as const) expect(chooseCosmetic(a, kind, SUPPORTER)).toBe(false);
     wearSupporter(a);
     expect(wearsSupporter(a)).toBe(false);
   });
@@ -41,9 +41,10 @@ describe("The supporter pack", () => {
     const a = newAccount();
     wearSupporter(a);
     expect(wearsSupporter(a)).toBe(true);
-    expect([shownTitle(a), shownFrame(a)?.id, shownPull(a)?.style]).toEqual([SUPPORTER, SUPPORTER, "star"]);
+    expect([shownTitle(a), shownFrame(a)?.id, shownPull(a)?.style]).toEqual([SUPPORTER, SUPPORTER, "banner"]);
     dressHero(a);
-    expect(HERO_LOOK.pull).toBe("star");
+    expect(HERO_LOOK.pull).toBe("banner");
+    expect([shownCrown(a)?.id, HERO_LOOK.wear?.("mage"), shownOutfit(a, "rogue")]).toEqual([SUPPORTER, { crown: SUPPORTER }, { crown: SUPPORTER }]);
     expect(chooseCosmetic(a, "pull", null)).toBe(true);
     dressHero(a);
     expect(HERO_LOOK.pull).toBeNull();
@@ -60,7 +61,7 @@ describe("The supporter pack", () => {
     at.owned = [];
     await supporterPack.refresh();
     expect(saved.value).toBe(false);
-    for (const who of [a, copy]) expect([shownTitle(who), shownFrame(who), shownPull(who)]).toEqual([null, null, null]);
+    for (const who of [a, copy]) expect([shownTitle(who), shownFrame(who), shownPull(who), shownCrown(who), shownOutfit(who, "mage")]).toEqual([null, null, null, null, {}]);
   });
 
   it("stays on for an owner without a network", async () => {
@@ -75,8 +76,8 @@ describe("The supporter pack", () => {
   });
 
   it("has its words in both languages, and a party member's phone can draw it", () => {
-    expect([titleName("en", SUPPORTER), titleName("fr", SUPPORTER)]).toEqual(["Supporter", "Mécène"]);
-    expect(frameDef(SUPPORTER)?.pulse).toBe(true);
+    expect([titleName("en", SUPPORTER), titleName("fr", SUPPORTER)]).toEqual(["Banner Lord", "Porte-étendard"]);
+    expect(frameDef(SUPPORTER)?.painted).toBe("banner");
     expect(sw("en", "packBuy", { price: "CA$4.99" })).toBe("Get the pack · CA$4.99");
     expect(sw("fr", "packBuy", { price: "4,99 $" })).toBe("Obtenir le pack · 4,99 $");
     expect(sw("en", "packFair")).toContain("nothing here makes you stronger");

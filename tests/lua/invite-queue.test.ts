@@ -480,6 +480,35 @@ describe("InviteQueue.lua", () => {
     expect(s.run(String.raw`UIParent = { GetHeight = function() return 400 end } return NS.inviteQueue.windowHeight() <= 400 * 0.85 and "fits" or "no"`)).toBe("fits");
   });
 
+  it("is as tall as its list, and keeps its height and its top left corner while someone types (SP7)", () => {
+    const s = withQueue();
+    s.run(String.raw`
+      local names = {}
+      for i = 1, 10 do names[i] = { name = string.format("Name%02d Last", i), at = tostring(i) } end
+      GuildedInvites.names = names
+      H = {}; POINT = nil
+      local make = CreateFrame
+      CreateFrame = function(kind, name, parent, template)
+        local f = make(kind, name, parent, template)
+        if name == "GuildedInviteQueuePanel" then
+          f.SetHeight = function(_, h) H[#H + 1] = h end
+          f.GetLeft = function() return 100 end; f.GetTop = function() return 700 end
+          f.SetPoint = function(_, ...) POINT = table.concat({ (select(1, ...)), tostring((select(4, ...))), tostring((select(5, ...))) }, " ") end
+        end
+        if kind == "EditBox" then SEARCH = f end
+        return f
+      end
+      NS.inviteQueue.open()`);
+    expect(s.run("return H[#H]")).toBe(String(92 + 70 + 11 * 28)); // the head and ten names
+    s.run(String.raw`SEARCH.GetText = function() return "name01" end; SEARCH.scripts.OnTextChanged(SEARCH)`);
+    expect(s.run("return #H")).toBe("1");
+    s.run(String.raw`SEARCH.GetText = function() return "" end; SEARCH.scripts.OnTextChanged(SEARCH)`);
+    s.run("GuildedInvites.names = {}; NS.inviteQueue.refresh()");
+    expect(s.run("return H[#H]")).toBe(String(92 + 70 + 4 * 28));
+    expect(s.run("return POINT")).toBe("TOPLEFT 100 700");
+    expect(Number(s.run("return NS.inviteQueue.fitHeight(400)"))).toBeLessThanOrEqual(560);
+  });
+
   it("says plainly that the marks stay on this computer", () => {
     const s = withQueue();
     s.run("NS.inviteQueue.open()");

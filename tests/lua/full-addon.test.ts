@@ -125,7 +125,7 @@ describe("the whole addon, loaded in .toc order", () => {
     s.run(`NS.syncNow.mark(); NS.windowState().selectTabByName("Home")`);
     expect(s.run(`return NS.windowState().syncStatus`)).toContain("Local changes");
     s.run(`NS.windowState().selectTabByName("Standings")`);
-    expect(s.run(`return NS.windowState().standingsList.text`)).toContain("Kev");
+    expect(s.run(`return NS.standingsTable.rows[1].name.text .. " " .. NS.standingsTable.rows[1].ep.text`)).toContain("Kev");
     expect(s.run(`return NS.windowState().standingsList.text`)).toContain("Local ledger");
     s.run(`NS.commandHandlers.setup({"connected"}); NS.windowState().selectTabByName("Home")`);
     expect(s.run(`return tostring(NS.isInGameOnly())`)).toBe("false");

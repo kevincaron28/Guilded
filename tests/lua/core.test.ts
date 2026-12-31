@@ -193,6 +193,22 @@ describe("gear check: enchants, consumables and the peer digest", () => {
     expect(s.run(`return table.concat(CHAT_LOG, "\\n")`)).toMatch(/Tuesday Molten Core: 2 attended, 0 boss\(es\), \+0 EP, 0 loot/); // Kev and Amy
   });
 
+  it("takes the newest award back with void loot, and leaves one that cost GP to the ledger", () => {
+    const s = loggedIn();
+    s.run(`
+      SlashCmdList["GUILDED"]("start Molten Core")
+      SlashCmdList["GUILDED"]("loot Bob Old Ring")
+      SlashCmdList["GUILDED"]("loot Amy Felheart Gloves")
+      SlashCmdList["GUILDED"]("void loot")
+    `);
+    const state = () => s.run(`local out = {}; for i, row in ipairs(NS.getDb().loot) do out[i] = row.player .. ":" .. tostring(row.voided ~= nil) end; return table.concat(out, ",")`);
+    expect(state()).toBe("Bob:false,Amy:true");
+    expect(s.run("return CHAT_LOG[#CHAT_LOG]")).toContain("Taken back: Felheart Gloves -> Amy");
+    s.run(`SlashCmdList["GUILDED"]("loot Amy Big Sword 40"); SlashCmdList["GUILDED"]("void loot Amy")`);
+    expect(state()).toBe("Bob:false,Amy:true,Amy:false");
+    expect(s.run("return CHAT_LOG[#CHAT_LOG]")).toContain("take the GP back with /guilded void <player>");
+  });
+
   it("/guilded raids report: each player's attendance, lates, loot and EP over the last raids", () => {
     const s = loggedIn();
     s.run(`

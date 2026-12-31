@@ -700,7 +700,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const members = classes.reduce((sum, row) => sum + row.count, 0);
       const raids = (board?.raids ?? []).flatMap((raid) => {
         const at = raid.rows.findIndex((row) => row.guild.id === guildId);
-        return at < 0 ? [] : [{ instanceName: raid.instanceName, bosses: raid.rows[at]!.bosses, known: raid.knownBosses, rank: at + 1, of: raid.rows.length, fullClearAt: raid.rows[at]!.fullClearAt }];
+        return at < 0 ? [] : [{ instanceName: raid.instanceName, bosses: raid.rows[at]!.bosses, known: Math.max(raid.knownBosses, raid.rows[at]!.bosses), rank: at + 1, of: raid.rows.length, fullClearAt: raid.rows[at]!.fullClearAt }];
       });
       return {
         intro: page?.published ? page.intro?.trim() || null : null, inviteUrl: page?.published ? page.inviteUrl ?? null : null,

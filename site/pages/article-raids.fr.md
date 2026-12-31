@@ -7,7 +7,7 @@ et ils ne suivent pas l’ordre dont se souviennent les joueurs de Classic : deu
 existent en trois tailles différentes. Cet article résume ce que contient chaque raid, ce qu’il faut savoir avant d’y
 entrer et comment préparer une guilde.
 
-*Dernière vérification le 24 décembre 2026. Les noms et l’ordre des boss viennent du client de jeu en direct. Ce que les
+*Dernière vérification le 31 décembre 2026. Les noms et l’ordre des boss viennent du client de jeu en direct. Ce que les
 joueurs ont trouvé à l’intérieur vient de guides publics de joueurs (Armory WoW Forever, WoW Forever Progress,
 Foreverchanges); quand seuls des joueurs le rapportent, le texte le dit. Blizzard peut encore tout changer dans un correctif.*
 
@@ -52,8 +52,8 @@ Les trois derniers attendent derrière la porte de la prison :
 auprès des Watchers (Honored). Une équipe qui découvre le raid devrait prévoir cinq boss la première semaine et vérifier la
 broche avant de promettre le reste.
 
-Des joueurs rapportent aussi un neuvième boss caché, **Umbrinoth**, après Sonya Darkhallow. Le haut fait du jeu en compte
-huit : vous n’en avez pas besoin pour terminer le raid.
+**Le neuvième boss secret est Umbrinoth.** Une fois Sonya Darkhallow vaincue, lancez sur elle un sort de résurrection : elle ouvre
+le passage vers sa salle. Le haut fait du jeu compte huit boss : vous n’avez pas besoin de lui pour terminer le raid.
 
 **À apporter :** un raid de dix joueurs ne pardonne pas l’absence d’un rôle. Prévoyez deux tanks et deux ou trois
 heals, et gardez un joueur polyvalent capable de passer à un équipement de soin ou de tank.

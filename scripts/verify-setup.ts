@@ -197,6 +197,7 @@ for (const french of [false, true]) for (const full of [false, true]) {
     await answer(opened, `opanel:${guildId}:home`);
   }
   assert.deepEqual(typed.refusals, []); assert.deepEqual(screen.refusals, []);
+}
 // 8. A setup that stopped halfway: the reminder's one button creates only what is missing, from a private message.
 const REQUIRED = ["notifyChannelId", "raidSignupChannelId", "logChannelId"];
 for (const french of [false, true]) for (const [label, kept, roles] of [

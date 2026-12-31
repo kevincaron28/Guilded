@@ -57,11 +57,13 @@ export function scoreNotes(t: T, run: Pick<ScoreRun, "durationSec" | "instanceId
 }
 
 /** What a time against the target is worth under these rules: on the target, twice as fast, twice as slow. */
-export function scoreSteps(t: T, rules: Pick<BracketedRules, "curve">): string {
+export function scoreStepRows(t: T, rules: Pick<BracketedRules, "curve">): [label: string, points: number][] {
   const e = curveExponent(rules);
   const rows: [string, number][] = [[t("Right on the target", "Pile sur la cible"), 1000], [t("Twice as fast", "Deux fois plus vite"), 500], [t("Twice as slow", "Deux fois plus lent"), 2000]];
-  return `<ul class="score-steps">${rows.map(([label, seconds]) => `<li><span>${label}</span><b>${timeRating(seconds, 1000, e)}</b></li>`).join("")}</ul>`;
+  return rows.map(([label, seconds]) => [label, timeRating(seconds, 1000, e)]);
 }
+export const scoreSteps = (t: T, rules: Pick<BracketedRules, "curve">): string =>
+  `<ul class="score-steps">${scoreStepRows(t, rules).map(([label, points]) => `<li><span>${label}</span><b>${points}</b></li>`).join("")}</ul>`;
 
 /** The one formula, from the season's curve. */
 export function scoreFormula(t: T, lang: "en" | "fr", rules: Pick<BracketedRules, "curve">): string {

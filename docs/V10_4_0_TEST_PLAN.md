@@ -2,7 +2,7 @@
 
 Kevin, 24 December 2026: "10.4 will release after in game testing later this week so we can polish". Nothing is
 released before he has tested: no version bump, no "Release 10.4.0" PR, no CurseForge, Store or website upload.
-What a test finds goes in the table at the end, is fixed on main, and is tested again.
+The final candidate and its checks: V10_4_0_PC_STEPS.md. What a test finds goes in the table at the end, is fixed on main, and is tested again.
 
 What is in it: ROADMAP.md, "What a 10.4.0 release from main would hold", plus AN1, AN2, NV1, NV2 and the addon
 screen polish of 24 December, and the fix for players with a first and last name (#1981: EP, GP, attendance and loot

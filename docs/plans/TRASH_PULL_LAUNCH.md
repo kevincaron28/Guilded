@@ -49,6 +49,30 @@ send the public release alone; on 7 January press Publish. The sign-ups can stay
 **Sign-ups** close when the game comes out, so they would be open a few days at most. If Google hasn't approved them by 30 December, the public
 release goes first: waiting for them costs more than they bring.
 
+## Art fixes on top of 1.3.5 (31 December 2026)
+
+Kevin, 31 December: "fix the weak spots right now and lets try to push before release". Google has approved 1.3.5 and holds it ("Changes ready to
+publish": version code 33, full rollout, 10 countries). **Until it is published on 7 January, nothing more is sent to Google for Trash Pull,** not even to
+the closed testers. Google's help page on managed publishing says Publish is possible once "Changes in review" is empty, a new change can go to the back of
+the queue with Publish switched off until the review ends, and a change taken back can still be reviewed. It doesn't say what becomes of an approved
+release when a newer one is sent. Reviews can take seven days or longer; ours took 1 to 19 hours for testers and under three days for the public.
+
+The way around it: 1.3.5 was built with the game's own update channel on (Expo project `trash-pull`, channel `game`, runtime version 1.3.5; build run
+52334026690). At launch the game asks for an update, waits up to 8 seconds and restarts with it, or uses it at the next launch.
+
+1. One branch holds the update, made from 1.3.5's own commit: `claude/trash-pull-1-3-5-update` (the art of #2097 and the ads fix of #2098, nothing else).
+   `version` stays 1.3.5; the reminder's icon and the one-color launcher icon are left out. It is rehearsed on a test phone first, on the channel
+   `game-rehearsal`. Merge it with a **merge commit, not a squash**, so that the rehearsed commit itself is on main.
+2. Actions > "Trash Pull update without the store" with `store_version` 1.3.5, `store_commit` 8c47691312ff696a99e6eb118adc5e823c66f312 and
+   `update_commit` = the rehearsed commit in full: `check` (nothing sent, gives the size).
+3. On Kevin's yes: `live`. Until 7 January only the testers have 1.3.5, so it reaches them alone. Kevin looks at the new art on his phone.
+4. Something wrong: `back` puts 1.3.5's own code out again.
+5. 7 January, on his yes: Publish 1.3.5. New players get the art when they first open the game.
+6. Right after that: 1.3.6 (raise `version`, `release-1.3.6.md`, store build, `check`) goes to Google with the native parts, on his yes.
+
+Limits: Expo's free plan counts 1,000 people a month for updates; what happens above that isn't written on its pages. After 1.3.6 is out, an update
+for 1.3.5 no longer reaches phones that moved on.
+
 ## What could move the date
 
 - 1.3.3 grows, or its phone check finds something. It is the version that must go out, and it holds the reward, the shield and new fight code.

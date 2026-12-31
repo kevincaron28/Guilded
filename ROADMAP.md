@@ -131,6 +131,9 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 | GA7 | "Why they won" for every raider: the reason of an award (answer, +1, PR, roll) shown to the whole raid, not only to officers | Addon | S | Not chosen yet |
 | GA8 | Link alts in game, without Discord | Addon | M | Not chosen yet |
 | GA9 | An alert for officers when somebody who left or was removed asks to come back or joins again | Addon | S | Not chosen yet |
+| GA10 | MS > OS +1 as one announcement and one roll: `/roll 100` main spec, `/roll 99` off-spec, sorted live, then Award | `Modules/Council.lua` | M | Built 31 December, draft #2107 on #2093; needs a raid with two characters |
+| GA11 | Loot list for the whole raid (winner, roll, +1, every roll of an item), one +1 count for all officers, two "post" buttons | `Modules/RaidLoot.lua` | M | Built 31 December, draft #2108 on #2107; needs two characters, one an officer |
+| GA12 | The winning roll beside the loot on Discord's raid page | Addon + companion + bot | S/M | Not started: the bot has no field for it, so it needs a database change first |
 
 Also: draft PR #1805 (Classic Era sync S1a) is replaced by #1851 and #1854 (Discord sync for every version, merged 22 December); close it on Kevin's yes.
 

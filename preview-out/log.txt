@@ -1,0 +1,31 @@
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env
+runs to read 394
+{
+ "at": "2026-12-31T16:48:59.652Z",
+ "runsRead": 150,
+ "season2Scored": 84,
+ "sameScore": 80,
+ "different": [
+  {
+   "live": 196,
+   "here": 194,
+   "name": "Stratholme: Service Gate"
+  },
+  {
+   "live": 272,
+   "here": 269,
+   "name": "Lower Blackrock Spire"
+  },
+  {
+   "live": 187,
+   "here": 184,
+   "name": "Stratholme: Main Gate"
+  },
+  {
+   "live": 202,
+   "here": 199,
+   "name": "Stratholme: Service Gate"
+  }
+ ]
+}

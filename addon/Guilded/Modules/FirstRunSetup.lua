@@ -379,6 +379,7 @@ end
 
 -- The leader's pages lead into the member setup at the companion (somebody has to run it for the bot), unless that was finished before.
 function module.advance()
+  if module.path == "leader" and leader().leave then leader().leave(module.current()) end
   if module.step < #steps() then module.go(module.step + 1) return end
   if module.path ~= "leader" then module.finish() return end
   leader().finish()

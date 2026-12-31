@@ -245,7 +245,7 @@ function module.checkFirstRun()
   s.setupModeAuto = true
   ns.infoMessage(L("Addon-only is ready. Discord linking and companion sync are optional; use /guilded setup later."))
   if ns.isOfficer and ns.isOfficer() then
-    ns.infoMessage(L("Officers: /guilded setup guild walks you through creating your raid team, loot rules and roster."))
+    ns.infoMessage(L("Guild leaders and officers: /guilded setup leader takes you through four short steps, from the loot rule to your first raid."))
   end
 end
 local firstRun = CreateFrame("Frame")

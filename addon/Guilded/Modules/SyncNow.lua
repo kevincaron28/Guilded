@@ -51,7 +51,7 @@ function module.footerText(dirty, toDiscord, savedAt)
   local first
   if not dirty then first = L("All saved")
   elseif toDiscord then first = L("Saved in game, waiting for /reload so the companion can send it.")
-  else first = L("Saved in game, waiting for /reload or logout to reach your saved file.") end
+  else first = L("Nothing to do: the game saves this by itself when you log out.") end
   local when = savedAt and ns.util and ns.util.whenText and ns.util.whenText(savedAt)
   if not when then return first end
   return first .. "\n" .. string.format(L("Last /reload: %s"), when)

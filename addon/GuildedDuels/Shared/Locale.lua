@@ -9,6 +9,9 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Les flacons et la nourriture dont le prochain raid a besoin, et qui les apporte.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -327,6 +330,9 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Die Fl\195\164schchen und das Essen f\195\188r den n\195\164chsten Raid und wer sie mitbringt.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -586,7 +592,6 @@ local DE = {
   ["Nothing runs automatically. Refresh the roster before a bulk preview."] = "Nichts l\195\164uft automatisch. Aktualisiere den Kader vor einer Sammelvorschau.",
   ["Observed / not observed / unknown; potential class providers. This is not a required-buff checklist."] = "Beobachtet / nicht beobachtet / unbekannt; m\195\182gliche Klassenanbieter. Dies ist keine Liste erforderlicher St\195\164rkungszauber.",
   ["off"] = "aus",
-  ["Officer or guild-master rank is required for this command."] = "F\195\188r diesen Befehl ist der Rang Offizier oder Gildenmeister erforderlich.",
   ["on"] = "an",
   ["on Discord"] = "auf Discord",
   ["On. Another officer's game writes the message (the lowest name online)."] = "An. Das Spiel eines anderen Offiziers schreibt die Nachricht (der niedrigste Name online).",
@@ -955,6 +960,9 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Los frascos y la comida que necesita la pr\195\179xima banda, y qui\195\169n los trae.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -1214,7 +1222,6 @@ local ES = {
   ["Nothing runs automatically. Refresh the roster before a bulk preview."] = "Nada se ejecuta autom\195\161ticamente. Actualiza la plantilla antes de previsualizar acciones en bloque.",
   ["Observed / not observed / unknown; potential class providers. This is not a required-buff checklist."] = "Observado / no observado / desconocido; posibles clases proveedoras. No es una lista de beneficios obligatorios.",
   ["off"] = "desactivado",
-  ["Officer or guild-master rank is required for this command."] = "Para este comando se requiere el rango de oficial o maestro de hermandad.",
   ["on"] = "activado",
   ["on Discord"] = "en Discord",
   ["On. Another officer's game writes the message (the lowest name online)."] = "Activado. El juego de otro oficial escribe el mensaje (el nombre m\195\161s bajo conectado).",
@@ -1784,7 +1791,6 @@ FR["Duels: %d wins, %d losses (%d%%), streak %s."] = "Duels : %d victoires, %d d
 FR["No duel recorded for you yet."] = "Aucun duel enregistr\195\169 pour toi."
 FR["No guild duel recorded yet. Duel a guildmate!"] = "Aucun duel de guilde enregistr\195\169. D\195\169fie un membre !"
 FR["Guild duel leaderboard:"] = "Classement des duels de guilde :"
-FR["Officer or guild-master rank is required for this command."] = "Rang d\226\128\153officier ou de ma\195\174tre de guilde requis pour cette commande."
 FR["%d:%02d"] = "%dh%02d"
 FR["Sunday"] = "dimanche"
 FR["Monday"] = "lundi"

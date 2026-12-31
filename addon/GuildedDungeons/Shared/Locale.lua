@@ -9,6 +9,14 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["none yet"] = "aucun pour l'instant",
+  ["No score yet"] = "Pas encore de score",
+  ["Your score for each dungeon shows here after your first counted run."] = "Ton score par donjon s'affiche ici apr\195\168s ton premier donjon compt\195\169.",
+  ["No season scores yet"] = "Pas encore de scores de saison",
+  ["No points recorded for this season."] = "Aucun point enregistr\195\169 cette saison.",
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Les flacons et la nourriture dont le prochain raid a besoin, et qui les apporte.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -188,13 +196,11 @@ local FR = {
   ["Dungeons %d / %d"] = "Donjons %d / %d",
   ["Past season"] = "Saison pass\195\169e",
   ["Current season"] = "Saison actuelle",
-  ["No season snapshot yet"] = "Aucun classement saisonnier re\195\167u",
   ["Your season score"] = "Ton score saisonnier",
   ["Your score this week"] = "Ton score cette semaine",
   ["This week"] = "Cette semaine",
   ["This month"] = "Ce mois-ci",
   ["No scores this week yet."] = "Aucun score cette semaine.",
-  ["Not in this snapshot"] = "Absent de ce classement",
   ["Season scores arrive through your companion or a guild officer."] = "Les scores arrivent via le compagnon ou un officier de guilde.",
   ["Newer season"] = "Saison suivante",
   ["Older season"] = "Saison pr\195\169c\195\169dente",
@@ -419,6 +425,14 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["none yet"] = "noch keine",
+  ["No score yet"] = "Noch keine Wertung",
+  ["Your score for each dungeon shows here after your first counted run."] = "Deine Wertung pro Dungeon steht hier nach deinem ersten gez\195\164hlten Lauf.",
+  ["No season scores yet"] = "Noch keine Saisonwertungen",
+  ["No points recorded for this season."] = "Diese Saison noch keine Punkte.",
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Die Fl\195\164schchen und das Essen f\195\188r den n\195\164chsten Raid und wer sie mitbringt.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -771,7 +785,6 @@ local DE = {
   ["No saved dungeon result yet."] = "Noch kein gespeichertes Dungeon-Ergebnis.",
   ["No scores this week yet."] = "Diese Woche noch keine Wertungen.",
   ["No scores yet."] = "Noch keine Wertungen.",
-  ["No season snapshot yet"] = "Noch kein Saisondatenstand",
   ["No standing yet."] = "Noch kein Ranglistenstand.",
   ["No target"] = "Keine Zielzeit",
   ["none"] = "keine",
@@ -779,12 +792,10 @@ local DE = {
   ["Not completed this season"] = "Diese Saison nicht abgeschlossen",
   ["Not counted in best %d"] = "Z\195\164hlt nicht zu den besten %d",
   ["Not counted in best 8"] = "Z\195\164hlt nicht zu den besten 8",
-  ["Not in this snapshot"] = "Nicht in diesem Datenstand",
   ["Not recorded"] = "Nicht aufgezeichnet",
   ["Nothing runs automatically. Refresh the roster before a bulk preview."] = "Nichts l\195\164uft automatisch. Aktualisiere den Kader vor einer Sammelvorschau.",
   ["Observed / not observed / unknown; potential class providers. This is not a required-buff checklist."] = "Beobachtet / nicht beobachtet / unbekannt; m\195\182gliche Klassenanbieter. Dies ist keine Liste erforderlicher St\195\164rkungszauber.",
   ["off"] = "aus",
-  ["Officer or guild-master rank is required for this command."] = "F\195\188r diesen Befehl ist der Rang Offizier oder Gildenmeister erforderlich.",
   ["Older season"] = "\195\132ltere Saison",
   ["on"] = "an",
   ["on Discord"] = "auf Discord",
@@ -1225,6 +1236,14 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
+  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["none yet"] = "ninguna todav\195\173a",
+  ["No score yet"] = "Sin puntuaci\195\179n todav\195\173a",
+  ["Your score for each dungeon shows here after your first counted run."] = "Tu puntuaci\195\179n por mazmorra aparece aqu\195\173 tras tu primera mazmorra contada.",
+  ["No season scores yet"] = "A\195\186n no hay puntuaciones de temporada",
+  ["No points recorded for this season."] = "A\195\186n no hay puntos esta temporada.",
   -- 24 Dec 2026: PvP groups on the Guild groups page (Modules/GroupFinder.lua).
   ["The flasks and food the next raid needs, and who brings them."] = "Los frascos y la comida que necesita la pr\195\179xima banda, y qui\195\169n los trae.",
   -- 24 Dec 2026: raid supplies (Modules/RaidSupplies.lua).
@@ -1577,7 +1596,6 @@ local ES = {
   ["No saved dungeon result yet."] = "A\195\186n no hay resultados de mazmorra guardados.",
   ["No scores this week yet."] = "A\195\186n no hay puntuaciones esta semana.",
   ["No scores yet."] = "A\195\186n no hay puntuaciones.",
-  ["No season snapshot yet"] = "A\195\186n no hay instant\195\161nea de temporada",
   ["No standing yet."] = "A\195\186n no hay clasificaci\195\179n.",
   ["No target"] = "Sin tiempo objetivo",
   ["none"] = "ninguno",
@@ -1585,12 +1603,10 @@ local ES = {
   ["Not completed this season"] = "Sin completar esta temporada",
   ["Not counted in best %d"] = "No cuenta entre las %d mejores",
   ["Not counted in best 8"] = "No cuenta entre las 8 mejores",
-  ["Not in this snapshot"] = "No aparece en esta instant\195\161nea",
   ["Not recorded"] = "Sin registrar",
   ["Nothing runs automatically. Refresh the roster before a bulk preview."] = "Nada se ejecuta autom\195\161ticamente. Actualiza la plantilla antes de previsualizar acciones en bloque.",
   ["Observed / not observed / unknown; potential class providers. This is not a required-buff checklist."] = "Observado / no observado / desconocido; posibles clases proveedoras. No es una lista de beneficios obligatorios.",
   ["off"] = "desactivado",
-  ["Officer or guild-master rank is required for this command."] = "Para este comando se requiere el rango de oficial o maestro de hermandad.",
   ["Older season"] = "Temporada anterior",
   ["on"] = "activado",
   ["on Discord"] = "en Discord",
@@ -2307,7 +2323,6 @@ FR["Wins"] = "Victoires"
 FR["Losses"] = "D\195\169faites"
 FR["Win rate"] = "Taux de victoire"
 FR["Duels: %d wins, %d losses (%d%%), streak %s."] = "Duels : %d victoires, %d d\195\169faites (%d%%), s\195\169rie %s."
-FR["Officer or guild-master rank is required for this command."] = "Rang d\226\128\153officier ou de ma\195\174tre de guilde requis pour cette commande."
 FR["%d:%02d"] = "%dh%02d"
 FR["Sunday"] = "dimanche"
 FR["Monday"] = "lundi"

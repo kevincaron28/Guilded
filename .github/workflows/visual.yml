@@ -20,7 +20,15 @@ jobs:
       - run: npm run prisma:generate
       - run: npx playwright install --with-deps chromium
       - run: npm run site:build
-      - run: npx tsx scripts/preview-leaderboards.ts
+      - run: mkdir -p preview-out && npx tsx scripts/preview-leaderboards.ts 2>&1 | tee preview-out/log.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+        env:
+          # Placeholders so the settings file loads: nothing connects anywhere with them.
+          DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
+          DISCORD_TOKEN: placeholder
+          DISCORD_CLIENT_ID: '1'
+          HOSTED_PILOT: 'false'
+          HOSTED_GUILD_IDS: ''
       - name: Keep the pictures on this branch
         if: always()
         run: |

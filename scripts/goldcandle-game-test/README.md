@@ -41,6 +41,7 @@ Nothing else. `GoldCandleData` stays: the companion writes it.
 - Node 22 or newer, and the Guilded checkout.
 
 PowerShell, from the Guilded checkout. Set `$kit` and `$pc` again in every new shell. The backup folder must not exist yet.
+If `.gc-game-test` is still there from the 28 December kit, run `git worktree remove .gc-game-test` first.
 
 ```
 git fetch origin claude/goldcandle-game-test-kit-090

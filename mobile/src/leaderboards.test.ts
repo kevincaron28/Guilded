@@ -60,9 +60,9 @@ describe("the leaderboard upgrades on the phone", () => {
   it("reads what a score means, with or without an example", async () => {
     const body = { season: "Season 2", intro: "Each dungeon has a target time.", formula: "Score = …", scale: { min: 50, target: 200, max: 400 }, steps: [{ label: "Right on the target", points: 200 }, {}],
       example: { runId: "r", dungeon: "Scholomance", points: 300, pace: "10:00 faster than the target", durationSec: 1, targetSec: 2 }, best: ["Level 60: your best 8 routes count"], targets: [{ bracket: "Level 60", dungeons: [{ name: "Scholomance", levels: "58–60", targetSec: 3400 }] }] };
-    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(body), { status: 200 })); vi.stubGlobal("fetch", fetchMock);
+    const asked: string[] = []; vi.stubGlobal("fetch", vi.fn(async (url: string) => { asked.push(url); return new Response(JSON.stringify(body), { status: 200 }); }));
     expect(await fetchScoring("https://guildedwow.com", "fr")).toMatchObject({ steps: [{ label: "Right on the target", points: 200 }], example: { points: 300 }, targets: [{ bracket: "Level 60" }] });
-    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://guildedwow.com/leaderboards/scoring.json?lang=fr");
+    expect(asked[0]).toBe("https://guildedwow.com/leaderboards/scoring.json?lang=fr");
     expect(parseScoring({ formula: "x", example: null })).toMatchObject({ example: null, scale: { min: 50, target: 200, max: 400 }, steps: [], best: [], targets: [] });
     expect(() => parseScoring({})).toThrow();
   });

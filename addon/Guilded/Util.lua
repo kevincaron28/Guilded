@@ -30,6 +30,17 @@ end
 -- ---------------------------------------------------------------------
 local util = ns.util or {}
 ns.util = util
+-- The game's blue (0070dd: Shaman names, good scores) is hard to read as text on Guilded's navy panels, so text uses a lighter blue.
+-- Icons, bars and item links keep the game's own colour; so does a colour the player set with another addon.
+util.TEXT_BLUE = "4da3ff"
+function util.textRGB(r, g, b)
+  if type(r) == "number" and type(g) == "number" and type(b) == "number" and r < 0.02 and math.abs(g - 0.44) < 0.02 and math.abs(b - 0.87) < 0.02 then return 0.3, 0.64, 1 end
+  return r, g, b
+end
+function util.textHex(hex)
+  if type(hex) ~= "string" then return hex end
+  return (string.gsub(hex, "0070[dD][dDeE]$", util.TEXT_BLUE))
+end
 
 -- Quiet login (9.3.6): Core.lua replaces these with the real filters. Until then (and in the standalone
 -- Guilded Dungeons addon, which has no Core) they simply print.

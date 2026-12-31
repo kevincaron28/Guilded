@@ -136,8 +136,8 @@ local FR = {
   ["You will get a loud alert when a guildmate in your zone calls for help."] = "Tu auras une alerte sonore quand un membre de ta zone appelle \195\160 l'aide.",
   ["You will only see a chat line when a guildmate calls for help."] = "Tu ne verras qu'une ligne de discussion quand un membre appelle \195\160 l'aide.",
   ["Call for help: defender %s, guild chat line %s."] = "Appel \195\160 l'aide : d\195\169fenseur %s, ligne de guilde %s.",
-  ["Pick a raid core"] = "Choisir un groupe de raid",
-  ["Choose or create the raid core (team) that loot and standings use."] = "Choisis ou cr\195\169e le groupe de raid utilis\195\169 pour le butin et les classements.",
+  ["Pick a raid core"] = "Choisir un core de raid",
+  ["Choose or create the raid core (team) that loot and standings use."] = "Choisis ou cr\195\169e le core de raid utilis\195\169 pour le butin et les classements.",
   ["Opens Guilded inside the game's guild window: standings, crafting."] = "Ouvre Guilded dans la fen\195\170tre de guilde du jeu : classements, artisanat.",
   ["Opens Guilded inside the game's calendar."] = "Ouvre Guilded dans le calendrier du jeu.",
   ["Preview"] = "Aper\195\167u",
@@ -709,8 +709,8 @@ local DE = {
   ["Copy with Ctrl+C, then paste in chat"] = "Mit Strg+C kopieren, dann im Chat einf\195\188gen",  ["Type %s to invite them."] = "Tippe %s, um den Spieler einzuladen.",
   ["The game would not send the invite. Invite them by hand."] = "Das Spiel hat die Einladung nicht gesendet. Lade den Spieler von Hand ein.",
   -- Companion download window (9.0.1)
-  ["Get the companion"] = "Begleiter holen",
-  ["Get the Windows companion"] = "Windows-Begleiter holen",
+  ["Get the companion"] = "Companion holen",
+  ["Get the Windows companion"] = "Windows-Companion holen",
   ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "Das Spiel kann keine Webseiten \195\182ffnen. Dr\195\188cke Strg+C, um den Link zu kopieren, und f\195\188ge ihn (Strg+V) in deinem Browser ein.",
   ["Press %s to promote %s (one key press each)."] = "Dr\195\188cke %s, um %s zu bef\195\182rdern (ein Tastendruck pro Mitglied).",
   ["rank %s to the next rank up (linked to Discord)"] = "Rang %s zum n\195\164chsth\195\182heren Rang (mit Discord verkn\195\188pft)",
@@ -929,7 +929,7 @@ local DE = {
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
   -- (5 Dec 2026) The companion guide of the standalone addons.
-  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Ein Guilded-Begleiter hat von diesem PC schon synchronisiert. Wenn er angehalten hat, starte ihn neu (oder installiere ihn neu):",
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Ein Guilded-Companion hat von diesem PC schon synchronisiert. Wenn er angehalten hat, starte ihn neu (oder installiere ihn neu):",
   ["Microsoft Store (recommended)"] = "Microsoft Store (empfohlen)",
   ["Or download it from the website"] = "Oder lade ihn von der Webseite herunter",
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
@@ -1256,7 +1256,7 @@ local ES = {
   ["Saturday"] = "s\195\161bado",
   ["Save"] = "Guardar",
   ["Save alerts"] = "Guardar avisos",
-  ["Saved in game. Type /reload or log out to let your companion upload it. Discord validates the run and awards points."] = "Guardado en el juego. Usa /reload o cierra sesi\195\179n para que el compa\195\177ero lo suba. Discord valida el recorrido y otorga los puntos.",
+  ["Saved in game. Type /reload or log out to let your companion upload it. Discord validates the run and awards points."] = "Guardado en el juego. Usa /reload o cierra sesi\195\179n para que el companion lo suba. Discord valida el recorrido y otorga los puntos.",
   ["Saved plans: "] = "Planes guardados: ",
   ["Saving on this PC"] = "Guardar en este PC",
   ["Say your milestones (levels, first dungeon clears, honorable kills, duel wins) once in guild chat so guildmates can cheer. On by default; untick to turn them off."] = "Anuncia tus hitos (niveles, primeras mazmorras, muertes honorables, duelos ganados) una vez en el chat de hermandad para que tus compa\195\177eros te feliciten. Activado por defecto; desmarca para desactivarlo.",
@@ -1309,7 +1309,7 @@ local ES = {
   ["World markers (click a number, then click the ground; leader or assistant)"] = "Marcadores del mundo (haz clic en un n\195\186mero y luego en el suelo; l\195\173der o ayudante)",
   ["yesterday %s"] = "ayer %s",
   ["You are not in a guild."] = "No est\195\161s en una hermandad.",
-  ["Your data reaches Discord after you /reload or log out (an officer's companion sends it)."] = "Tus datos llegan a Discord tras /reload o al cerrar sesi\195\179n (los env\195\173a el compa\195\177ero de un oficial).",
+  ["Your data reaches Discord after you /reload or log out (an officer's companion sends it)."] = "Tus datos llegan a Discord tras /reload o al cerrar sesi\195\179n (los env\195\173a el companion de un oficial).",
   ["Your position is no longer shared."] = "Tu posici\195\179n ya no se comparte.",
   ["Your position is shared with the guild."] = "Tu posici\195\179n se comparte con la hermandad.",
   ["Your standing"] = "Tu posici\195\179n",
@@ -1337,8 +1337,8 @@ local ES = {
   ["Copy with Ctrl+C, then paste in chat"] = "Copia con Ctrl+C y pega en el chat",  ["Type %s to invite them."] = "Escribe %s para invitarlo.",
   ["The game would not send the invite. Invite them by hand."] = "El juego no envi\195\179 la invitaci\195\179n. Invita al jugador a mano.",
   -- Companion download window (9.0.1)
-  ["Get the companion"] = "Obtener el acompa\195\177ante",
-  ["Get the Windows companion"] = "Obtener el acompa\195\177ante de Windows",
+  ["Get the companion"] = "Obtener el companion",
+  ["Get the Windows companion"] = "Obtener el companion de Windows",
   ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "El juego no puede abrir p\195\161ginas web. Pulsa Ctrl+C para copiar el enlace y p\195\169galo (Ctrl+V) en tu navegador.",
   ["Press %s to promote %s (one key press each)."] = "Pulsa %s para ascender a %s (una pulsaci\195\179n por miembro).",
   ["rank %s to the next rank up (linked to Discord)"] = "del rango %s al siguiente rango (vinculado a Discord)",
@@ -1451,7 +1451,7 @@ local ES = {
   ["A /ginvite line when someone whispers a phrase."] = "Una l\195\173nea /ginvite cuando alguien susurra una frase.",
   ["A dungeon score per player from recorded runs, on tooltips."] = "Una puntuaci\195\179n de mazmorra por jugador seg\195\186n las partidas registradas, en las descripciones emergentes.",
   ["BiS / upgrade / off-spec answers for loot council guilds."] = "Respuestas BiS / mejora / secundaria para hermandades con consejo de bot\195\173n.",
-  ["Companion"] = "Acompa\195\177ante",
+  ["Companion"] = "Companion",
   ["Copy this guild's saved data as one code."] = "Copia los datos guardados de esta hermandad como un solo c\195\179digo.",
   ["Duel results between guildmates and a leaderboard."] = "Resultados de duelos entre miembros de la hermandad y una clasificaci\195\179n.",
   ["Dungeon run tracking and points."] = "Seguimiento de partidas de mazmorra y puntos.",
@@ -1503,7 +1503,7 @@ local ES = {
   ["Rating"] = "Puntuaci\195\179n",
   ["Season %s"] = "Temporada %s",
   ["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duelos: %d victorias, %d derrotas (%d%%), racha %s, puntuaci\195\179n %d.",
-  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duelos de hermandad: una puntuaci\195\179n que empieza en 1000 cada temporada. Todos entran en la clasificaci\195\179n desde el primer duelo.",
+  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Una puntuaci\195\179n que empieza en 1000 cada temporada, desde el primer duelo.",
   ["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Tu marca: %d victorias, %d derrotas (%d%%), racha %s, puntuaci\195\179n %d. Haz clic en un jugador para ver tu marca contra \195\169l.",
   ["You have not duelled %s in this season."] = "No has due\195\177ado con %s en esta temporada.",
   -- 9.3.1 UI polish
@@ -1513,7 +1513,7 @@ local ES = {
   -- 9.3.4 window polish
   -- 9.3.4 window polish
   -- 9.3.4 window polish
-  ["A Save button and reminder so the companion uploads sooner."] = "Un bot\195\179n Guardar y un recordatorio para que el acompa\195\177ante suba los datos antes.",
+  ["A Save button and reminder so the companion uploads sooner."] = "Un bot\195\179n Guardar y un recordatorio para que el companion suba los datos antes.",
   -- 9.4 layer auto-invite, direct invite test, Guild invites menu entry (Modules/LayerInvite.lua, Util.lua, Minimap.lua).
   ["Invited %s."] = "%s invitado.",
   ["Show guildmates' layer requests"] = "Mostrar las solicitudes de capa de la hermandad",
@@ -1557,7 +1557,7 @@ local ES = {
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
   -- (5 Dec 2026) The companion guide of the standalone addons.
-  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un acompa\195\177ante de Guilded ya sincroniz\195\179 desde este PC. Si se detuvo, in\195\173cialo de nuevo (o vuelve a instalarlo):",
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un companion de Guilded ya sincroniz\195\179 desde este PC. Si se detuvo, in\195\173cialo de nuevo (o vuelve a instalarlo):",
   ["Microsoft Store (recommended)"] = "Microsoft Store (recomendado)",
   ["Or download it from the website"] = "O desc\195\161rgalo desde el sitio web",
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",

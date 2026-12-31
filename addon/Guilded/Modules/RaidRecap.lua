@@ -326,7 +326,7 @@ local waiting -- opened during a fight: shown again when it ends
 local function classColor(class)
   local c = class and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class]
   local hex = type(c) == "table" and type(c.colorStr) == "string" and string.match(c.colorStr, "^%x%x%x%x%x%x%x%x$")
-  return hex or "ffffffff"
+  return ns.util.textHex(hex) or "ffffffff"
 end
 local QUALITY = { [3] = "ff0070dd", [4] = "ffa335ee", [5] = "ffff8000" }
 

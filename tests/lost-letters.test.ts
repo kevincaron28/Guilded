@@ -47,10 +47,10 @@ describe("where the names show", () => {
     const row = (name: string): LevelRow => ({ name, realm: "", level: 60, className: null, guild: { id: "g", name: "G", slug: null }, source: "reported" });
     const rows = withShownNames(["Nø øubt", "Holymonka Holymonka", "Shawir Forever", "Xaldin Xaldin", "Xaldin"].map(row), book);
     expect(rows.map((r) => r.name)).toEqual(["Nø Ðøubt", "Holymonka", "Shawir", "Xaldin Xaldin", "Xaldin"]);
-    expect((levelBoardJson({ rows, builtAt: new Date(0) }).characters as { name: string }[])[0]!.name).toBe("Nø Ðøubt");
+    expect((levelBoardJson({ rows, builtAt: new Date(0) })["characters"] as { name: string }[])[0]!.name).toBe("Nø Ðøubt");
   });
   it("role grades: the page and the phone app's data", () => {
     const board = { role: "DPS", since: null, rows: [{ character: "Nø ubt", className: null, guild: null, grade: 90, best: 95, dungeons: 3, runs: 5 }, { character: "Xaldin Xaldin", className: null, guild: null, grade: 80, best: 81, dungeons: 3, runs: 3 }] } as unknown as RoleBoard;
-    expect((roleBoardJson(withShownGrades(board, book)).players as { name: string }[]).map((p) => p.name)).toEqual(["Nø Ðøubt", "Xaldin"]);
+    expect((roleBoardJson(withShownGrades(board, book))["players"] as { name: string }[]).map((p) => p.name)).toEqual(["Nø Ðøubt", "Xaldin"]);
   });
 });

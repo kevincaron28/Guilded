@@ -31,6 +31,7 @@ const channelFields = fields.filter((name) => /ChannelId$/.test(name));
 async function clear(): Promise<void> {
   await prisma.guild.deleteMany({ where: { discordId: FAKE_GUILD_ID } });
   await prisma.streamAnnounceConfig.deleteMany({ where: { discordId: FAKE_GUILD_ID } });
+  await prisma.setupWelcome.deleteMany({ where: { discordGuildId: FAKE_GUILD_ID } });
 }
 const server = (options: Partial<Options> = {}) => new FakeDiscord({ permissions: BOT_INVITE_PERMISSIONS, everyone: CAREFUL_EVERYONE, ...options });
 const settings = async () => (await prisma.guildSettings.findFirstOrThrow({ where: { guild: { discordId: FAKE_GUILD_ID } } })) as unknown as Json;
@@ -213,7 +214,12 @@ for (const french of [false, true]) for (const [label, kept, roles] of [
   const half = await halfSetup(discord.guild);
   assert.ok(half, `${label}: not seen as unfinished`);
   assert.equal(half.missing.length, REQUIRED.filter((field) => !kept.includes(field)).length + (roles ? 0 : 1), label);
-  assert.equal(await runSetupReminders({ setupWelcome: { findMany: async () => [{ discordGuildId: FAKE_GUILD_ID }], updateMany: async () => ({ count: 1 }) }, guildSettings: prisma.guildSettings } as never, discord.client as never, () => "approved", halfSetup), 1);
+  // The real hourly check, twice: one reminder, though this server is from before the welcome.
+  await prisma.setupWelcome.deleteMany({ where: { discordGuildId: FAKE_GUILD_ID } });
+  const noon = new Date("2027-06-01T16:00:00Z");
+  assert.equal(await runSetupReminders(prisma, discord.client, () => "approved", halfSetup, noon), 1);
+  assert.equal(await runSetupReminders(prisma, discord.client, () => "approved", halfSetup, new Date(noon.getTime() + 86_400_000)), 0, `${label}: reminded twice`);
+  assert.equal(discord.dms.length, 1);
   const reminder = discord.dms.at(-1)!.body as { embeds: { description: string }[]; components: { components: { custom_id: string }[] }[] };
   for (const missing of half.missing) assert.ok(reminder.embeds[0]!.description.includes(missing), `${label}: ${missing} is not named`);
   const press = async (userId: string) => {

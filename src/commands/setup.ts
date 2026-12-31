@@ -1,6 +1,6 @@
 import { finderIsMerged } from "../services/group-finder.js";
 import { bindGuildScope } from "../services/guild-scope.js";
-import { currentGuildScope } from "../services/guild-scope.js";
+import { currentGuildScope, guildWhere } from "../services/guild-scope.js";
 import { isPermissionRoleName } from "../permissions.js";
 import {
   ActionRowBuilder,
@@ -269,9 +269,11 @@ const REQUIRED_CHANNELS: [ChannelField, string][] = [["notifyChannelId", "Announ
 /** A setup that was started but stopped halfway: what is still missing. Null when nothing is, or when nothing was started. */
 export async function unfinishedSetup(guild: DiscordGuild, settings: GuildSettings): Promise<HalfSetup | null> {
   const lang = asLang(settings.language);
-  await guild.roles.fetch();
+  const rolesMissing = () => REQUIRED_ROLES.some((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role)));
+  // Checked every hour for the reminder: Discord is asked only when the roles it told us about look incomplete.
+  if (rolesMissing()) await guild.roles.fetch();
   const missing: string[] = [];
-  if (REQUIRED_ROLES.some((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role)))) {
+  if (rolesMissing()) {
     missing.push(tx(lang, "Permission roles (Guild Master, Officer, Raid Leader, DKP Officer)"));
   }
   for (const [field, label] of REQUIRED_CHANNELS) {
@@ -279,13 +281,12 @@ export async function unfinishedSetup(guild: DiscordGuild, settings: GuildSettin
     if (!id || await channelIsGone(guild, id)) missing.push(tx(lang, label));
   }
   if (!missing.length || missing.length > REQUIRED_CHANNELS.length) return null;
-  return { lang, missing, logChannelId: settings.logChannelId };
+  return { lang, missing, logChannelId: settings.logChannelId, timeZone: settings.timezone };
 }
 
-/** The same for a server read by its Discord id, for the reminder (services/setup-welcome.ts). */
+/** The same for a server read by its Discord id, for the hourly reminder (services/setup-welcome.ts). Reads only: ensureGuild would empty the leaderboard caches. */
 export async function halfSetup(guild: DiscordGuild): Promise<HalfSetup | null> {
-  const record = await guildService.ensureGuild(guild.id, guild.name);
-  const settings = await guildService.getSettings(record.id);
+  const settings = (await prisma.guild.findUnique({ where: guildWhere(guild.id), select: { settings: true } }))?.settings;
   return settings ? unfinishedSetup(guild, settings) : null;
 }
 

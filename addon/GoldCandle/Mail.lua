@@ -452,8 +452,19 @@ end
 local toBoxWidth
 local function postageLeft()
   local money = SendMailCostMoneyFrame
-  local left = money and money.GetLeft and money:GetLeft()
-  if not ns.secret(left) and type(left) == "number" then return left - 70 end -- the Postage label stands before it
+  if not money then return end
+  -- Where the Postage label itself starts; a guess of its width only when it can't be read.
+  if money.GetRegions and SEND_MAIL_COST then
+    for _, region in ipairs({ money:GetRegions() }) do
+      local text = region.GetText and region:GetText()
+      if not ns.secret(text) and text == SEND_MAIL_COST then
+        local at = region:GetLeft()
+        if not ns.secret(at) and type(at) == "number" then return at end
+      end
+    end
+  end
+  local left = money.GetLeft and money:GetLeft()
+  if not ns.secret(left) and type(left) == "number" then return left - 70 end
 end
 local function widenMailToBox(box)
   if not (box.GetWidth and box.SetWidth and box.GetLeft) then return end
@@ -471,6 +482,17 @@ function ns.fillMailToBox(to)
   -- The start of the name in view (only when GoldCandle fills it, never while you type).
   if box.SetCursorPosition then box:SetCursorPosition(0) end
 end
+-- Attached items change the postage, and a longer price moves its label left: fit the box again, once per change and
+-- only when GoldCandle widened it before. This listens to the postage, never to the box.
+local refit
+ns.on("MAIL_SEND_INFO_UPDATE", function()
+  if refit or not toBoxWidth then return end
+  refit = true
+  ns.after(0.1, function()
+    refit = nil
+    if SendMailNameEditBox and not ns.inCombat() then widenMailToBox(SendMailNameEditBox) end
+  end)
+end)
 
 -- Items already attached for someone else: a new name in the To box would send them to the wrong character. Says so
 -- and returns true; the player sends or takes them off first.

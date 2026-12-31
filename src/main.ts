@@ -134,8 +134,8 @@ import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
-import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
-import { runSetupReminders } from "./services/setup-welcome.js";
+import { greetNewGuild, halfSetup, handleFinishSetup, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { FINISH_SETUP_PREFIX, runSetupReminders } from "./services/setup-welcome.js";
 import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
 import { startReleasePosts } from "./services/release-feed.js";
 import { startLineMemory } from "./services/line-memory.js";
@@ -940,8 +940,8 @@ client.once(Events.ClientReady, (readyClient) => {
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
     // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
     jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
-    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
-    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    // One reminder to the owner of a server that still has not run (or finished) /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id), halfSetup).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
     jobs.push(scoreAbandonedDailyRuns(prisma).catch(reportJobError("Daily Dungeon Run scoring")));
     await Promise.all(jobs);
@@ -1112,7 +1112,7 @@ client.on(Events.InteractionCreate, async interaction => {
   // First and at once: collectors get this same interaction next, and their answers must be noticed too.
   watchPrivateReplies(interaction);
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX, FINISH_SETUP_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && ((OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName) || interaction.commandName === ANYWHERE_COMMAND))
@@ -1306,6 +1306,14 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       const content = "That didn't work, try again or ask an officer. / Ça n'a pas fonctionné; réessaie ou demande à un officier.";
       if (interaction.deferred && !interaction.replied) await interaction.editReply({ content }).catch(() => undefined);
       else if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    });
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(FINISH_SETUP_PREFIX)) {
+    await handleFinishSetup(interaction).catch(async (error: unknown) => {
+      reportInteractionError("Finish setup", interaction, error);
+      const content = "That didn't work. Run `/setup start` on your server. / Ça n'a pas fonctionné. Lance `/setup start` sur ton serveur.";
+      if (interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
     });
     return;
   }

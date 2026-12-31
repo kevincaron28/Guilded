@@ -344,3 +344,78 @@ describe("Council.lua EPGP priority", () => {
     expect(s.run("return SENT[1]")).toBe("ADDON:WHISPER:Boss:RESP|55|want|");
   });
 });
+
+describe("Council.lua MS > OS rolls, +1", () => {
+  // Bob already won a main-spec item in this raid, Cy an off-spec one.
+  function msos() {
+    const s = withCouncil("RAID");
+    s.run(`PLUS = { Bob = 1 }; NS.loot = { plusOnes = function(name) return PLUS[name] or 0 end }
+      NS.getDb = function() return nil end
+      ROLLS = {}; NS.lootRoll = { start = function(players, _, onWinner, title) ROLLS[#ROLLS + 1] = table.concat(players, ","); DONE, TITLE = onWinner, title; return true end }
+      NS.runCommand = function(line) RAN[#RAN + 1] = line .. "|" .. tostring(NS.lootAwardResponse) end
+      NS.council.startMainOff("Sword", 45)`);
+    return s;
+  }
+  const say = (s: LuaSession, name: string, tier: string) => s.run(`NS.council.addResponse("${name}", "${tier}")`);
+
+  it("opens so that older addons can answer too, then names the method", () => {
+    const s = msos();
+    expect(s.run("return tostring(SENT[1]:match('^ADDON:RAID:nil:OPENP|%d+|45|0|Sword$') ~= nil)")).toBe("true");
+    expect(s.run("return tostring(SENT[2]:match('^ADDON:RAID:nil:MSOS|%d+$') ~= nil)")).toBe("true");
+    expect(s.run("return SENT[3]")).toContain("main spec before off-spec, then the fewest +1");
+  });
+
+  it("puts main spec first, then the fewest +1, whatever the PR", () => {
+    const s = msos();
+    say(s, "Cy", "os"); say(s, "Bob", "want"); say(s, "Ann", "want"); say(s, "Eve", "pass");
+    expect(order(s)).toBe("Ann:want,Bob:want,Cy:os");
+    council(s, "close");
+    expect(s.run("return NS.council.current.eligibleWinner .. #ROLLS .. #RAN")).toBe("Ann00");
+    expect(s.run("return NS.council.statusText()")).toContain("1. Ann  main spec  - +0");
+    council(s, "award");
+    expect(s.run(`return table.concat(RAN, ";")`)).toBe("loot Ann Sword 0|main");
+    expect(s.run("return tostring(NS.lootAwardResponse)")).toBe("nil");
+  });
+
+  it("rolls between players who are level, and waits for that roll", () => {
+    const s = msos();
+    say(s, "Cy", "want"); say(s, "Bob", "want"); say(s, "Ann", "want");
+    council(s, "close");
+    expect(s.run("return ROLLS[1]")).toMatch(/^(Ann,Cy|Cy,Ann)$/);
+    expect(s.run("return TITLE")).toContain("/roll 100");
+    council(s, "award");
+    expect(s.run("return #RAN")).toBe("0");
+    s.run(`DONE("Cy")`);
+    council(s, "award");
+    expect(s.run("return RAN[1]")).toBe("loot Cy Sword 0|main");
+  });
+
+  it("an off-spec win is not a +1, and an officer can still name someone", () => {
+    const s = msos();
+    say(s, "Cy", "os"); say(s, "Bob", "want");
+    council(s, "close");
+    council(s, "award Cy");
+    expect(s.run("return RAN[1]")).toBe("loot Cy Sword 0|offspec");
+    expect(s.run("return SENT[#SENT]")).toContain("(off-spec)");
+  });
+
+  it("an item handed to somebody who did not ask for it is not a +1", () => {
+    const s = msos();
+    say(s, "Bob", "want"); say(s, "Eve", "pass");
+    council(s, "close");
+    council(s, "award Zed"); // the enchanter: no answer at all
+    expect(s.run("return RAN[1]")).toBe("loot Zed Sword 0|other");
+    expect(s.run("return SENT[#SENT]")).toContain("(no +1)");
+    expect(s.run("return SENT[#SENT]")).not.toContain("is now at");
+  });
+
+  it("a player's popup says MS > OS instead of a price", () => {
+    const s = withCouncil("RAID", false);
+    addon(s, "Boss", "OPENP|77|60|0|Sword");
+    addon(s, "Someone", "MSOS|77");
+    expect(s.run("return NS.council.incoming.kind")).toBe("priority");
+    addon(s, "Boss", "MSOS|77");
+    expect(s.run("return NS.council.incoming.kind")).toBe("msos");
+    expect(s.run("return GuildedCouncilPopup and 'ok' or 'ok'")).toBe("ok");
+  });
+});

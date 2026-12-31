@@ -58,7 +58,7 @@ function readRun(id: string, html: string): { run: LeaderRun; score: number | nu
     const role = plain(cells[2] ?? "").toUpperCase();
     const level = Number(plain(cells[3] ?? "")) || 60;
     return { character: plain(named?.[1] ?? cells[0]!), realm: realm ? plain(realm) : "", className: plain(cells[1] ?? "") || null, role: role || null, level, minLevel: level, presentSec: durationSec,
-      ...(/<a class="char/.test(cells[0]!) ? {} : { hidden: true }) } as unknown as LeaderPlayer;
+      ...(/<a class="char/.test(cells[0]!) && !/^unknown$/i.test(plain(named?.[1] ?? cells[0]!)) ? {} : { hidden: true }) } as unknown as LeaderPlayer;
   });
   const killed = Number(tile("Bosses").split("/")[0]) || 0;
   const needed = route.bosses.filter((boss) => !boss.optional), last = needed.filter((boss) => boss.final), rest = needed.filter((boss) => !boss.final);

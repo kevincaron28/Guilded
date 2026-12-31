@@ -229,6 +229,18 @@ describe("SignupSync.lua: a core's own raid is private", () => {
     expect(bob.session.run("return CHAT[#CHAT]")).toContain("Your core sees it when they are online");
   });
 
+  it("hands a 40-player core its soonest raids when all of them are too long to whisper", () => {
+    const names = Array.from({ length: 40 }, (_, i) => `Longplayername${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
+    const big = Array.from({ length: 5 }, (_, i) => `{ id = "big${i}", title = "Night ${i}", at = "${iso(100_000 + i * 86_400)}", core = "Pull", note = "", signups = { ${names.map((name) => row(name)).join(", ")} }, crew = { "Boss", "Bob", ${names.map((name) => `"${name}"`).join(", ")} } }`).join(", ");
+    const boss = player("Boss", { app: true, officer: true, core: big }), bob = player("Bob");
+    start(); wait(120);
+    const got = Number(bob.session.run(`return #NS.calendar.coreRaids()`));
+    expect(got).toBeGreaterThan(0);
+    expect(got).toBeLessThan(5);
+    expect(bob.session.run(`return NS.calendar.coreRaids()[1].id .. #NS.calendar.coreRaids()[1].signups`)).toBe("big040");
+    expect(boss.session.run(`return #GuildedCoreRaids`)).toBe("5");
+  });
+
   it("gives nothing to a guildmate outside the core who asks, however they ask", () => {
     const boss = player("Boss", { app: true, officer: true, core }), out = player("Out");
     start(); wait(120);

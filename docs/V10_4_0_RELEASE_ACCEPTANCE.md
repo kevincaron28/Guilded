@@ -26,7 +26,7 @@ One officer character on WoW Forever, WoW started from zero after the install.
 
 | | Do this | It is right when |
 |---|---|---|
-| 1 | Play or click around for ten minutes with Discord sign-ups on a raid in the calendar | "Members are automatically invited to sign up for this event." never shows (#2060) |
+| 1 | Play or click around for ten minutes with Discord sign-ups on a raid in the calendar | "Members are automatically invited to sign up for this event." never shows, and no "The game did not add ..." line comes in chat (#2060, #2064) |
 | 2 | `/guilded`, then the Roster admin window, small and large | It covers neither the menu nor the page tabs (#2033) |
 | 3 | `/guilded promote` with two long waiting groups open | Each group has its own "+N more" (#2033) |
 | 4 | The group finder's Dungeons page, small window | The grey rules line stays clear of the first dungeon (#2033) |

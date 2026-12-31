@@ -19,7 +19,7 @@ Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEA
 - **Bids and council answers in rows:** each player has their own Award button, and it asks you to confirm.
 - **Private core raids:** a core's raid shows only to its core, with its own invite-only event in the game calendar.
 - **Hardcore page:** your guild's graveyard and who is alive the longest, on Hardcore characters.
-- **Fixed:** no more "Members are automatically invited to sign up for this event." window.
+- **Fixed:** no more "Members are automatically invited to sign up for this event." window, and no more "did not add" lines in chat.
 - **Fixed:** a run or an answer no longer gets stuck on your PC because of one damaged file or a /reload.
 - **Role grades, in beta, come sooner:** from 10 runs a dungeon shows an early grade marked ~, and it becomes a full grade at 20. A run without a grade says why.
 
@@ -40,7 +40,7 @@ Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEA
 - **Les mises et les réponses au conseil en lignes :** chaque joueur a son propre bouton Attribuer, qui demande de confirmer.
 - **Raids de core privés :** le raid d'un core n'apparaît que pour ce core, avec son propre événement sur invitation dans le calendrier du jeu.
 - **Page Hardcore :** le cimetière de ta guilde et qui est en vie depuis le plus longtemps, sur les personnages Hardcore.
-- **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus.
+- **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus, ni les lignes « n'a pas ajouté » dans le chat.
 - **Corrigé :** un parcours ou une réponse ne reste plus coincé sur ton PC à cause d'un fichier abîmé ou d'un /reload.
 - **Les notes par rôle, en bêta, arrivent plus tôt :** dès 10 parcours, un donjon montre une première note marquée ~, qui devient une note complète à 20. Un parcours sans note dit pourquoi.
 

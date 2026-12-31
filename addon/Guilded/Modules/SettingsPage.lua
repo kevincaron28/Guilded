@@ -253,7 +253,7 @@ function page.allEntries()
 
   -- ----- Officers (shown to officers only; each affects the whole guild or this officer's client) -----
   -- One tick per guild rank, for the guild master (Modules/OfficerRanks.lua shares it); other officers can only look.
-  local OFFICERS = "Who is an officer in Guilded"
+  local OFFICERS = "Who is an officer in Guilded (only the guild master changes this)"
   if ns.officerRanks and ns.isGuildMaster and ns.isGuildMaster() then
     for _, rank in ipairs(ns.officerRanks.ranks()) do
       if not rank.master then

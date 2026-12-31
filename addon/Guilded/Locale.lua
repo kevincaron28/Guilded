@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Qui est officier dans Guilded (seul le ma\195\174tre de guilde change \195\167a)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Aucun objet ouvert pour l'instant. Jets MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Aucun objet ouvert pour l'instant. Priorit\195\169 EPGP.",
@@ -46,7 +48,6 @@ local FR = {
   ["%s changed the officer ranks: the officer tools are closed for your rank."] = "%s a chang\195\169 les rangs officiers : les outils d'officier sont ferm\195\169s pour ton rang.",
   ["Officer ranks in Guilded, picked by %s: %s."] = "Rangs officiers dans Guilded, choisis par %s : %s.",
   ["Your officer ranks count on this PC only. /guilded officer share gives them to the whole guild."] = "Tes rangs officiers comptent sur ce PC seulement. /guilded officer share les donne \195\160 toute la guilde.",
-  ["Who is an officer in Guilded"] = "Qui est officier dans Guilded",
   ["Opens the officer tools for this guild rank: raids, loot, points and settings."] = "Ouvre les outils d'officier \195\160 ce rang : raids, butin, points et r\195\169glages.",
   ["Show the officer list"] = "Voir les officiers",
   ["Says in chat which ranks and names are officers in Guilded. The guild master picks them; for one person of another rank: /guilded officer add Name."] = "Dit dans le chat quels rangs et quels noms sont officiers dans Guilded. Le ma\195\174tre de guilde les choisit ; pour une seule personne d'un autre rang : /guilded officer add Nom.",
@@ -1774,6 +1775,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Wer in Guilded Offizier ist (nur der Gildenmeister \195\164ndert das)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Noch kein Gegenstand offen. MS > OS-W\195\188rfe, +1.",
   ["No item open yet. EPGP priority."] = "Noch kein Gegenstand offen. EPGP-Priorit\195\164t.",
@@ -1812,7 +1815,6 @@ local DE = {
   ["%s changed the officer ranks: the officer tools are closed for your rank."] = "%s hat die Offiziersr\195\164nge ge\195\164ndert: Die Offizierswerkzeuge sind f\195\188r deinen Rang geschlossen.",
   ["Officer ranks in Guilded, picked by %s: %s."] = "Offiziersr\195\164nge in Guilded, gew\195\164hlt von %s: %s.",
   ["Your officer ranks count on this PC only. /guilded officer share gives them to the whole guild."] = "Deine Offiziersr\195\164nge gelten nur auf diesem PC. /guilded officer share gibt sie an die ganze Gilde.",
-  ["Who is an officer in Guilded"] = "Wer in Guilded Offizier ist",
   ["Opens the officer tools for this guild rank: raids, loot, points and settings."] = "\195\150ffnet diesem Gildenrang die Offizierswerkzeuge: Raids, Beute, Punkte und Einstellungen.",
   ["Show the officer list"] = "Offiziersliste zeigen",
   ["Says in chat which ranks and names are officers in Guilded. The guild master picks them; for one person of another rank: /guilded officer add Name."] = "Sagt im Chat, welche R\195\164nge und Namen in Guilded Offiziere sind. Der Gildenmeister w\195\164hlt sie; f\195\188r eine Person mit anderem Rang: /guilded officer add Name.",
@@ -5089,6 +5091,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Qui\195\169n es oficial en Guilded (solo el maestro de hermandad lo cambia)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Ning\195\186n objeto abierto todav\195\173a. Tiradas MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Ning\195\186n objeto abierto todav\195\173a. Prioridad EPGP.",
@@ -5127,7 +5131,6 @@ local ES = {
   ["%s changed the officer ranks: the officer tools are closed for your rank."] = "%s ha cambiado los rangos de oficial: las herramientas de oficial est\195\161n cerradas para tu rango.",
   ["Officer ranks in Guilded, picked by %s: %s."] = "Rangos de oficial en Guilded, elegidos por %s: %s.",
   ["Your officer ranks count on this PC only. /guilded officer share gives them to the whole guild."] = "Tus rangos de oficial solo cuentan en este PC. /guilded officer share los da a toda la hermandad.",
-  ["Who is an officer in Guilded"] = "Qui\195\169n es oficial en Guilded",
   ["Opens the officer tools for this guild rank: raids, loot, points and settings."] = "Abre las herramientas de oficial a este rango: bandas, bot\195\173n, puntos y ajustes.",
   ["Show the officer list"] = "Ver los oficiales",
   ["Says in chat which ranks and names are officers in Guilded. The guild master picks them; for one person of another rank: /guilded officer add Name."] = "Dice en el chat qu\195\169 rangos y nombres son oficiales en Guilded. Los elige el maestro de hermandad; para una sola persona de otro rango: /guilded officer add Nombre.",

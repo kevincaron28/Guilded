@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).
@@ -430,6 +431,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).
@@ -1246,6 +1248,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).

@@ -1,7 +1,8 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { className } from "./dungeon-card.js";
 import { displayCharacterName } from "./character-display.js";
-import { HUB_CSS, hubTabs, podium, type PodiumEntry } from "./leaderboard-hub.js";
+import { BOARD_CSS, boardBar, boardHead, pickMenu, rankList, type RankRow } from "./leaderboard-board.js";
+import { HUB_CSS, hubTabs } from "./leaderboard-hub.js";
 import { gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BETA, type GradeRole, type RoleBoard, type RunGrade } from "./role-grades.js";
 import { instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
@@ -82,22 +83,19 @@ export function roleBoardJson(board: RoleBoard): Record<string, unknown> {
 
 export function roleBoardBody(board: RoleBoard, ctx: Pick<WebContext, "t" | "lang">): string {
   const { t, lang } = ctx;
-  const tabs = (["TANK", "HEALER", "DPS"] as GradeRole[]).map((role) => `<a href="${link("/leaderboards/roles/", lang, { role: PARAM_OF[role] })}"${role === board.role ? ' class="on" aria-current="page"' : ""}>${escapeHtml(roleLabel(role, t))}</a>`).join("");
-  let body = HUB_CSS + hubTabs(t, lang, "roles") + `<p class="eyebrow">Guilded</p><h1>${t("Role grades", "Notes par rôle")}: ${escapeHtml(roleLabel(board.role, t))} ${betaTag(t)}</h1>`
-    + betaNote(t)
-    + `<p>${t("A role grade from 0 to 100 says how well a player did their job compared with players of the same role in the same dungeon this season, from the game's own damage meter. It never changes the dungeon rating, which stays based on time like Raider.IO.", "Une note de 0 à 100 dit si un joueur a bien tenu son rôle par rapport aux joueurs du même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons, qui reste basée sur le temps comme Raider.IO.")}</p>`
-    + `<nav class="hub-tabs" aria-label="${t("Role", "Rôle")}">${tabs}</nav>`;
+  let body = HUB_CSS + BOARD_CSS + hubTabs(t, lang, "roles") + boardHead(null, "Guilded", `${t("Role grades", "Notes par rôle")} · ${escapeHtml(roleLabel(board.role, t))} ${betaTag(t)}`)
+    + boardBar(pickMenu(t("Role", "Rôle"), (["TANK", "HEALER", "DPS"] as GradeRole[]).map((role) => ({ label: roleLabel(role, t), href: link("/leaderboards/roles/", lang, { role: PARAM_OF[role] }), on: role === board.role }))))
+    + betaNote(t);
+  const about = `<p>${t("A role grade from 0 to 100 says how well a player did their job compared with players of the same role in the same dungeon this season, from the game's own damage meter. It never changes the dungeon rating, which stays based on time like Raider.IO.", "Une note de 0 à 100 dit si un joueur a bien tenu son rôle par rapport aux joueurs du même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons, qui reste basée sur le temps comme Raider.IO.")}</p>`;
   if (!board.rows.length) {
-    return body + `<div class="hub-empty"><p>${t(`No one is ranked yet. A run counts here once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare, and a player shows here with such runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Grades need Guilded 10.0 or later in game.`, `Personne n'est encore classé. Un parcours compte ici quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent, et un joueur apparaît ici avec de tels parcours dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Les notes demandent Guilded 10.0 ou plus en jeu.`)}</p></div>`
+    return body + about + `<div class="hub-empty"><p>${t(`No one is ranked yet. A run counts here once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare, and a player shows here with such runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Grades need Guilded 10.0 or later in game.`, `Personne n'est encore classé. Un parcours compte ici quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent, et un joueur apparaît ici avec de tels parcours dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Les notes demandent Guilded 10.0 ou plus en jeu.`)}</p></div>`
       + progressTable(board, ctx) + explain(ctx);
   }
-  const top: PodiumEntry[] = board.rows.slice(0, 3).map((row) => ({ name: displayCharacterName(row.character), sub: [row.className ? className(row.className, lang) : null, row.guild].filter(Boolean).join(" · "), value: `${row.grade}`, className: classSlug(row.className) }));
-  body += podium(top);
-  body += `<table class="rank-cards"><thead><tr><th>#</th><th>${t("Player", "Joueur")}</th><th>${t("Guild", "Guilde")}</th><th>${t("Grade", "Note")}</th><th>${t("Best", "Meilleure")}</th><th>${t("Dungeons", "Donjons")}</th></tr></thead><tbody>`
-    + board.rows.map((row, index) => `<tr class="rk rk-c-${classSlug(row.className)}"><td>${index + 1}</td><td><b>${escapeHtml(displayCharacterName(row.character))}</b>${row.className ? ` <span class="muted">${escapeHtml(className(row.className, lang) ?? "")}</span>` : ""}</td>`
-      + `<td data-l="${t("Guild", "Guilde")}">${escapeHtml(row.guild ?? "")}</td><td data-l="${t("Grade", "Note")}">${gradeSpan(row.grade)}</td><td data-l="${t("Best", "Meilleure")}">${gradeSpan(row.best)}</td><td data-l="${t("Dungeons", "Donjons")}">${row.dungeons}</td></tr>`).join("")
-    + `</tbody></table>`;
-  return body + progressTable(board, ctx) + explain(ctx);
+  body += rankList({ name: t("Player", "Joueur"), value: t("Grade", "Note"), extra: [{ label: t("Best", "Meilleure") }, { label: t("Dungeons", "Donjons") }] },
+    board.rows.map((row, index): RankRow => ({ rank: String(index + 1), main: `<b>${escapeHtml(displayCharacterName(row.character))}</b>`,
+      sub: [row.className ? escapeHtml(className(row.className, lang) ?? "") : "", escapeHtml(row.guild ?? "")].filter(Boolean).join(" · "), phone: `${row.dungeons} ${t("dungeons", "donjons")}`,
+      value: gradeSpan(row.grade), extra: [gradeSpan(row.best), String(row.dungeons)], rowClass: `rk rk-c-${classSlug(row.className)}` })));
+  return body + about + progressTable(board, ctx) + explain(ctx);
 }
 
 function explain({ t, lang }: Pick<WebContext, "t" | "lang">): string {

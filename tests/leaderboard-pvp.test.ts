@@ -460,7 +460,9 @@ describe("PvP leaderboards: pages", () => {
     expect(res.status).toBe(200);
     expect(res.body).toContain('action="/leaderboards/pvp/"');
     expect(res.body).toContain('<option value="Mage" selected>');
-    expect(res.body).toContain('<option value="all" selected>');
+    // The period and the levels are pickers of links now; the filter form carries them along.
+    expect(res.body).toContain('<input type="hidden" name="period" value="all">');
+    expect(res.body).toContain('<input type="hidden" name="levels" value="60">');
     expect(res.body).toContain("Corvin");
     expect(res.body).not.toContain(">Dara<");
     expect(res.body).toContain("<button");

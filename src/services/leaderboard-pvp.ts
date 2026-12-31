@@ -1,4 +1,5 @@
 import { characterKey } from "../../companion/character-identity.mjs";
+import { boardBar, boardHead, filterFold, pickMenu, rankList, type RankRow } from "./leaderboard-board.js";
 import { isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-privacy.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { className as classFromText } from "./recruitment.js";
@@ -307,27 +308,34 @@ export function pvpPageBody(env: PvpEnv, data: PvpData, f: PvpFilters, classes: 
   const limit = f.all ? PVP_ALL_ROWS : PVP_FIRST_ROWS;
   const keep = { period: f.period === "all" ? "all" : null, class: f.className, levels: f.band?.key, mode: f.mode, q: q || null };
   const more = (anchor: string, total: number) => pvpShowAllHtml(t, total, !!f.all, link(`${here}#${anchor}`, lang, { ...keep, all: "1" }), link(`${here}#${anchor}`, lang, keep));
-  const form = `<form class="filters" method="get" action="${here}"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${escapeHtml(env.edition)}">`
-    + `<div><label for="pvp-period">${t("World PvP", "PvP mondial")}</label><select id="pvp-period" name="period">${options([{ value: "week", label: t("This week", "Cette semaine") }, { value: "all", label: t("All weeks", "Toutes les semaines") }], f.period)}</select></div>`
-    + `<div><label for="pvp-class">${t("Class", "Classe")}</label><select id="pvp-class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...classes.map((name) => ({ value: name, label: env.classLabel(name) }))], f.className ?? "")}</select></div>`
-    + `<div><label for="pvp-levels">${t("Levels", "Niveaux")}</label><select id="pvp-levels" name="levels">${options([{ value: "", label: t("All levels", "Tous") }, ...PVP_LEVEL_BANDS.map((b) => ({ value: b.key, label: b.key === "60" ? t("Level 60", "Niveau 60") : `${t("Levels", "Niveaux")} ${b.key.replace("-", "–")}` }))], f.band?.key ?? "")}</select></div>`
-    + `<div><label for="pvp-mode">${t("Battlegrounds", "Champs de bataille")}</label><select id="pvp-mode" name="mode">${options([{ value: "", label: t("All modes", "Tous les modes") }, ...PVP_MODES.map((m) => ({ value: m, label: modeText(t, m) }))], f.mode ?? "")}</select></div>`
+  const bandName = (key: string) => key === "60" ? t("Level 60", "Niveau 60") : `${t("Levels", "Niveaux")} ${key.replace("-", "–")}`;
+  const hidden = [["lang", lang], ["edition", env.edition], ["period", keep.period], ["levels", keep.levels]].map(([name, value]) => value ? `<input type="hidden" name="${name}" value="${escapeHtml(value)}">` : "").join("");
+  const form = `<form class="filters" method="get" action="${here}">${hidden}`
     + boardQueryField(t, q)
+    + `<div><label for="pvp-class">${t("Class", "Classe")}</label><select id="pvp-class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...classes.map((name) => ({ value: name, label: env.classLabel(name) }))], f.className ?? "")}</select></div>`
+    + `<div><label for="pvp-mode">${t("Battlegrounds", "Champs de bataille")}</label><select id="pvp-mode" name="mode">${options([{ value: "", label: t("All modes", "Tous les modes") }, ...PVP_MODES.map((m) => ({ value: m, label: modeText(t, m) }))], f.mode ?? "")}</select></div>`
     + `<div><button class="button" type="submit">${t("Show", "Afficher")}</button></div></form>`;
+  const pick = (change: Record<string, string | null>) => link(here, lang, { ...keep, ...change });
+  const bar = boardBar(pickMenu(t("World PvP", "PvP mondial"), [{ label: t("This week", "Cette semaine"), href: pick({ period: null }), on: f.period !== "all" }, { label: t("All weeks", "Toutes les semaines"), href: pick({ period: "all" }), on: f.period === "all" }]),
+    pickMenu(t("Levels", "Niveaux"), [{ label: t("All levels", "Tous les niveaux"), href: pick({ levels: null }), on: !f.band }, ...[...PVP_LEVEL_BANDS].reverse().map((b) => ({ label: bandName(b.key), href: pick({ levels: b.key }), on: f.band?.key === b.key }))]),
+    filterFold(t, form, [q, f.className, f.mode].filter(Boolean).length));
+  const under = (row: PvpPlayer) => [env.guild(row.guildId), row.level ? `${t("level", "niveau")} ${row.level}` : ""].filter(Boolean).join(" · ");
   const tile = (k: string, v: string) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
   const tiles = `<div class="tiles">${tile(f.period === "all" ? t("Kills", "Éliminations") : t("Kills this week", "Éliminations cette semaine"), String(world.kills))}${tile(t("Deaths", "Morts"), String(world.deaths))}${tile(t("K/D", "É/M"), killDeathRatio(world.kills, world.deaths))}${tile(t("Battlegrounds, last 30 days", "Champs de bataille, 30 derniers jours"), String(bg.games))}</div>`;
-  const worldTable = worldRows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Level", "Niveau"), t("Kills", "Éliminations"), t("Deaths", "Morts"), t("K/D", "É/M"), t("Defends", "Défenses"), t("Helped", "Aides")],
-    worldRows.slice(0, limit).map(({ row, rank }) => `<tr><td class="num">${rank}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num">${row.level ?? "–"}</td><td class="num score">${row.kills}</td><td class="num">${row.deaths}</td><td class="num">${killDeathRatio(row.kills, row.deaths)}</td><td class="num">${row.defends}</td><td class="num">${row.helped}</td></tr>`), [0, 3, 4, 5, 6, 7, 8], "dense")
+  const worldTable = worldRows.length ? rankList({ name: t("Player", "Joueur"), value: t("Kills", "Éliminations"), extra: [{ label: t("Deaths", "Morts") }, { label: t("K/D", "É/M") }, { label: t("Defends", "Défenses") }, { label: t("Helped", "Aides") }] },
+    worldRows.slice(0, limit).map(({ row, rank }): RankRow => ({ rank: String(rank), main: env.person(row), sub: under(row), phone: t(`${row.deaths} deaths, ${row.defends} defends`, `${row.deaths} morts, ${row.defends} défenses`), value: String(row.kills), valueClass: "score",
+      extra: [String(row.deaths), killDeathRatio(row.kills, row.deaths), String(row.defends), String(row.helped)], rowClass: `rk rk-c-${env.classSlug(row.className)}` })))
     : q && world.rows.length ? "" : emptyBox(t("No open-world PvP yet", "Aucun PvP mondial"), [t("Kills and deaths in the open world appear here as players update the Guilded addon and the companion sends them.", "Les éliminations et les morts en monde ouvert apparaissent ici quand les joueurs mettent à jour l'addon Guilded et que le compagnon les envoie.")], "pvp");
-  const bgTable = bgRows.length ? env.table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Wins", "Victoires"), t("Losses", "Défaites"), t("Draws", "Nuls"), t("Win rate", "Taux")],
-    bgRows.slice(0, limit).map(({ row, rank }) => `<tr><td class="num">${rank}</td><td>${env.person(row)}</td><td>${env.guild(row.guildId)}</td><td class="num score">${row.wins}</td><td class="num">${row.losses}</td><td class="num">${row.draws}</td><td class="num">${Math.round(row.winRate * 100)}%</td></tr>`), [0, 3, 4, 5, 6], "dense")
+  const bgTable = bgRows.length ? rankList({ name: t("Player", "Joueur"), value: t("Wins", "Victoires"), extra: [{ label: t("Losses", "Défaites") }, { label: t("Draws", "Nuls") }, { label: t("Win rate", "Taux") }] },
+    bgRows.slice(0, limit).map(({ row, rank }): RankRow => ({ rank: String(rank), main: env.person(row), sub: under(row), phone: t(`${row.losses} losses, ${Math.round(row.winRate * 100)}% won`, `${row.losses} défaites, ${Math.round(row.winRate * 100)} % gagnés`), value: String(row.wins), valueClass: "score",
+      extra: [String(row.losses), String(row.draws), `${Math.round(row.winRate * 100)}%`], rowClass: `rk rk-c-${env.classSlug(row.className)}` })))
     : q && bg.rows.length ? "" : emptyBox(t("No battleground yet", "Aucun champ de bataille"), [t("Play a battleground with the Guilded addon and your result shows up here.", "Joue un champ de bataille avec l'addon Guilded et ton résultat apparaît ici.")], "pvp");
   const maps = pvpMapsHtml(env, bg, data.games.length > 0);
   const recent = bg.recent.length ? env.table([t("Date", "Date"), t("Player", "Joueur"), t("Battleground", "Champ de bataille"), t("Mode", "Mode"), t("Result", "Résultat")],
     bg.recent.map((g) => `<tr><td>${date(g.endedAt)}</td><td>${env.person(g)}</td><td>${escapeHtml(mapTitle(g.mapId, lang))}</td><td>${escapeHtml(modeText(t, g.mode))}</td><td>${outcomeText(t, g.outcome)}</td></tr>`), [], "dense") : "";
-  return `<p class="eyebrow">PvP</p><h1>${t("PvP", "PvP")}</h1><p class="muted">${t("Open-world kills and deaths, battleground results and the zones where kills and deaths happened, across guilds that publish.", "Éliminations et morts en monde ouvert, résultats de champs de bataille et zones où ont eu lieu éliminations et morts, dans les guildes qui publient.")}</p>`
-    + tiles + form + boardQueryNote(t, q, worldRows.length + bgRows.length, link(here, lang, { period: f.period === "all" ? "all" : null, class: f.className, levels: f.band?.key, mode: f.mode }))
-    + `<h2 id="world-pvp">${t("World PvP", "PvP mondial")} · ${f.period === "all" ? t("all weeks", "toutes les semaines") : t("this week", "cette semaine")}</h2><p class="muted">${t("Shown on each player's main character.", "Affiché sur le personnage principal de chaque joueur.")}</p>${worldTable}${more("world-pvp", worldRows.length)}`
+  return boardHead("pvp", "Guilded", t("PvP", "PvP")) + bar + boardQueryNote(t, q, worldRows.length + bgRows.length, link(here, lang, { period: f.period === "all" ? "all" : null, class: f.className, levels: f.band?.key, mode: f.mode }))
+    + `<h2 class="first" id="world-pvp">${t("World PvP", "PvP mondial")} · ${f.period === "all" ? t("all weeks", "toutes les semaines") : t("this week", "cette semaine")}</h2>${worldTable}${more("world-pvp", worldRows.length)}`
+    + tiles + `<p class="muted">${t("Open-world kills and deaths, battleground results and the zones where kills and deaths happened, across guilds that publish. World PvP is shown on each player's main character.", "Éliminations et morts en monde ouvert, résultats de champs de bataille et zones où ont eu lieu éliminations et morts, dans les guildes qui publient. Le PvP mondial est affiché sur le personnage principal de chaque joueur.")}</p>`
     + zoneMapHtml(env, zones, f)
     + `<h2 id="bg-ladder">${t("Battleground ladder", "Classement des champs de bataille")}</h2><p class="muted">${t("Last 30 days.", "30 derniers jours.")}</p>${bgTable}${more("bg-ladder", bgRows.length)}`
     + maps

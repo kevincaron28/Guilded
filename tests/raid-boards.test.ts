@@ -327,7 +327,7 @@ describe("the raid pages' boss list, figures and links (WS12)", () => {
     ]);
   });
   it("lists every known boss of the raid, the ones still standing last, with guild names escaped", () => {
-    const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="ranking"'));
+    const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="guild-kills"'));
     // The eight, and the secret ninth.
     expect(list.match(/<tr><td>/g)).toHaveLength(9);
     expect(list.indexOf("Chillhowl")).toBeLessThan(list.indexOf("Amethrax"));
@@ -344,7 +344,7 @@ describe("the raid pages' boss list, figures and links (WS12)", () => {
     }
   });
   it("a guild search shows its results first, without the figures", () => {
-    expect(raidBoardBody(board, ctx("en"), "beta")).not.toContain("raid-stats");
+    expect(raidBoardBody(board, ctx("en"), "beta")).not.toContain('<dl class="raid-stats">');
   });
   it("Onyxia's Lair keeps its English name in French", () => {
     expect(RAID_CATALOG[249]!.name.fr).toBe("Onyxia's Lair");

@@ -83,7 +83,8 @@ Clicks (Tank, Healer, DPS, Leave) and new posts on the addon's Groups page, `add
 
 ## Two-player check
 
-Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a regular member. Steps 1 to 6 need no bot update.
+Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a regular member. Steps 1 to 6 need nothing else; open spots and
+"late" show once the bot and the app are updated too.
 
 1. **Raid page, both PCs:** Raids, then Raid sign-up. The names and roles match Discord.
 2. **A click:** PC 2 presses Coming on a guild raid. PC 1 shows the name within seconds, without /reload.
@@ -92,7 +93,7 @@ Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 o
 4. **Core player without the app:** PC 2 on a core character, with no Guilded app on that PC for two weeks. The core's raid appears within two minutes of login.
 5. **Calendar, both PCs:** open the raid's event. The sign-up list stands beside the game's window, also for the player who made the event.
 6. **Group finder:** PC 2 joins an open group and posts one. Both say "Not on Discord yet".
-7. **After the bot's update:** PC 1 does /reload. Discord shows PC 2's raid answer, the seat and one new group. A second /reload adds nothing.
+7. **After the bot and the Guilded app on PC 1 are updated:** PC 1 does /reload. Discord shows PC 2's raid answer, the seat and one new group. A second /reload adds nothing.
 
 ## Still to see in the game
 

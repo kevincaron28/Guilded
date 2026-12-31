@@ -1888,7 +1888,8 @@ describe("GoldCandle", () => {
   });
 
   // (31 December 2026, Kevin: "when i clicked a character to mail it made the game crash".) The game's To box, with the
-  // two ways a client may raise OnTextChanged for a new text, font or width: at once, or on the next frame.
+  // two ways a client may raise OnTextChanged for a new text, font or width: at once, or on the next frame. ONLY names the one
+  // change that raises it, nil means all three. The crash report: a stack overflow in the old fitMailToBox, at SetFontObject.
   const TO_BOX = `GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
       GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; NS.setMailTo("Cloth", "Amy")
       BAGS[0][1] = { 2589, 20, false }; USED = 0
@@ -1897,6 +1898,7 @@ describe("GoldCandle", () => {
       EVENTS, DEPTH, PENDING, HOOKS, CALLS = 0, 0, false, {}, {}
       local function changed(what)
         CALLS[what] = (CALLS[what] or 0) + 1
+        if ONLY and ONLY ~= what then return end
         if DEFERRED then PENDING = true; return end
         EVENTS, DEPTH = EVENTS + 1, DEPTH + 1
         if DEPTH > 20 then error("OnTextChanged without end") end
@@ -1936,6 +1938,16 @@ describe("GoldCandle", () => {
       expect(run(`EVENTS = 0; SendMailNameEditBox:SetText("Guildmate"); for _ = 1, 50 do FRAME() end; return EVENTS .. "," .. SendMailNameEditBox.text`)).toBe("1,Guildmate");
       // Fill mail takes the same way.
       expect(run(`EVENTS = 0; SendMailNameEditBox.text = ""; local to = NS.fillMail(); for _ = 1, 50 do FRAME() end; return to .. "," .. tostring(EVENTS <= 1)`)).toBe("Amy,true");
+    }
+  });
+
+  for (const only of ["SetFont", "SetWidth"]) it(`a click on "Lebowski Assets" ends when ${only} alone raises the To box's event`, () => {
+    for (const deferred of [false, true]) {
+      setup();
+      run(`DEFERRED, ONLY = ${deferred}, "${only}"; ${TO_BOX.replaceAll("Amy Banker", "Lebowski Assets").replaceAll('"Amy"', '"Lebowski Assets"')}`);
+      expect(run(`CLICK("Lebowski Assets"); for _ = 1, 50 do FRAME() end; return SendMailNameEditBox.text .. "," .. USED .. "," .. #HOOKS .. "," .. tostring(PENDING) .. "," .. tostring(EVENTS <= 1)`))
+        .toBe("Lebowski Assets,1,0,false,true");
+      expect(run(`return tostring(CALLS.SetFont)`)).toBe("nil");
     }
   });
 

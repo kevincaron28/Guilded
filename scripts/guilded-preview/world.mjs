@@ -44,12 +44,12 @@ const signup = (i, role, status, ago, late) => ({ name: RAIDERS[i][0], role: rol
 const all = (role, list, late = []) => list.map((i, k) => signup(i, role, "S", 40 - k, late.includes(i)));
 // A core's own raid: only the core gets it (GuildedCoreRaids).
 const coreRaids = [
-  { id: "r1", title: "Chillhowl 10", startsAt: iso(1, -4.5), at: iso(1, -4.5), core: "Pull Before Ready", note: "Flasks please", seats: { t: 2, h: 3, d: 5, m: 2, r: 3 },
+  { id: "r1", title: "Chillhowl 10", startsAt: iso(1, -4.5), at: iso(1, -4.5), endAt: iso(1, -0.5), core: "Pull Before Ready", note: "Flasks please", seats: { t: 2, h: 3, d: 5, m: 2, r: 3 },
     signups: [signup(1, "T", "S", 40), signup(8, "T", "S", 39), signup(0, "H", "S", 38), signup(2, "H", "S", 30), signup(5, "H", "M", 22), signup(6, "M", "S", 21), signup(4, "R", "S", 20), signup(7, "R", "S", 12, true), signup(9, "R", "S", 9), signup(12, "R", "W", 3)],
     out: [ROSTER[10][0]], silent: [ROSTER[3][0], ROSTER[11][0]] },
 ];
 const raids = [
-  { id: "r2", title: "Onyxia's Lair", startsAt: iso(3, -4.5), at: iso(3, -4.5), core: "", note: "", seats: { t: 4, h: 10, d: 26, m: 12, r: 14 }, open: true, loot: "MS_OS", lead: ROSTER[1][0],
+  { id: "r2", title: "Onyxia's Lair", startsAt: iso(3, -4.5), at: iso(3, -4.5), endAt: iso(3, -1), core: "", note: "", seats: { t: 4, h: 10, d: 26, m: 12, r: 14 }, open: true, loot: "MS_OS", lead: ROSTER[1][0],
     signups: [...all("T", [1, 8, 26, 36]), ...all("H", [0, 2, 5, 15, 25, 27, 28, 35, 33]), ...all("M", [6, 10, 13, 16, 17, 18, 31, 14, 3], [13]), ...all("R", [4, 7, 9, 11, 12, 19, 20, 21, 24, 29, 30, 32, 34, 37], [29]), signup(22, "R", "W", 2), signup(23, "M", "M", 1)] },
   { id: "r3", title: "Molten Core", startsAt: iso(6, -4.5), at: iso(6, -4.5), core: "", note: "", seats: { t: 4, h: 10, d: 26 }, open: true, loot: "SOFT_RES", signups: [] },
   { id: "r4", title: "Hyjal Summit", startsAt: iso(8, -4.5), at: iso(8, -4.5), core: "", note: "", signups: [signup(1, "T", "S", 2), signup(3, "D", "S", 1), signup(9, "R", "S", 1)] },

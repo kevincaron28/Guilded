@@ -374,6 +374,16 @@ describe("Calendar.lua answering an event (the Signups page)", () => {
     expect(none.run(`local r; NS.calendar.reply("501", "ACCEPTED", function(ok) r = ok end); return tostring(r)`)).toBe("false");
   });
 
+  it("reads a raid's planned end, also past midnight, and drops one that makes no sense (31 Dec 2026)", () => {
+    const s = withCalendar();
+    const end = (at: string, ends: string) => s.run(`GuildedRaids = { { id = "r1", title = "MC", at = "${at}", endAt = ${ends} } }
+      local r = NS.calendar.discordRaids()[1]; return tostring(r.endsAt and r.endsAt - r.at)`);
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-03T02:30:00.000Z"`)).toBe(String(3.5 * 3600));
+    expect(end("2026-10-02T23:00:00.000Z", "nil")).toBe("nil");
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-02T22:00:00.000Z"`)).toBe("nil");
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-10T22:00:00.000Z"`)).toBe("nil");
+  });
+
   it("passes the bot's signup list through discordRaids", () => {
     const s = withCalendar();
     s.run(`GuildedRaids = { { id = "r1", title = "MC", at = "2026-10-02T18:00:00.000Z", core = "", note = "", signups = { { "Ann", "T", "WARRIOR", "S", 5 } } } }`);

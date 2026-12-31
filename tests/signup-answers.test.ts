@@ -276,6 +276,12 @@ describe("Discord signups on their way to the addon", () => {
     expect(row).toMatchObject({ seats: { t: 2, h: 0, m: 3 }, silent: ["Bea", "Mainy"], crew: ["Ann", "Bea", "Cy", "Benchy", "Mainy"], out: ["Cy"], signups: [{ name: "Ann", late: true }] });
     const lua = standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [], coreRaids: [row] });
     expect(lua).toContain(', "S", 1794304800, "", "L" } }, out = { "Cy" }, seats = { t = 2, h = 0, m = 3 }, silent = { "Bea", "Mainy" }, crew = { "Ann", "Bea", "Cy", "Benchy", "Mainy" } },');
+    // A planned end is written only when the raid has one, and only when it is after the start.
+    const withEnd = (endAt: string) => standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [{ ...row, endAt }] });
+    expect(lua).not.toContain("endAt");
+    expect(withEnd("2026-11-12T05:30:00.000Z")).toContain(', endAt = "2026-11-12T05:30:00.000Z", core = ');
+    expect(withEnd("2026-11-12T01:00:00.000Z")).not.toContain("endAt");
+    expect(withEnd('2026" }')).not.toContain("endAt");
     // An officer recruits for it: the whole guild sees the raid, never who of the core has not answered.
     raid.recruitingAt = T("2026-11-10T09:00:00Z");
     expect(await read()).not.toHaveProperty("silent");

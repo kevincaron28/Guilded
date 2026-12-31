@@ -606,6 +606,12 @@ calendar.sync = syncEvents
 -- Discord raids -> the in-game calendar
 -- ---------------------------------------------------------------------
 
+-- A planned end counts only after the start and within a day of it.
+function calendar.endEpoch(text, at)
+  local ends = isoEpoch(text)
+  return ends and at and ends > at and ends - at <= 86400 and ends or nil
+end
+
 local function readRaids(list, coreOnly)
   local out = {}
   if type(list) ~= "table" then return out end
@@ -619,6 +625,8 @@ local function readRaids(list, coreOnly)
         -- (14 Dec 2026) Where the raid goes in the calendar: its hour in the server's time zone (wall, from the bot), read as a
         -- calendar hour. An older companion sends no wall: the real instant, as before.
         cal = calendar.wallEpoch(raid.wall) or at,
+        -- (31 Dec 2026) When it is planned to end, if somebody said so. The game's calendar only takes a start.
+        endsAt = calendar.endEpoch(raid.endAt, at),
         -- (11 Dec 2026) The bot made this raid from an in-game event: that event's id, so it is never made in game a second time.
         gref = type(raid.gref) == "string" and raid.gref ~= "" and raid.gref or nil,
         signups = type(raid.signups) == "table" and raid.signups or nil,

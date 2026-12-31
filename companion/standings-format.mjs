@@ -554,7 +554,12 @@ export function raidSignupsToLua(signups) {
 
 // One upcoming raid of GuildedRaids or GuildedCoreRaids. `make` and `invite` (core raids only): this player's addon makes the invite-only
 // in-game event, for these characters.
-const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidSeatsToLua(raid.seats)}${raidOutToLua(raid.silent, "silent")}${raidOutToLua(raid.crew, "crew")}${raidInviteToLua(raid)} },`;
+const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}${raidEndToLua(raid)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidSeatsToLua(raid.seats)}${raidOutToLua(raid.silent, "silent")}${raidOutToLua(raid.crew, "crew")}${raidInviteToLua(raid)} },`;
+// (31 Dec 2026) When it is planned to end, only when somebody said so. Older addons ignore it.
+function raidEndToLua(raid) {
+  const start = Date.parse(raid.at), end = typeof raid.endAt === "string" ? Date.parse(raid.endAt) : NaN;
+  return end > start ? `, endAt = ${luaString(new Date(end).toISOString())}` : "";
+}
 // (31 Dec 2026) The seats of each role, only those an officer set: t tanks, h healers, d all DPS, m melee, r ranged. Older addons ignore it.
 export function raidSeatsToLua(seats) {
   if (!seats || typeof seats !== "object") return "";

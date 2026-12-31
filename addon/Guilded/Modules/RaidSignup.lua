@@ -336,7 +336,7 @@ function M.events()
       if answer and answer.lead and raid.lead then answer.lead = nil end
       -- "I'll be late" is sent once: the list written after the click has it, and Discord may have changed it since.
       if answer and answer.late ~= nil and ns.util.listKnowsClick(answer, stamp, GRACE) then answer.late = nil end
-      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, cal = raid.cal, core = raid.core, rows = rows, counts = counts, mine = mine,
+      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, endsAt = raid.endsAt, cal = raid.cal, core = raid.core, rows = rows, counts = counts, mine = mine,
         open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil,
         coreOnly = raid.coreOnly, seats = raid.seats, out = out_, silent = raid.silent, stamp = raid.stamp,
         wanted = M.wanted(mine, answer, raid.out, myName), gameStatus = game }
@@ -504,8 +504,14 @@ local function dayText(at)
   return date("%a %d %b %H:%M", at)
 end
 
+-- "Fri 25 Dec 20:00 to 23:00", or the start alone when nobody gave an end. A raid that ends after midnight keeps its first day.
+function M.whenText(entry)
+  if not entry.endsAt then return dayText(entry.at) end
+  return string.format(L("%s to %s"), dayText(entry.at), date("%H:%M", entry.endsAt))
+end
+
 local function lineFor(entry, index)
-  local text = string.format("|cffffd100%d. %s|r - %s", index, entry.title, dayText(entry.at))
+  local text = string.format("|cffffd100%d. %s|r - %s", index, entry.title, M.whenText(entry))
   if entry.calendarOnly then
     return text .. "\n" .. string.format(L("%d yes") .. DOT .. L("%d maybe") .. DOT .. L("%d no"), entry.counts.yes, entry.counts.maybe, entry.counts.no)
   end
@@ -839,7 +845,7 @@ function M.buildPage(page, ui)
         card.edge:SetWidth(w); show(card.edge, open)
         card.back:SetColorTexture(open and 0.55 or 0.10, open and 0.40 or 0.13, open and 0.10 or 0.22, open and 0.45 or 0.85)
         card.title:SetText(entry.title); card.title:SetWidth(w - 64)
-        card.when:SetText(dayText(entry.at))
+        card.when:SetText(M.whenText(entry))
         place(card.count, card, w - 56, -7)
         card.count:SetText(board.room and (board.total .. "/" .. board.room) or tostring(board.total))
         show(card.track, board.room ~= nil); card.track:SetWidth(w - 16)
@@ -959,7 +965,7 @@ function M.buildPage(page, ui)
     local board = M.board(entry)
     view.title:SetText(entry.title)
     view.fresh:SetText(entry.calendarOnly and M.listAge() and "" or M.freshText(entry))
-    local parts = { dayText(entry.at) }
+    local parts = { M.whenText(entry) }
     if entry.core then parts[#parts + 1] = entry.core elseif not entry.calendarOnly then parts[#parts + 1] = L("Open to the guild") end
     if entry.coreOnly then parts[#parts + 1] = "|cff9fb4ff" .. L("Only the core sees this") .. "|r" end
     view.sub:SetText(table.concat(parts, DOT))
@@ -1220,6 +1226,7 @@ local function buildSignupPanel(window)
   end
   p.title = oneLine(text("GameFontNormal", 200))
   p.count = text("GameFontHighlight", 70, "RIGHT")
+  p.when = oneLine(text("GameFontHighlightSmall", 274))
   p.fresh = oneLine(text("GameFontHighlightSmall", 180))
   p.private = text("GameFontHighlightSmall", 94, "RIGHT")
   p.need = text("GameFontHighlightSmall", 274)
@@ -1290,16 +1297,21 @@ function M.refreshPanel()
   local y = -14
   p.title:SetText(L(full and "Discord sign-ups" or "Guilded: sign up")); place(p.title, p, 16, y)
   for _, part in ipairs({ p.count, p.fresh, p.private, p.need, p.late }) do show(part, full) end
+  -- The game's own event window shows the start only: the hours get a line here when the raid has an end.
+  local hours = full and entry.endsAt ~= nil
+  show(p.when, hours)
   if full then
     local board = M.board(entry)
     place(p.count, p, PANEL_WIDTH - 86, y); p.count:SetText(board.room and (board.total .. "/" .. board.room) or tostring(board.total))
-    place(p.fresh, p, 16, -32); p.fresh:SetText(M.freshText(entry))
-    place(p.private, p, PANEL_WIDTH - 110, -32); p.private:SetText(entry.coreOnly and ("|cff9fb4ff" .. L("Core only") .. "|r") or "")
+    local down = 0
+    if hours then place(p.when, p, 16, -32); p.when:SetText(M.whenText(entry)); down = 16 end
+    place(p.fresh, p, 16, -32 - down); p.fresh:SetText(M.freshText(entry))
+    place(p.private, p, PANEL_WIDTH - 110, -32 - down); p.private:SetText(entry.coreOnly and ("|cff9fb4ff" .. L("Core only") .. "|r") or "")
     local nobody = board.total == 0 and #board.wait == 0 and #board.maybe == 0
-    place(p.need, p, 16, -48)
+    place(p.need, p, 16, -48 - down)
     p.need:SetText(nobody and (AMBER .. L("Nobody has signed up yet. Be the first!") .. "|r") or M.needText(board) or M.classText(entry.counts))
     local tall = p.need.GetStringHeight and p.need:GetStringHeight()
-    y = -52 - math.max(12, type(tall) == "number" and tall or 12)
+    y = -52 - down - math.max(12, type(tall) == "number" and tall or 12)
     -- Two columns: the roles in order, cut where the longer one is shortest (tanks and healers beside the damage dealers, or melee with them
     -- in a 40-player raid).
     local cut, best = 2, nil

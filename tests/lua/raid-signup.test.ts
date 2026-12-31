@@ -49,7 +49,7 @@ function withSignup(extra = ""): LuaSession {
       discordRaids = function()
         local out = {}
         for _, raid in ipairs(GuildedRaids) do
-          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), core = raid.core, signups = raid.signups, out = raid.out, seats = raid.seats, silent = raid.silent, coreOnly = raid.coreOnly }
+          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), endsAt = raid.endsAt, core = raid.core, signups = raid.signups, out = raid.out, seats = raid.seats, silent = raid.silent, coreOnly = raid.coreOnly }
         end
         return out
       end,
@@ -510,6 +510,17 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     s.run(`NOW = NOW + 5; NS.raidSignup.panelAnswer("DECLINED")`);
     expect(s.run(`return shown()`)).toContain("Can't come (1)  Kev");
     expect(s.run(`return shown()`)).toContain("You can't make it.");
+  });
+
+  it("shows the raid's hours when it has a planned end, also past midnight, and nothing more when it has none", () => {
+    const s = withSignup(`${REAL}
+      C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`return shown()`)).not.toMatch(/\d\d:\d\d to /);
+    const start = s.run(`return NS.raidSignup.whenText({ at = NOW })`);
+    expect(s.run(`return NS.raidSignup.whenText({ at = NOW, endsAt = NOW + 50400 })`)).toBe(`${start} to ${s.run(`return date("%H:%M", NOW + 50400)`)}`);
+    s.run(`GuildedRaids[1].endsAt = NS.util.isoEpoch(GuildedRaids[1].at) + 10800; NS.raidSignup.refreshPanel()`);
+    expect(s.run(`return shown()`)).toMatch(/\d\d:\d\d to \d\d:\d\d/);
   });
 
   it("is only the answer for an event Discord does not know, and stays away from a new event its maker is still writing", () => {

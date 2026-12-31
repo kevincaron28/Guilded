@@ -217,7 +217,7 @@ local function mayHandOver(name)
   for _, raid in ipairs(type(GuildedCoreRaids) == "table" and GuildedCoreRaids or {}) do
     local at = type(raid) == "table" and ns.calendar.isoEpoch(raid.at)
     if at and at >= now() and onList(raid, name) and #out < 6 then
-      out[#out + 1] = { id = raid.id, title = raid.title, at = raid.at, wall = raid.wall, core = raid.core, note = raid.note, signups = raid.signups,
+      out[#out + 1] = { id = raid.id, title = raid.title, at = raid.at, wall = raid.wall, endAt = raid.endAt, core = raid.core, note = raid.note, signups = raid.signups,
         out = raid.out, silent = raid.silent, crew = raid.crew, seats = raid.seats }
     end
   end
@@ -284,6 +284,7 @@ local function cleanRaid(raid)
   if type(raid) ~= "table" or type(raid.id) ~= "string" or not string.match(raid.id, "^[%w_%-]+$") or #raid.id > 80 then return nil end
   local title, at = text(raid.title, 60), text(raid.at, 40)
   if not title or not at or not string.match(at, STAMP) then return nil end
+  local ends = text(raid.endAt, 40)
   local rows = {}
   for _, row in ipairs(type(raid.signups) == "table" and raid.signups or {}) do
     local name = type(row) == "table" and text(row[1], 40)
@@ -294,7 +295,7 @@ local function cleanRaid(raid)
   end
   local seats = {}
   for _, key in ipairs({ "t", "h", "d", "m", "r" }) do seats[key] = type(raid.seats) == "table" and tonumber(raid.seats[key]) or nil end
-  return { id = raid.id, title = title, at = at, wall = text(raid.wall, 20), core = text(raid.core, 60) or "", note = text(raid.note, 200) or "",
+  return { id = raid.id, title = title, at = at, wall = text(raid.wall, 20), endAt = ends and string.match(ends, STAMP) and ends or nil, core = text(raid.core, 60) or "", note = text(raid.note, 200) or "",
     signups = #rows > 0 and rows or nil, out = names(raid.out), silent = names(raid.silent), crew = names(raid.crew), seats = next(seats) and seats or nil }
 end
 

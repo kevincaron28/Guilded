@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- A raid's hours when it has a planned end (31 December 2026)
+  ["%s to %s"] = "%s \195\160 %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   ["Discord sign-ups"] = "Inscriptions Discord",
   ["Core only"] = "Core seulement",
@@ -1768,6 +1770,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- A raid's hours when it has a planned end (31 December 2026)
+  ["%s to %s"] = "%s bis %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   ["Discord sign-ups"] = "Discord-Anmeldungen",
   ["Core only"] = "Nur der Core",
@@ -5077,6 +5081,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- A raid's hours when it has a planned end (31 December 2026)
+  ["%s to %s"] = "%s a %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   ["Discord sign-ups"] = "Inscripciones de Discord",
   ["Core only"] = "Solo el core",

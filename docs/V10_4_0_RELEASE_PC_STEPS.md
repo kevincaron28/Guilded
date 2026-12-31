@@ -20,7 +20,7 @@ GoldCandle, Trash Pull and the phone app are not part of these steps.
 | 3 Bot | Nothing |
 | 4 Installer | Nothing, unless wrangler asks to log in: that page is for Kevin |
 | 5 Website | Nothing. The signing key is a file on this PC; if a passphrase is asked, stop and report it |
-| 6 CurseForge | Nothing with the saved key. If CurseForge answers 401 or 403, a new key is for Kevin to make |
+| 6 CurseForge | Nothing with the saved key. If CurseForge answers 401 or 403, a new key is for Kevin to make. For the page text: a sign-in at authors.curseforge.com, if it asks |
 | 7 Microsoft Store | The sign-in at Partner Center with its code, and any agreement or declaration that Partner Center shows |
 | 8 Look | Nothing |
 
@@ -114,6 +114,19 @@ node scripts/release/curseforge.mjs --dir 'D:\GuildedRelease\guilded-10.4.0-rele
 
 The first line is a dry run: go on only when it names 15 files and no error. Keep the printed links for the website once the files are approved.
 
+### The Guilded page text (public at once; after the upload, not before)
+
+Kevin approved this text on 31 December for the Guilded page only. The upload tool can't set a page's description, so it is done by hand on the site, in Kevin's Chrome.
+
+1. `docs/curseforge/GUILDED_DESCRIPTION_10_4_0.md` holds the whole new page, English then French, ready to paste.
+2. Open authors.curseforge.com, project 1712677 (Guilded), its description page. **KEVIN ONLY:** a sign-in, a code or an agreement. The site can freeze for minutes: wait, then try again in a new tab.
+3. Read the live text first. It must be the same as `docs/curseforge/GUILDED_DESCRIPTION.md` without its first comment line. If someone changed it since 10 December, change nothing and report the difference.
+4. With the editor in Markdown mode, replace all of it with the new file's text, and save.
+5. Open the public page: it starts with "One window in the game", the three steps are numbered, the links work, and the French half is there.
+6. In the website branch of step 5, or a small pull request of its own, put the new text into `GUILDED_DESCRIPTION.md` under its comment line with the new date, and delete `GUILDED_DESCRIPTION_10_4_0.md`.
+
+Leave the pages of Guilded Dungeons, Guilded Duels and GoldCandle as they are.
+
 ## 7. Microsoft Store (public once Microsoft approves)
 
 `npm run store:package`, then `STORE-STEPS.txt` in `Desktop\guilded-store-10.4.0` (docs/MICROSOFT_STORE_MSIX.md, "Updating the Store"). It is submitted in Partner Center in Kevin's Chrome, where the owner is signed in. **KEVIN ONLY:** if it asks to sign in, for a code, or to accept an agreement, stop there and report it. The Store version is 10.4.0.0.
@@ -127,7 +140,7 @@ The first line is a dry run: go on only when it names 15 files and no error. Kee
 | github.com, the Guilded releases page | 10.4.0 is Latest, 18 files |
 | guildedwow.com, home and download pages | 10.4.0, December 31, 2026 |
 | The companion on this PC | It offers or installs 10.4.0, then brings the 10.4.0 addon (with WoW closed) |
-| CurseForge | Three projects with five new files each, approved or under review |
+| CurseForge | Three projects with five new files each, approved or under review; the Guilded page opens with the three steps to start |
 | Partner Center | 10.4.0.0 in certification |
 
 ## If something is wrong afterwards

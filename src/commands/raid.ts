@@ -1,3 +1,4 @@
+import { channelAccessNote } from "../services/channel-access.js";
 import { serializeRaidPosts, syncRaidPosts } from "../services/raid-signup-posts.js";
 import { corePrivateChannel, isPrivateRaid, raidPostChannels } from "../services/core-privacy.js";
 import { privateRaidNote, stopRecruiting } from "../services/raid-recruit.js";
@@ -44,7 +45,8 @@ import { editionClass, editionClasses } from "../services/edition-facts.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
-import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
+import { raidLootLine } from "../services/core-loot.js";
+import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
 import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
@@ -284,6 +286,16 @@ async function savedForRaid(guildId: string, title: string, coreSize: number | n
 const failedSignupSyncs = new Map<string, Set<string>>();
 export const pendingSignupRaidIds = (guildId: string): string[] => [...(failedSignupSyncs.get(guildId) ?? [])];
 
+/** Where a new raid was posted, or why nobody sees it yet and what to do. */
+async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en;
+  const posted = await prisma.raid.findUnique({ where: { id: raidId }, select: { signupChannelId: true, signupMessageId: true } });
+  if (posted?.signupMessageId && posted.signupChannelId) return say(`It is in <#${posted.signupChannelId}>, with its signup buttons.`, `Il est dans <#${posted.signupChannelId}>, avec ses boutons d'inscription.`);
+  if (!channelId) return say("⚠️ Nobody sees it yet: no raid signup channel is set. Pick one with `/config channel`, or press **Create missing channels** in `/setup start`.",
+    "⚠️ Personne ne le voit encore : aucun salon d'inscription n'est défini. Choisis-en un avec `/config channel`, ou appuie sur **Créer les salons manquants** dans `/setup start`.");
+  return await channelAccessNote(guild, channelId, lang) || say(`It will be posted in <#${channelId}> in a moment.`, `Il sera publié dans <#${channelId}> dans un instant.`);
+}
+
 export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: string, raidId: string, delivery = false): Promise<void> {
   if (!delivery) {
     const job = await enqueueDiscordJob(prisma, guildId, `raid:${raidId}`, "RAID_POST", { raidId });
@@ -296,13 +308,14 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     // (17 Dec 2026 live test) A shared raid's partner waitlisters move up before the sign-ups below are read, so the host's own
     // post shows them signed up too (it was drawn before syncAllianceMirrors promoted them). A failure never blocks the post.
     if (raid.allianceId && raid.status === "PLANNED") await promoteAllianceWaitlist(discordGuild.client, raidId).catch((error: unknown) => console.warn("Alliance waitlist not moved up", error));
-    const lang = asLang((await guildService.getSettings(guildId))?.language);
+    const guildSettings = await guildService.getSettings(guildId);
+    const lang = asLang(guildSettings?.language);
     const everyone = await raidService.signups(raidId, guildId);
     // "Can't come" answers, for the post's Declined list (the signups above leave them out).
     const declined = await prisma.raidSignup.findMany({ where: { raidId, status: "CANCELLED" }, orderBy: { cancelledAt: "desc" }, take: 100,
       select: { memberId: true, characterName: true, role: true, member: { select: { displayName: true } } } });
     const core = raid.coreId
-      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, raidSize: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
+      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, raidSize: true, lootMode: true, reservesPerPlayer: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
       : null;
     // A core raid shows the character each core member brings to this core ("Kevin · Thrall").
     const coreLabel = new Map(core?.members.map((m) => [m.memberId, coreSpotLabel(m)]) ?? []);
@@ -321,7 +334,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
       coreOnly: isPrivateRaid(raid),
-      ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
+      ...(raid.open || (raid.lootMethod && !core) ? { openRaid: { open: raid.open, loot: raidLootLine(lang, raid, null), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).
@@ -334,7 +347,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone))),
       // Alliance raids (10.1): the other guilds' sign-ups, tagged with their guild.
       ...await allianceSignupRows(prisma, raidId)],
-      core: core ? { name: core.name, members: core.members.map((m) => {
+      core: core ? { name: core.name, loot: raidLootLine(lang, raid, core, guildSettings?.lootMode), members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,
           kind: m.role === "DPS" && character ? dpsKind(character.className, character.spec) : null };
@@ -498,10 +511,14 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     const when = Math.floor(raid.scheduledAt.getTime() / 1000);
     const coreNote = core
       ? say(` for the **${core.name}** core (its ${core.members.length} members get signup priority)${coreGuessed ? " — guessed from your other raids/cores, pass core: to change it" : ""}`,
-        ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après vos autres raids et cores; ajoutez core: pour le changer" : ""}`)
+        ` pour le core **${core.name}** (ses ${core.members.length} membres ont la priorité)${coreGuessed ? " — deviné d'après tes autres raids et cores; ajoute core: pour le changer" : ""}`)
       : "";
-    await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}. If that time looks wrong, fix it with \`/lead edit\`.`,
-      `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}. Si l'heure semble fausse, corrigez-la avec \`/lead edit\`.`)
+    const createSettings = await guildService.getSettings(context.guildId);
+    const zone = createSettings?.timezone ?? "America/Toronto";
+    await interaction.editReply({ content: say(`Created raid **${raid.title}** for <t:${when}:F> (<t:${when}:R>)${coreNote}.`, `Raid **${raid.title}** créé pour <t:${when}:F> (<t:${when}:R>)${coreNote}.`)
+      + (core ? "" : `\n${await openRaidPostNote(interaction.guild, raid.id, createSettings?.raidSignupChannelId, lang)}`)
+      + say(`\nWrong time? \`/lead edit\` changes this raid. Times you type follow **${zone}**; \`/config timezone\` changes that.`,
+        `\nMauvaise heure ? \`/lead edit\` change ce raid. Les heures tapées suivent **${zone}**; \`/config timezone\` change ça.`)
       + (core ? `\n${await privateRaidNote(prisma, context.guildId, core.id, lang)}` : "") });
     return;
   }

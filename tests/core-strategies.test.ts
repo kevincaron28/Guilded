@@ -10,7 +10,7 @@ vi.mock("../src/database.js", () => ({ prisma: {
 const { createCoreChannels, deleteCoreDiscord, renameCoreDiscord, restrictCorePrivateChannels } = await import("../src/services/core-channels.js");
 const { parseStrategyId, saveCoreStrategy, strategyEditId, strategySaveId, syncCoreStrategies } = await import("../src/services/core-strategies.js");
 const { bossCard, MAX_PLAN, STRATEGY_RAIDS, strategyList, strategyRaidFor } = await import("../src/services/core-strategy-cards.js");
-const { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } = await import("../src/services/raid-progress.js");
+const { RAID_CATALOG, RAID_SIZES } = await import("../src/services/raid-progress.js");
 const { handleCoreStrategy } = await import("../src/commands/core-strategies.js");
 const { withEdition } = await import("../src/services/edition-context.js");
 
@@ -80,11 +80,12 @@ beforeEach(() => { vi.clearAllMocks(); });
 describe("the boss lists", () => {
   it("names exactly the bosses the raid boards know, at the raid's own size", () => {
     const names = (key: string) => STRATEGY_RAIDS.find((raid) => raid.key === key)!.bosses.map((boss) => boss.name).sort();
-    // The secret ninth boss is in the guide only: its encounter id is not known to the raid boards.
-    expect(names("barrow")).toEqual([...Object.values(RAID_CATALOG[3052]!.bosses).map((boss) => boss.en), "Umbrinoth"].sort());
+    const listed = (instanceId: number) => Object.values(RAID_CATALOG[instanceId]!.bosses).map((boss) => boss.en).sort();
+    expect(names("barrow")).toEqual(listed(3052));
+    expect(names("barrow")).toContain("Umbrinoth");
     expect(names("onyxia")).toEqual(["Onyxia"]);
-    expect(names("hyjal")).toHaveLength(RAID_NAME_HINTS[2981]!.bossCount);
-    expect(names("hyjal")).toEqual(expect.arrayContaining(Object.values(RAID_NAME_HINTS[2981]!.bosses)));
+    expect(names("hyjal")).toEqual(listed(2981));
+    expect(names("hyjal")).toHaveLength(13);
     expect(STRATEGY_RAIDS.map((raid) => raid.size)).toEqual([RAID_SIZES[3052], RAID_SIZES[2981], RAID_SIZES[249]]);
   });
 

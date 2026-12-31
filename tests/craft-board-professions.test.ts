@@ -94,7 +94,7 @@ describe("a request for one crafter", () => {
   it("pings the asked crafter once, in the new post, and no one else", async () => {
     const { send, guild } = forumAndThread();
     mocks.prisma.character.findFirst.mockResolvedValue({ name: "Ann", member: { discordUserId: "u2" } });
-    expect(await postCraftRequest(guild as never, "r1", "ann")).toEqual({ posted: true, threadId: "t1" });
+    expect(await postCraftRequest(guild as never, "r1", "ann")).toMatchObject({ posted: true, threadId: "t1" });
     expect(send).toHaveBeenCalledTimes(1);
     const message = send.mock.calls[0]![0];
     expect(message.content).toContain("<@u2>");

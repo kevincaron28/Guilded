@@ -111,6 +111,12 @@ export function createGuildService(database: PrismaClient) {
       return database.guildSettings.findUnique({ where: { guildId } });
     },
 
+    /** The settings, made with the defaults when a server has none (records older than the settings table stopped /setup and /config). */
+    async ensureSettings(guildId: string) {
+      return await database.guildSettings.findUnique({ where: { guildId } })
+        ?? await database.guildSettings.upsert({ where: { guildId }, create: { guildId }, update: {} });
+    },
+
     updateSettings(guildId: string, data: {
       publicDungeonRuns?: boolean;
       attendanceDkp?: number;

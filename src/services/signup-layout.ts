@@ -120,7 +120,8 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   const facts: [string, string][] = [[t(lang, "signup.status"), t(lang, `status.${raid.status}` as const)]];
   if (core) facts.push([t(lang, "signup.core"), escapeMarkdown(clip(core.name, 80))]);
   if (input.openRaid?.open) facts.push([`👑 ${t(lang, "signup.leader")}`, input.openRaid.leader ? escapeMarkdown(clip(input.openRaid.leader, 80)) : t(lang, "signup.leaderWanted")]);
-  if (input.openRaid?.loot) facts.push([t(lang, "signup.loot"), input.openRaid.loot]);
+  if (core?.loot) facts.push([t(lang, "signup.loot"), core.loot]);
+  else if (input.openRaid?.loot && !core) facts.push([t(lang, "signup.loot"), input.openRaid.loot]);
   facts.push([t(lang, "signup.attendees"), `✅ ${signed.length}${seats !== null ? `/${seats}` : ""}`]);
   if (splitDps) facts.push([t(lang, "role.DPS"), `${ROLE_ICON.DPS} ${dps.length}${caps.DPS !== null ? `/${caps.DPS}` : ""}`]);
   if (checks.length) {

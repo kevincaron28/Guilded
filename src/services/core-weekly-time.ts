@@ -38,6 +38,18 @@ export function parseWeeklySchedule(input: string): WeeklySlot[] {
 export const weeklyScheduleText = (slots: WeeklySlot[]): string => slots.map(slot =>
   `${DAYS[slot.weekday]} ${String(slot.hour).padStart(2, "0")}h${String(slot.minute).padStart(2, "0")}`).join("; ");
 
+const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** A core's schedule as its card and its guild page show it. The saved automatic schedule is always French text ("mardi 20h00"),
+ *  so an English server reads it in English; an officer's own words are shown as they are. */
+export function shownSchedule(core: { schedule?: string | null; weeklySchedule?: string | null }, lang: "en" | "fr"): string | null {
+  const text = core.schedule?.trim();
+  if (!text) return null;
+  if (lang === "fr" || text !== core.weeklySchedule) return text;
+  try {
+    return parseWeeklySchedule(text).map(slot => `${DAYS_EN[slot.weekday]} ${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`).join("; ") || text;
+  } catch { return text; }
+}
+
 export function weeklyScheduleData(input: string | null | undefined, timezone: string, createdBy: string) {
   const slots = parseWeeklySchedule(input ?? "");
   if (!isValidTimeZone(timezone)) throw new Error("Fuseau horaire invalide. Vérifie le fuseau du serveur dans /setup.");

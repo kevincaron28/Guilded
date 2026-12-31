@@ -3,7 +3,7 @@
 import type { Lang } from "./i18n";
 
 export const WHATS_NEW: { en: string; fr: string }[] = [
-  { en: "A dungeon finder: post or join a group from the Groups page.", fr: "Une recherche de donjon : publie ou rejoins un groupe depuis la page Groupes." },
+  { en: "Groups has its own tab beside Raids: find or post a dungeon or PvP group in one tap.", fr: "Groupes a son propre onglet à côté de Raids : trouve ou publie un groupe de donjon ou PvP en une touche." },
   { en: "Raid alerts only for raids you signed up for, each with its own switch.", fr: "Alertes de raid seulement pour les raids où tu es inscrit, chacune avec son interrupteur." },
   { en: "Boards: search, class chips and your guild and followed players highlighted.", fr: "Classements : recherche, filtres par classe, ta guilde et les joueurs suivis en évidence." },
   { en: "Players: follow, compare two side by side and see your recent searches.", fr: "Joueurs : suis-en, compare-en deux côte à côte et retrouve tes recherches." },

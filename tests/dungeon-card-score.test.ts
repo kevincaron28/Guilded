@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { dungeonRunCard } from "../src/services/dungeon-card.js";
+import { dungeonDisplayName, dungeonRunCard } from "../src/services/dungeon-card.js";
 import type { DungeonImportResult } from "../src/services/dungeon-import.js";
 import { scoreCardPng } from "../src/services/score-card.js";
 
@@ -54,6 +54,26 @@ describe("the run card's dungeon score", () => {
     run.encounters = [{ id: 1, name: "Herod", success: true, at: 1 }];
     expect(dungeonRunCard(run, "fr").title).toBe("Scarlet Monastery: Armory");
     expect(dungeonRunCard(run, "en").title).toBe("Scarlet Monastery: Armory");
+  });
+  // 28 December 2026: a Lower run (33:36, last boss Overlord Wyrmthalak) was posted as "Blackrock Spire", though the website named the wing.
+  it.each([
+    [229, "Blackrock Spire", 275, "Overlord Wyrmthalak", "Lower Blackrock Spire"], [229, "Pic Rochenoire", 3069, "Général Drakkisath", "Upper Blackrock Spire"],
+    [329, "Stratholme", 478, "Balnazzar", "Stratholme: Main Gate"], [329, "Stratholme", 484, "Baron Rivendare", "Stratholme: Service Gate"],
+    [429, "Hache-tripes", 346, "Alzzin le Modeleur", "Dire Maul: East"], [429, "Dire Maul", 361, "Prince Tortheldrin", "Dire Maul: West"], [429, "Düsterbruch", 368, "König Gordok", "Dire Maul: North"],
+    [189, "Monastère Écarlate", 2779, "Mage de sang Thalnos", "Scarlet Monastery: Graveyard"], [189, "Scarlet Monastery", 447, "Arcanist Doan", "Scarlet Monastery: Library"],
+    [189, "Scarlet Monastery", 448, "Herod", "Scarlet Monastery: Armory"], [189, "Scarlet Monastery", 450, "High Inquisitor Whitemane", "Scarlet Monastery: Cathedral"],
+    [349, "Maraudon", 429, "Princess Theradras", "Maraudon"]
+  ])("titles a run on map %i (%s, last boss %i) with its wing, on English and French servers", (instanceId, dungeonName, id, name, title) => {
+    const run = { ...base([d("A")]), instanceId, dungeonName, encounters: [{ id, name, success: true, at: 1 }] };
+    expect(dungeonRunCard(run, "en").title).toBe(title);
+    expect(dungeonRunCard(run, "fr").title).toBe(title);
+    // A record stored under that name keeps it when it is shown again without its kills.
+    expect(dungeonDisplayName({ dungeonName: title, instanceId })).toBe(title);
+  });
+  it("keeps the map's name when no wing, or both, were finished", () => {
+    const spire = { dungeonName: "Blackrock Spire", instanceId: 229 };
+    expect(dungeonDisplayName({ ...spire, encounters: [{ id: 267, name: "Highlord Omokk", success: true }, { id: 275, name: "Overlord Wyrmthalak", success: false }] })).toBe("Blackrock Spire");
+    expect(dungeonDisplayName({ ...spire, encounters: [{ id: 275, success: true }, { id: 3069, success: true }] })).toBe("Blackrock Spire");
   });
   it("renders a rated, an unrated and a first-run card to PNG, with the score area drawn", async () => {
     const cards = [base([d("A", { ratingTotal: 142, ratingGain: 18 })], { ratingEnabled: true }), base([d("A", { unrankedReason: "Simulation run" })]), base([d("A", { ratingTotal: 96, ratingGain: 96 })], { ratingEnabled: true })];

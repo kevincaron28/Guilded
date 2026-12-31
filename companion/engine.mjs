@@ -7,7 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { GROUP_RELAY_FEATURE, createFileLock, createHeartbeat } from "./group-relay.mjs";
 import { CARRY_FEATURE } from "./carry-content.mjs";
 import { carryReport, readCarryReceipts, writeCarryReceipts } from "./carry.mjs";
-import { readSavedExport, watchedSavedFiles, NO_GUILD_KEY_MESSAGE } from "./addon-files.mjs";
+import { readSavedExport, watchedSavedFiles, damagedFilesMessage, NO_GUILD_KEY_MESSAGE } from "./addon-files.mjs";
 import { dungeonRunReport, runReportMessage, relayedRunReport, deviceRunCounts, signedRunCounts } from "./run-report.mjs";
 import { resolveStandingsPath, standingsFileHolds, writeStandings } from "./standings.mjs";
 import { credentialHeaders, checkUrl, requestJson, jsonBody, setAddonVersion, MAX_UPLOAD_BYTES } from "./request.mjs";
@@ -284,6 +284,8 @@ const FILE_CHECK_MS = 30_000;
 // that ran this long before failing counts as a fresh problem, not a repeat.
 const WATCH_RETRY_MS = 5 * 60_000;
 const WATCH_STABLE_MS = 10 * 60_000;
+// Where a failing part of a split upload starts on the retry schedule (retry.mjs): 5 s * 2^4.
+const PART_RETRY_STEP = 4;
 
 // One member can have several connections (servers) reading the same saved file. Their uploads go one at a time,
 // never at the same instant: two roster applies for the same guild collided on the bot (9 Nov 2026, P2034).
@@ -321,9 +323,16 @@ export function createEngine(initialConfig, hooks = {}) {
   let queued = false;
   let generation = 0;
   let failures = 0;
+  /** Uploads in a row with a part the bot could not take for now (sendParts). */
+  let partFailures = 0;
   // What the bot can do (features), what it already stored (ack) and which standings answer the
   // addon folder holds now (etag). All three come from the standings answer.
   let features = new Set();
+  // False until the bot's first good standings answer; an upload sent before it (`sentBlind`) is followed by one more, made for this bot.
+  let featuresKnown = false;
+  let sentBlind = false;
+  /** The side files last reported as unreadable (addon-files.mjs), so each is said once until it is fine again. */
+  let damagedSaid = "";
   /** What the bot's device endpoint said it can do (the last answer): group-carried runs go only to a bot that handles them. */
   let deviceFeatureSet = new Set();
   let ack = null;
@@ -441,7 +450,8 @@ export function createEngine(initialConfig, hooks = {}) {
     const payload = jsonBody({ guildDiscordId: current.guildDiscordId, export: exported }, { gzip });
     if (payload.bytes > MAX_UPLOAD_BYTES) {
       const error = new Error(`This upload is ${Math.ceil(payload.bytes / 1000)} KB; the bot accepts at most ${MAX_UPLOAD_BYTES / 1000} KB. Update the bot so the companion can send only new entries, or ask an officer to check the saved data.`);
-      error.retryable = false;
+      // Compression and "send only new entries" are off until the bot has said it knows them: worth another try then.
+      error.retryable = !featuresKnown;
       throw error;
     }
     state.lastUploadBytes = payload.bytes;
@@ -467,9 +477,10 @@ export function createEngine(initialConfig, hooks = {}) {
     const split = splitExport(exported);
     if (split.length === 1) {
       const result = await send(current, exported, epoch);
+      partFailures = 0;
       return { ...result, parts: [{ label: "upload", export: exported, counts: null, sent: true, ...partOutcome(result) }] };
     }
-    let first = null, firstError = null, retry = null;
+    let first = null, firstError = null, retry = null, retryAfterMs = null;
     const parts = [];
     for (const [index, item] of split.entries()) {
       const entry = { label: item.label, export: item.export, counts: item.counts, sent: false, accepted: false, known: false, status: 0, reason: "not sent", retryable: true };
@@ -482,7 +493,11 @@ export function createEngine(initialConfig, hooks = {}) {
         if (index === 0) first = result;
         else if (!entry.accepted) {
           log("warn", `Part "${item.label}" (${counts}) was not accepted (${entry.status}${entry.reason ? `: ${entry.reason}` : ""}); it is sent again at the next upload.`);
-          if (entry.retryable) retry ??= new Error(`Upload failed (${entry.status})`);
+          if (entry.retryable) {
+            retry ??= new Error(`Upload failed (${entry.status})`);
+            const asked = retryAfterOf(result.response);
+            if (asked !== null) retryAfterMs = Math.max(retryAfterMs ?? 0, asked);
+          }
         }
       } catch (error) {
         Object.assign(entry, { reason: describeError(error), retryable: error.retryable !== false });
@@ -492,8 +507,14 @@ export function createEngine(initialConfig, hooks = {}) {
       }
     }
     if (firstError) throw firstError;
-    if (retry && state.running && epoch === generation) scheduleUpload(60_000);
-    return { ...first, parts };
+    // Everything is sent again with the part that failed, so the wait starts at the retry schedule's fifth step (about 80 seconds) and grows.
+    let retryInMs = null;
+    if (!retry) partFailures = 0;
+    else if (state.running && epoch === generation) {
+      retryInMs = retryDelay(PART_RETRY_STEP + partFailures++, { retryAfterMs });
+      scheduleUpload(retryInMs);
+    }
+    return { ...first, parts, retryInMs };
   }
 
   // Support summary: what failed, where and how long it took (no message text, no IDs).
@@ -729,7 +750,8 @@ export function createEngine(initialConfig, hooks = {}) {
       const receiptRefs = (await readDeviceReceipts(current)).refs;
       const parkedRecord = await readRecord(current);
       const acknowledged = new Set([...receiptRefs, ...Object.keys(parkedRecord.runs)]);
-      const { full, noGuildKey, parked } = await readSavedExport(current.watchFile, current.realm, { skip: acknowledged });
+      const { full, noGuildKey, parked, damaged } = await readSavedExport(current.watchFile, current.realm, { skip: acknowledged });
+      noteDamaged(damaged);
       // (9.1.3) The same evidence as a signed-in upload (one revision for saved, sent and received), so the
       // Sync page shows "Sent" and "Received" instead of "Unknown" after an unsigned sync.
       const revision = createHash("sha256").update(JSON.stringify(full)).digest("hex");
@@ -823,13 +845,14 @@ export function createEngine(initialConfig, hooks = {}) {
     try {
     const readStamp = await fileStamp(current.watchFile);
     lastFile = await savedStamp(current);
-    let source = "guilded", noGuildKey = false, parked = [];
+    let source = "guilded", noGuildKey = false, parked = [], damaged = /** @type {string[] | undefined} */ (undefined);
     let full;
     const parkedRecord = await readRecord(current);
-    if (current.watchFile.toLowerCase().endsWith(".lua")) ({ full, source, noGuildKey, parked } = await readSavedExport(current.watchFile, current.realm, { skip: new Set(Object.keys(parkedRecord.runs)) }));
+    if (current.watchFile.toLowerCase().endsWith(".lua")) ({ full, source, noGuildKey, parked, damaged } = await readSavedExport(current.watchFile, current.realm, { skip: new Set(Object.keys(parkedRecord.runs)) }));
     else full = JSON.parse(await readSavedText(current.watchFile));
     const stamp = await stat(current.watchFile).catch(() => null) ?? { mtimeMs: 0, size: 0, mtime: new Date() };
     if (readStamp !== null && `${stamp.mtimeMs}:${stamp.size}` !== readStamp) throw new Error("Saved data changed during reading. Retrying the latest save.");
+    noteDamaged(damaged);
     if (noGuildKey) log("warn", NO_GUILD_KEY_MESSAGE);
     // (9.0) The addon's guild sync counters are for the support summary only, never uploaded,
     // and they change at every save, so they stay out of the revision too.
@@ -861,7 +884,8 @@ export function createEngine(initialConfig, hooks = {}) {
     const resendRuns = runResendDue(runsFullAt);
     const { exported, omitted } = pruneAcknowledged(full, { ...(ack ?? {}), carry }, features, Date.now(), { resendRuns, fullSent: fullRunsSent });
     const uploadedAt = new Date().toISOString();
-    const { response, body, parts } = await withUploadGate(current.watchFile, () => sendParts(current, exported, epoch));
+    if (!featuresKnown) sentBlind = true;
+    const { response, body, parts, retryInMs = null } = await withUploadGate(current.watchFile, () => sendParts(current, exported, epoch));
     if (epoch !== generation) return;
     // Receipts for carried records first: a wrong-server answer or a duplicate upload has still dealt with them.
     if (response.ok || response.status === 409) await writeCarryReceipts(current, body, controller.signal).catch(() => undefined);
@@ -946,7 +970,7 @@ export function createEngine(initialConfig, hooks = {}) {
       const note = `${refusedSummary(refused) || "Part of the upload"} not accepted by the bot (${refused[0].reason}); sent again at the next upload.`;
       state.lastUpload = { at: new Date().toISOString(), message: `${state.lastUpload?.message ?? ""} ${note}`.trim() };
       if (state.syncPhase !== "apply-error") state.syncPhase = refused.every((item) => item.retryable) && state.running ? "retry" : "needs-attention";
-      if (state.syncPhase === "retry") state.retryAt = new Date(Date.now() + 60_000).toISOString();
+      if (state.syncPhase === "retry") state.retryAt = new Date(Date.now() + (retryInMs ?? 60_000)).toISOString();
       log("warn", note);
     }
       state.uploadError = null;
@@ -988,6 +1012,13 @@ export function createEngine(initialConfig, hooks = {}) {
     return "";
   }
 
+  // A saved file beside Guilded.lua that could not be read was left out of the upload: said once, and again only after it was fine.
+  function noteDamaged(files = []) {
+    const said = files.join("|");
+    if (said && said !== damagedSaid) log("warn", damagedFilesMessage(files));
+    damagedSaid = said;
+  }
+
   function scheduleUpload(delay = 1000) {
     clearTimeout(uploadTimer);
     uploadTimer = setTimeout(() => track(upload()), delay);
@@ -1023,6 +1054,9 @@ export function createEngine(initialConfig, hooks = {}) {
     writtenNames = result.namesKey;
     features = new Set(Array.isArray(result.body?.features) ? result.body.features : []);
     ack = acknowledgements(result.body);
+    featuresKnown = true;
+    // The first upload went out before the bot could say what it supports (a failed request at start): send once more, now made for it.
+    if (sentBlind) { sentBlind = false; if (state.running) scheduleUpload(); }
     if (pendingRunCheck && pendingRunCheck.ids.length) {
       const check = pendingRunCheck;
       const counts = signedRunCounts(check.ids, result.body);
@@ -1234,7 +1268,7 @@ export function createEngine(initialConfig, hooks = {}) {
     // Track L: the signed-in Discord name for the in-game "Linked to Discord as" line; the next
     // standings fetch writes it (no restart).
     setLinkedAccount(account) { config = { ...config, discordAccount: account }; etag = null; },
-    async configure(next) { await this.stop(); state.device = null; state.syncEvidence = {}; state.syncPhase = "waiting-save"; state.lastUpload = null; state.lastStandings = null; state.lastUploadBytes = null; state.error = null; state.standingsError = null; config = accountLevel(next); etag = null; ack = null; runsFullAt = null; features = new Set(); gzipOff = false; lastFile = null; lastText = null; writtenNames = undefined; return this.start(); },
+    async configure(next) { await this.stop(); state.device = null; state.syncEvidence = {}; state.syncPhase = "waiting-save"; state.lastUpload = null; state.lastStandings = null; state.lastUploadBytes = null; state.error = null; state.standingsError = null; config = accountLevel(next); etag = null; ack = null; runsFullAt = null; features = new Set(); featuresKnown = false; sentBlind = false; damagedSaid = ""; partFailures = 0; gzipOff = false; lastFile = null; lastText = null; writtenNames = undefined; return this.start(); },
     uploadNow() { if (config.wowEnabled !== false) scheduleUpload(0); if (poe) track(poe.pollNow()); },
     // The tray's "Refresh in-game standings now" always fetches and writes the full answer.
     refreshStandings: () => { const pending = config.personal ? personalUpload() : refreshStandings({ force: true }); track(pending); return pending; }

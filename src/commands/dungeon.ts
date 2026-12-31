@@ -31,6 +31,8 @@ import { defaultBracket, dungeonRating, hasDungeonRating, ratingEmbed, type Rati
 import { executeCooperativeGoal } from "./cooperative-goal.js";
 import { executeGroupWatch, groupWatchSubcommand } from "./group-watch.js";
 import { bossRecordLines, guildBossRecords } from "../services/dungeon-records.js";
+import { storedDungeonName } from "../services/dungeon-names.js";
+import { instanceEnglishName } from "../services/dungeon-name-table.js";
 import { seasonLabel } from "../services/season-label.js";
 import { communityPointsLine } from "../services/dungeon-community-points.js";
 
@@ -81,9 +83,9 @@ function dungeonOption(interaction: ChatInputCommandInteraction): number | null 
   return id;
 }
 
-const label = (row: { dungeonName: string; difficultyId: number }) => {
-  const difficulty = difficultyName(row.difficultyId);
-  return difficulty ? `${row.dungeonName} (${difficulty})` : row.dungeonName;
+const label = (row: { dungeonName: string; difficultyId: number; instanceId?: number; competitionData?: unknown }) => {
+  const difficulty = difficultyName(row.difficultyId), name = storedDungeonName(row);
+  return difficulty ? `${name} (${difficulty})` : name;
 };
 // All-level seasons: the bracket asked for, else the viewer's own best one, else every bracket.
 const bracketChoice = (interaction: ChatInputCommandInteraction, rows: RatingRow[], memberId: string | null) =>
@@ -240,7 +242,7 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
       : t(lang, period === "week" ? "dungeon.board.week" : "dungeon.board.all"));
     if (instanceId !== null) {
       const run = await prisma.dungeonRun.findFirst({ where: { guildId: context.guildId, instanceId }, select: { dungeonName: true } });
-      embed.setFooter({ text: t(lang, "dungeon.board.dungeon", { dungeon: run?.dungeonName ?? String(instanceId) }) });
+      embed.setFooter({ text: t(lang, "dungeon.board.dungeon", { dungeon: instanceEnglishName(instanceId) ?? run?.dungeonName ?? String(instanceId) }) });
     }
     embed.setDescription(rows.length ? formatLeaderboard(rows) : t(lang, "dungeon.board.empty"));
   } else if (subcommand === "records") {

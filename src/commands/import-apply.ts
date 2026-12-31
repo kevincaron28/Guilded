@@ -6,6 +6,7 @@ import { followUpImport } from "../services/import-followup.js";
 import { describeCalendar } from "../services/calendar-sync.js";
 import type { RaidImportSummary } from "../services/raid-import.js";
 import type { DungeonImportSummary } from "../services/dungeon-import.js";
+import { dungeonDisplayName } from "../services/dungeon-card.js";
 import { formatDuration } from "../services/dungeon-rules.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
@@ -23,12 +24,12 @@ export const importApplyCommand = new SlashCommandBuilder()
 export function dungeonReport(summary: DungeonImportSummary): string {
   if (summary.results.length === 0 && summary.duplicates === 0 && summary.malformed === 0) return "";
   const lines = summary.results.map((run) => {
-    if (!run.valid) return `• ${run.dungeonName}: **not counted** (${run.invalidReason})`;
-    if (run.state !== "COMPLETED") return `• ${run.dungeonName}: ${run.state.toLowerCase()}, no points`;
+    if (!run.valid) return `• ${dungeonDisplayName(run)}: **not counted** (${run.invalidReason})`;
+    if (run.state !== "COMPLETED") return `• ${dungeonDisplayName(run)}: ${run.state.toLowerCase()}, no points`;
     const time = run.durationSec !== null ? formatDuration(run.durationSec) : "?";
     const extras = [run.guildRecord ? "🏆 guild record" : "", run.personalRecords.length ? `${run.personalRecords.length} personal record(s)` : "",
       run.unlinked.length ? `not linked: ${run.unlinked.join(", ")}` : ""].filter(Boolean).join(", ");
-    return `• ${run.dungeonName} in ${time}: ${run.points} points awarded in total${extras ? ` (${extras})` : ""}`;
+    return `• ${dungeonDisplayName(run)} in ${time}: ${run.points} points awarded in total${extras ? ` (${extras})` : ""}`;
   });
   if (summary.duplicates) lines.push(`• ${summary.duplicates} run(s) already imported, skipped`);
   if (summary.malformed) lines.push(`• ${summary.malformed} run(s) unreadable, skipped`);

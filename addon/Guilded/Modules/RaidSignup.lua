@@ -419,7 +419,7 @@ function M.lead(entry)
   ns.util.noteClick(current)
   say(string.format(L("You asked to lead %s. You send the invites and fill missing seats with pugs."), entry.title) .. " " .. M.routeText(entry))
   M.shareAnswer(entry)
-  if M.refreshView then M.refreshView() end
+  M.refreshAll()
   return true
 end
 
@@ -459,7 +459,7 @@ function M.answer(entry, status, role, extra)
     say(text .. " " .. M.routeText(entry))
     M.shareAnswer(entry)
   end
-  if M.refreshView then M.refreshView() end
+  M.refreshAll()
   return true
 end
 
@@ -474,7 +474,7 @@ function M.setLate(entry, on)
   ns.util.noteClick(answers()[entry.raidId])
   say(string.format(L(on and "You'll be late for %s." or "You'll be on time for %s."), entry.title) .. " " .. M.routeText(entry))
   M.shareAnswer(entry)
-  if M.refreshView then M.refreshView() end
+  M.refreshAll()
   return true
 end
 
@@ -484,7 +484,7 @@ function M.pickRole(entry, role)
   M.setRole(role)
   local mine = type(entry) == "table" and entry.mine
   if mine and mine.role ~= role then M.answer(entry, mine.status == "M" and "TENTATIVE" or "ACCEPTED", role) return end
-  if M.refreshView then M.refreshView() end
+  M.refreshAll()
 end
 
 -- Old answers are dropped (a raid is long over).
@@ -702,7 +702,7 @@ function M.open(entry)
   M.selected = entry and M.entryKey(entry) or M.selected
   M.reveal = true
   ns.openToolsPage("Signups")
-  if M.refreshView then M.refreshView() end
+  M.refreshAll()
   return true
 end
 
@@ -1148,16 +1148,6 @@ local function linkLine()
   return L("Not linked to Discord yet: /guilded companion to link this character.")
 end
 
-local function refreshSignupPanel()
-  if not signupPanel then return end
-  local text = L(PICK_TEXT[panelPick] or "DPS")
-  signupPanel.role:SetText(L("Role") .. ": " .. text .. (panelGuessed and (" (" .. L("guessed") .. ")") or ""))
-  signupPanel.hint:SetText((panelGuessed and (L("Click the role to confirm or change it.") .. "\n") or "") .. linkLine())
-  local entry = signupPanel.entry
-  signupPanel.note:SetText((entry and entry.raidId and L("Your answer goes to the Discord raid too.")
-    or L("No Discord raid for this event yet: your answer is kept for it.")) .. M.localStartLine(entry))
-end
-
 -- (14 Dec 2026) Calendar hours are read in the Discord server's time zone (owner's choice), so a player in that zone sees the
 -- real start. A player elsewhere gets the start on this PC's clock, from the Discord raid's real time, when it differs.
 function M.localStartLine(entry)
@@ -1180,7 +1170,7 @@ function M.cyclePick()
     panelPick = PICKS[at % #PICKS + 1]
   end
   M.rememberPick(panelPick)
-  refreshSignupPanel()
+  M.refreshPanel()
   return panelPick
 end
 
@@ -1194,58 +1184,241 @@ end
 -- For tests: the panel's current pick.
 function M.panelState() return panelPick, panelGuessed end
 
+-- (31 Dec 2026) The panel is also the raid's list: who is coming by role, open spots, who is late, waitlist and the rest, then the answer.
+local PANEL_WIDTH, SMALL_WIDTH, GROUP_WIDTH = 306, 220, 134
+local PANEL_ROWS, PANEL_LEFT, PANEL_RIGHT = 30, 16, 156
+
 local function buildSignupPanel(window)
   if signupPanel or not CreateFrame then return end
   signupPanel = CreateFrame("Frame", "GuildedSignupPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  signupPanel:SetSize(220, 216)
-  signupPanel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
+  signupPanel:SetSize(SMALL_WIDTH, 190)
+  if signupPanel.SetClampedToScreen then signupPanel:SetClampedToScreen(true) end
   ns.skinned("frame", signupPanel, "panel")
   if signupPanel.SetBackdrop and not rawget(signupPanel, "guildedFrameSkin") then
     pcall(signupPanel.SetBackdrop, signupPanel, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
       tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
   end
-  local title = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  title:SetPoint("TOP", 0, -10)
-  title:SetText(L("Guilded: sign up"))
-  local function button(y, width, x, label, onClick)
-    local b = ns.skinned("button", CreateFrame("Button", nil, signupPanel, "UIPanelButtonTemplate"))
+  local p = signupPanel
+  -- The game's calendar shows through a skinned panel: a dark sheet keeps names readable.
+  p.sheet = fill(p, { 0.04, 0.06, 0.11 }, 0.92)
+  if p.sheet.SetPoint then p.sheet:SetPoint("TOPLEFT", p, "TOPLEFT", 6, -6); p.sheet:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -6, 6) end
+  local function text(font, w, justify)
+    local label = p:CreateFontString(nil, "OVERLAY", font)
+    label:SetJustifyH(justify or "LEFT")
+    if label.SetJustifyV then label:SetJustifyV("TOP") end
+    if w then label:SetWidth(w) end
+    return label
+  end
+  local function oneLine(label) if label.SetWordWrap then label:SetWordWrap(false) end return label end
+  p.text, p.oneLine = text, oneLine
+  local function button(width, label, onClick)
+    local b = ns.skinned("button", CreateFrame("Button", nil, p, "UIPanelButtonTemplate"))
     b:SetSize(width, 22)
-    b:SetPoint("TOP", x, y)
     if label then b:SetText(label) end
     b:SetScript("OnClick", onClick)
     return b
   end
-  signupPanel.role = button(-30, 200, 0, nil, function() M.cyclePick() end)
-  button(-58, 64, -68, L("Coming"), function() M.panelAnswer("ACCEPTED") end)
-  button(-58, 64, 0, L("Tentative"), function() M.panelAnswer("TENTATIVE") end)
-  button(-58, 64, 68, L("Can't"), function() M.panelAnswer("DECLINED") end)
-  signupPanel.hint = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  signupPanel.hint:SetPoint("TOP", 0, -88)
-  signupPanel.hint:SetWidth(200)
-  signupPanel.note = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  signupPanel.note:SetPoint("TOP", 0, -140)
-  signupPanel.note:SetWidth(200)
-  signupPanel.list = button(-184, 200, 0, L("See who's coming"), function() M.open(signupPanel.entry) end)
+  p.title = oneLine(text("GameFontNormal", 200))
+  p.count = text("GameFontHighlight", 70, "RIGHT")
+  p.fresh = oneLine(text("GameFontHighlightSmall", 180))
+  p.private = text("GameFontHighlightSmall", 94, "RIGHT")
+  p.need = text("GameFontHighlightSmall", 274)
+  p.groups = {}
+  for i = 1, #M.COLUMNS do
+    p.groups[i] = { rows = {}, back = size(fill(p, GOLD, 0.3, "BORDER"), GROUP_WIDTH, 15), title = oneLine(text("GameFontNormalSmall", 84)), count = text("GameFontHighlightSmall", 44, "RIGHT") }
+  end
+  p.extras = {}
+  for i = 1, 4 do p.extras[i] = oneLine(text("GameFontHighlightSmall", 274)) end
+  p.role = button(200, nil, function() M.cyclePick() end)
+  p.yes = button(64, L("Coming"), function() M.panelAnswer("ACCEPTED") end)
+  p.maybe = button(64, L("Maybe"), function() M.panelAnswer("TENTATIVE") end)
+  p.no = button(64, L("Can't"), function() M.panelAnswer("DECLINED") end)
+  p.late = button(90, L("I'll be late"), function() if p.entry and p.entry.mine then M.setLate(p.entry, not p.entry.mine.late) end end)
+  p.hint = text("GameFontHighlightSmall", 200, "CENTER")
+  p.note = text("GameFontDisableSmall", 200, "CENTER")
+  p.list = button(200, L("Open the raid page"), function() M.open(p.entry) end)
+  local elapsed = 0
+  p:SetScript("OnUpdate", function(_, dt)
+    elapsed = elapsed + (tonumber(dt) or 0)
+    if elapsed >= 5 then elapsed = 0; M.refreshPanel() end
+  end)
 end
 
-function M.showSignupPanel(window)
+-- One role with its names from `y` down; returns where the next one starts. `most`: the rows it may take.
+local function drawGroup(group, def, board, x, y, step, most)
+  local p, list, seats = signupPanel, board.columns[def.key], board.seats[def.seat]
+  place(group.back, p, x, y); group.back:SetColorTexture(def.color[1], def.color[2], def.color[3], 0.35); group.back:Show()
+  place(group.title, p, x + 4, y - 2); group.title:SetText(L(def.text)); group.title:Show()
+  place(group.count, p, x + GROUP_WIDTH - 48, y - 2); group.count:Show()
+  group.count:SetText(seats and ((#list >= seats and GREEN or AMBER) .. #list .. "/" .. seats .. "|r") or tostring(#list))
+  y = y - 18
+  local used = 0
+  local function line(name, side)
+    used = used + 1
+    local row = group.rows[used]
+    if not row then row = { name = p.oneLine(p.text("GameFontHighlightSmall")), side = p.text("GameFontHighlightSmall", 42, "RIGHT") }; group.rows[used] = row end
+    place(row.name, p, x + 4, y); row.name:SetWidth(side ~= "" and 86 or 128); row.name:SetText(name); row.name:Show()
+    place(row.side, p, x + GROUP_WIDTH - 44, y); row.side:SetText(side); row.side:Show()
+    y = y - step
+  end
+  local open = seats and seats > #list and seats - #list or 0
+  local shown = #list
+  if #list + (open > 0 and 1 or 0) > most then shown = math.max(0, most - 1) end
+  for k = 1, shown do line((list[k].mine and "|cffffd100>|r " or "") .. M.nameText(list[k].name, list[k].class), list[k].late and (AMBER .. L("late") .. "|r") or "") end
+  if shown < #list then line(GREY .. string.format(L("+%d more"), #list - shown) .. "|r", "")
+  elseif open > 0 then line(GREY .. plural(open, "%d open spot", "%d open spots") .. "|r", "") end
+  for k = used + 1, #group.rows do group.rows[k].name:Hide(); group.rows[k].side:Hide() end
+  return y - 4
+end
+
+local function rowsOf(board, def)
+  local count, seats = #board.columns[def.key], board.seats[def.seat]
+  return count + (seats and seats > count and 1 or 0)
+end
+
+function M.refreshPanel()
+  local p = signupPanel
+  if not p or (p.IsVisible and p:IsVisible() == false) then return end
+  -- The entry as it is now: a guildmate's click, a new list or this player's own answer may have changed it.
+  if p.entry then
+    local key = M.entryKey(p.entry)
+    for _, entry in ipairs(M.events()) do if M.entryKey(entry) == key then p.entry = entry end end
+  end
+  local entry = p.entry
+  local full = entry ~= nil and entry.raidId ~= nil
+  local width = full and PANEL_WIDTH or SMALL_WIDTH
+  local y = -14
+  p.title:SetText(L(full and "Discord sign-ups" or "Guilded: sign up")); place(p.title, p, 16, y)
+  for _, part in ipairs({ p.count, p.fresh, p.private, p.need, p.late }) do show(part, full) end
+  if full then
+    local board = M.board(entry)
+    place(p.count, p, PANEL_WIDTH - 86, y); p.count:SetText(board.room and (board.total .. "/" .. board.room) or tostring(board.total))
+    place(p.fresh, p, 16, -32); p.fresh:SetText(M.freshText(entry))
+    place(p.private, p, PANEL_WIDTH - 110, -32); p.private:SetText(entry.coreOnly and ("|cff9fb4ff" .. L("Core only") .. "|r") or "")
+    local nobody = board.total == 0 and #board.wait == 0 and #board.maybe == 0
+    place(p.need, p, 16, -48)
+    p.need:SetText(nobody and (AMBER .. L("Nobody has signed up yet. Be the first!") .. "|r") or M.needText(board) or M.classText(entry.counts))
+    local tall = p.need.GetStringHeight and p.need:GetStringHeight()
+    y = -52 - math.max(12, type(tall) == "number" and tall or 12)
+    -- Two columns: the roles in order, cut where the longer one is shortest (tanks and healers beside the damage dealers, or melee with them
+    -- in a 40-player raid).
+    local cut, best = 2, nil
+    for at = 1, 3 do
+      local left, right = 0, 0
+      for i, def in ipairs(M.COLUMNS) do local n = rowsOf(board, def) + 1.5; if i <= at then left = left + n else right = right + n end end
+      if not best or math.max(left, right) < best then cut, best = at, math.max(left, right) end
+    end
+    local step = best > 18 and 13 or 15
+    local top, lows = y, { y, y }
+    local room = { PANEL_ROWS, PANEL_ROWS }
+    for i, def in ipairs(M.COLUMNS) do
+      local side = i <= cut and 1 or 2
+      -- What the roles still to come in this column need stays free for them.
+      local later = 0
+      for k = i + 1, side == 1 and cut or #M.COLUMNS do later = later + math.min(3, rowsOf(board, M.COLUMNS[k])) + 1 end
+      local most = math.max(1, room[side] - later)
+      room[side] = room[side] - math.min(most, rowsOf(board, def)) - 1
+      lows[side] = drawGroup(p.groups[i], def, board, side == 1 and PANEL_LEFT or PANEL_RIGHT, lows[side], step, most)
+    end
+    y = math.min(lows[1], lows[2], top) - 2
+    local used = 0
+    local function add(label, list, color)
+      if #list == 0 then return end
+      used = used + 1
+      local names = {}
+      for k = 1, math.min(2, #list) do names[k] = M.nameText(list[k].name, list[k].class) end
+      place(p.extras[used], p, 16, y); p.extras[used]:SetText(color .. label .. " (" .. #list .. ")|r  " .. table.concat(names, ", ") .. (#list > 2 and (" +" .. (#list - 2)) or "")); p.extras[used]:Show()
+      y = y - 15
+    end
+    add(L("Waitlist"), board.wait, CREAM); add(L("Maybe"), board.maybe, CREAM); add(L("Can't come"), board.out, CREAM); add(L("No answer yet"), board.silent, AMBER)
+    for k = used + 1, #p.extras do p.extras[k]:Hide() end
+    y = y - 6
+  else
+    for _, group in ipairs(p.groups) do
+      group.back:Hide(); group.title:Hide(); group.count:Hide()
+      for _, row in ipairs(group.rows) do row.name:Hide(); row.side:Hide() end
+    end
+    for _, extra in ipairs(p.extras) do extra:Hide() end
+    y = -30
+  end
+  -- The answer: role, then coming, maybe or can't.
+  local inner = width - 32
+  place(p.role, p, 16, y); p.role:SetWidth(full and inner - 94 or inner)
+  local role = L(PICK_TEXT[panelPick] or "DPS") .. (panelGuessed and (" (" .. L("guessed") .. ")") or "")
+  p.role:SetText(L("Role") .. ": " .. role)
+  local label = p.role.GetFontString and p.role:GetFontString()
+  local long = label and label.GetStringWidth and label:GetStringWidth()
+  if full and type(long) == "number" and long > inner - 94 - 12 then p.role:SetText(role) end
+  if full then place(p.late, p, 16 + inner - 90, y); p.late:SetWidth(90); if p.late.SetEnabled then p.late:SetEnabled(entry.mine ~= nil) end; lit(p.late, entry.mine and entry.mine.late == true) end
+  y = y - 26
+  local each = math.floor((inner - 8) / 3)
+  for i, b in ipairs({ p.yes, p.maybe, p.no }) do place(b, p, 16 + (i - 1) * (each + 4), y); b:SetWidth(each) end
+  local wanted = entry and entry.wanted
+  if entry and entry.calendarOnly then wanted = entry.answer and entry.answer.status end
+  lit(p.yes, wanted == "ACCEPTED"); lit(p.maybe, wanted == "TENTATIVE"); lit(p.no, wanted == "DECLINED")
+  y = y - 28
+  p.hint:SetWidth(inner); place(p.hint, p, 16, y)
+  p.hint:SetText((entry and (M.mineText(entry) .. "\n") or "") .. (panelGuessed and (L("Click the role to confirm or change it.") .. "\n") or "") .. linkLine())
+  local tall = p.hint.GetStringHeight and p.hint:GetStringHeight()
+  y = y - (type(tall) == "number" and tall or 36) - 4
+  p.note:SetWidth(inner); place(p.note, p, 16, y)
+  p.note:SetText((full and L("Your answer goes to the Discord raid too.") or L("No Discord raid for this event yet: your answer is kept for it.")) .. M.localStartLine(entry))
+  tall = p.note.GetStringHeight and p.note:GetStringHeight()
+  y = y - (type(tall) == "number" and tall or 24) - 6
+  show(p.list, entry ~= nil)
+  if entry then p.list:SetWidth(inner); place(p.list, p, 16, y); y = y - 26 end
+  p:SetSize(width, -y + 10)
+end
+-- Everything that shows sign-ups, after a click here or a guildmate's answer.
+function M.refreshAll()
+  if M.refreshView then M.refreshView() end
+  M.refreshPanel()
+end
+
+-- `editing`: the window of an event this player made, where Guilded's own choices (Calendar.lua) stand beside it already.
+function M.showSignupPanel(window, editing)
   if not window or not active() then return end
+  local entry = M.entryForOpenEvent()
+  if editing and not (entry and entry.raidId) then
+    if signupPanel then signupPanel:Hide() end
+    return
+  end
   buildSignupPanel(window)
   if not signupPanel then return end
-  signupPanel.entry = M.entryForOpenEvent()
+  local choices = editing and _G.GuildedCalendarPanel
+  signupPanel:SetParent(window)
+  signupPanel:ClearAllPoints()
+  if choices and choices.IsShown and choices:IsShown() then signupPanel:SetPoint("TOPLEFT", choices, "TOPRIGHT", 4, 0)
+  else signupPanel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24) end
+  signupPanel.entry = entry
   panelPick, panelGuessed = M.guessPick()
-  refreshSignupPanel()
-  if signupPanel.entry then signupPanel.list:Show() else signupPanel.list:Hide() end
+  -- Signed up already: the role they gave, so pressing an answer never changes it by surprise.
+  local mine = entry and entry.mine
+  if mine then
+    if mine.role ~= "DPS" then panelPick, panelGuessed = mine.role, false
+    elseif mine.kind then panelPick, panelGuessed = mine.kind == "R" and "RANGED" or "MELEE", false
+    elseif panelPick ~= "RANGED" then panelPick = "MELEE" end
+  end
   signupPanel:Show()
+  M.refreshPanel()
 end
 
--- The game's calendar loads on demand: hook its event window (guild events players answer) when it arrives.
+-- The game's calendar loads on demand: hook its event windows when it arrives, the one guild events are answered in and the one their
+-- maker sees (the same window makes a new event, where there is no list yet).
 local hookFrame = CreateFrame("Frame")
 hookFrame:RegisterEvent("ADDON_LOADED")
 hookFrame:SetScript("OnEvent", function(_, _, name)
   if name ~= "Blizzard_Calendar" and name ~= "Blizzard_GroupCalendar" then return end
-  local window = _G.CalendarViewEventFrame
-  if not (window and window.HookScript) or M.signupHooked then return end
-  M.signupHooked = true
-  window:HookScript("OnShow", function(self) pcall(M.showSignupPanel, self) end)
+  if M.signupHooked then return end
+  local window, own = _G.CalendarViewEventFrame, _G.CalendarCreateEventFrame
+  if window and window.HookScript then
+    M.signupHooked = true
+    window:HookScript("OnShow", function(self) pcall(M.showSignupPanel, self) end)
+  end
+  if own and own.HookScript then
+    own:HookScript("OnShow", function(self)
+      if rawget(self, "mode") == "edit" then pcall(M.showSignupPanel, self, true)
+      elseif signupPanel then signupPanel:Hide() end
+    end)
+  end
 end)

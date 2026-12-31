@@ -8,6 +8,10 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
+  ["Discord sign-ups"] = "Inscriptions Discord",
+  ["Core only"] = "Core seulement",
+  ["Open the raid page"] = "Ouvrir la page du raid",
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Ton core le voit quand il est en ligne, et l'appli Guilded d'un officier l'envoie sur Discord.",
   ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Les membres en ligne le voient d\195\169j\195\160, et l'appli Guilded d'un officier l'envoie sur Discord.",
@@ -40,7 +44,6 @@ local FR = {
   ["You'll be late for %s."] = "Tu seras en retard pour %s.",
   ["You'll be on time for %s."] = "Tu seras \195\160 l'heure pour %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Tu as demand\195\169 \195\160 mener %s. Tu envoies les invitations et tu combles les places avec des pugs.",
-  ["See who's coming"] = "Voir qui vient",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -1765,6 +1768,10 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
+  ["Discord sign-ups"] = "Discord-Anmeldungen",
+  ["Core only"] = "Nur der Core",
+  ["Open the raid page"] = "Raid-Seite \195\182ffnen",
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Dein Core sieht es, wenn er online ist, und die Guilded-App eines Offiziers bringt es zu Discord.",
   ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Gildenmitglieder online sehen es sofort, und die Guilded-App eines Offiziers bringt es zu Discord.",
@@ -1797,7 +1804,6 @@ local DE = {
   ["You'll be late for %s."] = "Du kommst sp\195\164ter zu %s.",
   ["You'll be on time for %s."] = "Du bist p\195\188nktlich bei %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Du m\195\182chtest %s leiten. Du verschickst die Einladungen und f\195\188llst freie Pl\195\164tze mit Pugs.",
-  ["See who's coming"] = "Wer kommt?",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -5071,6 +5077,10 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
+  ["Discord sign-ups"] = "Inscripciones de Discord",
+  ["Core only"] = "Solo el core",
+  ["Open the raid page"] = "Abrir la p\195\161gina de la banda",
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Tu core lo ve cuando est\195\161 conectado, y la app Guilded de un oficial lo lleva a Discord.",
   ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Los miembros conectados ya lo ven, y la app Guilded de un oficial lo lleva a Discord.",
@@ -5103,7 +5113,6 @@ local ES = {
   ["You'll be late for %s."] = "Llegar\195\161s tarde a %s.",
   ["You'll be on time for %s."] = "Llegar\195\161s a tiempo a %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Has pedido liderar %s. T\195\186 env\195\173as las invitaciones y cubres las plazas con pugs.",
-  ["See who's coming"] = "Ver qui\195\169n viene",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).

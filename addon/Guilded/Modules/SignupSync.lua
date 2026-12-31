@@ -181,7 +181,7 @@ local function onAnswer(text, channel, sender)
   if late ~= "-" and status ~= "D" then entry.late = late == "1" end
   list[who] = entry
   ns.util.noteClick(entry)
-  if ns.raidSignup.refreshView then ns.raidSignup.refreshView() end
+  ns.raidSignup.refreshAll()
 end
 
 -- Answers of raids that are over, and those the Discord list has caught up with, are dropped.
@@ -317,7 +317,7 @@ local function onList1(sender, stamp, part, parts, payload)
     if raid and onList(raid, me()) then raids[#raids + 1] = raid end
   end
   d.coreHandover = #raids > 0 and { at = now(), stamp = stamp, from = short(sender), raids = raids } or nil
-  if ns.raidSignup.refreshView then ns.raidSignup.refreshView() end
+  ns.raidSignup.refreshAll()
 end
 
 -- ---- wiring ---------------------------------------------------------------------------------------------------------------------

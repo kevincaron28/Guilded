@@ -452,7 +452,8 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
 
   it("finds the open event's raid, confirms the guess on the first click, cycles on the next, and answers with role and kind", () => {
     const s = withSignup(`C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }`);
-    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    // Kev has not answered yet.
+    s.run(`GuildedRaids[1].signups[7] = nil; NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
     expect(s.run(`local p, g = NS.raidSignup.panelState(); return p .. ":" .. tostring(g)`)).toBe("MELEE:true");
     // Answering while guessed sends the guess, marked.
     s.run(`NS.raidSignup.panelAnswer("TENTATIVE")`);
@@ -462,6 +463,68 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     expect(s.run(`return NS.raidSignup.cyclePick() .. NS.raidSignup.cyclePick()`)).toBe("RANGEDTANK");
     s.run(`NS.raidSignup.panelAnswer("ACCEPTED")`);
     expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. tostring(a.kind) .. ":" .. tostring(a.guessed) .. ":" .. DB.signupPicks.Kev`)).toBe("ACCEPTED:TANK:nil:nil:TANK");
+  });
+
+  it("starts from the role already given, so pressing an answer never changes it by surprise", () => {
+    const s = withSignup(`C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }; GuildedRaids[1].signups[7][2] = "H"`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`local p, g = NS.raidSignup.panelState(); return p .. ":" .. tostring(g)`)).toBe("HEALER:false");
+    s.run(`NS.raidSignup.panelAnswer("TENTATIVE")`);
+    expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role`)).toBe("TENTATIVE:HEALER");
+  });
+
+  // Frames that remember what was put in them, for the panel's own content.
+  const REAL = String.raw`
+    local function region()
+      local r = { shown = true, text = "" }
+      setmetatable(r, { __index = function(_, k) if k ~= "entry" then return function(self) return self end end end })
+      function r:SetText(t) self.text = t end
+      function r:GetText() return self.text end
+      function r:Show() self.shown = true end
+      function r:Hide() self.shown = false end
+      function r:IsShown() return self.shown end
+      function r:IsVisible() return self.shown end
+      function r:SetSize(w, h) self.w, self.h = w, h end
+      function r:SetScript(name, fn) local t = rawget(self, "scripts") or {}; rawset(self, "scripts", t); t[name] = fn end
+      function r:HookScript(name, fn) self:SetScript(name, fn) end
+      return r
+    end
+    LABELS = {}
+    function CreateFrame(_, name)
+      local f = region()
+      function f:CreateFontString() local r = region(); LABELS[#LABELS + 1] = r; return r end
+      function f:CreateTexture() return region() end
+      if name then _G[name] = f end
+      return f
+    end
+    function shown() local out = {}; for _, l in ipairs(LABELS) do if l.shown and l.text ~= "" then out[#out + 1] = (l.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end end return table.concat(out, " / ") end
+  `;
+
+  it("lists who is coming beside the event, and follows a change while it is open", () => {
+    const s = withSignup(`${REAL}
+      C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }
+      GuildedRaids[1].seats = { t = 2, h = 2, m = 1, r = 1 }; GuildedRaids[1].coreOnly = true; GuildedRaids[1].silent = { "Zed" }; GuildedRaids[1].signups[1][7] = "L"`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    const text = s.run(`return shown()`);
+    for (const part of ["Discord sign-ups", "5/6", "Core only", "Still needed: 1 tank", "Tanks", "1/2", "Ann", "late", "1 open spot", "Bea", "Cy", "Dee", "> Kev", "Waitlist (1)  Fay", "Maybe (1)  Eve", "No answer yet (1)  Zed", "Signed up as DPS."]) expect(text).toContain(part);
+    s.run(`NOW = NOW + 5; NS.raidSignup.panelAnswer("DECLINED")`);
+    expect(s.run(`return shown()`)).toContain("Can't come (1)  Kev");
+    expect(s.run(`return shown()`)).toContain("You can't make it.");
+  });
+
+  it("is only the answer for an event Discord does not know, and stays away from a new event its maker is still writing", () => {
+    const s = withSignup(`${REAL}
+      TITLE = "molten core"
+      C_Calendar = { GetEventInfo = function() return { title = TITLE } end }
+      CalendarViewEventFrame = CreateFrame("Frame"); CalendarCreateEventFrame = CreateFrame("Frame")`);
+    s.run(`TITLE = "Guild picnic"; NS.raidSignup.showSignupPanel(CalendarViewEventFrame)`);
+    expect(s.run(`return shown()`)).not.toContain("Discord sign-ups");
+    expect(s.run(`return shown()`)).toContain("No Discord raid for this event yet");
+    // The maker's window: nothing for a new event, the list for one Discord knows.
+    s.run(`NS.raidSignup.showSignupPanel(CalendarCreateEventFrame, true)`);
+    expect(s.run(`return tostring(GuildedSignupPanel:IsShown())`)).toBe("false");
+    s.run(`TITLE = "molten core"; NS.raidSignup.showSignupPanel(CalendarCreateEventFrame, true)`);
+    expect(s.run(`return tostring(GuildedSignupPanel:IsShown()) .. shown()`)).toMatch(/^true.*Discord sign-ups/);
   });
 
   // 14 Dec 2026: calendar hours are read in the server's time zone; a player on another clock gets the real start.

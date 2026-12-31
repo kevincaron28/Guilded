@@ -71,6 +71,7 @@ end
 local function page(name, after)
   return function() closeAll(); NS.openToolsPage(name); RUN_TIMERS(1, 1); if after then after(); RUN_TIMERS(1, 1) end end
 end
+local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
 local function press(label)
   for _, f in ipairs(FRAMES) do
     if f:IsVisible() and f.GetText and f:GetObjectType() == "Button" and f:GetText() and f:GetText():find(NS.L and NS.L(label) or label, 1, true) then f:Click(); return true end
@@ -93,6 +94,29 @@ scene("page-signups-calendar", page("Signups", function()
   for _, e in ipairs(NS.raidSignup.events()) do if e.calendarOnly then NS.raidSignup.open(e) end end
   db.calendarEvents = kept
 end))
+-- The list beside the game's own event window: Guilded's panel is the real one, the game's window a plain stand-in.
+local gameWindow
+local function besideCalendar(title)
+  return popup(function()
+    if not gameWindow then
+      gameWindow = CreateFrame("Frame", nil, UIParent); gameWindow:SetSize(300, 420); gameWindow:SetFrameStrata("DIALOG")
+      gameWindow:SetPoint("TOPLEFT", UIParent, "CENTER", -310, 270)
+      local back = gameWindow:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(gameWindow); back:SetColorTexture(0.13, 0.12, 0.11, 1)
+      gameWindow.label = gameWindow:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); gameWindow.label:SetPoint("TOPLEFT", gameWindow, "TOPLEFT", 14, -14); gameWindow.label:SetWidth(270)
+    end
+    gameWindow.label:SetText("The game's own event window stands here.")
+    gameWindow:Show()
+    local kept = C_Calendar and C_Calendar.GetEventInfo
+    C_Calendar = C_Calendar or {}
+    C_Calendar.GetEventInfo = function() return { title = title } end
+    NS.raidSignup.showSignupPanel(gameWindow)
+    C_Calendar.GetEventInfo = kept
+  end)
+end
+scene("calendar-signups", besideCalendar("Chillhowl 10"))
+scene("calendar-signups-forty", besideCalendar("Onyxia's Lair"))
+scene("calendar-signups-empty", besideCalendar("Molten Core"))
+scene("calendar-signups-unknown", besideCalendar("Guild picnic"))
 -- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
 scene("page-standings-guild", page("Standings", function()
   local db = NS.getDb()
@@ -111,7 +135,6 @@ local function postForm(after) return page("Guild groups", function() NS.groupFi
 scene("page-guild-groups-post", postForm())
 scene("page-guild-groups-post-pvp", postForm(function() press("Battleground"); press("Next") end))
 scene("page-guild-groups-post-world-pvp", postForm(function() press("World PvP") end))
-local function popup(fn) return function() closeAll(); fn(); RUN_TIMERS(1, 1) end end
 scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
 scene("window-promotion", popup(function() NS.promotion.open() end))
 scene("window-invites", popup(function() NS.inviteQueue.open() end))

@@ -1191,7 +1191,7 @@ end
 function M.panelState() return panelPick, panelGuessed end
 
 -- (31 Dec 2026) The panel is also the raid's list: who is coming by role, open spots, who is late, waitlist and the rest, then the answer.
-local PANEL_WIDTH, SMALL_WIDTH, GROUP_WIDTH = 306, 220, 134
+local PANEL_WIDTH, SMALL_WIDTH, GROUP_WIDTH = 306, 280, 134
 local PANEL_ROWS, PANEL_LEFT, PANEL_RIGHT = 30, 16, 156
 
 local function buildSignupPanel(window)

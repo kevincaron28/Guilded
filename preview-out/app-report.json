@@ -1,0 +1,970 @@
+[
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 187
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 200
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 187
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "open",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 200
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 187
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 200
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 187
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "stats",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 200
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "menu",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 438
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "menu",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 425
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "menu",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 425
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "menu",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 438
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "dungeons",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 766
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "dungeons",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 766
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "dungeons",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 766
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "dungeons",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 766
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "dungeon",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 361
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "dungeon",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 361
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "dungeon",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 361
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "dungeon",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 361
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "run",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "run",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "run",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "run",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "scoring",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "scoring",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "scoring",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "scoring",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "player",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel(/Déter Gents/).visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "player",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel(/Déter Gents/).visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "duels",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel('Back').visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "wings",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 541
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "wings",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 541
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "wings",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 541
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "wings",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 541
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "duels",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel('Back').visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "wing-pick",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 619
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "wing-pick",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 619
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 244
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 243
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": false,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "filters",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 478
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "filters",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 477
+ },
+ {
+  "tag": "old",
+  "lang": "en",
+  "tall": true,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "role",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 322
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "role",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 321
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "search",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "search",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "player",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "wing-pick",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel(/Aile|Porte|Toutes/).visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "player",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "wing-pick",
+  "failed": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n  - waiting for getByLabel(/Aile|Porte|Toutes/).visible().first()\n",
+  "errors": []
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 243
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "players",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 244
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "filters",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 529
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "filters",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 530
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "gear",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "role",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 321
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "gear",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": -310
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "role",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 322
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "search",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "guilds",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "guilds",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "search",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "player",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "player",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "gear",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": 149
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "gear",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": -330
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "guilds",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "guilds",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "duels",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "duels",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "raids",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "race",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "race",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "pvp",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": true,
+  "name": "roles",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "en",
+  "tall": false,
+  "name": "roles",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "duels",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "duels",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "race",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "race",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": true,
+  "name": "roles",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ },
+ {
+  "tag": "new",
+  "lang": "fr",
+  "tall": false,
+  "name": "roles",
+  "errors": [],
+  "wide": [],
+  "cut": [],
+  "firstRow": null
+ }
+]

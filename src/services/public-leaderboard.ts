@@ -1009,7 +1009,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       item(ctx.t("All time", "Depuis le début"), { season: "all", period: null }, !filters.week && filters.season === "all")]);
   };
   const rolePick = (ctx: WebContext, path: string, keep: Keep, active: string | null) => pickMenu(ctx.t("Role", "Rôle"),
-    [{ label: ctx.t("All roles", "Tous les rôles"), href: link(path, ctx.lang, { ...keep, role: null, page: null }), on: !active },
+    [{ label: ctx.t("All roles", "Tous les rôles"), short: ctx.t("Role", "Rôle"), href: link(path, ctx.lang, { ...keep, role: null, page: null }), on: !active },
       ...ROLES.map((role): PickItem => ({ label: roleLabel(role, ctx.lang), href: link(path, ctx.lang, { ...keep, role, page: null }), on: active === role }))]);
   // The choices a filter form does not show itself, so sending it keeps them.
   const hiddenFields = (ctx: WebContext, keep: Keep) => [["lang", ctx.lang], ["edition", currentEdition()], ...Object.entries(keep)].map(([name, value]) => value ? `<input type="hidden" name="${name}" value="${escapeHtml(value)}">` : "").join("");
@@ -1864,7 +1864,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // WP5: the listed run with the most points is marked "Best run" (phone #1863).
     const listedRuns = runs.slice(0, 300);
     const bestRunId = listedRuns[bestRunIndex(listedRuns.map((run) => rateRun(run, rulesAt(seasons, run.endedAt), run.players.find(isMe)).score?.points))]?.runId ?? null;
-    const runRow = (run: LeaderRun) => `<tr><td>${date(run.endedAt)}</td><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td class="num">${run.deaths ?? "?"}</td><td>${escapeHtml(run.bracket ?? "?")}</td><td>${run.runId === bestRunId ? `<span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td></tr>`;
+    const runList = (rows: LeaderRun[]) => rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Deaths", "Morts") }, { label: t("Levels", "Niveaux"), num: false }, { label: t("Date", "Date"), num: false }] },
+      rows.map((run): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a>${run.runId === bestRunId ? ` <span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}`,
+        ...(bossWords(ctx, run) ? { sub: bossWords(ctx, run) } : {}), phone: `${time(run.durationSec)} · ${date(run.endedAt)}`, value: cell(run), valueClass: "score", extra: [time(run.durationSec), run.deaths === null ? "?" : String(run.deaths), escapeHtml(run.bracket ?? "?"), date(run.endedAt)], rowClass: "art" })));
     // WP5: the place and "Top N%" in every level range this season (phone #1863).
     const idIn = new Map(current.map((row) => [row.bracket, characterId(row.player)] as const));
     const standings = me && current.length ? bracketStandings(seasonScores, current.map((row) => row.bracket), (row) => characterId(row.player) === idIn.get(row.bracket)) : [];
@@ -1895,13 +1897,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<header class="phead"><h1 class="c-${classSlug(shownClass)}">${escapeHtml(title)}</h1>${follow}${about ? `<p class="pline">${about}</p>` : ""}</header>`
       + scoreCard + badgeShelf + gearFold + (runs.length ? roles + roleGradesHtml + guidance
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
-        + table([t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), t("Date", "Date"), ""],
-          [...best.values()].sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang))).map((run) => `<tr><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td>${party(ctx, run)}</td><td>${date(run.endedAt)}</td><td></td></tr>`), [1, 2])
+        + rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Date", "Date"), num: false }] },
+          [...best.values()].sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang))).map((run): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a>`,
+            sub: [bossWords(ctx, run), partyLine(ctx, run)].filter(Boolean).join(" · "), phone: `${time(run.durationSec)} · ${date(run.endedAt)}`, value: cell(run), valueClass: "score", extra: [time(run.durationSec), date(run.endedAt)], rowClass: "art" })))
         + duelPanel + pvpPanel
         + `<h2>${t("Recent runs", "Essais récents")}</h2>`
-        + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Levels", "Niveaux"), ""],
-          runs.slice(0, 30).map(runRow), [2, 3, 4])
-        + (runs.length > 30 ? `<details><summary>${t(`All ${runs.length} runs`, `Les ${runs.length} essais`)}</summary>` + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Levels", "Niveaux"), ""], runs.slice(30, 300).map(runRow), [2, 3, 4]) + `</details>` : "")
+        + runList(runs.slice(0, 30))
+        + (runs.length > 30 ? `<details><summary>${t(`All ${runs.length} runs`, `Les ${runs.length} essais`)}</summary>` + runList(runs.slice(30, 300)) + `</details>` : "")
         + `<h2>${t("Score history", "Historique du score")}</h2>` + (history.length
           ? table([t("Season", "Saison"), t("Levels", "Niveaux"), t("Score", "Score"), ""], history.flatMap((h) => h.rows.map((row) => `<tr><td>${escapeHtml(periodName(ctx, h.p))}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * row.points / top)}%"></div></td></tr>`)), [2])
           : `<p class="muted">${t("No rated season yet.", "Aucune saison classée.")}</p>`)

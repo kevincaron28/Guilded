@@ -337,7 +337,7 @@ export function fakeCommand(discord: FakeDiscord, options: Values & { group?: st
   };
   const member = guild.members.cache.get(userId)!;
   const typed = (kind: string) => (name: string, required?: boolean) => { const value = options[name] ?? null; if (required && value === null) throw new Error(`fake: ${kind} option ${name} missing`); return value; };
-  const base = { guild, guildId: guild.id, client: discord.client, member, user: member.user, memberPermissions: member.permissions, locale: "en-US", channelId: channelId ?? null,
+  const base = { guild, guildId: guild.id, client: discord.client, member, user: member.user, memberPermissions: member.permissions, locale: options["locale"] ?? "en-US", channelId: channelId ?? null,
     get channel() { return channelId ? guild.channels.cache.get(channelId) ?? null : null; } };
   const make = (extra: object): any => {
     const i: any = { ...base, id: discord.id(), deferred: false, replied: false, ephemeral: true, createdTimestamp: Date.now(),

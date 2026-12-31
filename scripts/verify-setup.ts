@@ -14,6 +14,7 @@ const { CAREFUL_EVERYONE, FakeDiscord, FAKE_GUILD_ID, fakeCommand } = await impo
 const { BOT_INVITE_PERMISSIONS } = await import("../src/services/bot-permissions.js");
 const { executeSetup } = await import("../src/commands/setup.js");
 const { executeConfig } = await import("../src/commands/settings.js");
+const { executeRaid } = await import("../src/commands/raid.js");
 const { withEdition } = await import("../src/services/edition-context.js");
 const { GAME_EDITIONS } = await import("../companion/game-edition.mjs");
 const { prisma } = await import("../src/database.js");
@@ -137,6 +138,29 @@ for (const french of [false, true]) {
   assert.match(await config(discord, "set", { setting: "attendanceDkp", value: 12 }), french ? /Présence : 12 DKP \(avant : 10\)/ : /Attendance: 12 DKP \(it was 10\)/);
   await assert.rejects(config(discord, "roles", { applicant: role("Officer") }), french ? /rôle d'équipe/ : /staff or bot role/);
   assert.match(await config(discord, "roles", { applicant: role("Trial") }), /<@&\d+>/);
+}
+// 6. A first evening: setup opens in the officer's own Discord language, and a new raid says where it is or why nobody sees it.
+{
+  await clear();
+  const discord = server({ channels: [{ name: "general" }, { name: "secret", hidden: true }] });
+  const create = async (): Promise<string> => {
+    const command = fakeCommand(discord, { command: "raid", sub: "create", title: "Molten Core", time: "friday 8pm" });
+    await executeRaid(command.interaction);
+    return (command.last as { content: string }).content;
+  };
+  assert.match(await create(), /Nobody sees it yet.*\/config channel/);
+  await config(discord, "channel", { which: "raid-channel", channel: discord.guild.channels.cache.find((channel) => channel.name === "secret") });
+  assert.match(await create(), /I can't post in/);
+  await config(discord, "channel", { which: "raid-channel", channel: discord.guild.channels.cache.find((channel) => channel.name === "general") });
+  assert.match(await create(), /It is in <#\d+>[^]*America\/Toronto/);
+  await clear();
+  const screen = fakeCommand(server(), { sub: "start", locale: "fr" });
+  await executeSetup(screen.interaction);
+  await screen.click("setup:quick-setup");
+  assert.equal((await settings())["language"], "fr");
+  const shown = JSON.stringify(screen.last);
+  assert.match(shown, /America\/Toronto/);
+  assert.doesNotMatch(shown, /create-all-channels|"disabled":true/, "nothing is left to create after the one-press setup");
 }
 await clear();
 await prisma.$disconnect();

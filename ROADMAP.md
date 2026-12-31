@@ -88,6 +88,41 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md). Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md) (release plan, 23 December 2026).
 
+## Leaderboards easier to read — requested 31 December 2026 (Kevin: "The leaderboards website and scoring is a bit hecticle the way everything is layout go page by page on the webisite while researching and suggest upgrades", then "Build all five")
+
+State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Nothing is merged or live: Kevin sees before and after pictures first, then says yes to the merge and the bot redeploy. No score, rank or formula changes, and every old address keeps working.
+
+| # | Upgrade | State |
+| --- | --- | --- |
+| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | built, waiting for Kevin's yes |
+| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | built, waiting for Kevin's yes |
+| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | built, waiting for Kevin's yes |
+| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | built, waiting for Kevin's yes |
+| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | built, waiting for Kevin's yes |
+
+**Smaller fixes from the same review, not started:**
+
+1. Overview: name what each podium number counts, and drop the duel and PvP podiums until there is more to show.
+2. Overview, latest runs: show the bosses killed, so a short boss-skip run does not read like a record.
+3. Role grades: the board asks for 3 dungeons, a player's own page shows a grade from 1. Use one rule.
+4. Role grades and Race to 60: names should open the player's page, and letters like ø and ð should not be lost.
+5. Duels: some last names print twice.
+6. PvP: the busiest zone can read "Unknown zone (2482)".
+7. Guild page: two member counts (Guilded's list and the Armory) without a label; some dungeons listed twice; one guild has two pages.
+8. "Get your guild on this board": hide it for guilds that are already there.
+9. Recruitment: send people to Find a guild while its sections are empty.
+10. Home: say what the number beside a top run is, and use a sample a single run can score.
+11. The WoW Forever hub and the Forever edition page repeat Download and Leaderboards: merge them.
+12. Download and the install guide disagree on installing one addon or both.
+13. Support says every server needs approval, other pages say Guilded Lite works right away.
+14. About and Terms say ads wait for a consent choice, the privacy page says basic ads show before it. They should match.
+15. French: article cards and "À propos" open English pages.
+
+**Two scoring questions, waiting for Kevin, not started:**
+
+1. A run's target is adjusted for the group's levels. Upgrade 1 already says the adjusted target in words on the run's page (no score changes); the target column elsewhere still shows the dungeon's own.
+2. Scores saved under "Forever" and "WoW Forever" count as two players. Joining them would move some ranks.
+
 ## Addon next steps — requested 23 December 2026 (Kevin: "add all 5 to roadmap mor tommorow")
 
 Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR text; merges, redeploys and releases wait for Kevin's yes. Free tools only; dungeons, bosses and raids keep their English names.

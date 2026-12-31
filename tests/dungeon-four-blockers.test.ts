@@ -119,10 +119,10 @@ describe("Claude blocker 4: complete public pages",()=>{
     const page=await app.respond({method:"GET",path:"/leaderboards/dungeons/",query:new URLSearchParams({lang}),headers:{}});
     expect(page!.status).toBe(200);
     expect(page!.body).not.toMatch(/evidence|presence|présence|preuves|Freshness/i);
-    const records=page!.body.split(lang==="en"?"<h2>Dungeon records</h2>":"<h2>Records des donjons</h2>")[1]!.split("</table>")[0]!;
+    const records=page!.body.split(lang==="en"?"Dungeon records</h2>":"Records des donjons</h2>")[1]!.split("</table>")[0]!;
     expect(records).toContain("The Deadmines"); expect(records).not.toContain("RejectedCheckpoint");
     expect(records).not.toContain("NoEligibleParticipant");
-    expect(records).toContain('<td class="num">1</td>');
+    expect(records).toContain('<td class="x num">1</td>');
     const filtered=await app.respond({method:"GET",path:"/leaderboards/",query:new URLSearchParams({lang,dungeon:"389"}),headers:{}});
     expect(filtered!.body).toContain(lang==="en"?"No run matches these filters yet":"Aucun essai ne correspond encore");
     expect(characterScores([row,rejected],rules)).toHaveLength(1);

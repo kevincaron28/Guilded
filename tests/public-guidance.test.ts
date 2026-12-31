@@ -169,7 +169,7 @@ describe("character page guidance", () => {
     const runs = [...full(), run("43", 2000, { role: "HEALER" }), run("3065", 1400, { role: null })];
     const body = await page(runs);
     expect(body).toContain('<span class="score st-legendary">1024</span>');
-    expect(body).toContain("<h2>Best next improvement · Levels 15–29</h2>");
+    expect(body).toContain('<h2 id="next-points">Best next improvement · Levels 15–29</h2>');
     expect(body).toContain("Scenarios, not predictions.");
     expect(body).toContain("Counts toward your score");
     expect(body).toContain("Not cleared yet this season");
@@ -196,7 +196,7 @@ describe("character page guidance", () => {
     expect(body.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").replace('<script src="/players/follow.js" defer></script>', "")).not.toContain("<script");
 
     const fr = await page(runs, "fr");
-    expect(fr).toContain("<h2>Meilleure prochaine amélioration · Niveaux 15–29</h2>");
+    expect(fr).toContain('<h2 id="next-points">Meilleure prochaine amélioration · Niveaux 15–29</h2>');
     expect(fr).toContain("Des scénarios, pas des prédictions.");
     expect(fr).toContain("Pas encore terminé cette saison");
     expect(fr).not.toMatch(/preuves|présence|confirmation/i);

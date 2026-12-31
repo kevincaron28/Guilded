@@ -84,13 +84,15 @@ Clicks (Tank, Healer, DPS, Leave) and new posts on the addon's Groups page, `add
 
 ## Two-player check
 
-Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a regular member. Steps 1 to 6 need nothing else; open spots and
-"late" show once the bot and the app are updated too.
+Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a guildmate with their own WoW account, outside the core and not signed up
+for its raid. Another character of the officer proves nothing: the app's raid list belongs to the person, not to the character. Steps 1 to 6 need nothing
+else; open spots and "late" show once the bot and the app are updated too.
 
 1. **Raid page, both PCs:** Raids, then Raid sign-up. The names and roles match Discord.
 2. **A click:** PC 2 presses Coming on a guild raid. PC 1 shows the name within seconds, without /reload.
-3. **Core raid, the one that matters most:** PC 2 on a character outside the core and its sign-up list. PC 1 answers the core's raid. PC 2 shows nothing of it: not on the
-   raid page, not in the calendar, not in chat.
+3. **Core raid, the one that matters most:** PC 1 answers the core's raid. PC 2 shows nothing of it: not on the raid page, not in the calendar, not in chat.
+   Then Recruit on Discord, PC 1 does /reload and walks a few steps: within ten minutes PC 2 has the raid in the calendar and on the raid page. Then Stop
+   recruiting, and the same on PC 1: PC 2's calendar only says "CANCELLED - recruiting closed", and the raid page no longer has it.
 4. **Core player without the app:** PC 2 on a core character, with no Guilded app on that PC for two weeks. The core's raid appears within two minutes of login.
 5. **Calendar, both PCs:** open the raid's event. The sign-up list stands beside the game's window, also for the player who made the event.
 6. **Group finder:** PC 2 joins an open group and posts one. Both say "Not on Discord yet".

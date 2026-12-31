@@ -111,7 +111,8 @@ function M.nextRaid()
   end
   local d = db()
   for _, event in ipairs(d and type(d.calendarEvents) == "table" and d.calendarEvents.events or {}) do
-    if (event.kind == nil or event.kind == "RAID") and not known(event) then consider(event.title, event.startsAt) end
+    local marked = ns.calendar and ns.calendar.isMarked and ns.calendar.isMarked(event.title)
+    if (event.kind == nil or event.kind == "RAID") and not marked and not known(event) then consider(event.title, event.startsAt) end
   end
   return best
 end

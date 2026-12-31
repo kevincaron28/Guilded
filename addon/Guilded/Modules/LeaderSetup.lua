@@ -426,7 +426,7 @@ local function drawOfficers(p)
     for _, rank in ipairs(ns.officerRanks.ranks()) do
       local row = not rank.master and p.rows[shown + 1]
       if row then
-        local x, y = 24 + (shown % 2) * RANK_COLUMN, math.floor(shown / 2) * 30
+        local x, y = 24 + (shown % 2) * RANK_COLUMN, math.floor(shown / 2) * 34
         shown = shown + 1
         row.rank = rank.index
         row:ClearAllPoints(); row:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y); row:SetChecked(rank.on); row:Show()
@@ -435,7 +435,7 @@ local function drawOfficers(p)
     end
   end
   for i = shown + 1, #p.rows do p.rows[i].rank = nil; p.rows[i]:Hide(); p.rows[i].name:Hide() end
-  return math.ceil(shown / 2) * 30
+  return math.ceil(shown / 2) * 34
 end
 
 -- Shows the controls of one step `top` pixels under the window's top; returns the height they take (0: none).

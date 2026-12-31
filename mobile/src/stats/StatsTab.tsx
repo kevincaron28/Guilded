@@ -46,7 +46,7 @@ function SummaryCard({ lang, feed }: { lang: Lang; feed: ReturnType<typeof useSu
     <Text style={styles.title}>{t(lang, "thisWeek")}</Text>
     {!summary && feed.failed ? <Text style={common.muted}>{t(lang, "summaryDown")}</Text> : !summary ? <ActivityIndicator color={colors.gold} style={{ alignSelf: "flex-start" }} /> : <>
       <View style={styles.tiles}><StatTile value={summary.ratedRunsThisWeek} label={t(lang, "ratedRuns")} /><StatTile value={summary.guilds} label={t(lang, "guilds")} /></View>
-      {summary.topRuns.map((run, i) => <View key={`${run.dungeon}-${i}`} style={styles.run} accessible accessibilityLabel={`${i + 1}, ${run.dungeon}, ${run.score}`}><Text style={styles.rank}>0{i + 1}</Text><Text style={styles.runName}>{run.dungeon}</Text><Text style={styles.score}>{run.score}</Text></View>)}
+      {summary.topRuns.map((run, i) => <View key={`${run.dungeon}-${i}`} style={styles.run} accessible accessibilityLabel={`${i + 1}, ${run.dungeon}, score ${run.score}`}><Text style={styles.rank}>0{i + 1}</Text><Text style={styles.runName}>{run.dungeon}</Text><Text style={styles.scoreWord}>score </Text><Text style={styles.score}>{run.score}</Text></View>)}
     </>}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </Card>;
@@ -124,6 +124,7 @@ const styles = StyleSheet.create({
   card: { marginBottom: 8 },
   title: { color: colors.text, fontSize: 20, fontWeight: "700" },
   tiles: { flexDirection: "row", gap: 44, marginVertical: 6 },
+  scoreWord: { color: colors.muted, fontSize: 12 },
   run: { borderTopWidth: 1, borderColor: colors.line, paddingTop: 10, flexDirection: "row", alignItems: "center" },
   rank: { color: colors.gold, fontSize: 12, marginRight: 12 }, runName: { color: colors.text, flex: 1, fontSize: 13 }, score: { color: colors.green, fontWeight: "700", fontSize: 13 }
 });

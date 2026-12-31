@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import type { Lang } from "../i18n";
 import { fetchRaids, type RaidBoard } from "../publicApi";
@@ -11,10 +11,10 @@ import type { Session } from "../storage";
 import { ApplyScreen } from "../v1/applications/ApplyScreen";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
+import { BoardBar } from "./BoardBar";
+import { SearchBox } from "./Rankings";
 
 const words = {
-  kicker: { en: "WOW FOREVER", fr: "WOW FOREVER" },
-  title: { en: "Raid progress", fr: "Progression en raid" },
   intro: { en: "Guilds ranked by raid bosses killed, then by who finished first. Only guilds that share their runs publicly are listed.", fr: "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Seules les guildes qui partagent leurs parcours publiquement sont listées." },
   opens: { en: "Raids open {date}", fr: "Les raids ouvrent le {date}" },
   opensBody: { en: "WoW Forever's first raids open on {date}. Install Guilded and its companion now: your guild's first kills will appear here by themselves.", fr: "Les premiers raids de WoW Forever ouvrent le {date}. Installe Guilded et son compagnon dès maintenant : les premières victoires de ta guilde apparaîtront ici toutes seules." },
@@ -33,7 +33,7 @@ const words = {
   newest: { en: "NEWEST KILLS", fr: "DERNIÈRES VICTOIRES" },
   yourGuild: { en: "Your guild: #{rank} · {n} bosses", fr: "Ta guilde : n° {rank} · {n} boss" },
   mine: { en: "your guild", fr: "ta guilde" },
-  search: { en: "Search a guild", fr: "Cherche une guilde" },
+  filters: { en: "Filters", fr: "Filtres" }, search: { en: "Search a guild", fr: "Cherche une guilde" },
   noMatch: { en: "No guild matches.", fr: "Aucune guilde ne correspond." },
   ofBosses: { en: "{k} of {n} bosses", fr: "{k} boss sur {n}" }
 } as const;
@@ -58,10 +58,7 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
   const day = (iso: string | null) => iso ? new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { day: "numeric", month: "short" }).format(new Date(iso)) : null;
   if (picked && board) return <RaidGuild origin={origin} lang={lang} board={board} guild={picked} session={session ?? null} onBack={() => setPicked(null)} />;
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
-    <Text style={styles.kicker}>{w("kicker", lang)}</Text>
-    <Text style={styles.bigTitle}>{w("title", lang)}</Text>
-    <Text style={styles.intro}>{w("intro", lang)}</Text>
-    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
+    {board && view !== "opens" && view !== "none" ? <BoardBar picks={[{ key: "filters", label: w("filters", lang), on: Boolean(query.trim()), body: () => <SearchBox value={query} onChange={setQuery} label={w("search", lang)} /> }]} /> : null}
     {!board && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
       : !board ? <ActivityIndicator color={colors.gold} />
       : view === "opens" ? <EmptyState art="runs" message={`${w("opens", lang).replace("{date}", date)}. ${w("opensBody", lang).replace("{date}", date)}`} />
@@ -70,13 +67,6 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
         {(() => { const mine = board.guilds.find((g) => isMyGuild(g.name, myGuild)); return mine && mine.rank > 5
           ? <Pressable onPress={() => setPicked({ name: mine.name, slug: mine.slug })} accessibilityRole="button" style={styles.pinned}>
             <Text style={styles.pinnedText}>{w("yourGuild", lang).replace("{rank}", String(mine.rank)).replace("{n}", String(mine.bosses))}</Text><Glyph name="next" /></Pressable> : null; })()}
-        {newestKills(board).length ? <Card style={styles.boardCard}>
-          <Text style={styles.label}>{w("newest", lang)}</Text>
-          {newestKills(board).map((k) => <Row key={`${k.guild}-${k.boss}-${k.killedAt}`} name={k.boss} sub={[k.instance, day(k.killedAt)].filter(Boolean).join(" · ")} score={k.guild}
-            onPress={() => setPicked({ name: k.guild, slug: k.slug })} />)}
-        </Card> : null}
-        <TextInput value={query} onChangeText={setQuery} placeholder={w("search", lang)} placeholderTextColor={colors.muted} style={styles.search}
-          accessibilityLabel={w("search", lang)} autoCorrect={false} autoCapitalize="none" maxLength={40} clearButtonMode="while-editing" />
         <Card style={styles.boardCard}>
           <Text style={styles.label}>{`${w("guilds", lang)} · ${board.totalKills} ${w("kills", lang)}`}</Text>
           {(() => { const rows = searchRaidGuilds(board.guilds, query); return rows.length === 0 ? <Text style={styles.intro}>{w("noMatch", lang)}</Text> : rows.slice(0, 50).map((g) => {
@@ -84,6 +74,11 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
             return <View key={`${g.slug ?? g.name}-${g.rank}`} style={mine ? styles.mine : null}><Row leading={<RankNumber rank={g.rank} />} name={g.name}
               sub={[firstKillsText(g.worldFirsts, lang), lastKillText(g.lastKillAt, now, lang), mine ? w("mine", lang) : null].filter(Boolean).join(" · ")} score={`${g.bosses} ${w("bosses", lang)}`} trailing={<Glyph name="next" />} onPress={() => setPicked({ name: g.name, slug: g.slug })} /></View>; }); })()}
         </Card>
+        {newestKills(board).length ? <Card style={styles.boardCard}>
+          <Text style={styles.label}>{w("newest", lang)}</Text>
+          {newestKills(board).map((k) => <Row key={`${k.guild}-${k.boss}-${k.killedAt}`} name={k.boss} sub={[k.instance, day(k.killedAt)].filter(Boolean).join(" · ")} score={k.guild}
+            onPress={() => setPicked({ name: k.guild, slug: k.slug })} />)}
+        </Card> : null}
         {board.firsts.length ? <Card style={styles.boardCard}>
           <Text style={styles.label}>{w("firsts", lang)}</Text>
           <Text style={styles.intro}>{w("firstsNote", lang)}</Text>
@@ -98,6 +93,8 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
             </View>; })}
         </Card> : null}
       </>}
+    <Text style={styles.intro}>{w("intro", lang)}</Text>
+    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </ScrollView>;
 }
 
@@ -132,12 +129,10 @@ function RaidGuild({ origin, lang, board, guild, session, onBack }: { origin: st
 const styles = StyleSheet.create({
   link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }, linkText: { color: colors.gold, fontSize: 14 },
   content: { padding: 24, paddingBottom: 30, gap: 12 },
-  kicker: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "700", marginTop: 4 },
   bigTitle: { color: colors.text, fontSize: 30, fontWeight: "700", letterSpacing: -1 },
   intro: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   boardCard: { gap: 0 },
   label: { color: colors.gold, fontSize: 12, letterSpacing: 1.7, fontWeight: "700" },
-  search: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44 },
   mine: { backgroundColor: "rgba(212,175,55,0.12)", borderRadius: 8, borderLeftWidth: 3, borderLeftColor: colors.gold },
   pinned: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 12 },
   pinnedText: { color: colors.gold, fontSize: 14, fontWeight: "700" },

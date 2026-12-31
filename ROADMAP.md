@@ -118,10 +118,10 @@ Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR t
 
 | # | Item | Where | Effort | State |
 | --- | --- | --- | --- | --- |
-| GA1 | Shared officer ranks: the guild master ticks the officer ranks (and adds extra officers by name) and every member's addon follows | `Modules/OfficerRanks.lua`, Options > Officers, leader setup | S | Built 31 December, draft pull request; needs two characters in game, one of them the guild master |
-| GA2 | Rolls that end: a time limit on roll-offs, reservers who are not in the raid are left out, and an equal PR is rolled instead of going to the fastest click | `LootRoll.lua`, `Reserve.lua`, `Council.lua` | S | Picked, being built |
-| GA3 | Read `/roll` in chat: for any item, 1-100 main spec and 1-99 off-spec, sorted by fewest +1. Needs a raid test, since the game can hide chat from addons in raids | `Loot.lua`, `Council.lua` | M | Picked, being built |
-| GA4 | Trade button: opens the trade with the winner and puts the owed item in | `Loot.lua` | M | Picked, being built |
+| GA1 | Shared officer ranks: the guild master ticks the officer ranks (and adds extra officers by name) and every member's addon follows | `Modules/OfficerRanks.lua`, Options > Officers, leader setup | S | Built 31 December, draft #2087; needs two characters in game, one of them the guild master |
+| GA2 | Rolls that end: a time limit on roll-offs, reservers who are not in the raid are left out, and an equal PR is rolled instead of going to the fastest click | `LootRoll.lua`, `Reserve.lua`, `Council.lua` | S | Built 31 December, draft #2088; needs a roll in a real group where one player does not roll |
+| GA3 | Read `/roll` in chat: for any item, 1-100 main spec and 1-99 off-spec, sorted by fewest +1. Needs a raid test, since the game can hide chat from addons in raids | `Council.lua`, Council and Reserves pages | M | Built 31 December, draft #2093; needs a raid, in English and in French |
+| GA4 | Trade button: opens the trade with the winner and puts the owed item in | `Modules/Trades.lua` | M | Built 31 December, draft #2095; needs two characters next to each other |
 | GA5 | One shared +1 count for all officers (same as AN-LOOT above) | Addon | S | Not chosen yet |
 | GA6 | One fair attendance percent: the same number in game, in Discord and on the website, late arrivals and benched raiders counted the same way everywhere | Addon, bot, website | M | Not chosen yet |
 | GA7 | "Why they won" for every raider: the reason of an award (answer, +1, PR, roll) shown to the whole raid, not only to officers | Addon | S | Not chosen yet |

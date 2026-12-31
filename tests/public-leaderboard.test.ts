@@ -622,6 +622,60 @@ describe("leaderboard and personal pages", () => {
     expect(nobody.player).toEqual({ brackets: [], runs: [] });
   });
 
+  // The five leaderboard upgrades on the phone (Kevin, 31 December 2026): new answers, asked for by name, in the website's own words.
+  it("gives the phone the runs a score adds up and the easiest next points only with ?detail=1", async () => {
+    const { request } = setup();
+    type Detail = { player: { brackets: { key: string; points: number; counted?: { runId: string; dungeon: string; points: number; durationSec: number }[] }[]; next?: string | null } };
+    const ask = async (extra: string) => JSON.parse((await request("GET", `/leaderboards/boards.json?lang=en&player=Kev${extra}`)).body) as Detail;
+    const plain = await ask("");
+    expect("next" in plain.player).toBe(false);
+    for (const row of plain.player.brackets) expect(row.counted).toBeUndefined();
+    const detailed = await ask("&detail=1");
+    expect(detailed.player.brackets.length).toBeGreaterThan(0);
+    for (const row of detailed.player.brackets) {
+      expect(row.counted!.reduce((sum, run) => sum + run.points, 0)).toBe(row.points);
+      expect(row.counted!.map((run) => run.points)).toEqual(row.counted!.map((run) => run.points).sort((a, b) => b - a));
+    }
+    const page = (await request("GET", "/leaderboards/character/Kev?lang=en")).body;
+    expect(detailed.player.next).toBeTruthy();
+    expect(page).toContain(detailed.player.next!);
+    expect(JSON.parse((await request("GET", "/leaderboards/boards.json?player=Nobody%20Here&detail=1")).body).player).toEqual({ brackets: [], runs: [], next: null });
+  });
+
+  it("gives the phone one dungeon's runs, each one once, with its score in words", async () => {
+    const { request } = setup();
+    const runs = JSON.parse((await request("GET", "/leaderboards/dungeon-runs.json?lang=en&dungeon=389")).body) as { instanceId: number; total: number; wings: unknown[];
+      runs: { runId: string; rank: number | null; points: number | null; pace: string | null; targetSec: number | null; durationSec: number; players: { name: string }[] }[] };
+    expect(runs.instanceId).toBe(389);
+    expect(runs.runs.length).toBeGreaterThan(0);
+    expect(new Set(runs.runs.map((run) => run.runId)).size).toBe(runs.runs.length);
+    const scored = runs.runs.filter((run) => run.points !== null);
+    expect(scored.map((run) => run.rank)).toEqual(scored.map((_, i) => i + 1));
+    for (const run of scored) { expect(run.pace).toMatch(/target/i); expect(run.targetSec).toBeGreaterThan(0); expect(run.players.length).toBeGreaterThan(0); }
+    const first = (await request("GET", `/leaderboards/run/${scored[0]!.runId}?lang=en`)).body;
+    expect(first).toContain(scored[0]!.pace!);
+    const list = JSON.parse((await request("GET", "/leaderboards/dungeon-runs.json?lang=en")).body) as { brackets: { key: string }[]; dungeons: { instanceId: number; name: string; bracket: string | null; runs: number; record: { durationSec: number; players: string[] } | null }[] };
+    const chasm = list.dungeons.find((row) => row.instanceId === 389)!;
+    expect(chasm).toMatchObject({ name: "Ragefire Chasm", runs: runs.total });
+    expect(list.brackets.map((b) => b.key)).toContain(chasm.bracket);
+    expect(chasm.record!.durationSec).toBe(Math.min(...runs.runs.map((run) => run.durationSec)));
+    expect((await request("POST", "/leaderboards/dungeon-runs.json?dungeon=389")).status).not.toBe(200);
+  });
+
+  it("gives the phone the scoring page's formula, example and targets in both languages", async () => {
+    const { request } = setup();
+    for (const lang of ["en", "fr"] as const) {
+      const page = (await request("GET", `/leaderboards/scoring/?lang=${lang}`)).body;
+      const answer = JSON.parse((await request("GET", `/leaderboards/scoring.json?lang=${lang}`)).body) as { formula: string; scale: unknown; steps: { label: string; points: number }[]; example: { points: number; pace: string } | null; best: string[]; targets: { bracket: string; dungeons: { name: string; targetSec: number }[] }[] };
+      expect(answer.scale).toEqual({ min: 50, target: 200, max: 400 });
+      expect(page).toContain(answer.formula);
+      for (const step of answer.steps) expect(page).toContain(`<span>${step.label}</span><b>${step.points}</b>`);
+      expect(answer.best.length).toBeGreaterThan(0);
+      expect(answer.targets.length).toBeGreaterThan(0);
+      for (const group of answer.targets) { expect(page).toContain(group.bracket); expect(group.dungeons.every((d) => d.targetSec > 0)).toBe(true); }
+    }
+  });
+
   it("reads the phone board length between 10 and 50", () => {
     expect(boardLimit(null)).toBe(10);
     expect(boardLimit("abc")).toBe(10);

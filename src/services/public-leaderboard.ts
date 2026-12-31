@@ -66,6 +66,7 @@ import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
 import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
 import { BOARD_CSS, boardBar, boardHead, filterFold, openBracket, pickMenu, rankList, type PickItem, type RankRow } from "./leaderboard-board.js";
+import { appDungeon, appRun, appScoring, countedRuns } from "./leaderboard-app-json.js";
 import { SCORE_CSS, exampleRun, paceWords, scoreFormula, scoreNotes, scoreScale, scoreSteps } from "./score-explain.js";
 import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
@@ -1100,11 +1101,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         value: `${s.points}${s.penaltyPercent ? ` <span class="tag">−${s.penaltyPercent}%</span>` : ""}`, valueClass: "score", extra: [time(run.durationSec), escapeHtml(bracketName(ctx, s.bracket)), date(run.endedAt)] })));
   }
 
-  // The one step that adds points most easily, in a sentence: it stands right under a character's score.
-  function planLead(ctx: WebContext, plan: ImprovementPlan): string {
+  // The one step that adds points most easily, in a sentence: it stands right under a character's score. `safe` makes a dungeon's
+  // name safe where the sentence goes: escaped in a page, as it is in the phone's JSON.
+  function planLead(ctx: WebContext, plan: ImprovementPlan, safe: (text: string) => string = escapeHtml): string {
     const { t } = ctx;
     const n = plan.bestCount;
-    const nameOf = (key: string) => escapeHtml(plan.routes.find((r) => r.key === key)?.name ?? key);
+    const nameOf = (key: string) => safe(plan.routes.find((r) => r.key === key)?.name ?? key);
     const lead = plan.counted < n
       ? t(`Places filled in the best ${n}: ${plan.counted}. Any ranked clear of a route not counted yet adds its whole score.`, `Places remplies parmi les ${n} meilleurs : ${plan.counted}. Tout essai classé d'un parcours qui ne compte pas encore ajoute tout son score.`)
       : plan.easiest?.next ? (plan.easiest.next.durationSec === null
@@ -2606,18 +2608,28 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // ?season=<id> picks a season; an unknown id falls back to the current one. `seasons` lists the ids the app may ask for.
     // Phone app 0.6.0 ("my character"): ?player=<name> adds that character's rank in every bracket where it is rated and its
     // 10 newest runs of the season. Public numbers only (the same as the full ranking pages); a hidden profile never matches.
+    // &detail=1 (the leaderboard upgrades on the phone) adds the runs each score adds up and the easiest next points.
     const wanted = playerKey(ctx.request.query.get("player"));
+    const detail = ctx.request.query.get("detail") === "1";
     const playerPart = wanted ? (() => {
       const isWanted = (p: LeaderPlayer) => !p.hidden && [p.displayName ?? "", p.character, ...(p.aliases ?? [])].some((name) => name && playerKey(name) === wanted);
       const brackets = rules.brackets.flatMap((b) => {
         const rows = scores.filter((row) => row.bracket === b.key);
         const at = rows.findIndex((row) => isWanted(row.player as LeaderPlayer));
-        return at < 0 ? [] : [{ key: b.key, name: bracketName(ctx, b.key), rank: at + 1, points: rows[at]!.points, of: rows.length }];
+        return at < 0 ? [] : [{ key: b.key, name: bracketName(ctx, b.key), rank: at + 1, points: rows[at]!.points, of: rows.length,
+          ...(detail ? { counted: countedRuns(rows[at]!, (run) => localDungeonName(run, ctx.lang)) } : {}) }];
       });
+      // The easiest next points, in the website's own sentence, while the season runs.
+      const next = () => {
+        const played = all.flatMap((run) => (run.players as LeaderPlayer[]).filter(isWanted));
+        const levels = played.flatMap((p) => p.level ?? []);
+        const plan = played[0] && (!period.to || now() < period.to) ? planImprovements({ runs: all, rules, me: played[0], level: levels.length ? Math.max(...levels) : null, now: now() }) : null;
+        return plan ? planLead(ctx, plan, (text) => text) : null;
+      };
       const runs = all.flatMap((run) => { const p = (run.players as LeaderPlayer[]).find(isWanted); return p ? [{ run, p }] : []; })
         .sort((a, b) => b.run.endedAt.getTime() - a.run.endedAt.getTime()).slice(0, 10)
         .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
-      return { brackets, runs };
+      return { brackets, runs, ...(detail ? { next: next() } : {}) };
     })() : undefined;
     // Page review 18 (phone): ?limit=10-50 lists more of each board (10 when absent), and ?dungeons=1 adds each dungeon's
     // fastest record runs (five each, visible players only). Older phones send neither and get the same answer as before.
@@ -2634,6 +2646,38 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       }))
     });
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+  }
+
+  // The phone's own "How scores work" and dungeon screens (leaderboard-app-json.ts): the same rules, runs and words as the pages.
+  async function scoringJson(ctx: WebContext): Promise<WebResponse> {
+    const { t, lang } = ctx;
+    const season = (await seasonsNow())[0]!;
+    const rules = periodRules(season);
+    const answer = appScoring(t, lang, rules, { bracket: (key) => bracketName(ctx, key), dungeon: (r) => localDungeonName({ instanceId: r.instanceId, dungeonName: r.name, routeKey: r.dungeonKey }, lang), run: (run) => localDungeonName(run, lang) },
+      await scoreExample(season), periodName(ctx, season), now());
+    return { status: 200, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(answer) };
+  }
+  // Without ?dungeon=: every dungeon and wing with its level range, record and number of runs, as on the Dungeons page.
+  // ?dungeon=<instance id> [&wing=<route key>] [&season=<id>]: each run once, best score first, 50 at most.
+  async function dungeonRunsJson(ctx: WebContext): Promise<WebResponse> {
+    const send = (status: number, value: unknown): WebResponse => ({ status, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(value) });
+    const { filters, period } = await pageFilters(ctx);
+    await ensureIndex(ctx, period);
+    const rules = periodRules(period);
+    if (!filters.instanceId) return send(200, {
+      season: periodName(ctx, period), seasonId: period.id, brackets: rules.brackets.map((b) => ({ key: b.key, name: bracketName(ctx, b.key) })),
+      dungeons: dungeonRecords((await periodRuns(period)).filter((run) => !run.challenge), rules)
+        .map((row) => appDungeon(row, localDungeonName(row.run, ctx.lang))).sort((a, b) => a.name.localeCompare(b.name))
+    });
+    const here = (await periodRuns(period)).filter((run) => !run.challenge && run.instanceId === filters.instanceId);
+    const wings = dungeonRecords(here, rules).filter((row) => row.wing).sort((a, b) => localDungeonName(a.run, ctx.lang).localeCompare(localDungeonName(b.run, ctx.lang)));
+    const wing = wings.find((row) => row.wing === ctx.request.query.get("wing")) ?? null;
+    const rows = rankRuns(wing ? here.filter((run) => wingKey(run) === wingKey(wing.run)) : here, rules);
+    return send(200, {
+      season: periodName(ctx, period), seasonId: period.id, instanceId: filters.instanceId, wing: wing?.wing ?? null, total: rows.length,
+      wings: wings.length > 1 ? wings.map((row) => ({ key: row.wing, name: localDungeonName(row.run, ctx.lang).replace(/^[^:]*: /, "") })) : [],
+      runs: rows.slice(0, 50).map((row) => appRun(ctx.t, row, rules, localDungeonName(row.run, ctx.lang)))
+    });
   }
 
   const jsonHeaders = () => ({ "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
@@ -2737,6 +2781,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (targets ? `<details class="rules"><summary>${t("Season 2 target times", "Les temps cibles de la saison 2")}</summary>${targets}</details>` : "");
   }
 
+  // The real run the scoring page and the phone explain.
+  const scoreExample = (season: PublicPeriod) => cached(`score-example:${season.id}:${season.from?.getTime() ?? ""}`, async () => exampleRun(await periodRuns(season), periodRules(season)));
+
   // "How scores work": written from the running season's own rules (the same numbers rateRun and characterScores use).
   async function scoringPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
@@ -2744,7 +2791,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const rules = periodRules(season);
     const list = scoringRuleItems(ctx, rules);
     const upcoming = await season2Now();
-    const example = await cached(`score-example:${season.id}:${season.from?.getTime() ?? ""}`, async () => exampleRun(await periodRuns(season), rules));
+    const example = await scoreExample(season);
     const body = PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
       + `<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, season))}</p><h1>${t("How dungeon scores work", "Comment les scores de donjon sont calculés")}</h1>`
       + season2Banner(lang, upcoming)
@@ -2781,6 +2828,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const recentPicture = /^\/leaderboards\/recent\/(dungeon|duel|raid)\/([a-f0-9]{16})\.png$/.exec(path);
     if (recentPicture && ["GET", "HEAD"].includes(ctx.request.method)) return recentCard(ctx, kit, recentPicture[1]!, recentPicture[2]!);
     if (path === "/leaderboards/boards.json" && ["GET", "HEAD"].includes(ctx.request.method)) return boardsJson(ctx);
+    if (path === "/leaderboards/scoring.json" && ["GET", "HEAD"].includes(ctx.request.method)) return scoringJson(ctx);
+    if (path === "/leaderboards/dungeon-runs.json" && ["GET", "HEAD"].includes(ctx.request.method)) return dungeonRunsJson(ctx);
     const card = /^\/leaderboards\/character\/([^/]{1,200})\/card\.png$/.exec(path);
     if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, "card");
     const icon = /^\/leaderboards\/icon\/([a-z0-9-]{1,24}(?:~|%7E)[a-z0-9_-]{1,80})\.jpg$/i.exec(path);

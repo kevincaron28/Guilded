@@ -70,7 +70,7 @@ git pull --ff-only
 redeploy-oracle.bat --yes
 ```
 
-It backs up the database first and waits for green checks. Good when the server's `/health` says ok with `botVersion` 10.4.0. The bot then posts by itself, once per server that has release posts on:
+It backs up the database first and waits for green checks. **The backup is a must:** this update changes the database (it only adds, the newest is one column for the setup reminder, #2082). If the backup line does not say it worked, stop and report it. Good when the server's `/health` says ok with `botVersion` 10.4.0. The bot then posts by itself, once per server that has release posts on:
 
 > 🔔 Guilded **10.4.0** is live. What's new: (link to the release notes).
 > • A raid recap window: bosses, tries, loot and who came, shared only when you press Share

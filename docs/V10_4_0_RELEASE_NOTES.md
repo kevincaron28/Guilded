@@ -29,6 +29,8 @@ One window in the game for your guild's raids, loot, dungeon runs and crafters. 
 - **MS over OS, +1:** a new loot method for a raid core, in the game and on Discord. Main spec before off-spec, whoever won less goes first, and a tie is rolled.
 - **Private core raids:** a core's raid shows only to its core, with its own invite-only event in the game calendar.
 - **Hardcore page:** your guild's graveyard and who is alive the longest, on Hardcore characters.
+- **Every window size:** buttons and texts keep their own place when you make the window smaller or bigger, in every language.
+- **The loot page speaks your core's way:** MS over OS +1 and set prices have their own words and button, without a GP box.
 - **Fixed:** no more "Members are automatically invited to sign up for this event." window, and no more "did not add" lines in chat.
 - **Fixed:** a run or an answer no longer gets stuck on your PC because of one damaged file or a /reload.
 - **Fixed:** a won item that you still owe someone stays on the Loot page for the 4 hours that WoW Forever gives, not 2.
@@ -61,6 +63,8 @@ Une seule fenêtre en jeu pour les raids, le butin, les donjons et les artisans 
 - **MS avant OS, +1 :** une nouvelle méthode de butin pour un core, en jeu et sur Discord. La spé principale avant la secondaire, qui a le moins gagné passe d'abord, et une égalité se joue aux dés.
 - **Raids de core privés :** le raid d'un core n'apparaît que pour ce core, avec son propre événement sur invitation dans le calendrier du jeu.
 - **Page Hardcore :** le cimetière de ta guilde et qui est en vie depuis le plus longtemps, sur les personnages Hardcore.
+- **À toutes les tailles :** les boutons et les textes gardent leur place quand tu rapetisses ou agrandis la fenêtre, dans toutes les langues.
+- **La page du butin suit la règle de ton core :** MS avant OS +1 et les prix fixes ont leurs propres mots et leur bouton, sans case GP.
 - **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus, ni les lignes « n'a pas ajouté » dans le chat.
 - **Corrigé :** un parcours ou une réponse ne reste plus coincé sur ton PC à cause d'un fichier abîmé ou d'un /reload.
 - **Corrigé :** un objet que tu dois encore échanger reste sur la page Butin pendant les 4 heures que donne WoW Forever, pas 2.
@@ -82,6 +86,14 @@ Six were found on 27 December and seen working in the game that night.
 
 And one found while playing on 31 December (#2060): the game no longer shows "Members are automatically invited to sign up for this event." because of Guilded.
 
+The last game check, on 31 December, found five more (#2092):
+
+1. Buttons no longer lie on each other in a small or large window. The longer French, German and Spanish words showed it most.
+2. A core on MS over OS +1, or on set prices, has a loot page in its own words, without a GP box, and its button opens that kind of loot.
+3. The guild leader setup shows a moved raid at its new hour.
+4. Bidding names GP only when the points were really recorded, and says how to record them when no raid core is picked.
+5. A long name on the gear list no longer moves the names under it beside another member's gear.
+
 ## Les neuf corrections des tests en jeu
 
 1. Effacer un raid d'essai ne laisse plus de EP ou de GP négatifs, ni ses lignes dans le journal local.
@@ -95,6 +107,14 @@ And one found while playing on 31 December (#2060): the game no longer shows "Me
 9. La ligne grise de la page Donjons ne touche plus le premier donjon.
 
 Et une autre, vue en jouant le 31 décembre (#2060) : Guilded ne fait plus apparaître la fenêtre du calendrier qui dit que les membres sont invités automatiquement.
+
+La dernière vérification en jeu, le 31 décembre, en a trouvé cinq de plus (#2092) :
+
+1. Les boutons ne se couvrent plus dans une petite ou une grande fenêtre. Les mots plus longs du français le montraient le plus.
+2. Un core en MS avant OS +1, ou à prix fixes, a une page de butin avec ses propres mots, sans case GP, et son bouton ouvre ce genre de butin.
+3. La configuration du maître de guilde montre un raid déplacé à sa nouvelle heure.
+4. Les enchères ne nomment des GP que s'ils ont vraiment été enregistrés, et disent comment le faire quand aucun core n'est choisi.
+5. Un long nom dans la liste d'équipement ne décale plus les noms en dessous à côté de l'équipement d'un autre membre.
 
 ## Details
 
@@ -126,6 +146,7 @@ Addon (Guilded; the screens shared with Guilded Dungeons and Guilded Duels get t
 - Dungeon wings and the missing Barrow Deeps and Hyjal Summit bosses are named (#2062).
 - A last look at every screen: standings buttons stay in view, and short texts fit in French, German and Spanish (#2064).
 - MS over OS, +1 as a core's loot method: `/guilded drop <item>` asks for main spec or off-spec, a main-spec win counts as a +1, and `/guilded void loot` takes one back (#2069). It is a choice in the leader setup too (#2064).
+- Every row of buttons follows the real width of its words, at every window size and when the size changes; the loot page of an MS over OS +1 or set price core uses that core's own words and way; a moved raid shows its new hour; GP is announced only when it is recorded (#2092). A test now draws every screen in English and French and fails when anything lies on anything.
 - A won item that is still owed counts 4 hours of trading on WoW Forever and Retail, 2 on the other versions (#2064).
 - The officer tools open for the guild master and the rank just below. The setup and the locked commands now say so; sharing another choice with the whole guild is on the roadmap (#2064).
 
@@ -160,11 +181,14 @@ Bot:
 - One loot method per raid core, shown the same everywhere, with MS over OS, +1 as a choice (#2068). An award can be changed or removed from the raid's list (#2079).
 - `/setup` and the settings work on every server and say what is missing (#2070), and a new owner needs fewer steps for the first raid (#2075).
 - The guild page and the dungeon board keep a record for every wing (#2072).
+- The officer menu has one place each for raids, cores, members, points and settings (#2077).
+- A server the owner removed or blocked stays out until the owner approves it again, and the automatic approval message has a Block button (#2078).
+- An owner whose setup stopped halfway gets one reminder that names what is missing, with a Finish setup button (#2082).
 - Private bot messages remove themselves a few minutes after their last use (#2032). Not tried in a real Discord server yet.
 
 Website: search, ranks, badges, follow and compare on player pages, the guild's week, a group finder for members, guild news and polls, battleground win rates, and the design pass (#1891 to #1893, #1897, #1904, #1906, #1926, #1929). Raid pages show boss kill counts, and the download page answers six common questions (#1993).
 
-Database: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel and 20270516130000_core_strategies. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot may already have them, so check there first.
+Database: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel, 20270516130000_core_strategies and 20270516140000_setup_half_reminder. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot may already have them, so check there first.
 
 ## Not in this release
 

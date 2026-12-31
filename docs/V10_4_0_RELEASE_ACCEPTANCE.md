@@ -9,11 +9,13 @@ Status: prepared 31 December 2026 (Kevin, 31 December 2026: "we need to release 
 | CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.4.0: the `-forever`, `-classic-era`, `-classic-tbc`, `-classic-mists` and `-retail` files. Look at the project pages first: site/releases.json still points to 10.1.0 files there. |
 | Microsoft Store | 10.4.0.0 (the companion changed). |
 | Google Play | Not part of this release (the phone app ships on its own, #2059). |
-| Bot | back up, deploy main head (nine migrations, additive except core_raids_private, which sets existing cores to members only); each server gets one "Guilded 10.4.0 is live" post. |
+| Bot | back up, deploy main head (ten migrations, additive except core_raids_private, which sets existing cores to members only); each server gets one "Guilded 10.4.0 is live" post. |
 
 ## Already checked
 
 - The in-game tests of 27 and 28 December on Kevin's PC (docs/V10_4_0_TEST_PLAN.md): the main parts work, the six faults found on 27 December are fixed and seen working.
+- The game check of 31 December on 7f0bdf04 (docs/V10_4_0_PC_STEPS.md): most checks passed, five faults found. All five are fixed in #2092, and its short re-check comes before this release.
+- Every preview scene measured in English and French, at 90%, 100% and resized while open: nothing lies on anything (tests/lua/layout.test.ts, #2092).
 - All 85 preview scenes looked at in French, and the pages new in this release in German and Spanish too (#2064). Drawn from the real code with `scripts/guilded-preview`, not seen in the game.
 
 ## Automatic (cloud)

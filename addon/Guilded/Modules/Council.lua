@@ -266,6 +266,18 @@ local function passCount(session)
   return n
 end
 
+-- What the picked core hands loot out by, for the words shown while nothing is open: "council", "priority" or "msos".
+local function kindNow()
+  if council.current then return council.current.kind or "council" end
+  local mode = ns.loot and ns.loot.mode and ns.loot.mode()
+  return mode == "MS_OS_PLUS1" and "msos" or mode == "PRIORITY" and "priority" or "council"
+end
+council.kindNow = kindNow
+function council.idleText()
+  local kind = kindNow()
+  return L(kind == "msos" and "No item open yet. MS > OS rolls, +1." or kind == "priority" and "No item open yet. EPGP priority." or "No loot council running.")
+end
+
 local awardSession
 local function startPriorityRoll(session)
   if not (session.tiePlayers and ns.lootRoll and ns.lootRoll.start) then return end
@@ -429,7 +441,7 @@ council.addResponse = addResponse
 
 awardSession = function(args)
   local session = council.current
-  if not session then ns.message(L("No loot council to award.")); return end
+  if not session then ns.message(kindNow() == "council" and L("No loot council to award.") or L("No item is open for answers.")); return end
   if session.open then closeSession(session.id) end
   session = council.current
   if not session then return end
@@ -474,9 +486,11 @@ awardSession = function(args)
   end
   ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. item .. " " .. gp)
   ns.lootAwardQuote, ns.lootAwardResponse = nil, nil
+  -- Points kept per raid core with none picked: the price could not be charged, so it is not announced (see Bidding.lua).
+  local uncharged = gp > 0 and ns.pointsNeedCore and ns.pointsNeedCore()
   if gp > 0 then ns.runCommand("gp " .. ns.util.nameArg(name) .. " " .. gp .. " " .. (session.kind == "priority" and "Priority: " or "Council: ") .. item) end
   sendAddon(string.format("AWARD|%s|%s", session.id, name), session.channel)
-  if session.kind == "priority" then
+  if session.kind == "priority" and not uncharged then
     announce(string.format(L("%s goes to %s for %d GP."), session.item, name, gp) .. (offspecWin and (" " .. L("(off-spec)")) or ""))
   elseif session.kind == "msos" then
     announce(string.format(L("%s goes to %s."), session.item, name) .. " " ..
@@ -490,10 +504,10 @@ end
 
 local function cancelSession()
   local session = council.current
-  if not session then ns.message(L("No loot council to cancel.")); return end
+  if not session then ns.message(kindNow() == "council" and L("No loot council to cancel.") or L("No item is open for answers.")); return end
   if session.rollStarted and ns.lootRoll then ns.lootRoll.session = nil end
   sendAddon("CLOSE|" .. session.id, session.channel)
-  announce(string.format(L("Loot council on %s cancelled."), session.item))
+  announce(string.format(session.kind == "council" and L("Loot council on %s cancelled.") or L("%s: cancelled."), session.item))
   council.current = nil
   changed()
 end
@@ -508,7 +522,8 @@ function council.restore()
   -- more, so it is dropped rather than closed and awarded by itself.
   if saved.open and left < -STALE_SESSION_SECONDS then
     d.councilSession = nil
-    ns.message(string.format(L("Loot council on %s from an earlier session ran out while you were away and was dropped."), plainItem(saved.item)))
+    ns.message(string.format((saved.kind or "council") == "council" and L("Loot council on %s from an earlier session ran out while you were away and was dropped.")
+      or L("%s from an earlier session ran out while you were away and was dropped."), plainItem(saved.item)))
     return
   end
   local session = {}
@@ -521,7 +536,7 @@ function council.restore()
   if session.open and C_Timer and C_Timer.After then
     C_Timer.After(math.max(5, left), function() closeSession(session.id) end)
   end
-  ns.message(string.format(L("Loot council on %s was restored after the reload%s."), plainItem(session.item),
+  ns.message(string.format((session.kind or "council") == "council" and L("Loot council on %s was restored after the reload%s.") or L("%s was restored after the reload%s."), plainItem(session.item),
     session.open and (left > 0 and string.format(L(" (%ds left)"), left) or L(" and closes now")) or L(" (waiting for Award)")))
   if ns.onCouncilChange then pcall(ns.onCouncilChange) end
 end
@@ -544,7 +559,7 @@ end
 -- The item, its price, the time left and how many passed, on one line.
 function council.headText()
   local session = council.current
-  if not session then return L("No loot council running.") end
+  if not session then return council.idleText() end
   local left = math.max(0, math.floor(session.endsAt - clock()))
   local passes = passCount(session)
   return string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
@@ -556,7 +571,7 @@ end
 -- Short description for /guilded council status (the window draws rows: LootAnswers.lua).
 function council.statusText(limit)
   local session = council.current
-  if not session then return L("No loot council running.") end
+  if not session then return council.idleText() end
   local ranked = rankedResponses(session)
   local lines = { council.headText() }
   for i = 1, math.min(limit or 10, #ranked) do
@@ -725,7 +740,7 @@ ns.commandHandlers["council"] = function(args)
   table.remove(args, 1)
   local officerActions = { start = true, priority = true, close = true, award = true, cancel = true }
   if officerActions[action] and not ns.isOfficer() then
-    ns.message(L("Only officers can run the loot council."))
+    ns.message(kindNow() == "council" and L("Only officers can run the loot council.") or L("Only officers can hand out loot."))
     return
   end
   if action == "start" then openSession(args)
@@ -743,7 +758,7 @@ ns.commandHandlers["council"] = function(args)
   elseif action == "vote" then council.vote(args[1])
   elseif WORDS[action] then
     -- A member answering from the keyboard, e.g. /guilded council bis
-    if council.incoming then respond(WORDS[action]) else ns.message(L("No loot council is open for you.")) end
+    if council.incoming then respond(WORDS[action]) else ns.message(kindNow() == "council" and L("No loot council is open for you.") or L("No item is open for answers.")) end
   else
     ns.message(L("/guilded council start <item> [seconds] | priority <GP> <item> [seconds] | close | award [player] [GP] | cancel | status | vote <player>  -  members: bis | upgrade | os | want | pass"))
   end

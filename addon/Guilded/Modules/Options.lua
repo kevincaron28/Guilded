@@ -142,6 +142,7 @@ local function build()
     b:SetSize(w, 22)
     b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -56)
     b:SetText(L(item[1]))
+    w = ns.util and ns.util.fitButton and ns.util.fitButton(b, w) or w
     b:SetScript("OnClick", item[3])
     x = x + w + 8
   end

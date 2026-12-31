@@ -8,7 +8,9 @@ export const PILOT_REQUEST_PREFIX = "pilot-request:";
 // pending: waiting with no access; lite: waiting with the Lite command set (both await a decision).
 // activeAt/warnedAt (ms): last command use on a Lite server, and when it was told it is idle.
 // since (ms): when the server got Lite, for automatic approval.
-type Request = { nonce: string; name: string; status: "pending" | "lite" | "blocked" | "approved"; messageId?: string; activeAt?: number; warnedAt?: number; since?: number };
+// removed: the bot left after the owner took the approval away. held: the owner took it away, so
+// only the owner gives it back; no automatic approval applies, also after a restart or a new invite.
+type Request = { nonce: string; name: string; status: "pending" | "lite" | "blocked" | "approved" | "removed"; messageId?: string; activeAt?: number; warnedAt?: number; since?: number; held?: true };
 const DAY = 24 * 60 * 60 * 1000;
 export const LITE_IDLE_WARN_MS = 30 * DAY, LITE_IDLE_LEAVE_MS = 7 * DAY;
 // Automatic approval needs a command used this recently: a set-up but abandoned server waits.
@@ -17,6 +19,8 @@ export const AUTO_APPROVE_ACTIVE_MS = 7 * DAY;
 const TOUCH_SAVE_MS = 6 * 60 * 60 * 1000;
 type State = Record<string, Request>;
 type Options = { enabled: boolean; allows: (id: string) => boolean; replace: (ids: string[]) => void;
+  // Every approved server, so restore() can note them: one missing from the env file later was revoked.
+  approved?: () => readonly string[];
   // How many waiting servers get Guilded Lite (default 0: none), and where the running bot keeps that list.
   liteLimit?: number; replaceLite?: (ids: string[]) => void;
   activate: (guild: Guild) => Promise<void>;
@@ -59,12 +63,33 @@ export function createPilotRequests(client: Client, options: Options) {
   };
   const open = (request?: Request) => request?.status === "pending" || request?.status === "lite";
   const syncLite = (state: State) => options.replaceLite?.(Object.entries(state).filter(([, row]) => row.status === "lite").map(([id]) => id));
+  // Forgets a server the bot left, unless the owner had taken its approval away.
+  const drop = (state: State, id: string) => {
+    const row = state[id]!;
+    if (row.held) state[id] = { nonce: randomUUID(), name: row.name, status: "removed" }; else delete state[id];
+  };
   const save = async (state: State) => {
     await mkdir(dirname(statePath), { recursive: true, mode: 0o700 });
     const temp = `${statePath}.${randomUUID()}.tmp`;
     try { await writeFile(temp, JSON.stringify(state), { flag: "wx", mode: 0o600 }); await rename(temp, statePath); }
     finally { await rm(temp, { force: true }); }
     syncLite(state);
+  };
+  // Saves an edited env file, keeping its mode and owner, and applies its approvals. Run inside serial().
+  const writeApprovals = async (source: string, next: string) => {
+    const info = await stat(envPath), temp = `${envPath}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temp, next, { flag: "wx", mode: info.mode & 0o777 });
+      if (process.platform !== "win32") await chown(temp, info.uid, info.gid);
+      if (await readFile(envPath, "utf8") !== source) throw new Error("Configuration changed; try again.");
+      await rename(temp, envPath);
+    } finally { await rm(temp, { force: true }); }
+    options.replace(pilotFilePolicy(next).guildIds);
+  };
+  // Takes an approval away (throws for the owner's primary server). Run inside serial().
+  const revoke = async (id: string) => {
+    const source = await readFile(envPath, "utf8");
+    await writeApprovals(source, editPilotApprovals(source, "revoke", id));
   };
   // Writes the approval to the env file and activates the server. Run inside serial().
   // "full": HOSTED_GUILD_LIMIT reached, nothing changed. The request is saved as approved.
@@ -76,15 +101,9 @@ export function createPilotRequests(client: Client, options: Options) {
       if (error instanceof Error && error.message.includes("HOSTED_GUILD_LIMIT")) return "full";
       throw error;
     }
-    const info = await stat(envPath), temp = `${envPath}.${randomUUID()}.tmp`;
-    try {
-      await writeFile(temp, next, { flag: "wx", mode: info.mode & 0o777 });
-      if (process.platform !== "win32") await chown(temp, info.uid, info.gid);
-      if (await readFile(envPath, "utf8") !== source) throw new Error("Configuration changed; try again.");
-      await rename(temp, envPath);
-    } finally { await rm(temp, { force: true }); }
-    options.replace(pilotFilePolicy(next).guildIds);
-    request.status = "approved"; await save(state);
+    await writeApprovals(source, next);
+    // Its request message is settled (new nonce): only the automatic approval's own message can still block.
+    request.status = "approved"; request.nonce = randomUUID(); delete request.held; delete request.messageId; await save(state);
     const guild = client.guilds.cache.get(id);
     if (!guild) return { activated: false, welcomed: null, source: next };
     try { await options.activate(guild); }
@@ -92,24 +111,47 @@ export function createPilotRequests(client: Client, options: Options) {
     const welcomed = options.welcome ? await options.welcome(guild).catch(() => false) : null;
     return { guild, activated: true, welcomed, source: next };
   };
-  // Tells the owner a server was approved by itself. Must not throw.
-  const notifyAuto = async (request: Request, guild: Guild, activated: boolean) => {
-    const result = { activated };
-    const user = await client.users.fetch(await owner()).catch(() => undefined);
-    if (!user) return;
-    await user.send({ content: `**Guilded — approbation automatique / automatic approval**\nServeur / Server: **${escapeMarkdown(request.name).slice(0, 200)}**\nID: \`${guild.id}\`\nMembres / Members: ${guild.memberCount}\n${result.activated ? "Activé. / Activated." : "Configuration Discord à réessayer au redémarrage. / Discord setup will retry on restart."}\nRetirer / Revoke: \`npm run pilot -- revoke ${guild.id}\``, allowedMentions: { parse: [] } }).catch(() => undefined);
+  const blockButton = (id: string, request: Request) => new ButtonBuilder().setCustomId(`${PILOT_REQUEST_PREFIX}block:${id}:${request.nonce}`).setLabel("Bloquer / Block").setStyle(ButtonStyle.Danger);
+  // Tells the owner a server was approved by itself, with a Block button. Must not throw.
+  const notifyAuto = async (state: State, request: Request, guild: Guild, activated: boolean) => {
+    try {
+      const user = await client.users.fetch(await owner());
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(blockButton(guild.id, request));
+      const message = await user.send({ content: `**Guilded — approbation automatique / automatic approval**\nServeur / Server: **${escapeMarkdown(request.name).slice(0, 200)}**\nID: \`${guild.id}\`\nMembres / Members: ${guild.memberCount}\n${activated ? "Activé. / Activated." : "Configuration Discord à réessayer au redémarrage. / Discord setup will retry on restart."}\nBloquer retire l’accès, fait quitter le serveur et empêche les nouvelles demandes. / Block takes access away, leaves the server and suppresses repeat requests.\nRetirer sans bloquer / Take away without blocking: \`npm run pilot -- revoke ${guild.id}\``, components: [row], allowedMentions: { parse: [] } });
+      request.messageId = message.id; await save(state);
+    } catch { /* closed DMs: /guilded-console can still move or remove the server */ }
   };
-  const autoDate = (request: Request) => options.autoApprove && options.autoApprove.days > 0 && request.status === "lite"
+  const autoDate = (request: Request) => !request.held && options.autoApprove && options.autoApprove.days > 0 && request.status === "lite"
     ? new Date((request.since ?? now()) + options.autoApprove.days * DAY).toISOString().slice(0, 10) : null;
   return {
-    /** Loads the Lite list at startup, before commands are registered. */
-    restore() { return serial(async () => { if (options.enabled) syncLite(await load()); }); },
-    /** The bot left (or was removed from) a waiting server: free its slot; a rejoin asks again. */
+    /** Loads the Lite list at startup, before commands are registered, and notes who is approved. */
+    restore() { return serial(async () => {
+      if (!options.enabled) return;
+      const state = await load();
+      let changed = false;
+      for (const id of options.approved?.() ?? []) {
+        const known = state[id];
+        // A block stays on file under a command line approval, for the day that approval is revoked.
+        if (known?.status === "approved" || known?.status === "blocked") continue;
+        state[id] = { nonce: randomUUID(), name: known?.name ?? client.guilds.cache.get(id)?.name ?? id, status: "approved" }; changed = true;
+      }
+      syncLite(state);
+      if (changed) await save(state);
+    }); },
+    /** The bot left (or was removed from) a waiting server: free its slot; a rejoin asks again (and waits for the owner if they had taken its approval away). */
     forget(guildId: string) { return serial(async () => {
       if (!options.enabled) return;
       const state = await load();
       if (!open(state[guildId])) return;
-      delete state[guildId]; await save(state);
+      drop(state, guildId); await save(state);
+    }); },
+    /** Owner console, after leaving a server: takes its approval away, so a new invite waits for the owner. */
+    remove(guildId: string, name: string) { return serial(async () => {
+      if (!options.enabled) return;
+      if (options.allows(guildId)) await revoke(guildId);
+      const state = await load();
+      if (state[guildId]?.status === "blocked") return;
+      state[guildId] = { nonce: randomUUID(), name, status: "removed" }; await save(state);
     }); },
     /** A command was used on a Lite server: it is not idle. Cheap to call on every interaction. */
     touch(guildId: string) {
@@ -135,7 +177,7 @@ export function createPilotRequests(client: Client, options: Options) {
         if (request.activeAt === undefined) { request.activeAt = at; changed = true; continue; }
         if (request.warnedAt !== undefined && at - request.warnedAt >= LITE_IDLE_LEAVE_MS) {
           // Dropped (not blocked) first, so GuildDelete has nothing to do and a later invite asks again.
-          delete state[id]; await save(state); changed = false;
+          drop(state, id); await save(state); changed = false;
           await guild.leave();
         } else if (request.warnedAt === undefined && at - request.activeAt >= LITE_IDLE_WARN_MS) {
           await options.warnIdle?.(guild).catch(() => false);
@@ -151,13 +193,13 @@ export function createPilotRequests(client: Client, options: Options) {
       const state = await load(), at = now();
       let changed = false;
       for (const [id, request] of Object.entries(state)) {
-        if (!(request.status === "lite" || (auto.instant && request.status === "pending")) || options.allows(id)) continue;
+        if (!(request.status === "lite" || (auto.instant && request.status === "pending")) || request.held || options.allows(id)) continue;
         const guild0 = client.guilds.cache.get(id);
         if (auto.instant && guild0) {
           const result = await approve(id, state, request);
           if (result === "full") break;
           changed = false;
-          await notifyAuto(request, guild0, result.activated);
+          await notifyAuto(state, request, guild0, result.activated);
           continue;
         }
         // Entries from before automatic approval start their wait now.
@@ -169,7 +211,7 @@ export function createPilotRequests(client: Client, options: Options) {
         // No room left: the others wait as well, until the owner raises HOSTED_GUILD_LIMIT.
         if (result === "full") break;
         changed = false;
-        await notifyAuto(request, guild, result.activated);
+        await notifyAuto(state, request, guild, result.activated);
       }
       if (changed) await save(state);
     }); },
@@ -187,15 +229,8 @@ export function createPilotRequests(client: Client, options: Options) {
       if (!options.allows(id)) return "Already on Lite (or waiting).";
       const lite = Object.entries(state).filter(([key, row]) => row.status === "lite" && !options.allows(key)).length;
       if (lite >= (options.liteLimit ?? 0)) return "No Guilded Lite slot is free (HOSTED_LITE_LIMIT); nothing changed.";
-      const source = await readFile(envPath, "utf8"), next = editPilotApprovals(source, "revoke", id), info = await stat(envPath), temp = `${envPath}.${randomUUID()}.tmp`;
-      try {
-        await writeFile(temp, next, { flag: "wx", mode: info.mode & 0o777 });
-        if (process.platform !== "win32") await chown(temp, info.uid, info.gid);
-        if (await readFile(envPath, "utf8") !== source) throw new Error("Configuration changed; try again.");
-        await rename(temp, envPath);
-      } finally { await rm(temp, { force: true }); }
-      options.replace(pilotFilePolicy(next).guildIds);
-      state[id] = { ...request, status: "lite", since: now(), activeAt: now() }; delete state[id]!.warnedAt; await save(state);
+      await revoke(id);
+      state[id] = { ...request, status: "lite", since: now(), activeAt: now(), held: true }; delete state[id]!.warnedAt; await save(state);
       const guild = client.guilds.cache.get(id);
       if (guild) await options.demote?.(guild);
       return "Moved to Guilded Lite; the Lite command set is registered.";
@@ -207,29 +242,32 @@ export function createPilotRequests(client: Client, options: Options) {
       let request = state[guild.id];
       if (open(request) && request?.messageId) return;
       if (!request || !open(request)) {
+        // On file but no longer waiting or approved: the owner took the approval away (console or command line).
+        const held = Boolean(request);
         const waiting = Object.values(state).filter(open);
         if (waiting.length >= 100) { await guild.leave(); return; }
         // Lite is granted (and saved) before the owner DM, so a closed DM never holds it back.
         // A server approved from the CLI while on Lite no longer takes a Lite slot.
         const lite = Object.entries(state).filter(([id, row]) => row.status === "lite" && !options.allows(id)).length < (options.liteLimit ?? 0);
-        request = { nonce: randomUUID(), name: guild.name, status: lite ? "lite" : "pending", ...(lite ? { activeAt: now(), since: now() } : {}) }; state[guild.id] = request;
+        request = { nonce: randomUUID(), name: guild.name, status: lite ? "lite" : "pending", ...(lite ? { activeAt: now(), since: now() } : {}), ...(held ? { held: true as const } : {}) }; state[guild.id] = request;
         await save(state);
       }
-      if (options.autoApprove?.instant) {
+      if (options.autoApprove?.instant && !request.held) {
         const result = await approve(guild.id, state, request);
         // "full": the hosting limit is reached; the owner gets the usual request DM below.
-        if (result !== "full") { await notifyAuto(request, guild, result.activated); return; }
+        if (result !== "full") { await notifyAuto(state, request, guild, result.activated); return; }
       }
       const full = (options.liteLimit ?? 0) > 0;
       const auto = autoDate(request);
       const autoNote = auto ? `\n\nApprobation automatique le ${auto} si le serveur a lancé /setup start, compte au moins ${options.autoApprove!.members} membres et a servi dans les 7 derniers jours. Bloque avant pour refuser.\nApproved automatically on ${auto} if the server ran /setup start, has at least ${options.autoApprove!.members} members and was used in the last 7 days. Block before then to refuse.` : "";
+      const heldNote = request.held ? "\n\nTu avais retiré l’approbation de ce serveur : il attend ta décision et ne sera pas approuvé automatiquement.\nYou had taken this server’s approval away: it waits for your decision and is never approved by itself." : "";
       const user = await client.users.fetch(await owner());
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(`${PILOT_REQUEST_PREFIX}approve:${guild.id}:${request.nonce}`).setLabel("Approuver / Approve").setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId(`${PILOT_REQUEST_PREFIX}block:${guild.id}:${request.nonce}`).setLabel("Bloquer / Block").setStyle(ButtonStyle.Danger));
+        blockButton(guild.id, request));
       const message = await user.send({ content: `**Guilded — demande d’accès / access request**\nServeur / Server: **${escapeMarkdown(guild.name).slice(0,200)}**\nID: \`${guild.id}\`\nMembres / Members: ${guild.memberCount}\nPropriétaire / Owner ID: \`${guild.ownerId}\`\n\n${request.status === "lite"
         ? "Accès Lite accordé automatiquement (configuration, aide, FAQ, rapports de bugs, groupes de donjon, inscriptions simples). Approuver débloque tout. Bloquer fait quitter le serveur et empêche les nouvelles demandes.\nLite access granted automatically (setup, help, FAQ, bug reports, dungeon groups, basic signups). Approve unlocks everything. Block leaves the server and suppresses repeat requests."
-        : `Aucun accès avant ton approbation${full ? " (places Lite complètes)" : ""}. Bloquer fait quitter le serveur et empêche les nouvelles demandes.\nNo access until you approve${full ? " (Lite slots full)" : ""}. Block leaves the server and suppresses repeat requests.`}${autoNote}`, components: [row], allowedMentions: { parse: [] } });
+        : `Aucun accès avant ton approbation${full ? " (places Lite complètes)" : ""}. Bloquer fait quitter le serveur et empêche les nouvelles demandes.\nNo access until you approve${full ? " (Lite slots full)" : ""}. Block leaves the server and suppresses repeat requests.`}${autoNote}${heldNote}`, components: [row], allowedMentions: { parse: [] } });
       request.messageId = message.id; await save(state);
     }); },
     async handle(interaction: ButtonInteraction) {
@@ -241,7 +279,9 @@ export function createPilotRequests(client: Client, options: Options) {
       await serial(async () => {
         const [, action, id, nonce] = interaction.customId.split(":");
         const state = await load(), request = id ? state[id] : undefined;
-        if (!id || !["approve", "block"].includes(action ?? "") || !request || !open(request) || request.nonce !== nonce || request.messageId !== interaction.message.id) {
+        // The automatic approval's message can still block; a request message is settled once answered.
+        const live = open(request) || (action === "block" && request?.status === "approved");
+        if (!id || !["approve", "block"].includes(action ?? "") || !request || !live || request.nonce !== nonce || request.messageId !== interaction.message.id) {
           await interaction.editReply("Cette demande a déjà été traitée ou a expiré. / This request was already handled or is stale."); return;
         }
         if (action === "approve") {
@@ -263,7 +303,8 @@ export function createPilotRequests(client: Client, options: Options) {
           }
         } else {
           // Never let an old pending message revoke an explicit CLI approval.
-          if (pilotFilePolicy(await readFile(envPath, "utf8")).allows(id)) {
+          if (request.status === "approved") { if (options.allows(id)) await revoke(id); }
+          else if (pilotFilePolicy(await readFile(envPath, "utf8")).allows(id)) {
             await interaction.editReply("Déjà approuvé par le propriétaire. / Already approved by the owner."); return;
           }
           request.status = "blocked"; await save(state);

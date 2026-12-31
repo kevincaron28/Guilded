@@ -18,7 +18,7 @@ describe("weekly metrics stay hidden at zero", () => {
 describe("home page scores", () => {
   it("say what the number beside a top run is, and what it means, in both languages", () => {
     const source = readFileSync("site/site.js", "utf8");
-    expect(source).toContain("points.textContent = `score ${run.score}`");
+    expect(source).toContain("points.textContent = `score\\u00a0${run.score}`");
     for (const file of ["site/index.html", "site/editions.mjs"]) {
       const page = readFileSync(file, "utf8");
       expect(page).toContain('data-live="score-note"');

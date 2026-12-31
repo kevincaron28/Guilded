@@ -11,7 +11,7 @@ export interface LostLetterBook { restore(name: string): string }
 
 const key = (name: string) => name.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
 /** One pass of the addon's cut over a name: every word that starts with a letter outside ASCII loses it. */
-const cut = (name: string) => name.split(" ").map((word) => (/^[^\x00-\x7f]/.test(word) ? [...word].slice(1).join("") : word)).join(" ");
+const cut = (name: string) => name.split(" ").map((word) => (word.charCodeAt(0) > 127 ? [...word].slice(1).join("") : word)).join(" ");
 
 export function lostLetterBook(names: Iterable<string | null | undefined>, hidden: HiddenIdentity = NOBODY_HIDDEN): LostLetterBook {
   const real = new Map<string, string>();

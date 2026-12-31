@@ -126,7 +126,8 @@ on 4 December 2026 with the raid alerts, see "0.8.0 update on Play" above):
   privacy policy, Delete my data, Report a problem) or Alerts. Rules in `src/ads/policy.ts`.
 - **Consent first**: Google UMP runs before the first ad request (`src/ads/consent.ts`); ads are non-personalized unless the
   member says yes in that form; max content rating T; Me → Settings → **Ad privacy choices** where Google asks for it.
-- **Test ads outside the store**: the real unit only when the binary's update channel is `production` and not `__DEV__`;
+- **Test ads outside the store**: the real unit only when the binary's update channel is a store one
+  (`production`, or `game` for Trash Pull) and not `__DEV__`;
   development and preview builds use Google's sample unit.
 - **OTA safety**: the library is required lazily by `src/ads/native.android.ts` only when its native modules exist, so an
   `eas update` reaching 0.7.0 or older never touches it. Two switches: `app.json` `extra.ads.android` and the website's

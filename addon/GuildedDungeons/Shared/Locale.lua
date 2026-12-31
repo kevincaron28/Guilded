@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
@@ -431,6 +432,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
@@ -1248,6 +1250,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).

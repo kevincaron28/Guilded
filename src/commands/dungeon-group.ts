@@ -1,3 +1,4 @@
+import { grantable } from "../services/grantable.js";
 import { pilotGuildScope } from "../hosted-pilot.js";
 import {
   ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, escapeMarkdown, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
@@ -319,12 +320,12 @@ async function dungeonVoiceOverwrites(guild: DiscordGuild, group: DungeonGroup):
   const allow = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
   const userIds = new Set([...signups.map((s) => s.member.discordUserId), ...(leader ? [leader.discordUserId] : [])]);
   const leadership = guild.roles.cache.filter((role) => isPermissionRole("guildMaster", role) || isPermissionRole("officer", role));
-  return [
+  return grantable(guild, [
     { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.Connect] },
     ...[...userIds].map((id) => ({ id, allow })),
     ...leadership.map((role) => ({ id: role.id, allow })),
     ...(me ? [{ id: me.id, allow: [...allow, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.MoveMembers] }] : [])
-  ];
+  ]);
 }
 
 export async function syncDungeonVoiceAccess(guild: DiscordGuild, groupId: string): Promise<void> {

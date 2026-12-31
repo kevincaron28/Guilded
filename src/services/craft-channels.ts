@@ -34,7 +34,7 @@ export function orderLine(request: Request, lang: Lang): string {
     request.profession ? professionName(lang, request.profession) : null,
     `${t("for", "pour")} <@${request.requester.discordUserId}>`,
     request.crafter ? `${t("crafter", "artisan")} <@${request.crafter.discordUserId}>` : t("waiting for a crafter", "en attente d'un artisan"),
-    request.threadId ? `<#${request.threadId}>` : null,
+    request.threadId && !request.threadId.includes("/") ? `<#${request.threadId}>` : null,
     `<t:${Math.floor(request.createdAt.getTime() / 1000)}:R>`
   ].filter(Boolean).join(" · ");
 }

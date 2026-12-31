@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { ChannelType, PermissionFlagsBits, type Guild as DiscordGuild, type GuildMember, type OverwriteResolvable, type Role } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { isPermissionRole } from "../permissions.js";
@@ -69,7 +70,7 @@ export async function addGameHub(guild: DiscordGuild, db: Db, guildId: string, i
   await guild.channels.fetch().catch(() => undefined);
   const wanted = categoryName(input.name, input.emoji);
   let category = guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && looseChannelName(channel.name) === key) ?? null;
-  if (!category) category = await guild.channels.create({ name: wanted, type: ChannelType.GuildCategory, permissionOverwrites: base, reason });
+  if (!category) category = await guild.channels.create({ name: wanted, type: ChannelType.GuildCategory, permissionOverwrites: grantable(guild, base), reason });
 
   const created: string[] = [];
   const skipped: string[] = [];
@@ -82,7 +83,7 @@ export async function addGameHub(guild: DiscordGuild, db: Db, guildId: string, i
       if (overwrite.id === role.id && spec.readOnly) return { id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: [PermissionFlagsBits.SendMessages] };
       return overwrite;
     });
-    await guild.channels.create({ name, type: spec.voice ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: overwrites, reason });
+    await guild.channels.create({ name, type: spec.voice ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id, permissionOverwrites: grantable(guild, overwrites), reason });
     created.push(name);
   }
 

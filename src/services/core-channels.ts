@@ -1,3 +1,4 @@
+import { grantable, grantableOptions } from "./grantable.js";
 import { currentGuildScope } from "./guild-scope.js";
 import {
   ChannelType, OverwriteType, PermissionFlagsBits,
@@ -124,7 +125,7 @@ export async function grantCoreOfficerChannels(guild: DiscordGuild, core: Omit<O
     const current = channel.permissionOverwrites.cache.get(roleId);
     if (current?.allow.has(PermissionFlagsBits.ViewChannel) && current.allow.has(PermissionFlagsBits.SendMessages)) continue;
     const voice = channel.type === ChannelType.GuildVoice;
-    if (await channel.permissionOverwrites.edit(roleId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(voice ? { Connect: true, Speak: true } : {}) },
+    if (await channel.permissionOverwrites.edit(roleId, grantableOptions(guild, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(voice ? { Connect: true, Speak: true } : {}) }),
       { reason: `${BRAND.name}: raid core officers` }).then(() => true, () => false)) changed++;
   }
   return changed;
@@ -290,7 +291,7 @@ export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pic
         const current = channel.permissionOverwrites.cache.get(roleOrMember);
         const readOnly = (access === "journal" || access === "plans") && roleOrMember === core.roleId;
         if (current?.allow.has(PermissionFlagsBits.ViewChannel) && (!readOnly || current.deny.has(PermissionFlagsBits.SendMessages))) continue;
-        if (await channel.permissionOverwrites.edit(roleOrMember, { ViewChannel: true, SendMessages: !readOnly, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) },
+        if (await channel.permissionOverwrites.edit(roleOrMember, grantableOptions(guild, { ViewChannel: true, SendMessages: !readOnly, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) }),
           { reason: `${BRAND.name}: raid core channels` }).then(() => true, () => false)) touched = true;
       }
       const everyone = channel.permissionOverwrites.cache.get(guild.roles.everyone.id);
@@ -340,7 +341,7 @@ function overwrites(guild: DiscordGuild, roleId: string, access: CoreAccess, vie
     list.push({ id: officerRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] });
   }
   if (me) list.push({ id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.Connect] });
-  return [...new Map(list.map(entry => [entry.id, entry])).values()];
+  return grantable(guild, [...new Map(list.map(entry => [entry.id, entry])).values()]);
 }
 
 export const coreApplicationChannelName = (name: string, language: string | null = "fr") =>

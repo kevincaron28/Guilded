@@ -278,7 +278,7 @@ function armoryList(view: GuildPageView, armory: ArmoryRosterView): { title: str
     + "</tbody></table></div>";
   return { title: t("Characters in the guild", "Personnages dans la guilde"), html: `<p class="muted">${t(`${count} characters on Blizzard's guild list, alts included. Updated ${when} from the Blizzard Armory.`, `${count} personnages dans la liste de guilde de Blizzard, rerolls compris. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
     + table(armory.rows.slice(0, ARMORY_SHOWN))
-    + (rest.length ? `<details class="roster-rest"><summary>${t(`Show the other ${rest.length} characters`, `Afficher les ${rest.length} autres personnages`)}</summary>${table(rest)}</details>` : "");
+    + (rest.length ? `<details class="roster-rest"><summary>${t(`Show the other ${rest.length} characters`, `Afficher les ${rest.length} autres personnages`)}</summary>${table(rest)}</details>` : "") };
 }
 
 /** An address that is no published guild page: the site's header and footer, both languages (the guild's own is unknown) and a way back. */

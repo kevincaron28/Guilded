@@ -2,7 +2,7 @@
 
 **Commit: the main commit that merged pull request #2064.** The build script finds it by itself and writes it to `D:\GuildedRelease\candidate.txt`, which the install script reads.
 
-This is the one build to install: it replaces 830f254b, which was never put on the PC. It holds the calendar popup fix (#2060) and the eight changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), and the polish fixes (#2064). GitHub checks: the pull request was merged only after all of them passed.
+This is the one build to install: it replaces 830f254b, which was never put on the PC. It holds the calendar popup fix (#2060) and the changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), MS over OS +1 as a loot method (#2069), and the polish and newcomer fixes (#2064). GitHub checks: the pull request was merged only after all of them passed.
 
 Kevin, 31 December, 7:07 AM Toronto time: "we need to release everything we are holding back today and do a polish round to make sure everything is perfect". Test build only: no release, no tag, no version change, no CurseForge, GitHub, Store or website upload.
 
@@ -37,6 +37,7 @@ for part in LeaderSetup Graveyard StandingsTable LootAnswers; do grep -q "Module
 grep -q 'function calendar.coreRaids' addon/Guilded/Modules/Calendar.lua || { echo "CORE RAIDS MISSING - STOP"; exit 1; }
 grep -q 'function util.listKnowsClick' addon/Guilded/Util.lua || { echo "STUCK CLICKS FIX MISSING - STOP"; exit 1; }
 grep -q 'function loot.tradeHours' addon/Guilded/Modules/Loot.lua || { echo "NEWCOMER FIXES MISSING - STOP"; exit 1; }
+grep -q 'MS_OS_PLUS1 = true' addon/Guilded/Modules/Loot.lua || { echo "MS OVER OS MISSING - STOP"; exit 1; }
 grep -q '^## Version: 10.3.0' addon/Guilded/Guilded.toc || { echo "VERSION LINE CHANGED - STOP"; exit 1; }
 npm ci --prefer-offline --no-audit --no-fund >/d/GuildedRelease/tmp/ci-root.log 2>&1 & A=$!
 npm ci --prefer-offline --no-audit --no-fund --prefix companion-app >/d/GuildedRelease/tmp/ci-comp.log 2>&1 & B=$!
@@ -153,7 +154,7 @@ if(-not (Get-Process 'Guilded Companion' -ErrorAction SilentlyContinue)){ Start-
 
 The saved data is in the backup's `SavedVariables` folder too. Put it back only if a file is really damaged, because that loses what was played since.
 
-## 5. Game checks, about 25 minutes
+## 5. Game checks, about 30 minutes
 
 WoW started from zero, on an officer character, out of any group, with `/console scriptErrors 1`. Take a capture of each check. Captures stay on the PC and in the private chat, never in this public repository.
 
@@ -180,6 +181,8 @@ WoW started from zero, on an officer character, out of any group, with `/console
 | 11 | Every page once in the small window, in French (`/guilded lang fr`, `/reload`, then `/guilded lang auto`, `/reload`) | Nothing cut or covered, no error window |
 | 12 | Home: press each button once, and come back to Home | Each opens its page. "Set up my guild" or "Finish setup" shows only while that setup is not finished |
 | 13 | If a soulbound drop that can still be traded is **already** in the bags, hover it. Loot nothing for this | The tooltip's trade time says whether the game gives 4 hours or 2. Guilded counts 4 on WoW Forever. No such item: not tested |
+| 14 | Pick the core that Kevin set to MS over OS +1 (the coordinator gives its name): `/guilded core <name>`, then look at Home, Raids and Loot. Put the core back as it was after | The loot method reads "MS > OS rolls, +1", and nowhere loot council, GP bids or EPGP as a second method. It needs the companion's newest file: if it still reads loot council, the bot may not have the change yet. Then report **not tested, waits for the bot** |
+| 15 | On that core: `/guilded sim start`, `/guilded drop Lionheart Helm`, `/guilded sim council`, wait for the time to run out, press Award on the first row, then `/guilded sim clear` **before any `/reload`** | Main spec comes before off-spec, no GP anywhere, and the winner reads +1 for the next item |
 
 ### Core raids: real invites, and the check that stops everything
 

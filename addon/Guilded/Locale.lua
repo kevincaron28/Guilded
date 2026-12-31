@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["Trade %s to %s (you can trade it for %d hours after it dropped)."] = "\195\137change %s \195\160 %s (possible pendant %d heures apr\195\168s le butin).",
   ["%s holds %s: remind them to trade it to %s within %d hours."] = "%s a %s : rappelle-lui de l'\195\169changer \195\160 %s dans les %d heures.",
@@ -1553,7 +1555,7 @@ local FR = {
   ["/guilded drops [number | clear] - the epic items that dropped this raid (start one by its number) and trades still owed"] = "/guilded drops [num\195\169ro | clear] - les objets \195\169piques tomb\195\169s pendant ce raid (lances-en un par son num\195\169ro) et les \195\169changes \195\160 faire",
   ["/guilded drop <item link> [seconds] - start an item the way this raid core decides loot (bids, council, reserves or priority); /guilded core [name] - pick the raid core"] = "/guilded drop <lien d'objet> [secondes] - lancer un objet selon la m\195\169thode de butin du core (ench\195\168res, conseil, r\195\169serves ou priorit\195\169) ; /guilded core [nom] - choisir le core de raid",
   ["/guilded price <item> <GP> - set an item's GP price in game (sent to Discord with the next upload)"] = "/guilded price <objet> <GP> - fixer le prix en GP d'un objet en jeu (envoy\195\169 sur Discord au prochain envoi)",
-  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <nom> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <joueur> TANK|HEALER|DPS main|bench | remove <joueur> confirm",
+  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <nom> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <joueur> TANK|HEALER|DPS main|bench | remove <joueur> confirm",
   ["/guilded reserve <item link> | remove <link> | list | who <link>   -   officers: open [per player] [title] | lock | unlock | clear | add <player> <link> | roll <link> | award <player> <link> [GP]"] = "/guilded reserve <lien d'objet> | remove <lien> | list | who <lien>   -   officiers : open [par joueur] [titre] | lock | unlock | clear | add <joueur> <lien> | roll <lien> | award <joueur> <lien> [GP]",
   ["/guilded reserve <item link> - soft reserve an item (officers: open, lock, roll, award)"] = "/guilded reserve <lien d'objet> - r\195\169server un objet (officiers : open, lock, roll, award)",
   ["/guilded recipes who <item> | mine | mats <item> [count] | share   -   /guilded cooldowns [mine]"] = "/guilded recipes who <objet> | mine | mats <objet> [nombre] | share   -   /guilded cooldowns [mine]",
@@ -1730,6 +1732,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["Trade %s to %s (you can trade it for %d hours after it dropped)."] = "Handle %s an %s (bis %d Stunden nach dem Beutefund handelbar).",
   ["%s holds %s: remind them to trade it to %s within %d hours."] = "%s hat %s: Erinnere daran, den Gegenstand an %s zu geben, innerhalb von %d Stunden.",
@@ -4700,7 +4704,7 @@ local DE = {
   ["/guilded drops [number | clear] - the epic items that dropped this raid (start one by its number) and trades still owed"] = "/guilded drops [Nummer | clear] - die in diesem Raid gefallenen epischen Gegenst\195\164nde (per Nummer starten) und offene Handel",
   ["/guilded drop <item link> [seconds] - start an item the way this raid core decides loot (bids, council, reserves or priority); /guilded core [name] - pick the raid core"] = "/guilded drop <Gegenstandslink> [Sekunden] - einen Gegenstand nach der Beutemethode der Raid-Stammgruppe starten (Gebote, Rat, Reservierungen oder Priorit\195\164t); /guilded core [Name] - die Raid-Stammgruppe w\195\164hlen",
   ["/guilded price <item> <GP> - set an item's GP price in game (sent to Discord with the next upload)"] = "/guilded price <Gegenstand> <GP> - den GP-Preis eines Gegenstands im Spiel setzen (geht mit dem n\195\164chsten Upload an Discord)",
-  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <Name> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <Spieler> TANK|HEALER|DPS main|bench | remove <Spieler> confirm",
+  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <Name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <Spieler> TANK|HEALER|DPS main|bench | remove <Spieler> confirm",
   ["/guilded reserve <item link> | remove <link> | list | who <link>   -   officers: open [per player] [title] | lock | unlock | clear | add <player> <link> | roll <link> | award <player> <link> [GP]"] = "/guilded reserve <Gegenstandslink> | remove <Link> | list | who <Link>   -   Offiziere: open [pro Spieler] [Titel] | lock | unlock | clear | add <Spieler> <Link> | roll <Link> | award <Spieler> <Link> [GP]",
   ["/guilded reserve <item link> - soft reserve an item (officers: open, lock, roll, award)"] = "/guilded reserve <Gegenstandslink> - einen Gegenstand reservieren (Offiziere: open, lock, roll, award)",
   ["/guilded recipes who <item> | mine | mats <item> [count] | share   -   /guilded cooldowns [mine]"] = "/guilded recipes who <Gegenstand> | mine | mats <Gegenstand> [Anzahl] | share   -   /guilded cooldowns [mine]",
@@ -5001,6 +5005,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
+  ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["Trade %s to %s (you can trade it for %d hours after it dropped)."] = "Entrega %s a %s (se puede comerciar durante %d horas despu\195\169s de obtenerlo).",
   ["%s holds %s: remind them to trade it to %s within %d hours."] = "%s tiene %s: recu\195\169rdale que se lo entregue a %s antes de %d horas.",
@@ -7971,7 +7977,7 @@ local ES = {
   ["/guilded drops [number | clear] - the epic items that dropped this raid (start one by its number) and trades still owed"] = "/guilded drops [n\195\186mero | clear] - los objetos \195\169picos ca\195\173dos en esta banda (empieza uno por su n\195\186mero) e intercambios pendientes",
   ["/guilded drop <item link> [seconds] - start an item the way this raid core decides loot (bids, council, reserves or priority); /guilded core [name] - pick the raid core"] = "/guilded drop <enlace del objeto> [segundos] - iniciar un objeto seg\195\186n el reparto del equipo de banda (pujas, consejo, reservas o prioridad); /guilded core [nombre] - elegir el equipo",
   ["/guilded price <item> <GP> - set an item's GP price in game (sent to Discord with the next upload)"] = "/guilded price <objeto> <GP> - fijar el precio en GP de un objeto en el juego (se env\195\173a a Discord con la pr\195\179xima subida)",
-  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <nombre> | rules EPGP|COUNCIL|RESERVE|PRIORITY [1-10] | add <jugador> TANK|HEALER|DPS main|bench | remove <jugador> confirm",
+  ["/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm"] = "/guilded localcore create <nombre> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <jugador> TANK|HEALER|DPS main|bench | remove <jugador> confirm",
   ["/guilded reserve <item link> | remove <link> | list | who <link>   -   officers: open [per player] [title] | lock | unlock | clear | add <player> <link> | roll <link> | award <player> <link> [GP]"] = "/guilded reserve <enlace del objeto> | remove <enlace> | list | who <enlace>   -   oficiales: open [por jugador] [t\195\173tulo] | lock | unlock | clear | add <jugador> <enlace> | roll <enlace> | award <jugador> <enlace> [GP]",
   ["/guilded reserve <item link> - soft reserve an item (officers: open, lock, roll, award)"] = "/guilded reserve <enlace del objeto> - reservar un objeto (oficiales: open, lock, roll, award)",
   ["/guilded recipes who <item> | mine | mats <item> [count] | share   -   /guilded cooldowns [mine]"] = "/guilded recipes who <objeto> | mine | mats <objeto> [cantidad] | share   -   /guilded cooldowns [mine]",

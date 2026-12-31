@@ -934,12 +934,13 @@ end
 
 -- Local guild: set up a guild's raid teams and loot without Discord, in three numbered steps, each
 -- with one line saying what it is for. Every button says what happened in chat.
-local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY" }
+local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1" }
 local LOOT_MODE_HELP = {
   EPGP = "GP bids: players earn EP for raiding and bid GP on each item; the highest bid wins and pays it.",
   COUNCIL = "Loot council: raiders answer BiS, upgrade or off-spec, and officers decide who gets the item.",
   RESERVE = "Soft reserves: players reserve items before the raid; when one drops, its reservers roll (SR = how many each).",
   PRIORITY = "EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it.",
+  MS_OS_PLUS1 = "MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled.",
 }
 local function buildLocalGuildPage(page)
   local y = 0

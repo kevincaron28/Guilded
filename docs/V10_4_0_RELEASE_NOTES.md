@@ -2,7 +2,15 @@
 
 Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEASE_ACCEPTANCE.md.
 
-## Short version, for players
+## New to Guilded?
+
+One window in the game for your guild's raids, loot, dungeon runs and crafters. It is free, and it works without Discord.
+
+1. Install the addon and log in. The first window asks if you lead a guild.
+2. Leaders: four short steps pick your loot rule and put the first raid night in the guild calendar. Members: type `/guilded` and look around.
+3. Want it on Discord too? Add the free bot from guildedwow.com/guide/start. The Windows companion then keeps the game and Discord in step by itself.
+
+## What's new, for players
 
 - **Raid recap:** after a raid, one window shows the bosses, tries, best try, loot and who came. It stays private until you press Share.
 - **Raid supplies:** see the flasks and food the next raid needs, and say "I'll bring it" in the game or on Discord.
@@ -15,15 +23,25 @@ Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEA
 - **Fixed:** the Admin page shows the points of the raid core you award in, and the Roster window no longer stays over the other pages or covers the menu.
 - **Fixed:** on the promote page, each waiting group shows how many more names it has.
 - **New guild leaders:** the first-run window helps you add the Discord bot, pick a loot rule, plan a first raid night and tell your guild.
+- **Easier to start:** Home shows the setup until it is done, empty pages say what fills them, and a member's Raid sign-up button is right there.
 - **Standings as a table:** rank, player, PR, EP and GP in straight columns.
 - **Bids and council answers in rows:** each player has their own Award button, and it asks you to confirm.
 - **Private core raids:** a core's raid shows only to its core, with its own invite-only event in the game calendar.
 - **Hardcore page:** your guild's graveyard and who is alive the longest, on Hardcore characters.
 - **Fixed:** no more "Members are automatically invited to sign up for this event." window, and no more "did not add" lines in chat.
 - **Fixed:** a run or an answer no longer gets stuck on your PC because of one damaged file or a /reload.
+- **Fixed:** a won item that you still owe someone stays on the Loot page for the 4 hours that WoW Forever gives, not 2.
 - **Role grades, in beta, come sooner:** from 10 runs a dungeon shows an early grade marked ~, and it becomes a full grade at 20. A run without a grade says why.
 
-## Version courte, pour les joueurs
+## Tu découvres Guilded ?
+
+Une seule fenêtre en jeu pour les raids, le butin, les donjons et les artisans de ta guilde. C'est gratuit, et ça marche sans Discord.
+
+1. Installe l'addon et connecte-toi. La première fenêtre demande si tu diriges une guilde.
+2. Chefs de guilde : quatre étapes courtes choisissent la règle de butin et mettent la première soirée de raid dans le calendrier de guilde. Membres : tape `/guilded` et regarde.
+3. Tu le veux aussi sur Discord ? Ajoute le bot gratuit depuis guildedwow.com/fr/guide/start. Le compagnon Windows garde ensuite le jeu et Discord à jour tout seul.
+
+## Les nouveautés, pour les joueurs
 
 - **Bilan du raid :** après un raid, une fenêtre montre les boss, les essais, le meilleur essai, le butin et les présents. Elle reste privée tant que tu n'appuies pas sur Partager.
 - **Provisions du raid :** vois les flacons et la nourriture qu'il faut pour le prochain raid, et dis « Je l'apporte » en jeu ou sur Discord.
@@ -36,12 +54,14 @@ Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEA
 - **Corrigé :** la page Admin montre les points du core où tu donnes des EP, et la fenêtre des membres ne reste plus par-dessus les autres pages et ne cache plus le menu.
 - **Corrigé :** sur la page des promotions, chaque groupe en attente dit combien de noms il reste.
 - **Nouveaux maîtres de guilde :** la première fenêtre t'aide à ajouter le bot Discord, choisir une règle de butin, prévoir une première soirée de raid et prévenir ta guilde.
+- **Plus facile pour commencer :** l'accueil montre la configuration tant qu'elle n'est pas finie, les pages vides disent ce qui les remplit, et l'inscription aux raids a son bouton.
 - **Le classement en tableau :** rang, joueur, PR, EP et GP dans des colonnes droites.
 - **Les mises et les réponses au conseil en lignes :** chaque joueur a son propre bouton Attribuer, qui demande de confirmer.
 - **Raids de core privés :** le raid d'un core n'apparaît que pour ce core, avec son propre événement sur invitation dans le calendrier du jeu.
 - **Page Hardcore :** le cimetière de ta guilde et qui est en vie depuis le plus longtemps, sur les personnages Hardcore.
 - **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus, ni les lignes « n'a pas ajouté » dans le chat.
 - **Corrigé :** un parcours ou une réponse ne reste plus coincé sur ton PC à cause d'un fichier abîmé ou d'un /reload.
+- **Corrigé :** un objet que tu dois encore échanger reste sur la page Butin pendant les 4 heures que donne WoW Forever, pas 2.
 - **Les notes par rôle, en bêta, arrivent plus tôt :** dès 10 parcours, un donjon montre une première note marquée ~, qui devient une note complète à 20. Un parcours sans note dit pourquoi.
 
 ## The nine fixes from the game tests
@@ -103,6 +123,7 @@ Addon (Guilded; the screens shared with Guilded Dungeons and Guilded Duels get t
 - A raid answer, a group join or a supply promise stays visible after a /reload until Discord knows it, and waiting runs of this PC's other characters are kept (#2043).
 - Dungeon wings and the missing Barrow Deeps and Hyjal Summit bosses are named (#2062).
 - A last look at every screen: standings buttons stay in view, and short texts fit in French, German and Spanish (#2064).
+- The officer tools open for the guild master and the rank just below. The setup and the locked commands now say so; sharing another choice with the whole guild is on the roadmap (#2064).
 
 Companion (new installer and Microsoft Store build):
 - Waiting runs and clicks no longer get stuck because of a damaged file, a record over 2 KB, a wrong PC clock or a first request that fails (#2043).

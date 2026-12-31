@@ -260,7 +260,8 @@ function M.body(key)
     return { L("Pick a day and an hour. The button puts the night in the guild calendar, where your guildmates can sign up.") }
   end
   return { L("Your guildmates need the addon too. This line goes to guild chat when you press the button, never by itself:"),
-    "|cff40ff40" .. M.shareText() .. "|r" }
+    "|cff40ff40" .. M.shareText() .. "|r",
+    L("Officers: their tools open for the guild master and the rank just below. Give your officers that second rank in the guild window.") }
 end
 
 -- ---------------------------------------------------------------------
@@ -363,6 +364,15 @@ function M.build(win, copyBox, answer)
   p.box = copyBox(p, L("Or copy it for Discord"), M.shareText(), -36)
 end
 
+-- Next (or Done) on the loot page keeps the ticked rule: nobody should lose a choice for not pressing Save.
+-- It writes this PC's own copy only, exactly like the button.
+function M.leave(key)
+  local p = panels.loot
+  if key ~= "loot" or not (chosen and p and inGameOnly()) then return end
+  local core = M.core()
+  if (core and core.mode == chosen) or M.saveLoot(chosen, p.name:GetText()) then chosen = nil end
+end
+
 local function drawLoot(p)
   local core = M.core()
   local ticked = chosen or core and core.mode or nil
@@ -416,7 +426,7 @@ end
 -- /guilded setup leader
 function M.open()
   if not M.leads() then
-    say(L("The guild leader setup is for the guild leader and officers. /guilded setup opens your own setup."))
+    say(L("The guild leader setup is for the guild master and the rank just below. /guilded setup opens your own setup."))
     return false
   end
   chosen = nil

@@ -618,7 +618,7 @@ function view.build(parent, compact, opts)
     local pages = math.max(1, math.ceil(ranking and #model.rows / 12 or #model.cards / perPage))
     self.page = math.min(self.page, pages)
     local summaryText = (ns.displayName(name) .. (self.role and (" (" .. L(self.role) .. ")") or "") .. " - " .. (model.period == "week" and (L("Your score this week") .. ": " .. model.weekOwn)
-      or (L("Your season score") .. ": " .. (model.total and tostring(model.total) or L("Not in this snapshot")))))
+      or (L("Your season score") .. ": " .. (model.total and tostring(model.total) or L("none yet")))))
     -- Where that score stands in the guild (My season; the board shows it above the rows).
     local standing = ns.dungeonStats and model.period ~= "week" and not ranking and ns.dungeonStats.boardSummary(model.rows, name)
     if standing and standing.rank and standing.count > 1 then
@@ -635,7 +635,7 @@ function view.build(parent, compact, opts)
     self.note:SetText(model.available and (model.version == 6 and model.bracket and string.format(L("%s: best %d distinct routes. Verified route evidence required."), ns.scores.bracketLabel(model.bracket), model.bracket.bestCount)
       or model.version == 5 and L("Level 60: best 8 distinct routes. Maximum 3200. Verified route evidence required.") or model.version == 4 and L("Beta: best 8 distinct routes. Level 30. Maximum 3200. Provisional targets.") or model.version == 3 and L("200 at target. Best run per dungeon. Hover for boss records.") or model.version == 2 and L("100 per dungeon + up to 20 speed. Only your best run counts.")
       or L("Historical rules: 100 per distinct dungeon, no speed bonus."))
-      or L("Per-dungeon breakdown unavailable in this snapshot."))
+      or L(model.total and "Per-dungeon breakdown unavailable in this snapshot." or "Your score for each dungeon shows here after your first counted run."))
     -- A provisional all-level season: targets are shared and locked for the season.
     if not ns.standalone and model.provisional and model.version == 6 and model.available and model.bracket then
       self.note:SetText(string.format(L("%s: best %d distinct routes. * = provisional target; shared and locked for the season."),
@@ -663,7 +663,7 @@ function view.build(parent, compact, opts)
         card.value:SetText(row.sec and (tierColor .. (row.reason and ("|cff8993a4" .. L("Unranked - no points")) or tostring(row.points)) .. (row.penalty and (" (-" .. row.penalty .. "%)") or "") .. (model.version == 2 and " (+" .. row.speedBonus .. ")" or "") .. ((model.version == 4 or model.version == 5) and row.counted == false and not row.reason and (" - " .. L("Not counted in best 8")) or "")
           .. (model.version == 6 and model.bracket and row.counted == false and not row.reason and (" - " .. string.format(L("Not counted in best %d"), model.bracket.bestCount)) or "") .. "|r  " .. duration(row.sec)
           .. " / " .. (row.targetSec and (duration(row.targetSec) .. (row.provisional and "*" or "")) or L("No target")))
-          or ("|cff8993a4" .. (model.available and L("Not completed this season") or L("Breakdown unavailable")) .. "|r"
+          or ("|cff8993a4" .. (model.available and L("Not completed this season") or L(model.total and "Breakdown unavailable" or "No score yet")) .. "|r"
             .. (row.targetSec and (" / " .. duration(row.targetSec) .. (row.provisional and "*" or "")) or "")))
         row.maxPoints = (model.version or 0) >= 3 and 400 or 120
         local share = math.min(1, (row.points or 0) / row.maxPoints)
@@ -718,7 +718,7 @@ function view.build(parent, compact, opts)
     else self.prevButton:Hide(); self.nextButton:Hide(); self.pageLabel:Hide() end
     local season = model.season
     self.seasonTitle:SetText(season and ((season.status == "ENDED" and L("Past season") or L("Current season")) .. ": " .. season.season)
-      or L("No season snapshot yet"))
+      or L("No season scores yet"))
     local lines = {}
     -- The score itself is already on the summary line at the top.
     if not season then lines[1] = L("Season scores arrive through your companion or a guild officer.")

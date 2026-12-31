@@ -462,10 +462,15 @@ end
 -- handed out by personal / group loot with ENCOUNTER_LOOT_RECEIVED, which also names who got
 -- it). The Loot page lists them with a Drop button, so nobody has to shift-click from the loot
 -- window. When an item is awarded to someone other than the player holding it, both are told
--- to trade it: a looted item can only be traded for 2 hours.
+-- to trade it: a looted item can only be traded for some hours (loot.tradeHours).
 
-local DROP_KEEP_SECONDS = 2 * 60 * 60
-local TRADE_SECONDS = 2 * 60 * 60
+-- How long the game lets a soulbound drop be traded to someone who was there: 4 hours on WoW Forever and Retail, 2 hours
+-- on Classic Era, TBC and Mists (and where the version is not known, so nobody is told a trade can wait when it can't).
+function loot.tradeHours()
+  local edition = ns.util.gameEdition()
+  return (edition == "forever" or edition == "retail") and 4 or 2
+end
+local function tradeSeconds() return loot.tradeHours() * 60 * 60 end
 local MIN_QUALITY = 4 -- epic
 local MAX_DROPS = 30
 
@@ -478,7 +483,7 @@ local function dropState()
   local now = serverNow()
   for _, list in ipairs({ d.lootDrops.items, d.lootDrops.trades }) do
     for i = #list, 1, -1 do
-      if (now - (tonumber(list[i].at) or 0)) > DROP_KEEP_SECONDS then table.remove(list, i) end
+      if (now - (tonumber(list[i].at) or 0)) > tradeSeconds() then table.remove(list, i) end
     end
   end
   return d.lootDrops
@@ -543,9 +548,9 @@ function loot.noteAward(item, winner)
       if entry.holder and entry.holder ~= winner then
         table.insert(state.trades, { link = entry.link, holder = entry.holder, winner = winner, at = entry.at })
         if entry.holder == ns.playerName() then
-          ns.message(string.format(L("Trade %s to %s (you can trade it for 2 hours after it dropped)."), entry.link, winner))
+          ns.message(string.format(L("Trade %s to %s (you can trade it for %d hours after it dropped)."), entry.link, winner, loot.tradeHours()))
         else
-          ns.message(string.format(L("%s holds %s: remind them to trade it to %s within 2 hours."), entry.holder, entry.link, winner))
+          ns.message(string.format(L("%s holds %s: remind them to trade it to %s within %d hours."), entry.holder, entry.link, winner, loot.tradeHours()))
         end
       end
       if ns.onLootChange then pcall(ns.onLootChange) end
@@ -562,7 +567,7 @@ function loot.tradesText()
   local now = serverNow()
   for _, trade in ipairs(state.trades) do
     if not trade.done then
-      local left = math.max(0, TRADE_SECONDS - (now - (tonumber(trade.at) or now)))
+      local left = math.max(0, tradeSeconds() - (now - (tonumber(trade.at) or now)))
       table.insert(lines, string.format(L("Trade: %s -> %s: %s (%d:%02d left)"), trade.holder, trade.winner, nameOfLink(trade.link),
         math.floor(left / 3600), math.floor(left / 60) % 60))
     end
@@ -638,7 +643,11 @@ local function describe()
   local text = source == "guild" and coresSummary() or string.format(L("Loot system: %s - %s."), loot.label(mode),
     source == "override" and L("chosen by you") or source == "core" and where or L("the guild's default"))
   if ns.isInGameOnly and ns.isInGameOnly() then
-    text = text .. " " .. L("Local officer copy; Discord is optional.")
+    -- Nobody chose a rule on this PC yet: say how, not which default the code falls back to.
+    if source == "guild" and not coresSummary() then
+      return ns.isOfficer and ns.isOfficer() and L("No loot rule chosen yet. /guilded setup leader sets one in a few clicks.")
+        or L("No loot rule on this PC yet: your officers decide.")
+    end
   elseif not rules() then text = text .. " " .. L("(No rules from Discord yet: the companion sends them with the standings.)") end
   return text
 end

@@ -1,6 +1,8 @@
 # Guilded 10.4.0: releasing it from the PC
 
-**Do nothing here before the coordinator says that the game check passed** (docs/V10_4_0_PC_STEPS.md) **and that the "Release 10.4.0" pull request is merged with green checks.** Kevin allowed this release on 31 December 2026 on that one condition: "Yes, if it passes". If a step fails, stop there, change nothing else and report the step and its last lines. Never overwrite a published file.
+**The go is the merge of the "Release 10.4.0" pull request (#2067), with green checks on main.** It is merged only after the game check of docs/V10_4_0_PC_STEPS.md passed, because Kevin allowed this release on 31 December 2026 on that one condition: "Yes, if it passes". While #2067 is open, do nothing here. Do the steps in order. If a step fails, stop there, change nothing else and report the step and its last lines. Never overwrite a published file.
+
+**Steps marked "KEVIN ONLY" are never done by the session**: a password, a code, terms to accept or a sign-in. When one shows up, leave its page open, go on with the next step that does not need it, and report in one line what Kevin has to press and where.
 
 GoldCandle, Trash Pull and the phone app are not part of these steps.
 
@@ -8,7 +10,18 @@ GoldCandle, Trash Pull and the phone app are not part of these steps.
 
 - The Quebec Gold Bot folder is on clean `main`. Anything untracked in it stops the bot update.
 - Release and build files stay in `D:\GuildedRelease`. The first script makes a fresh copy of main there.
-- Two things may ask for Kevin: a Microsoft Partner Center sign-in (step 7) and an expired login of `gh`, wrangler or CurseForge. Do the rest, skip that step and report it. Never type a password.
+- What needs Kevin, step by step. "Nothing" means that the saved logins on this PC do it; only an expired one stops it.
+
+| Step | KEVIN ONLY |
+|---|---|
+| 1 Build | Nothing |
+| 2 GitHub release | Nothing, unless `gh auth status` says the login expired: a new `gh auth login` is for Kevin |
+| 3 Bot | Nothing |
+| 4 Installer | Nothing, unless wrangler asks to log in: that page is for Kevin |
+| 5 Website | Nothing. The signing key is a file on this PC; if a passphrase is asked, stop and report it |
+| 6 CurseForge | Nothing with the saved key. If CurseForge answers 401 or 403, a new key is for Kevin to make |
+| 7 Microsoft Store | The sign-in at Partner Center with its code, and any agreement or declaration that Partner Center shows |
+| 8 Look | Nothing |
 
 ## 1. Build the files (Git Bash, about 5 minutes; heavy, so not while a game runs)
 
@@ -102,7 +115,7 @@ The first line is a dry run: go on only when it names 15 files and no error. Kee
 
 ## 7. Microsoft Store (public once Microsoft approves)
 
-`npm run store:package`, then `STORE-STEPS.txt` in `Desktop\guilded-store-10.4.0` (docs/MICROSOFT_STORE_MSIX.md, "Updating the Store"). It is submitted in Partner Center in Kevin's Chrome, where the owner is signed in. If it asks to sign in, stop and report: that part is Kevin's. The Store version is 10.4.0.0.
+`npm run store:package`, then `STORE-STEPS.txt` in `Desktop\guilded-store-10.4.0` (docs/MICROSOFT_STORE_MSIX.md, "Updating the Store"). It is submitted in Partner Center in Kevin's Chrome, where the owner is signed in. **KEVIN ONLY:** if it asks to sign in, for a code, or to accept an agreement, stop there and report it. The Store version is 10.4.0.0.
 
 ## 8. Look at it, then report
 

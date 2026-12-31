@@ -36,6 +36,7 @@ grep -q 'local function takesInvites' addon/Guilded/Modules/Calendar.lua || { ec
 for part in LeaderSetup Graveyard StandingsTable LootAnswers; do grep -q "Modules.$part.lua" addon/Guilded/Guilded.toc && [ -f "addon/Guilded/Modules/$part.lua" ] || { echo "$part MISSING - STOP"; exit 1; }; done
 grep -q 'function calendar.coreRaids' addon/Guilded/Modules/Calendar.lua || { echo "CORE RAIDS MISSING - STOP"; exit 1; }
 grep -q 'function util.listKnowsClick' addon/Guilded/Util.lua || { echo "STUCK CLICKS FIX MISSING - STOP"; exit 1; }
+grep -q 'function loot.tradeHours' addon/Guilded/Modules/Loot.lua || { echo "NEWCOMER FIXES MISSING - STOP"; exit 1; }
 grep -q '^## Version: 10.3.0' addon/Guilded/Guilded.toc || { echo "VERSION LINE CHANGED - STOP"; exit 1; }
 npm ci --prefer-offline --no-audit --no-fund >/d/GuildedRelease/tmp/ci-root.log 2>&1 & A=$!
 npm ci --prefer-offline --no-audit --no-fund --prefix companion-app >/d/GuildedRelease/tmp/ci-comp.log 2>&1 & B=$!
@@ -171,16 +172,25 @@ WoW started from zero, on an officer character, out of any group, with `/console
 | 3 | `/guilded promote`, with two long waiting groups open | Each group has its own "+N more", and rows shown plus N is the number in its heading |
 | 4 | The group finder's Dungeons page, small window | The grey rules line stays on one row, clear of the first dungeon |
 | 5 | Guild, Standings | A table with straight columns; the chosen player's row is lit; Next, Previous and Copy are in view |
-| 6 | `/guilded setup leader` | Four pages. The address on the first copies with Ctrl+C. **Don't press Save loot rule, Add to the guild calendar or Share**: they change or send real things |
+| 6 | `/guilded setup leader` | Four pages. The address on the first copies with Ctrl+C. The last one says which guild ranks open the officer tools. **Tick no loot rule** (Next saves a ticked one) and don't press Save loot rule, Add to the guild calendar or Share: they change or send real things |
 | 7 | `/guilded graveyard`, See an example, Close the example | The names, times and places fit. The Guild menu has no Hardcore page on this character |
 | 8 | `/guilded sim start`, then `/guilded bid start 10 Lionheart Helm` and `/guilded sim bids`. Press Award on one row, then its "Confirm?". Last, `/guilded sim clear` **before any `/reload`** | Bids show as rows, each with its own button. The points are back where they were after the clear |
 | 9 | `/guilded supplies` | It names the next raid with flasks and food. Press + once, see the number go up, then - once. No `/reload` in between. With no raid in the next 7 days it says so: then report **not tested** |
 | 10 | Raids, Signups | The private core raid of 7 January shows for the player who made it. See the warning below |
 | 11 | Every page once in the small window, in French (`/guilded lang fr`, `/reload`, then `/guilded lang auto`, `/reload`) | Nothing cut or covered, no error window |
+| 12 | Home: press each button once, and come back to Home | Each opens its page. "Set up my guild" or "Finish setup" shows only while that setup is not finished |
+| 13 | If a soulbound drop that can still be traded is **already** in the bags, hover it. Loot nothing for this | The tooltip's trade time says whether the game gives 4 hours or 2. Guilded counts 4 on WoW Forever. No such item: not tested |
 
-### Core raids: real invites
+### Core raids: real invites, and the check that stops everything
 
-For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **only the core's characters**, by itself, once, up to 14 days ahead. With the raid of 7 January that can happen at the first click after the install, if the calendar has no event for that raid yet. It is what the feature is for. Note whether the event was added, whether only the core is invited, and whether the guild sees nothing. Add or delete nothing by hand.
+For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **only the core's characters**, by itself, once, up to 14 days ahead. With the raid of 7 January that can happen at the first click after the install, if the calendar has no event for that raid yet. It is what the feature is for. Add or delete nothing by hand.
+
+Look at the game calendar on that day, whether the event is new or was there already:
+
+1. Open the event and take a capture of the whole invite list (private, never in this repository).
+2. Compare every name with the core's list in Discord (`/core view`) or on the Loot page.
+3. **Only that core's characters may be on it. If one other person is on the list, the check has failed: stop there, do nothing more in the game, and report it at once.** A core raid that reaches people outside the core is the fault Kevin was most upset about.
+4. The guild sees no sign-up event for it, and nothing about it was written in guild chat.
 
 ### The promote button, on one character only
 

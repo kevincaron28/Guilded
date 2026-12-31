@@ -1650,8 +1650,24 @@ local function buildHomePage(page)
   link("Me", "My character", 0, -18, 170, "Your gear check and attunements.")
   link("Dungeons", "Dungeons", 178, -18, 170, "Your dungeon runs and the guild's dungeon boards.")
   link("Standings", "Standings", 356, -18, 170, "The guild's EP and GP, and each raid core's.")
-  link("Calendar", "Calendar", 0, -56, 170, "Read the guild calendar and make the Discord raids' events in it.")
+  -- The Calendar page is an officer page: everybody else gets the raid sign-up (refreshHome sets the label).
+  local raids = link("Calendar", "Calendar", 0, -56, 170, nil)
+  raids:SetScript("OnClick", function() ui.selectTabByName(ui.homeRaidsPage or "Calendar") end)
+  tip(raids, function()
+    return ui.homeRaidsPage == "Signups" and "Sign up for raids, with role counts." or "Read the guild calendar and make the Discord raids' events in it."
+  end)
   link("Layer invite", "Change layer", 178, -56, 170, "Ask guildmates on your continent to invite you, so you land on their layer.")
+  -- 10.4.0: the way into the setup, until it is finished (refreshHome shows it and picks which one).
+  local setup = link("Setup", "Finish setup", 356, -56, 170, nil)
+  setup:SetScript("OnClick", function()
+    if ui.homeSetup == "leader" and ns.leaderSetup then ns.leaderSetup.open()
+    elseif ns.firstRunSetup then ns.firstRunSetup.open() end
+  end)
+  tip(setup, function()
+    return ui.homeSetup == "leader" and "Four short steps: the Discord bot, the loot rule, the first raid night and a line for your guild."
+      or "Opens the setup window where you left it."
+  end)
+  setup:Hide()
   -- 9.5.4: the raid core, raid and loot buttons left Home (they stay under Raids and Officer).
 
   -- Linking to Discord, in the open: the Windows app does it in one step; a name sent to the bot is the fallback (no code box since November 2026).
@@ -2276,6 +2292,18 @@ local function refreshHome(db, officer, me)
   if type(rankName) ~= "string" or rankName == "" then rankName = officer and L("Officer") or L("Member") end
   ui.homeGreeting:SetText(string.format("%s   |cff999999%s|r", ns.displayName(me), rankName))
 
+  do
+    local signups
+    for _, t in ipairs(ui.tabs or {}) do if t.name == "Signups" then signups = tabListed(t, officer) end end
+    ui.homeRaidsPage = (officer or not signups) and "Calendar" or "Signups"
+    ui.homeLinks.Calendar:SetText(L(ui.homeRaidsPage == "Signups" and "Raid sign-up" or "Calendar"))
+    if officer or signups then ui.homeLinks.Calendar:Show() else ui.homeLinks.Calendar:Hide() end
+    ui.homeSetup = ns.leaderSetup and ns.leaderSetup.asks() and "leader"
+      or ns.firstRunSetup and not ns.firstRunSetup.completed() and not (ns.verifyStatus and ns.verifyStatus().linked) and "member" or nil
+    ui.homeLinks.Setup:SetText(L(ui.homeSetup == "leader" and "Set up my guild" or "Finish setup"))
+    if ui.homeSetup then ui.homeLinks.Setup:Show() else ui.homeLinks.Setup:Hide() end
+  end
+
   local now = {}
   local raid = ns.getActiveRaid and ns.getActiveRaid()
   table.insert(now, raid and string.format(L("Raid running: %s (%d seen in your group)"), raid.title, ns.getPresenceCount and ns.getPresenceCount() or 0)
@@ -2531,7 +2559,7 @@ refresh = function()
       or string.format(L("%s: no standings (character not linked on Discord?)"), ns.displayName(name or "?")))
     local lines = { ns.standingsSource and ns.standingsSource() or L("Local ledger (this PC)") }
     if updatedAt then lines[#lines + 1] = string.format(L("Top by PR (snapshot, %s):"), ns.util.whenText(updatedAt) or updatedAt) end
-    if #rows == 0 then table.insert(lines, L("No characters in this view.")) end
+    if #rows == 0 and (core or not localOnly) then table.insert(lines, L("No characters in this view.")) end
     -- 9.5.4: when nobody has any EP or GP yet, one line instead of an alphabetical list of zeros.
     local anyPoints = false
     for _, r in ipairs(rows) do

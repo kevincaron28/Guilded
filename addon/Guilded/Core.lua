@@ -375,7 +375,7 @@ end
 
 local function requireOfficer()
   if not isOfficer() then
-    message(L("Officer or guild-master rank is required for this command."))
+    message(L("This is for officers: the guild master and the rank just below. Ask your guild master for that rank."))
     return false
   end
   return true
@@ -1815,12 +1815,14 @@ local function officerCommand(args)
     local name = normalizeName(args[3])
     if not name then message(L("Usage: /guilded officer add||remove <name>")); return end
     db.settings.officers[name] = action == "add" or nil
+    if action == "add" then message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below.")) end
     message(string.format(action == "add" and L("%s added as an addon officer.") or L("%s removed as an addon officer."), name))
   elseif action == "rank" then
     local rank = tonumber(args[3])
     local on = string.lower(args[4] or "")
     if not rank or (on ~= "on" and on ~= "off") then message(L("Usage: /guilded officer rank <index> on|off")); return end
     db.settings.officerRanks[rank] = on == "on" or nil
+    message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below."))
     message(string.format(on == "on" and L("Guild rank index %s is now an officer rank.") or L("Guild rank index %s is no longer an officer rank."), tostring(rank)))
   else
     message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on||off | auto status||professions||epgp||promote||greet||all on||off"))

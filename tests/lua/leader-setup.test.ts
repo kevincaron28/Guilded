@@ -106,7 +106,7 @@ describe("who gets the guild leader pages", () => {
     expect(at(s)).toBe("nil:companion");
     s.run(`NS.runCommand("setup leader")`);
     expect(at(s)).toBe("nil:companion");
-    expect(s.chat().join("\n")).toContain("for the guild leader and officers");
+    expect(s.chat().join("\n")).toContain("for the guild master and the rank just below");
   });
 
   it("asks the guild leader and officers on the welcome page, and only until they answered", () => {
@@ -213,6 +213,32 @@ describe("the loot page", () => {
     expect(s.run(`return tostring(M.stepDone("loot")) .. " " .. F().body.text`)).toContain("Saved: Main raid (loot council)");
   });
 
+  // A newcomer ticks a rule and presses Next: the choice must not get lost (10.4.0 newcomer pass).
+  it("keeps the ticked rule on Next, on this PC only, and leaves no rule when nothing is ticked", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(2); press(F().next)`);
+    expect(s.run(`return tostring(M.core()) .. tostring(W.current())`)).toBe("nilraid");
+    s.run(`W.go(2); local rows = {}; for _, f in ipairs(FRAMES) do if rawget(f, "help") then rows[#rows + 1] = f end end; press(rows[3]); press(F().next)`);
+    expect(s.run(`local c = M.core(); return tostring(W.current()) .. "|" .. tostring(c and c.mode == NS.loot.mode()) .. "|" .. #NS.localGuild.rules().cores .. "|" .. #SAID`)).toBe("raid|true|1|0");
+    // Going back and on again changes nothing.
+    s.run(`W.go(2); press(F().next)`);
+    expect(s.run(`return #NS.localGuild.rules().cores`)).toBe("1");
+  });
+
+  it("goes from the setup to the first loot given without another setting", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(2)
+      ROWS = {}; for _, f in ipairs(FRAMES) do if rawget(f, "help") then ROWS[#ROWS + 1] = f end end
+      press(ROWS[1]); press(F().next)
+      NS.runCommand("sim start"); NS.runCommand("bid start 10 Cape")
+      NS.bidding.addBid("Testbravo", 25); NS.bidding.addBid("Testalpha", 40); NS.runCommand("bid award")`);
+    // The winner is written down with the price at once: nothing else had to be set.
+    expect(s.chat().join("\n")).toContain("Recorded loot: Cape -> Testalpha.");
+    expect(s.chat().join("\n")).toContain("Testalpha EP 0, GP 40 (Bid: Cape)");
+    s.run(`NS.runCommand("end"); NS.runCommand("sim clear")`);
+    expect(s.run(`return tostring(NS.getActiveRaid())`)).toBe("nil");
+  });
+
   it("changes the rule of the team that is there, without a second team", () => {
     const s = addon();
     s.run(`NS.localGuild.create("Tuesday MC"); NS.localGuild.configure(M.core().id, "RESERVE", 3); M.saveLoot("PRIORITY", "Main raid")`);
@@ -225,6 +251,65 @@ describe("the loot page", () => {
       NS.runCommand("setup leader"); W.go(2)`);
     expect(s.run(`return F().body.text`)).toContain("come from Discord: Tuesday (loot council)");
     expect(s.run(`return M.render(F(), "loot", 100) .. NS.getSettings().setupMode`)).toBe("0connected");
+  });
+});
+
+describe("Home for somebody new", () => {
+  const home = (s: LuaSession) => {
+    s.run(`NS.openToolsPage("Home")`);
+    return s.run(`local h = NS.windowState().homeLinks; local out = {}
+      for _, k in ipairs({ "Calendar", "Setup" }) do out[#out + 1] = h[k].shown and h[k].text or "hidden" end
+      return table.concat(out, "|") .. "|" .. (NS.windowState().homeNow.text:gsub("%c", " / "))`);
+  };
+
+  it("gives the guild leader the way into the setup, until it is done", () => {
+    const s = addon();
+    const first = home(s);
+    expect(first).toContain("Calendar|Set up my guild|");
+    expect(first).toContain("No loot rule chosen yet. /guilded setup leader sets one in a few clicks.");
+    s.run(`press(NS.windowState().homeLinks.Setup)`);
+    expect(at(s)).toBe("leader:bot");
+    s.run(`M.saveLoot("RESERVE", "Main raid"); M.finish(); W.complete(); F():Hide()`);
+    const done = home(s);
+    expect(done).toContain("Calendar|hidden|");
+    expect(done).not.toContain("No loot rule");
+  });
+
+  it("gives a member the raid sign-up, not the officers' calendar page, and their own setup", () => {
+    const s = addon();
+    s.run(`RANK = 4`);
+    const text = home(s);
+    expect(text).toContain("Raid sign-up|Finish setup|");
+    expect(text).toContain("No loot rule on this PC yet: your officers decide.");
+    // A player who is linked to Discord has nothing left to set up.
+    s.run(`KEEP = NS.verifyStatus; NS.verifyStatus = function() return { linked = true } end`);
+    expect(home(s)).toContain("Raid sign-up|hidden|");
+    s.run(`NS.verifyStatus = KEEP`);
+    home(s);
+    s.run(`press(NS.windowState().homeLinks.Calendar)`);
+    expect(s.run(`local w = NS.windowState(); return w.tabs[w.currentTab].name`)).toBe("Signups");
+    s.run(`NS.openToolsPage("Home"); press(NS.windowState().homeLinks.Setup)`);
+    expect(at(s)).toBe("nil:welcome");
+  });
+
+  it("every Home button opens a page the player can see", () => {
+    const s = addon();
+    for (const rank of [0, 4]) {
+      s.run(`RANK = ${rank}; NS.openToolsPage("Home")`);
+      for (const key of ["Me", "Dungeons", "Standings", "Calendar", "Layer invite"]) {
+        s.run(`NS.openToolsPage("Home"); press(NS.windowState().homeLinks["${key}"])`);
+        expect(s.run(`local w = NS.windowState(); return tostring(w.tabs[w.currentTab].name ~= "Home" and w.tabs[w.currentTab].visible)`), `${rank} ${key}`).toBe("true");
+      }
+    }
+  });
+
+  it("explains empty standings and open raids in plain words, in every language", () => {
+    const s = addon();
+    expect(s.run(`return NS.standingProblemText("Ray")`)).toBe("Ray has no points yet. They show here once an officer gives EP or GP and shares the standings.");
+    expect(s.run(`return NS.publicRaids.statusText()`)).toContain("The Website button shows them now, without the companion.");
+    s.run(`NS.getSettings().language = "fr"; NS.getSettings().setupMode = "connected"`);
+    expect(s.run(`return NS.standingProblemText("Ray")`)).toContain("Les points de Discord ne sont pas encore");
+    s.run(`NS.getSettings().language = nil`);
   });
 });
 
@@ -261,6 +346,19 @@ describe("the raid night page", () => {
     expect(s.run(`return tostring(M.stepDone("raid")) .. " " .. F().body.text`)).toContain("Next raid: Molten Core");
     s.run(`GuildedRaids = nil; C_Calendar = nil; W.render()`);
     expect(s.run(`return M.render(F(), "raid", 100) .. " " .. F().body.text`)).toMatch(/^0 This game version has no guild calendar/);
+  });
+});
+
+// Only the guild master and the rank below open the officer tools, and a change counts on one PC (10.4.0 says so plainly).
+describe("who the officer tools are for", () => {
+  it("tells the guild leader on the last page, and a lower officer what to ask for", () => {
+    const s = addon();
+    s.run(`NS.runCommand("setup leader"); W.go(4)`);
+    expect(s.run(`return F().body.text`)).toContain("Give your officers that second rank in the guild window.");
+    s.run(`CHAT_LOG = {}; NS.runCommand("officer rank 2 on")`);
+    expect(s.chat().join("\n")).toContain("This counts on this PC only.");
+    s.run(`NS.runCommand("officer rank 2 off"); RANK = 2; CHAT_LOG = {}; NS.runCommand("start Test")`);
+    expect(s.chat().join("\n")).toContain("Ask your guild master for that rank.");
   });
 });
 

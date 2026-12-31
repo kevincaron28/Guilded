@@ -26,6 +26,10 @@ on:
         description: The full commit that store build was made from
         type: string
         required: true
+      update_commit:
+        description: The full commit to send, already merged to main. The one that was rehearsed, not simply the newest main
+        type: string
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -44,6 +48,7 @@ jobs:
       MODE: ${{ inputs.mode }}
       STORE_VERSION: ${{ inputs.store_version }}
       STORE_COMMIT: ${{ inputs.store_commit }}
+      UPDATE_COMMIT: ${{ inputs.update_commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,8 +57,12 @@ jobs:
       - name: Check that only code and pictures changed since the store build
         run: |
           set -euo pipefail
-          [[ "$STORE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::store_commit must be the full commit."; exit 1; }
-          git merge-base --is-ancestor "$STORE_COMMIT" HEAD || { echo "::error::That commit is not on main."; exit 1; }
+          for commit in "$STORE_COMMIT" "$UPDATE_COMMIT"; do
+            [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give both commits in full."; exit 1; }
+            git merge-base --is-ancestor "$commit" HEAD || { echo "::error::$commit is not on main."; exit 1; }
+          done
+          git merge-base --is-ancestor "$STORE_COMMIT" "$UPDATE_COMMIT" || { echo "::error::The update is older than the store build."; exit 1; }
+          git checkout --quiet --detach "$UPDATE_COMMIT"
           git diff --stat "$STORE_COMMIT" HEAD -- mobile | tail -40
           if ! git diff --quiet "$STORE_COMMIT" HEAD -- mobile/plugins mobile/modules mobile/react-native.config.js; then
             echo "::error::Native code changed since the store build. This needs a new store build."; exit 1

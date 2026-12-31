@@ -60,9 +60,11 @@ release when a newer one is sent. Reviews can take seven days or longer; ours to
 The way around it: 1.3.5 was built with the game's own update channel on (Expo project `trash-pull`, channel `game`, runtime version 1.3.5; build run
 52334026690). At launch the game asks for an update, waits up to 8 seconds and restarts with it, or uses it at the next launch.
 
-1. Merge the art with `version` still 1.3.5, native parts left out (the reminder's icon and the one-color launcher icon).
-2. Actions > "Trash Pull update without the store" with `store_version` 1.3.5 and `store_commit` 8c476913 in full: `check` (nothing sent, gives the size),
-   then `rehearsal`, played on the emulator with a build that reads the channel `game-rehearsal`.
+1. One branch holds the update, made from 1.3.5's own commit: `claude/trash-pull-1-3-5-update` (the art of #2097 and the ads fix of #2098, nothing else).
+   `version` stays 1.3.5; the reminder's icon and the one-color launcher icon are left out. It is rehearsed on a test phone first, on the channel
+   `game-rehearsal`. Merge it with a **merge commit, not a squash**, so that the rehearsed commit itself is on main.
+2. Actions > "Trash Pull update without the store" with `store_version` 1.3.5, `store_commit` 8c47691312ff696a99e6eb118adc5e823c66f312 and
+   `update_commit` = the rehearsed commit in full: `check` (nothing sent, gives the size).
 3. On Kevin's yes: `live`. Until 7 January only the testers have 1.3.5, so it reaches them alone. Kevin looks at the new art on his phone.
 4. Something wrong: `back` puts 1.3.5's own code out again.
 5. 7 January, on his yes: Publish 1.3.5. New players get the art when they first open the game.

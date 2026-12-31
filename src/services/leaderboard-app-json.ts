@@ -15,7 +15,7 @@ const nameOf = (player: LeaderPlayer) => player.displayName || player.character;
 export interface AppRun {
   runId: string; rank: number | null; points: number | null; dungeon: string; durationSec: number; endedAt: string;
   bosses: { killed: number; total: number } | null; targetSec: number | null; pace: string | null; notes: string[];
-  players: { name: string; className: string | null; role: string | null }[];
+  players: { name: string; className: string | null; role: string | null; hidden?: true }[];
 }
 export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRules, dungeon: string): AppRun {
   const basis = score ? scoreBasis(run, rules) : null;
@@ -23,7 +23,7 @@ export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRu
     runId: run.runId, rank, points: score?.points ?? null, dungeon, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
     bosses: bossTally(run.instanceId, run.evidence?.encounters) ?? null,
     targetSec: basis?.targetSec ?? null, pace: basis ? paceWords(t, basis) : null, notes: basis ? scoreNotes(t, run, basis) : [],
-    players: (run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null }))
+    players: (run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null, ...(player.hidden ? { hidden: true } : {}) }))
   };
 }
 

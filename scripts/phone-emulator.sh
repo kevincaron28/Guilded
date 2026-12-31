@@ -31,7 +31,7 @@ sound="-noaudio"
 if [ -n "${SOUND:-}" ]; then
   emulator -help-audio || true; export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=/tmp/fight.wav QEMU_WAV_FREQUENCY=44100; sound="-audio wav"
 fi
-nohup emulator -avd smoke -no-window -gpu swiftshader_indirect $sound -no-boot-anim -camera-back none \
+nohup emulator -avd smoke ${EMU_ARGS:-} -no-window -gpu swiftshader_indirect $sound -no-boot-anim -camera-back none \
   -no-snapshot -accel on >"$RUNNER_TEMP/emulator.log" 2>&1 &
 fail() { echo "::error::$1"; echo "--- emulator log"; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
 timeout 300 adb wait-for-device || fail "The emulator did not start within 5 minutes"
@@ -44,7 +44,8 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 status=0
-if [ "$MODE" = calendar ]; then
+if [ "$MODE" = update ]; then python3 "$here/update-rehearsal.py" "$pkg" "$out" "$here/trash-pull-walk-save.json" "$apk" || status=$?
+elif [ "$MODE" = calendar ]; then
   adb install -r -g "$apk"; adb root || true; sleep 6; adb wait-for-device
   adb shell "svc wifi disable; svc data disable; settings put global airplane_mode_on 1; iptables -I OUTPUT ! -o lo -p tcp -m multiport --dports 80,443 -j REJECT; iptables -I OUTPUT ! -o lo -p udp --dport 53 -j REJECT"
   adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1; sleep 25

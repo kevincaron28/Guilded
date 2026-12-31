@@ -259,11 +259,16 @@ local function onGive(sender)
   if not offered[who] or now() - offered[who] > 120 or (sentTo[who] and now() - sentTo[who] < 120) then return end
   local raids, codec = mayHandOver(sender), ns.bridgeCodec
   if #raids == 0 or not codec then return end
-  local ok, payload = pcall(codec.encode, raids)
-  if not ok then return end
-  local text = codec.escape(payload)
-  local parts = math.ceil(#text / CHUNK)
-  if parts > MAX_PARTS then return end
+  -- A big core's lists can be too long for one hand-over: the soonest raids go, the later ones when they come closer.
+  local text, parts
+  repeat
+    local ok, payload = pcall(codec.encode, raids)
+    if not ok then return end
+    text = codec.escape(payload)
+    parts = math.ceil(#text / CHUNK)
+    if parts > MAX_PARTS then raids[#raids] = nil end
+  until parts <= MAX_PARTS or #raids == 0
+  if #raids == 0 then return end
   sentTo[who] = now()
   for part = 1, parts do
     send(string.format("L1|%s|%d|%d|%s", heldStamp(), part, parts, string.sub(text, (part - 1) * CHUNK + 1, part * CHUNK)), "WHISPER", sender)

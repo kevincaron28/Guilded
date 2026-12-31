@@ -375,7 +375,7 @@ end
 
 local function requireOfficer()
   if not isOfficer() then
-    message(L("Officer or guild-master rank is required for this command."))
+    message(L("This is for officers: the guild master and the rank just below. Ask your guild master for that rank."))
     return false
   end
   return true
@@ -703,6 +703,28 @@ local function voidEntry(target)
   return true
 end
 
+-- /guilded void loot [player]: takes back the newest award of the loot list (or that player's). The row
+-- stays, marked voided: it no longer counts as a +1, and Discord drops it with the next upload.
+-- An award that cost GP is not touched here: /guilded void <player> gives the GP back.
+local function voidLoot(target)
+  local wanted = target and target ~= "" and string.lower(target) ~= "last" and normalizeName(target) or nil
+  for i = #db.loot, 1, -1 do
+    local row = db.loot[i]
+    if not row.voided and (not wanted or row.player == wanted) then
+      if (row.cost or 0) > 0 then
+        message(string.format(L("%s cost %s GP: take the GP back with /guilded void <player>."), tostring(row.item), tostring(row.cost)))
+        return
+      end
+      row.voided, row.voidedBy = now(), playerName()
+      logEvent("LOOTVOID", { id = row.id, name = row.player })
+      message(string.format(L("Taken back: %s -> %s. Discord drops it with the next upload."), tostring(row.item), tostring(row.player)))
+      if ns.onLootChange then pcall(ns.onLootChange) end
+      return true
+    end
+  end
+  message(L("There is no award to take back."))
+end
+
 -- LEDGER|<id>|<player>|<ep>|<gp>|<core id> and LEDGERVOID|<id>, from an officer in your group.
 -- Only officers keep them (they decide loot), and only until Discord has the entry.
 local function handlePeerLedger(text, channel, sender)
@@ -851,7 +873,7 @@ local function discardRaid()
     for _, entry in ipairs(account.ledger or {}) do if entry.raid == id and not entry.voided then entries = entries + 1 end end
   end
   local loot = 0
-  for _, row in ipairs(db.loot or {}) do if row.raid == id then loot = loot + 1 end end
+  for _, row in ipairs(db.loot or {}) do if row.raid == id and not row.voided then loot = loot + 1 end end
   if has(db.attendance[id]) or has(db.bosses[id]) or entries > 0 or loot > 0 then
     message(L("This raid already has attendance, bosses, EP/GP or loot: end it with /guilded end instead."))
     return
@@ -1210,7 +1232,7 @@ raidSummaryLines = function(raid)
   table.insert(lines, string.format("EP/GP: %d entries, %+d EP, %+d GP.", entries, ep, gp))
   local loot = {}
   for _, row in ipairs(db.loot or {}) do
-    if row.raid == raid.id then
+    if row.raid == raid.id and not row.voided then
       table.insert(loot, row.item .. " -> " .. row.player .. ((row.cost or 0) > 0 and (" (" .. row.cost .. " GP)") or ""))
     end
   end
@@ -1232,7 +1254,7 @@ local function raidHistoryLines(count)
     for _, account in pairs(db.epgp or {}) do
       for _, entry in ipairs(account.ledger or {}) do if entry.raid == raid.id and not entry.voided then ep = ep + (entry.epAmount or 0) end end
     end
-    for _, row in ipairs(db.loot or {}) do if row.raid == raid.id then loot = loot + 1 end end
+    for _, row in ipairs(db.loot or {}) do if row.raid == raid.id and not row.voided then loot = loot + 1 end end
     local when = util.whenText and util.whenText(raid.startedAt) or raid.startedAt
     table.insert(lines, string.format("%s - %s: %d attended, %d boss(es), %+d EP, %d loot%s", tostring(when or "?"), raid.title or "Raid",
       present, bosses, ep, loot, raid.endedAt and "" or " (running)"))
@@ -1274,7 +1296,7 @@ local function raidReportLines(count)
     end
   end
   for _, loot in ipairs(db.loot or {}) do
-    if loot.raid and inWindow[loot.raid] and loot.player then row(loot.player).loot = row(loot.player).loot + 1 end
+    if loot.raid and inWindow[loot.raid] and loot.player and not loot.voided then row(loot.player).loot = row(loot.player).loot + 1 end
   end
   for name, account in pairs(db.epgp or {}) do
     for _, entry in ipairs(account.ledger or {}) do
@@ -1704,6 +1726,8 @@ local function recordLoot(args)
     at = now(), by = playerName(), raid = activeRaid and activeRaid.id,
     boss = bosses and bosses[#bosses] and bosses[#bosses].name or nil }
   if ns.lootAwardQuote then row.pricing = ns.lootAwardQuote end
+  -- MS > OS rolls, +1: "main" counts as a +1 in this raid, "offspec" does not (Council.lua).
+  if ns.lootAwardResponse then row.response = ns.lootAwardResponse end
   table.insert(db.loot, row)
   logEvent("LOOT", row)
   send("LOOT|" .. name .. "|" .. item .. "|" .. row.cost)
@@ -1815,12 +1839,14 @@ local function officerCommand(args)
     local name = normalizeName(args[3])
     if not name then message(L("Usage: /guilded officer add||remove <name>")); return end
     db.settings.officers[name] = action == "add" or nil
+    if action == "add" then message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below.")) end
     message(string.format(action == "add" and L("%s added as an addon officer.") or L("%s removed as an addon officer."), name))
   elseif action == "rank" then
     local rank = tonumber(args[3])
     local on = string.lower(args[4] or "")
     if not rank or (on ~= "on" and on ~= "off") then message(L("Usage: /guilded officer rank <index> on|off")); return end
     db.settings.officerRanks[rank] = on == "on" or nil
+    message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below."))
     message(string.format(on == "on" and L("Guild rank index %s is now an officer rank.") or L("Guild rank index %s is no longer an officer rank."), tostring(rank)))
   else
     message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on||off | auto status||professions||epgp||promote||greet||all on||off"))
@@ -1848,6 +1874,7 @@ local function showFullHelp()
     message(L("Officer: /guilded award <name>|group <amount> [reason] | gp <name> <amount> [reason] | deduct <name> <amount> [reason] | gpdeduct <name> <amount> [reason]"))
     message(L("Officer: /guilded loot <name> <item> [cost] | export | attune <player> <key> [clear] | officer list||add||remove||rank"))
     message(L("Officer: /guilded void [player] - take back the newest EP/GP entry you made (for that player); Discord reverses it"))
+    message(L("Officer: /guilded void loot [player] - take back the newest item given (to that player) and its +1. The +1 count is kept by the officer who hands out the loot, so one officer does it for the whole raid"))
   end
   message(L("|cffffd100More|r"))
   for _, line in pairs(ns.commandHelp or {}) do
@@ -2210,7 +2237,7 @@ ns.MODULES = {
   { key = "raidrecap", name = "Raid recap", desc = "your raid night on one card: bosses, tries, loot, who came", commands = { "raidrecap" } },
   { key = "groupfinder", name = "Guild groups", desc = "the guild's open groups from the Discord group finder and the phone: join, leave, invite", commands = { "groups" } },
   { key = "worldpvp", name = "World PvP stats", desc = "open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish", commands = { "worldpvp", "wpvp", "enemies" } },
-  { key = "hardcore", name = "Hardcore death cards", desc = "on a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board", commands = { "hardcore" } },
+  { key = "hardcore", name = "Hardcore graveyard", desc = "on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord", commands = { "hardcore", "graveyard" } },
   { key = "duels", name = "Guild duels", desc = "duel results between guildmates and a leaderboard", commands = { "duels" } },
   { key = "imports", name = "Loot imports", desc = "softres.it lists and That's My BiS priorities", commands = { "import", "tmb" } },
 }
@@ -2430,7 +2457,8 @@ local function command(text)
   elseif action == "deduct" then if requireOfficer() then changeEpgp(args[2], args[3], table.concat(args, " ", 4), "ADJUSTMENT") end
   elseif action == "gpdeduct" then if requireOfficer() then changeEpgp(args[2], args[3], table.concat(args, " ", 4), "GP_DEDUCT") end
   elseif action == "loot" then if requireOfficer() then recordLoot(args) end
-  elseif action == "void" then if requireOfficer() then voidEntry(args[2]) end
+  elseif action == "void" then
+    if requireOfficer() then if string.lower(args[2] or "") == "loot" then voidLoot(args[3]) else voidEntry(args[2]) end end
   elseif action == "attune" and ns.attunements and (function()
       local sub = string.lower(args[2] or "")
       return sub == "auto" or sub == "track" or sub == "untrack" or sub == "tracked"

@@ -15,7 +15,10 @@ import { cleanCharacterName } from "../services/character-display.js";
 import { MemberAnswerError } from "../services/member-answer.js";
 import { createCoreOneOffRaid } from "../services/core-weekly-raids.js";
 import { minimumsText, parseMinimums } from "../services/core-minimums.js";
+import { extraLootRules, namesOnlyAMethod } from "../services/core-rules.js";
+import { shownSchedule } from "../services/core-weekly-time.js";
 import { runCoreEditor } from "./core-editor.js";
+import { pickCoreLoot } from "./core-loot.js";
 import { editCoreComposition, editCoreSchedule } from "./core-planning.js";
 import { officerId, officerModalId, parseOfficerId, parseOfficerModalId, type OfficerAction } from "../services/officer-buttons.js";
 import { guildService } from "./context.js";
@@ -167,6 +170,7 @@ function coreMenu(core: CoreMenuRow, lang: "en" | "fr") {
     button(officerId("core", core.id, "oneoff"), pick(lang, "➕ One-off raid", "➕ Raid ponctuel")),
     button(officerId("core", core.id, "size"), pick(lang, "📏 Size & roles", "📏 Taille et rôles"))
   ];
+  const loot = button(officerId("core", core.id, "loot"), pick(lang, "🎲 Loot method", "🎲 Méthode de butin"), ButtonStyle.Primary);
   const details = [button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"))];
   if (!core.archivedAt) details.unshift(button(officerId("core", core.id, "minimums"), pick(lang, "🎯 Apply minimums", "🎯 Minimums candidatures")));
   if (!core.applicationChannelId) details.push(button(officerId("core", core.id, "appchan"), pick(lang, "Create application channel", "Créer le salon de candidatures")));
@@ -174,7 +178,7 @@ function coreMenu(core: CoreMenuRow, lang: "en" | "fr") {
   details.push(core.archivedAt
     ? button(officerId("core", core.id, "unarchive"), pick(lang, "Unarchive", "Désarchiver"), ButtonStyle.Success)
     : button(officerId("core", core.id, "archive"), pick(lang, "Archive core", "Archiver"), ButtonStyle.Danger));
-  return core.archivedAt ? [row(...details)] : [row(...manage), row(...details)];
+  return core.archivedAt ? [row(...details)] : [row(...manage), row(loot, ...details.splice(0, 2)), row(...details)];
 }
 
 const coreLine = (core: CoreMenuRow & { name: string; applyMinLevel?: number | null; applyMinItemLevel?: number | null; applyNeedEnchants?: boolean }, lang: "en" | "fr") =>
@@ -383,6 +387,10 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
       }
       return;
     }
+    case "loot":
+      // The core's one loot method: its card, its raids and its recruiting post follow (commands/core-loot.ts).
+      await pickCoreLoot(interaction, guildId, core.id);
+      return;
     case "oneoff":
       if (core.archivedAt) { await reply(interaction, pick(lang, "This core is archived: unarchive it first.", "Ce core est archivé : désarchive-le d'abord.")); return; }
       await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id, "oneoff")).setTitle(pick(lang, "One-off raid", "Raid ponctuel")).addComponents(
@@ -400,7 +408,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
       await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id)).setTitle(pick(lang, "Edit core details", "Modifier le core")).addComponents(
         field("name", pick(lang, "Name", "Nom"), core.name, true, TextInputStyle.Short, 50),
         field("schedule", pick(lang, "Schedule (shown on the roster)", "Horaire (affiché sur le roster)"), core.schedule ?? "", false),
-        field("loot", pick(lang, "Loot rules summary", "Résumé des règles de butin"), core.lootRulesNote ?? "", false, TextInputStyle.Paragraph, 300),
+        field("loot", pick(lang, "Extra loot rules (optional, not the method)", "Règles de butin en plus (pas la méthode)"), extraLootRules(core.lootRulesNote) ?? "", false, TextInputStyle.Paragraph, 300),
         field("officer", pick(lang, "Core officer role (name, id or none)", "Rôle officier du core (nom, id ou aucun)"), core.officerRoleId ? interaction.guild?.roles.cache.get(core.officerRoleId)?.name ?? core.officerRoleId : "", false, TextInputStyle.Short, 100)));
       return;
     case "archive":
@@ -654,9 +662,12 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
     const officerText = interaction.fields.getTextInputValue("officer");
     const role = interaction.guild ? resolveRole(officerText, interaction.guild.roles) : { id: null };
     if (!role) throw new Error(pick(lang, "I could not find that role. Use its exact name, a mention or its id, or \"none\".", "Rôle introuvable. Utilise son nom exact, une mention, son id, ou « aucun »."));
+    // A loot method typed here ("MS>OS +1") would be a second one next to the setting: it is not kept, and the answer has the button that sets it.
+    const typedLoot = interaction.fields.getTextInputValue("loot").trim().slice(0, 300);
+    const methodTyped = namesOnlyAMethod(typedLoot);
     const data = {
       name, schedule: interaction.fields.getTextInputValue("schedule").trim().slice(0, 100) || null,
-      lootRulesNote: interaction.fields.getTextInputValue("loot").trim().slice(0, 300) || null, officerRoleId: role.id
+      lootRulesNote: extraLootRules(typedLoot), officerRoleId: role.id
     };
     await deps.db.raidCore.update({ where: { id: core.id }, data });
     await audit(deps, guildId, actorId, "CORE_OFFICER", core.id, {
@@ -667,7 +678,16 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
       await renameCoreDiscord(interaction.guild, { ...core, name, officerRoleId: role.id }, await coreChannelLanguage(deps.db, guildId), core.name);
     }
     await deps.refreshCore(interaction, guildId, core.id);
-    await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${name}**` });
+    const shown = data.schedule !== core.schedule && core.weeklySchedule && data.schedule !== core.weeklySchedule ? shownSchedule({ schedule: core.weeklySchedule, weeklySchedule: core.weeklySchedule }, lang) : null;
+    await interaction.editReply({
+      content: [`✅ ${pick(lang, "Updated", "Mis à jour")}: **${name}**`,
+        methodTyped ? pick(lang, `“${typedLoot}” is a loot method, so I did not save it as an extra rule. This core's method is set with the button below.`,
+          `« ${typedLoot} » est une méthode de butin, alors je ne l'ai pas gardé comme règle en plus. La méthode de ce core se choisit avec le bouton ci-dessous.`) : "",
+        shown ? pick(lang, `The schedule text changed on the card only: raids are still made for ${shown}. Change that with 📅 Raid dates.`,
+          `Le texte de l'horaire change sur la carte seulement : les raids sont encore créés pour ${shown}. Ça se change avec 📅 Dates de raid.`) : ""].filter(Boolean).join("\n"),
+      ...(methodTyped ? { components: [row(button(officerId("core", core.id, "loot"), pick(lang, "🎲 Loot method", "🎲 Méthode de butin"), ButtonStyle.Primary))] } : {}),
+      allowedMentions: { parse: [] }
+    });
   } catch (error) {
     await interaction.editReply({ content: `⚠️ ${error instanceof Error ? error.message : pick(lang, "Could not save.", "Enregistrement impossible.")}` });
   }

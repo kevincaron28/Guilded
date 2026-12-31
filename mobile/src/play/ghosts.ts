@@ -1,7 +1,7 @@
-// Guildmates' ghosts (engine 3): today's best finished runs of the guild, replayed step by step beside mine on the same day's seed.
+// Guildmates' ghosts: today's best finished runs of the guild, replayed step by step beside mine on the same day's seed.
 // They are pictures only: a ghost never touches my run (each plays in its own copy of the crypt), and they show on the map and
 // as party frames. The bot sends their logs with the board (GET /api/v1/me/daily-run, `ghosts`).
-import { choose, createRun, decodeLog, reroll, step, type HeroId, type RunLog, type RunState } from "./engine";
+import { LEGACY_ENGINE, choose, createDailyRun, decodeLog, reroll, step, type HeroId, type RunLog, type RunState } from "./engine";
 
 export interface GhostSource { name: string; hero: string; log: string }
 
@@ -20,7 +20,8 @@ export class Ghost {
     if (!log) throw new Error("Not a log.");
     this.name = source.name;
     this.log = log;
-    this.run = createRun(seed, log.hero);
+    // The crypt the log was played in (the short crypt rush since engine 4), as replay() does for the score.
+    this.run = createDailyRun(seed, log.hero, log.v ?? LEGACY_ENGINE);
     this.left = log.moves[1] ?? 0;
   }
 

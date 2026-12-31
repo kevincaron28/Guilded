@@ -297,12 +297,15 @@ export function runSetOf(ids) {
 /** The parked guilds to try this sync: not waiting out a dead end for the same run set, least recently tried first, at most `max`. */
 export function chooseParked(record, candidates, nowMs = Date.now(), max = MAX_PER_SYNC) {
   const outcomes = record?.outcomes ?? {};
+  const triedAt = (entry) => { const at = Number(outcomes[compactKey(entry.key)]?.at ?? 0); return at > nowMs ? 0 : at; };
   return candidates
     .filter((entry) => {
       const last = outcomes[compactKey(entry.key)];
-      return !(last && last.kind !== "ok" && last.runSet === runSetOf(entry.ids) && nowMs - Number(last.at ?? 0) < RETRY_MS);
+      // A time in the future was saved while the PC clock was wrong: it says nothing about when the guild was last asked.
+      const waited = nowMs - Number(last?.at ?? 0);
+      return !(last && last.kind !== "ok" && last.runSet === runSetOf(entry.ids) && waited >= 0 && waited < RETRY_MS);
     })
-    .sort((a, b) => Number(outcomes[compactKey(a.key)]?.at ?? 0) - Number(outcomes[compactKey(b.key)]?.at ?? 0))
+    .sort((a, b) => triedAt(a) - triedAt(b))
     .slice(0, max);
 }
 

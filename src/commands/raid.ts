@@ -45,7 +45,8 @@ import { editionClass, editionClasses } from "../services/edition-facts.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
-import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
+import { raidLootLine } from "../services/core-loot.js";
+import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
 import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
@@ -307,13 +308,14 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     // (17 Dec 2026 live test) A shared raid's partner waitlisters move up before the sign-ups below are read, so the host's own
     // post shows them signed up too (it was drawn before syncAllianceMirrors promoted them). A failure never blocks the post.
     if (raid.allianceId && raid.status === "PLANNED") await promoteAllianceWaitlist(discordGuild.client, raidId).catch((error: unknown) => console.warn("Alliance waitlist not moved up", error));
-    const lang = asLang((await guildService.getSettings(guildId))?.language);
+    const guildSettings = await guildService.getSettings(guildId);
+    const lang = asLang(guildSettings?.language);
     const everyone = await raidService.signups(raidId, guildId);
     // "Can't come" answers, for the post's Declined list (the signups above leave them out).
     const declined = await prisma.raidSignup.findMany({ where: { raidId, status: "CANCELLED" }, orderBy: { cancelledAt: "desc" }, take: 100,
       select: { memberId: true, characterName: true, role: true, member: { select: { displayName: true } } } });
     const core = raid.coreId
-      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, raidSize: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
+      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, raidSize: true, lootMode: true, reservesPerPlayer: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
       : null;
     // A core raid shows the character each core member brings to this core ("Kevin · Thrall").
     const coreLabel = new Map(core?.members.map((m) => [m.memberId, coreSpotLabel(m)]) ?? []);
@@ -332,7 +334,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
       coreOnly: isPrivateRaid(raid),
-      ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
+      ...(raid.open || (raid.lootMethod && !core) ? { openRaid: { open: raid.open, loot: raidLootLine(lang, raid, null), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).
@@ -345,7 +347,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone))),
       // Alliance raids (10.1): the other guilds' sign-ups, tagged with their guild.
       ...await allianceSignupRows(prisma, raidId)],
-      core: core ? { name: core.name, members: core.members.map((m) => {
+      core: core ? { name: core.name, loot: raidLootLine(lang, raid, core, guildSettings?.lootMode), members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,
           kind: m.role === "DPS" && character ? dpsKind(character.className, character.spec) : null };

@@ -113,6 +113,11 @@ export const addonLootSchema = z.object({
   awardedAt: z.coerce.date().optional(),
   raidRef: z.string().min(1).optional(),
   boss: z.string().min(1).optional(),
+  // MS > OS rolls, +1 (sent by addons after 10.4.0): whether the item was won for main spec (it counts as a +1),
+  // off-spec, or given to someone who did not ask for it (enchanter, bank). Absent elsewhere.
+  response: z.enum(["main", "offspec", "other"]).optional().catch(undefined),
+  // Taken back in game (/guilded void loot): never stored, and removed when it was.
+  voided: z.boolean().optional().catch(undefined),
   pricing: z.object({
     preset: z.literal("december-flat-v1"), revision: z.number().int().min(0),
     edition: z.string().min(1).max(32), coreId: z.string().min(1).max(100),

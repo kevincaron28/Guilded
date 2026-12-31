@@ -66,6 +66,7 @@ privacy boundaries and the two-client acceptance test.
 | RaidCheck.lua | `consumables` | (none) | 24 Dec 2026: the raid night check at the bottom of the officers' Raid page and `/guilded raidcheck`: who of the next raid's signed-up raiders lacks a flask or food (the last scan on this PC or the bot, the newer one), what fits them, its lowest auction house price and up to three guild crafters. Reads `GuildedRaidCheck` from the companion (officers' files only); never buys, whispers or posts |
 | RaidSupplies.lua | `raidsupplies` | (none) | 24 Dec 2026: `/guilded supplies` and the Supplies button under the next raid on the Raid sign-up page: how many flasks and food its raiders need, price, guild bank stock, crafters, who brings some, and - / + for "I'll bring". Reads `GuildedRaidSupplies` from the companion, writes `db.supplyAnswers["raid:item"]` (latest change wins); nothing is bought, traded or whispered |
 | RaidRecap.lua | `raidrecap` | (none) | 24 Dec 2026: the raid recap card and `/guilded raidrecap [on/off/sample]`: the last raid night of this character with each boss killed or its best try, tries, loot and who came. Fed by RaidProgress.lua (`onKill`, `onWipe`) and `ENCOUNTER_LOOT_RECEIVED`; keeps 12 nights in `db.raidRecap`. Opens by itself after a minute outside the raid (own switch on the card); nothing is posted without a click on Share, and nobody is listed as absent |
+| LeaderSetup.lua | always on | (none) | 26 Dec 2026: the guild leader pages of the first-run window (FirstRunSetup.lua draws it) and `/guilded setup leader`: add the Discord bot (address to copy), pick the loot rule (LocalGuild.lua), put the first raid night in the guild calendar (Calendar.lua), one line for guild chat. Officers only; the calendar event and the chat line go out only from their own button |
 | ConsumableData.lua | with `consumables` | (none) | Spell ids of flasks, augment and vantus runes and raid buffs, and the food icons (from Ready Check Consumables, MIT) |
 | Ready.lua | always on | Guilded (`CONSUME\|`) | The Ready page and `/guilded ready`: runs on every ready check by itself, each addon reports what it carries |
 | Sim.lua | `sim` | (none) | Test raid / dungeon run for officers |
@@ -75,6 +76,8 @@ privacy boundaries and the two-client acceptance test.
 | GuildMap.lua | `guildmap` | GuildedMap | 5.0: guildmates as dots on the world map and minimap (`P\|map\|x\|y\|class\|level`, `G` = gone, `Q` = rate-limited position refresh); `/guilded map share\|show on\|off` |
 | Scores.lua | `scores` | GuildedScore | 5.0: a dungeon score per player from recorded runs (best run per dungeon), on tooltips; `S\|score\|dungeons`; `/guilded score [player\|top]` |
 | GuildLog.lua | `guildlog` | (none) | 7.5.0: the game's guild event log saved past its short window; `/guilded guildlog` |
+| Hardcore.lua | `hardcore` | (none) | 10.1: the player's own Hardcore characters, their time alive (after `/played`, plus the time seen since) and their death; uploaded for the Discord death card and boards; `/guilded hardcore on/off` |
+| Graveyard.lua | `hardcore` | GuildedHC | 26 Dec 2026: the Hardcore page under Guild and `/guilded graveyard [sample]`: the guild's fallen and who is longest alive, from guildmates' addons (`A` living, `D` fallen, `Q` digest question at login, `X` stopped sharing) and the game's own death line for guild members. Listed only on a Hardcore character; silent on every other one. The file header says what it can and cannot know |
 | Recruit.lua | `recruit` | GuildedRec | 7.5.0: officers' prospect list (the automatic welcome whisper was removed in 9.2) |
 | ChatTags.lua | `chattags` | (none) | 7.5.0: personal opt-in, an alt's main name in guild/officer chat from the standings' account groups |
 | GuildBank.lua | `guildbank` | (none) | 7.5.0: snapshot of the viewable guild bank tabs and gold when opened; `/guilded gbank` |
@@ -85,6 +88,8 @@ privacy boundaries and the two-client acceptance test.
 | GameAchievements.lua | `milestones` | (none) | 9.1: records every WoW Forever in-game achievement (category 15425 skipped) as an `ach` milestone with its name and date, silently at the first scan, the newest announced; uploaded with the milestones |
 | SecretAchievements.lua | `milestones` | (none) | 16 Nov 2026: secret achievements recorded as `secret` milestones (first: killed by the Son of Arugal); no combat log: a read-only poll of units attacking the player, matched at PLAYER_DEAD; one line per new "killed by" secret |
 | Minimap.lua | always on | (none) | Minimap button and tools window |
+| LootAnswers.lua | with the Loot and Council pages | (none) | 26 Dec 2026: the live bids or council answers as rows (rank, player, answer, PR, notes) with an Award or Vote button each, 6 a page; the first press asks "Confirm?" for that player, the second runs the module's own `award` command |
+| StandingsTable.lua | with the Standings page | (none) | 26 Dec 2026: the standings as a table on the Guild page (rank, player in class color, PR, EP, GP, last raid when one is recorded), 15 a page; Minimap.lua gives it the list |
 
 ## Local guild and loot rolls
 
@@ -100,7 +105,7 @@ live only in the separate Guilded Games addon (/ggames); Guilded has no games co
 
 Officer-run GP bidding: `/guilded bid start <min GP> <item> [seconds]` opens it
 for the raid (addon users get a popup, pugs whisper a number), highest PR
-breaks ties, then the earliest bid. `award` records the loot and GP through
+breaks ties, then the earliest bid. `award [player]` (the leader, or another bidder at their own bid) records the loot and GP through
 Core's own commands.
 
 ## Recipes.lua

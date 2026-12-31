@@ -634,7 +634,8 @@ async function route(request, env, ctx) {
     const api = apiMethods.has(url.pathname);
     const health = url.pathname === "/health";
     // Public guild pages, served by the bot (docs/GUILD_PAGES_DESIGN.md). Guilded host only.
-    const guildPage = !creator && /^\/g\/[a-z0-9-]{1,40}\/?$/.test(url.pathname);
+    // guild.json is the same page as data for the phone app (guild-page.ts); until 31 December 2026 it was 404 here, so the app's guild page never opened.
+    const guildPage = !creator && /^\/g\/[a-z0-9-]{1,40}(?:\/|\/guild\.json)?$/.test(url.pathname);
     // Signed-in website pages (7.0): Discord sign-in, recruitment, the player's page and the public
     // dungeon leaderboards. Rendered by the bot; the session cookie is for this host only.
     // Inside an edition's section only the public data pages exist (checked above).

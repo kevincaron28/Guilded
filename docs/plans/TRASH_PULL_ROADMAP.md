@@ -67,7 +67,7 @@ A program that plays by itself can't be fully stopped, which is why prizes are l
 
 **Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
 
-- [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
+- [x] Fixed 31 December 2026, in the app after the first public version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replayed one-minute runs with the old six-minute rules, so their Health and path were wrong. They now play in the crypt their run was made in. Scores were never affected.
 
 ## Powers that belong to one class (asked 27 December 2026)
 

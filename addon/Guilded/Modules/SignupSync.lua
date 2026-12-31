@@ -228,7 +228,8 @@ local offered, offers, chosen, incoming, answeredQuestion, sentTo = {}, nil, nil
 
 local function onAsk(sender, stamp)
   local mine = heldStamp()
-  if not mine or (stamp ~= "0" and stamp >= mine) or #mayHandOver(sender) == 0 then return end
+  local last = offered[short(sender)]
+  if not mine or (stamp ~= "0" and stamp >= mine) or (last and now() - last < 60) or #mayHandOver(sender) == 0 then return end
   after(1 + math.random() * 8, function() offered[short(sender)] = now(); send("O1|" .. mine, "WHISPER", sender) end)
 end
 

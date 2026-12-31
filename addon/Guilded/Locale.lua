@@ -8,6 +8,24 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Rolls that end on a timer (Modules/LootRoll.lua).
+  ["%d seconds left to roll: %s."] = "Encore %d secondes pour lancer les d\195\169s : %s.",
+  ["Nobody rolled in time: %s."] = "Personne n'a lanc\195\169 les d\195\169s \195\160 temps : %s.",
+  ["Start the roll again, or award the item yourself."] = "Relance le jet, ou donne l'objet toi-m\195\170me.",
+  ["Time is up. Did not roll: %s."] = "C'est fini. N'ont pas lanc\195\169 les d\195\169s : %s.",
+  ["No loot roll is running."] = "Aucun jet de butin en cours.",
+  ["Usage: /guilded lootroll time <10 to 120 seconds>"] = "Utilisation : /guilded lootroll time <10 \195\160 120 secondes>",
+  ["A loot roll ends after %d seconds."] = "Un jet de butin finit apr\195\168s %d secondes.",
+  ["Waiting for rolls (%ds left): %s"] = "Jets attendus (encore %ds) : %s",
+  ["/guilded lootroll [end||cancel] - the running loot roll: who has not rolled, end it now or cancel it; /guilded lootroll time <seconds> sets how long a roll lasts"] = "/guilded lootroll [end||cancel] - le jet de butin en cours : qui n'a pas lanc\195\169 les d\195\169s, le finir maintenant ou l'annuler ; /guilded lootroll time <secondes> r\195\168gle la dur\195\169e d'un jet",
+  ["%s: not in the group, so not in the roll: %s."] = "%s : pas dans le groupe, donc pas dans le jet : %s.",
+  ["Nobody here reserved it. Hand it out like any other item."] = "Personne ici ne l'a r\195\169serv\195\169. Donne-le comme n'importe quel autre objet.",
+  ["%s: only %s is here with a reserve for it."] = "%s : seulement %s est ici avec une r\195\169serve dessus.",
+  ["rolling, %ds left"] = "jet en cours, encore %ds",
+  ["Loot rolls"] = "Jets de butin",
+  ["Time to roll"] = "Temps pour lancer les d\195\169s",
+  ["How long players have to /roll when you start a roll for an item. Who has not rolled by then is out."] = "Le temps que les joueurs ont pour faire /roll quand tu lances un jet pour un objet. Qui n'a pas lanc\195\169 les d\195\169s \195\160 la fin est hors du jet.",
+  ["%d seconds"] = "%d secondes",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -556,7 +574,6 @@ local FR = {
   ["? = not checked. It needs a group, and the game hides some buffs."] = "? = non v\195\169rifi\195\169. Il faut un groupe, et le jeu cache certains effets.",
   ["This code excludes per-character imported loot history. Back up the character's SavedVariables/Guilded.lua file separately."] = "Ce code exclut l'historique de butin import\195\169 propre au personnage. Sauvegarde aussi son fichier SavedVariables/Guilded.lua.",
   ["Start a raid with /guilded start before using the pricing preset."] = "D\195\169marre un raid avec /guilded start avant d\226\128\153utiliser le pr\195\169r\195\169glage de prix.",
-  ["EPGP tie: eligible players /roll 100. Ties roll again."] = "\195\137galit\195\169 EPGP : les joueurs concern\195\169s font /roll 100. Relance en cas d\226\128\153\195\169galit\195\169.",
   ["Priority is tied. Finish the visible roll before awarding."] = "Priorit\195\169s \195\169gales. Termine le jet visible avant d\226\128\153attribuer le butin.",
   ["Highest priority: %s. Confirm the item is usable and tradable, then /guilded council award."] = "Priorit\195\169 maximale : %s. V\195\169rifie que l\226\128\153objet est utilisable et \195\169changeable, puis /guilded council award.",
   ["Award the highest-priority player or the visible roll winner."] = "Attribue au joueur prioritaire ou au gagnant du jet visible.",
@@ -1732,6 +1749,24 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Rolls that end on a timer (Modules/LootRoll.lua).
+  ["%d seconds left to roll: %s."] = "Noch %d Sekunden zum W\195\188rfeln: %s.",
+  ["Nobody rolled in time: %s."] = "Niemand hat rechtzeitig gew\195\188rfelt: %s.",
+  ["Start the roll again, or award the item yourself."] = "Starte den Wurf noch einmal oder vergib den Gegenstand selbst.",
+  ["Time is up. Did not roll: %s."] = "Die Zeit ist um. Nicht gew\195\188rfelt: %s.",
+  ["No loot roll is running."] = "Es l\195\164uft kein Beutewurf.",
+  ["Usage: /guilded lootroll time <10 to 120 seconds>"] = "Verwendung: /guilded lootroll time <10 bis 120 Sekunden>",
+  ["A loot roll ends after %d seconds."] = "Ein Beutewurf endet nach %d Sekunden.",
+  ["Waiting for rolls (%ds left): %s"] = "Warte auf W\195\188rfe (noch %ds): %s",
+  ["/guilded lootroll [end||cancel] - the running loot roll: who has not rolled, end it now or cancel it; /guilded lootroll time <seconds> sets how long a roll lasts"] = "/guilded lootroll [end||cancel] - der laufende Beutewurf: wer noch nicht gew\195\188rfelt hat, jetzt beenden oder abbrechen; /guilded lootroll time <Sekunden> stellt die Dauer ein",
+  ["%s: not in the group, so not in the roll: %s."] = "%s: nicht in der Gruppe, also nicht im Wurf: %s.",
+  ["Nobody here reserved it. Hand it out like any other item."] = "Niemand hier hat es reserviert. Vergib es wie jeden anderen Gegenstand.",
+  ["%s: only %s is here with a reserve for it."] = "%s: Nur %s ist hier und hat es reserviert.",
+  ["rolling, %ds left"] = "es wird gew\195\188rfelt, noch %ds",
+  ["Loot rolls"] = "Beutew\195\188rfe",
+  ["Time to roll"] = "Zeit zum W\195\188rfeln",
+  ["How long players have to /roll when you start a roll for an item. Who has not rolled by then is out."] = "Wie lange Spieler Zeit f\195\188r /roll haben, wenn du einen Wurf um einen Gegenstand startest. Wer bis dahin nicht gew\195\188rfelt hat, ist raus.",
+  ["%d seconds"] = "%d Sekunden",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -2642,7 +2677,6 @@ local DE = {
   ["EPGP"] = "EPGP",
   ["EPGP priority (set prices)"] = "EPGP-Priorit\195\164t (feste Preise)",
   ["EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it."] = "EPGP-Priorit\195\164t: Jeder Gegenstand hat einen festen GP-Preis und geht an den Interessenten mit dem h\195\182chsten PR (EP/GP).",
-  ["EPGP tie: eligible players /roll 100. Ties roll again."] = "EPGP-Gleichstand: Berechtigte Spieler /roll 100. Bei Gleichstand erneut w\195\188rfeln.",
   ["error"] = "Fehler",
   ["Estimated public score / recorded duration"] = "Gesch\195\164tzte \195\182ffentliche Wertung / aufgezeichnete Dauer",
   ["every core"] = "jeder Stammgruppe",
@@ -3448,7 +3482,6 @@ local DE = {
   ["%s has no bid on %s."] = "%s hat nicht auf %s geboten.",
   ["Wait for the pending operation to be verified."] = "Warte, bis der offene Vorgang gepr\195\188ft wurde.",
   ["Waiting for an online officer to share Discord guild data. The Windows companion is optional."] = "Warte auf einen Offizier, der online ist und Discord-Gildendaten teilt. Der Windows-Companion ist optional.",
-  ["Waiting for rolls:"] = "Warte auf W\195\188rfe:",
   ["waiting for the first pull"] = "warte auf den ersten Pull",
   ["waiting to sync"] = "warte auf Synchronisierung",
   ["Wanted by"] = "Gew\195\188nscht von",
@@ -5005,6 +5038,24 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Rolls that end on a timer (Modules/LootRoll.lua).
+  ["%d seconds left to roll: %s."] = "Quedan %d segundos para tirar: %s.",
+  ["Nobody rolled in time: %s."] = "Nadie tir\195\179 a tiempo: %s.",
+  ["Start the roll again, or award the item yourself."] = "Repite la tirada o entrega el objeto t\195\186 mismo.",
+  ["Time is up. Did not roll: %s."] = "Se acab\195\179 el tiempo. No tiraron: %s.",
+  ["No loot roll is running."] = "No hay ninguna tirada de bot\195\173n en curso.",
+  ["Usage: /guilded lootroll time <10 to 120 seconds>"] = "Uso: /guilded lootroll time <10 a 120 segundos>",
+  ["A loot roll ends after %d seconds."] = "Una tirada de bot\195\173n termina tras %d segundos.",
+  ["Waiting for rolls (%ds left): %s"] = "Esperando tiradas (quedan %ds): %s",
+  ["/guilded lootroll [end||cancel] - the running loot roll: who has not rolled, end it now or cancel it; /guilded lootroll time <seconds> sets how long a roll lasts"] = "/guilded lootroll [end||cancel] - la tirada en curso: qui\195\169n no ha tirado, terminarla ya o cancelarla; /guilded lootroll time <segundos> fija cu\195\161nto dura",
+  ["%s: not in the group, so not in the roll: %s."] = "%s: no est\195\161n en el grupo, as\195\173 que no entran en la tirada: %s.",
+  ["Nobody here reserved it. Hand it out like any other item."] = "Nadie aqu\195\173 lo reserv\195\179. Rep\195\161rtelo como cualquier otro objeto.",
+  ["%s: only %s is here with a reserve for it."] = "%s: solo %s est\195\161 aqu\195\173 con una reserva.",
+  ["rolling, %ds left"] = "tirando, quedan %ds",
+  ["Loot rolls"] = "Tiradas de bot\195\173n",
+  ["Time to roll"] = "Tiempo para tirar",
+  ["How long players have to /roll when you start a roll for an item. Who has not rolled by then is out."] = "Cu\195\161nto tiempo tienen los jugadores para hacer /roll cuando inicias una tirada por un objeto. Quien no haya tirado queda fuera.",
+  ["%d seconds"] = "%d segundos",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -5915,7 +5966,6 @@ local ES = {
   ["EPGP"] = "EPGP",
   ["EPGP priority (set prices)"] = "Prioridad EPGP (precios fijos)",
   ["EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it."] = "Prioridad EPGP: cada objeto tiene un precio fijo de GP y se entrega al interesado con el PR (EP/GP) m\195\161s alto.",
-  ["EPGP tie: eligible players /roll 100. Ties roll again."] = "Empate EPGP: los jugadores elegibles usan /roll 100. Repetid si hay empate.",
   ["error"] = "error",
   ["Estimated public score / recorded duration"] = "Puntuaci\195\179n p\195\186blica estimada / duraci\195\179n registrada",
   ["every core"] = "cada equipo",
@@ -6721,7 +6771,6 @@ local ES = {
   ["%s has no bid on %s."] = "%s no ha pujado por %s.",
   ["Wait for the pending operation to be verified."] = "Espera a que se verifique la operaci\195\179n pendiente.",
   ["Waiting for an online officer to share Discord guild data. The Windows companion is optional."] = "Esperando a que un oficial conectado comparta los datos de hermandad de Discord. El companion de Windows es opcional.",
-  ["Waiting for rolls:"] = "Esperando tiradas:",
   ["waiting for the first pull"] = "esperando al primer combate",
   ["waiting to sync"] = "esperando sincronizaci\195\179n",
   ["Wanted by"] = "Lo quiere",
@@ -8632,7 +8681,6 @@ FR["Tie at %d: %s. Only these players /roll 100 again."] = "\195\137galit\195\16
 FR["Roll winner: %s (%d including SR+). Award the item separately."] = "Gagnant du jet : %s (%d avec SR+). Attribuez l'objet s\195\169par\195\169ment."
 FR["Roll winner: %s (%d). Award the item separately."] = "Gagnant du jet : %s (%d). Attribuez l'objet s\195\169par\195\169ment."
 FR["Loot roll cancelled."] = "Jet de butin annul\195\169."
-FR["Waiting for rolls:"] = "Jets attendus :"
 FR["Loot roll unavailable. Reload the complete Guilded addon."] = "Jet de butin indisponible. Recharge l'addon Guilded complet."
 FR["Finish the pending loot roll or use /guilded lootroll cancel."] = "Termine le jet de butin ou utilise /guilded lootroll cancel."
 FR["Join a party or raid before starting a loot roll."] = "Rejoins un groupe ou raid avant de lancer un jet de butin."

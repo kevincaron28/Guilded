@@ -83,6 +83,46 @@ describe("preset priority awards", () => {
   });
 });
 
+describe("plain priority loot with exactly the same PR", () => {
+  function plain(channel: "RAID" | "TEST" = "RAID") {
+    const s = withCouncil(channel);
+    s.run(`DB = {}; NS.getDb = function() return DB end; TIMERS = {}; C_Timer = { After = function(_, fn) TIMERS[#TIMERS + 1] = fn end }`);
+    s.load("Modules/LootRoll.lua");
+    s.run(`PR.Ann = 9; NS.council.startPriority("Sword", 75, 30); NS.council.addResponse("Bob", "want"); NS.council.addResponse("Ann", "want"); NS.council.addResponse("Cy", "want")`);
+    return s;
+  }
+  it("rolls between the tied players instead of paying the fastest click, then awards the winner by itself", () => {
+    const s = plain();
+    council(s, "close");
+    expect(s.run("return #RAN")).toBe("0");
+    expect(s.run(`return table.concat(NS.council.current.tiePlayers, ",") .. "|" .. NS.council.headText()`)).toMatch(/^(Ann,Bob|Bob,Ann)\|.*rolling, 30s left/);
+    council(s, "award"); // the roll is on: nothing is handed out early
+    expect(s.run("return #RAN")).toBe("0");
+    s.run(`NS.lootRoll.receive("Cy", 99, 1, 100); NS.lootRoll.receive("Bob", 20, 1, 100); NS.lootRoll.receive("Ann", 80, 1, 100)`);
+    expect(s.run(`return RAN[1] .. "|" .. RAN[2] .. "|" .. tostring(NS.council.current)`)).toBe("loot Ann Sword 75|gp Ann 75 Priority: Sword|nil");
+  });
+  it("rolls again after nobody rolled, and an officer can still name somebody", () => {
+    const s = plain();
+    council(s, "close");
+    s.run(`local t = TIMERS; TIMERS = {}; for _, fn in ipairs(t) do fn() end`);
+    expect(s.run("return tostring(NS.lootRoll.session) .. #RAN")).toBe("nil0");
+    council(s, "award");
+    expect(s.run("return tostring(NS.lootRoll.session ~= nil) .. #RAN")).toBe("true0");
+    council(s, "award Cy 10");
+    expect(s.run("return RAN[1] .. tostring(NS.lootRoll.session)")).toBe("loot Cy Sword 10nil");
+  });
+  it("still awards at once when one player is ahead, and in a test raid", () => {
+    const s = plain();
+    s.run(`PR.Ann = 12`);
+    council(s, "close");
+    expect(s.run("return RAN[1]")).toBe("loot Ann Sword 75");
+    s.close();
+    const test = plain("TEST");
+    council(test, "close");
+    expect(test.run("return #RAN")).toBe("2");
+  });
+});
+
 describe("Council.lua officer side", () => {
   it("refuses outside a group and for non-officers", () => {
     let s = withCouncil("NONE");

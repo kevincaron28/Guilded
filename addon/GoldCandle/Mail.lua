@@ -443,71 +443,56 @@ function ns.mailAltList()
   return out
 end
 
--- (0.6.2) The To box: the name without the dash, and the box wide enough to show it whole. The game's box is narrow
--- and showed the end of a long Forever name ("wski Holyroller"), so alts that share a first name looked alike. It
--- widens up to the Postage label and, past that, uses a smaller font; it is fitted again when the text changes.
-local toBox = {}
-local function postageLeft(box)
-  local frame = SendMailFrame
-  if frame and frame.GetRegions then
-    for _, r in ipairs({ frame:GetRegions() }) do
-      if r and r.GetObjectType and r:GetObjectType() == "FontString" and r.GetText and POSTAGE_COLON and r:GetText() == POSTAGE_COLON and r.GetLeft then
-        return r:GetLeft()
+-- The To box: the name without the dash, its start in view, and the box as wide as the page allows. The game's box is
+-- narrow and showed the end of a long Forever name ("wski Holyroller"), so alts that share a first name looked alike.
+-- (0.9.0) 0.6.2 to 0.8.0 listened to the box's own OnTextChanged and set its font and width from there. If the game says
+-- "text changed" for a new font or width too, that never ends, and a click on a name was reported to crash the game.
+-- So nothing of GoldCandle listens to the game's box, its font is left alone, and it is widened before the name goes
+-- in, only when its width really changes.
+local toBoxWidth
+local function postageLeft()
+  local money = SendMailCostMoneyFrame
+  if not money then return end
+  -- Where the Postage label itself starts; a guess of its width only when it can't be read.
+  if money.GetRegions and SEND_MAIL_COST then
+    for _, region in ipairs({ money:GetRegions() }) do
+      local text = region.GetText and region:GetText()
+      if not ns.secret(text) and text == SEND_MAIL_COST then
+        local at = region:GetLeft()
+        if not ns.secret(at) and type(at) == "number" then return at end
       end
     end
   end
-  local money = SendMailCostMoneyFrame
-  local left = money and money.GetLeft and money:GetLeft()
-  if type(left) == "number" then return left - 70 end
-  local boxLeft = box.GetLeft and box:GetLeft()
-  if type(boxLeft) == "number" and type(toBox.width) == "number" then return boxLeft + toBox.width + 40 end
+  local left = money.GetLeft and money:GetLeft()
+  if not ns.secret(left) and type(left) == "number" then return left - 70 end
 end
-function ns.fitMailToBox()
-  local box = SendMailNameEditBox
-  if not box or not box.GetWidth or not box.SetWidth or not box.GetText then return end
-  local width = box:GetWidth()
-  if type(width) ~= "number" or width <= 0 then return end
-  if not toBox.width then
-    toBox.width = width
-    toBox.font = box.GetFontObject and box:GetFontObject() or nil
-    toBox.fontArgs = box.GetFont and { box:GetFont() } or {}
-  end
-  if not toBox.measure and box.CreateFontString then
-    toBox.measure = box:CreateFontString(nil, "BACKGROUND")
-    if toBox.measure and toBox.measure.SetAlpha then toBox.measure:SetAlpha(0) end
-  end
-  local m = toBox.measure
-  if not m or not m.SetText or not m.GetStringWidth then return end
-  local function need(fontObject)
-    if fontObject and m.SetFontObject then m:SetFontObject(fontObject)
-    elseif toBox.fontArgs[1] and m.SetFont then m:SetFont(unpack(toBox.fontArgs))
-    else return 0 end
-    m:SetText(box:GetText() or "")
-    local w = m:GetStringWidth()
-    return type(w) == "number" and (w + 22) or 0
-  end
-  local left, limit = box.GetLeft and box:GetLeft(), postageLeft(box)
-  local most = (type(left) == "number" and type(limit) == "number") and math.max(toBox.width, limit - 6 - left) or toBox.width
-  local wanted = need(toBox.font)
-  local small = wanted > most and GameFontHighlightSmall
-  if small then wanted = need(small) end
-  if small and box.SetFontObject then box:SetFontObject(small)
-  elseif toBox.font and box.SetFontObject then box:SetFontObject(toBox.font)
-  elseif toBox.fontArgs[1] and box.SetFont then box:SetFont(unpack(toBox.fontArgs)) end
-  box:SetWidth(math.min(most, math.max(toBox.width, wanted)))
+local function widenMailToBox(box)
+  if not (box.GetWidth and box.SetWidth and box.GetLeft) then return end
+  local width, left, limit = box:GetWidth(), box:GetLeft(), postageLeft()
+  if ns.secret(width) or ns.secret(left) or type(width) ~= "number" or width <= 0 or type(left) ~= "number" or not limit then return end
+  toBoxWidth = toBoxWidth or width
+  local wanted = math.floor(math.max(toBoxWidth, limit - 6 - left))
+  if math.abs(wanted - width) >= 1 then box:SetWidth(wanted) end
 end
 function ns.fillMailToBox(to)
   local box = SendMailNameEditBox
   if not box or not box.SetText then return end
+  widenMailToBox(box)
   box:SetText(ns.mailName(to))
-  if not toBox.hooked and box.HookScript then
-    toBox.hooked = true
-    box:HookScript("OnTextChanged", function() ns.fitMailToBox() end)
-  end
-  ns.fitMailToBox()
   -- The start of the name in view (only when GoldCandle fills it, never while you type).
   if box.SetCursorPosition then box:SetCursorPosition(0) end
 end
+-- Attached items change the postage, and a longer price moves its label left: fit the box again, once per change and
+-- only when GoldCandle widened it before. This listens to the postage, never to the box.
+local refit
+ns.on("MAIL_SEND_INFO_UPDATE", function()
+  if refit or not toBoxWidth then return end
+  refit = true
+  ns.after(0.1, function()
+    refit = nil
+    if SendMailNameEditBox and not ns.inCombat() then widenMailToBox(SendMailNameEditBox) end
+  end)
+end)
 
 -- Items already attached for someone else: a new name in the To box would send them to the wrong character. Says so
 -- and returns true; the player sends or takes them off first.
@@ -524,6 +509,23 @@ local function attachedForAnother(to)
   return true
 end
 
+-- Puts stacks on the Send Mail page, up to its free places. Only while that page is open: anywhere else the same call
+-- would use the item (eat, drink or equip it) instead of attaching it. Returns how many went in.
+local function attachStacks(list)
+  local page, use = SendMailFrame, C_Container and C_Container.UseContainerItem or UseContainerItem
+  if not use or (page and page.IsShown and not page:IsShown()) then return 0 end
+  local free, added = 0, 0
+  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
+    if not (GetSendMailItem and GetSendMailItem(slot)) then free = free + 1 end
+  end
+  for _, s in ipairs(list) do
+    if added >= free then break end
+    use(s.bag, s.slot)
+    added = added + 1
+  end
+  return added
+end
+
 -- Fills the Send Mail page for one character (up to the attachment limit). Returns how many stacks went in,
 -- or nil when items for another character are attached.
 function ns.fillMailFor(to)
@@ -531,17 +533,7 @@ function ns.fillMailFor(to)
   if attachedForAnother(to) then return nil end
   ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
-  local free = 0
-  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
-    if not (GetSendMailItem and GetSendMailItem(slot)) then free = free + 1 end
-  end
-  local use = C_Container and C_Container.UseContainerItem or UseContainerItem
-  local added = 0
-  for _, s in ipairs(ns.mailItemsFor(to)) do
-    if added >= free or not use then break end
-    use(s.bag, s.slot)
-    added = added + 1
-  end
+  local added = attachStacks(ns.mailItemsFor(to))
   return added
 end
 
@@ -555,17 +547,7 @@ function ns.fillMail()
   if attachedForAnother(to) then return to, nil end
   ns.fillMailToBox(to)
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
-  local free = 0
-  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
-    if not (GetSendMailItem and GetSendMailItem(slot)) then free = free + 1 end
-  end
-  local use = C_Container and C_Container.UseContainerItem or UseContainerItem
-  local added = 0
-  for _, s in ipairs(plan[to]) do
-    if added >= free or not use then break end
-    use(s.bag, s.slot)
-    added = added + 1
-  end
+  local added = attachStacks(plan[to])
   return to, added
 end
 

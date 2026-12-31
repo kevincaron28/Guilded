@@ -16,6 +16,8 @@ const WIN: Record<HeroId, [number, number, number, number]> = {
 };
 /** The night that rises over the scene behind the win screen's words: clear at the top, dark at the foot. */
 export const WIN_NIGHT = require("../../assets/game/win/night.png") as number;
+/** Behind a lost fight's words: the painted ruin of banners/page-defeat.jpg, sharper and running down into the night. */
+export const DEFEAT_SCENE = require("../../assets/game/win/defeat.webp") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export const winArt = (hero: HeroId, tier: number): number => WIN[hero][Math.max(0, Math.min(3, Math.floor(tier)))]!;

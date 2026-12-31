@@ -8,7 +8,7 @@ Une page pour l’officier qui mène le raid : avant, pendant et après. Les rè
 ## Avant
 
 1. **Une fois :** `/core setup` crée le core de raid et ses soirées de la semaine.
-2. **Publiez le raid :** `/lead create`, avec une heure comme `vendredi 20h`. Les membres s’inscrivent
+2. **Publiez le raid :** `/lead create`, avec une heure comme `vendredi 20h à 23h`. Les membres s’inscrivent
    avec les boutons de l’annonce. `/raid roster` montre qui vient.
 3. **Vérifiez la préparation :** `/lead readiness-raid` montre qui est prêt pour ce soir.
 4. **Réservations (si vous en utilisez),** en jeu : un officier tape `/guilded reserve open`. Les membres

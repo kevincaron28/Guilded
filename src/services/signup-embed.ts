@@ -4,6 +4,7 @@ import { t, type Lang } from "../i18n.js";
 import { characterDisplayLine, hasStaleGear, staleGearNote, type ClassEmojis, type DisplayCharacter } from "./character-display.js";
 import { boundRosterEmbed } from "./roster-embed-limits.js";
 import { DPS_KINDS, type DpsKind } from "./dps-kind.js";
+import { discordEnd } from "./raid-time.js";
 
 // The live raid signup post: who signed up in each role (with the count and
 // "FULL" when a role is at its limit), who is maybe or waiting, and for a
@@ -17,7 +18,7 @@ export interface CoreRow { memberId: string; characterId?: string | null; charac
 export interface SignupEmbedInput {
   lang: Lang;
   raid: {
-    id: string; title: string; description: string | null; status: RaidStatus; scheduledAt: Date;
+    id: string; title: string; description: string | null; status: RaidStatus; scheduledAt: Date; plannedEndAt?: Date | null;
     tankLimit: number | null; healerLimit: number | null; dpsLimit: number | null;
     meleeLimit?: number | null; rangedLimit?: number | null;
     signupsCloseAt?: Date | null;
@@ -98,7 +99,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     .setTitle(`⚜️ ${raid.title}`)
     .addFields(
       { name: t(lang, "signup.status"), value: t(lang, `status.${raid.status}` as const), inline: true },
-      { name: t(lang, "signup.start"), value: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>`, inline: true },
+      { name: t(lang, "signup.start"), value: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>${discordEnd(raid.plannedEndAt, lang)}`, inline: true },
       { name: t(lang, "signup.total"), value: String(signed.length), inline: true }
     )
     .setFooter({ text: raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }) });

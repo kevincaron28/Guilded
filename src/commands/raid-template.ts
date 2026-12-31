@@ -1,6 +1,6 @@
 import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
 import { prisma } from "../database.js";
-import { asLang } from "../i18n.js";
+import { asLang, t } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { createRaidService } from "../services/raid.js";
@@ -9,6 +9,8 @@ import { findTemplate, listTemplates, raidFromTemplate, saveTemplate, templateDa
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { syncSignupEmbed } from "./raid.js";
+import { discordWhen, whenOf } from "../services/raid-time.js";
+import { askWhen } from "./when.js";
 
 // /raid template: Raid Leaders save a raid setup and post a raid from it in one command; officers switch the temporary
 // raid roles. Mounted under /raid (commands/index.ts) because /lead is at Discord's size limit and the top-level
@@ -25,7 +27,7 @@ export const raidTemplateCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("name").setDescription("Template name").setMaxLength(40).setRequired(true))
     .addStringOption((o) => o.setName("raid").setDescription("Copy this raid's setup").setAutocomplete(true))
     .addStringOption((o) => o.setName("title").setDescription("Raid title").setMinLength(3).setMaxLength(100))
-    .addStringOption((o) => o.setName("time").setDescription("Usual time, e.g. friday 8pm").setAutocomplete(true))
+    .addStringOption((o) => o.setName("time").setDescription("Usual time, e.g. friday 8pm to 11pm").setAutocomplete(true))
     .addStringOption((o) => o.setName("message").setDescription("Sign-up message").setMaxLength(1000))
     .addStringOption((o) => o.setName("preset").setDescription("Raid size preset").setAutocomplete(true))
     .addIntegerOption((o) => o.setName("tanks").setDescription("Tank cap").setMinValue(0))
@@ -82,7 +84,7 @@ export async function executeRaidTemplate(interaction: ChatInputCommandInteracti
 
   if (subcommand === "list") {
     const templates = await listTemplates(prisma, guildId);
-    const lines = templates.map((t) => `• **${t.name}** · ${t.title}${t.time ? ` · ${t.time}` : ""} · ${t.tankLimit ?? "∞"}/${t.healerLimit ?? "∞"}/${t.dpsLimit ?? "∞"}${t.repeatWeekly ? say(" · weekly", " · hebdo") : ""}`);
+    const lines = templates.map((row) => `• **${row.name}** · ${row.title}${row.time ? ` · ${row.time}` : ""} · ${row.tankLimit ?? "∞"}/${row.healerLimit ?? "∞"}/${row.dpsLimit ?? "∞"}${row.repeatWeekly ? say(" · weekly", " · hebdo") : ""}`);
     await interaction.editReply({ content: lines.length
       ? `${say("Raid templates (tanks/healers/DPS):", "Modèles de raid (tanks/heals/DPS) :")}\n${lines.join("\n")}`.slice(0, 2000)
       : say("No raid templates yet. Save one with `/raid template save`.", "Aucun modèle de raid. Enregistres-en un avec `/raid template save`.") });
@@ -134,7 +136,10 @@ export async function executeRaidTemplate(interaction: ChatInputCommandInteracti
   // post
   const template = await findTemplate(prisma, guildId, name);
   if (!template) { await interaction.editReply({ content: notFound }); return; }
-  const input = raidFromTemplate(template, { time: interaction.options.getString("time"), createdBy: interaction.user.id, timeZone });
+  const time = interaction.options.getString("time")?.trim() || template.time;
+  const planned = time ? await askWhen(interaction, { time }, { zone: timeZone, lang, expired: t(lang, "when.expired") }) : undefined;
+  if (planned === null) return;
+  const input = raidFromTemplate(template, { ...(planned ? { when: planned } : {}), createdBy: interaction.user.id, timeZone });
   // A core archived or deleted since the save: the raid is posted without it rather than refused.
   const coreGone = input.coreId ? !await prisma.raidCore.findFirst({ where: { id: input.coreId, guildId, archivedAt: null }, select: { id: true } }) : false;
   if (coreGone) delete input.coreId;
@@ -143,7 +148,7 @@ export async function executeRaidTemplate(interaction: ChatInputCommandInteracti
   if (twin) { await interaction.editReply({ content: say(`**${input.title}** is already posted for ${when(input.scheduledAt)}.`, `**${input.title}** est déjà publié pour le ${when(input.scheduledAt)}.`) }); return; }
   const raid = await createRaidService(prisma).create(input);
   if (interaction.guild) await syncSignupEmbed(interaction.guild, guildId, raid.id);
-  await interaction.editReply({ content: say(
-    `Created raid **${raid.title}** for ${when(raid.scheduledAt)} from the template **${template.name}**.${coreGone ? " Its raid core no longer exists, so it was posted without one." : ""}`,
-    `Raid **${raid.title}** créé pour le ${when(raid.scheduledAt)} à partir du modèle **${template.name}**.${coreGone ? " Son core n'existe plus : publié sans core." : ""}`) });
+  await interaction.editReply({ components: [], content: say(
+    `Created raid **${raid.title}** for ${discordWhen(whenOf(raid), lang)} from the template **${template.name}**.${coreGone ? " Its raid core no longer exists, so it was posted without one." : ""}`,
+    `Raid **${raid.title}** créé pour le ${discordWhen(whenOf(raid), lang)} à partir du modèle **${template.name}**.${coreGone ? " Son core n'existe plus : publié sans core." : ""}`) });
 }

@@ -61,31 +61,48 @@ end
 -- Small widget helpers
 -- ---------------------------------------------------------------------
 
+local placedParents = {}
 local function at(widget, parent, x, y)
   widget:ClearAllPoints()
   widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   -- Remembered for settleRows below (plain frames only; the window's own header and rows of a list move by themselves).
   if type(parent) == "table" then
     local placed = rawget(parent, "guildedPlaced")
-    if not placed then placed = {}; parent.guildedPlaced = placed end
-    placed[#placed + 1] = { widget = widget, x = x, y = y }
+    if not placed then
+      placed = { of = {} }; parent.guildedPlaced = placed
+      if parent ~= panel then placedParents[#placedParents + 1] = parent end
+    end
+    -- Placed again (the player field on every page change): the same entry, not one more each time.
+    local entry = placed.of[widget]
+    if not entry then entry = { widget = widget }; placed.of[widget] = entry; placed[#placed + 1] = entry end
+    entry.x, entry.y, entry.home = x, y, nil
   end
   return widget
 end
 
+-- Room around a button label (the button art has borders).
+local BUTTON_PADDING = 20
+
 -- (24 Dec 2026) Pages are laid out with fixed places that fit English, and a longer translation widens its button (newButton), so
 -- in French, German and Spanish buttons ran over the next one ("Ouvrir les encheres" under "Fermer maintenant"). Once a page
 -- is built, whatever stands right of a button on the same line starts after that button ends. Nothing moves in a line that fits.
+-- (31 Dec 2026, game check of 10.4.0) At any window size but 100% the game gives a place back a hair off (113.99999 for 114): the
+-- places were compared exactly, so nothing moved at 90% and the buttons lay on each other. Compared loosely now. The letters are
+-- also wider in a small window: the buttons are measured again and the lines settled again when the size changes (settlePages).
 local ROW_GAP = 4
+local settled, ownButtons, relays = {}, setmetatable({}, { __mode = "k" }), {}
+local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.6 end
 local function settleRows(parent)
   local placed = type(parent) == "table" and rawget(parent, "guildedPlaced")
   if not placed then return 0 end
+  settled[parent] = true
   local function kind(widget) return widget.GetObjectType and widget:GetObjectType() end
   local lines, moved = {}, 0
   for _, entry in ipairs(placed) do
     local ok, point, relative, _, x, y = pcall(function() return entry.widget:GetPoint(1) end)
     -- Placed again since (anchored to a neighbour, or moved by its page): not ours to touch.
-    if ok and point == "TOPLEFT" and relative == parent and x == entry.x and y == entry.y then
+    if ok and point == "TOPLEFT" and relative == parent and near(x, entry.x) and near(y, entry.y) then
+      entry.home = entry.home or entry.x
       local line
       for _, other in ipairs(lines) do if math.abs(other.y - entry.y) <= 7 then line = other; break end end
       if not line then line = { y = entry.y }; lines[#lines + 1] = line end
@@ -93,12 +110,58 @@ local function settleRows(parent)
     end
   end
   for _, line in ipairs(lines) do
-    table.sort(line, function(a, b) return a.x < b.x end)
-    for i = 2, #line do
-      local left, entry = line[i - 1], line[i]
-      local width = kind(left.widget) == "Button" and left.widget.GetWidth and left.widget:GetWidth()
-      if type(width) == "number" and entry.x > left.x and entry.x < left.x + width + ROW_GAP - 2 then
-        entry.x = math.ceil(left.x + width + ROW_GAP)
+    table.sort(line, function(a, b) return a.home < b.home end)
+    local gap = ROW_GAP
+    local function lay()
+      local last
+      for i, entry in ipairs(line) do
+        local left = line[i - 1]
+        entry.to = entry.home
+        if left and entry.home > left.home then
+          local sort, width = kind(left.widget)
+          if sort == "Button" then width = left.widget.GetWidth and left.widget:GetWidth()
+          elseif sort == "FontString" and (kind(entry.widget) == "EditBox" or kind(entry.widget) == "Button") then
+            -- A label in front of a box or a button ("Nom du raid"): what it needs, not what it was given.
+            width = left.widget.GetStringWidth and left.widget:GetStringWidth()
+          elseif sort == "EditBox" and left.to > left.home then width = left.widget.GetWidth and left.widget:GetWidth() end
+          if type(width) == "number" and entry.to < left.to + width + gap - 2 then
+            -- An input box draws its left border 5 px outside itself.
+            entry.to = math.ceil(left.to + width + gap + (kind(entry.widget) == "EditBox" and 5 or 0))
+          end
+        end
+        if entry.to > entry.home and kind(entry.widget) == "Button" then
+          local wide = entry.widget.GetWidth and entry.widget:GetWidth()
+          last = type(wide) == "number" and entry.to + wide or last
+        end
+      end
+      return last
+    end
+    local ends = lay()
+    if ends and ends > PAGE_WIDTH then
+      -- Four long words in one row: the buttons give up some of the room around their words, first half of it, then nearly all.
+      gap = 3
+      for _, keep in ipairs({ 0.6, 0.3, 0 }) do
+        for _, entry in ipairs(line) do
+          local label = rawget(entry.widget, "guildedWidth") and entry.widget.GetFontString and entry.widget:GetFontString()
+          local needed = label and label.GetStringWidth and label:GetStringWidth()
+          local wide = entry.widget.GetWidth and entry.widget:GetWidth()
+          if type(needed) == "number" and type(wide) == "number" and wide > needed + 10 then
+            wide = math.ceil(needed + 10 + (wide - needed - 10) * keep)
+            entry.widget:SetWidth(wide); entry.widget.guildedFitted = wide
+          end
+        end
+        if (lay() or 0) <= PAGE_WIDTH then break end
+      end
+    end
+    -- A button at the right edge ("Scan group") that grew with its words grows to the left, inside the page.
+    local tail = line[#line]
+    local tailWide = kind(tail.widget) == "Button" and tail.widget.GetWidth and tail.widget:GetWidth()
+    if type(tailWide) == "number" and tail.to == tail.home and tail.to + tailWide > PAGE_WIDTH + 4 and tail.home + (rawget(tail.widget, "guildedWidth") or tailWide) <= PAGE_WIDTH then
+      tail.to = math.floor(PAGE_WIDTH - tailWide)
+    end
+    for _, entry in ipairs(line) do
+      if not near(entry.to, entry.x) then
+        entry.x = entry.to
         entry.widget:ClearAllPoints()
         entry.widget:SetPoint("TOPLEFT", parent, "TOPLEFT", entry.x, entry.y)
         moved = moved + 1
@@ -108,8 +171,23 @@ local function settleRows(parent)
   return moved
 end
 
--- Room around a button label (the button art has borders).
-local BUTTON_PADDING = 20
+-- The button's width: the layout's, or more where its text needs it (never less than a page gave it since).
+local function fitButton(b)
+  local label = b.GetFontString and b:GetFontString()
+  local needed = label and label.GetStringWidth and label:GetStringWidth()
+  if type(needed) ~= "number" then return end
+  local wanted = math.max(rawget(b, "guildedWidth") or 0, math.ceil(needed + BUTTON_PADDING))
+  local now, last = b:GetWidth(), rawget(b, "guildedFitted")
+  -- A width set by the page after newButton stays (a list row's own columns).
+  if last and near(now, last) and not near(now, wanted) then b:SetWidth(wanted); b.guildedFitted = wanted end
+end
+
+-- After the window's size changed: the letters have another width now.
+local function settlePages()
+  for b in pairs(ownButtons) do fitButton(b) end
+  for parent in pairs(settled) do settleRows(parent) end
+  for _, relay in ipairs(relays) do relay() end
+end
 
 local function newButton(parent, text, width, onClick, height)
   local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
@@ -118,9 +196,9 @@ local function newButton(parent, text, width, onClick, height)
   b:SetText(L(text))
   -- A translation longer than the layout's width widens the button instead of being cut off
   -- ("Partager mon registre comme classement" in French).
-  local label = b.GetFontString and b:GetFontString()
-  local needed = label and label.GetStringWidth and label:GetStringWidth()
-  if type(needed) == "number" and needed + BUTTON_PADDING > (width or 110) then b:SetWidth(needed + BUTTON_PADDING) end
+  b.guildedWidth, b.guildedFitted = width or 110, width or 110
+  ownButtons[b] = true
+  fitButton(b)
   if onClick then b:SetScript("OnClick", onClick) end
   return b
 end
@@ -297,6 +375,9 @@ end
 local function placeholder(box, text)
   local hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("LEFT", box, "LEFT", 6, 0)
+  hint:SetPoint("RIGHT", box, "RIGHT", -4, 0) -- cut at the end of its box, never over the button beside it
+  if hint.SetJustifyH then hint:SetJustifyH("LEFT") end
+  if hint.SetWordWrap then hint:SetWordWrap(false) end
   hint:SetText(L(text))
   local function update(self)
     local empty = (self:GetText() or "") == ""
@@ -645,10 +726,23 @@ local function buildEpgpPage(page)
     "Opens the Guilded window on its Loot page. The guild window has no Loot tab.")
 end
 
--- Opens the list of items still to hand over (Modules/Trades.lua); on every page where an officer awards loot.
+-- Opens the list of items still to hand over (Modules/Trades.lua); on every page where an officer awards loot. How many wait stands
+-- on the button: the lines that said so under the Loot page lay on the window's own message line.
 local function tradesButton(page, x, y)
-  return tip(at(newButton(page, "To hand over", 120, function() if ns.trades then ns.trades.open() end end), page, x, y),
+  local b = tip(at(newButton(page, "To hand over", 120, function() if ns.trades then ns.trades.open() end end), page, x, y),
     "Items that went to somebody else than the player who carries them, with a Trade button each.")
+  ui.tradeButtons = ui.tradeButtons or {}
+  table.insert(ui.tradeButtons, { button = b, page = page })
+  return b
+end
+local function countTrades()
+  local open = ns.loot and ns.loot.openTrades and #ns.loot.openTrades() or 0
+  if ui.tradeCount == open then return end
+  ui.tradeCount = open
+  for _, t in ipairs(ui.tradeButtons or {}) do
+    t.button:SetText(L("To hand over") .. (open > 0 and " (" .. open .. ")" or ""))
+    fitButton(t.button); settleRows(t.page)
+  end
 end
 
 -- Loot: GP bidding on an item, or giving it directly at a set price.
@@ -714,7 +808,7 @@ local function buildLootPage(page)
     local name, link, n = needPlayer(), item(), minGp()
     if name and link and n then
       local plain = string.match(link, "%[(.-)%]") or link
-      run("loot " .. name .. " " .. plain .. " " .. n)
+      run("loot " .. name .. " " .. plain .. " " .. (ns.pointsNeedCore and ns.pointsNeedCore() and 0 or n))
       if n > 0 then run("gp " .. name .. " " .. n .. " " .. plain) end
       ui.itemBox:SetText("")
     end
@@ -737,8 +831,6 @@ local function buildLootPage(page)
   end
   ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -362)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
-  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -440)
-  ui.tradeText:SetWidth(PAGE_WIDTH)
 end
 
 -- Guild calendar, both ways with Discord (Modules/Calendar.lua). Creating an event is done from
@@ -913,33 +1005,53 @@ local function buildCouncilPage(page)
   end
   ui.councilSecondsButtons[60]:LockHighlight()
 
-  at(newButton(page, "Open council", 110, function()
+  local function kind() return ns.council and ns.council.kindNow and ns.council.kindNow() or "council" end
+  local open = at(newButton(page, "Open council", 110, function()
     local text = ui.councilItemBox:GetText()
     if text == "" then ns.message(L("Put the item in the Item box first (shift-click it).")) return end
-    run("council start " .. text .. " " .. ui.councilSeconds)
+    -- "drop" opens the item the way the picked core hands out loot; this button always opened a loot council.
+    run((kind() == "council" and "council start " or "drop ") .. text .. " " .. ui.councilSeconds)
   end), page, 0, -80)
   at(newButton(page, "Close now", 90, function() run("council close") end), page, 114, -80)
   local cancel = at(newButton(page, "Cancel", 80), page, 210, -80)
   confirmClick(cancel, "Cancel", function() run("council cancel") end)
 
-  at(newLabel(page, "Award for", "GameFontNormalSmall"), page, 0, -114)
-  at(newLabel(page, "GP", "GameFontNormalSmall"), page, 200, -114)
+  local awardFor = at(newLabel(page, "Award for", "GameFontNormalSmall"), page, 0, -114)
+  awardFor:SetWidth(PAGE_WIDTH - 8)
+  local gpLabel = at(newLabel(page, "GP", "GameFontNormalSmall"), page, 200, -114)
   ui.councilGpBox = at(newEdit(page, 50, true), page, 226, -110)
   ui.councilGpBox:SetText("0")
-  tradesButton(page, 300, -110)
   at(newButton(page, "Award selected Player", 160, function()
     local name = needPlayer()
-    if name then run("council award " .. name .. " " .. (tonumber(ui.councilGpBox:GetText()) or 0)) ui.councilItemBox:SetText("") end
+    if name then run("council award " .. name .. (kind() == "council" and " " .. (tonumber(ui.councilGpBox:GetText()) or 0) or "")) ui.councilItemBox:SetText("") end
   end), page, 0, -134)
-  at(newButton(page, "Award top pick", 120, function()
+  local top = at(newButton(page, "Award top pick", 120, function()
     run("council award")
     ui.councilItemBox:SetText("")
   end), page, 166, -134)
+  tradesButton(page, 292, -134)
   -- Another officer's council shows in the rows below with a Vote button each (the host counts the votes).
   ui.councilRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
     { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
   at(ui.councilRows.frame, page, 0, -168)
-  at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
+  local whisper = at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
+  -- (31 Dec 2026, game check of 10.4.0) A core on MS > OS +1 or on set prices uses this page too, and read "loot council" and a GP box
+  -- on it. The words, the box and what the first button opens follow the core's own way.
+  local shown
+  ui.councilWords = function()
+    local now = kind()
+    if now == shown then return end
+    shown = now
+    local council = now == "council"
+    open:SetText(L(council and "Open council" or "Open item"))
+    top:SetText(L(council and "Award top pick" or "Award first in line"))
+    awardFor:SetText(L(council and "Award for" or now == "msos" and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
+      or "Every item has its set price. The highest PR that wants it gets it and pays that price."))
+    whisper:SetText(L(council and "Members without the addon whisper you: bis, upgrade, os or pass." or "Members without the addon whisper you: want, os or pass."))
+    if council then gpLabel:Show(); ui.councilGpBox:Show() else gpLabel:Hide(); ui.councilGpBox:Hide() end
+    fitButton(open); fitButton(top); settleRows(page)
+  end
+  ui.councilWords()
 end
 
 -- Local guild: set up a guild's raid teams and loot without Discord, in three numbered steps, each
@@ -1391,6 +1503,9 @@ local function buildGearPage(page)
   local x = { name = 0, level = 132, itemLevel = 180, problems = 244, seen = PAGE_WIDTH - 72 }
   local w = { name = 128, level = 44, itemLevel = 54, problems = PAGE_WIDTH - 244 - 78, seen = 70 }
   local justify = { name = "LEFT", level = "RIGHT", itemLevel = "RIGHT", problems = "LEFT", seen = "LEFT" }
+  ui.gearRoom = w
+  ui.gearMeasure = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  ui.gearMeasure:Hide()
   ui.gearHeaders = {}
   for key, text in pairs({ name = "Player", level = "Level", itemLevel = "iLvl", problems = "Problems", seen = "Last check" }) do
     local head = at(newLabel(page, text, "GameFontNormalSmall"), page, x[key], -34)
@@ -1777,7 +1892,7 @@ local function balanceSectionRow(texts, widthOf)
   return plan
 end
 ns.layoutMath.balanceSectionRow = balanceSectionRow
-ns.layoutMath.sectionWidth = sectionWidth
+ns.layoutMath.sectionWidth, ns.layoutMath.compactSectionWidth = sectionWidth, compactSectionWidth
 local function buildRosterAdminPage(page)
   local info = at(newLabel(page, "Change guild ranks and notes in bulk: paste a list of actions, preview the changes, then confirm.", "GameFontHighlightSmall"), page, 0, 0)
   info:SetWidth(PAGE_WIDTH - 8)
@@ -1852,6 +1967,7 @@ local function buildInfoPage(page)
     y = y - 22
   end
   local function place(list, officer)
+    local first, second = {}, {}
     for i, def in ipairs(list) do
       local b = newButton(child, def[1], 220, function()
         local handler = ns.commandHandlers and ns.commandHandlers[def[2]]
@@ -1860,7 +1976,15 @@ local function buildInfoPage(page)
       b:SetPoint("TOPLEFT", child, "TOPLEFT", ((i - 1) % 2) * 230, y - math.floor((i - 1) / 2) * 34)
       tip(b, def[4])
       if officer then officerOnly(b) end
+      if i % 2 == 1 then first[#first + 1] = b else second[#second + 1] = { b, y - math.floor((i - 1) / 2) * 34 } end
     end
+    -- The second column starts after the widest button of the first (longer in French, German and Spanish).
+    local function columns()
+      local widest = 220
+      for _, b in ipairs(first) do local wide = b:GetWidth(); widest = math.max(widest, type(wide) == "number" and wide or 0) end
+      for _, entry in ipairs(second) do entry[1]:ClearAllPoints(); entry[1]:SetPoint("TOPLEFT", child, "TOPLEFT", math.ceil(widest) + 10, entry[2]) end
+    end
+    columns(); relays[#relays + 1] = columns
     y = y - math.ceil(#list / 2) * 34 - 8
   end
   -- Personal switches (daily digest, main names in chat) live on the Settings page itself.
@@ -2066,7 +2190,8 @@ local TAB_DEFS = {
     link = function() if ns.openRosterAdmin then ns.openRosterAdmin() end end },
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
-  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true, MS_OS_PLUS1 = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
+  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true, MS_OS_PLUS1 = true },
+    byMode = { MS_OS_PLUS1 = { "MS > OS +1", "main spec before off-spec, then the fewest +1, then a roll" }, PRIORITY = { "Priority loot", "set prices: the highest PR that wants it gets it" } }, officer = true, usesPlayer = true, build = buildCouncilPage },
   { name = "Dungeons", label = "My season", hint = "your season score and your best run per dungeon", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
   { name = "Dungeon runs", label = "Runs", hint = "the run being recorded now and your recent runs", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("run") },
   { name = "Guild groups", label = "Groups", hint = "the guild's open groups from Discord and the phone: join or leave", group = "Dungeons", module = "groupfinder", build = function(page) if ns.groupFinder and ns.groupFinder.buildPage then ns.groupFinder.buildPage(page, { newLabel = newLabel, newButton = newButton, newEdit = newEdit, newCheck = newCheck, at = at, width = PAGE_WIDTH }) end end },
@@ -2131,6 +2256,13 @@ end
 -- A tab tied to specific loot systems (Reserves, Council) only clutters the window when the
 -- raid actually being run uses a different one. Fails open (shows the tab) if the mode can't
 -- be read yet, same as everything else that reads ns.loot.mode().
+-- The page's name and what it is for, in the picked core's own way of giving loot.
+local function modeWords(tab)
+  return tab.byMode and ns.loot and ns.loot.mode and tab.byMode[ns.loot.mode() or ""] or nil
+end
+local function tabLabel(tab) local own = modeWords(tab); return L(own and own[1] or tab.label or tab.name) end
+local function tabHint(tab) local own = modeWords(tab); return L(own and own[2] or tab.hint) end
+
 local function lootModeAllowed(tab)
   if not tab.lootModes then return true end
   local mode = ns.loot and ns.loot.mode and ns.loot.mode()
@@ -2206,8 +2338,18 @@ local function layoutTabs(officer)
           end
           if group == currentGroup and SECTION_ROW[group] and #list > 1 then
             if not rowPlan then
-              local texts = {}
-              for _, j in ipairs(list) do texts[#texts + 1] = L(ui.tabs[j].label or ui.tabs[j].name) end
+              local texts, real = {}, {}
+              for _, j in ipairs(list) do
+                local words = tabLabel(ui.tabs[j])
+                ui.tabs[j].button:SetText(words)
+                texts[#texts + 1] = words
+                local text = ui.tabs[j].button.GetFontString and ui.tabs[j].button:GetFontString()
+                local wide = text and text.GetStringWidth and text:GetStringWidth()
+                real[words] = type(wide) == "number" and math.ceil(wide) + 8 or 0
+              end
+              -- Never narrower than the words themselves.
+              local function sectionWidth(text) return math.max(real[text] or 0, ns.layoutMath.sectionWidth(text)) end
+              local function compactSectionWidth(text) return math.max(real[text] or 0, ns.layoutMath.compactSectionWidth(text)) end
               local lastLine
               rowPlan, lastLine = planSectionRow(texts, sectionWidth)
               if lastLine >= 1 then -- zero-based: 1 is a row on two lines; buttons cut to their measured text may still fit on one
@@ -2401,6 +2543,9 @@ refresh = function()
   if not db then return end
   local officer = ns.isOfficer()
   local modules = moduleSignature()
+  -- The core was changed: the loot page may be another one, or the same one under another name.
+  local lootMode = ns.loot and ns.loot.mode and ns.loot.mode() or nil
+  if ui.lastLootMode ~= lootMode then ui.lastLootMode, ui.lastOfficer = lootMode, nil end
   local leader = ns.ready ~= nil and ns.ready.canView() or false
   local activeGroup = ui.tabs[ui.currentTab or 0] and ui.tabs[ui.currentTab].group
   if ui.lastOfficer ~= officer or ui.lastLeader ~= leader or ui.lastModules ~= modules or ui.lastGroup ~= activeGroup then
@@ -2465,6 +2610,7 @@ refresh = function()
     end
 
     if ui.councilRows then
+      if ui.councilWords then ui.councilWords() end
       ui.councilRows.draw()
       local session = moduleOn("council") and ns.council and ns.council.current
       if session and session.open and not ui.councilTickPending and C_Timer then
@@ -2487,8 +2633,8 @@ refresh = function()
         end
       end
       ui.dropEmpty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
-      ui.tradeText:SetText(ns.loot.tradesText and ns.loot.tradesText() or "")
     end
+    countTrades()
     -- Keep the bid countdown moving while bidding is open.
     local auction = moduleOn("bidding") and ns.bidding and ns.bidding.current
     if auction and auction.open and not ui.bidTickPending and C_Timer then
@@ -2586,7 +2732,19 @@ refresh = function()
     ui.gearRowCount = count
     for key, column in pairs(ui.gearColumns) do
       local lines = {}
-      for i, line in ipairs(cols[key]) do lines[i] = gearClip(line, GEAR_LIMIT[key] or 40) end
+      local room = ui.gearRoom and ui.gearRoom[key]
+      for i, line in ipairs(cols[key]) do
+        local limit = GEAR_LIMIT[key] or 40
+        lines[i] = gearClip(line, limit)
+        -- By the real width too: a wide name that wrapped to a second line put every name under it beside another member's gear.
+        while room and ui.gearMeasure and limit > 6 do
+          ui.gearMeasure:SetText(lines[i])
+          local wide = ui.gearMeasure:GetStringWidth()
+          if type(wide) ~= "number" or wide <= room - 2 then break end
+          limit = math.min(limit, #lines[i]) - 1
+          lines[i] = gearClip(line, limit)
+        end
+      end
       column:SetText(table.concat(lines, "\n"))
     end
     -- Nothing shared yet: the explanation instead of an empty table.
@@ -2714,14 +2872,22 @@ function ui.placePageTop()
   -- and pages with the Player field have no room and keep the tooltip.
   if ui.pageHint then
     if (ui.sectionLines or 0) == 1 and not tab.usesPlayer then
-      ui.pageHint:SetText(L(tab.label or tab.name) .. (tab.hint and ("   |cff999999" .. L(tab.hint) .. "|r") or ""))
+      ui.pageHint:SetText(tabLabel(tab) .. (tab.hint and ("   |cff999999" .. tabHint(tab) .. "|r") or ""))
       ui.pageHint:Show()
     else
       ui.pageHint:SetText(""); ui.pageHint:Hide()
     end
   end
+  local rowEnd
   for _, widget in ipairs(ui.playerRow or {}) do
-    if widget.baseX then at(widget, panel, widget.baseX, widget.baseY - shift) end
+    if widget.baseX then
+      if rawget(widget, "guildedWidth") then fitButton(widget) end
+      local x = math.max(widget.baseX, rowEnd and rowEnd + ROW_GAP or 0)
+      at(widget, panel, x, widget.baseY - shift)
+      local isLabel = widget.GetObjectType and widget:GetObjectType() == "FontString"
+      local wide = isLabel and widget.GetStringWidth and widget:GetStringWidth() or not isLabel and widget.GetWidth and widget:GetWidth()
+      rowEnd = type(wide) == "number" and math.ceil(x + wide) or nil
+    end
   end
   if ui.guildScroll then
     ui.guildScroll:ClearAllPoints()
@@ -2769,7 +2935,7 @@ selectTab = function(index)
   if ui.pageTitle and SECTION_ROW[ui.tabs[index].group] and #groupList(ui.tabs[index].group, ns.isOfficer()) > 1 then
     ui.pageTitle:SetText("")
   elseif ui.pageTitle then
-    ui.pageTitle:SetText(L(ui.tabs[index].label or ui.tabs[index].name) .. (ui.tabs[index].hint and ("   |cff999999" .. L(ui.tabs[index].hint) .. "|r") or ""))
+    ui.pageTitle:SetText(tabLabel(ui.tabs[index]) .. (ui.tabs[index].hint and ("   |cff999999" .. tabHint(ui.tabs[index]) .. "|r") or ""))
   end
   -- The Player field only matters on pages that act on a player.
   for _, widget in ipairs(ui.playerRow or {}) do
@@ -2941,10 +3107,12 @@ local function buildPanel()
     page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
     page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
     def.build(page)
-    settleRows(page)
+    -- The page and every part of it that places its own buttons (the group form, a scrolled page).
+    for _, parent in ipairs(placedParents) do settleRows(parent) end
+    placedParents = {}
     page:Hide()
     local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
-    ui.tabs[i] = { name = def.name, label = def.label, hint = def.hint, group = def.group, officer = def.officer, leader = def.leader, module = def.module, lootModes = def.lootModes, usesPlayer = def.usesPlayer, link = def.link, available = def.available, page = page, button = tabButton }
+    ui.tabs[i] = { name = def.name, label = def.label, hint = def.hint, group = def.group, officer = def.officer, leader = def.leader, module = def.module, lootModes = def.lootModes, byMode = def.byMode, usesPlayer = def.usesPlayer, link = def.link, available = def.available, page = page, button = tabButton }
     tabButton:SetScript("OnEnter", function(self)
       if not GameTooltip then return end
       -- To the left of the sidebar, so the tooltip never covers the page being read. A section button (9.5.4) sits in a row
@@ -2952,8 +3120,8 @@ local function buildPanel()
       local inRow = false
       for _, entry in ipairs(ui.sectionLayout or {}) do if entry.name == def.name then inRow = true end end
       GameTooltip:SetOwner(self, inRow and "ANCHOR_BOTTOM" or "ANCHOR_LEFT")
-      GameTooltip:AddLine(L(def.label or def.name))
-      if def.hint then GameTooltip:AddLine(L(def.hint), 1, 1, 1) end
+      GameTooltip:AddLine(tabLabel(def))
+      if def.hint then GameTooltip:AddLine(tabHint(def), 1, 1, 1) end
       GameTooltip:Show()
     end)
     tabButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -3463,6 +3631,8 @@ ns.commandHandlers["menu"] = function(args)
   s.panelScale = scale ~= 1 and scale or nil
   if panel then
     if panel.SetScale then panel:SetScale(scale) end
+    settlePages()
+    ui.lastOfficer = nil; refresh() -- the page tabs and the player field are measured again too
     if wanted == "reset" then panel:ClearAllPoints(); panel:SetPoint("CENTER") end
   end
   ns.message(string.format(L("Window size: %d%%."), math.floor(scale * 100 + 0.5)))

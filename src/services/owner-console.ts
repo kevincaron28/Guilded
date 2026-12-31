@@ -31,6 +31,8 @@ export interface ConsoleDeps {
   ownerId: () => Promise<string | null>;
   tier: (discordId: string) => Tier;
   setTier: (discordId: string, tier: "approved" | "lite") => Promise<string>;
+  /** Takes the approval of a server the bot just left away, so a new invite waits for the owner. */
+  remove?: (discordId: string, name: string) => Promise<void>;
   version: string;
   tools: ConsoleTools;
   now?: () => number;
@@ -213,6 +215,7 @@ export function createOwnerConsole(deps: ConsoleDeps) {
       if (home) return "The bot never leaves the home server from the console.";
       await audit(actorId, "leave server", discordId, guild.name.slice(0, 80));
       await guild.leave();
+      await deps.remove?.(discordId, guild.name);
       void refresh(true).catch(() => undefined);
       return `Left **${guild.name.replace(/[*_`~|>]/g, "")}**.`;
     } else if (action === "send") {

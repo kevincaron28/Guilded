@@ -63,19 +63,6 @@ export function eveningSchedule(input: string): WeeklySlot[] | null {
   return evening.unclear ? evening.slots : null;
 }
 
-/** The same nights twelve hours later when a start was typed as a bare morning hour ("7:00", "7h"), so the officer can be asked
- *  which one is meant (31 December 2026: a 7 PM core was saved at 7 in the morning). Null when nothing is unclear: "7am" is meant. */
-export function eveningSchedule(input: string): WeeklySlot[] | null {
-  let unclear = false;
-  const lines = input.trim().toLowerCase().split(/[;\n,]+/).map(line => line.trim()).filter(Boolean);
-  const slots = lines.flatMap(line => parseWeeklySchedule(line).map(slot => {
-    if (slot.hour < 1 || slot.hour > 11 || /am$/.test(line)) return slot;
-    unclear = true;
-    return { ...slot, hour: slot.hour + 12 };
-  }));
-  return unclear ? parseWeeklySchedule(weeklyScheduleText(slots)) : null;
-}
-
 const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** A core's schedule as its card and its guild page show it. The saved automatic schedule is always French text ("mardi 20h00"),
  *  so an English server reads it in English; an officer's own words are shown as they are. */

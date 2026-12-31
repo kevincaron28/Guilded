@@ -266,6 +266,7 @@ local function plusOne(fn) return page("Council", function() if NS.council.curre
 local function rollLines() for _, r in ipairs({ { "Oona Brackenfoot", 88, 100 }, { "Alder Ashwood", 61, 100 }, { "Petit Voleur", 94, 99 }, { "Thorga Wolfheart", 17, 100 } }) do NS.council.addRoll(r[1], r[2], 1, r[3]) end end
 scene("page-plus1-drops", plusOne(function() for i, name in ipairs({ "Lionheart Helm", "Halo of Transcendence", "Brutality Blade", "Band of Accuria" }) do NS.loot.recordDrop("|cffa335ee|Hitem:" .. 12639 + i .. "::|h[" .. name .. "]|h|r", ROSTER[i][1], "p" .. i, 4) end end))
 scene("page-plus1-rolls", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); rollLines(); NS.commandHandlers["council"]({ "close" }) end))
+scene("page-plus1-open", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); rollLines() end))
 scene("page-plus1-hidden", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); NS.council.current.hidden = true end))
 scene("popup-roll", popup(function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end; whisper("GuildedLC", "ROLL|c9|30|Lionheart Helm", "RAID") end))
 scene("page-reserves-rolls", chatRolls("RESERVE", "Reserves"))

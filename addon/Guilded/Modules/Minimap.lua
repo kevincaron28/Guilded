@@ -52,6 +52,11 @@ local built = false
 local ui = { tabs = {}, officerOnly = {}, currentTab = nil, scope = "main" }
 -- Read-only view of the window state, for tests (tests/lua/window.test.ts).
 ns.windowState = function() return ui end
+-- True while the officer looks at the page that lists the answers and rolls (Council.lua).
+ns.lootPageShown = function()
+  local tab, main = ui.tabs[ui.currentTab or 0], _G.GuildedPanel
+  return tab ~= nil and tab.name == "Council" and main ~= nil and main.IsShown ~= nil and main:IsShown() == true
+end
 
 local function settings()
   return ns.getSettings and ns.getSettings()
@@ -991,14 +996,15 @@ local function buildCouncilPage(page)
   at(newLabel(page, "Time"), page, 0, -52)
   ui.councilSeconds = 60
   ui.councilSecondsButtons = {}
+  local function pickSeconds(seconds)
+    ui.councilSeconds = seconds
+    for s, button in pairs(ui.councilSecondsButtons) do
+      if s == seconds then button:LockHighlight() else button:UnlockHighlight() end
+    end
+  end
   local x = 60
   for _, seconds in ipairs({ 30, 60, 120 }) do
-    local b = at(newButton(page, seconds .. "s", 50, function()
-      ui.councilSeconds = seconds
-      for s, button in pairs(ui.councilSecondsButtons) do
-        if s == seconds then button:LockHighlight() else button:UnlockHighlight() end
-      end
-    end), page, x, -48)
+    local b = at(newButton(page, seconds .. "s", 50, function() pickSeconds(seconds) end), page, x, -48)
     ui.councilSecondsButtons[seconds] = b
     x = x + 54
   end
@@ -1044,8 +1050,14 @@ local function buildCouncilPage(page)
   buildDrops(page, -344)
   -- (31 Dec 2026, game check of 10.4.0) A core on MS > OS +1 or on set prices uses this page too, and read "loot council" and a GP box
   -- on it. The words, the box and what the first button opens follow the core's own way.
+  -- The officer's own roll, in the row of the button that is hidden then: a popup would lie on this page.
+  local rollMain = at(newButton(page, "Roll main spec", 110, function() run("council want") end), page, 234, -48)
+  local rollOff = at(newButton(page, "Roll off-spec", 100, function() run("council os") end), page, 350, -48)
+  if rollOff.ClearAllPoints then rollOff:ClearAllPoints(); rollOff:SetPoint("LEFT", rollMain, "RIGHT", 6, 0) end
   local shown
   ui.councilWords = function()
+    local can = ns.council and ns.council.canRoll and ns.council.canRoll()
+    if can then rollMain:Show(); rollOff:Show() else rollMain:Hide(); rollOff:Hide() end
     local now = kind()
     if now == shown then return end
     shown = now
@@ -1054,6 +1066,7 @@ local function buildCouncilPage(page)
     open:SetText(L(council and "Open council" or rolling and "Ask for rolls" or "Open item"))
     -- On a core that always rolls, the first button does just that.
     if rolling then rolls:Hide() else rolls:Show() end
+    if not ns.council or not ns.council.current then pickSeconds(rolling and 30 or 60) end -- a roll is quicker than an answer
     top:SetText(L(council and "Award top pick" or "Award first in line"))
     awardFor:SetText(L(council and "Award for" or rolling and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
       or "Every item has its set price. The highest PR that wants it gets it and pays that price."))

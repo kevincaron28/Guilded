@@ -438,9 +438,9 @@ local function openSession(args, opts)
     -- Older addons do not know ROLL and show nothing: their players read the line and type the roll like everybody else.
     sendAddon(string.format("ROLL|%s|%d|%s", id, seconds, item), channel)
     announceRoll(string.format(L("%s: /roll 100 main spec, /roll 99 off-spec (%ds)."), item, seconds))
-    -- The officer rolls like everybody else, from the same popup.
+    -- The officer rolls like everybody else: from the loot page while it is open (Minimap.lua), else from the same popup.
     council.incoming = { id = id, item = item, endsAt = clock() + seconds, officer = ns.playerName(), kind = "roll", own = true }
-    showPopup()
+    if not (ns.lootPageShown and ns.lootPageShown()) then showPopup() end
   else
     sendAddon(string.format("OPEN|%s|%d|%s", id, seconds, item), channel)
     announce(string.format(L("Loot council on %s: answer in the Guilded popup, or whisper me bis, upgrade, os or pass (%ds)."), item, seconds))
@@ -776,6 +776,11 @@ local function reportRoll(incoming)
   if incoming.own then council.addReport(ns.playerName(), incoming.rolledAs, incoming.rolled or 0) return end
   sendAddon(string.format("ROLLED|%s|%s|%d", incoming.id, incoming.rolledAs, incoming.rolled or 0), "WHISPER", incoming.officer, "retry-lockdown")
 end
+-- True while this officer can still roll for the item they opened.
+function council.canRoll()
+  local incoming, session = council.incoming, council.current
+  return incoming ~= nil and incoming.own == true and incoming.rolledAs == nil and session ~= nil and session.open == true and session.id == incoming.id
+end
 -- A press on the popup types the roll. The game's own roll, so the whole raid sees it.
 local function pressRoll(tier)
   local incoming = council.incoming
@@ -783,6 +788,7 @@ local function pressRoll(tier)
   incoming.rolledAs = tier
   RandomRoll(1, tier == "os" and 99 or 100)
   updatePopup()
+  if incoming.own then changed() end
   if C_Timer and C_Timer.After then
     C_Timer.After(3, function() if council.incoming == incoming and incoming.hidden then reportRoll(incoming) end end)
   end
@@ -866,9 +872,6 @@ showPopup = function()
     if not popup then buildPopup() end
     updatePopup()
     popup:Show()
-    -- The officer has the loot page open: beside it, not over its buttons.
-    local main = _G.GuildedPanel
-    if council.incoming.own and main and main.IsShown and main:IsShown() and ns.util.placeBeside then ns.util.placeBeside(popup) end
   end)
   if not ok then ns.message(L("Council popup failed:") .. " " .. tostring(err)) return end
   if ticker then ticker:Cancel() end

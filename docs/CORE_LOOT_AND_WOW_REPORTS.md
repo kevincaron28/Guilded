@@ -12,10 +12,21 @@ none are reassigned to a core. A ledger preflight and backup precede deployment.
 
 Every newly created core then gets its own pool and an explicit initial loot
 method. Choose that core's method in `/core setup` step 3, the **Méthode de butin**
-button in `/core edit`, or `/core rules loot_mode:...`. Available choices are GP
-bids, loot council, soft reserves, and EPGP priority with fixed prices. Guild
+button in `/core edit`, the **Loot method** button under Officer on the core card,
+or `/core rules loot_mode:...`. Available choices are GP bids, loot council, soft
+reserves, EPGP priority with fixed prices, and MS > OS rolls with +1. Guild
 default changes no longer change an existing core's chosen method. Shared pools
 and reverting the loot method to the guild default are refused under this policy.
+
+A core has one loot method (`RaidCore.lootMode`). Its card, its raids' posts, its
+recruiting post, the website and the phone app all read it, and all are redrawn
+when it changes. `RaidCore.lootRulesNote` is only for extra rules: a text that
+just names a method ("MS>OS +1") is never shown. Open raids without a core keep
+their own method (`Raid.lootMethod`).
+
+MS > OS rolls, +1: officers record a win with `/lead loot award` and
+`offspec:True` when it is off-spec. Each main-spec win is a +1 for that raid;
+`/lead loot priority` lists the count. EP, GP and prices stay stored, unused.
 
 Point awards, decay, auctions, direct awards (including zero-GP council loot),
 and addon imports require a valid core pool. Item prices do not fall back to a

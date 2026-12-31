@@ -1,3 +1,4 @@
+import { plusOneSnapshot } from "./core-loot.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AddonLoot, AddonRaid } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
@@ -160,7 +161,7 @@ export async function applyAddonLoot(
         bossName: row.boss ?? null,
         awardedBy: appliedBy,
         sourceRef: row.ref,
-        ...(row.pricing ? { pricingSnapshot: row.pricing } : {}),
+        ...(row.pricing ? { pricingSnapshot: row.pricing } : row.response ? { pricingSnapshot: plusOneSnapshot(row.response === "offspec", "addon") } : {}),
         ...(row.awardedAt ? { awardedAt: row.awardedAt } : {})
       }
     });

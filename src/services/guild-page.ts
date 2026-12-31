@@ -2,6 +2,7 @@ import { guildBanner } from "./guild-banner.js";
 import { siteUrl } from "../site-url.js";
 import { guildWhere } from "./guild-scope.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { shownSchedule } from "./core-weekly-time.js";
 import { priority } from "./epgp.js";
 import { asLootMode, effectiveRules, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
 import { breadcrumbs, SITE_HEADER_STYLE, siteFooterNav, siteHeader } from "./site-header.js";
@@ -105,7 +106,7 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
       // The same rules Discord uses. A core on the shared guild pool decays with the guild's percent.
       const rules = effectiveRules(settings, core);
       const view: PageCore = {
-        name: core.name, description: core.description, realm: core.realm, schedule: core.schedule,
+        name: core.name, description: core.description, realm: core.realm, schedule: shownSchedule(core, settings?.language === "fr" ? "fr" : "en"),
         timezone: core.weeklyTimezone ?? timezone, lootMode: rules.lootMode,
         decayPercent: rules.separatePool ? rules.decayPercent : settings?.epgpDecayPercent ?? 0.1, minEp: rules.minEp,
         baseGp: rules.baseGp, offspecPercent: rules.offspecPercent, autoDecay: settings?.autoDecay === true

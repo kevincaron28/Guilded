@@ -7,8 +7,8 @@ import { lootRulesForAddon } from "../src/services/loot-rules-export.js";
 import { itemKey } from "../src/services/wishlist.js";
 
 describe("loot systems in the core rules", () => {
-  it("knows four systems and falls back to GP bids for anything else", () => {
-    expect(LOOT_MODES).toEqual(["EPGP", "COUNCIL", "RESERVE", "PRIORITY"]);
+  it("knows five systems and falls back to GP bids for anything else", () => {
+    expect(LOOT_MODES).toEqual(["EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1"]);
     expect(asLootMode("PRIORITY")).toBe("PRIORITY");
     expect(asLootMode("nonsense")).toBe("EPGP");
     expect(asLootMode(null)).toBe("EPGP");

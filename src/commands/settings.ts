@@ -16,6 +16,7 @@ import { selfRoleProblem } from "../services/selfrole.js";
 import { setupErrorNote } from "../services/setup-status.js";
 import { asLang, t } from "../i18n.js";
 import { prisma } from "../database.js";
+import { refreshGuildLoot } from "../services/core-loot.js";
 import { baselineAchievements } from "../services/achievement-announce.js";
 import { ACHIEVEMENT_CATALOGUE_VERSION } from "../services/achievements-catalogue.js";
 
@@ -150,17 +151,22 @@ export async function executeConfig(interaction: ChatInputCommandInteraction): P
 
   if (subcommand === "loot-mode") {
     if ((await guildService.getSettings(context.guildId))?.coreLootOnly) {
-      await interaction.reply({ content: "Chaque core choisit sa méthode de butin. Utilise /core edit → Méthode de butin, ou /core rules loot_mode:... pour le core voulu.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: (await guildService.getSettings(context.guildId))?.language === "fr" ? "Rien n'a changé : sur ce serveur, chaque core a sa propre méthode de butin. Change-la sur la carte du core (**Officier** → **🎲 Méthode de butin**) ou avec `/core rules loot_mode:...`."
+        : "Nothing changed: on this server every raid core has its own loot method. Change it on the core's card (**Officer** → **🎲 Loot method**) or with `/core rules loot_mode:...`.", flags: MessageFlags.Ephemeral });
       return;
     }
     const mode = asLootMode(interaction.options.getString("mode", true));
     await guildService.updateSettings(context.guildId, { lootMode: mode });
-    await interaction.reply({
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    // The cores that follow the guild change with it, posts included; the ones with their own method are named, never changed.
+    const cores = await refreshGuildLoot(interaction.guild, prisma, context.guildId);
+    await interaction.editReply({
       content: `Loot system for the guild: **${LOOT_MODE_LABEL[mode]}**. ${LOOT_MODE_HELP[mode]}`
         + (mode === "EPGP" ? " `/lead loot auction` and `/loot bid` work." : " `/lead loot auction` and `/loot bid` are off; officers use `/lead loot award`.")
         + (mode === "PRIORITY" ? " Set the prices with `/core items`." : "")
-        + "\nA raid core can use another system: `/core rules` or `/core setup`.",
-      flags: MessageFlags.Ephemeral
+        + (cores.followed.length ? `\nUpdated with it: ${cores.followed.join(", ")} (card and upcoming raids).` : "")
+        + (cores.own.length ? `\nNot changed, each has its own method: ${cores.own.join(", ")}. Change one on its card (**Officer** → **🎲 Loot method**) or with \`/core rules\`.` : "")
+        + "\nOpen raids keep the method picked for each of them."
     });
     return;
   }

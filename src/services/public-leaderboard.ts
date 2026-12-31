@@ -27,7 +27,7 @@ import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js"
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
 import { localDungeonName } from "./dungeon-names.js";
-import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
+import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, scoreBasis, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
 import { EMBLEM_CSS, classEmblem, roleEmblem } from "./class-emblem.js";
 import { guildBanner } from "./guild-banner.js";
@@ -62,6 +62,7 @@ import { weekKeyOf } from "./world-pvp.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
 import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
+import { SCORE_CSS, exampleRun, paceWords, scoreFormula, scoreNotes, scoreScale, scoreSteps } from "./score-explain.js";
 import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
 
@@ -1902,12 +1903,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const tile = (key: string, value: string, note = "") => `<div class="tile"><div class="k">${key}</div><div class="v">${value}</div>${note ? `<div class="tag">${note}</div>` : ""}</div>`;
     const tiles = `<div class="tiles">`
       + tile(t("Time", "Temps"), escapeHtml(displayedTime), !run.challenge && target ? escapeHtml(t(`target ${time(target)}`, `cible ${time(target)}`)) : "")
-      + tile(run.challenge ? t("Key", "Clé") : t("Score", "Score"), run.challenge ? `+${run.challenge.level}` : verdict.score ? `<span class="score">${verdict.score.points}</span>` : "–",
-        run.challenge ? escapeHtml(run.challenge.onTime ? t("In time", "À temps") : t("Overtime", "Hors délai")) : verdict.score?.penaltyPercent ? `−${verdict.score.penaltyPercent}%` : "")
+      + (run.challenge ? tile(t("Key", "Clé"), `+${run.challenge.level}`, escapeHtml(run.challenge.onTime ? t("In time", "À temps") : t("Overtime", "Hors délai"))) : "")
       + tile(t("Levels", "Niveaux"), escapeHtml((verdict.score?.bracket ?? run.bracket ?? "?").replace("-", "–")))
       + tile(t("Deaths", "Morts"), run.deaths === null ? "?" : String(run.deaths))
       + (bosses ? tile(t("Bosses", "Boss"), `${bosses.killed}/${bosses.total}`, bosses.killed < bosses.total ? escapeHtml(t("some skipped", "certains sautés")) : "") : "")
       + tile(t("Season", "Saison"), escapeHtml(period ? periodName(ctx, period) : t("Past run", "Ancien donjon")), escapeHtml(`${date(run.endedAt)} UTC`)) + `</div>`;
+    // What the score means, in words: how far from the target, on the 50 to 400 scale, and what else moved it (score-explain.ts).
+    const basis = scoreBasis(run, rules);
+    const scoreBox = run.challenge ? "" : `<div class="score-box"><div class="top">` + (verdict.score && basis
+      ? `<span class="big">${verdict.score.points}</span><span class="why"><b>${paceWords(t, basis)}</b><span class="muted">${escapeHtml(bosses ? (bosses.killed < bosses.total ? t(`${bosses.killed} of ${bosses.total} bosses killed`, `${bosses.killed} boss tués sur ${bosses.total}`) : t(`All ${bosses.total} bosses killed`, `Les ${bosses.total} boss tués`)) : t("Score of this run", "Score de cet essai"))}</span></span></div>${scoreScale(t, verdict.score.points)}`
+        + scoreNotes(t, run, basis).map((note) => `<p>${escapeHtml(note)}</p>`).join("")
+      : `<span class="big muted">–</span><span class="why"><b>${t("No score for this run", "Pas de score pour cet essai")}</b><span class="muted">${escapeHtml(unrankedText(ctx, verdict.reason))}</span></span></div>`)
+      + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a></p></div>`;
     // (10.0) Role grades of the party, when a sharing guild's copy of this clear was graded.
     const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, RunGrade>()) : new Map<string, RunGrade>();
     const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : grades.get(gradeKeyOf(p.character)) ?? (p.displayName ? grades.get(gradeKeyOf(p.displayName)) : undefined);
@@ -1918,10 +1925,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
     const metered = ungraded.length && !run.challenge && deps.store.runMetered ? await cached(`runmetered:${id}`, () => deps.store.runMetered!(run)).catch(() => undefined) : undefined;
     const gradeHint = gradeNote(ctx, metered, run.routeKey ?? String(run.instanceId), ungraded.map((p) => p.role));
-    return kit.page(200, title, PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
-      + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + tiles
+    return kit.page(200, title, PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
+      + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + scoreBox + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
-      + (verdict.reason ? `<p>${escapeHtml(unrankedText(ctx, verdict.reason))}</p>` : "")
       + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
@@ -2566,7 +2572,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
             `Un essai est classé jusqu'à ${len.overLevels} niveaux au-dessus d'un parcours et ${len.belowLevels} niveaux en dessous. Au-delà, il n'est pas classé.`)
         ] : [t(`Playing above the levels of a route costs ${rules.overlevelPenalty.percentPerLevel}% of the score per level, up to ${len.overLevels} levels above. Further above, the run is not ranked.`,
           `Jouer au-dessus des niveaux d'un parcours retire ${rules.overlevelPenalty.percentPerLevel} % du score par niveau, jusqu'à ${len.overLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)]),
-        ...seasonRuleTexts(lang, rules)
+        ...seasonRuleTexts(lang, rules, { curve: false })
       ],
       ranked: [
         t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas."),
@@ -2579,6 +2585,20 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const items = (list: string[]) => list.map((text) => `<li>${escapeHtml(text)}</li>`).join("");
   const bestLines = (ctx: WebContext, rules: ReturnType<typeof periodRules>) => rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${ctx.t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
 
+  // Each level range's dungeons with their target time (the time worth 200 points), as the season scores them on `at`.
+  function targetTables(ctx: WebContext, rules: ReturnType<typeof periodRules>, at: Date, folded: boolean): string {
+    const { t, lang } = ctx;
+    return [...rules.brackets].reverse().map((b, index) => {
+      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && rules.routeBracket[r.dungeonKey] === b.key)
+        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
+        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name, routeKey: r.dungeonKey }, lang))}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}–${r.competitionBand!.max}`}</td><td class="num">${time(routeTargetAt(rules, r.dungeonKey, at) ?? r.targetSec!)}</td></tr>`);
+      if (!rows.length) return "";
+      const name = escapeHtml(bracketName(ctx, b.key as string));
+      const list = table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2]);
+      return folded ? `<details class="rules"${index === 0 ? " open" : ""}><summary>${name}</summary>${list}</details>` : `<h3>${name}</h3>${list}`;
+    }).join("");
+  }
+
   // The scheduled Season 2, from the rules stored with it. Nothing is stated about rules the bot has not stored.
   function season2Section(ctx: WebContext, upcoming: NonNullable<ReturnType<typeof upcomingSeason2>>): string {
     const { t, lang } = ctx;
@@ -2587,12 +2607,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const rules = upcoming.window?.rules?.rules;
     if (!rules) return title + `<p>${t("Season 2's rules and target times appear here once the season is scheduled.", "Les règles et les temps cibles de la saison 2 apparaîtront ici dès que la saison sera programmée.")}</p>`;
     const list = scoringRuleItems(ctx, rules);
-    const targets = rules.brackets.map((b) => {
-      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && r.competitionBand.min >= b.min && r.competitionBand.max <= b.max)
-        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
-        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name }, lang))}${r.dungeonKey.includes(":") ? ` <span class="tag">${escapeHtml(r.dungeonKey.split(":")[1]!)}</span>` : ""}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}-${r.competitionBand!.max}`}</td><td class="num">${time(r.targetSec!)}</td></tr>`);
-      return rows.length ? `<h3>${escapeHtml(bracketName(ctx, b.key as string))}</h3>${table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2])}` : "";
-    }).join("");
+    const targets = targetTables(ctx, rules, upcoming.start, false);
     return title + `<p>${t("These are the rules stored for Season 2. Season 1 keeps its own until it ends.", "Voici les règles enregistrées pour la saison 2. La saison 1 garde les siennes jusqu'à sa fin.")}</p>`
       + `<ul>${items([...list.run, ...list.ranked.slice(2)])}${bestLines(ctx, rules)}</ul>`
       + (targets ? `<details class="rules"><summary>${t("Season 2 target times", "Les temps cibles de la saison 2")}</summary>${targets}</details>` : "");
@@ -2605,23 +2620,22 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const rules = periodRules(season);
     const list = scoringRuleItems(ctx, rules);
     const upcoming = await season2Now();
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
+    const example = await cached(`score-example:${season.id}:${season.from?.getTime() ?? ""}`, async () => exampleRun(await periodRuns(season), rules));
+    const body = PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
       + `<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, season))}</p><h1>${t("How dungeon scores work", "Comment les scores de donjon sont calculés")}</h1>`
       + season2Banner(lang, upcoming)
-      + `<p>${t("A score compares your clear time with a target time for each dungeon. Faster than the target is worth more; slower is worth less. Your season score adds up your best dungeons.", "Un score compare votre temps de complétion à un temps cible pour chaque donjon. Plus rapide que la cible vaut plus de points ; plus lent, moins. Votre score de saison additionne vos meilleurs donjons.")}</p>`
-      + `<h2>${t("1. The score of one run", "1. Le score d'un essai")}</h2><ul>`
-      + `<li>${t("Score = 200 × target time ÷ your time, rounded. Matching the target gives 200. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ votre temps, arrondi. Atteindre la cible donne 200. Il ne descend jamais sous 50 ni ne dépasse 400.")}</li>`
-      + `<li>${t("Each dungeon route has its own target. Targets are provisional until enough launch data exists, and each season freezes the targets it started with.", "Chaque parcours de donjon a sa propre cible. Les cibles sont provisoires tant que les données du lancement manquent, et chaque saison fige les cibles de son départ.")}</li>`
-      + items(list.run) + `</ul>`
-      + `<h2>${t("2. Which runs are ranked", "2. Quels essais sont classés")}</h2><ul>`
-      + items(list.ranked)
-      + `<li>${t("A run that is not ranked still shows on the page as activity, with its time. Hover the dash in the score column to see why.", "Un essai non classé apparaît quand même sur la page comme activité, avec son temps. Survolez le tiret de la colonne du score pour voir pourquoi.")}</li></ul>`
-      + `<h2>${t("3. Your season score", "3. Votre score de saison")}</h2><ul>`
-      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bestLines(ctx, rules)}</ul></li>`
-      + `<li>${t("Example: two counted routes worth 150 and 200 points give 350.", "Exemple : deux parcours comptabilisés à 150 et 200 points donnent 350.")}</li>`
-      + `<li>${t("Tank, healer and DPS scores are computed from the runs played in that role only and are never added together.", "Les scores de tank, de soigneur et de DPS viennent uniquement des essais joués dans ce rôle et ne s'additionnent jamais.")}</li></ul>`
-      + `<h2>${t("4. Guild score", "4. Score de guilde")}</h2><p>${t(`A guild's score in a bracket is the sum of its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche est la somme des scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
-      + `<h2>${t("5. Records and first clears", "5. Records et premières réussites")}</h2><p>${t("Each dungeon page shows the fastest ranked clear and the first ranked clear of the season, and a time record only counts for runs that score.", "Chaque page de donjon montre l'essai classé le plus rapide et la première réussite classée de la saison ; un record de temps ne compte que pour les essais qui obtiennent un score.")}</p>`
+      + `<p>${t("Each dungeon has a target time. Match it and the run scores 200. Faster scores more, slower scores less, always between 50 and 400.", "Chaque donjon a un temps cible. L'atteindre donne 200 points. Plus vite donne plus, plus lent donne moins, toujours entre 50 et 400.")}</p>`
+      + (example ? `<h2>${t("One real run", "Un vrai essai")}</h2><div class="score-box"><p style="margin:0 0 10px"><a href="${link(runPath(example.run.runId), lang)}"><strong>${escapeHtml(localDungeonName(example.run, lang))}</strong></a></p>`
+        + `<div class="top"><span class="big">${example.points}</span><span class="why"><b>${paceWords(t, example.basis)}</b><span class="muted">${t(`Time ${time(example.run.durationSec)}, target ${time(example.basis.targetSec)}`, `Temps ${time(example.run.durationSec)}, cible ${time(example.basis.targetSec)}`)}</span></span></div>${scoreScale(t, example.points)}</div>` : "")
+      + scoreSteps(t, rules) + `<p class="muted">${scoreFormula(t, lang, rules)}</p>`
+      + `<h2>${t("Your season score", "Votre score de saison")}</h2><p>${t("Only your best run of each dungeon counts. Your best dungeons in a level range are added up:", "Seul votre meilleur essai de chaque donjon compte. Vos meilleurs donjons d'une tranche de niveaux s'additionnent :")}</p><ul>${bestLines(ctx, rules)}</ul>`
+      + `<p class="muted">${t("Tank, healer and DPS scores use only the runs played in that role. They are never added together.", "Les scores de tank, de soigneur et de DPS utilisent seulement les essais joués dans ce rôle. Ils ne s'additionnent jamais.")}</p>`
+      + `<h2>${t("Target times", "Temps cibles")}</h2><p>${t("Matching one of these is worth 200 points. They may still change between seasons as more runs come in.", "Atteindre un de ces temps vaut 200 points. Ils peuvent encore changer d'une saison à l'autre, à mesure que les essais arrivent.")}</p>`
+      + targetTables(ctx, rules, now(), true)
+      + `<h2>${t("What else changes a score", "Ce qui change aussi un score")}</h2><ul>${items(list.run)}</ul>`
+      + `<h2>${t("Runs without a score", "Les essais sans score")}</h2><p>${t("They show a dash instead of a score. Open the run to see why. To be ranked:", "Ils montrent un tiret au lieu d'un score. Ouvrez l'essai pour savoir pourquoi. Pour être classé :")}</p><ul>${items(list.ranked)}</ul>`
+      + `<h2>${t("Guild score", "Score de guilde")}</h2><p>${t(`A guild's score in a level range adds up its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche de niveaux additionne les scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
+      + `<h2>${t("Records and first clears", "Records et premières réussites")}</h2><p>${t("A dungeon's record is its fastest ranked run with every boss killed. The first such run of the season is shown beside it.", "Le record d'un donjon est son essai classé le plus rapide avec tous les boss tués. Le premier essai de ce genre de la saison est affiché à côté.")}</p>`
       + (upcoming ? season2Section(ctx, upcoming) : "")
       + `<p class="muted">${t("Community reports from the Guilded addon. Provisional targets. Not verified by Blizzard.", "Rapports communautaires de l'addon Guilded. Cibles provisoires. Non vérifié par Blizzard.")}</p>`
       + `<p><a href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon leaderboards →", "Classements des donjons →")}</a></p>`;

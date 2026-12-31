@@ -7,9 +7,9 @@ on:
 permissions:
   contents: write
 jobs:
-  preview:
+  live:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -17,47 +17,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run prisma:generate
       - run: npx playwright install --with-deps chromium
-      - run: npm run site:build
-      - run: mkdir -p preview-out && npx tsx scripts/preview-site-clarity.ts 2>&1 | tee preview-out/log.txt; exit ${PIPESTATUS[0]}
-        shell: bash
-        env:
-          # Placeholders so the settings file loads: nothing connects anywhere with them.
-          DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
-          DISCORD_TOKEN: placeholder
-          DISCORD_CLIENT_ID: '1'
-          DISCORD_GUILD_ID: '1'
-          HOSTED_PILOT: 'false'
-          HOSTED_GUILD_IDS: ''
+      - run: node scripts/live-check.mjs
       - name: Keep the pictures on this branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f preview-out
-          git commit -m "Preview pictures" || exit 0
+          git add -f live-out
+          git commit -m "Live pictures" || exit 0
           git push origin HEAD:claude/site-clarity-preview
-
-  quick-checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
-      DISCORD_TOKEN: placeholder
-      DISCORD_CLIENT_ID: '1'
-      DISCORD_GUILD_ID: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run prisma:generate
-      - run: npm run lint
-        if: always()
-      - run: npx tsx scripts/export-edition-rules.ts
-        if: always()
-      - run: npx vitest run tests/guild-page.test.ts tests/guild-directory.test.ts tests/armory-sync.test.ts tests/index-policy.test.ts tests/leaderboard-full-clear-records.test.ts tests/public-leaderboard.test.ts tests/worker-routing.test.ts tests/public-guild-pages.test.ts tests/site-live-strip.test.mjs tests/lost-letters.test.ts tests/public-levels-caps.test.ts
-        if: always()

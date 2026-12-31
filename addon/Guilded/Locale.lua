@@ -8,6 +8,18 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Rolls in chat (Modules/Council.lua, the roll kind).
+  ["%s: /roll for main spec, /roll 99 for off-spec. The fewest +1 goes first (%ds)."] = "%s : /roll pour la sp\195\169 principale, /roll 99 pour la secondaire. Le moins de +1 passe d'abord (%ds).",
+  ["%s: %s is first (%s, +%d, rolled %d)."] = "%s : %s est en t\195\170te (%s, +%d, jet de %d).",
+  ["Award it with the button, or name somebody else: /guilded council award <player>."] = "Attribue-le avec le bouton, ou nomme quelqu'un d'autre : /guilded council award <joueur>.",
+  ["Guilded could not read the rolls. Award by name: /guilded council award <player>."] = "Guilded n'a pas pu lire les jets. Attribue par le nom : /guilded council award <joueur>.",
+  ["The game hides chat from addons right now, so Guilded may miss rolls. Read them yourself before you award."] = "Le jeu cache le chat aux addons en ce moment : Guilded peut manquer des jets. Lis-les toi-m\195\170me avant d'attribuer.",
+  ["rolled %d"] = "jet de %d",
+  [" (rolls in chat)"] = " (jets dans le chat)",
+  ["Rolls in chat"] = "Jets dans le chat",
+  ["Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first."] = "Tout le monde tape /roll pour la sp\195\169 principale ou /roll 99 pour la secondaire. Guilded liste les jets, le moins de +1 d'abord.",
+  ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objet> [secondes] - tout le monde tape /roll (sp\195\169 principale) ou /roll 99 (secondaire) et Guilded les liste, le moins de +1 d'abord",
+  ["Nobody reserved %s: everybody can roll for it."] = "Personne n'a r\195\169serv\195\169 %s : tout le monde peut lancer les d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -1732,6 +1744,18 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Rolls in chat (Modules/Council.lua, the roll kind).
+  ["%s: /roll for main spec, /roll 99 for off-spec. The fewest +1 goes first (%ds)."] = "%s: /roll f\195\188r Hauptspezialisierung, /roll 99 f\195\188r Zweitspezialisierung. Wer am wenigsten +1 hat, kommt zuerst (%ds).",
+  ["%s: %s is first (%s, +%d, rolled %d)."] = "%s: %s liegt vorn (%s, +%d, %d gew\195\188rfelt).",
+  ["Award it with the button, or name somebody else: /guilded council award <player>."] = "Vergib es mit dem Knopf oder nenne jemand anderen: /guilded council award <Spieler>.",
+  ["Guilded could not read the rolls. Award by name: /guilded council award <player>."] = "Guilded konnte die W\195\188rfe nicht lesen. Vergib mit dem Namen: /guilded council award <Spieler>.",
+  ["The game hides chat from addons right now, so Guilded may miss rolls. Read them yourself before you award."] = "Das Spiel verbirgt den Chat gerade vor Addons, Guilded kann W\195\188rfe verpassen. Lies sie selbst, bevor du vergibst.",
+  ["rolled %d"] = "%d gew\195\188rfelt",
+  [" (rolls in chat)"] = " (W\195\188rfe im Chat)",
+  ["Rolls in chat"] = "W\195\188rfe im Chat",
+  ["Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first."] = "Alle tippen /roll f\195\188r die Hauptspezialisierung oder /roll 99 f\195\188r die Zweitspezialisierung. Guilded listet die W\195\188rfe, die wenigsten +1 zuerst.",
+  ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <Gegenstand> [Sekunden] - alle tippen /roll (Hauptspezialisierung) oder /roll 99 (Zweitspezialisierung) und Guilded listet sie, die wenigsten +1 zuerst",
+  ["Nobody reserved %s: everybody can roll for it."] = "Niemand hat %s reserviert: Alle k\195\182nnen daf\195\188r w\195\188rfeln.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -5005,6 +5029,18 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Rolls in chat (Modules/Council.lua, the roll kind).
+  ["%s: /roll for main spec, /roll 99 for off-spec. The fewest +1 goes first (%ds)."] = "%s: /roll para la especializaci\195\179n principal, /roll 99 para la secundaria. Va primero quien tenga menos +1 (%ds).",
+  ["%s: %s is first (%s, +%d, rolled %d)."] = "%s: %s va primero (%s, +%d, sac\195\179 %d).",
+  ["Award it with the button, or name somebody else: /guilded council award <player>."] = "Entr\195\169galo con el bot\195\179n o nombra a otra persona: /guilded council award <jugador>.",
+  ["Guilded could not read the rolls. Award by name: /guilded council award <player>."] = "Guilded no pudo leer las tiradas. Entr\195\169galo por nombre: /guilded council award <jugador>.",
+  ["The game hides chat from addons right now, so Guilded may miss rolls. Read them yourself before you award."] = "El juego oculta el chat a los addons ahora mismo, as\195\173 que Guilded puede perder tiradas. L\195\169elas t\195\186 antes de entregar.",
+  ["rolled %d"] = "sac\195\179 %d",
+  [" (rolls in chat)"] = " (tiradas en el chat)",
+  ["Rolls in chat"] = "Tiradas en el chat",
+  ["Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first."] = "Todos escriben /roll para la especializaci\195\179n principal o /roll 99 para la secundaria. Guilded lista las tiradas, primero quien tenga menos +1.",
+  ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objeto> [segundos] - todos escriben /roll (principal) o /roll 99 (secundaria) y Guilded las lista, primero quien tenga menos +1",
+  ["Nobody reserved %s: everybody can roll for it."] = "Nadie reserv\195\179 %s: todos pueden tirar por \195\169l.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).

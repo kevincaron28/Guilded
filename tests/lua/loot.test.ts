@@ -178,6 +178,10 @@ describe("Loot.lua: /guilded drop", () => {
     s.run(`NS.commandHandlers.drop({ "|Hitem:777::|h[Other]|h" })`);
     expect(calls(s)).toBe("");   // party games are only in the Guilded Games addon
     expect(last(s)).toContain("Nobody reserved");
+    // With the rolls-in-chat part loaded, the free roll is opened and read for the officer.
+    s.run(`local before = NS.council; NS.council = { startRolls = function(item, seconds) ROLLS = item .. "/" .. tostring(seconds) end }; NS.commandHandlers.drop({ "|Hitem:777::|h[Other]|h", "20" }); NS.council = before`);
+    expect(s.run("return ROLLS")).toBe("|Hitem:777::|h[Other]|h/20");
+    expect(last(s)).toContain("everybody can roll for it");
     s.run("CALLS = {}");
     s.run(`NS.commandHandlers.drop({ "Plain Name" })`);
     expect(calls(s)).toBe("");

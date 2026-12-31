@@ -537,6 +537,11 @@ local function rollFor(itemText)
     return
   end
   if not ns.lootRoll then ns.message(L("Loot roll unavailable. Reload the complete Guilded addon.")); return end
+  -- Rolls in chat are open for another item: one /roll must not count twice.
+  local session = ns.council and ns.council.current
+  if session and session.kind == "roll" and session.open then
+    ns.message(string.format(L("The council is already looking at %s. Award or cancel it first."), session.item)); return
+  end
   if ns.lootRoll.session then ns.message(L("Finish the pending loot roll or use /guilded lootroll cancel.")); return end
   -- Check what would refuse the roll-off before telling the group it started (seen in game: the
   -- group read "rolling between ..." while a Guilded Games match blocked it).

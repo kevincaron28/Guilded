@@ -856,10 +856,18 @@ local function buildReservePage(page)
     local text = itemText()
     if text then run("reserve remove " .. text) end
   end), page, 94, -46)
-  at(newButton(page, "Who reserved it", 120, function()
+  local who = at(newButton(page, "Who reserved it", 120, function()
     local text = itemText()
     if text then run("reserve who " .. text) end
   end), page, 188, -46)
+
+  -- An item nobody reserved: everybody types /roll. Beside the last button, wherever its translated width ends.
+  local rolls = forModule("reserve", at(newButton(page, "Rolls in chat", 120, function()
+    local text = itemText()
+    if text then run("rolls " .. text) end
+  end), page, 314, -46), true)
+  if rolls.ClearAllPoints then rolls:ClearAllPoints(); rolls:SetPoint("LEFT", who, "RIGHT", 6, 0) end
+  tip(rolls, "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first.")
 
   forModule("reserve", at(newLabel(page, "Per player", "GameFontNormalSmall"), page, 0, -84), true)
   ui.reserveLimitBox = forModule("reserve", at(newEdit(page, 30, true), page, 66, -80), true)
@@ -880,6 +888,10 @@ local function buildReservePage(page)
     if text and name then run("reserve award " .. name .. " " .. text) ui.reserveItemBox:SetText("") end
   end), page, 176, -110), true)
 
+  -- The rolls of an open item take the place of the reserve list until it is awarded.
+  ui.reserveRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { awarded = function() ui.reserveItemBox:SetText("") end })
+  at(ui.reserveRows.frame, page, 0, -146)
   ui.reserveStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146)
   ui.reserveStatus:SetWidth(PAGE_WIDTH)
 end
@@ -903,6 +915,13 @@ local function buildCouncilPage(page)
     x = x + 54
   end
   ui.councilSecondsButtons[60]:LockHighlight()
+  -- Any item, any raider, addon or not: they /roll in chat and the rolls land in the rows below.
+  local rolls = at(newButton(page, "Rolls in chat", 120, function()
+    local text = ui.councilItemBox:GetText()
+    if text == "" then ns.message(L("Put the item in the Item box first (shift-click it).")) return end
+    run("rolls " .. text .. " " .. ui.councilSeconds)
+  end), page, x + 12, -48)
+  tip(rolls, "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first.")
 
   at(newButton(page, "Open council", 110, function()
     local text = ui.councilItemBox:GetText()
@@ -2417,6 +2436,11 @@ refresh = function()
   end
   if ui.reserveStatus then
     ui.reserveStatus:SetText(moduleOn("reserve") and ns.reserve and ns.reserve.statusText and ns.reserve.statusText(14) or "")
+  end
+  if ui.reserveRows then
+    ui.reserveRows.draw()
+    local open = moduleOn("council") and ns.council and ns.council.current ~= nil
+    if open then ui.reserveRows.frame:Show(); ui.reserveStatus:Hide() else ui.reserveRows.frame:Hide(); ui.reserveStatus:Show() end
   end
 
   if officer then

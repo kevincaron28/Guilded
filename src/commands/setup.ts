@@ -496,7 +496,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("raid-classrole", settings.raidClassRole !== false ? T("Class & role button: on") : T("Class & role button: off"), settings.raidClassRole !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("raid-supplies", settings.raidSupplies !== false ? T("Supplies button: on") : T("Supplies button: off"), settings.raidSupplies !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
-        button("name-link", settings.nameLinkEnabled !== false ? T("Link by full name: on") : T("Link by full name: off"), settings.nameLinkEnabled !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
+        button("name-link", settings.nameLinkEnabled !== false ? T("Link by full name: on") : T("Link by full name: off"), settings.nameLinkEnabled !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
+        button("open-raids", settings.openRaidsLeadersOnly ? T("Members post raids: off") : T("Members post raids: on"), settings.openRaidsLeadersOnly ? ButtonStyle.Secondary : ButtonStyle.Success)
       ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("setup:tz")
         .setPlaceholder(T("🕗 Pick your timezone"))
@@ -1806,6 +1807,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const on = (await guildService.getSettings(guildId))?.raidSupplies !== false;
           await guildService.updateSettings(guildId, { raidSupplies: !on });
           note = on ? T("Supplies button off: no flask and food list on raid posts or in game.") : T("Supplies button on: members see the flasks and food a raid needs, and say what they bring.");
+        } else if (action === "open-raids") {
+          const leadersOnly = (await guildService.getSettings(guildId))?.openRaidsLeadersOnly === true;
+          await guildService.updateSettings(guildId, { openRaidsLeadersOnly: !leadersOnly });
+          note = leadersOnly ? T("Members can post open raids: up to two planned at once each. Raid cores stay with their officers.") : T("Only Raid Leaders and officers can post open raids. Raids already posted stay.");
         } else if (action === "name-link") {
           const on = (await guildService.getSettings(guildId))?.nameLinkEnabled !== false;
           await guildService.updateSettings(guildId, { nameLinkEnabled: !on });

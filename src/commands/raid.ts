@@ -287,7 +287,7 @@ const failedSignupSyncs = new Map<string, Set<string>>();
 export const pendingSignupRaidIds = (guildId: string): string[] => [...(failedSignupSyncs.get(guildId) ?? [])];
 
 /** Where a new raid was posted, or why nobody sees it yet and what to do. */
-async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
+export async function openRaidPostNote(guild: DiscordGuild | null, raidId: string, channelId: string | null | undefined, lang: Lang): Promise<string> {
   const say = (en: string, fr: string) => lang === "fr" ? fr : en;
   const posted = await prisma.raid.findUnique({ where: { id: raidId }, select: { signupChannelId: true, signupMessageId: true } });
   if (posted?.signupMessageId && posted.signupChannelId) return say(`It is in <#${posted.signupChannelId}>, with its signup buttons.`, `Il est dans <#${posted.signupChannelId}>, avec ses boutons d'inscription.`);

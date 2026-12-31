@@ -7,7 +7,10 @@ bonus for the leader.
 
 ## What a member sees
 
-- **Post one:** `/raid open title:<name> time:<friday 8pm>` (any member). Options: `loot` (default *Need roll, main spec > off
+- **Post one from the group finder** (31 December 2026): **Post a group** > **Raid** opens one form: the raid, the day (two weeks), the
+  start time, the loot (default picked) and a note. A bare `7:00` asks morning or evening. Anyone who runs a raid core is first asked who
+  the raid is for, see "From the group finder" below.
+- **Post one by command:** `/raid open title:<name> time:<friday 8pm>` (any member). Options: `loot` (default *Need roll, main spec > off
   spec*; also soft reserve, group loot, master looter, loot council), `preset` (seat caps by raid size), `tanks`/`healers`/`dps`,
   `description`, `lead` (default yes: the poster leads it). A member may have 2 planned open raids at once; Raid Leaders have no
   limit. An open raid never gets a core, not even the guessed one `/lead create` uses.
@@ -24,6 +27,27 @@ bonus for the leader.
   companion uploads it and the bot makes them the leader if the seat is still free. The addon drops the request once the standings
   name a leader; the bot ignores a request older than a day.
 - **On the phone:** the raid card shows the loot method and the leader, and "👑 Lead this raid" / "Step down as leader".
+
+## From the group finder (31 December 2026)
+
+Kevin: "should we have the option to create an open raid or even a core raid from the research de group channel and module?", then "make
+open raids available for members also to create". `src/commands/finder-raid.ts`.
+
+- **Members** get the open raid form at once. It is posted in the raid signup channel, not in the group finder channel. Same limits as
+  `/raid open`: 2 planned at a time each, no ping, nothing on the website, no EP unless an officer approves it.
+- **Raid Leaders and core officers** pick who it is for: everyone, or a core they run. A core's raid is private as everywhere else
+  ([CORE_PRIVACY.md](CORE_PRIVACY.md)): it goes in the core's own channel, never in the signup channel, the guild's in-game calendar or
+  the website, until an officer presses Recruit. It keeps the core's seats when the raid has the core's size.
+- **Edit and cancel:** the poster and the leader (**👑 Lead** > Edit, Cancel raid), Raid Leaders and officers. Nobody else.
+- **The leader leaves the server:** the raid stays, its post asks for a leader and the officer log says so.
+- **Raid Leaders only:** `/setup start`, step 7, **Members post raids** (`GuildSettings.openRaidsLeadersOnly`, off by default) covers the
+  finder and `/raid open`. Members then no longer see Raid in the menu.
+- **Other servers:** every server's members could already post open raids with `/raid open`. With the update the choice shows in every
+  server's group finder that has a raid signup channel. The pinned message names raids after **Update bot messages** in `/setup start`.
+- **Attendance:** members' open raids no longer count in the merit attendance rate (loot priority), so skipping one costs nobody. A guild
+  with open raids only keeps counting them. The officers' attendance record and the community points stay as below.
+- A server that switched the merged finder off keeps its one-click dungeon form; raids are posted there with `/raid open`.
+- **Phone and addon:** no change needed. These raids show on their raid pages like any other (the group pages list 5-player and PvP groups).
 
 ## Voice channel and Discord event
 

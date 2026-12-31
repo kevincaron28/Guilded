@@ -13,7 +13,7 @@ import { executeCoreCards } from "./core-cards.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { compactCoreChannels, coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
 import { setCoreOfficer } from "../services/core-officers.js";
-import { guildService, requireGuildContext } from "./context.js";
+import { guildService, memberLang, requireGuildContext } from "./context.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { parseWeeklySchedule } from "../services/core-weekly-time.js";
 
@@ -396,18 +396,19 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
 
   if (subcommand === "list") {
     const cores = await coreService.list(guildId);
+    const fr = await memberLang(guildId) === "fr";
     const me = await prisma.member.findFirst({ where: { guildId, discordUserId: interaction.user.id }, select: { id: true } });
     // The cores you are in, with your role and character there.
     const mine = (core: (typeof cores)[number]) => {
       const spot = me ? core.members.find((entry) => entry.memberId === me.id) : undefined;
       if (!spot) return "";
-      const state = spot.trial ? ", trial" : spot.bench ? ", bench" : "";
-      return ` · you: ${spot.role}${spot.character ? ` (${displayCharacterName(spot.character)})` : ""}${state}`;
+      const state = spot.trial ? (fr ? ", à l'essai" : ", trial") : spot.bench ? (fr ? ", réserviste" : ", bench") : "";
+      return ` · ${fr ? "toi :" : "you:"} ${spot.role}${spot.character ? ` (${displayCharacterName(spot.character)})` : ""}${state}`;
     };
     await interaction.reply({
       content: cores.length
-        ? cores.map((core) => `• **${core.name}** — ${core.members.length} player${core.members.length === 1 ? "" : "s"}, ${core._count.raids} raid${core._count.raids === 1 ? "" : "s"}${mine(core)}`).join("\n").slice(0, 1990)
-        : "No raid cores yet. Create one with `/core create`.",
+        ? cores.map((core) => `• **${core.name}** — ${core.members.length} ${fr ? "joueur" : "player"}${core.members.length === 1 ? "" : "s"}, ${core._count.raids} raid${core._count.raids === 1 ? "" : "s"}${mine(core)}`).join("\n").slice(0, 1990)
+        : fr ? "Aucun core pour l'instant. Crée-en un avec `/core setup`." : "No raid cores yet. Create one with `/core setup`.",
       flags: MessageFlags.Ephemeral
     });
     return;

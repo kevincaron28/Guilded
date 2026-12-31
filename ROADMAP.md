@@ -83,6 +83,19 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md). Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md) (release plan, 23 December 2026).
 
+## Officer commands and setup — requested 31 December 2026 (Kevin: "There are many commands and officer buttons and it can be a bit cunfusing, also make sure a new server setup or other servers dont have trouble installing or changing things in the bot")
+
+Done: setup and settings on every kind of server (#2070), a new owner's first evening (#2075), and `/officer panel` as one menu by subject (its own pull request, waits for Kevin's yes on the pictures). `scripts/verify-setup.ts` runs the real commands against a pretend Discord in the PostgreSQL checks; extend it with any new setting.
+
+| Item | What | Size | Status |
+| --- | --- | --- | --- |
+| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Open |
+| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Open |
+| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Open |
+| OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Open |
+| OM5 | The Officer role made by setup has Manage Events only, so an Officer sees `/lead` but not `/officer`, `/mod`, `/config` or `/organize` until an admin allows the role in Integrations. The checklist says so; Discord lets no bot change it | Kevin's choice | Open |
+| OM6 | A walk on a real new Discord server, with the hosted bot, before inviting many guilds: new servers wait for approval first (`HOSTED_GUILD_IDS`) | Small | Needs a new server |
+
 ## Addon next steps — requested 23 December 2026 (Kevin: "add all 5 to roadmap mor tommorow")
 
 Work for 24 December 2026, top first. Each item is one PR with tests and EN/FR text; merges, redeploys and releases wait for Kevin's yes. Free tools only; dungeons, bosses and raids keep their English names.

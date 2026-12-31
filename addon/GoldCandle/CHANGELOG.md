@@ -1,6 +1,6 @@
-# Next version (not released)
+# GoldCandle 0.9.0 beta (31 December 2026)
 
-- **New on the auction house.** The Buy tab lists the items seen for sale on your auction house for the first time in the last 3 days, under the great deals: today's lowest price, the first price and how far it moved. Click one to search it, or the first line to search them all. It needs the next version of the Guilded companion, which brings the list from the GoldCandle app with the prices.
+- **New on the auction house.** The Buy tab lists the items seen for sale on your auction house for the first time in the last 3 days, under the great deals: today's lowest price, the first price and how far it moved. What sells for the most gold comes first, 50 at most. Click one to search it, or the first line to search one of each. Every buy still needs your click. The list comes with the GoldCandle app's prices through the Guilded companion, version 10.4.0 or newer; with an older companion nothing changes.
 - **Your old Guilded Market data on WoW 1.60.2.** The small GuildedMarket folder that hands it to GoldCandle only named 1.60.1, so the 1.60.2 game could skip it as out of date and leave your old prices, groups and ledger behind. The old file stays on your PC. If you already use GoldCandle on 1.60.2, `/gc legacy` shows what it holds and `/gc legacy apply` brings over what is missing.
 
 # GoldCandle 0.8.0 beta (27 December 2026)

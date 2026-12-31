@@ -148,14 +148,15 @@ end
 -- Items seen for sale on this house for the first time in the last NEW_DAYS days, and listed now. The Guilded companion
 -- brings each one's first hour and first price with the GoldCandle app's prices (your own scans can't tell a new item from
 -- one you never scanned). Nothing without them, with /gc market off, or once they are more than a day old.
--- What sells for the most gold a day comes first, then the newest; at most 50.
+-- What sells for the most gold a day comes first, then the newest; at most NEW_MAX. Also returns how many there are in all
+-- and when the prices were made.
 ns.NEW_DAYS, ns.NEW_MAX = 3, 50
 function ns.newItems()
   local out = {}
   local house = ns.companionHouse()
-  if not house or type(house.new) ~= "table" then return out end
+  if not house or type(house.new) ~= "table" then return out, 0 end
   local now, t = ns.now(), house.t
-  if now - t > 86400 then return out end
+  if now - t > 86400 then return out, 0 end
   local scanned = ns.house().lastFullScan
   for id, first in pairs(house.new) do
     local row = house.items[id]
@@ -177,8 +178,9 @@ function ns.newItems()
     if a.at ~= b.at then return a.at > b.at end
     return a.id < b.id
   end)
+  local total = #out
   while #out > ns.NEW_MAX do out[#out] = nil end
-  return out
+  return out, total, t
 end
 
 -- The shopping list a click on new items searches: one of each, up to 20% over the price shown (a new item's price still

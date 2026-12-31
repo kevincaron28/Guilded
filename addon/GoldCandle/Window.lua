@@ -356,6 +356,18 @@ local function actionLabel(row)
   return string.format(L("Buy %d for %s"), row.qty or 1, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
+-- The first price and how far it moved, short enough for the last column: no copper from 1g, no silver from 100g (the hover
+-- text has the exact price), and no percentage over 999.
+local function firstPrice(copper)
+  if copper >= 1000000 then copper = math.floor(copper / 10000 + 0.5) * 10000
+  elseif copper >= 10000 then copper = math.floor(copper / 100 + 0.5) * 100 end
+  return "|cffb0b0b0" .. string.format(L("first %s"), ns.money(copper)) .. "|r"
+end
+local function priceMove(now, first)
+  local change = (now - first) / first
+  if change > 9.99 then return "|cff40c040>999%|r" end
+  return ns.trendText(change) or ""
+end
 -- New items the game hasn't loaded yet show as "item 123" until their name arrives.
 local namesWanted = {}
 ns.on("GET_ITEM_INFO_RECEIVED", function(id)
@@ -389,7 +401,8 @@ local function drawScan(kindOverride)
         hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
         onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
-      local deals, fresh = ns.greatDeals(), ns.newItems()
+      local deals = ns.greatDeals()
+      local fresh, total, made = ns.newItems()
       -- Profit for the deals, the first price for the new items: with both, each part's own line carries its title.
       local both = #deals > 0 and #fresh > 0
       if #fresh > 0 then headers(both and "" or L("First price")) end
@@ -405,8 +418,9 @@ local function drawScan(kindOverride)
       end
       -- New on the auction house, from the companion's data: click one, or the first row for all.
       if #fresh > 0 then
-        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r", c = partTitle(L("First price")),
-          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click."),
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %s. Click here to search them all."), ns.NEW_DAYS, total > #fresh and (#fresh .. " / " .. total) or tostring(total)) .. "|r", c = partTitle(L("First price")),
+          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click.")
+            .. (total > #fresh and ("\n" .. string.format(L("What sells for the most gold comes first: %d of %d shown."), #fresh, total)) or "") .. "\n" .. string.format(L("Prices updated %s."), ns.ago(made)),
           onClick = function() ns.startShop(ns.newShopList(fresh)); ns.selectView("shop") end }
         for _, e in ipairs(fresh) do
           if not ns.itemInfo(e.id) then namesWanted[e.id] = true end
@@ -414,7 +428,7 @@ local function drawScan(kindOverride)
           if e.sold > 0 then lines[#lines + 1] = string.format(L("%d sold in the last 24 hours."), e.sold) end
           lines[#lines + 1] = L("Click to search it now.")
           data[#data + 1] = { id = e.id, name = qualityName(e.id), a = "x" .. e.qty, b = ns.money(e.min),
-            c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(e.first)) .. "|r  " .. (ns.trendText((e.min - e.first) / e.first) or ""), hint = table.concat(lines, "\n"),
+            c = firstPrice(e.first) .. "  " .. priceMove(e.min, e.first), hint = table.concat(lines, "\n"),
             onClick = function() ns.startShop(ns.newShopList({ e })); ns.selectView("shop") end }
         end
       end

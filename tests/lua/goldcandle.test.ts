@@ -2055,6 +2055,31 @@ describe("GoldCandle", () => {
       expect(run(`return #NS.debugLog`)).toBe("0");
     });
 
+    it("says how many there are when it can't show them all, and how old the prices are", () => {
+      setup(); run(NEWS);
+      const head = () => run(`for _, r in ipairs(NS.listRows()) do if (r.name or ""):find("New on the auction house", 1, true) then return r.name .. "\\n" .. r.hint end end`);
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(head()).toContain("Prices updated 10 min ago.");
+      expect(head()).not.toContain("shown.");
+      run(`local h = GoldCandleMarketData.houses.Horde
+        for id = 50001, 50060 do h.items[id] = { 100, 100, 1, 100 }; h.new[id] = { H - 40, 100 } end NS.redraw()`);
+      expect(run(`local list, total = NS.newItems(); return #list .. "," .. total .. "," .. list[1].id`)).toBe("50,63,4306");
+      expect(head()).toContain("last 3 days: 50 / 63. Click here");
+      expect(head()).toContain("50 of 63 shown.");
+      expect(run(`GoldCandleMarketData = nil; local list, total = NS.newItems(); return #list .. "," .. total`)).toBe("0,0");
+    });
+
+    it("keeps the last column short with real prices", () => {
+      setup(); run(NEWS);
+      run(`local h = GoldCandleMarketData.houses.Horde
+        h.new = { [4306] = { H - 1, 123456 }, [7910] = { H - 2, 12345678 }, [13491] = { H - 3, 100 } }
+        NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(rows()).toMatch(/Silk Cloth\|x40\|11s\|first 12g 35s {2}-99%/);
+      expect(rows()).toMatch(/Star Ruby\|x3\|6g\|first 1,235g {2}-100%/);
+      expect(rows()).toMatch(/Mongoose\|x1\|95g\|first 1s {2}>999%/);
+      expect(run(`for _, r in ipairs(NS.listRows()) do if r.id == 4306 then return r.hint end end`).replace(/\|c[0-9a-f]{8}|\|r/g, "")).toContain("at 12g 34s 56c.");
+    });
+
     it("never puts a first price under the title Profit", () => {
       setup(); run(NEWS);
       const header = () => run(`return table.concat(NS.listTitles(), "|")`);

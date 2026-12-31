@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { ChannelType, OverwriteType, PermissionFlagsBits, type Client, type Guild, type GuildChannel } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
@@ -150,7 +151,7 @@ async function makeChannel(guild: Guild, raid: { signupChannelId: string | null 
   if (!source || source.isThread()) return null;
   const created = await guild.channels.create({
     name, type: ChannelType.GuildVoice, parent: voiceCategoryOf(guild, skip) ?? source.parentId ?? null,
-    permissionOverwrites: raidVoiceOverwrites(source, guild.client.user?.id), reason: "Guilded open raid voice channel"
+    permissionOverwrites: grantable(guild, raidVoiceOverwrites(source, guild.client.user?.id)), reason: "Guilded open raid voice channel"
   });
   return created.id;
 }

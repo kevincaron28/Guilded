@@ -21,9 +21,28 @@ Data point: `index1` = `page` or `download`; `blob1` kind, `blob2` host, `blob3`
 `blob5` country, `blob6` `visitor` or `crawler` (user-agent words), `blob7` the `?ref=` source tag (empty when none),
 `blob8` `browser` or `plain`; `double1` HTTP status.
 
-`plain` means the request lacked the `Sec-Fetch-*` headers that every current browser sends, so it was most likely a robot, even
-when it calls itself Chrome. Rows from before this field have it empty. For people, ask for
-`blob6 = 'visitor' AND blob8 <> 'plain'`.
+`plain` means the page was most likely not opened by a person, even when the request calls itself Chrome. `blob9` (since 31 December
+2026) says why:
+
+- `headers`: the request did not say `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, which every current browser sends
+  when someone opens a page. Until then any `Sec-Fetch-*` line was enough, and Node's own `fetch()` adds one by itself
+  (`Sec-Fetch-Mode: cors`), so scripts still passed.
+- `hosting`: the request came from a network that rents out servers (the list is in `worker/visits.mjs`). Only the reason is
+  kept, not the network. Networks people browse through, such as iCloud Private Relay and most VPNs, are not on the list.
+
+Nobody is blocked by this: it only decides what is counted. Rows from before `blob8` existed have it empty. For people, ask for
+`blob6 = 'visitor' AND blob8 <> 'plain'` (the owner dashboard does). To see what is left out, by reason:
+
+```sql
+SELECT blob3 AS path, blob8 AS opener, blob9 AS reason, SUM(_sample_interval) AS pages
+FROM guilded_site_visits
+WHERE timestamp > NOW() - INTERVAL '1' DAY AND blob1 = 'page' AND blob6 = 'visitor'
+GROUP BY path, opener, reason ORDER BY pages DESC LIMIT 50
+```
+
+The home page fell from 60 to 120 openings a day to about 20 when the first check went live on 27 December. Those were
+almost certainly not visitors: the other pages people read (start guide, WoW Forever hub, features) kept their numbers, and scanners
+mostly ask for the home page only. The one kind of real browser left out is Safari older than 16.4 (March 2023).
 
 ## Source tags (`?ref=`, marketing plan step 10, 12 December 2026)
 

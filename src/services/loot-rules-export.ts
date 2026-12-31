@@ -8,8 +8,15 @@ import { pricingForAddon } from "./raid-pricing.js";
 // set item prices, and (for a core with its own point pool) that pool's standings. The
 // companion writes it into Standings.lua next to the guild standings.
 
+// Addons before 10.4.0 know the first four methods only, and fall back to the guild's default on any other word: a wrong
+// second method. `mode` therefore stays one they know (council: officers hand items out, no GP), and `method` has the real one.
+export type AddonLootMode = Exclude<LootMode, "MS_OS_PLUS1">;
+const addonMode = (mode: LootMode): { mode: AddonLootMode; method?: LootMode } => mode === "MS_OS_PLUS1" ? { mode: "COUNCIL", method: mode } : { mode };
+
 export interface LootRulesForAddon {
-  default: LootMode;
+  default: AddonLootMode;
+  /** The guild's default when it is a method older addons do not know (see addonMode). */
+  defaultMethod?: LootMode;
   /** Every EP/GP entry needs a raid core (the guild pool is not used). */
   coreOnly: boolean;
   minimumBid: number;
@@ -18,7 +25,8 @@ export interface LootRulesForAddon {
   cores: {
     id: string;
     name: string;
-    mode: LootMode;
+    mode: AddonLootMode;
+    method?: LootMode;
     separatePool: boolean;
     reserves: number;
     baseGp: number;
@@ -80,8 +88,10 @@ export async function lootRulesForAddon(
     })
   ]);
   const values = createItemValueService(database);
+  const guildMode = addonMode(asLootMode(settings?.lootMode));
   const out: LootRulesForAddon = {
-    default: asLootMode(settings?.lootMode),
+    default: guildMode.mode,
+    ...(guildMode.method ? { defaultMethod: guildMode.method } : {}),
     coreOnly: settings?.coreLootOnly === true,
     minimumBid: settings?.minimumBid ?? 10,
     values: slim(await values.effective(guildId, null)),
@@ -90,7 +100,7 @@ export async function lootRulesForAddon(
   for (const core of cores) {
     const rules = effectiveRules(settings, core);
     out.cores.push({
-      id: core.id, name: core.name, mode: rules.lootMode, separatePool: rules.separatePool, reserves: rules.reservesPerPlayer, baseGp: rules.baseGp,
+      id: core.id, name: core.name, ...addonMode(rules.lootMode), separatePool: rules.separatePool, reserves: rules.reservesPerPlayer, baseGp: rules.baseGp,
       offspecPercent: rules.offspecPercent, minEp: rules.minEp,
       pricing: pricingForAddon(core.pricingPolicy, core.pricingRevision),
       values: rules.lootMode === "PRIORITY" ? slim(await values.list(guildId, core.id)) : [],

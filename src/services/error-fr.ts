@@ -129,6 +129,7 @@ const EXACT: Record<string, string> = {
   "Could not change your spec.": "Impossible de changer ta spécialisation.",
   "Could not record the EP award.": "Impossible d'enregistrer les EP.",
   "Could not apply that change.": "Impossible d'appliquer ce changement.",
+  "Could not post the raid.": "Impossible de publier le raid.",
   "Could not post the dungeon group.": "Impossible de publier le groupe de donjon.",
   "Could not save the answer.": "Impossible d'enregistrer la réponse.",
   "Something went wrong with that. Try again in a moment.": "Quelque chose n'a pas marché. Réessaie dans un instant.",

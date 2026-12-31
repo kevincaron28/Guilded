@@ -5,13 +5,13 @@ import { guildWhere } from "../services/guild-scope.js";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction, type ChatInputCommandInteraction, type Guild, type ModalSubmitInteraction, type SlashCommandSubcommandBuilder, type SlashCommandSubcommandsOnlyBuilder, MessageFlags } from "discord.js";
 import type { CommunityActivity, CommunitySeason } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
-import { asLang, type Lang } from "../i18n.js";
+import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { POE_ENABLED } from "../../companion/active-games.mjs";
 import { createCommunityService } from "../services/community.js";
 import { activityGameChoices, challengeRules, COMMUNITY_GAME_LABELS, COMMUNITY_REWARD_MAX, offeredCommunityGames, COMMUNITY_REWARDS, communityGameLabel, eventRules, lotteryRules, quizRules } from "../services/community-rules.js";
-import { parseRaidTime } from "../services/raid-time.js";
+import { discordWhen, parseRaidTime, readEnd } from "../services/raid-time.js";
 import { eventVenue } from "../services/scheduled-events.js";
 import { accessibleCommunityActivities, assertCommunityChannelAudience, communityAccess as access, resolveCommunitySeason, canAccessCommunity } from "../services/community-access.js";
 import { communityActivityChannel, communityMonthName, communitySeasonLabel, communityStatusLabel } from "../services/community-display.js";
@@ -20,6 +20,7 @@ import { postNominationCards } from "../services/nomination-cards.js";
 import { communityHonorsHistory, configureCommunityHonors, discordNames, honorsHistoryMessage, previewCommunityHonors, runCommunityHonors, weekMode } from "../services/community-honors.js";
 import { communityRankingLines } from "../services/community-ranking-display.js";
 import { ScopedReportError, withReportContext, type ReportScope } from "../services/report-context.js";
+import { askWhen } from "./when.js";
 export { canAccessCommunity };
 
 const service = createCommunityService(prisma);
@@ -213,8 +214,11 @@ export async function executeCommunity(interaction: ChatInputCommandInteraction)
   } else if (sub === "create" || sub === "quiz") {
     if (interaction.channelId !== (current!.announcementChannelId ?? current!.channelId)) throw new Error("Crée l'activité dans le salon des annonces / Create this in the announcements channel.");
     await validateCommunityDestination(guild, current!, interaction.channelId, actor);
-    const startsAt = kind === "EVENT" ? parseRaidTime(interaction.options.getString("starts", true), timezone) : undefined;
-    const endsAt = parseRaidTime(interaction.options.getString("ends", true), timezone);
+    const starts = kind === "EVENT" ? await askWhen(interaction, { time: interaction.options.getString("starts", true) }, { zone: timezone, lang, expired: t(lang, "when.expired") }) : undefined;
+    if (starts === null) return;
+    const startsAt = starts?.start;
+    // "11pm" for an evening on Saturday is Saturday at 11 PM, not the next 11 PM there is.
+    const endsAt = startsAt ? readEnd(interaction.options.getString("ends", true), startsAt, timezone) : parseRaidTime(interaction.options.getString("ends", true), timezone);
     // The game a gaming night or challenge counts for: the organizer's pick, else the season's own game (a WoW or PoE 2 season), else none.
     const typedGame = kind === "EVENT" || kind === "CHALLENGE" ? interaction.options.getString("game") : null;
     if (typedGame && !activityGameChoices("", lang).some(choice => choice.value === typedGame)) throw new Error("Jeu inconnu : choisis-en un dans la liste / Unknown game: pick one from the list.");
@@ -238,7 +242,7 @@ export async function executeCommunity(interaction: ChatInputCommandInteraction)
     else if (kind === "CHALLENGE") rules = { instructions: interaction.options.getString("instructions", true), points: interaction.options.getInteger("points") ?? COMMUNITY_REWARDS.challenge, ...taggedGame };
     else rules = { choices: ["a", "b", "c", "d"].map(key => interaction.options.getString(key, true)), correct: interaction.options.getInteger("correct", true) - 1, points: interaction.options.getInteger("points", true) };
     const created = await service.create(context.guildId, current!.id, { kind, title: interaction.options.getString("title", true), rules, ...(startsAt ? { startsAt } : {}), endsAt, actorId: actor });
-    content = `${say(lang, "Activity saved; its message will appear shortly.", "Activité enregistrée; son message apparaîtra sous peu.")} **${created.title}**`;
+    content = `${say(lang, "Activity saved; its message will appear shortly.", "Activité enregistrée; son message apparaîtra sous peu.")} **${created.title}**\n📅 ${startsAt ? discordWhen({ start: startsAt, end: endsAt }, lang) : `${say(lang, "Closes", "Se ferme")} ${discordWhen({ start: endsAt, end: null }, lang)}`}`;
   } else if (sub === "edit" && kind === "EVENT") {
     const title = interaction.options.getString("title");
     const starts = interaction.options.getString("starts");
@@ -250,9 +254,15 @@ export async function executeCommunity(interaction: ChatInputCommandInteraction)
       if (!channel?.permissionsFor(member)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect])) throw new Error("Vocal inaccessible / Voice channel inaccessible.");
       await validateEventVenue(guild, communityActivityChannel(row!), voice.id);
     }
-    await service.editEvent(context.guildId, id!, { ...(title === null ? {} : { title }), ...(starts === null ? {} : { startsAt: parseRaidTime(starts, timezone) }),
-      ...(ends === null ? {} : { endsAt: parseRaidTime(ends, timezone) }), ...(voice ? { voiceChannelId: voice.id } : {}) });
-    content = say(lang, "Gaming night updated. Its message and Discord event will refresh shortly.", "Soirée modifiée. Son annonce et l'événement Discord seront actualisés sous peu.");
+    const from = row!.startsAt ?? undefined;
+    const moved = starts === null ? undefined : await askWhen(interaction, { time: starts }, { zone: timezone, lang, expired: t(lang, "when.expired"), ...(from ? { sameDay: from } : {}) });
+    if (moved === null) return;
+    // A night moved without a new end keeps its length.
+    const endsAt = ends !== null ? readEnd(ends, moved?.start ?? from ?? new Date(), timezone) : moved?.end ?? (moved && from ? new Date(row!.endsAt.getTime() + moved.start.getTime() - from.getTime()) : undefined);
+    const edited = await service.editEvent(context.guildId, id!, { ...(title === null ? {} : { title }), ...(moved ? { startsAt: moved.start } : {}),
+      ...(endsAt ? { endsAt } : {}), ...(voice ? { voiceChannelId: voice.id } : {}) });
+    content = say(lang, "Gaming night updated. Its message and Discord event will refresh shortly.", "Soirée modifiée. Son annonce et l'événement Discord seront actualisés sous peu.")
+      + (moved || ends !== null ? `\n📅 ${discordWhen({ start: edited.startsAt!, end: edited.endsAt }, lang)}` : "");
   } else if (sub === "list") {
     const available = (await accessibleCommunityActivities(prisma, guild, context.guildId, actor, current!.id)).filter(item => item.kind === kind).reverse();
     const pages = Math.max(1, Math.ceil(available.length / 10));

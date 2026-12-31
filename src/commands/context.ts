@@ -6,6 +6,7 @@ import { BRAND } from "../brand.js";
 import { frenchErrorMessage } from "../services/error-fr.js";
 import { currentGuildScope } from "../services/guild-scope.js";
 import { asLang, type Lang } from "../i18n.js";
+import { WhenError } from "../services/raid-time.js";
 
 export const guildService = createGuildService(prisma);
 export const errorReportService = createErrorReportService(prisma);
@@ -62,8 +63,11 @@ export const INTERACTION_FAILED = "Something went wrong with that. Try again in 
 /** What a failed button or menu tells the member: the service's own answer (translated), else the fallback. */
 export async function buttonErrorText(interaction: { locale?: string; guildId: string | null }, error: unknown, fallback: string): Promise<string> {
   const english = isMemberAnswer(error) ? (error as Error).message : fallback;
-  return await prefersFrench(interaction) ? frenchErrorMessage(english) : english;
+  return await prefersFrench(interaction) ? inFrench(error, english) : english;
 }
+
+/** A date or time that can't be read brings its own French answer, with French examples. */
+const inFrench = (error: unknown, english: string) => error instanceof WhenError ? error.fr : frenchErrorMessage(english);
 
 /** French when the member's Discord app is in French or the server language is French. */
 async function prefersFrench(interaction: { locale?: string; guildId: string | null }): Promise<boolean> {
@@ -101,7 +105,7 @@ export async function replyWithCommandError(
   const english = isMemberAnswer(error)
     ? (error as Error).message
     : "The command could not be completed. Please try again or contact an officer.";
-  const content = await prefersFrench(interaction) ? frenchErrorMessage(english) : english;
+  const content = await prefersFrench(interaction) ? inFrench(error, english) : english;
   if (interaction.deferred && !interaction.replied) {
     await interaction.editReply({ content });
   } else if (interaction.replied) {

@@ -18,6 +18,7 @@ local FR = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objet> [secondes] - tout le monde tape /roll (sp\195\169 principale) ou /roll 99 (secondaire) et Guilded les liste, le moins de +1 d'abord",
@@ -25,6 +26,7 @@ local FR = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "C'est pour les officiers. Ton ma\195\174tre de guilde choisit les rangs officiers dans Guilded : Options, Officiers.",
   ["officer"] = "officier",
+  ["Who is an officer in Guilded"] = "Qui est officier dans Guilded",
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).
   -- Rolls that end on a timer (Modules/LootRoll.lua).
@@ -361,6 +363,7 @@ local DE = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <Gegenstand> [Sekunden] - alle tippen /roll (Hauptspezialisierung) oder /roll 99 (Zweitspezialisierung) und Guilded listet sie, die wenigsten +1 zuerst",
@@ -368,6 +371,7 @@ local DE = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Das ist f\195\188r Offiziere. Dein Gildenmeister w\195\164hlt die Offiziersr\195\164nge in Guilded: Optionen, Offiziere.",
   ["officer"] = "Offizier",
+  ["Who is an officer in Guilded"] = "Wer in Guilded Offizier ist",
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).
   -- Rolls that end on a timer (Modules/LootRoll.lua).
@@ -1010,6 +1014,7 @@ local ES = {
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Rolls in chat (Modules/Council.lua, the roll kind).
   ["/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first"] = "/guilded rolls <objeto> [segundos] - todos escriben /roll (principal) o /roll 99 (secundaria) y Guilded las lista, primero quien tenga menos +1",
@@ -1017,6 +1022,7 @@ local ES = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Esto es para oficiales. Tu maestro de hermandad elige los rangos de oficial en Guilded: Opciones, Oficiales.",
   ["officer"] = "oficial",
+  ["Who is an officer in Guilded"] = "Qui\195\169n es oficial en Guilded",
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).
   -- Rolls that end on a timer (Modules/LootRoll.lua).

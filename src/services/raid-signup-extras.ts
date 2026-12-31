@@ -4,6 +4,7 @@ import { pilotGuildScope } from "../hosted-pilot.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { specsForRole } from "./dps-kind.js";
 import { displayCharacterName } from "./character-display.js";
+import { discordStartsIn } from "./raid-time.js";
 
 // Raid sign-up extras (4 December 2026, before the 9 December raid launch):
 // - the raid role a member picks is remembered on the character they raid with (Character.raidRole), or on the
@@ -89,9 +90,9 @@ export function isDmReminderDue(input: { now: Date; scheduledAt: Date; minutes: 
   return untilStart > 0 && untilStart <= input.minutes * 60_000;
 }
 
-export function raidReminderDm(lang: Lang, input: { title: string; scheduledAt: Date; guildName: string; postUrl: string | null; signedUp: boolean }): string {
+export function raidReminderDm(lang: Lang, input: { title: string; scheduledAt: Date; plannedEndAt?: Date | null; guildName: string; postUrl: string | null; signedUp: boolean }): string {
   return [
-    t(lang, "dm.raidReminder", { raid: input.title, when: `<t:${Math.floor(input.scheduledAt.getTime() / 1000)}:R>`, guild: input.guildName }),
+    t(lang, "dm.raidReminder", { raid: input.title, when: discordStartsIn(input, lang), guild: input.guildName }),
     ...(input.signedUp ? [] : [t(lang, "dm.raidReminderNotSigned")]),
     ...(input.postUrl ? [t(lang, "dm.raidReminderLink", { link: input.postUrl })] : [])
   ].join("\n");
@@ -107,7 +108,7 @@ export async function runRaidDmReminders(client: Pick<Client, "users">, db: Pris
     select: {
       raidId: true, memberId: true,
       member: { select: { discordUserId: true, status: true } },
-      raid: { select: { title: true, scheduledAt: true, signupChannelId: true, signupMessageId: true,
+      raid: { select: { title: true, scheduledAt: true, plannedEndAt: true, signupChannelId: true, signupMessageId: true,
         guild: { select: { discordId: true, name: true, settings: { select: { language: true, raidReminderMinutes: true, raidRemindMe: true } } } },
         signups: { select: { memberId: true, status: true } } } }
     }
@@ -123,7 +124,7 @@ export async function runRaidDmReminders(client: Pick<Client, "users">, db: Pris
     if (member.status === "LEFT" || !/^\d{15,22}$/.test(member.discordUserId)) continue;
     const signup = raid.signups.find(row => row.memberId === reminder.memberId);
     const postUrl = raid.signupChannelId && raid.signupMessageId ? `https://discord.com/channels/${raid.guild.discordId}/${raid.signupChannelId}/${raid.signupMessageId}` : null;
-    const content = raidReminderDm(asLang(settings?.language), { title: raid.title, scheduledAt: raid.scheduledAt, guildName: raid.guild.name, postUrl,
+    const content = raidReminderDm(asLang(settings?.language), { title: raid.title, scheduledAt: raid.scheduledAt, plannedEndAt: raid.plannedEndAt, guildName: raid.guild.name, postUrl,
       signedUp: Boolean(signup && signup.status !== "CANCELLED") });
     const delivered = await client.users.send(member.discordUserId, { content, allowedMentions: { parse: [] } }).then(() => true, () => false);
     if (delivered) sent += 1;

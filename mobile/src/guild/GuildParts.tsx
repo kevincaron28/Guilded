@@ -7,7 +7,7 @@ import { signable, type Choice, type MySignup, type RaidRoleName } from "../sign
 import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { discordEventLink, withMine, type CoreBoard, type HubView, type ManageView, type StandingsView } from "../api";
-import { classLabel, formatPr, formatWhen, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
+import { classLabel, formatPr, formatWhenTo, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
 import { classesOf, filterCharacters, filterStandings, filtersActive, noFilters, type CharacterSort, type RosterFilters, type StandingSort } from "../rosterFilter";
 import { EmptyState, colors, shownName } from "../ui";
 import { common } from "../ui/common";
@@ -168,7 +168,7 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
       <Text style={common.label}>{t(lang, "raidFromAlert")}</Text>
       <Text style={common.muted}>{t(lang, "raidGone")}</Text>
     </View> : null}
-    {focused ? <RaidPost lang={lang} raidId={focused.id} title={focused.title} at={focused.at} core={focused.core} rows={focused.signups} session={rosterSession}
+    {focused ? <RaidPost lang={lang} raidId={focused.id} title={focused.title} at={focused.at} end={focused.end} core={focused.core} rows={focused.signups} session={rosterSession}
       openRaid={openOf(focused.id)} closesAt={answerOf(focused.id)?.closesAt} answerFirst highlight kicker={t(lang, "raidFromAlert").toUpperCase()} reloadKey={reloadKey(focused.id)} suggestedRole={suggested}
       links={links(focused, focused.note)}>{foot(focused.id, focused.title)}</RaidPost> : null}
     {!next ? <View style={common.hero}>
@@ -179,9 +179,9 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
       const feed = standings.raids.find((raid) => raid.id === next.id);
       const tonight = raidWhen(next.scheduledAt, Date.now()) === "tonight";
       // Page review 1 (22 Dec 2026): the answer right under the tiles, the roster folded, the raid pages as links at the foot.
-      return <RaidPost lang={lang} raidId={next.id} title={next.title} at={next.scheduledAt} core={next.core} rows={feed?.signups} next={{ players: next.players, maybe: next.maybe }}
+      return <RaidPost lang={lang} raidId={next.id} title={next.title} at={next.scheduledAt} end={next.plannedEndAt} core={next.core} rows={feed?.signups} next={{ players: next.players, maybe: next.maybe }}
         session={rosterSession} openRaid={openOf(next.id)} closesAt={answerOf(next.id)?.closesAt} answerFirst highlight kicker={t(lang, tonight ? "postTonightKicker" : "postNextKicker")} reloadKey={reloadKey(next.id)} suggestedRole={suggested}
-        links={links({ title: next.title, at: next.scheduledAt, core: next.core }, feed?.note)} footer={shortcuts}>{foot(next.id, next.title)}</RaidPost>;
+        links={links({ title: next.title, at: next.scheduledAt, end: next.plannedEndAt, core: next.core }, feed?.note)} footer={shortcuts}>{foot(next.id, next.title)}</RaidPost>;
     })() : null}
     {belowNext}
     <View style={styles.upcomingHead}>
@@ -194,17 +194,17 @@ export function Raids({ shareGuild, lang, standings, error, answers, onAnswer, o
         const isOpen = openId === line.id;
         return <View key={line.id} style={index > 0 ? styles.lineBorder : null}>
           <Pressable onPress={() => setOpenId(isOpen ? null : line.id)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
-            accessibilityLabel={[line.title, formatWhen(line.at, lang), line.signed !== null ? t(lang, "weekSigned", { count: line.signed }) : null, line.answerable ? t(lang, ANSWER_LABEL[line.answer]) : null].filter(Boolean).join(", ")}
+            accessibilityLabel={[line.title, formatWhenTo(line.at, raid.end, lang), line.signed !== null ? t(lang, "weekSigned", { count: line.signed }) : null, line.answerable ? t(lang, ANSWER_LABEL[line.answer]) : null].filter(Boolean).join(", ")}
             style={({ pressed }) => [styles.line, pressed && styles.linePressed]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.lineWhen} numberOfLines={1}>{formatWhen(line.at, lang)}{line.core ? ` · ${line.core}` : ""}</Text>
+              <Text style={styles.lineWhen} numberOfLines={1}>{formatWhenTo(line.at, raid.end, lang)}{line.core ? ` · ${line.core}` : ""}</Text>
               <Text style={styles.lineTitle} numberOfLines={1}>{line.title}</Text>
               {line.signed !== null ? <Text style={styles.lineWhen}>👥 {t(lang, "weekSigned", { count: line.signed })}</Text> : null}
             </View>
             {line.answerable ? <Text style={[styles.lineAnswer, line.answer === "none" ? styles.answerTodo : line.answer === "out" ? styles.answerOut : null]}>{t(lang, ANSWER_LABEL[line.answer])}</Text> : null}
             <Text style={styles.chevron}>{isOpen ? "▴" : "▾"}</Text>
           </Pressable>
-          {isOpen ? <RaidPost lang={lang} raidId={raid.id} title={raid.title} at={raid.at} core={raid.core} rows={raid.signups} session={rosterSession}
+          {isOpen ? <RaidPost lang={lang} raidId={raid.id} title={raid.title} at={raid.at} end={raid.end} core={raid.core} rows={raid.signups} session={rosterSession}
             openRaid={openOf(raid.id)} closesAt={answerOf(raid.id)?.closesAt} answerFirst reloadKey={reloadKey(raid.id)} suggestedRole={suggested} links={links(raid, raid.note)}>{foot(raid.id, raid.title)}</RaidPost> : null}
         </View>;
       })}

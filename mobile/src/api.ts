@@ -166,6 +166,8 @@ export interface RaidEvent {
   id: string;
   title: string;
   at: string;
+  /** The planned end, when somebody set one (bots since January 2027). */
+  end?: string;
   core: string | null;
   note: string;
   /** Who answered, for the roster and role counts (raidCounts.ts). Optional: only the nearest bot raids carry it. */
@@ -178,6 +180,7 @@ export interface NextRaidView {
   id: string;
   title: string;
   scheduledAt: string;
+  plannedEndAt?: string;
   core: string | null;
   players: { name: string; role: string }[];
   maybe: string[];
@@ -410,6 +413,9 @@ export function parseManage(body: unknown): ManageView {
   };
 }
 
+/** A date text that can be read, or null. */
+const moment = (value: unknown): string | null => { const text = str(value); return text && !Number.isNaN(Date.parse(text)) ? text : null; };
+
 function parseRaid(value: unknown): RaidEvent | null {
   const row = record(value);
   const id = str(row?.id);
@@ -418,7 +424,7 @@ function parseRaid(value: unknown): RaidEvent | null {
   if (!row || !id || !title || !at || Number.isNaN(Date.parse(at))) return null;
   const signups = parseSignupRows(row.signups);
   const open = row.open === true ? { loot: str(row.loot)?.slice(0, 40) ?? null, lead: str(row.lead)?.slice(0, 40) ?? null } : null;
-  return { id, title: title.slice(0, 80), at, core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}), ...(open ? { open } : {}) };
+  return { id, title: title.slice(0, 80), at, ...(moment(row.endAt) ? { end: moment(row.endAt)! } : {}), core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}), ...(open ? { open } : {}) };
 }
 
 export function parseStandings(body: unknown): StandingsView {
@@ -454,6 +460,7 @@ export function parseStandings(body: unknown): StandingsView {
       id: str(next.id)!,
       title: str(next.title)!.slice(0, 80),
       scheduledAt: str(next.scheduledAt)!,
+      ...(moment(next.plannedEndAt) ? { plannedEndAt: moment(next.plannedEndAt)! } : {}),
       core: str(next.core),
       players,
       maybe: Array.isArray(next.maybe) ? next.maybe.flatMap((name) => typeof name === "string" ? [name.slice(0, 80)] : []) : []

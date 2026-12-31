@@ -35,7 +35,7 @@ messages and saved keys did not change. No saved key was renamed or dropped.
 | | | Key binding "Ask for a layer invite" (Options > Keybindings > Guilded), the minimap quick menu entry "Layer invite", `/guilded layer` and the Layer page: the quick layer swap with no call for help | none | you |
 | | | Post my calls in guild chat | `settings.helpGuildChat` | what guildmates see from you |
 | | | Mute 10 min / Reset call window | session only / `settings.helpPos` | you |
-| Officers (officers only) | Who is an officer in Guilded | One tick per guild rank (guild master only) | `settings.officerRanks`, shared with the guild; extra names in `settings.officers` | whole guild |
+| Officers (officers only) | Who is an officer in Guilded (only the guild master changes this) | One tick per guild rank (guild master only) | `settings.officerRanks`, shared with the guild; extra names in `settings.officers` | whole guild |
 | | Whole guild | Allow milestone announcements | `GuildedDB.milestones.guild.off`, shared with online guildmates | whole guild |
 | | Loot rolls | Time to roll (15 to 60 seconds) | `settings.lootRollSeconds` | this officer's game |
 | | My officer jobs | Show a ready-to-promote alert (one click each) | `GuildedDB.officerAuto.off.promote` | this officer's game |

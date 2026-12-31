@@ -95,6 +95,8 @@ local FR = {
   ["You'll be late for %s."] = "Tu seras en retard pour %s.",
   ["You'll be on time for %s."] = "Tu seras \195\160 l'heure pour %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Tu as demand\195\169 \195\160 mener %s. Tu envoies les invitations et tu combles les places avec des pugs.",
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Qui est officier dans Guilded (seul le ma\195\174tre de guilde change \195\167a)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Aucun objet ouvert pour l'instant. Jets MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Aucun objet ouvert pour l'instant. Priorit\195\169 EPGP.",
@@ -1979,6 +1981,8 @@ local DE = {
   ["You'll be late for %s."] = "Du kommst sp\195\164ter zu %s.",
   ["You'll be on time for %s."] = "Du bist p\195\188nktlich bei %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Du m\195\182chtest %s leiten. Du verschickst die Einladungen und f\195\188llst freie Pl\195\164tze mit Pugs.",
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Wer in Guilded Offizier ist (nur der Gildenmeister \195\164ndert das)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Noch kein Gegenstand offen. MS > OS-W\195\188rfe, +1.",
   ["No item open yet. EPGP priority."] = "Noch kein Gegenstand offen. EPGP-Priorit\195\164t.",
@@ -5405,6 +5409,8 @@ local ES = {
   ["You'll be late for %s."] = "Llegar\195\161s tarde a %s.",
   ["You'll be on time for %s."] = "Llegar\195\161s a tiempo a %s.",
   ["You asked to lead %s. You send the invites and fill missing seats with pugs."] = "Has pedido liderar %s. T\195\186 env\195\173as las invitaciones y cubres las plazas con pugs.",
+  -- Options > Officers: says who can change the ranks.
+  ["Who is an officer in Guilded (only the guild master changes this)"] = "Qui\195\169n es oficial en Guilded (solo el maestro de hermandad lo cambia)",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Ning\195\186n objeto abierto todav\195\173a. Tiradas MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Ning\195\186n objeto abierto todav\195\173a. Prioridad EPGP.",

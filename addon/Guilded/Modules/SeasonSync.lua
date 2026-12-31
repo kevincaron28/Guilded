@@ -202,6 +202,24 @@ local function receiveWeek(text, sender)
   board.week = week
   if ns.onDungeonChange then pcall(ns.onDungeonChange) end
 end
+-- A shared board holds the 50 best scores and nobody's own page. When it replaces the companion's copy, the player's own
+-- scores under that cut are kept, so "Your season score" does not read "none yet" until the companion's next file.
+-- A score above the cut that the list no longer names has really changed, and is not kept.
+local BOARD_ROWS = 50
+local function keepOwnScores(old, new)
+  if not old or old.status ~= "ACTIVE" or new.status ~= "ACTIVE" or old.season ~= new.season or #new.rows < BOARD_ROWS then return end
+  local me, cut, seen, own = ns.playerName and ns.playerName(), new.rows[#new.rows].points, {}, {}
+  for _, list in ipairs({ old.profiles or {}, old.rows or {}, old.ownScores or {} }) do
+    for _, row in ipairs(list) do
+      local key, points = row.bracket or "", tonumber(row.points) or 0
+      if not seen[key] and points > 0 and points <= cut and ns.normalizeName(row.name) == me then
+        seen[key] = true
+        own[#own + 1] = { name = row.name, points = points, bracket = row.bracket }
+      end
+    end
+  end
+  if #own > 0 then new.ownScores = own end
+end
 local function receive(text, sender)
   if string.sub(text, 1, 5) == "WEEK|" then return receiveWeek(text, sender) end
   if string.sub(text, 1, 6) == "DATES|" then return receiveDates(text, sender) end
@@ -244,6 +262,7 @@ local function receive(text, sender)
   for index = 2, #seasons do accepted.history[#accepted.history + 1] = seasons[index] end
   local d = ns.getDb()
   if not d then return end
+  keepOwnScores(d.dungeonBoard, accepted)
   d.dungeonBoard = accepted
   GuildedDungeonBoard = accepted
   if ns.onDungeonChange then pcall(ns.onDungeonChange) end

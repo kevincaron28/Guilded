@@ -53,6 +53,7 @@ function view.model(name, seasonIndex, bracketKey, period, role)
   for _, row in ipairs(rows) do
     if ns.normalizeName(row.name) == ns.normalizeName(name) then own = row.points end
   end
+  if not own and period ~= "week" then own = score.keptScore(selected, ns.normalizeName(name), bracket and bracket.key) end
   local snapshot = ns.seasonDetails and ns.seasonDetails.get(seasonIndex, name, bracket and bracket.key)
   local available = snapshot and snapshot.available
   local profile = available and snapshot.profile

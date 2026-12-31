@@ -16,7 +16,7 @@ export function officerHandoverStore(db: PrismaClient, access: GuildDashboardAcc
         db.addonImport.count({ where: { guildId, status: "PREVIEWED" } }),
         db.application.count({ where: { guildId, status: "PENDING" } }),
         db.raid.findMany({ where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now } },
-          select: { title: true, scheduledAt: true }, orderBy: { scheduledAt: "asc" }, take: 11 }),
+          select: { title: true, scheduledAt: true, plannedEndAt: true }, orderBy: { scheduledAt: "asc" }, take: 11 }),
         db.discordJob.findMany({ where: { guildId, status: "PENDING" }, select: { kind: true, attempts: true, nextAttemptAt: true, lockedUntil: true },
           orderBy: { nextAttemptAt: "asc" }, take: 101 })
       ]);
@@ -54,7 +54,7 @@ export function createOfficerHandover(store: ReturnType<typeof officerHandoverSt
       const body = `<h1>${title}</h1><p>${h(data.guild.name)} · ${h(data.guild.edition)} · ${t("Snapshot", "Instantané")} ${h(ctx.now.toISOString())}</p>`
         + `<p>${t("Read-only review for this guild. Refresh before acting; this is not a complete audit or a recovery backup. No messages, points or settings are changed here.", "Révision en lecture seule pour cette guilde. Actualise avant d’agir; ce n’est ni un audit complet ni une sauvegarde. Aucun message, point ou réglage n’est modifié ici.")}</p>`
         + `<h2>${t("Pending work", "Travail en attente")}</h2><ul><li>${t("Imports awaiting review", "Importations à réviser")}: ${data.pendingImports}</li><li>${t("Applications awaiting review", "Candidatures à réviser")}: ${data.applications}</li></ul>`
-        + `<h2>${t("Next raids", "Prochains raids")}</h2><ul>${data.raids.map(r => `<li>${h(r.title)} · ${h(r.scheduledAt.toISOString())}</li>`).join("") || `<li>${t("No upcoming planned raids.", "Aucun raid planifié à venir.")}</li>`}</ul>`
+        + `<h2>${t("Next raids", "Prochains raids")}</h2><ul>${data.raids.map(r => `<li>${h(r.title)} · ${h(r.scheduledAt.toISOString())}${r.plannedEndAt ? ` → ${h(r.plannedEndAt.toISOString())}` : ""}</li>`).join("") || `<li>${t("No upcoming planned raids.", "Aucun raid planifié à venir.")}</li>`}</ul>`
         + `<h2>${t("Delivery queue", "File d’envoi")}</h2><ul>${data.jobs.map(j => `<li>${h(j.kind)} · ${jobState(j)} · ${h(j.nextAttemptAt.toISOString())}</li>`).join("") || `<li>${t("No pending deliveries.", "Aucun envoi en attente.")}</li>`}</ul>`
         + `<h2>${t("Recorded changes: last 7 days", "Changements enregistrés : 7 derniers jours")}</h2><ol>${data.changes.map(c => `<li>${h(c.createdAt.toISOString())} · ${h(actionLabels[c.action] ?? t("Moderation action", "Action de modération"))}</li>`).join("") || `<li>${t("No recorded changes in this window; this does not prove that nothing changed.", "Aucun changement enregistré dans cette période; cela ne prouve pas l’absence de changements.")}</li>`}</ol>`
         + (data.limited ? `<p class="notice">${t("Partial view: at most 100 changes, 100 deliveries and 10 raids. Review the full records in the existing officer tools.", "Vue partielle : au plus 100 changements, 100 envois et 10 raids. Consulte les outils d’officier pour les dossiers complets.")}</p>` : "")

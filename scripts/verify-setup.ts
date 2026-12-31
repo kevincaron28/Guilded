@@ -12,7 +12,9 @@ process.env["DATABASE_URL"] = value;
 
 const { CAREFUL_EVERYONE, FakeDiscord, FAKE_GUILD_ID, fakeCommand } = await import("../tests/helpers/fake-discord.js");
 const { BOT_INVITE_PERMISSIONS } = await import("../src/services/bot-permissions.js");
-const { executeSetup } = await import("../src/commands/setup.js");
+const { executeSetup, halfSetup, handleFinishSetup } = await import("../src/commands/setup.js");
+const { runSetupReminders } = await import("../src/services/setup-welcome.js");
+const { guildService } = await import("../src/commands/context.js");
 const { executeConfig } = await import("../src/commands/settings.js");
 const { executeRaid } = await import("../src/commands/raid.js");
 const { withEdition } = await import("../src/services/edition-context.js");
@@ -161,6 +163,71 @@ for (const french of [false, true]) {
   const shown = JSON.stringify(screen.last);
   assert.match(shown, /America\/Toronto/);
   assert.doesNotMatch(shown, /create-all-channels|"disabled":true/, "nothing is left to create after the one-press setup");
+}
+// 7. A setup that stopped halfway: the reminder's one button creates only what is missing, from a private message.
+const REQUIRED = ["notifyChannelId", "raidSignupChannelId", "logChannelId"];
+for (const french of [false, true]) for (const [label, kept, roles] of [
+  ["only the raid signups channel is missing", ["guideChannelId", "notifyChannelId", "logChannelId"], true],
+  ["roles, announcements and officer log are missing", ["raidSignupChannelId"], false],
+  ["only the roles are missing", ["guideChannelId", ...REQUIRED], false]
+] as [string, string[], boolean][]) {
+  await clear();
+  const discord = server({ channels: kept.map((field) => ({ name: `mine-${field.toLowerCase()}` })), ...(roles ? { roles: ["Guild Master", "Officer", "Raid Leader", "DKP Officer"].map((name) => ({ name })) } : {}) });
+  const record = await guildService.ensureGuild(FAKE_GUILD_ID, "Test");
+  const mine = (field: string) => discord.guild.channels.cache.find((channel) => channel.name === `mine-${field.toLowerCase()}`)!.id;
+  await guildService.updateSettings(record.id, { language: french ? "fr" : "en", ...Object.fromEntries(kept.map((field) => [field, mine(field)])) });
+  const half = await halfSetup(discord.guild);
+  assert.ok(half, `${label}: not seen as unfinished`);
+  assert.equal(half.missing.length, REQUIRED.filter((field) => !kept.includes(field)).length + (roles ? 0 : 1), label);
+  assert.equal(await runSetupReminders({ setupWelcome: { findMany: async () => [{ discordGuildId: FAKE_GUILD_ID }], updateMany: async () => ({ count: 1 }) }, guildSettings: prisma.guildSettings } as never, discord.client as never, () => "approved", halfSetup), 1);
+  const reminder = discord.dms.at(-1)!.body as { embeds: { description: string }[]; components: { components: { custom_id: string }[] }[] };
+  for (const missing of half.missing) assert.ok(reminder.embeds[0]!.description.includes(missing), `${label}: ${missing} is not named`);
+  const press = async (userId: string) => {
+    const answers: string[] = [];
+    let buttons = true;
+    await handleFinishSetup({ customId: reminder.components[0]!.components[0]!.custom_id, client: discord.client, guildId: null, locale: "en-US", user: { id: userId },
+      deferReply: async () => undefined, editReply: async (body: { content: string }) => { answers.push(body.content); }, message: { edit: async () => { buttons = false; } } } as never);
+    return { answer: answers.join("\n"), buttons };
+  };
+  const before = discord.channels.size;
+  assert.match((await press("900000000000000099")).answer, /Only server admins|Seuls les admin/, `${label}: a stranger pressed it`);
+  assert.equal(discord.channels.size, before);
+  // Two quick presses: one does the work, the other says so.
+  const presses = await Promise.all([press(discord.guild.ownerId), press(discord.guild.ownerId)]);
+  const first = presses.find(({ answer }) => !/Already on it|déjà en cours/.test(answer))!;
+  if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}] ${label}\n${reminder.embeds[0]!.description}\n---\n${first.answer}\n`);
+  assert.match(first.answer, /The basics are ready|L'essentiel est prêt/, `${label}: ${first.answer}`);
+  assert.equal(first.buttons, false, `${label}: the button stays after it worked`);
+  assert.equal(await halfSetup(discord.guild), null, label);
+  const now = await settings();
+  for (const field of kept) assert.equal(now[field], mine(field), `${label}: ${field} was replaced`);
+  for (const field of REQUIRED) assert.ok(discord.channels.has(now[field] as string), `${label}: ${field} is missing`);
+  const names = discord.guild.channels.cache.map((channel) => channel.name);
+  assert.equal(new Set(names).size, names.length, `${label}: made twice: ${names.join(", ")}`);
+  // The first screen of /setup offered the same button; now it is gone.
+  assert.doesNotMatch(JSON.stringify((await setup(discord)).last), /setup:finish/);
+}
+{
+  await clear();
+  const discord = server({ channels: [{ name: "general" }] });
+  assert.doesNotMatch(JSON.stringify((await setup(discord)).last), /setup:finish/, "a new server sees the one-press setup only");
+  assert.equal(await halfSetup(discord.guild), null, "nothing started is not half a setup");
+  await config(discord, "channel", { which: "raid-channel", channel: discord.guild.channels.cache.find((channel) => channel.name === "general") });
+  const screen = await setup(discord);
+  assert.match(JSON.stringify(screen.last), /Almost ready/);
+  await screen.click("setup:finish");
+  assert.equal(await halfSetup(discord.guild), null, "the first screen's button finishes it too");
+  assert.deepEqual(screen.refusals, []);
+}
+{
+  await clear();
+  const discord = server({ permissions: without(P.ManageChannels, P.ManageRoles), channels: [{ name: "general" }] });
+  const record = await guildService.ensureGuild(FAKE_GUILD_ID, "Test");
+  await guildService.updateSettings(record.id, { raidSignupChannelId: discord.guild.channels.cache.find((channel) => channel.name === "general")!.id });
+  const answers: string[] = [];
+  await handleFinishSetup({ customId: `finish-setup:${FAKE_GUILD_ID}`, client: discord.client, guildId: null, locale: "en-US", user: { id: discord.guild.ownerId },
+    deferReply: async () => undefined, editReply: async (body: { content: string }) => { answers.push(body.content); }, message: { edit: async () => { throw new Error("kept its button"); } } } as never);
+  assert.match(answers.join("\n"), /Manage Roles[^]*Still missing/, answers.join("\n"));
 }
 await clear();
 await prisma.$disconnect();

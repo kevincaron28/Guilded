@@ -46,6 +46,8 @@ function fakeGuild(options: { locale?: string; system?: boolean; dmClosed?: bool
   return { guild, dm, post };
 }
 
+/** Nothing was started: no half-finished setup. */
+const none = async () => null;
 const description = (mock: ReturnType<typeof vi.fn>, call = 0) => ((mock.mock.calls[call] as unknown as [{ embeds: { data: { description?: string; footer?: { text: string } } }[] }])[0].embeds[0]!.data);
 
 describe("the welcome when the bot joins a new server", () => {
@@ -141,9 +143,9 @@ describe("the one reminder a day later", () => {
     const { db } = fakeDb();
     const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS - 60_000))).toBe(0);
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(1);
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(3 * SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", none, later(SETUP_REMINDER_AFTER_MS - 60_000))).toBe(0);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", none, later(SETUP_REMINDER_AFTER_MS))).toBe(1);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", none, later(3 * SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).toHaveBeenCalledTimes(2);
     expect(description(dm, 1).description).toContain("hasn't finished setting up Guilded");
     expect(description(dm, 1).footer?.text).toContain("This is the only reminder.");
@@ -154,7 +156,7 @@ describe("the one reminder a day later", () => {
     const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     state.setupDone = true;
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", none, later(SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).toHaveBeenCalledTimes(1);
     expect(rows.get(guild.id)?.remindedAt).not.toBeNull();
   });
@@ -163,10 +165,10 @@ describe("the one reminder a day later", () => {
     const { db } = fakeDb();
     const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "blocked", later(SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "blocked", none, later(SETUP_REMINDER_AFTER_MS))).toBe(0);
     const other = fakeDb();
     await welcomeNewServer(other.db, guild as never, { dmOwner: false, now: joined });
-    expect(await runSetupReminders(other.db, { guilds: { cache: new Map() } } as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(await runSetupReminders(other.db, { guilds: { cache: new Map() } } as never, () => "approved", none, later(SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).toHaveBeenCalledTimes(1);
   });
 
@@ -174,9 +176,65 @@ describe("the one reminder a day later", () => {
     const { db } = fakeDb();
     const { guild, post } = fakeGuild({ dmClosed: true, joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
-    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(1);
+    expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", none, later(SETUP_REMINDER_AFTER_MS))).toBe(1);
     expect(post).toHaveBeenCalledTimes(2);
     expect(description(post, 1).description).toContain("hasn't finished setting up");
+  });
+});
+
+describe("the one reminder when setup stopped halfway", () => {
+  const joined = new Date("2026-12-05T12:00:00Z");
+  const later = new Date(joined.getTime() + SETUP_REMINDER_AFTER_MS);
+  const client = (guild: unknown) => ({ guilds: { cache: new Map([["900000000000000001", guild]]) } }) as never;
+  const sentTo = (mock: ReturnType<typeof vi.fn>, call: number) => {
+    const body = (mock.mock.calls[call] as unknown as [{ embeds: { data: { title?: string; description?: string; footer?: { text: string } } }[]; components: { toJSON(): { components: { custom_id: string; label: string }[] } }[] }])[0];
+    return { ...body.embeds[0]!.data, buttons: body.components.flatMap((row) => row.toJSON().components) };
+  };
+
+  it("names what is missing, with one button, once", async () => {
+    const { db, state } = fakeDb();
+    const { guild, dm, post } = fakeGuild({ joinedAt: joined.getTime() });
+    await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
+    state.setupDone = true; // the guide channel is there, so the plain reminder would say nothing
+    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null });
+    expect(await runSetupReminders(db, client(guild), () => "approved", half, later)).toBe(1);
+    expect(await runSetupReminders(db, client(guild), () => "approved", half, new Date(later.getTime() + 5 * SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(dm).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledTimes(1); // the welcome only: members never read this
+    const message = sentTo(dm, 1);
+    expect(message.description).toContain("• Raid signups channel");
+    expect(message.footer?.text).toContain("This is the only reminder.");
+    expect(message.buttons.map((button) => [button.custom_id, button.label])).toEqual([[`finish-setup:${guild.id}`, "⚡ Finish setup"]]);
+  });
+  it("speaks the language chosen in /setup", async () => {
+    const { db } = fakeDb();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
+    await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
+    await runSetupReminders(db, client(guild), () => "approved", async () => ({ lang: "fr", missing: ["Salon des annonces"], logChannelId: null }), later);
+    const message = sentTo(dm, 1);
+    expect(message.description).toContain("Il manque encore");
+    expect(message.footer?.text).toContain("C'est le seul rappel");
+    expect(message.buttons[0]!.label).toBe("⚡ Terminer la configuration");
+  });
+  it("goes to the officer log when the owner's messages are closed, never to the members' channel", async () => {
+    for (const logChannelId of ["log", null]) {
+      const { db } = fakeDb();
+      const { guild, post } = fakeGuild({ joinedAt: joined.getTime(), dmClosed: true });
+      const log = vi.fn(async () => ({}));
+      const withLog = { ...guild, channels: { fetch: async () => ({ isTextBased: () => true, send: log }) } };
+      await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
+      const sent = await runSetupReminders(db, client(withLog), () => "approved", async () => ({ lang: "en", missing: ["Announcements channel"], logChannelId }), later);
+      expect(sent).toBe(logChannelId ? 1 : 0);
+      expect(log).toHaveBeenCalledTimes(logChannelId ? 1 : 0);
+      expect(post).toHaveBeenCalledTimes(1);
+    }
+  });
+  it("falls back to the plain reminder when the server can't be checked", async () => {
+    const { db } = fakeDb();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
+    await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
+    expect(await runSetupReminders(db, client(guild), () => "approved", async () => { throw new Error("Discord is away"); }, later)).toBe(1);
+    expect(description(dm, 1).description).toContain("hasn't finished setting up Guilded");
   });
 });
 
@@ -200,7 +258,7 @@ describe("servers the bot was already in", () => {
     const { guild, dm, post } = fakeGuild({ joinedAt: Date.now() - 30 * SETUP_REMINDER_AFTER_MS });
     await welcomeNewServer(db, guild as never, { dmOwner: true });
     const client = { guilds: { cache: new Map([[guild.id, guild]]) } };
-    expect(await runSetupReminders(db, client as never, () => "approved", new Date(Date.now() + 10 * SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(await runSetupReminders(db, client as never, () => "approved", none, new Date(Date.now() + 10 * SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
   });

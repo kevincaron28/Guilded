@@ -1,12 +1,14 @@
-import { EmbedBuilder, escapeMarkdown, PermissionFlagsBits, type Client, type Guild } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, PermissionFlagsBits, type Client, type Guild } from "discord.js";
 import { BRAND } from "../brand.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
 import { missingBotPermissions } from "./bot-permissions.js";
+import { tx } from "../i18n.js";
 
 // The first thing a new server sees (owner, 4 December 2026): when the bot joins a server that has not run
 // /setup, its owner gets one friendly private message with the three steps, and the same text is posted in the
-// server's system channel. If /setup is still not done a day later, the owner gets one reminder, never more.
+// server's system channel. If /setup is still not done a day later, the owner gets one reminder, never more; when
+// it was started but stopped halfway, that reminder names what is missing and has one button that creates it.
 // One SetupWelcome row per server makes both "once". Closed DMs are skipped quietly. On by default.
 
 export const ADDON_URL = "https://www.curseforge.com/wow/addons/guilded";
@@ -118,6 +120,52 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
     .setFooter({ text: footer });
 }
 
+/** A setup that was started and stopped halfway (commands/setup.ts unfinishedSetup). */
+export interface HalfSetup {
+  /** The language chosen in /setup. */
+  lang: Lang;
+  /** What is still missing, as the checklist names it. */
+  missing: readonly string[];
+  /** Where officers read, for an owner whose private messages are closed. */
+  logChannelId: string | null;
+}
+
+/** The button that creates what is missing (commands/setup.ts handleFinishSetup): `finish-setup:<Discord server id>`. */
+export const FINISH_SETUP_PREFIX = "finish-setup:";
+export const finishSetupLabel = (lang: Lang): string => tx(lang, "⚡ Finish setup");
+
+/** The reminder for a setup that stopped halfway: what is missing, and one button. */
+export function halfSetupMessage(guild: Pick<Guild, "id" | "name" | "members">, half: HalfSetup, toOwner: boolean) {
+  const { lang } = half;
+  const T = (english: string, vars: Record<string, string | number> = {}) => tx(lang, english, vars);
+  const permissions = missingSetupPermissions(guild, lang);
+  const embed = new EmbedBuilder()
+    .setColor(BRAND.color)
+    .setTitle(`${BRAND.emoji} ${T("Finish setting up")}`)
+    .setDescription([
+      T("**{server}** is almost ready. Still missing:", { server: escapeMarkdown(guild.name).slice(0, 100) }),
+      ...half.missing.map((label) => `• ${label}`),
+      "",
+      T("Press **⚡ Finish setup**: I create only what is missing, and nothing you have changes."),
+      T("Rather pick your own channels? Run `/setup start` on the server."),
+      ...(permissions.length ? ["", T("⚠️ First turn on {permissions} for my role: Server Settings > Roles > {name}.", { permissions: permissions.map((name) => `**${name}**`).join(", "), name: BRAND.name })] : [])
+    ].join("\n"))
+    .setFooter({ text: toOwner ? T("You get this because you own {server}. This is the only reminder.", { server: guild.name.slice(0, 60) }) : T("This is the only reminder.") });
+  const button = new ButtonBuilder().setCustomId(`${FINISH_SETUP_PREFIX}${guild.id}`).setLabel(finishSetupLabel(lang)).setStyle(ButtonStyle.Success);
+  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)], allowedMentions: { parse: [] as never[] } };
+}
+
+/** The half-setup reminder: the owner's private messages, or the officer log channel when they are closed. Never a channel members read. */
+async function remindHalfSetup(guild: Guild, half: HalfSetup): Promise<boolean> {
+  try {
+    const owner = await guild.client.users.fetch(guild.ownerId);
+    if (!owner.bot) { await owner.send(halfSetupMessage(guild, half, true)); return true; }
+  } catch { /* closed private messages: the officers' channel below */ }
+  const channel = half.logChannelId ? await guild.channels.fetch(half.logChannelId).catch(() => null) : null;
+  if (!channel?.isTextBased()) return false;
+  return channel.send(halfSetupMessage(guild, half, false)).then(() => true, () => false);
+}
+
 /** One private message to the server's owner. Never throws: closed DMs or a missing owner return false. */
 export async function dmOwner(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
   try {
@@ -173,10 +221,12 @@ export async function welcomeNewServer(db: Db, guild: Guild, options: { dmOwner:
 
 /**
  * Hourly: servers welcomed a day ago or more that still have not run /setup get one reminder by private message
- * (the system channel when the owner's DMs are closed). Each row is claimed before sending, so never twice.
+ * (the system channel when the owner's DMs are closed). A setup that stopped halfway gets its own text and button
+ * instead (`half` returns null when nothing is missing or nothing was started). Each row is claimed before
+ * sending, so never twice.
  * Returns how many reminders were delivered.
  */
-export async function runSetupReminders(db: Db, client: Pick<Client, "guilds">, tier: (discordGuildId: string) => Tier, now = new Date()): Promise<number> {
+export async function runSetupReminders(db: Db, client: Pick<Client, "guilds">, tier: (discordGuildId: string) => Tier, half: (guild: Guild) => Promise<HalfSetup | null>, now = new Date()): Promise<number> {
   const due = await db.setupWelcome.findMany({
     where: { remindedAt: null, welcomedAt: { lte: new Date(now.getTime() - SETUP_REMINDER_AFTER_MS) } },
     select: { discordGuildId: true }, take: 50
@@ -188,7 +238,10 @@ export async function runSetupReminders(db: Db, client: Pick<Client, "guilds">, 
     const guild = client.guilds.cache.get(discordGuildId);
     const level = tier(discordGuildId);
     // Gone, waiting for approval (no /setup there), or already set up: the claim stands, nothing is sent.
-    if (!guild || level === "blocked" || await setupDone(db, discordGuildId)) continue;
+    if (!guild || level === "blocked") continue;
+    const started = await half(guild).catch((error: unknown) => { console.warn(`Could not check setup for "${guild.name}"`, error); return null; });
+    if (started) { if (await remindHalfSetup(guild, started)) sent += 1; continue; }
+    if (await setupDone(db, discordGuildId)) continue;
     const lang = serverLang(guild);
     const text = { serverName: guild.name, lang, kind: "reminder" as const, lite: level === "lite", missingPermissions: missingSetupPermissions(guild, lang), otherMissingPermissions: otherMissing(guild, lang) };
     if (await dmOwner(guild, setupWelcomeEmbed({ ...text, toOwner: true })) || await postInSystemChannel(guild, setupWelcomeEmbed({ ...text, toOwner: false }))) sent += 1;

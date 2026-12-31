@@ -37,6 +37,7 @@ Modules\Sim.lua
 Modules\Bidding.lua
 Modules\Council.lua
 Modules\Loot.lua
+Modules\RaidLoot.lua
 Modules\LocalGuild.lua
 Modules\Reserve.lua
 Data\Reagents.lua

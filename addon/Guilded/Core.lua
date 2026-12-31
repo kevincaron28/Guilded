@@ -474,6 +474,7 @@ local function raidStart(title)
   if ns.loot and ns.loot.pricingContext then ns.loot.pricingContext() end
   logEvent("RAID_START", { id = activeRaid.id, title = activeRaid.title })
   send("RAID_START|" .. activeRaid.id .. "|" .. activeRaid.title)
+  if ns.raidLoot then pcall(ns.raidLoot.onStart, activeRaid) end
   message(string.format(L("Started raid: %s"), activeRaid.title))
 end
 
@@ -486,6 +487,7 @@ local function raidEnd()
   activeRaid.endedAt = now()
   logEvent("RAID_END", { id = activeRaid.id })
   send("RAID_END|" .. activeRaid.id)
+  if ns.raidLoot then pcall(ns.raidLoot.onEnd, activeRaid) end
   message(string.format(L("Ended raid: %s"), activeRaid.title))
   local ended = activeRaid
   activeRaid = nil
@@ -724,6 +726,7 @@ local function voidLoot(target)
       end
       row.voided, row.voidedBy = now(), playerName()
       logEvent("LOOTVOID", { id = row.id, name = row.player })
+      if ns.raidLoot then pcall(ns.raidLoot.onVoid, row) end
       message(string.format(L("Taken back: %s -> %s. Discord drops it with the next upload."), tostring(row.item), tostring(row.player)))
       if ns.onLootChange then pcall(ns.onLootChange) end
       return true
@@ -889,6 +892,7 @@ local function discardRaid()
   db.presence[id] = nil
   logEvent("RAID_DISCARD", { id = id })
   send("RAID_END|" .. id)
+  if ns.raidLoot then pcall(ns.raidLoot.onEnd, activeRaid) end
   message(string.format(L("Discarded the raid %s (nothing was recorded in it)."), activeRaid.title))
   activeRaid = nil
   db.activeRaidId = nil
@@ -1738,6 +1742,8 @@ local function recordLoot(args)
   table.insert(db.loot, row)
   logEvent("LOOT", row)
   send("LOOT|" .. name .. "|" .. item .. "|" .. row.cost)
+  -- The raid's own loot list and the +1 count every officer shares (RaidLoot.lua).
+  if ns.raidLoot then pcall(ns.raidLoot.onAward, row, ns.lootAwardRolls) end
   message(string.format(L("Recorded loot: %s -> %s."), item, name))
   local lootRules = ns.getLootRules and ns.getLootRules()
   if lootRules and lootRules.coreOnly and not activeRaid then

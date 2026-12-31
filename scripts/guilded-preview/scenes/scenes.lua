@@ -268,6 +268,24 @@ scene("page-plus1-drops", plusOne(function() for i, name in ipairs({ "Lionheart 
 scene("page-plus1-rolls", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); rollLines(); NS.commandHandlers["council"]({ "close" }) end))
 scene("page-plus1-open", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); rollLines() end))
 scene("page-plus1-hidden", plusOne(function() NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" }); NS.council.current.hidden = true end))
+-- The raid's loot list (Modules/RaidLoot.lua): a night of nine items, one of them rolled for by the whole raid, and the page before the first.
+local function lootNight(count) return function()
+  local db = NS.getDb()
+  if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  NS.getSettings().lootMode = "MS_OS_PLUS1"; db.raidLoot = { rows = {}, night = { id = "n1", owner = "Nora Lightwell", running = true, last = NOW } }
+  local items = { "Lionheart Helm", "Halo of Transcendence", "Brutality Blade", "Band of Accuria", "Choker of the Fire Lord", "Onslaught Girdle", "Ancient Petrified Leaf", "Mana Igniting Cord", "Quick Strike Ring" }
+  local wins = {}
+  for i = 1, count do
+    local rolls, who = {}, ROSTER[(i * 3) % 8 + 1][1]
+    for j, member in ipairs(ROSTER) do if i % 4 ~= 0 and (i == count or j % 3 == i % 3) then rolls[#rolls + 1] = { name = member[1], spec = j > #ROSTER * 0.7 and "o" or "m", roll = math.max(2, 97 - #rolls * 5), plus = j == 4 and 1 or 0 } end end
+    if rolls[1] then who = rolls[1].name end
+    if rolls[1] then wins[who] = (wins[who] or 0) + 1 end
+    db.raidLoot.rows["Nora Lightwell-1-" .. i] = { night = "n1", at = NOW - (count - i) * 600, by = "Nora Lightwell", player = who, spec = rolls[1] and "m" or "x", roll = rolls[1] and rolls[1].roll, plus = wins[who] or 0, item = items[i], rolls = rolls[1] and rolls or nil }
+  end
+  NS.onLootChange(); NS.windowState().selectTabByName("Raid loot")
+end end
+scene("page-raid-loot", page("Raid loot", lootNight(9)))
+scene("page-raid-loot-empty", page("Raid loot", function() local raid = IsInRaid; IsInRaid = function() return true end; lootNight(0)(); IsInRaid = raid end))
 scene("popup-roll", popup(function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end; whisper("GuildedLC", "ROLL|c9|30|Lionheart Helm", "RAID") end))
 scene("page-reserves-rolls", chatRolls("RESERVE", "Reserves"))
 function SCENE_NAMES() return table.concat(order, ",") end

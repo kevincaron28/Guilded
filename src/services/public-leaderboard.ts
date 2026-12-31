@@ -1878,7 +1878,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const shownClass = me?.className ?? duelSide?.className ?? null, shownLevel = me?.level ?? duelSide?.level ?? null;
     const about = [[shownClass ? classLabel(shownClass, lang) : "", me?.role ? roleLabel(me.role, lang).toLowerCase() : ""].filter(Boolean).map(escapeHtml).join(", "),
       shownLevel ? `${t("level", "niveau")} ${shownLevel}` : "",
-      myGuild ? `${guildLink(ctx, myGuild)}${guildArmory ? ` (${external(guildArmory, t("guild armory ↗", "armurerie de la guilde ↗"))})` : ""}` : ""].filter(Boolean).join(" · ");
+      myGuild ? guildLink(ctx, myGuild) : ""].filter(Boolean).join(" · ");
     const place = lead ? standings.find((row) => row.bracket === lead.bracket) : undefined;
     const countedRuns = lead ? lead.routes.filter((route) => route.counted).sort((a, b) => b.points - a.points) : [];
     const others = current.filter((row) => row !== lead);
@@ -1892,8 +1892,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const gear = sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
         iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
       : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard;
-    const gearFold = gear ? `<details class="pfold"><summary>${sheet ? t("Gear, talents and stats", "Équipement, talents et statistiques") : figureHtml ? t("Picture and armory", "Image et armurerie") : t("Armory", "Armurerie")}</summary><div>${gear}</div></details>` : "";
-    const body = PAGE_CSS + HUB_CSS + STANDING_CSS + hubTabs(t, lang, "players")
+    const gearFold = gear ? `<details class="pfold"><summary>${sheet ? t("Gear, talents and stats", "Équipement, talents et statistiques") : figureHtml ? t("Picture and armory", "Image et armurerie") : t("Armory", "Armurerie")}</summary><div>${gear}${guildArmory ? `<p>${external(guildArmory, t("Guild armory ↗", "Armurerie de la guilde ↗"))}</p>` : ""}</div></details>` : "";
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + STANDING_CSS + hubTabs(t, lang, "players")
       + `<header class="phead"><h1 class="c-${classSlug(shownClass)}">${escapeHtml(title)}</h1>${follow}${about ? `<p class="pline">${about}</p>` : ""}</header>`
       + scoreCard + badgeShelf + gearFold + (runs.length ? roles + roleGradesHtml + guidance
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
@@ -2076,7 +2076,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       profile.raids.map((r) => `<tr><td>${escapeHtml(r.instanceName)}</td><td class="num">${r.bosses}/${r.known || "?"}</td><td class="num">#${r.rank} / ${r.of}</td><td>${r.fullClearAt ? `<span class="badge ok">${t("Full clear", "Raid terminé")} ${date(r.fullClearAt)}</span>` : ""}</td></tr>`), [1, 2]) : "";
     const topMembers = rules.brackets[0] ? scores.filter((row) => row.bracket === rules.brackets[0]!.key).slice(0, 3) : [];
     const memberPodium = topMembers.length ? `<h2>${t("Top members", "Meilleurs membres")} · ${escapeHtml(bracketName(ctx, rules.brackets[0]!.key))}</h2>` + podium(topMembers.map((row): PodiumEntry => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, href: link(characterPath(row.player), lang), sub: row.player.className ? classLabel(row.player.className, lang) : "", value: String(row.points), className: classSlug(row.player.className) }))) : "";
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
       + guildBanner(guild.id) + `<p class="eyebrow">${t("Guild", "Guilde")} · ${escapeHtml(periodName(ctx, period))}</p><div class="hero"><h1>${escapeHtml(guild.name)}${info?.faction ? ` <small>${factionTag(info.faction, lang)}</small>` : ""}</h1>`
       + (guild.slug ? `<a href="/g/${encodeURIComponent(guild.slug)}/">${t("Guild page →", "Page de guilde →")}</a>` : "") + `</div>` + joinStrip(ctx)
       + (armoryGuildUrl(guild.name, lang) ? `<p class="muted"><a href="${escapeHtml(armoryGuildUrl(guild.name, lang)!)}" target="_blank" rel="noopener noreferrer">${t("View on the WoW armory ↗", "Voir sur l'armurerie WoW ↗")}</a></p>` : "")
@@ -2181,7 +2181,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const lines = ratingView ? ratingRuleLines(lang, startsAt) : duelRuleLines(lang);
     const transition = ratingView && !ADDON_SHOWS_RATING ? `<p class="notice">${t("The in-game ladder shows the old score until the next addon update.", "Le classement dans le jeu affiche l'ancien score jusqu'à la prochaine mise à jour de l'addon.")}</p>` : "";
     const rules = lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, link(base, lang)], [t("Duels", "Duels"), null]], escapeHtml)
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, link(base, lang)], [t("Duels", "Duels"), null]], escapeHtml)
       + `<p class="eyebrow">${t("Guild", "Guilde")} · ${t("Duels", "Duels")}${f.rating && f.seasonId ? ` · ${escapeHtml(ratingSeasonName(f.seasonId, lang))}` : ""}</p><h1>${escapeHtml(guild.name)}</h1>`
       + `<nav class="tabs"><a href="${link(base, lang)}">${t("Dungeons", "Donjons")}</a><a class="on" href="${link(here, lang)}">${t("Duels", "Duels")}</a></nav>`
       + `<div class="tiles"><div class="tile"><div class="k">${t("Counted duels", "Duels comptés")}</div><div class="v">${board.duels}</div></div><div class="tile"><div class="k">${t("Duellists", "Duellistes")}</div><div class="v">${board.rows.length}</div></div>${record ? `<div class="tile"><div class="k">${t("Record against anyone", "Bilan contre tous")}</div><div class="v">${record.wins}–${record.losses}</div></div>` : ""}`
@@ -2351,7 +2351,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const ranking = matched.length ? rankList({ name: t("Player", "Joueur"), value: t("Rating", "Cote"), extra: [{ label: t("W–L", "V–D") }, { label: t("Win rate", "Taux") }, { label: t("Streak", "Série") }, { label: t("Last duel", "Dernier duel"), num: false }] },
       matched.slice(0, 100).map((row): RankRow => ({ rank: row.rank ? rankCell(row.rank) : "·", main: `<span id="p-${escapeHtml(row.key)}">${person(row.name, row.className, row.realm, row.key)}</span>`,
         sub: [row.className ? `<span class="class-name c-${classSlug(row.className)}">${escapeHtml(classLabel(row.className, lang))}</span>` : "", row.level ? `${t("level", "niveau")} ${row.level}` : "", guildCells.get(row.key) ?? ""].filter(Boolean).join(" · "),
-        phone: t(`${row.wins} won, ${row.losses} lost`, `${row.wins} gagnés, ${row.losses} perdus`),
+        phone: t(`${row.wins} won, ${row.losses} lost`, `${row.wins} gagné${row.wins > 1 ? "s" : ""}, ${row.losses} perdu${row.losses > 1 ? "s" : ""}`),
         value: row.placement ? `<span class="muted" style="font-size:14px">${t("placement", "placement")} ${row.placement.duels}/${row.placement.needDuels}</span>` : String(Math.round(row.score)), valueClass: "score",
         extra: [`${row.wins}–${row.losses}`, percent(row.winRate), streakText(row.streak), date(row.lastAt)], rowClass: `rk${classBorder(classSlug(row.className))}` })))
       : q && board.rows.length ? "" : `<p class="muted">${t("No duel recorded for these filters yet.", "Aucun duel enregistré pour ces filtres.")}</p>`;

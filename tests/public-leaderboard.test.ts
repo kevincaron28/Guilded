@@ -718,6 +718,15 @@ describe("leaderboard and personal pages", () => {
     if (run.status === 200) expect(run.body).toContain("The Deadmines");
   });
 
+  it("gives every page with a ranking list the styles the list needs", async () => {
+    const { request } = setup();
+    for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/dungeons/?dungeon=389", "/leaderboards/characters/", "/leaderboards/guilds/", "/leaderboards/guild/quebec-gold", "/leaderboards/character/Kev-Doomhowl", "/leaderboards/run/b", "/leaderboards/scoring/"]) {
+      const { body } = await request("GET", path);
+      if (body.includes('<table class="rank-list">')) expect(body, path).toContain("table.rank-list{");
+    }
+    expect((await request("GET", "/leaderboards/character/Kev-Doomhowl")).body).toContain('<table class="rank-list">');
+  });
+
   it("lists each run of a dungeon once, best score first, the unscored last without a place (upgrade 4, 31 December 2026)", async () => {
     const deadmines = (id: string, sec: number) => leaderRun(id, sec, [player("Kev", "Warrior", "TANK", 20), player("Amy", "Priest", "HEALER", 20)], { instanceId: 36, dungeonName: "The Deadmines" });
     const runs = [deadmines("d1", 2000), deadmines("d2", 1900), deadmines("d3", 2300), leaderRun("d4", 1000, [player("Kev", "Warrior", "TANK", 60)], { instanceId: 36, dungeonName: "The Deadmines" })];

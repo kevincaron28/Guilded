@@ -3829,7 +3829,9 @@ events:SetScript("OnEvent", function()
         if (InCombatLockdown and InCombatLockdown()) or not ns.openToolsPage then return end
         ns.openToolsPage((ns.isOfficer() and moduleOn("calendar")) and "Calendar" or "Signups")
       end)
-      view.calendarTab:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -30)
+      -- Above the calendar's right corner: beside it, the button covered the title of the game's event window (seen 31 Dec 2026).
+      view.calendarTab:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -4, 0)
+      if view.calendarTab.SetClampedToScreen then view.calendarTab:SetClampedToScreen(true) end
       tip(view.calendarTab, function()
         return (ns.isOfficer() and moduleOn("calendar")) and "Guilded calendar: raid nights and guild events."
           or "Guilded raid nights: sign up for the next raid."

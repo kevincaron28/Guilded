@@ -38,5 +38,5 @@ public raid cards and PUG board, the Discord event, the personal calendar file, 
 version. Two raids clash when the first one's end is after the second one's start. An open raid's voice channel waits for a late end and never
 closes early for a short one. `endedAt` stays the moment the raid really ended.
 
-Not in the addon yet: the game's calendar events only have a start. The feed carries `endAt`; the companion does not write it into the
-addon's data file.
+In game (31 December 2026): the addon's raid page and the panel beside the calendar show "20:00 to 23:00" from `endAt`, which the companion writes
+into the addon's data file ([RAID_SIGNUPS_IN_GAME.md](RAID_SIGNUPS_IN_GAME.md)). The game's own calendar events only have a start.

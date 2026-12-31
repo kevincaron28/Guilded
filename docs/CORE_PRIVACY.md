@@ -47,8 +47,8 @@ Officer > **Recruit** on the raid's post, or **Recruit for a core** on `/officer
 - **Only our Discord**: a second post in the guild's sign-up channel.
 - **Also outside (PUG)**: the same, plus a request on the PUG board of other guilds.
 - **Stop recruiting** deletes the public post, closes the PUG request, ends public sharing and takes the raid off the alliance (copies and
-  sign-ups of the other guilds are removed). Deleting the public post by hand does the same. An event already in the game's guild calendar
-  stays there until someone deletes it in game.
+  sign-ups of the other guilds are removed). Deleting the public post by hand does the same. Its event in the game's guild calendar loses
+  its name (see In game).
 - `/raid alliance share` and `/raid pug share` refuse a private core raid: press Recruit first.
 
 Each week of a repeating raid starts private again, whichever way it repeats.
@@ -64,7 +64,28 @@ Every addon turns each raid of the feed's `raids` into a guild event, so a priva
 version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. The addon version after 10.4.0 shows it on
 their Signups page, and the addon of whoever made the raid adds one player event that only the invited core sees.
 Between players it travels in whispers to the names on that raid's own list and nowhere else (`addon/Guilded/Modules/SignupSync.lua`, `docs/RAID_SIGNUPS_IN_GAME.md`).
-A guild event made before this change stays until someone deletes it in game; it is no longer added again.
+An officer who picks a core for an event they make by hand in the game's calendar gets a private raid on Discord, but the event itself is a guild event
+that the whole guild sees. The panel beside the window says so before the event is made (`calendar.showPanel`).
+A guild event made before this change stays until someone deletes it in game; it is no longer added again. Since the version after 10.4.0 it is
+cleared like one of a raid whose recruiting stopped.
+
+### In the game's calendar (Kevin, 31 December 2026)
+
+"make sure when recruiting the raid shows up in everybodys callendar in game not only the cores". For the version after 10.4.0:
+
+| The raid is | In the game's calendar | On the raid page |
+| --- | --- | --- |
+| private | one invite-only event: the core and who signed up | the same players |
+| recruiting (our Discord, or other guilds too: no difference in game) | a guild event for everybody, beside the core's own | everybody, with the open spots |
+| private again | the guild event is renamed "CANCELLED - recruiting closed" and its text removed; the core and who signed up have the core's own event | the core and who signed up |
+
+- An officer with the app adds the guild event: it appears after that officer's next login or /reload and first steps in the game world. In 10.4.0 the
+  officer who made the raid did not add it when the core's own event was there already, and nothing cleared it after Stop recruiting.
+- WoW lets no addon delete an event, so an empty line stays on that day until someone deletes it by hand. The game lets only the officer whose
+  addon made the event rename it; another officer reads in chat whose event it is.
+- An event is cleared, or made again, only by a list newer than the last time this addon saw the event (`calendarSeen`), so an officer with
+  an old list undoes nothing.
+- `tests/lua/core-raid-privacy.test.ts` plays the three cases with an officer, a core player and guildmates outside the core, each with the whole addon.
 
 Migration `20270515130000_core_raids_private`: `Raid.recruitingAt`, `Raid.recruitingBy`, `RaidCore.recruitPostChannelId`,
 `RaidCore.recruitPostMessageId`; `RaidCore.membersOnly` defaults to on.

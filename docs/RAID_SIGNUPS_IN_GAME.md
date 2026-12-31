@@ -21,8 +21,9 @@ then `python3 scripts/guilded-preview/render.py OUT OUT`.
 ## Beside the game's calendar
 
 Opening a guild event in the game's calendar shows the same list in a panel beside it, with the role, Coming, Maybe, Can't and I'll be late, and a
-button to the raid page. The player who made the event gets it too, next to Guilded's own choices for that event; a new event that is still being
-written shows no list. An event Discord does not know keeps the small panel with the answer only (`M.refreshPanel`). Pictures: scenes `calendar-signups*`.
+button to the raid page. The line under its title gives the raid's core, and the hours when it has an end. The player who made the event gets the list too.
+Guilded's own choices (core, loot, leader) show only while Discord has no raid for the event: afterwards they are set on Discord, and the panel used
+to say "Core: none (open raid)" beside a core's raid. A new event that is still being written shows no list. An event Discord does not know keeps the small panel with the answer only (`M.refreshPanel`). Pictures: scenes `calendar-signups*`.
 
 ## What the bot sends
 
@@ -31,7 +32,7 @@ written shows no list. An event Discord does not know keeps the small panel with
 | Field | What |
 | --- | --- |
 | `signups[n][7] = "L"` | this player said they will be late |
-| `endAt` | the planned end, only when the raid has one (`Raid.plannedEndAt`) |
+| `endAt` | the planned end, only when the raid has one (`Raid.plannedEndAt`, [RAID_TIMES.md](RAID_TIMES.md)) |
 | `seats = { t, h, d, m, r }` | tanks, healers, all DPS, melee, ranged; only those an officer set |
 | `crew = { ... }` | private core raids only: the core's players, the only ones besides the sign-ups the addon may tell that raid to |
 | `silent = { ... }` | private core raids only: the core's players, the bench apart, with no answer yet |
@@ -83,13 +84,15 @@ Clicks (Tank, Healer, DPS, Leave) and new posts on the addon's Groups page, `add
 
 ## Two-player check
 
-Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a regular member. Steps 1 to 6 need nothing else; open spots and
-"late" show once the bot and the app are updated too.
+Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a guildmate with their own WoW account, outside the core and not signed up
+for its raid. Another character of the officer proves nothing: the app's raid list belongs to the person, not to the character. Steps 1 to 6 need nothing
+else; open spots and "late" show once the bot and the app are updated too.
 
 1. **Raid page, both PCs:** Raids, then Raid sign-up. The names and roles match Discord.
 2. **A click:** PC 2 presses Coming on a guild raid. PC 1 shows the name within seconds, without /reload.
-3. **Core raid, the one that matters most:** PC 2 on a character outside the core and its sign-up list. PC 1 answers the core's raid. PC 2 shows nothing of it: not on the
-   raid page, not in the calendar, not in chat.
+3. **Core raid, the one that matters most:** PC 1 answers the core's raid. PC 2 shows nothing of it: not on the raid page, not in the calendar, not in chat.
+   Then Recruit on Discord, PC 1 does /reload and walks a few steps: within ten minutes PC 2 has the raid in the calendar and on the raid page. Then Stop
+   recruiting, and the same on PC 1: PC 2's calendar only says "CANCELLED - recruiting closed", and the raid page no longer has it.
 4. **Core player without the app:** PC 2 on a core character, with no Guilded app on that PC for two weeks. The core's raid appears within two minutes of login.
 5. **Calendar, both PCs:** open the raid's event. The sign-up list stands beside the game's window, also for the player who made the event.
 6. **Group finder:** PC 2 joins an open group and posts one. Both say "Not on Discord yet".

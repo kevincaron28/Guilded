@@ -26,7 +26,7 @@ local MAX_CHARS = 4000000
 -- much smaller: a very long code is slow to paste into the game's edit box.
 local SKIP = {
   diagnostics = true, peerRoster = true, events = true, exports = true, standings = true, items = true,
-  calendarCheck = true, character = true, preRestore = true, recipeBook = true, calendarEvents = true,
+  calendarCheck = true, character = true, preRestore = true, recipeBook = true, calendarEvents = true, calendarSeen = true,
   consumeScan = true, lootRules = true, biddingSession = true, councilSession = true,
   dungeonBoard = true, trialNoticeShown = true, raidLoot = true,
   -- A core's private raids and guildmates' own answers never travel in a backup code (SignupSync.lua).

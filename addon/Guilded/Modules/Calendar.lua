@@ -281,23 +281,70 @@ end
 -- creator, ContextMenuEventRemove and RemoveEvent do nothing; the game's own menu offers no Delete either), but an opened
 -- event can be renamed. So a cancelled raid's event gets "CANCELLED - " in front of its title, on the officer's next click.
 local function cancelledMark() return L("CANCELLED") end
+-- In every language the addon speaks: another officer's client may have renamed it.
 local function isMarked(title)
   title = tostring(title or "")
-  for _, mark in ipairs({ "CANCELLED", cancelledMark() }) do
+  for _, mark in ipairs({ "CANCELLED", "ANNUL\195\137", "ABGESAGT", "CANCELADA", cancelledMark() }) do
     if string.sub(title, 1, #mark) == mark then return true end
   end
   return false
 end
 calendar.isMarked = isMarked
 
+-- (31 Dec 2026, owner: "when recruiting the raid shows up in everybodys calendar in game not only the cores") While an officer recruits
+-- for a core's raid it is a raid of the whole guild (GuildedRaids) and gets a guild event like any other; the core's own invite-only event
+-- stays beside it. When recruiting stops the raid is the core's again (GuildedCoreRaids). The game deletes nothing for an addon, so the
+-- guild event loses its name and text, and whoever made it does that on their next click.
+-- An officer's list can be older than what others did since: an event is closed, or made again after it was closed, only by a list
+-- written after this addon first saw it that way. { [event] = { open = time, closed = time } }, and ["raid:" .. id] for one just made here.
+local function seenEvents()
+  local db = ns.getDb and ns.getDb() or {}
+  db.calendarSeen = type(db.calendarSeen) == "table" and db.calendarSeen or {}
+  return db.calendarSeen
+end
+local function listStamp() return type(GuildedStandings) == "table" and isoEpoch(GuildedStandings.updatedAt) or 0 end
+local function noteSeen(found)
+  local before, now = seenEvents(), {}
+  for key, made in pairs(before) do
+    if string.sub(tostring(key), 1, 5) == "raid:" and type(made) == "table" and serverNow() - (tonumber(made.open) or 0) < 86400 then now[key] = made end
+  end
+  for _, event in ipairs(found) do
+    if event.botRaidId and not event.private then
+      local ref, closed = tostring(event.ref), isMarked(event.title)
+      local old = type(before[ref]) == "table" and before[ref] or {}
+      local made = before["raid:" .. event.botRaidId]
+      now[ref] = closed and { closed = old.closed or serverNow() } or { open = old.open or type(made) == "table" and made.open or serverNow() }
+    end
+  end
+  local db = ns.getDb and ns.getDb()
+  if db then db.calendarSeen = now end
+end
+-- Does this event, tagged with the raid's id, stand for the raid as it is now? A private raid has the core's own event, a guild raid a
+-- guild event. A renamed one no longer counts once a newer list has the raid among the guild's.
+local function standsFor(event, raid)
+  if raid.gref and raid.gref == tostring(event.ref) then return true end
+  if raid.coreOnly or event.private then return (raid.coreOnly == true) == (event.private == true) end
+  if not isMarked(event.title) then return true end
+  local seen = seenEvents()[tostring(event.ref)]
+  return not (seen and seen.closed and listStamp() > seen.closed)
+end
+calendar.standsFor = standsFor
+-- "CANCELLED - recruiting closed", at most the 30 letters the game keeps.
+function calendar.closedTitle() return string.sub(cancelledMark() .. " - " .. L("recruiting closed"), 1, 30) end
+
 local function removeCancelled(found)
-  local cancelled = cancelledRaids()
+  local cancelled = cancelledRaids() or {}
   pendingRemovals = {}
-  if not cancelled or not (ns.isOfficer and ns.isOfficer()) then return end
+  if not (ns.isOfficer and ns.isOfficer()) then return end
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
   local canMark = db.calendarMarkRefused ~= build and has("OpenEvent") and has("EventSetTitle") and has("UpdateEvent")
   db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
+  -- The cores' private raids as Discord gave them to this officer: { [raid] = the event it was made from, if any }.
+  local private = {}
+  for _, raid in ipairs(type(GuildedCoreRaids) == "table" and GuildedCoreRaids or {}) do
+    if type(raid) == "table" and type(raid.id) == "string" and raid.id ~= "" then private[raid.id] = type(raid.gref) == "string" and raid.gref or "" end
+  end
   for _, event in ipairs(found) do
     if event.botRaidId and cancelled[event.botRaidId] and not isMarked(event.title) then
       if canMark then
@@ -306,6 +353,16 @@ local function removeCancelled(found)
         db.calendarRemoveTold[event.ref] = true
         ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), event.title))
       end
+    elseif event.botRaidId and private[event.botRaidId] and not event.private and not isMarked(event.title) and private[event.botRaidId] ~= tostring(event.ref) then
+      local seen = seenEvents()[tostring(event.ref)]
+      if seen and seen.open and listStamp() > seen.open then
+        if canMark and calendar.canEdit(event.ref) then
+          table.insert(pendingRemovals, { ref = event.ref, title = event.title, raidId = event.botRaidId, stopped = true })
+        elseif not db.calendarRemoveTold[event.ref] then
+          db.calendarRemoveTold[event.ref] = true
+          ns.message(string.format(L("Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."), event.title, event.creator or L("whoever made it")))
+        end
+      end
     end
   end
 end
@@ -313,6 +370,7 @@ end
 -- (13 Dec 2026, owner: "why doesn't Vaquero show up in the game calendar as a sign-up") Guild events this player can edit,
 -- from the last scan: who is already on each one's list (any status), so a Discord sign-up is invited only once.
 local editable = {}
+function calendar.canEdit(ref) return editable[ref] ~= nil end
 local function listedNames()
   local names, count = {}, 0
   pcall(function() count = has("GetNumInvites") and C_Calendar.GetNumInvites() or 0 end)
@@ -340,7 +398,7 @@ end
 function calendar.noteEditable(event)
   local can = has("EventCanEdit") and select(2, pcall(C_Calendar.EventCanEdit))
   if can == true then
-    editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames(), invites = takesInvites() }
+    editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames(), invites = takesInvites(), private = event.personal }
   end
 end
 -- The game's own calendar error window after an invite, whatever the reason: no more invites to that event this session.
@@ -471,9 +529,10 @@ local function scanEvents(done)
     for i = #found, 1, -1 do
       if found[i].personal then
         if not (found[i].botRaidId and isCoreRaid(found[i].botRaidId)) then editable[found[i].ref] = nil; table.remove(found, i)
-        else found[i].personal = nil end
+        else found[i].personal, found[i].private = nil, true end
       end
     end
+    pcall(noteSeen, found)
     pcall(removeCancelled, found)
     lastScanAt = serverNow()
     for _, event in ipairs(found) do
@@ -674,8 +733,8 @@ local function alreadyInGame(raid)
   for _, event in ipairs(scan and scan.events or {}) do
     if raid.gref and tostring(event.ref) == raid.gref then return true end
     if event.botRaidId then
-      linked[tostring(event.ref)] = event.botRaidId
-      if raid.id ~= "" and event.botRaidId == raid.id then return true end
+      linked[tostring(event.ref)] = event
+      if raid.id ~= "" and event.botRaidId == raid.id and standsFor(event, raid) then return true end
     end
   end
   -- Read the actual day, including announcements, instead of relying on a six-hour-old scan.
@@ -691,7 +750,7 @@ local function alreadyInGame(raid)
         local identity = linked[tostring(event.eventID)]
         if raid.gref and tostring(event.eventID) == raid.gref then return true end
         if identity then
-          if identity == raid.id then return true end
+          if identity.botRaidId == raid.id and standsFor(identity, raid) then return true end
         elseif at and math.abs(at - (raid.cal or raid.at)) <= 30 * 60 and string.lower(event.title or "") == string.lower(raid.title) then return true end
       end
     end
@@ -752,6 +811,7 @@ function calendar.createEvent(raid)
   end)
   if not ok then return false, tostring(err) end
   pendingCreates[ref] = serverNow()
+  if not raid.coreOnly and raid.id ~= "" and createAttempt ~= "refused" then seenEvents()["raid:" .. raid.id] = { open = serverNow() } end
   if raid.coreOnly and createAttempt ~= "refused" then coreEvents()[raid.id] = { title = string.sub(raid.title, 1, 30), at = raid.at } end
   return true
 end
@@ -835,6 +895,9 @@ local function autoScan(gap)
   pcall(syncEvents, true, true)
 end
 calendar.autoScan = autoScan
+-- After this addon changed an event it is read again as soon as the gap allows: the core is invited to its event minutes after it is made,
+-- not half an hour.
+local AFTER_CHANGE = AUTO_GAP + 5
 
 local autoFrame = CreateFrame("Frame")
 autoFrame:RegisterEvent("PLAYER_LOGIN")
@@ -845,6 +908,8 @@ autoFrame:SetScript("OnEvent", function(_, event)
   if not (C_Timer and C_Timer.After) then return end
   if event == "PLAYER_LOGIN" then
     C_Timer.After(60, function() autoScan(AUTO_GAP) end)
+    -- A /reload soon after the last read: nothing is added or closed before the first read, so it does not wait for the quarter-hour one.
+    C_Timer.After(60 + AFTER_CHANGE, function() if not lastScanAt then autoScan(AUTO_GAP) end end)
     if not ticking and C_Timer.NewTicker then
       ticking = true
       C_Timer.NewTicker(AUTO_EVERY, function() autoScan(AUTO_EVERY - 30) end)
@@ -903,7 +968,11 @@ local inviteOpen = nil
 calendar.inviteState = inviteState
 local function shortName(name) return string.lower(tostring(name or ""):match("^([^%-]+)") or tostring(name or "")) end
 local function raidOfEvent(ref, event, raids)
+  -- A guild event of a raid that is the core's again: nobody is invited to it, and it never gets the raid's name back. The core's own
+  -- event takes no guests while the whole guild has one.
+  if isMarked(event.title) then return nil end
   for _, raid in ipairs(raids) do
+    if event.raidId and raid.id == event.raidId and not standsFor({ ref = ref, title = event.title, private = event.private }, raid) then return nil end
     if (event.raidId and raid.id == event.raidId) or (raid.gref and raid.gref == tostring(ref)) then return raid end
   end
 end
@@ -993,9 +1062,9 @@ function calendar.nextMove()
   if db.calendarMarkRefused == build then return nil end
   local raids = calendar.allRaids()
   for ref, event in pairs(editable) do
-    if event.raidId and not movedTried[ref] then
+    if event.raidId and not movedTried[ref] and not isMarked(event.title) then
       for _, raid in ipairs(raids) do
-        if raid.id == event.raidId and raid.at > serverNow() and math.abs((raid.cal or raid.at) - event.startsAt) > MOVE_SLACK then
+        if raid.id == event.raidId and (event.private or not raid.coreOnly) and raid.at > serverNow() and math.abs((raid.cal or raid.at) - event.startsAt) > MOVE_SLACK then
           return { ref = ref, title = event.title, raid = raid }
         end
       end
@@ -1203,7 +1272,9 @@ function calendar.onWorldClick(now)
     removeAttempt = true
     ns.guardedCall = { name = "C_Calendar.UpdateEvent (raid cancelled on Discord)" }
     local ok = canEdit and pcall(function()
-      C_Calendar.EventSetTitle(string.sub(cancelledMark() .. " - " .. tostring(info.title or item.title), 1, 30))
+      C_Calendar.EventSetTitle(item.stopped and calendar.closedTitle() or string.sub(cancelledMark() .. " - " .. tostring(info.title or item.title), 1, 30))
+      -- The tag alone stays: it names nothing, and keeps the bot and the other officers from taking the event for a new raid.
+      if item.stopped and has("EventSetDescription") then C_Calendar.EventSetDescription("[Guilded raid:" .. item.raidId .. "]") end
       C_Calendar.UpdateEvent()
     end)
     ns.guardedCall = nil
@@ -1215,9 +1286,16 @@ function calendar.onWorldClick(now)
       db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
       if not db.calendarRemoveTold[item.ref] then
         db.calendarRemoveTold[item.ref] = true
-        ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), item.title))
+        ns.message(string.format(item.stopped and L("Recruiting for %s stopped: delete its guild event (right-click it in the calendar).")
+          or L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), item.title))
       end
       return "remove-refused"
+    end
+    if item.stopped then
+      seenEvents()[tostring(item.ref)] = { closed = serverNow() }
+      if editable[item.ref] then editable[item.ref].title = calendar.closedTitle() end
+      ns.message(string.format(L("Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."), item.title))
+      return "closed"
     end
     ns.message(string.format(L("Marked the in-game event %s as cancelled: its raid was cancelled on Discord."), item.title))
     return "marked"
@@ -1243,6 +1321,7 @@ function calendar.onWorldClick(now)
   end
   if not ok then return nil, problem end
   ns.message(string.format(item.coreOnly and L("Added %s to your calendar. Only the core is invited: the guild does not see it.") or L("Added %s to the guild calendar (from Discord)."), item.title))
+  if C_Timer and C_Timer.After then C_Timer.After(AFTER_CHANGE, function() autoScan(AUTO_GAP) end) end
   if ns.onCalendarChange then pcall(ns.onCalendarChange) end
   return "created"
 end
@@ -1352,6 +1431,9 @@ local function refreshPanel()
   panel.loot:SetText(L("Loot") .. ": " .. L(loot.text))
   panel.lead:SetText(L("Leader") .. ": " .. (panelState.lead ~= false and (myName() or L("me")) or L("not me (someone presses Lead)")))
   local open = panelState.core == nil
+  -- A core's raid is private on Discord, but an event made here is a guild event: say so before it is made.
+  panel.hint:SetText(open and L("Click to change. The bot makes the Discord raid from this event.")
+    or L("The whole guild sees a guild event. For a raid only the core sees, make it on Discord."))
   if panel.loot.SetEnabled then panel.loot:SetEnabled(open); panel.lead:SetEnabled(open) end
   panel.cores = cores
 end
@@ -1386,7 +1468,7 @@ calendar.cyclePanel = cycle
 local function buildPanel(window)
   if panel or not CreateFrame then return end
   panel = CreateFrame("Frame", "GuildedCalendarPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  panel:SetSize(220, 150)
+  panel:SetSize(220, 166)
   panel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
   ns.skinned("frame", panel, "panel")
   if panel.SetBackdrop and not rawget(panel, "guildedFrameSkin") then
@@ -1406,14 +1488,28 @@ local function buildPanel(window)
   panel.core = button(-30, "core")
   panel.loot = button(-56, "loot")
   panel.lead = button(-82, "lead")
-  local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hint:SetPoint("TOP", 0, -110)
-  hint:SetWidth(200)
-  hint:SetText(L("Click to change. The bot makes the Discord raid from this event."))
+  panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  panel.hint:SetPoint("TOP", 0, -110)
+  panel.hint:SetWidth(200)
 end
 
+-- Is the event open in the game's window a raid Discord already has? Its description names the raid, or the raid list knows the event.
+function calendar.openEventIsOnDiscord()
+  local ok, info = pcall(function() return C_Calendar.GetEventInfo() end)
+  if ok and type(info) == "table" and tostring(info.description or ""):find("[Guilded raid:", 1, true) then return true end
+  local known, entry = pcall(function() return ns.raidSignup.entryForOpenEvent() end)
+  return known and type(entry) == "table" and entry.raidId ~= nil
+end
+
+-- (31 Dec 2026, seen in game: "Core: none (open raid)" on an event of Pull Before Ready) The choices are only for the raid the bot
+-- still has to make. For one Discord has, its core and loot are set there and nothing pressed here would change them, so the panel
+-- stays away and the sign-up list (RaidSignup.lua) stands alone.
 function calendar.showPanel(window)
   if not window then return end
+  if rawget(window, "mode") == "edit" and calendar.openEventIsOnDiscord() then
+    if panel then panel:Hide() end
+    return
+  end
   buildPanel(window)
   if not panel then return end
   local box = descriptionBox()

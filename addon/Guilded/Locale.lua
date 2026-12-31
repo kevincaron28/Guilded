@@ -46,6 +46,12 @@ local FR = {
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   ["Others carry these. Press Done once an item is handed over."] = "D'autres joueurs portent ces objets. Clique sur Fait quand un objet est remis.",
   ["You won %s. %s carries it and will trade it to you."] = "Tu as gagn\195\169 %s. %s le porte et va te l'\195\169changer.",
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "recrutement ferm\195\169",
+  ["whoever made it"] = "la personne qui l'a cr\195\169\195\169",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "Le recrutement pour %s est arr\195\170t\195\169, mais toute la guilde voit encore son \195\169v\195\169nement. Guilded l'efface quand %s est en ligne, ou supprime-le dans le calendrier.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "Le recrutement pour %s est arr\195\170t\195\169 : supprime son \195\169v\195\169nement de guilde (clic droit dans le calendrier).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "Le recrutement pour %s est arr\195\170t\195\169 : son \195\169v\195\169nement de guilde ne nomme plus le raid. Le core garde son propre \195\169v\195\169nement.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "Pas encore sur Discord : \195\167a y va apr\195\168s ton prochain /reload ou ta d\195\169connexion.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "Pas encore sur Discord : \195\167a y va quand un officier qui a l\226\128\153app Guilded fait /reload ou se d\195\169connecte.",
@@ -59,6 +65,8 @@ local FR = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Les m\195\170mes groupes que la recherche de groupe Discord et le t\195\169l\195\169phone. Ce que tu cliques ici n\226\128\153est pas tout de suite sur Discord : chaque groupe dit quand \195\167a y arrive.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "Le bot le publie dans le salon de recherche de groupe de la guilde, avec les m\195\170mes r\195\168gles que Discord et le t\195\169l\195\169phone : ton propre personnage li\195\169, au plus trois groupes ouverts, dont deux JcJ.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Oubli\195\169 ici. Si c\226\128\153est d\195\169j\195\160 parti sur Discord, le groupe y est encore : ferme-le l\195\160-bas.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toute la guilde voit un \195\169v\195\169nement de guilde. Pour un raid que seul le core voit, cr\195\169e-le sur Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s \195\160 %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -1932,6 +1940,12 @@ local DE = {
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   ["Others carry these. Press Done once an item is handed over."] = "Andere tragen diese Gegenst\195\164nde. Dr\195\188cke Erledigt, sobald einer \195\188bergeben ist.",
   ["You won %s. %s carries it and will trade it to you."] = "Du hast %s gewonnen. %s tr\195\164gt es und handelt es dir.",
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "Suche beendet",
+  ["whoever made it"] = "wer ihn erstellt hat",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "Die Suche f\195\188r %s ist beendet, aber die ganze Gilde sieht den Termin noch. Guilded leert ihn, sobald %s online ist, oder l\195\182sche ihn im Kalender.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "Die Suche f\195\188r %s ist beendet: L\195\182sche den Gildentermin (Rechtsklick im Kalender).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "Die Suche f\195\188r %s ist beendet: Der Gildentermin nennt den Schlachtzug nicht mehr. Der Core beh\195\164lt seinen eigenen Termin.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "Noch nicht auf Discord: Es geht nach deinem n\195\164chsten /reload oder Logout dorthin.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "Noch nicht auf Discord: Es geht dorthin, sobald ein Offizier mit der Guilded-App /reload macht oder sich ausloggt.",
@@ -1945,6 +1959,8 @@ local DE = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Dieselben Gruppen wie in der Discord-Gruppensuche und auf dem Handy. Was du hier dr\195\188ckst, ist nicht sofort auf Discord: Jede Gruppe sagt, wann es dort ankommt.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "Der Bot postet es im Gruppensuche-Kanal der Gilde, mit denselben Regeln wie Discord und das Handy: dein eigener verkn\195\188pfter Charakter, h\195\182chstens drei offene Gruppen, davon zwei PvP.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Hier vergessen. Wenn es schon auf Discord ist, steht die Gruppe dort noch: Schlie\195\159e sie dort.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Die ganze Gilde sieht einen Gildentermin. Einen Schlachtzug, den nur der Core sieht, erstellst du auf Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s bis %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -5360,6 +5376,12 @@ local ES = {
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   ["Others carry these. Press Done once an item is handed over."] = "Otros llevan estos objetos. Pulsa Hecho cuando se haya entregado uno.",
   ["You won %s. %s carries it and will trade it to you."] = "Has ganado %s. %s lo lleva y te lo dar\195\161.",
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "cupo cerrado",
+  ["whoever made it"] = "quien lo cre\195\179",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "El reclutamiento para %s termin\195\179, pero toda la hermandad a\195\186n ve su evento. Guilded lo vac\195\173a cuando %s est\195\169 en l\195\173nea, o b\195\179rralo en el calendario.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "El reclutamiento para %s termin\195\179: borra su evento de hermandad (clic derecho en el calendario).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "El reclutamiento para %s termin\195\179: su evento de hermandad ya no nombra la banda. El core conserva su propio evento.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "A\195\186n no est\195\161 en Discord: llega despu\195\169s de tu pr\195\179ximo /reload o al salir.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "A\195\186n no est\195\161 en Discord: llega cuando un oficial con la app Guilded haga /reload o salga.",
@@ -5373,6 +5395,8 @@ local ES = {
   ["The same groups as the Discord group finder and the phone. What you press here is not on Discord right away: each group says when it gets there."] = "Los mismos grupos que el buscador de Discord y el tel\195\169fono. Lo que pulsas aqu\195\173 no est\195\161 en Discord al momento: cada grupo dice cu\195\161ndo llega.",
   ["The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP."] = "El bot lo publica en el canal del buscador de grupos de la hermandad, con las mismas reglas que Discord y el tel\195\169fono: tu propio personaje vinculado, como mucho tres grupos abiertos, dos de ellos JcJ.",
   ["Forgotten here. If it already went to Discord, the group still shows there: close it there."] = "Olvidado aqu\195\173. Si ya lleg\195\179 a Discord, el grupo sigue all\195\173: ci\195\169rralo all\195\173.",
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toda la hermandad ve un evento de hermandad. Para una banda que solo vea el core, cr\195\169ala en Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s a %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).

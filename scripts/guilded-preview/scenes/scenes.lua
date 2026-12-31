@@ -120,6 +120,22 @@ scene("calendar-signups", besideCalendar("Chillhowl 10"))
 scene("calendar-signups-forty", besideCalendar("Onyxia's Lair"))
 scene("calendar-signups-empty", besideCalendar("Molten Core"))
 scene("calendar-signups-unknown", besideCalendar("Guild picnic"))
+-- A new event: Guilded's choices for the raid the bot will make, an open raid and a core's.
+local function choices(core)
+  return popup(function()
+    besideCalendar("New event")(); if GuildedSignupPanel then GuildedSignupPanel:Hide() end
+    local box = { text = core and ("Core: " .. core) or "" }
+    function box:GetText() return self.text end
+    function box:SetText(text) self.text = text end
+    local loot = GuildedLoot
+    GuildedLoot = { cores = { { name = "Pull Before Ready" } } }
+    CalendarCreateEventDescriptionEdit = box
+    NS.calendar.showPanel(gameWindow)
+    CalendarCreateEventDescriptionEdit, GuildedLoot = nil, loot
+  end)
+end
+scene("calendar-choices", choices())
+scene("calendar-choices-core", choices("Pull Before Ready"))
 -- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
 scene("page-standings-guild", page("Standings", function()
   local db = NS.getDb()

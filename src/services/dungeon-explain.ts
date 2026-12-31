@@ -4,6 +4,7 @@ import { bracketedVerdict, presentEnough } from "./dungeon-rating.js";
 import { leniencyOf, validBracketedRules } from "./dungeon-november-rules.js";
 import { participationMode, unmappedMap } from "./dungeon-participation.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
+import { storedDungeonName } from "./dungeon-names.js";
 import { formatDuration } from "./dungeon-rules.js";
 
 // Officer view (`/officer dungeon audit why:true`): for a run or a player, every reason a run does or does not count on this
@@ -28,7 +29,7 @@ export async function explainDungeonRuns(database: Db, guildId: string, filter: 
   for (const run of runs) {
     const season = run.seasonId ? await database.dungeonSeason.findUnique({ where: { id: run.seasonId } }) : null;
     const rules = season && validBracketedRules(season.ratingRules) ? withIntegrityWindow(season.ratingRules, season.startsAt, season.endsAt) : null;
-    const lines = [`**${run.dungeonName}** · ${run.durationSec ? formatDuration(run.durationSec) : "no time"} · \`${run.runRef}\` · ${season?.name ?? "no season"}`];
+    const lines = [`**${storedDungeonName(run)}** · ${run.durationSec ? formatDuration(run.durationSec) : "no time"} · \`${run.runRef}\` · ${season?.name ?? "no season"}`];
     const why: string[] = [];
     if (!run.valid) why.push(`rejected: ${run.invalidReason ?? "invalid"}`);
     if (run.state !== "COMPLETED") why.push(`state ${run.state}, not completed`);

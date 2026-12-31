@@ -1,6 +1,8 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { classColor, drawable, type CardRow, type ScoreCard } from "./score-card.js";
 import { runLabel } from "./dungeon-card.js";
+import { storedDungeonName } from "./dungeon-names.js";
+import { ROUTE_WINGS } from "./dungeon-rating.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { canonicalClass } from "./character-display.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
@@ -130,6 +132,15 @@ export async function loadAnywhere(db: Db, discordUserId: string): Promise<Anywh
     runs.push({ runRef: row.runRef, dungeonName: row.dungeonName, instanceId: row.instanceId, difficultyId: row.difficultyId, state: row.state,
       durationSec: row.durationSec, endedAt: row.endedAt, character: player?.character ?? "", deaths: player?.deaths ?? null, publicOk,
       boardHidden: isRunNameHidden(player?.character ?? "") });
+  }
+  // Name the wing of the runs the card can show (Lower or Upper Blackrock Spire): only theirs are read again with their kills.
+  const shown = runs.filter((run) => ROUTE_WINGS[run.instanceId]);
+  const fastest = shown.filter((run) => run.state === "COMPLETED" && run.durationSec !== null).sort((a, b) => a.durationSec! - b.durationSec!)[0];
+  const refs = [...new Set([...shown.slice(0, 3 * ANYWHERE_RUN_ROWS), ...(fastest ? [fastest] : [])].map((run) => run.runRef))];
+  if (refs.length) {
+    const kills = await db.dungeonRun.findMany({ where: { valid: true, runRef: { in: refs }, guildId: { in: [...byGuild.keys()] } }, select: { runRef: true, competitionData: true } });
+    const byRef = new Map(kills.map((row) => [row.runRef, row.competitionData]));
+    for (const run of runs) if (byRef.has(run.runRef)) run.dungeonName = storedDungeonName({ dungeonName: run.dungeonName, instanceId: run.instanceId, competitionData: byRef.get(run.runRef) });
   }
   return { hidden, characters, runs };
 }

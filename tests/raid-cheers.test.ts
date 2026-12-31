@@ -194,7 +194,7 @@ describe("boss kill screen (16 Dec 2026)", () => {
     expect(visual.whoLabel).toBe("Qui l'a vaincu · 3 raiders");
     expect(visual.raiders.every((raider) => raider.className === undefined)).toBe(true);
   });
-  it("names a Hyjal Summit boss from the known ids, counts x/13 this week, and keeps the game's name for an id not known yet", async () => {
+  it("names a Hyjal Summit boss by its id and counts x/13 this week", async () => {
     const wild = killDb({ kill: { instanceId: 2981, instanceName: "", encounterId: 3349, bossName: "", difficultyId: 148, groupSize: 20 } });
     expect(await queueRaidKillCheer(wild.db, "g1", "k1", NOW)).toBe(true);
     const visual = (wild.jobs[0]!.payload["card"] as { raidKill: { boss: string; place: string; bossArt: string; pills: { text: string }[] } }).raidKill;
@@ -202,7 +202,7 @@ describe("boss kill screen (16 Dec 2026)", () => {
     expect(visual.place).toBe("Hyjal Summit · 20 players");
     expect(visual.bossArt).toBe("boss-the-wild-king");
     expect(visual.pills.map((pill) => pill.text)).toContain("3/13 this week");
-    const other = killDb({ language: "fr", kill: { instanceId: 2981, instanceName: "Sommet d'Hyjal", encounterId: 3337, bossName: "Bandalar", difficultyId: 148, groupSize: 20 } });
+    const other = killDb({ language: "fr", kill: { instanceId: 2981, instanceName: "Sommet d'Hyjal", encounterId: 3337, bossName: "Bandalar, gardien du sommet", difficultyId: 148, groupSize: 20 } });
     expect(await queueRaidKillCheer(other.db, "g1", "k1", NOW)).toBe(true);
     const fr = (other.jobs[0]!.payload["card"] as { raidKill: { boss: string; place: string; bossArt: string } }).raidKill;
     expect(fr.boss).toBe("Bandalar");

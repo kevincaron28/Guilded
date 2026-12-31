@@ -194,13 +194,13 @@ export interface BossRecordRow { encounterId: number; boss: string; dungeonName:
 export async function guildBossRecords(db: Pick<PrismaClient, "dungeonRun"> & Partial<Pick<PrismaClient, "character" | "unclaimedCharacter" | "guildRosterEntry">>, guildId: string): Promise<BossRecordRow[]> {
   const runs = await db.dungeonRun.findMany({
     where: { guildId, valid: true, state: "COMPLETED", durationSec: { not: null }, NOT: { runRef: { startsWith: "SIM-" } }, players: { some: GUILD_PLAYER } },
-    select: { dungeonName: true, difficultyId: true, endedAt: true, competitionData: true, players: { where: GUILD_PLAYER, select: { character: true } } },
+    select: { instanceId: true, dungeonName: true, difficultyId: true, endedAt: true, competitionData: true, players: { where: GUILD_PLAYER, select: { character: true } } },
     orderBy: { endedAt: "asc" }, take: 3000
   });
   const best = new Map<string, BossRecordRow>();
   for (const run of runs) for (const kill of bossKills((run.competitionData as { encounters?: Encounter[] } | null)?.encounters)) {
     const key = `${kill.id}:${run.difficultyId}`, previous = best.get(key);
-    if (!previous || kill.sec < previous.sec) best.set(key, { encounterId: kill.id, boss: kill.name, dungeonName: dungeonDisplayName({ dungeonName: run.dungeonName, encounters: (run.competitionData as { encounters?: Encounter[] } | null)?.encounters }), difficultyId: run.difficultyId, sec: kill.sec, endedAt: run.endedAt,
+    if (!previous || kill.sec < previous.sec) best.set(key, { encounterId: kill.id, boss: kill.name, dungeonName: dungeonDisplayName({ dungeonName: run.dungeonName, instanceId: run.instanceId, encounters: (run.competitionData as { encounters?: Encounter[] } | null)?.encounters }), difficultyId: run.difficultyId, sec: kill.sec, endedAt: run.endedAt,
       players: run.players.map(player => player.character) });
   }
   if (!best.size) return [];

@@ -170,6 +170,14 @@ What the repo has today (read on 4 Dec 2026, at main f567e14a + the working tree
 7. **`docs/raid-loot/FOREVER_RAID_LOOT_2026-10-25.md`** has no boss names for the two new raids. It still matches the current state: no loot tables until the first kills.
 8. **No repo file has NPC ids, the Barrow Deeps / Hyjal instance ids (3052 / 2981), or Onyxia's encounter id 1084.** Nothing in the repo is a wrong guess; it is all missing.
 
+## Update, 31 December 2026
+
+- **Barrow Deeps 3488 is Umbrinoth**, the secret ninth boss (NPC 259913), first killed 15 December. Raise Sonya Darkhallow after her fight and she opens the way. The achievement counts eight bosses without him. Sources: [Wowhead](https://www.wowhead.com/forever/news/hidden-ninth-boss-discovered-in-barrow-deeps-raid-wow-forever-384247), [Warcraft Wiki](https://warcraft.wiki.gg/wiki/Barrow_Deeps_(instance)); id: Warcraft Logs links on [Talents Forever](https://talentsforever.com/raids/barrow-deeps) and the BigWigs and client ids quoted by [KwikTip](https://github.com/postblink/KwikTip/pull/15).
+- **Hyjal Summit's thirteen ids run 3337 to 3349**: Bandalar 3337, Old Gloomlurker 3338, Time-Lost Battalion 3339, Sylvestris 3340, Anara Chillwind 3341, Elder Minderel 3342, Tracker Stillwind 3343, Ancient of Decay 3344, Gharalis 3345, Kathris 3346, Council of Thorns 3347, Nythus 3348, The Wild King 3349 (KwikTip; the same order as the client's list on [ForeverDB](https://foreverdb.net/dungeon/2981-hyjal-summit)).
+- **Where sources disagree:** the client names four encounters otherwise: Torment of the Sayaad (Ravus and Darlissa), Sylvestris and Stormwraith (Sylvestris Dusksong), Priestess of the Eclipse (Anara Chillwind), The Restoration of Ala'ro (Elder Minderel). Guilded keeps the achievement's names, as guides and progress sites do. Krol'dok's last boss is Overseer Mugg in the client's encounter table and Overlord Mugg in its achievement; Guilded keeps Overseer.
+
+The list below is of 4 December; the first two points are answered above.
+
 ## Still unknown
 
 - **Encounter ids of 7 Hyjal bosses:** Bandalar, Ancient of Decay, Old Gloomlurker, Kathris, Anara Chillwind, Tracker Stillwind, and (only inferred, 3349) the Wild King. Ids 3343 and 3346 are wing-end bosses (Southern Peaks, Undergrove) with no boss name. The rest are probably in 3337-3350. Confirm from the first `ENCOUNTER_END` on 9 December.

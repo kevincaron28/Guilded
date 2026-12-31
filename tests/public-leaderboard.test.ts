@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, dungeonBoards, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { ROUTE_BOSSES } from "../src/services/dungeon-bosses.js";
 import { guildPageStats, guildSlugs, unrankedReason } from "../src/services/guild-public-stats.js";
 import { characterKey } from "../companion/character-identity.mjs";
 import { publicRules } from "../src/services/public-score.js";
@@ -872,6 +873,41 @@ describe("leaderboard and personal pages", () => {
     expect(summary.recent).toHaveLength(2);
     expect(summary.records).toHaveLength(1);
     expect(summary.records[0]!.time).toBe("21:40");
+  });
+
+  // Stratholme (329) and Scarlet Monastery (189) are one map each with several wings. Season 2 rates them.
+  const WINTER = new Date("2026-12-20T20:00:00Z"), SEASON_2 = new Date("2026-12-09T23:00:00Z");
+  const winterSeasons = (): OfficialWindow[] => [
+    { number: 1, name: "Season 1", start: new Date("2026-11-04T23:00:00Z"), end: SEASON_2 },
+    { number: 2, name: "Season 2", start: SEASON_2, end: null, rules: snapshotRules(season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], SEASON_2, "current-v1", SCORING_V2, BOSS_SCORING_V1).rules, WINTER) }
+  ];
+  const kills = (key: string, at: number) => ROUTE_BOSSES.find((d) => d.key === key)!.bosses.filter((b) => !b.optional).map((b) => ({ id: b.ids[0], name: b.name, success: true, at }));
+  const wing = (id: string, sec: number, routeKey: string, level: number): LeaderRun => {
+    const endedAt = new Date(WINTER.getTime() - 3_600_000);
+    return leaderRun(id, sec, [player("Kev", "Warrior", "TANK", level), player("Amy", "Priest", "HEALER", level), player("Bob", "Mage", "DPS", level)], { instanceId: Number(routeKey.split(":")[0]), routeKey, dungeonName: "Whatever the client says", bracket: "60", endedAt,
+      evidence: { startedAt: new Date(endedAt.getTime() - sec * 1000), completedBy: "final boss", encounters: kills(routeKey, Math.floor(endedAt.getTime() / 1000) - 5) } });
+  };
+  const wingRuns = () => [wing("s1", 2400, "329:service", 60), wing("s2", 2700, "329:main", 60), wing("s3", 2500, "329:service", 60), wing("m1", 1300, "189:library", 33)];
+  const WING_NAMES = ["Scarlet Monastery: Library", "Stratholme: Main Gate", "Stratholme: Service Gate"];
+
+  it("keeps a record for every wing of a dungeon on the guild's page, not one for the map", async () => {
+    const runs = wingRuns();
+    const store: LeaderboardStore = { async runs() { return runs; }, async characterRuns() { return []; }, async guilds() { return []; }, async guildRuns() { return runs; }, async guildRoster() { return ["kev"]; } };
+    const { records } = await guildDungeonSummary(store, "g1", winterSeasons(), WINTER);
+    expect(records.map((row) => `${row.dungeon} ${row.path.split("/").pop()}`)).toEqual(["Scarlet Monastery: Library m1", "Stratholme: Main Gate s2", "Stratholme: Service Gate s1"]);
+  });
+
+  it("lists every wing in the website's dungeon records, and keeps the phone's list one per dungeon", async () => {
+    const { request } = setup(wingRuns(), false, winterSeasons(), WINTER);
+    const { body } = await request("GET", "/leaderboards/dungeons/?lang=en");
+    const records = body.slice(body.indexOf("<h2>Dungeon records"), body.indexOf("<h2>Fastest runs by dungeon"));
+    const fastest = body.slice(body.indexOf("<h2>Fastest runs by dungeon"));
+    for (const name of WING_NAMES) { expect(records).toContain(`>${name}</a>`); expect(fastest).toContain(`<b>${name}</b>`); }
+    const service = fastest.slice(fastest.indexOf(`<b>${WING_NAMES[2]}</b>`)).split("</details>")[0]!;
+    expect(service).toContain("/run/s1"); expect(service).toContain("/run/s3"); expect(service).not.toContain("/run/s2");
+    const select = /<select id="dungeon"[\s\S]*?<\/select>/.exec(body)![0];
+    expect(select.match(/value="329"/g)).toHaveLength(1);
+    expect(dungeonBoards(wingRuns(), publicRules(), "en").map((d) => d.instanceId)).toEqual([189, 329]);
   });
 
   it("gives a signed-in player a one-time companion code", async () => {

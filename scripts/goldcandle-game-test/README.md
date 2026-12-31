@@ -3,7 +3,14 @@
 For a session on Kevin's PC. Prepared 31 December 2026. Preparing it is not a go-ahead: start only when Kevin has said yes to running
 it, and never while Kevin is playing.
 
-**What it checks:** the "New on the auction house" list in the Buy tab, the old Guilded Market data fix, and nothing else that is new
+> **Don't use the earlier 0.9.0 kit** (made from commit a98634d2, kit commit 80669cb8). A click on a character in its mailbox list can
+> crash the game, as in the public 0.8.0. The right kit says `Code: GoldCandle 0.9.0 beta with the mail click fix, checked`. If it says
+> only `GoldCandle 0.9.0 beta, checked`, stop and fetch this one.
+>
+> If the earlier kit is already installed: keep its backup folder and use that same folder here. Skip `backup`, because a new one would
+> save the faulty build as the "before". Run `install` again with this kit.
+
+**What it checks:** that clicking a character at the mailbox no longer crashes the game, the "New on the auction house" list in the Buy tab, the old Guilded Market data fix, and nothing else that is new
 since 0.8.0. The branch `claude/goldcandle-game-test-kit-090` is the 0.9.0 pull request plus this folder. It is never merged.
 
 ## Can it run with the Guilded 10.4.0 check?
@@ -23,6 +30,7 @@ the 10.4.0 companion brings the list's real data by itself. Four things to keep 
 - Never type `/gc legacy apply`.
 - No merge, no companion release, no CurseForge upload.
 - Passwords, codes and the WoW sign-in are Kevin's.
+- At the mailbox, never press **Send**, **Open all** or an attachment in the inbox.
 - If a step prints `STOP`, or something looks wrong, stop GoldCandle's part there, undo it and report. The Guilded check can go on.
 
 ## What to install
@@ -41,7 +49,7 @@ Nothing else. `GoldCandleData` stays: the companion writes it.
 - Node 22 or newer, and the Guilded checkout.
 
 PowerShell, from the Guilded checkout. Set `$kit` and `$pc` again in every new shell. The backup folder must not exist yet.
-If `.gc-game-test` is still there from the 28 December kit, run `git worktree remove .gc-game-test` first.
+If `.gc-game-test` is already there from an earlier kit (28 December, or this morning's), run `git worktree remove .gc-game-test` first.
 
 ```
 git fetch origin claude/goldcandle-game-test-kit-090
@@ -51,7 +59,7 @@ $pc = "--wow","<game folder>","--account","<account folder>","--backup","<new ba
 node $kit check @pc
 ```
 
-It must say `Code: GoldCandle 0.9.0 beta, checked`.
+It must say `Code: GoldCandle 0.9.0 beta with the mail click fix, checked`.
 
 ## Install, in this order
 
@@ -69,6 +77,26 @@ It must say `Code: GoldCandle 0.9.0 beta, checked`.
 At character select, AddOns: GoldCandle and GuildedMarket both read 0.9.0 and neither says "Out of date". Then enter with a character that
 can reach an auction house.
 
+### First: the mailbox
+
+Any character will do, as long as GoldCandle knows at least two others. Send nothing. If the game closes or freezes at any step, stop
+everything here: note the step, put what the newest file in the game folder's `Errors` folder says into the report, and undo.
+Nothing goes out then.
+
+| # | Do | What should be seen |
+| --- | --- | --- |
+| M1 | Open a mailbox | The game's mail window, with GoldCandle's **Send to** list beside it. The list holds Kevin's own characters only, never guildmates |
+| M2 | Click a character in **Send to** | The Send Mail page opens, the name is in the To box from its first letter, and the game keeps running. Items may be attached: that is right, and nothing leaves without **Send** |
+| M3 | Wait ten seconds, then click a second character | With nothing attached, the name changes. With items attached, a chat line says to send them or take them off first |
+| M4 | Clear the To box and type a guildmate's name by hand, letter by letter | The letters appear as typed, the game suggests names, and it keeps running. This is the only way to a guildmate |
+| M5 | **Fill mail**, when a group has a character to go to (skip otherwise) | The same as M2 |
+| M6 | Close the mailbox, open it again, click a character once more | The same as M2. The items of the first time are back in the bags |
+| M7 | `/gc debug` | "No errors recorded." |
+
+Take one picture of M2 with the longest name. The end of a very long name may be cut off in the box: note it if so. Then close the mailbox.
+
+### Then: the new items list
+
 | # | Type or click | What should be seen |
 | --- | --- | --- |
 | 1 | `/dump (GetBuildInfo())` | The game version. Note it: 1.60.1 or 1.60.2 |
@@ -84,7 +112,7 @@ can reach an auction house.
 | 11 | `/run GoldCandleDB.settings.language = "fr"`, then `/reload` (skip if WoW asks to allow scripts) | "Nouveautés à l'hôtel des ventes, 3 derniers jours", "1er prix" on the rows, "Premier prix" as the title, nothing cut off. Item names stay English. **Then always** `/run GoldCandleDB.settings.language = nil` and `/reload` |
 | 12 | `/gc debug` | "No errors recorded." Copy any line it shows |
 
-Take two real pictures: the Buy tab (4) and the search (9).
+Take two more real pictures: the Buy tab (4) and the search (9).
 
 ## Undo
 
@@ -115,8 +143,9 @@ Only if step 5 said `none sent`. Do it after the Guilded check, because the comp
 
 ## Report
 
+- The mailbox rows M1 to M7 first: did the game keep running at every click?
 - Game version, and whether GuildedMarket loaded.
 - N in the game against the kit's number, and how many new items came in all (nobody has measured a normal day yet).
 - Whether the data came from the 10.4.0 companion, from `data`, or from `--demo`.
 - Every row that didn't match, word for word, and `/gc debug`.
-- The two pictures, and whether 0.9.0 was left in or undone.
+- The three pictures, and whether 0.9.0 was left in or undone.

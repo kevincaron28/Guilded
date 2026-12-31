@@ -186,14 +186,15 @@ WoW started from zero, on an officer character, out of any group, with `/console
 
 ### Core raids: real invites, and the check that stops everything
 
-For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **only the core's characters**, by itself, once, up to 14 days ahead. With the raid of 7 January that can happen at the first click after the install, if the calendar has no event for that raid yet. It is what the feature is for. Add or delete nothing by hand.
+For the player who made a private core raid on Discord, the addon adds one event to the game calendar and invites **the core's characters and whoever signed up for that raid**, for example a recruit. It does it by itself, once, up to 14 days ahead. With the raid of 7 January that can happen at the first click after the install, if the calendar has no event for that raid yet. It is what the feature is for. Add or delete nothing by hand.
 
 Look at the game calendar on that day, whether the event is new or was there already:
 
 1. Open the event and take a capture of the whole invite list (private, never in this repository).
-2. Compare every name with the core's list in Discord (`/core view`) or on the Loot page.
-3. **Only that core's characters may be on it. If one other person is on the list, the check has failed: stop there, do nothing more in the game, and report it at once.** A core raid that reaches people outside the core is the fault Kevin was most upset about.
-4. The guild sees no sign-up event for it, and nothing about it was written in guild chat.
+2. Compare every name with the core's list in Discord (`/core view`), and then with the sign-ups on that raid's own post.
+3. **A name that is not in the core: stop there, do nothing more in the game, and report it at once with whether that player is on the raid's sign-up list.** On the sign-up list, it is right and the check goes on once the coordinator says so. On neither list, the check has failed: a core raid that reaches people outside the core is the fault Kevin was most upset about.
+4. Nobody invited at all: nothing leaked, but report it as a fault, with any line the addon wrote in chat. Go on with the other checks.
+5. The guild sees no sign-up event for it, and nothing about it was written in guild chat.
 
 ### The promote button, on one character only
 

@@ -26,6 +26,9 @@ export const SYNC_EVERY_MS = 30 * 60_000;
 const CACHE_MS = 10 * 60_000;
 /** A house file above this many items is cut (the cheapest-to-know items are not the point: the most listed are kept). */
 export const MAX_ITEMS = 30_000;
+/** The newest first-seen items kept per house, and how far back they may go. */
+export const MAX_NEW_ITEMS = 2_000;
+const NEW_ITEMS_S = 7 * 86_400;
 /** Lua 5.1 allows 262,143 constants per function: items are written in blocks of this many, one function each. */
 const BLOCK = 2_000;
 
@@ -43,6 +46,8 @@ const RULESET_LABEL = { pvp: "PvP", normal: "Normal", rp: "RP", rppvp: "RP-PvP" 
 export const houseLabel = (region, ruleset) => `${String(region ?? "").toUpperCase()} ${RULESET_LABEL[ruleset] ?? ruleset ?? ""}`.trim();
 export const rulesetsOf = (region) => (region === "kr" || region === "tw" ? ["pvp", "normal"] : RULESETS);
 export const latestPath = (region, house) => `${region === "us" ? "" : `${region}/`}latest/${house}.json`;
+/** The items first seen on a house in the last 7 days (the collector writes it beside the prices, GL5). */
+export const newItemsPath = (region, house) => `${region === "us" ? "" : `${region}/`}new/${house}.json`;
 
 const squash = (text) => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
@@ -174,12 +179,34 @@ export function parseHouseFile(body) {
   return { t, items: rows.slice(0, MAX_ITEMS).sort((a, b) => a[0] - b[0]) };
 }
 
+/**
+ * One house's new items: { t, items: { [itemId]: [hour first seen (unix time / 3600), market price then in copper] } }.
+ * Rows are [id, hour, price], newest first. A first sighting never changes, so a file a snapshot older or newer than the
+ * prices is as good; one outside the 7 days before its own time, or in its future, is not a sighting.
+ */
+export function parseNewItems(body) {
+  const file = body && typeof body === "object" ? body : {};
+  const t = Number.isFinite(file.t) ? Math.floor(file.t) : 0;
+  const rows = [];
+  for (const [id, row] of Object.entries(file.items && typeof file.items === "object" ? file.items : {})) {
+    const item = Number(id);
+    if (!Number.isInteger(item) || item <= 0 || item > 10_000_000 || !Array.isArray(row)) continue;
+    const [hour, price] = row;
+    if (!Number.isInteger(hour) || !Number.isFinite(price) || price < 1) continue;
+    if (hour * 3600 > t || hour * 3600 < t - NEW_ITEMS_S - 3600) continue;
+    rows.push([item, hour, Math.round(price)]);
+  }
+  rows.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  return { t, items: rows.slice(0, MAX_NEW_ITEMS) };
+}
+
 const luaString = (value) => `"${String(value).replace(/[^A-Za-z0-9 ._:-]/g, "")}"`;
 
 /**
  * The data file GoldCandle reads: GoldCandleMarketData = { v, written, region, ruleset, guessed, houses = { Alliance = {
  * house, t, items = { [id] = { min, market, listed, avg7d [, sold in the last 24 hours] } } } } }. Items go in blocks, one
- * function each, so a big house stays under Lua's constants-per-function limit.
+ * function each, so a big house stays under Lua's constants-per-function limit. A house whose new items were read also has
+ * new = { [id] = { hour first seen, market price then } }, only for items it has a price of.
  */
 export function pricesLua({ region, ruleset, guessed, houses, writtenAt }) {
   const lines = [
@@ -193,6 +220,13 @@ export function pricesLua({ region, ruleset, guessed, houses, writtenAt }) {
       lines.push(`;(function(t)`);
       for (const [id, min, market, listed, avg7d, sold] of h.items.slice(start, start + BLOCK)) lines.push(`t[${id}]={${min},${market},${listed},${avg7d}${Number.isFinite(sold) ? `,${sold}` : ""}}`);
       lines.push(`end)(GoldCandleMarketData.houses.${faction}.items)`);
+    }
+    if (Array.isArray(h.newItems)) {
+      const priced = new Set(h.items.map(([id]) => id));
+      const fresh = h.newItems.filter(([id]) => priced.has(id)).sort((a, b) => a[0] - b[0]);
+      lines.push(`GoldCandleMarketData.houses.${faction}.new = {`);
+      for (const [id, hour, price] of fresh) lines.push(`[${id}]={${hour},${price}},`);
+      lines.push("}");
     }
   }
   lines.push("");
@@ -228,13 +262,13 @@ async function writeIfChanged(path, text, signal) {
 const downloads = new Map();
 export function clearPriceDownloads() { downloads.clear(); }
 
-async function download(url, fetcher, signal, now) {
+async function download(url, fetcher, signal, now, parse = parseHouseFile) {
   const hit = downloads.get(url);
   if (hit && now - hit.at < CACHE_MS) return hit.value;
   const value = (async () => {
     const res = await fetcher(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return parseHouseFile(await res.json());
+    return parse(await res.json());
   })();
   downloads.set(url, { at: now, value });
   value.catch(() => downloads.delete(url));
@@ -313,12 +347,22 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
   }
 
   const base = String(config.goldCandleDataUrl || GOLDCANDLE_DATA_URL).replace(/\/?$/, "/");
+  // The new items list never holds up or fails the prices: without the file, the last one read this run still stands.
+  const known = memory.newItems ??= {};
+  const newItems = async (house) => {
+    const at = `${base}${newItemsPath(choice.region, house)}`;
+    try {
+      const file = await download(at, fetcher, signal, now, parseNewItems);
+      if (file.t > 0) known[at] = file.items;
+    } catch { signal?.throwIfAborted(); }
+    return known[at];
+  };
   const houses = [];
   let lastError = null;
   for (const { faction, house } of choice.houses) {
     try {
       const file = await download(`${base}${latestPath(choice.region, house)}`, fetcher, signal, now);
-      if (file.t > 0) houses.push({ faction, house, t: file.t, items: file.items });
+      if (file.t > 0) houses.push({ faction, house, t: file.t, items: file.items, newItems: await newItems(house) });
     } catch (error) {
       signal?.throwIfAborted();
       lastError = error;
@@ -326,7 +370,7 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
   }
   if (!houses.length) return { status: "failed", error: lastError ? String(lastError.message ?? lastError) : "no prices published", region: choice.region, ruleset: choice.ruleset, otherChars, guild };
 
-  const key = `${choice.region}:${choice.ruleset}:${choice.guessed}:${houses.map((h) => `${h.faction}=${h.house}@${h.t}`).join(",")}`;
+  const key = `${choice.region}:${choice.ruleset}:${choice.guessed}:${houses.map((h) => `${h.faction}=${h.house}@${h.t}${h.newItems ? `+${h.newItems.length}` : ""}`).join(",")}`;
   const path = join(folder, PRICES_FILE);
   if (memory.writtenKey === key) {
     try { await stat(path); return { status: "unchanged", region: choice.region, ruleset: choice.ruleset, otherChars, guild }; } catch { /* deleted: write again */ }

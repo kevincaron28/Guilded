@@ -10,6 +10,7 @@ import { stageById } from "../campaign/content";
 import { TITLE } from "../play/font";
 import { PAGE_SCENE } from "../game/eventScenes";
 import { GamePage, GoldButton, Panel, SectionTitle } from "../game/gameKit";
+import { NavBar, type Nav } from "../game/NavBar";
 import type { CoopLink, Friend } from "../coop/relay";
 import { useLink } from "./shared";
 import { QrCode } from "./QrCode";
@@ -36,7 +37,7 @@ export function statusLine(lang: Lang, f: Friend): string {
 }
 const dot = (f: Friend) => (f.st === "lobby" || f.st === "on" ? "#5fd45f" : f.st === "run" ? "#e0a040" : "#5b5068");
 
-export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang; onExit: () => void; onJoin: (room: string) => void; initialCode?: string }) {
+export function FriendsPage({ lang, onExit, onJoin, initialCode, nav }: { lang: Lang; nav?: Nav; onExit: () => void; onJoin: (room: string) => void; initialCode?: string }) {
   const link = useLink();
   const [code, setCode] = useState(initialCode ?? "");
   const [qr, setQr] = useState(false);
@@ -48,7 +49,7 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang;
   const blocked = link.friends.filter((f) => f.state === "blocked");
   const inLobby = link.room?.phase === "lobby";
   const add = () => { if (code.trim().length >= 6) { link.addFriend(code); setCode(""); } };
-  return <GamePage scene={PAGE_SCENE.friends} title={ow(lang, "friends")} back="Trash Pull" onBack={onExit} hold={0.2}>
+  return <GamePage scene={PAGE_SCENE.friends} title={ow(lang, "friends")} back="Trash Pull" onBack={onExit} hold={0.2} nav={nav ? <NavBar lang={lang} nav={nav} at="friends" over /> : null}>
     {!me ? <NotOnline lang={lang} link={link} /> : <>
       <Panel color="#ffb52e" style={{ gap: 10 }}>
         <View style={{ alignItems: "center" }}>

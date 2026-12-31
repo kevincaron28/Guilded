@@ -150,6 +150,19 @@ describe("past raid signup posts", () => {
       { where: { id: "b" }, data: { signupMessageId: null } }
     ]);
   });
+
+  it("reads past posts that can't be removed, and leaves out servers the bot is not in", async () => {
+    const row = (id: string, discordId: string) => ({ id, guild: { discordId }, signupChannelId: "c", signupMessageId: id as string | null, mirrorSignupChannelId: null, mirrorSignupMessageId: null });
+    const raids = [...Array.from({ length: 60 }, (_, i) => row(`left${i}`, "left-server")), ...Array.from({ length: 60 }, (_, i) => row(`pinned${i}`, "live")), ...Array.from({ length: 3 }, (_, i) => row(`old${i}`, "live"))];
+    const findMany = vi.fn(async ({ where, take, skip }: { where: { AND: { guild: { discordId: { in: string[] } } }[] }; take: number; skip: number }) => raids.filter(raid => raid.signupMessageId && where.AND[2]!.guild.discordId.in.includes(raid.guild.discordId)).slice(skip, skip + take));
+    const update = vi.fn(async ({ where, data }: { where: { id: string }; data: Row }) => Object.assign(raids.find(raid => raid.id === where.id)!, data));
+    const deleted: string[] = [];
+    const channel = { isTextBased: () => true, messages: { fetch: async (id: string) => ({ author: { id: "bot" }, pinned: id.startsWith("pinned"), delete: async () => { deleted.push(id); } }) } };
+    const client = { user: { id: "bot" }, guilds: { cache: new Map([["live", { channels: { fetch: async () => channel } }]]) } } as unknown as Client;
+    expect(await cleanupPastRaidPosts(client, { raid: { findMany, update } } as unknown as PrismaClient, now)).toBe(3);
+    expect(deleted).toEqual(["old0", "old1", "old2"]);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("raid reports and loot logs live in each core's category", () => {
@@ -196,15 +209,17 @@ describe("raid attendance for officers", () => {
   });
 
   it("lists members by status, with signups nobody recorded", async () => {
-    const member = (id: string) => ({ memberId: id, member: { discordUserId: `d-${id}` } });
+    const member = (id: string) => ({ memberId: id, member: { discordUserId: `d-${id}`, displayName: `Name_${id}` } });
     const database = { raid: { findFirst: vi.fn(async () => ({ title: "Raid — Core A",
       attendance: [{ ...member("a"), status: "PRESENT" }, { ...member("b"), status: "LATE" }, { ...member("c"), status: "ABSENT" }, { ...member("d"), status: "BENCHED" }],
       signups: [member("a"), member("e")] })) } } as unknown as PrismaClient;
     const list = await buildRaidAttendance(database, "guild", "raid");
-    expect(list).toEqual({ title: "Raid — Core A", present: ["d-a"], late: ["d-b"], benched: ["d-d"], absent: ["d-c"], unrecorded: ["d-e"] });
+    expect(list).toEqual({ title: "Raid — Core A", names: { "d-a": "Name_a", "d-b": "Name_b", "d-c": "Name_c", "d-d": "Name_d", "d-e": "Name_e" }, present: ["d-a"], late: ["d-b"], benched: ["d-d"], absent: ["d-c"], unrecorded: ["d-e"] });
     const fields = raidAttendanceEmbed(list, "fr").toJSON().fields!;
     expect(fields.map(field => field.name)).toEqual(["✅ Présents (1)", "⏰ En retard (1)", "🪑 Sur le banc (1)", "❌ Absents (1)", "❓ Inscrits, non notés (1)"]);
-    expect(fields[0]!.value).toBe("<@d-a>");
+    // Names, not mentions: Discord shows a mention of a member the reader's app has not loaded as "<@number>".
+    expect(fields[0]!.value).toBe("Name\\_a");
+    expect(raidAttendanceEmbed({ ...list, names: {} }, "fr").toJSON().fields![0]!.value).toBe("<@d-a>");
   });
 
   it("stays inside Discord's field limit for a full raid and says so when nothing was recorded", () => {

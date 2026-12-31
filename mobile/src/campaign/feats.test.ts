@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { FEATS, HEROES, choose, createRun, offersFor, step, type RunState } from "../play/engine";
 import { newHero, stageRun } from "./progress";
 
-const camp = (hero: "warrior" | "mage" | "rogue" = "warrior", seed = 11): RunState => stageRun(hero, { ...newHero(hero), level: 12 }, "harrowfields-1", seed);
+// (without the class powers, which deal hands of their own: play/powers.test.ts)
+const camp = (hero: "warrior" | "mage" | "rogue" = "warrior", seed = 11): RunState => stageRun(hero, { ...newHero(hero), level: 12 }, "harrowfields-1", seed, false, undefined, { powers: false });
 
 describe("class feats", () => {
   it("are three per class, with original names and a {n} rule", () => {

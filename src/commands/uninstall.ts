@@ -31,6 +31,7 @@ import { ARCHIVE_CATEGORY, coreApplicationChannelName, coreChannelNames } from "
 import { BG_SETUP_PARTS, pvpChannelNames } from "../services/battleground-setup.js";
 import { RACE_CHANNEL_NAMES } from "../services/race-board.js";
 import { COMMUNITY_BOARD_NAMES } from "../services/community-leaderboard.js";
+import { keepPrivateReply } from "../services/private-reply-cleanup.js";
 
 // Channels Guilded creates outside ALL_CHANNELS (9.0): found by stored id first, by these names otherwise.
 const PUG_BOARD_NAMES = ["pug-board", "tableau-pug"];
@@ -162,7 +163,7 @@ export async function gatherImpact(guild: DiscordGuild, guildId: string, setting
     if (category.type !== ChannelType.GuildCategory || !(category.name === ARCHIVE_CATEGORY || category.name.startsWith(`${ARCHIVE_CATEGORY} `))) continue;
     coreCategories.push(category.id);
     for (const channel of guild.channels.cache.values()) {
-      if (channel.parentId === category.id && /-(roster|signups|butin|loot|rapports|reports|chat)$/.test(channel.name)
+      if (channel.parentId === category.id && /-(roster|signups|butin|loot|rapports|reports|chat|strategies)$/.test(channel.name)
         && !removableChannels.some(row => row.id === channel.id)) removableChannels.push({ id: channel.id, name: channel.name });
     }
   }
@@ -172,7 +173,7 @@ export async function gatherImpact(guild: DiscordGuild, guildId: string, setting
     const names = coreChannelNames(core.name), english = coreChannelNames(core.name, "en");
     // Since 10 Dec 2026 several columns can name one channel (roster = signups, loot = raid log, attendance = officers).
     const officers = [names.officers, english.officers], raidLog = [names.raidLog, english.raidLog], signups = [names.signups];
-    const fields = { rosterChannelId: [names.roster, ...signups], signupChannelId: signups, lootChannelId: [names.loot, english.loot, ...raidLog], raidLogChannelId: [names.reports, english.reports, ...raidLog], chatChannelId: [names.chat], voiceChannelId: [names.voice],
+    const fields = { rosterChannelId: [names.roster, ...signups], signupChannelId: signups, lootChannelId: [names.loot, english.loot, ...raidLog], raidLogChannelId: [names.reports, english.reports, ...raidLog], chatChannelId: [names.chat], strategyChannelId: [names.strategies], voiceChannelId: [names.voice],
       attendanceChannelId: [names.attendance, english.attendance, ...officers], officerChannelId: officers,
       applicationChannelId: [coreApplicationChannelName(core.name), coreApplicationChannelName(core.name, "en"), ...officers] };
     for (const [field, expected] of Object.entries(fields)) {
@@ -385,6 +386,7 @@ export async function executeUninstall(interaction: ChatInputCommandInteraction,
       return;
     }
     collector.stop("done");
+    keepPrivateReply(submitted); // the only record of what was deleted
     let result: string;
     try { result = await performUninstall(guild, guildId, impact, reset); }
     catch (error) {

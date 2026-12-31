@@ -418,15 +418,22 @@ export interface PromotionEvent { name: string; rankName: string; memberId?: str
 export { findCommunityChatChannelId, guildChannelLikes, type ChannelLike } from "./wow-chat.js";
 
 /**
- * Where the congratulations go (owner request, 21 Nov 2026): the WoW chat channel (wow-chat.ts: the officer's choice, else chat-wow and
- * similar names, else the community chat, else the season announcements or hall-of-fame channel). `channels` is the server's channel list.
+ * Where the congratulations go: the channel an officer chose for them (28 Dec 2026, /officer promotion rule congrats_channel), else the WoW
+ * chat channel (owner request, 21 Nov 2026; wow-chat.ts: the officer's choice, else chat-wow and similar names, else the community chat,
+ * else the season announcements or hall-of-fame channel). `channels` is the server's channel list; a chosen channel no longer in a
+ * non-empty list (deleted), or one the bot cannot post in, is passed over.
  */
-export const promotionCongratsChannel = (db: WowChatDb, guildId: string, channels: Iterable<ChannelLike> = [], postable?: Postable): Promise<string | null> => wowChatChannel(db, guildId, channels, postable);
+export async function promotionCongratsChannel(db: WowChatDb, guildId: string, channels: Iterable<ChannelLike> = [], postable?: Postable): Promise<string | null> {
+  const all = [...channels];
+  const chosen = (await db.guildSettings?.findUnique({ where: { guildId }, select: { promotionCongratsChannelId: true } }).catch(() => null))?.promotionCongratsChannelId;
+  if (chosen && (!all.length || all.some((c) => c.id === chosen)) && (!postable || await postable(chosen))) return chosen;
+  return wowChatChannel(db, guildId, all, postable);
+}
 
 /**
  * One public post per promoted member (owner request, 19 Nov 2026): on by default, officers switch it off with
- * `/officer promotion rule congrats:false`. Never for the Alt rank (alts are not promotions). Goes to the WoW chat channel
- * (promotionCongratsChannel). Queued as a Discord job whose
+ * `/officer promotion rule congrats:false`. Never for the Alt rank (alts are not promotions). Goes to the channel
+ * officers chose for them, else the WoW chat channel (promotionCongratsChannel). Queued as a Discord job whose
  * key is the member, the rank and the day, so the same promotion seen in two uploads is posted once. Pings only the linked member.
  */
 export async function postPromotionCongrats(db: CongratsDb, discordGuild: Pick<DiscordGuild, "members"> & Parameters<typeof guildChannelLikes>[0], guildId: string, promotions: readonly PromotionEvent[], now = new Date()): Promise<number> {

@@ -9,6 +9,7 @@ import { prisma } from "../database.js";
 import { coreRosterEmbed, createRaidCoreService, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { createItemValueService, parseItemValues, priceDraft } from "../services/item-values.js";
 import { coreChannelLanguage, createCoreChannels, renameCoreDiscord, setCoreMembersOnly } from "../services/core-channels.js";
+import { syncCoreStrategies } from "../services/core-strategies.js";
 import { pricesModal } from "./core-wizard.js";
 import { guildService } from "./context.js";
 import { editCoreSchedule, editCoreComposition } from "./core-planning.js";
@@ -181,13 +182,20 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
         if (!interaction.guild) return;
         try {
           const before = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
-          const created = await createCoreChannels(interaction.guild, prisma, core.id);
+          const created = await createCoreChannels(interaction.guild, prisma, core.id, { strategies: true });
+          // The boss cards follow on their own: Discord takes a few seconds for a dozen messages.
+          void syncCoreStrategies(interaction.guild, prisma, core.id).then(async (shown) => {
+            if (shown) return;
+            const fr = (await guildService.getSettings(guildId))?.language === "fr";
+            await i.followUp({ flags: MessageFlags.Ephemeral, content: fr ? "⚠️ Je n'ai pas pu mettre à jour les fiches de stratégie. Vérifie que je peux voir le salon de stratégies de ce core et y écrire, puis réessaie."
+              : "⚠️ I could not update the strategy cards. Check that I can see this core's strategies channel and post in it, then try again." });
+          }).catch(() => undefined);
           const old = await prisma.raidCore.findUnique({ where: { id: core.id } });
           // The roster message moved: the one left in the shared roster channel is removed.
           if (old && before.rosterChannelId !== old.rosterChannelId) {
             await removeCoreRosterMessage(interaction.guild, prisma, guildId, before.rosterMessageId, before.rosterChannelId);
           }
-          await refresh(created.length ? `Created ${created.join(", ")}. The roster moved to the core's own channel; its raids post in its signups channel.` : `Everything already exists${old?.rosterChannelId ? ` (<#${old.rosterChannelId}>)` : ""}.`);
+          await refresh(created.length ? `Created ${created.join(", ")}.${before.rosterChannelId !== old?.rosterChannelId ? " The roster moved to the core's own channel; its raids post in its signups channel." : ""}` : `Everything already exists${old?.rosterChannelId ? ` (<#${old.rosterChannelId}>)` : ""}.`);
         } catch (error) {
           await refresh(error instanceof Error ? error.message : "Could not create the channels.");
         }

@@ -90,6 +90,9 @@ const SCENES = {
     for (let i = 1; i <= 9; i++) { await s.shot(`dragonfire-hero-${i}`, { fold: true }); await s.page.getByRole("button", { name: "Next hero" }).first().click(); await s.page.waitForTimeout(1000); } } },
   "dragonfire-fight": { day: "2027-01-07", slow: true, sizes: ["large"], store: () => ({ ...save("young", (_c, a) => { a.cosmetics = { titles: [], frames: [], looks: [], title: "dragonfire", frame: "dragonfire", look: "dragonfire" }; }), ...CLOSED, "demo.owned": "dragonfire_set", "trashpull.dragonfire.told": "1" }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(5000); for (let i = 1; i <= 4; i++) { await s.shot(`dragonfire-fight-${i}`, { fold: true }); await s.page.waitForTimeout(700); } } },
+  // each class's own power (engine POWERS): the first hand, the power at work, and what its PULL leaves behind
+  ...Object.fromEntries(HEROES.map((id, i) => [`power-${id}`, { day: "2027-01-12", slow: true, sizes: ["large"], langs: [i % 3 === 2 ? "fr" : "en"],
+    store: () => ({ ...save("young", (c) => { c.heroes[id] = { ...clone(c.heroes.mage), talents: {}, level: 14 }; c.hero = id; }), ...CLOSED }), run: async (s) => { await s.pull(); await s.power(`power-${id}`); } }])),
   endless: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Endless Horde", "Horde sans fin"); await s.shot("endless"); } },
   heroes: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Heroes", "Héros"); await s.shot("heroes");
     await s.page.getByRole("button", { name: /^(Paladin)\. / }).click(); await s.page.waitForTimeout(900); await s.shot("heroes-new-class", { fold: true }); } },
@@ -123,6 +126,17 @@ const SCENES = {
     if (await cards.count() > 1) { await cards.nth(0).click({ timeout: 1500 }).catch(() => {}); await s.shot("coop-picked", { fold: true }); }
     else await s.shot("coop-no-cards", { fold: true });
     await s.page.waitForTimeout(6000); await s.shot("coop-later", { fold: true }); } },
+  // two AI allies beside a player who walks: where they stand, a picture every few steps
+  allies: { day: "2027-01-12", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 14; }), ...CLOSED }), run: async (s) => {
+    await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.waitForTimeout(800);
+    await s.page.getByRole("button", { name: "Go", exact: true }).first().click({ timeout: 30000, noWaitAfter: true }); await s.page.waitForTimeout(9000);
+    const { width: w, height: h } = s.page.viewportSize();
+    for (let i = 0; i < 10; i++) {
+      const [dx, dy] = [[60, 0], [0, 60], [-60, 0], [0, -60]][i % 4];
+      await s.page.mouse.move(w / 2, h * 0.6); await s.page.mouse.down(); await s.page.mouse.move(w / 2 + dx, h * 0.6 + dy, { steps: 4 }); await s.page.waitForTimeout(4000); await s.page.mouse.up();
+      if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {});
+      await s.shot(`allies-${i}`, { fold: true });
+    } } },
   "coop-new": { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.shot("coop-young"); } },
   party: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("party"); } },
   season: { day: "2027-02-20", store: () => ({ ...save("veteran", (_c, a) => { a.season = { id: "frost-2027", points: 1240, claimed: [1, 2, 3], day: "2027-02-20", today: 60 }; }), ...CLOSED }), run: async (s) => { await s.home("Fights", "Combats"); await s.tap("Season of Frost", "Saison du Givre"); await s.shot("season"); } },
@@ -241,6 +255,28 @@ async function scene(name, lang, size) {
         }
         const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
         await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
+      }
+    },
+    /** The class's power: a picture of the first hand, its middle card taken, some of the fight, then the PULL and what comes after. */
+    async power(label) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 150000, button = page.getByRole("button", { name: /^PULL ?: / }), card = page.getByTestId("live-card");
+      const drag = async (turn, ms) => { const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4]; await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 3 }); await page.waitForTimeout(ms); };
+      let hands = 0, pulls = 0, shots = 0;
+      for (let turn = 0; pulls < 2 && Date.now() < end; turn++) {
+        if (await s.over()) break;
+        if (await card.count()) {
+          if (!hands++) { await page.waitForTimeout(500); await s.shot(`${label}-cards`, { fold: true }); }
+          await card.nth(1).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400); continue;
+        }
+        if (hands && shots >= 3 && await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+          const at = await button.first().boundingBox(); if (!at) continue;
+          await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); pulls++;
+          for (let i = 0; i < 9; i++) await s.shot(`${label}-pull${pulls}-${i}`, { fold: true });
+          continue;
+        }
+        await drag(turn, 700);
+        if (hands && shots < 5) await s.shot(`${label}-${++shots}`, { fold: true });
+        await page.mouse.up();
       }
     },
     /** Plays the fight: slow circles with one thumb and a tap (the PULL) after each, a picture of the first cards, some on the way, until `until` says so. */

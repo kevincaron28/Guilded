@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chooseHouses, clearPriceDownloads, houseLabel, latestPath, parseHouseFile, parseMarketChoice, pricesDue, pricesLua, readChoiceFromDb, realmHouse, syncGoldCandlePrices, SYNC_EVERY_MS } from "../companion/goldcandle-prices.mjs";
+import { chooseHouses, clearPriceDownloads, houseLabel, latestPath, newItemsPath, parseHouseFile, parseMarketChoice, parseNewItems, pricesDue, pricesLua, readChoiceFromDb, realmHouse, syncGoldCandlePrices, SYNC_EVERY_MS } from "../companion/goldcandle-prices.mjs";
 import { REALMS } from "../src/services/goldcandle-prices.js";
 import { newLuaSession } from "./lua/harness.js";
 import { characterSummary } from "../companion/goldcandle-accounts.mjs";
@@ -64,6 +64,26 @@ describe("the data file", () => {
     expect(latestPath("eu", 113)).toBe("eu/latest/113.json");
   });
 
+  it("keeps real first sightings of the last 7 days, newest first", () => {
+    const t = 1800000000, h = Math.floor(t / 3600);
+    const file = parseNewItems({ t, items: { "13491": [h - 5, 1200000], "2589": [h - 30, 90.4], "7": [h + 2, 5], "8": [h - 24 * 8, 5], "9": [h - 1, 0], "10": "x", "bad": [h, 5], "11": [h - 0.5, 5] } });
+    expect(file).toEqual({ t, items: [[13491, h - 5, 1200000], [2589, h - 30, 90]] });
+    expect(parseNewItems(null)).toEqual({ t: 0, items: [] });
+    expect(newItemsPath("us", 113)).toBe("new/113.json");
+    expect(newItemsPath("eu", 113)).toBe("eu/new/113.json");
+  });
+
+  it("writes the new items the house has a price of, and leaves the table out when they were not read", () => {
+    const house = { house: 113, t: 1800000000, items: [[2589, 5, 6, 7, 8]] };
+    const text = pricesLua({ region: "us", ruleset: "pvp", guessed: false, writtenAt: 1800000000, houses: [{ ...house, faction: "Horde", newItems: [[13491, 499998, 9], [2589, 499990, 4]] }, { ...house, faction: "Alliance" }] });
+    const s = newLuaSession();
+    try {
+      s.run(text);
+      expect(s.run(`local n = GoldCandleMarketData.houses.Horde.new; return table.concat(n[2589], ",") .. " " .. tostring(n[13491])`)).toBe("499990,4 nil");
+      expect(s.run(`return tostring(GoldCandleMarketData.houses.Alliance.new)`)).toBe("nil");
+    } finally { s.close(); }
+  });
+
   it("loads in Lua, faction by faction, even with more items than one Lua function may hold", () => {
     const items: [number, number, number, number, number][] = [];
     for (let id = 1; id <= 70_000; id++) items.push([id, id * 3 + 1, id * 2 + 7, id % 5, id + 11]);
@@ -121,7 +141,7 @@ describe("syncGoldCandlePrices", () => {
     expect(lua).toContain("t[2589]={300,290,12,305}");
     expect(await syncGoldCandlePrices(config(), undefined, memory, { fetcher, now: 1800000600_000 })).toMatchObject({ status: "unchanged" });
     // Several WoW accounts on one PC share one download.
-    expect(calls).toHaveLength(2);
+    expect(calls.filter((url) => url.includes("/latest/"))).toHaveLength(2);
   });
 
   it("follows the house chosen with /gc market and the factions GoldCandle saw", async () => {
@@ -130,7 +150,7 @@ describe("syncGoldCandlePrices", () => {
     files["https://data.test/eu/latest/120.json"] = house(1800000000, 900);
     const result = await syncGoldCandlePrices(config(), undefined, {}, { fetcher, now: 1800000500_000 });
     expect(result).toMatchObject({ status: "written", region: "eu", ruleset: "rp", guessed: false, houses: ["Horde"] });
-    expect(calls).toEqual(["https://data.test/eu/latest/120.json"]);
+    expect(calls).toEqual(["https://data.test/eu/latest/120.json", "https://data.test/eu/new/120.json"]);
   });
 
   it("reads the ruleset from the game's own realm folders when the addon names none", async () => {
@@ -147,6 +167,24 @@ describe("syncGoldCandlePrices", () => {
     expect(await syncGoldCandlePrices({ watchFile: join(root, "export.json") }, undefined, {}, { fetcher })).toMatchObject({ status: "skipped" });
     expect(calls).toEqual([]);
     expect(existsSync(dataFolder())).toBe(false);
+  });
+
+  it("adds the new items when their file is there, and never lets it hold up the prices", async () => {
+    const memory: Record<string, unknown> = {};
+    const prices = () => readFileSync(join(dataFolder(), "Prices.lua"), "utf8");
+    // No new/<house>.json yet: the prices are written as before.
+    expect(await syncGoldCandlePrices(config(), undefined, memory, { fetcher, now: 1800000500_000 })).toMatchObject({ status: "written", items: 2 });
+    expect(prices()).not.toContain(".new = ");
+    // It arrives later, with the same prices: written then.
+    files["https://data.test/new/113.json"] = { t: 1800000000, items: { "2589": [499999, 450], "4306": [499999, 1] } };
+    expect(await syncGoldCandlePrices(config(), undefined, memory, { fetcher, now: 1800002300_000 })).toMatchObject({ status: "written" });
+    expect(prices()).toContain("GoldCandleMarketData.houses.Horde.new = {\n[2589]={499999,450},\n}");
+    expect(prices()).not.toContain("houses.Alliance.new");
+    // The file fails once: the list read before stays, and nothing is written again.
+    delete files["https://data.test/new/113.json"];
+    clearPriceDownloads();
+    expect(await syncGoldCandlePrices(config(), undefined, memory, { fetcher, now: 1800004100_000 })).toMatchObject({ status: "unchanged" });
+    expect(prices()).toContain("[2589]={499999,450}");
   });
 
   it("reports a failed download and keeps the last good file", async () => {

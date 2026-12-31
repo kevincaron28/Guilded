@@ -37,9 +37,10 @@ describe("Trash Pull 1.3's Frost Crypt", () => {
     const boss = BOSSES.find((b) => b.id === FROST_CRYPT_BOSS)!;
     expect(boss.zone).toBe(true);
     expect(boss.name.fr.length).toBeGreaterThan(3);
-    // its offers include the arsenal
-    const ids = new Set<string>();
-    for (let level = 2; level < 50; level++) for (const o of offersFor(run, level, 0)) ids.add(o.id);
+    // its offers include the arsenal: all of it without the class powers, what suits a mage with them
+    const ids = new Set<string>(), mages = new Set<string>();
+    for (let level = 2; level < 50; level++) { for (const o of offersFor({ ...run, mods: { ...run.mods!, powers: false } }, level, 0)) ids.add(o.id); for (const o of offersFor(run, level, 0)) mages.add(o.id); }
+    expect(run.mods?.powers).toBe(true); expect(mages.has("rime_glaive")).toBe(true); expect(mages.has("storm_totem")).toBe(false);
     for (const id of ["rime_glaive", "frost_nova", "storm_totem", "hunting_spirits", "frost_sigil", "spirit_bell"]) expect(ids.has(id)).toBe(true);
   });
 

@@ -320,6 +320,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
+      coreOnly: isPrivateRaid(raid),
       ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
@@ -684,8 +685,9 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     await interaction.reply({ content: say(`Marked **${updated.name}** as ${word}.`, `**${updated.name}** est noté ${word}.`)
       + (found ? "" : say(" (Added to this raid's bosses.)", " (Ajouté aux boss de ce raid.)")), flags: MessageFlags.Ephemeral });
     if (updated.status === "KILLED") {
-      const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { title: true } });
-      await notify(interaction.guild, notifications.bossKilled(updated.name, raid?.title ?? "raid"));
+      const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { title: true, coreId: true, recruitingAt: true } });
+      // As for its start and end: a private core raid is never named in the guild's announcements.
+      if (raid && !isPrivateRaid(raid)) await notify(interaction.guild, notifications.bossKilled(updated.name, raid.title));
     }
     return;
   }
@@ -766,7 +768,7 @@ async function postFillCall(interaction: ChatInputCommandInteraction, guildId: s
   const lines = [
     t(lang, "fill.title", { raid: raid.title, core: core ? ` (${core.name})` : "", time: `<t:${when}:F>`, relative: `<t:${when}:R>` }),
     t(lang, "fill.spots", { spots }),
-    ...(missing ? [t(lang, "fill.missing", { count: missing })] : []),
+    ...(missing ? [t(lang, isPrivateRaid(raid) ? "fill.missingCore" : "fill.missing", { count: missing })] : []),
     ...(extra ? [extra] : []),
     link ? t(lang, "fill.link", { link }) : t(lang, "fill.command"),
     ...(bench.length ? [`${t(lang, "fill.bench")} ${bench.map((id) => `<@${id}>`).join(" ")}`] : [])

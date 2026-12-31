@@ -2,14 +2,14 @@
 // level-up cards, the pause menu, the 3-2-1 and the result. The engine runs on the JS thread at 30 steps a second; the picture
 // is recorded each frame between the last two steps (src/play/render.ts) and shown by the Canvas on the UI thread.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { AppState, Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeTouchEvent, type ViewProps } from "react-native";
 import { Canvas, Picture, createPicture, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, RUSH_END_AT, RUSH_FRENZY_AT, comboMult, featDef, frenzyAt, omenDef, passiveDef, scoreOf, secondsOf, weaponDef, type HeroId, type Offer, type RunState } from "./engine";
+import { ALL_WEAPONS, BOSSES, COMBO_STEPS, ENDINGS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, RUSH_END_AT, RUSH_FRENZY_AT, comboMult, featDef, frenzyAt, omenDef, passiveDef, scoreOf, secondsOf, weaponDef, type HeroId, type Offer, type RunState } from "./engine";
 import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
@@ -19,7 +19,8 @@ import { Fx, FrameMeter, FramePace, FrameWatch, StartGate } from "./fx";
 import { loadGameImage, useGameImage } from "./gameImages";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
-import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
+import { Fingers } from "./fingers";
+import { directionOf, idleStick } from "./stick";
 import { Sound, warmSounds } from "./sound";
 import { crowdThin, loadPrefs, playPrefs, readMeterOn, readSoundOn, savePrefs, writeMeterOn, type PlayPrefs, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
@@ -28,9 +29,9 @@ import { clock, w, type WordKey } from "./words";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
-import { cardChanges, featText, heldOf, raised } from "./cards";
+import { cardChanges, cardMs, featText, heldOf, raised } from "./cards";
 import { TITLE } from "./font";
-import { CARD_MS, CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PullCount, Shout, blitzView, cardAt, sameBlitz, type BlitzView } from "./BlitzHud";
+import { CARD_SPEED, Combo, FIRST_CARD_MS, FoeLine, Fuse, LINE_TWO, LiveCards, PullButton, PARTY_CARDS_DOWN, PULL_UP, PullCount, Shout, blitzView, cardAt, pullAt, sameBlitz, type BlitzView } from "./BlitzHud";
 import { shrineDef, twistDef } from "../campaign/twists";
 import { Glyph } from "./Glyph";
 import { HEFT } from "./heft";
@@ -135,6 +136,7 @@ const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" 
 
 /** How long the world holds on a level-up's burst before the cards are dealt. */
 const LEVEL_BEAT_MS = 520;
+const WEB = Platform.OS === "web";
 
 /** Cards ignore taps this long after they appear. */
 const CARD_GUARD_MS = 350;
@@ -193,7 +195,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const stick = useRef<StickState>(idleStick());
+  const [fingers] = useState(() => new Fingers());
   // a one-minute fight (Trash Pull) starts at once: no 3-2-1, no briefing
   const blitz = !!session.run.blitz;
   const [ui, setUi] = useState<Ui>(blitz ? "play" : "countdown");
@@ -380,7 +382,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }
         }
         fx.calm = playPrefs().calm;
-        const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
+        const dir = uiRef.current === "play" ? directionOf(fingers.stick) : 0;
         const h = hint.current;
         if (h.step < 9) {
           // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
@@ -471,7 +473,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const phase = run.phase as string;
         if (coop) {
           const key = coop.offersKey;
-          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? CARD_MS : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          if (key && coopKey.current !== key) { coopKey.current = key; const taken = coop.cardMs, ms = taken || (coop.slowCards && !playPrefs().cardTime ? cardMs(run) : 0); coopLeft.current = taken ? 0 : ms; coopPicked.current = -1; cardsAt.current = Date.now(); setCoopCards({ key, offers: coop.offers.slice(), ms, shield: taken > 0 }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
           else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
           if (key && coopLeft.current > 0 && !coop.waitingPick) { coopLeft.current -= dtMs; if (coopLeft.current <= 0) coopPickRef.current(Math.min(1, coop.offers.length - 1), true); }
           if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
@@ -508,7 +510,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         if (!!next.down !== downRef.current) { downRef.current = !!next.down; setDown(!!next.down); }
       }
       const pic = createPicture((canvas) => drawFrame(canvas, {
-        images, session, fx, decor, now, lowEnd, stick: uiRef.current === "play" ? stick.current : idleStick(),
+        images, session, fx, decor, now, lowEnd, stick: uiRef.current === "play" ? fingers.stick : idleStick(),
         view: { width: size.width, height: size.height, top: insets.top, bottom: insets.bottom }
       }));
       picture.value = pic;
@@ -524,46 +526,42 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   }, [atlas, atlas2, atlas3, atlas4, skin, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
-  // One layer hears every finger (React Native gives all touches to the view that took the first one), so a card or the PULL can
-  // be tapped while the thumb is still steering.
-  const steer = useRef<{ id: string; dx: number; dy: number; at: number; x: number; y: number }>({ id: "", dx: 0, dy: 0, at: 0, x: 0, y: 0 });
+  // One layer hears every finger of the fight: Android gives all touches of a gesture to the view the first one landed on, so the
+  // PULL lets touches through to it (a button that goes away under a finger would take the other finger's touches with it).
+  const corner = useRef({ x: 0, y: 0 });
   const doPull = () => { if (uiRef.current === "play" && session.pull()) { sound.play("suck"); fx.trauma = Math.min(1, fx.trauma + 0.25); return true; } return false; };
-  const touch = {
-    onStartShouldSetResponder: () => uiRef.current === "play",
-    onMoveShouldSetResponder: () => uiRef.current === "play",
-    onResponderGrant: (e: GestureResponderEvent) => {
-      const n = e.nativeEvent;
-      steer.current = { id: String(n.identifier), dx: n.pageX - n.locationX, dy: n.pageY - n.locationY, at: Date.now(), x: n.pageX, y: n.pageY };
-      stick.current = pressStick(n.locationX, n.locationY);
-    },
-    onResponderStart: (e: GestureResponderEvent) => {
-      const n = e.nativeEvent, s = steer.current;
-      if (String(n.identifier) === s.id || n.touches.length < 2) return;
-      if (coop && coopKey.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom - PARTY_CARDS_DOWN, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
-      if (!blitz) return;
-      if (liveRef.current) { const i = cardAt(n.pageX - s.dx, n.pageY - s.dy, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }
-      doPull();
-    },
-    onResponderMove: (e: GestureResponderEvent) => {
-      const s = steer.current, mine = e.nativeEvent.touches.find((t) => String(t.identifier) === s.id) ?? (e.nativeEvent.touches.length <= 1 ? e.nativeEvent : undefined);
-      if (mine) stick.current = moveStick(stick.current, mine.pageX - s.dx, mine.pageY - s.dy);
-    },
-    onResponderEnd: (e: GestureResponderEvent) => {
-      const n = e.nativeEvent, s = steer.current;
-      if (String(n.identifier) !== s.id) return;
-      stick.current = idleStick();
-      // a quick tap that went nowhere is the PULL
-      if (blitz && Date.now() - s.at < 230 && Math.hypot(n.pageX - s.x, n.pageY - s.y) < 14) doPull();
-    },
-    onResponderRelease: () => { stick.current = idleStick(); },
-    onResponderTerminate: () => { stick.current = idleStick(); }
+  const placed = (n: NativeTouchEvent) => [String(n.identifier), n.pageX - corner.current.x, n.pageY - corner.current.y] as const;
+  const fingerDown = (e: GestureResponderEvent) => {
+    const n = e.nativeEvent;
+    if (n.touches.length <= 1) { corner.current = { x: n.pageX - n.locationX, y: n.pageY - n.locationY }; fingers.keep([]); }
+    if (uiRef.current !== "play") return;
+    const [id, x, y] = placed(n), dealt = !!(coop && coopKey.current) || liveRef.current;
+    const pull = dealt ? null : hudStore.get().blitz, onPull = !!pull && pullAt(x, y, size.width, size.height, insets.bottom + PULL_UP);
+    if (fingers.down(id, x, y, Date.now(), onPull && pull.ready, onPull && !pull.ready) === "steer") return;
+    if (coop && coopKey.current) { const i = cardAt(x, y, size.width, size.height, insets.bottom - PARTY_CARDS_DOWN, coop.offers.length); if (i >= 0) coopPickRef.current(i); return; }
+    if (!blitz) return;
+    if (liveRef.current) { const i = cardAt(x, y, size.width, size.height, insets.bottom, session.run.offers.length); if (i >= 0) { takeCard.current(i, false); return; } }
+    doPull();
   };
+  const fingerMove = (e: GestureResponderEvent) => { if (uiRef.current === "play") for (const t of e.nativeEvent.touches) fingers.move(...placed(t)); };
+  const fingerUp = (e: GestureResponderEvent) => {
+    const n = e.nativeEvent;
+    // a quick tap that went nowhere is the PULL
+    if (fingers.up(...placed(n), Date.now()) && blitz) doPull();
+    if (!WEB) fingers.keep(n.touches.map((t) => String(t.identifier)));
+  };
+  const noFingers = () => fingers.keep([]);
+  const claim = { onStartShouldSetResponder: () => uiRef.current === "play", onMoveShouldSetResponder: () => uiRef.current === "play" };
+  // the web's own touch events carry no ids, and its responder events are right with two fingers: they do there
+  const touch: ViewProps = WEB
+    ? { ...claim, onResponderStart: fingerDown, onResponderMove: fingerMove, onResponderEnd: fingerUp, onResponderRelease: noFingers, onResponderTerminate: noFingers }
+    : { ...claim, collapsable: false, onTouchStart: fingerDown, onTouchMove: fingerMove, onTouchEnd: fingerUp, onTouchCancel: noFingers };
 
   // ---- the cards of a one-minute fight ----
   dealLive.current = () => {
     const run = session.run, first = !!tutorial && run.blitz?.cards === 1;
     liveRef.current = true;
-    const ms = playPrefs().cardTime ? 0 : first ? FIRST_CARD_MS : CARD_MS;
+    const ms = playPrefs().cardTime ? 0 : first ? FIRST_CARD_MS : cardMs(run);
     cardsLeft.current = ms; cardsAt.current = Date.now();
     setLive({ key: Date.now(), offers: run.offers.slice(), ms, hint: first ? w(lang, "tutCards") : null });
     sound.play(run.offers.some((o) => o.rare || (o.kind === "weapon" && o.awake)) ? "chest" : "whoosh");
@@ -596,7 +594,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (session.run.mods?.blitz) session.run.mods.blitz.thin = crowdThin();
   };
 
-  const pause = () => { if (uiRef.current !== "play") return; sound.play("tap"); checkpoint(); sound.music(false); stick.current = idleStick(); setPhase("paused"); };
+  const pause = () => { if (uiRef.current !== "play") return; sound.play("tap"); checkpoint(); sound.music(false); fingers.rest(); setPhase("paused"); };
   const resume = () => {
     sound.play("tap");
     if (!blitz) { setPhase("countdown"); return; }
@@ -622,7 +620,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     session.choose(index);
     saveLocal();
     slowMo.current = 0.15;
-    stick.current = idleStick();
+    fingers.rest();
     // a weapon that just awakened gets its moment: a big golden title, a ring and a shower of stars around the hero
     const woke = session.run.weapons.find((x) => x.awake && !awakeBefore.has(x.id));
     if (woke) {
@@ -653,7 +651,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
     {shout && ui === "play" ? <Shout text={shout.text} {...(shout.small ? { small: shout.small } : {})} /> : null}
-    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} /> : null}
+    {pulled && ui === "play" ? <PullCount key={pulled.key} lang={lang} n={pulled.n} top={insets.top + 190} ending={run.pow ? ENDINGS[run.hero].name[lang] : undefined} quiet={!!shout} /> : null}
 
     {showHint && ui === "play" && !live && !coopCards ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + (blitz ? 130 : 80) }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
@@ -796,7 +794,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerNam
     </View> : null}
     {hud.blitz && ui !== "result" ? hud.target ? <FoeLine target={hud.target} top={insetTop + LINE_TWO} /> : <Fuse lang={lang} view={hud.blitz} top={insetTop + LINE_TWO} /> : null}
     {hud.blitz && ui === "play" ? <Combo lang={lang} n={hud.blitz.combo} top={insetTop + 100} /> : null}
-    {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} heal={hud.blitz.heal} bottom={insetBottom + 18} onPull={onPull} /> : null}
+    {hud.blitz && ui === "play" && !cards ? <PullButton lang={lang} charge={hud.blitz.charge} ready={hud.blitz.ready} heal={hud.blitz.heal} bottom={insetBottom + PULL_UP} onPull={onPull} /> : null}
     {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + (hud.blitz ? 150 : 200) }]} pointerEvents="none">
       {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
     </View> : null}
@@ -932,7 +930,7 @@ function cardIcon(offer: Offer): number | undefined {
 function FeatCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: RunState }) {
   const def = featDef(offer.id)!, hero = HEROES.find((h) => h.id === def.hero)!;
   const had = owned.feats?.find((x) => x.id === offer.id)?.level ?? 0;
-  const text = featText(offer.id, offer.level, lang, had);
+  const text = featText(offer.id, offer.level, lang, had, !owned.blitz);
   return <Animated.View entering={FadeInDown.duration(200).delay(40 + index * 60)}>
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${def.name[lang]}. ${text}`} style={({ pressed }) => [styles.card, { borderColor: hero.color, backgroundColor: "rgba(30,22,14,0.96)" }, pressed && styles.cardPressed]}>
       <Sheen delay={400 + index * 60} gold />

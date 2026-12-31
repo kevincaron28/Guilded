@@ -5,17 +5,18 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { COMBO_STEPS, featDef, passiveDef, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
+import { COMBO_STEPS, HEROES, featDef, passiveDef, powerOf, pullHeal, pullNear, pullNeed, pullReady, weaponDef, type Offer, type RunState } from "./engine";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import type { Target } from "./hud";
 import { cardChanges } from "./cards";
 import { TITLE } from "./font";
+import { readable } from "./readable";
 import { w } from "./words";
 import { Glyph } from "./Glyph";
 import { PRESS, pop, rise } from "../game/motion";
 
-/** The world runs at this speed while the cards are up, and this long (ms) until the middle one is taken. */
-export const CARD_SPEED = 0.22, CARD_MS = 2200, FIRST_CARD_MS = 3500;
+/** The world runs at this speed while the cards are up, and a first hand waits this long (ms; the later ones: cards.ts cardMs). */
+export const CARD_SPEED = 0.22, FIRST_CARD_MS = 3500;
 
 export interface BlitzView {
   /** Whole seconds left before the fuse is out (then of the overtime); null: the run has no fuse to speak of (Endless), the clock counts up. */
@@ -84,7 +85,19 @@ export const Combo = memo(function Combo({ lang, n, top }: { lang: Lang; n: numb
   </Animated.View>;
 });
 
-/** The PULL button: it fills with every kill, and beats once it is charged. */
+/** Where the PULL sits: over the bottom edge, in from the right, this wide; a touch this close around it counts. */
+export const PULL_UP = 18;
+const PULL_IN = 14, PULL_SIZE = 92, PULL_NEAR = 14;
+/** Is this touch on the PULL? The screen's own touch layer asks. `bottom`: as the button's own. */
+export function pullAt(x: number, y: number, width: number, height: number, bottom: number): boolean {
+  const right = width - PULL_IN, low = height - bottom;
+  return x > right - PULL_SIZE - PULL_NEAR && x < right + PULL_NEAR && y > low - PULL_SIZE - PULL_NEAR && y < low + PULL_NEAR;
+}
+
+/**
+ * The PULL button: it fills with every kill, and beats once it is charged. Touches go through it to the screen's touch layer,
+ * which hears the thumb on the stick too; its own press is for a screen reader and a keyboard.
+ */
 export const PullButton = memo(function PullButton({ lang, charge, ready, heal, bottom, onPull }: { lang: Lang; charge: number; ready: boolean; heal: number; bottom: number; onPull: () => void }) {
   const beat = useSharedValue(1);
   useEffect(() => {
@@ -92,8 +105,8 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
     else { cancelAnimation(beat); beat.value = withTiming(1, { duration: 120 }); }
   }, [ready, beat]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }));
-  return <Animated.View style={[st.pullWrap, { bottom }, style]} pointerEvents={ready ? "auto" : "none"}>
-    <Pressable onPress={onPull} accessibilityRole="button" accessibilityLabel={w(lang, "pullName")} accessibilityState={{ disabled: !ready }} hitSlop={14}
+  return <Animated.View style={[st.pullWrap, { bottom }, style]} pointerEvents="none">
+    <Pressable onPress={onPull} accessibilityRole="button" accessibilityLabel={w(lang, "pullName")} accessibilityState={{ disabled: !ready }}
       style={[st.pull, ready && st.pullReady]}>
       {ready ? null : <View style={[st.pullFill, { height: `${charge * 100}%` as const }]} />}
       <Text style={[st.pullText, ready && st.pullTextReady]} numberOfLines={1} adjustsFontSizeToFit>{w(lang, "pull")}</Text>
@@ -103,10 +116,10 @@ export const PullButton = memo(function PullButton({ lang, charge, ready, heal, 
 });
 
 /** After a PULL: how many it took, big. */
-export function PullCount({ lang, n, top }: { lang: Lang; n: number; top: number }) {
+export function PullCount({ lang, n, top, ending, quiet }: { lang: Lang; n: number; top: number; /** What the class's PULL left behind. */ ending?: string | undefined; /** Another word ("SURROUNDED!") stands where the name goes: the count alone. */ quiet?: boolean }) {
   return <Animated.View entering={pop()} exiting={FadeOut.duration(260)} style={[st.count, { top }]} pointerEvents="none">
     <Text style={[st.countN, { fontSize: Math.min(110, 62 + n / 2) }]}>x{n}</Text>
-    {n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
+    {quiet ? null : ending ? <Text style={st.countWord} numberOfLines={1} adjustsFontSizeToFit>{ending}</Text> : n >= 40 ? <Text style={st.countWord}>{w(lang, n >= 70 ? "pullHuge" : "pullBig")}</Text> : null}
   </Animated.View>;
 }
 
@@ -154,11 +167,13 @@ function Card({ lang, offer, owned, index, middle, dim, onPick }: { lang: Lang; 
   const changes = evolve ? [] : cardChanges(offer, owned, lang);
   const name = evolve ? weapon!.awakened[lang] : def?.name[lang] ?? offer.id;
   const text = changes.length ? changes.slice(0, 2).join("\n") : evolve ? w(lang, "evolveText") : weapon?.text[lang] ?? "";
-  const tag = evolve ? w(lang, "evolve") : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
-  const edge = evolve ? "#ffb52e" : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
+  // with the class powers on, a class card wears its class's colour and name, so it is seen before it is read
+  const cls = owned.pow && offer.kind === "feat" ? HEROES.find((h) => h.id === owned.hero) : undefined, own = cls && powerOf(cls.id).id === offer.id;
+  const tag = evolve ? w(lang, "evolve") : cls && !had ? w(lang, own ? "classPower" : "classOnly", { cls: cls.name[lang] }) : had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem");
+  const edge = evolve ? "#ffb52e" : cls ? readable(cls.color) : offer.rare ? "#b77bff" : offer.kind === "weapon" ? "#ff8a4a" : offer.kind === "feat" ? "#ffd36a" : "#5cb8ff";
   return <Animated.View entering={rise(index * 45)} style={{ flex: 1 }}>
     <Pressable onPress={onPick} testID="live-card" accessibilityRole="button" accessibilityLabel={`${name}. ${text}`}
-      style={({ pressed }) => [st.card, { borderColor: edge }, evolve && st.cardEvolve, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
+      style={({ pressed }) => [st.card, { borderColor: edge }, (evolve || own) && st.cardEvolve, own && { shadowColor: edge }, middle && st.cardMiddle, dim && { opacity: 0.35 }, pressed && { transform: [{ scale: PRESS }] }]}>
       <Text style={[st.tag, { backgroundColor: edge }]} numberOfLines={1} adjustsFontSizeToFit>{tag}</Text>
       <Image source={iconOf(offer)} style={st.icon} />
       <Text style={st.name} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
@@ -192,8 +207,8 @@ const st = StyleSheet.create({
   combo: { position: "absolute", right: 14, alignItems: "flex-end" },
   comboN: { ...TITLE, textShadowColor: "#000", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   comboWord: { color: "#ffe9c4", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginTop: -4, textShadowColor: "#000", textShadowRadius: 5 },
-  pullWrap: { position: "absolute", right: 14 },
-  pull: { width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(24,12,6,0.82)", borderWidth: 4, borderColor: "#6b4a2a", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  pullWrap: { position: "absolute", right: PULL_IN },
+  pull: { width: PULL_SIZE, height: PULL_SIZE, borderRadius: 46, backgroundColor: "rgba(24,12,6,0.82)", borderWidth: 4, borderColor: "#6b4a2a", alignItems: "center", justifyContent: "center", overflow: "hidden" },
   pullReady: { backgroundColor: "#ff6a1a", borderColor: "#ffe08a", shadowColor: "#ff7a1a", shadowOpacity: 1, shadowRadius: 20, elevation: 14 },
   pullFill: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(255,120,30,0.5)" },
   pullText: { ...TITLE, color: "rgba(255,235,205,0.55)", fontSize: 22, width: 80, textAlign: "center" },

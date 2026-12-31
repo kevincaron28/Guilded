@@ -32,7 +32,8 @@ Roadmap request 6 (`docs/ROADMAP_REQUESTS_PLAN_2026-10-18.md`). Builds on the we
   end within 5 min, 60% same party) adds a confirmation when it carries another player's report
   (`PublicRunUpload.reporters`: a personal upload is its character's report, a guild's copy its
   reporters' and recorder's, so a guild copy plus the same member's own upload count once); a
-  disagreeing one marks the run DISPUTED and hides it. Same uploader again = duplicate. Limits: 50
+  disagreeing one marks the run DISPUTED and hides it. Players are matched by name; the realm only tells two apart when both
+  copies name a different one ("Forever" and "WoW Forever" are one realm). Same uploader again = duplicate. Limits: 50
   runs per upload, 200 runs and 30 uploads an hour per account.
 - **Ranking (7.4)**: accepted runs show as activity; a run is ranked by the guild seasons' own check
   (`dungeon-rating.ts` `bracketedVerdict`, through `public-score.ts` `rateRun`): automatic

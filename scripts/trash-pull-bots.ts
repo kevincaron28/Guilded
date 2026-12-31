@@ -1,5 +1,5 @@
 // Scripted Trash Pull players for the balance sims: a kiter that dodges and gathers, and a greedy card picker.
-import { ARENA, SUB, choose, dirOf, pull, pullNear, pullReady, step, weaponDef, type Offer, type RunState } from "../mobile/src/play/engine.js";
+import { ARENA, SUB, choose, dirOf, powerOf, pull, pullNear, pullReady, step, weaponDef, type Offer, type RunState } from "../mobile/src/play/engine.js";
 
 const toStick = (dir: number) => 1 + ((((dir + 2) >> 2) & 15));
 
@@ -53,6 +53,7 @@ export function kiter(run: RunState): number {
 
 export function greedyPick(run: RunState): number {
   const value = (offer: Offer) => {
+    if (offer.kind === "feat" && offer.id === powerOf(run.hero).id) return 80; // the class's own power
     if (offer.kind === "feat") return 36; // a class feat (campaign): about as good as a strong relic
     if (offer.kind === "weapon") {
       const owned = run.weapons.find((w) => w.id === offer.id);

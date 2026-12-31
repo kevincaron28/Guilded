@@ -4,6 +4,7 @@ import { prisma } from "../database.js";
 import { createWclClient, parseReportRef } from "../integrations/warcraftlogs.js";
 import { hasPermission } from "../permissions.js";
 import { notifyEmbed } from "../services/notify.js";
+import { isPrivateRaid } from "../services/core-privacy.js";
 import { reportUrl, saveReport, summarizeReport, type WclSummary } from "../services/wcl.js";
 import { checkReport } from "../services/wcl-check.js";
 import { asLang, tx, type Lang } from "../i18n.js";
@@ -88,7 +89,7 @@ export async function executeWcl(interaction: ChatInputCommandInteraction): Prom
   }
   const ref = parseReportRef(interaction.options.getString("url", true), config.WCL_BASE_URL);
   const raidId = interaction.options.getString("raid");
-  const raid = raidId ? await prisma.raid.findFirst({ where: { id: raidId, guildId: context.guildId }, select: { id: true, title: true } }) : null;
+  const raid = raidId ? await prisma.raid.findFirst({ where: { id: raidId, guildId: context.guildId }, select: { id: true, title: true, coreId: true, recruitingAt: true } }) : null;
   if (raidId && !raid) throw new Error("Raid not found in this guild: pick it from the list.");
 
   const client = createWclClient({ clientId: config.WCL_CLIENT_ID, clientSecret: config.WCL_CLIENT_SECRET });
@@ -97,10 +98,11 @@ export async function executeWcl(interaction: ChatInputCommandInteraction): Prom
   const embed = wclEmbed(report.title, reportUrl(ref.baseUrl, report.code), report.zone?.name ?? null, summary, raid?.title, lang);
 
   const wantsPost = interaction.options.getBoolean("post") ?? true;
-  const posted = wantsPost ? await notifyEmbed(interaction.guild, embed, "raidLog") : false;
+  const privateRaid = !!raid && isPrivateRaid(raid);
+  const posted = wantsPost ? await notifyEmbed(interaction.guild, embed, "raidLog", raid?.coreId ?? null, undefined, undefined, privateRaid) : false;
   // The officer-only part (attendance against the log, flasks, food, deaths) is shown only to the officer who asked.
   const check = await checkReport(prisma, client, { guildId: context.guildId, report, ref, raidId: raid?.id ?? null }).catch(() => null);
-  const status = wantsPost && !posted ? T("Saved. (No raid logs or announcements channel is set, so nothing was posted.)") : posted ? T("Saved and posted in the raid logs channel.") : T("Saved.");
+  const status = wantsPost && !posted && privateRaid ? T("Saved. (This raid is private to its core, which has no raid reports channel of its own, so nothing was posted.)") : wantsPost && !posted ? T("Saved. (No raid logs or announcements channel is set, so nothing was posted.)") : posted ? T("Saved and posted in the raid logs channel.") : T("Saved.");
   await interaction.editReply({ content: `${status}${check ? `\n\n${check.text}` : ""}`.slice(0, 2000), embeds: [embed] });
 }
 

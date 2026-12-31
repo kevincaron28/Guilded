@@ -1,7 +1,7 @@
 // The run's juice: particles, damage numbers, hit flashes, screen shake, the hurt and level-up glows and the camera. All of it
 // is drawing only, in floating point and in engine units (1 unit = 16 sub-units); the rules never read it.
 import { ATLAS } from "./atlas";
-import { MONSTERS, RING_R, SUB, type RunState } from "./engine";
+import { HEROES, MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
 import { HEFT, castCue } from "./heft";
 import { HERO_LOOK } from "./looks";
@@ -32,6 +32,12 @@ const BLOOD: Record<string, Rgba> = {
   grave_hound: [0.4, 0.95, 0.55, 1], ash_cultist: [0.55, 0.52, 0.5, 1], rust_golem: [0.8, 0.45, 0.2, 1], storm_harpy: [0.6, 0.6, 1, 1],
   barrow_knight: [0.45, 1, 0.9, 1], ogre_brute: [0.6, 0.7, 0.4, 1], mire_hag: [0.7, 1, 0.35, 1], spiderling: [0.75, 0.25, 0.45, 1],
   bat: [0.45, 0.35, 0.6, 1], boss: [1, 0.8, 0.4, 1]
+};
+
+/** Each class's PULL ending (engine ENDINGS). */
+const ENDING_COLOR: Record<string, Rgba> = {
+  warrior: [1, 0.66, 0.25, 1], paladin: [1, 0.86, 0.4, 1], hunter: [0.65, 1, 0.4, 1], rogue: [0.42, 0.36, 0.55, 0.7], priest: [1, 0.96, 0.78, 1], shaman: [0.4, 0.7, 1, 1],
+  mage: [0.6, 0.9, 1, 1], warlock: [0.68, 0.4, 1, 1], druid: [0.5, 0.95, 0.35, 1]
 };
 
 /** The painted hit spark, or the soft dot on a sheet without it. */
@@ -234,6 +240,27 @@ export class Fx {
     if (kills >= 1) cue("kill", 0.9 + Math.random() * 0.2);
   }
 
+  /** Where my hunter's wolf is drawn: eased behind the engine like the crowd. */
+  wolfAt(x: number, y: number, ease: number): { x: number; y: number } {
+    let at = this.wolf;
+    if (!at || Math.abs(at.x - x) + Math.abs(at.y - y) > 160) at = this.wolf = { x, y };
+    at.x += (x - at.x) * ease * 0.6; at.y += (y - at.y) * ease * 0.6;
+    return at;
+  }
+  private wolf: { x: number; y: number } | undefined;
+  private ended: { x: number; y: number; at: number }[] = [];
+
+  /** A class's PULL leaves something behind: its colours thrown out once, over the blast. */
+  private ending(x: number, y: number, hero: string, now: number): void {
+    this.ended = this.ended.filter((e) => now - e.at < 900); // two heroes' endings can be on the screen together
+    if (this.ended.some((e) => e.x === x && e.y === y)) return;
+    this.ended.push({ x, y, at: now });
+    const c = ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
+    this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42);
+    this.burst(x, y, 26, { sprite: hero === "rogue" ? "fx:puff" : "fx:star", color: c, speed: [140, 460], life: [0.5, 1], size: hero === "rogue" ? [30, 54] : [12, 22], additive: hero !== "rogue", spin: 5, drag: 2 });
+    if (hero === "priest" || hero === "druid") this.burst(x, y, 16, { sprite: "fx:star", color: [0.55, 1, 0.6, 1], speed: [20, 90], life: [0.7, 1.2], size: [8, 14], additive: true, ay: -130, spin: 4 });
+  }
+
   /** Read once a frame: chests as they open, shrines as they are taken, and the breath and shared blow as they land. Drawing only. */
   watch(run: RunState, now: number): void {
     const near = (a: { x: number; y: number }, x: number, y: number) => a.x === x && a.y === y;
@@ -242,6 +269,7 @@ export class Fx {
     this.landings = this.landings.filter((c) => now - c.at < LANDING_MS);
     for (const e of run.effects) {
       const x = e.x / SUB, y = e.y / SUB;
+      if (e.k === "ending") { this.ending(x, y, HEROES[e.d]?.id ?? "", now); continue; }
       if (e.k === "chest" && !this.chests.some((c) => near(c, x, y))) this.chests.push({ x, y, at: now });
       // `d` marks the gap of a boss's closing ring, which is no breath
       else if ((e.k === "soak" || (e.k === "safe" && !e.d)) && e.ttl <= 3 && !this.landings.some((l) => near(l, x, y))) this.landings.push({ k: e.k === "soak" ? "soak" : "breath", x, y, r: e.r / SUB, at: now + (e.ttl / 30) * 1000 });

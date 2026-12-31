@@ -69,3 +69,16 @@ describe("alliance raid host post after a host player's Can't come", () => {
     expect(mocks.promote).not.toHaveBeenCalled();
   });
 });
+
+describe("who the open spots of a sign-up post are for", () => {
+  it("the core on a private core raid; the guild while an officer recruits and on a raid with no core", async () => {
+    const original = { ...mocks.raid };
+    for (const [coreId, recruitingAt, coreOnly] of [["c1", null, true], ["c1", new Date(), false], [null, null, false]] as const) {
+      vi.mocked(buildSignupEmbed).mockClear();
+      Object.assign(mocks.raid, { coreId, recruitingAt, allianceId: null });
+      await syncSignupEmbed(discordGuild, "host", "r1", true);
+      expect(vi.mocked(buildSignupEmbed).mock.calls[0]![0].coreOnly).toBe(coreOnly);
+    }
+    Object.assign(mocks.raid, original);
+  });
+});

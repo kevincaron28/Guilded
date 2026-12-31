@@ -13,7 +13,7 @@ export const SETTINGS_CHANNEL_COLUMNS: Record<string, string[]> = {
   raidLogChannelId: [], lootChannelId: [], coreChannelId: [], answerChannelId: [], pugChannelId: ["pugMessageId"],
   // PvP module and the race to 60 board.
   bgGroupsChannelId: ["bgGroupsMessageId"], bgResultsChannelId: ["bgResultsMessageId"], bgStatsChannelId: ["bgStatsMessageId", "bgLadderMessageId"],
-  duelBoardChannelId: ["duelBoardMessageId"], raceBoardChannelId: ["raceBoardMessageId"]
+  duelBoardChannelId: ["duelBoardMessageId"], raceBoardChannelId: ["raceBoardMessageId"], recapOldRaceChannelId: ["recapOldRaceMessageId"]
 };
 
 /** True only when Discord confirmed the channel is gone (10003); a permission or network error never counts. */

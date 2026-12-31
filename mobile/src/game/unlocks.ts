@@ -13,13 +13,16 @@
 import type { Text } from "../play/engine";
 import { dayKey } from "../campaign/bounties";
 
-export type UnlockId = "raid_roost" | "raid_crown" | "raid_court" | "arsenal" | "codex" | "keys";
+export type UnlockId = "raid_roost" | "raid_crown" | "raid_court" | "arsenal" | "codex" | "keys" | "powers";
 export interface UnlockDef { id: UnlockId; day: string; name: Text; text: Text }
 
 const t = (en: string, fr: string): Text => ({ en, fr });
 
 /** What opens by itself, oldest first. `day` is the first local day it is open. */
 export const UNLOCKS: UnlockDef[] = [
+  // open from the launch version on (Kevin, 28 December 2026: "make the new classes for 1.3.4"); in the calendar so the website can close
+  // them without a new Play upload
+  { id: "powers", day: "2026-12-26", name: t("Class powers", "Pouvoirs de classe"), text: t("Each class gets a power of its own, and its own way to end the PULL.", "Chaque classe reçoit son propre pouvoir et sa propre façon de finir le PULL.") },
   { id: "raid_roost", day: "2027-01-25", name: t("Raid: Obsidra's Roost", "Raid : Le perchoir d'Obsidra"), text: t("A black dragon, her keepers and far too many whelps. Level 60, with friends or AI allies.", "Une dragonne noire, ses gardiens et beaucoup trop de dragonnets. Niveau 60, entre amis ou avec des alliés IA.") },
   { id: "arsenal", day: "2027-02-09", name: t("Four new weapons", "Quatre nouvelles armes"), text: t("Four weapons with their awakenings and two relics join your level-up cards.", "Quatre armes avec leur éveil et deux reliques rejoignent tes cartes de niveau.") },
   { id: "codex", day: "2027-02-09", name: t("The Codex", "Le Codex"), text: t("Every monster, boss and weapon you meet, with embers for each discovery.", "Chaque monstre, boss et arme que tu croises, avec des braises à chaque découverte.") },

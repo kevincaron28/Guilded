@@ -329,12 +329,29 @@ local function listedNames()
   return names
 end
 calendar.listedNames = listedNames
+-- (31 Dec 2026, owner in game: "i keep getting this popup") A guild sign-up event, the kind Guilded makes for every raid but a private core's, takes no
+-- invites: its members sign themselves up, and the game answers each EventInvite with a "Members are automatically invited to
+-- sign up for this event." window. So names are invited only to an open event the game itself reports as an invite event.
+local NORMAL_INVITE_TYPE = 0 -- Enum.CalendarInviteType.Normal (1 = Signup)
+local function takesInvites()
+  local ok, info = pcall(function() return has("GetEventInfo") and C_Calendar.GetEventInfo() end)
+  return ok and type(info) == "table" and tonumber(info.inviteType) == NORMAL_INVITE_TYPE
+end
 function calendar.noteEditable(event)
   local can = has("EventCanEdit") and select(2, pcall(C_Calendar.EventCanEdit))
   if can == true then
-    editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames() }
+    editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames(), invites = takesInvites() }
   end
 end
+-- The game's own calendar error window after an invite, whatever the reason: no more invites to that event this session.
+local invitesStopped, lastInvite = {}, nil
+local errorFrame = CreateFrame("Frame")
+for _, name in ipairs({ "CALENDAR_UPDATE_ERROR", "CALENDAR_UPDATE_ERROR_WITH_COUNT", "CALENDAR_UPDATE_ERROR_WITH_PLAYER_NAME" }) do
+  pcall(errorFrame.RegisterEvent, errorFrame, name)
+end
+errorFrame:SetScript("OnEvent", function()
+  if lastInvite and serverNow() - lastInvite.at <= 10 then invitesStopped[lastInvite.ref] = true end
+end)
 
 local scanning = false
 local replying = false -- calendar.reply has an event open: no scan or click work until it is done
@@ -852,7 +869,8 @@ end
 -- Discord sign-ups -> the in-game event's list (13 Dec 2026, owner: "why doesn't Vaquero show up in the game guild calendar as a
 -- sign up"). The game lets an event's maker or moderators invite players and set their status (the Invite box of the event's
 -- edit window), so their addon invites each Discord sign-up missing from the list and marks them Signed up (Tentative for a
--- maybe, Standby for the waiting list): one step per click or key press, like the rest. Only characters in the guild, only
+-- maybe, Standby for the waiting list): one step per click or key press, like the rest. Only on an invite event (a guild sign-up
+-- event refuses invites, see takesInvites; there players sign themselves up). Only characters in the guild, only
 -- the bot's own Discord rows (in-game answers carry at = 0 and are already on the list), each name tried at most twice.
 local INVITE_STATUS = { S = 6, M = 8, W = 5 }
 local INVITED = 0
@@ -903,7 +921,8 @@ function calendar.nextInvite()
     local event = editable[ref]
     local raid = raidOfEvent(ref, event, raids)
     -- A core raid's event: the core's characters, then whoever else signed up. They are invited and answer for themselves.
-    if raid and raid.coreOnly then
+    local invites = raid and event.invites and not invitesStopped[ref]
+    if invites and raid.coreOnly then
       local wantedNames = {}
       for _, name in ipairs(raid.invite or {}) do wantedNames[#wantedNames + 1] = name end
       for _, row in ipairs(raid.make and raid.signups or {}) do if type(row) == "table" and (tonumber(row[5]) or 0) > 0 then wantedNames[#wantedNames + 1] = row[1] end end
@@ -916,7 +935,7 @@ function calendar.nextInvite()
         end
       end
     end
-    for _, row in ipairs(raid and not raid.coreOnly and raid.signups or {}) do
+    for _, row in ipairs(invites and not raid.coreOnly and raid.signups or {}) do
       local fresh = type(row) == "table" and type(row[1]) == "string" and (tonumber(row[5]) or 0) > 0
       local name = fresh and calendar.guildName(row[1]) or nil
       local wanted = name and INVITE_STATUS[row[4] or "S"]
@@ -1054,6 +1073,14 @@ function calendar.autoWork()
 end
 
 -- One step of inviting a Discord sign-up, inside a click: open the event, then invite the name, then set its status.
+-- A status is set only where the game's own right-click menu offers it for that player (sign-up events included).
+local function statusOffered(index, status)
+  if not has("EventGetStatusOptions") then return true end
+  local ok, options = pcall(C_Calendar.EventGetStatusOptions, index)
+  if not ok or type(options) ~= "table" then return true end
+  for _, option in ipairs(options) do if type(option) == "table" and tonumber(option.status) == status then return true end end
+  return false
+end
 local function inviteStep(item, now)
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
@@ -1074,16 +1101,19 @@ local function inviteStep(item, now)
   inviteAttempt = true
   if item.out then
     state.step = "done"
-    if listed and COMING[listed.status or -1] and has("EventSetInviteStatus") then
+    if listed and COMING[listed.status or -1] and has("EventSetInviteStatus") and statusOffered(listed.index, OUT) then
       ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (can't come on Discord)" }
       ok = pcall(C_Calendar.EventSetInviteStatus, listed.index, OUT)
     end
   elseif listed then
     state.step = "done"
-    if not item.only and listed.status == INVITED and has("EventSetInviteStatus") then
+    if not item.only and listed.status == INVITED and has("EventSetInviteStatus") and statusOffered(listed.index, item.wanted) then
       ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (Discord sign-up)" }
       ok = pcall(C_Calendar.EventSetInviteStatus, listed.index, item.wanted)
     end
+  elseif not takesInvites() then
+    state.step = "done"
+    if editable[item.ref] then editable[item.ref].invites = false end
   elseif state.tries >= 2 then
     state.step = "done"
     ns.message(string.format(L("The game did not add %s to the calendar event %s. Invite them from the event window."), item.name, item.title))
@@ -1091,6 +1121,7 @@ local function inviteStep(item, now)
     state.tries = state.tries + 1
     state.step = "invited"
     ns.guardedCall = { name = "C_Calendar.EventInvite (Discord sign-up)" }
+    lastInvite = { ref = item.ref, at = serverNow() }
     ok = pcall(C_Calendar.EventInvite, item.name)
   end
   ns.guardedCall = nil

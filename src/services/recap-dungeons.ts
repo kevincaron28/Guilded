@@ -59,7 +59,7 @@ export function recapTime(run: RecapRun, rules: BracketedRules | null): boolean 
 export const RECAP_HIGHLIGHT_SELECT = { kind: true, label: true, valueSec: true, previousSec: true, dungeonName: true, instanceId: true, difficultyId: true,
   run: { select: { completedBy: true, competitionData: true } } } as const;
 /** Highlights read per week, before several records of one dungeon become one line. */
-export const RECAP_HIGHLIGHTS = 200;
+export const RECAP_HIGHLIGHTS = 1000;
 
 export interface RecapHighlightRow {
   kind: string; label: string | null; valueSec: number | null; previousSec: number | null; dungeonName: string; instanceId: number | null; difficultyId?: number;

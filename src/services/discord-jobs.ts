@@ -9,6 +9,7 @@ import { prisma } from "../database.js";
 import { cardAltText } from "./card-alt.js";
 import { cardFileName, isCardFileOf, messageForDelivery, showsNothing } from "./card-only.js";
 import { participationDay } from "./participation-rules.js";
+import { postBoard } from "./board-channel.js";
 
 type Db = Pick<PrismaClient, "discordJob">;
 export type JobKind = "GAME_EVENT_BOARD" | "GAME_EVENT_REMINDER" | "RAID_REMINDER" | "POLL_REFRESH" | "DUNGEON_BOARD" | "DUEL_BOARD" | "ACTIVITY_BOARD" | "WHOS_WHO_BOARD" | "RACE_BOARD" | "BG_LADDER" | "PROFESSIONS" | "RAID_POST" | "CORE_ROSTER" | "CALENDAR" | "SIGNUP_ANSWERS" | "GROUP_ANSWERS" | "SUPPLY_ANSWERS" | "GROUP_POST" | "MESSAGE" | "COMMUNITY_POST" | "SCHEDULED_EVENT" | "TEAM_ROSTER" | "TEAM_SESSION" | "TEAM_REMINDER" | "PUG_POST" | "PUG_NOTICE" | "PVP_CALL" | "PVP_RECAP" | "GAME_REMINDER" | "LINK_REMINDER" | "INVITE_CLEANUP" | "RAID_NUDGE";
@@ -107,7 +108,7 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     await deliverLinkReminder(guild, prisma, settings, job);
   } else if (job.kind === "DUNGEON_BOARD") {
     const { updateDungeonLeaderboard } = await import("./dungeon-leaderboard.js");
-    if (!await updateDungeonLeaderboard(guild, true)) throw new Error("Board unavailable");
+    await postBoard(prisma, guild, job.guildId, "dungeonLeaderboardChannelId", () => updateDungeonLeaderboard(guild, true));
   } else if (job.kind === "PVP_CALL") {
     // Retired 13 November 2026: a call-post job queued before the update finishes quietly and posts nothing.
   } else if (job.kind === "PVP_RECAP") {
@@ -115,20 +116,20 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     await deliverWeeklyRecap(guild, prisma, job.guildId, Number(payload["week"] ?? 0));
   } else if (job.kind === "DUEL_BOARD") {
     const { updateDuelBoard } = await import("./duel-board.js");
-    if (!await updateDuelBoard(guild, true)) throw new Error("Duel board unavailable");
+    await postBoard(prisma, guild, job.guildId, "duelBoardChannelId", () => updateDuelBoard(guild, true));
   } else if (job.kind === "ACTIVITY_BOARD") {
     // Retired on 14 November 2026 (merged into the community leaderboard): a job queued before the update finishes quietly.
   } else if (job.kind === "WHOS_WHO_BOARD") {
     // Retired in 9.0.2: a job queued before the update finishes quietly and posts nothing.
   } else if (job.kind === "BG_LADDER") {
     const { updateBgLadder } = await import("./bg-ladder.js");
-    if (!await updateBgLadder(guild, true)) throw new Error("Battleground ladder unavailable");
+    await postBoard(prisma, guild, job.guildId, "bgStatsChannelId", () => updateBgLadder(guild, true));
   } else if (job.kind === "RACE_BOARD") {
     const { updateRaceBoard } = await import("./race-board.js");
-    if (!await updateRaceBoard(guild, true)) throw new Error("Race board unavailable");
+    await postBoard(prisma, guild, job.guildId, "raceBoardChannelId", () => updateRaceBoard(guild, true));
   } else if (job.kind === "PROFESSIONS") {
     const { updateProfessionDirectory } = await import("./profession-directory.js");
-    if (!await updateProfessionDirectory(guild, true)) throw new Error("Directory unavailable");
+    await postBoard(prisma, guild, job.guildId, "craftChannelId", () => updateProfessionDirectory(guild, true));
   } else if (job.kind === "CORE_ROSTER") {
     const coreId = String(payload["coreId"] ?? "");
     const core = await prisma.raidCore.findFirst({ where: { id: coreId, guildId: job.guildId }, select: { id: true, rosterChannelId: true } });
@@ -223,8 +224,11 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     }
     if (job.key.startsWith("promotion-congrats:")) {
       // An officer who switched the congratulations off after a card was queued stops it here too.
-      const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { promotionCongratsEnabled: true, language: true } });
+      const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { promotionCongratsEnabled: true, promotionCongratsChannelId: true, language: true } });
       if (settings?.promotionCongratsEnabled === false) return;
+      // The channel officers chose for them (28 Dec 2026) also takes the cards queued before they chose it.
+      const chosen = settings?.promotionCongratsChannelId;
+      if (chosen && guild.channels.cache.has(chosen)) channelId = chosen;
       // Cards queued before a wording change carry the old text: rebuild it from the stored card with the current wording.
       const [{ refreshPromotionText }, { promotionCongratsText }] = await Promise.all([import("./character-portrait.js"), import("./promotion.js")]);
       refreshPromotionText(payload, promotionUserId(job.key), settings?.language === "fr" ? "fr" : "en", promotionCongratsText);
@@ -309,7 +313,7 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     } else if (route !== undefined) {
       if (!["notify", "raidLog", "loot", "officer", "application", "attendance"].includes(String(route))) throw new Error("Unknown notification route");
       const { resolveNotifyAddress } = await import("./notify.js");
-      const address = await resolveNotifyAddress(guild, route as "notify" | "raidLog" | "loot" | "officer" | "application" | "attendance", typeof payload["coreId"] === "string" ? payload["coreId"] : null);
+      const address = await resolveNotifyAddress(guild, route as "notify" | "raidLog" | "loot" | "officer" | "application" | "attendance", typeof payload["coreId"] === "string" ? payload["coreId"] : null, payload["coreOnly"] === true);
       if (!address) throw noChannel("Configure the notification channel first");
       if (address.guildId !== job.guildId) return; // A reset retired this guild identity.
       channelId = address.channelId;

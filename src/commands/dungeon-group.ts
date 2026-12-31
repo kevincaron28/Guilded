@@ -1,6 +1,6 @@
 import { pilotGuildScope } from "../hosted-pilot.js";
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, escapeMarkdown, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type ChatInputCommandInteraction, type Client, type Guild as DiscordGuild, type GuildMember, type ModalSubmitInteraction,
   type GuildTextBasedChannel, type OverwriteResolvable, type StringSelectMenuInteraction,
   MessageFlags,
@@ -370,14 +370,28 @@ export async function startGroup(guild: DiscordGuild, groupId: string): Promise<
   return voiceId;
 }
 
+const discordCode = (error: unknown): number => error && typeof error === "object" && "code" in error ? Number(error.code) : 0;
+// The channel is gone (10003), or the bot may not see or delete it (50001, 50013): asking again changes nothing.
+const voiceOutOfReach = (error: unknown): boolean => [10003, 50001, 50013].includes(discordCode(error));
+
+/** Deletes a group's voice channel. False when Discord failed for now, so the cleanup pass must ask again. */
+async function deleteVoice(guild: DiscordGuild, voiceChannelId: string): Promise<boolean> {
+  try {
+    const channel = await guild.channels.fetch(voiceChannelId);
+    await channel?.delete(`${BRAND.name} dungeon group closed`);
+    return true;
+  } catch (error) {
+    return voiceOutOfReach(error);
+  }
+}
+
 async function closeGroup(guild: DiscordGuild, groupId: string): Promise<void> {
   const group = await prisma.dungeonGroup.findUnique({ where: { id: groupId } });
-  if (group?.voiceChannelId) {
-    const channel = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
-    await channel?.delete(`${BRAND.name} dungeon group closed`).catch(() => undefined);
-  }
+  const deleted = !group?.voiceChannelId || await deleteVoice(guild, group.voiceChannelId);
   await service.close(groupId);
   await syncGroupPost(guild, groupId);
+  // The group closes for its members either way; the closed row keeps the channel's id so cleanupDungeonGroups can delete it later.
+  if (!deleted) await prisma.dungeonGroup.update({ where: { id: groupId }, data: { voiceChannelId: group!.voiceChannelId } });
 }
 
 // /dungeon group title:<text>
@@ -402,11 +416,11 @@ const isLeadership = (member: GuildMember | null) => !!member && hasPermission(m
 // Creating a voice channel can take longer than Discord's 3 second window,
 // so acknowledge first and answer with editReply; errors are shown to the clicker.
 export async function handleDungeonGroupButton(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
-  // The character picker replaces its own private message; a button opens a new private reply.
-  if (interaction.isStringSelectMenu()) await interaction.deferUpdate();
+  const [groupId = "", action] = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":");
+  // The character picker and its confirm button replace their own private message; the post's buttons open a new private reply.
+  if (interaction.isStringSelectMenu() || action === CONFIRM) await interaction.deferUpdate();
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
-    const groupId = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":")[0] ?? "";
     await serializeDungeonGroup(groupId, () => handleDungeonGroupAction(interaction));
   } catch (error) {
     const text = error instanceof Error && error.message.length < 200 ? error.message : tx(await groupLang((await guildService.ensureGuild(interaction.guildId ?? "", interaction.guild?.name ?? "")).id).catch(() => "en" as Lang), "Could not update the group.");
@@ -421,31 +435,54 @@ async function ownCharacters(memberId: string) {
 }
 type OwnCharacter = Awaited<ReturnType<typeof ownCharacters>>[number];
 
-/** The private "which character?" menu for a role (owner, 23 December 2026: join with the character you play, not always the main). */
-function characterPicker(groupId: string, role: RaidRole, characters: OwnCharacter[], lang: Lang, current?: string | null) {
+/** The confirm button's action: `dgrp:<group>:ok:<role>:<character>`. */
+const CONFIRM = "ok";
+
+/**
+ * The private "which character?" question for a role (owner, 23 December 2026: join with the character you play, not always the main).
+ * Nobody joins until the green button is pressed (owner, 28 December 2026: "maybe a confirm button so its clear that the character is
+ * picked"): Discord sends nothing when a member picks the option a menu already shows, so a preselected character could never be
+ * joined with. The button names the character and the role; `refusal` says why the shown character cannot join, and holds the button.
+ */
+function characterPicker(groupId: string, role: RaidRole, characters: OwnCharacter[], lang: Lang, shown: OwnCharacter, refusal: string | null, seated: boolean) {
   const fr = lang === "fr";
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+  const name = characterName(shown);
+  const menu = new StringSelectMenuBuilder()
     .setCustomId(`${DUNGEON_GROUP_PREFIX}${groupId}:pick:${role}`)
     .setPlaceholder(tx(lang, "Pick your character"))
-    .addOptions(characters.map((c, index) => {
+    .addOptions(characters.map(c => {
       const description = [c.className ? localClassName(c.className, lang) : null, c.level ? `${fr ? "niv." : "lvl"} ${c.level}` : null].filter(Boolean).join(" · ").slice(0, 100);
-      return { label: characterName(c).slice(0, 100), value: c.id, default: current ? c.id === current : index === 0, ...(description ? { description } : {}) };
-    })));
+      return { label: characterName(c).slice(0, 100), value: c.id, default: c.id === shown.id, ...(description ? { description } : {}) };
+    }));
+  const [emoji, roleName] = ROLE_LABELS[lang][role].split(" ") as [string, string];
+  const confirm = new ButtonBuilder().setCustomId(`${DUNGEON_GROUP_PREFIX}${groupId}:${CONFIRM}:${role}:${shown.id}`)
+    .setLabel(tx(lang, "Confirm: {name}, {role}", { name: name.slice(0, 50), role: roleName })).setEmoji(emoji).setStyle(ButtonStyle.Success).setDisabled(refusal !== null);
+  return {
+    content: `${tx(lang, seated ? "Which character do you play in this group?" : "Which character do you join with?")}\n${refusal ? `⚠️ **${escapeMarkdown(name)}** · ${refusal}`
+      : tx(lang, seated ? "Nothing changes until you press the green button." : "You're not in yet: press the green button to confirm.")}`,
+    components: [
+      new ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>().addComponents(menu),
+      new ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>().addComponents(confirm)
+    ]
+  };
 }
 
-/** Whether this character can join this group in game (levels, ruleset, faction, Hardcore): the phone's check, now on the Discord buttons too. */
-async function fitRefusal(group: DungeonGroup, memberId: string, character: OwnCharacter, lang: Lang): Promise<string | null> {
+/** Says whether a character can join this group in game (levels, ruleset, faction, Hardcore): the phone's check, now on the Discord buttons too. */
+async function fitCheck(group: DungeonGroup, memberId: string, lang: Lang): Promise<(character: OwnCharacter) => string | null> {
+  if (group.leaderId === memberId) return () => null;
   const hardcore = await hardcoreNames(prisma as never, group.guildId, [memberId]);
-  const verdict = finderFit({ name: character.name, className: character.className ?? null, level: character.level ?? null, realm: character.realm ?? null, ruleset: character.ruleset ?? null, race: character.race ?? null,
-    hardcore: hardcore.has(`${memberId}:${character.name.toLowerCase()}`) },
-  { roles: false, minLevel: group.minLevel ?? null, maxLevel: group.maxLevel ?? null, ruleset: group.ruleset ?? null, faction: group.faction ?? null, hardcore: group.hardcore ?? false, openRoles: ["TANK", "HEALER", "DPS"] });
-  if (verdict.fits) return null;
-  const [en, fr] = FIT_REFUSAL[verdict.reason].split(" / ");
-  return (lang === "fr" ? fr : en) ?? FIT_REFUSAL[verdict.reason];
+  return character => {
+    const verdict = finderFit({ name: character.name, className: character.className ?? null, level: character.level ?? null, realm: character.realm ?? null, ruleset: character.ruleset ?? null, race: character.race ?? null,
+      hardcore: hardcore.has(`${memberId}:${character.name.toLowerCase()}`) },
+    { roles: false, minLevel: group.minLevel ?? null, maxLevel: group.maxLevel ?? null, ruleset: group.ruleset ?? null, faction: group.faction ?? null, hardcore: group.hardcore ?? false, openRoles: ["TANK", "HEALER", "DPS"] });
+    if (verdict.fits) return null;
+    const [en, fr] = FIT_REFUSAL[verdict.reason].split(" / ");
+    return (lang === "fr" ? fr : en) ?? FIT_REFUSAL[verdict.reason];
+  };
 }
 
 async function handleDungeonGroupAction(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
-  const [groupId, action, pickedRole] = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":");
+  const [groupId, action, pickedRole, confirmedId] = interaction.customId.slice(DUNGEON_GROUP_PREFIX.length).split(":");
   if (!interaction.guild || !groupId || !action) return;
   const guild = interaction.guild;
   const record = await guildService.ensureGuild(guild.id, guild.name);
@@ -465,10 +502,16 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction | StringS
   let joinedAs: RaidRole | null = null;
 
   const isRole = (value: string | undefined): value is RaidRole => value === "TANK" || value === "HEALER" || value === "DPS";
-  const join = async (role: RaidRole, characterId: string | null) => {
+  type Seat = { role: RaidRole; status: string; characterId: string | null } | null;
+  const seatOf = (): Promise<Seat> => prisma.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId: member.id } }, select: { role: true, status: true, characterId: true } }).catch(() => null);
+  // Always says whether the member is in, with which character and as what; a role change also says which role was left.
+  const join = async (role: RaidRole, character: OwnCharacter | null, characterId: string | null, before: Seat) => {
     const { signup } = await service.join(groupId, record.id, member.id, role, characterId);
     joinedAs = role;
-    content = signup.status === "SIGNED_UP" ? T("You're in as {role}.", { role: ROLE_LABEL[role] }) : T("{role} is full: you're on the waitlist and will move up if a slot opens.", { role: ROLE_LABEL[role] });
+    const who = character ? `**${escapeMarkdown(characterName(character))}** · ` : "";
+    const left = before?.status === "SIGNED_UP" && before.role !== role ? before.role : null;
+    if (signup.status === "SIGNED_UP") content = `✅ ${who}${T("You're in as {role}.", { role: ROLE_LABEL[role] })}${left ? ` ${T("You no longer hold a {role} spot: one role per player.", { role: ROLE_LABEL[left] })}` : ""}`;
+    else content = `⏳ ${who}${T("{role} is full: you're on the waitlist and will move up if a slot opens.", { role: ROLE_LABEL[role] })}${left ? ` ${T("You gave up your {role} spot: press {role} to take it back.", { role: ROLE_LABEL[left] })}` : ""}`;
     // Someone joining a started group gets into its voice channel.
     if (group.status === "STARTED" && group.voiceChannelId && signup.status === "SIGNED_UP") {
       const voice = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
@@ -479,35 +522,51 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction | StringS
     }
   };
 
+  // The question with a character already shown: the one asked for, else the first that can join (main first).
+  const ask = async (role: RaidRole, characters: OwnCharacter[], seated: boolean, wanted?: string | null) => {
+    const refusal = await fitCheck(group, member.id, lang);
+    const shown = characters.find(c => c.id === wanted) ?? characters.find(c => !refusal(c)) ?? characters[0]!;
+    await interaction.editReply(characterPicker(groupId, role, characters, lang, shown, refusal(shown), seated));
+  };
+
   if (isRole(action)) {
-    const existing = await prisma.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId: member.id } }, select: { characterId: true } }).catch(() => null);
-    const characters = existing?.characterId ? [] : await ownCharacters(member.id);
+    const existing = await seatOf();
+    const characters = await ownCharacters(member.id);
     if (!existing?.characterId && characters.length > 1) {
-      await interaction.editReply({ content: T("Which character do you join with?"), components: [characterPicker(groupId, action, characters, lang)] });
+      await ask(action, characters, !!existing);
       return;
     }
     // One character (or none linked): join with it right away; a member already in keeps their character when changing role.
-    const only = characters[0];
-    if (only && !existing && group.leaderId !== member.id) {
-      const refusal = await fitRefusal(group, member.id, only, lang);
+    const only = characters.length === 1 ? characters[0]! : null;
+    if (only && !existing) {
+      const refusal = (await fitCheck(group, member.id, lang))(only);
       if (refusal) throw new Error(refusal);
     }
-    await join(action, existing?.characterId ?? only?.id ?? null);
+    const playing = existing?.characterId ? characters.find(c => c.id === existing.characterId) ?? null : only;
+    await join(action, playing, existing?.characterId ?? only?.id ?? null, existing);
   } else if (action === "pick" && isRole(pickedRole) && interaction.isStringSelectMenu()) {
-    const character = (await ownCharacters(member.id)).find(c => c.id === interaction.values[0]);
+    // Another character picked in the menu: shown with its own confirm button, nobody joins yet.
+    const characters = await ownCharacters(member.id);
+    if (!characters.some(c => c.id === interaction.values[0])) throw new Error(T("Pick one of your own characters."));
+    await ask(pickedRole, characters, !!(await seatOf()), interaction.values[0]);
+    return;
+  } else if (action === CONFIRM && isRole(pickedRole)) {
+    const characters = await ownCharacters(member.id);
+    const character = characters.find(c => c.id === confirmedId);
     if (!character) throw new Error(T("Pick one of your own characters."));
-    if (group.leaderId !== member.id) {
-      const refusal = await fitRefusal(group, member.id, character, lang);
-      if (refusal) throw new Error(refusal);
+    const existing = await seatOf();
+    // Checked again: the character or the group may have changed since the question.
+    if ((await fitCheck(group, member.id, lang))(character)) {
+      await ask(pickedRole, characters, !!existing, character.id);
+      return;
     }
-    await join(pickedRole, character.id);
-    content = `${characterName(character)} · ${content}`;
+    await join(pickedRole, character, character.id, existing);
   } else if (action === "CHAR") {
-    const existing = await prisma.dungeonGroupSignup.findUnique({ where: { groupId_memberId: { groupId, memberId: member.id } }, select: { role: true, characterId: true } }).catch(() => null);
+    const existing = await seatOf();
     if (!existing) throw new Error(T("Join with a role first, then change your character."));
     const characters = await ownCharacters(member.id);
     if (characters.length < 2) throw new Error(T("You have only one linked character."));
-    await interaction.editReply({ content: T("Which character do you play in this group?"), components: [characterPicker(groupId, existing.role, characters, lang, existing.characterId)] });
+    await ask(existing.role, characters, true, existing.characterId);
     return;
   } else if (action === "LEAVE") {
     const { promoted } = await service.leave(groupId, record.id, member.id);
@@ -545,7 +604,7 @@ async function handleDungeonGroupAction(interaction: ButtonInteraction | StringS
 // empty a while, and closes groups that were never finished.
 export async function cleanupDungeonGroups(client: Client): Promise<void> {
   const now = new Date();
-  const groups = await prisma.dungeonGroup.findMany({ where: { ...pilotGuildScope, OR: [{ status: { in: ["OPEN", "STARTED"] } }, { status: "CLOSED", signupMessageId: { not: null } }] } });
+  const groups = await prisma.dungeonGroup.findMany({ where: { ...pilotGuildScope, OR: [{ status: { in: ["OPEN", "STARTED"] } }, { status: "CLOSED", signupMessageId: { not: null } }, { status: "CLOSED", voiceChannelId: { not: null } }] } });
   for (const candidate of groups) {
     await serializeDungeonGroup(candidate.id, async () => {
       try {
@@ -555,11 +614,16 @@ export async function cleanupDungeonGroups(client: Client): Promise<void> {
         const guild = guildRow ? client.guilds.cache.get(guildRow.discordId) : undefined;
         if (!guild) return;
         if (group.status === "CLOSED") {
+          // A voice channel Discord did not delete when the group closed: tried again on each pass, for a day at most.
+          if (group.voiceChannelId && (await deleteVoice(guild, group.voiceChannelId) || shouldExpireOpenGroup(group.closedAt ?? group.createdAt, now))) {
+            await prisma.dungeonGroup.update({ where: { id: group.id }, data: { voiceChannelId: null } });
+          }
           if (!shouldDeleteClosedPost(group.closedAt, now) || !group.signupChannelId || !group.signupMessageId) return;
-          const channel = await guild.channels.fetch(group.signupChannelId);
-          if (!channel?.isTextBased() || !("messages" in channel)) return;
-          try { await channel.messages.delete(group.signupMessageId); }
-          catch (error) { if (!(error && typeof error === "object" && "code" in error && error.code === 10008)) throw error; }
+          try {
+            const channel = await guild.channels.fetch(group.signupChannelId);
+            if (!channel?.isTextBased() || !("messages" in channel)) return;
+            await channel.messages.delete(group.signupMessageId);
+          } catch (error) { if (![10003, 10008].includes(discordCode(error))) throw error; } // the channel or the post is already gone
           await prisma.dungeonGroup.update({ where: { id: group.id }, data: { signupMessageId: null } });
           return;
         }
@@ -567,8 +631,13 @@ export async function cleanupDungeonGroups(client: Client): Promise<void> {
           await closeGroup(guild, group.id);
           return;
         }
-        if (group.status !== "STARTED" || !group.voiceChannelId) return;
-        const voice = await guild.channels.fetch(group.voiceChannelId).catch(() => null);
+        if (group.status !== "STARTED") return;
+        if (!group.voiceChannelId) {
+          // Started without a voice channel (Discord refused to make it): nothing ever empties, so the group ends after a day.
+          if (shouldExpireOpenGroup(group.startedAt ?? group.createdAt, now)) await closeGroup(guild, group.id);
+          return;
+        }
+        const voice = await guild.channels.fetch(group.voiceChannelId).catch((error: unknown) => { if (voiceOutOfReach(error)) return null; throw error; });
         if (!voice || voice.type !== ChannelType.GuildVoice) {
           await service.close(group.id);
           await syncGroupPost(guild, group.id);

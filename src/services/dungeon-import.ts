@@ -119,6 +119,22 @@ export const RETRY_OUTCOME = "retry";
 export const RETRY_GIVE_UP_MS = 3 * 86_400_000;
 export interface RunReceipt { runRef: string; outcome: "stored" | "copy" | "refused" | "retry"; reason: string | null; runId: string | null; state?: string | null; fresh?: boolean; /** (9.3.5) The result card rows of a stored run (receiptCardOf). */ card?: ReceiptCardRow[] | null }
 
+// The checks of validateRun that say one REPORT was wrong, not the run: another player's copy of the same run may be fine.
+// Everything else stays as it is: an officer's removal ("officer: ..."), another WoW edition and Mythic+ keystones.
+const REPORT_FAULT = /^(unsupported protocol |unexpected state |\d+ players |timestamp in the future$|timestamp too old$|completed run without start and end times$|too short |too long |same player listed twice$|recorder was not in the run$|observer was not in the run$|no reporter was in the run$)/;
+/** An officer took this stored run off the boards: no later copy ever brings it back. */
+export const officerRemoved = (stored: { valid: boolean; invalidReason: string | null }): boolean => !stored.valid && !!stored.invalidReason?.startsWith("officer:");
+/**
+ * A stored copy that a finished copy passing every check replaces in place: one stored unfinished, or one refused because of how
+ * that reporter's addon wrote it. It never earned anything, so the points, achievements and card of the good copy come once.
+ */
+export function replaceableCopy(stored: { state: string; valid: boolean; invalidReason: string | null }): boolean {
+  if (stored.valid) return stored.state !== "COMPLETED";
+  return !!stored.invalidReason && REPORT_FAULT.test(stored.invalidReason);
+}
+/** A finished run that passes every check: the only kind of copy that replaces a stored one. */
+export const countableRun = (run: DungeonRunInput, now = new Date()): boolean => run.state === "COMPLETED" && !!run.startedAt && !!run.endedAt && validateRun(run, now).ok;
+
 const RECEIPT_REASON_MAX = 80;
 // Short, member-facing reasons the addon shows next to a run that earned nothing.
 export function receiptReason(text: string | null | undefined): string | null {
@@ -181,10 +197,10 @@ function alreadyReported(data: unknown, run: DungeonRunInput): boolean {
  * (shared with the leaderboard job and season rotation) while it works. Runs the bot already has are
  * answered from batched reads and skip the per-run work (map merge, season, copy search, history):
  * that work used to keep the lock for seconds and time out other transactions (P2028).
- * Still taken the long way: a COMPLETED recovery of a stored unfinished run, a new observer report
+ * Still taken the long way: a good COMPLETED copy of a stored unfinished or refused run, a new observer report
  * of a completed run, and a guildmate's copy that comes back in another state.
  */
-async function knownRuns(tx: Tx, guildId: string, runs: DungeonRunInput[]): Promise<Map<string, RunReceipt>> {
+async function knownRuns(tx: Tx, guildId: string, runs: DungeonRunInput[], now: Date): Promise<Map<string, RunReceipt>> {
   const known = new Map<string, RunReceipt>();
   const refs = [...new Set(runs.map((run) => run.id))];
   if (!refs.length) return known;
@@ -199,7 +215,7 @@ async function knownRuns(tx: Tx, guildId: string, runs: DungeonRunInput[]): Prom
     if (known.has(run.id)) continue;
     const existing = stored.get(run.id);
     if (existing) {
-      if (existing.state !== "COMPLETED" && run.state === "COMPLETED") continue;
+      if (replaceableCopy(existing) && countableRun(run, now)) continue;
       if (reports.has(run.id) && !alreadyReported(reports.get(run.id), run)) continue;
       known.set(run.id, { runRef: run.id, outcome: "stored", state: run.state, runId: existing.id,
         reason: receiptReason(existing.invalidReason ?? (existing.state === "COMPLETED" ? null : "Not completed")) });
@@ -321,13 +337,14 @@ export function dedupeRunPlayers<P extends DungeonRunInput["players"][number]>(p
 // within two minutes of each other: a back-to-back repeat with the same crew starts after the first ends, and so does the next wing of
 // Scarlet Monastery, whose door is a few steps away), and at least two players (one, for a solo run) match by first name.
 const SAME_RUN_SLACK_SECONDS = 120;
-// unfinished (9.3): look for the guildmate's UNFINISHED copy of a run that arrives COMPLETED instead (stored ABANDONED by one
-// addon while another saw the final boss under a different run id): that copy is upgraded in place rather than stored twice.
+// replaceable (9.3): look for the guildmate's UNFINISHED copy of a run that arrives COMPLETED instead (stored ABANDONED by one
+// addon while another saw the final boss under a different run id), or for one refused by a check (replaceableCopy): that copy is
+// upgraded in place rather than stored twice. Without it a counted copy is preferred over a refused one of the same run.
 const wingOf = (instanceId: number, encounters: unknown): string | null => {
   const key = ratingDungeonKey({ instanceId, durationSec: null, players: [], competitionData: { encounters } } as unknown as RatingRun);
   return key.includes(":") ? key : null;
 };
-async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, unfinished = false) {
+async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, replaceable = false) {
   if (!run.startedAt || !run.endedAt) return null;
   const start = run.startedAt, end = run.endedAt;
   const candidates = await tx.dungeonRun.findMany({
@@ -335,9 +352,11 @@ async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, unfinish
       startedAt: { gte: new Date((start - 4 * 3600 - SAME_RUN_SLACK_SECONDS) * 1000), lte: new Date((end + SAME_RUN_SLACK_SECONDS) * 1000) } },
     include: { players: true }
   });
-  return candidates.find((candidate) => {
+  const copies = candidates.filter((candidate) => {
     if (!candidate.startedAt || candidate.difficultyId !== run.difficultyId) return false;
-    if (unfinished ? candidate.state === "COMPLETED" : candidate.state !== "COMPLETED" && run.state === "COMPLETED") return false;
+    // A run an officer removed stays removed: it takes in every later copy, also when it had been stored unfinished.
+    if (replaceable ? !replaceableCopy(candidate) || candidate.runRef.startsWith("SIM-") !== run.id.startsWith("SIM-")
+      : candidate.state !== "COMPLETED" && run.state === "COMPLETED" && !officerRemoved(candidate)) return false;
     const candidateEnd = candidate.endedAt ?? new Date(candidate.startedAt.getTime() + (candidate.durationSec ?? 0) * 1000);
     const theirStart = candidate.startedAt.getTime() / 1000, theirEnd = candidateEnd.getTime() / 1000;
     // Two clears by one party cannot overlap; two copies of one clear always do, or at least finish together (27 December 2026: a wing
@@ -349,7 +368,8 @@ async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, unfinish
     if (wing && theirWing && wing !== theirWing) return false;
     const shared = new Set(candidate.players.filter((player) => run.players.some((mine) => sameRunPlayer(mine, player))).map((player) => runPlayerId(player) ?? `n:${firstNameKey(player.character)}`)).size;
     return shared >= Math.min(2, new Set(run.players.map((player) => runPlayerId(player) ?? `n:${firstNameKey(player.character)}`)).size, candidate.players.length);
-  }) ?? null;
+  });
+  return copies.find((candidate) => !replaceableCopy(candidate)) ?? copies[0] ?? null;
 }
 
 /**
@@ -509,7 +529,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
   if (!sorted.length) return;
   // Runs the bot already holds are answered first, from one batched read, before any membership or roster read (20 Nov 2026: a 350-run
   // part of known runs timed out at the website's 20 s limit and the companion sent it again). A stored run was admitted when it first came.
-  const known = await knownRuns(tx, guildId, sorted);
+  const known = await knownRuns(tx, guildId, sorted, now);
   for (const receipt of known.values()) { receipts.push(receipt); summary.duplicates++; }
   sorted.splice(0, sorted.length, ...sorted.filter((run) => !known.has(run.id)));
   if (!sorted.length) return;
@@ -564,18 +584,26 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       for (const player of run.players) player.character = addonName(player.character, player.realm, gameEditionOf(run));
     }
     let existing = await tx.dungeonRun.findUnique({ where: { guildId_runRef: { guildId, runRef: run.id } } });
-    // (9.3) A COMPLETED run under a new id whose unfinished copy is stored under another id upgrades that copy.
+    // Sent after the season's upload window: a refused copy stays refused (turning it valid would count it by the first copy's date).
+    const late = currentIntegrityPolicy(season.ratingRules) && !!run.startedAt && !!run.endedAt && !!(season.status === "ENDED" ? "Season finalized"
+      : integrityWindowReason(new Date(run.startedAt * 1000), new Date(run.endedAt * 1000), now, { from: season.startsAt, to: season.endsAt }));
+    const replaces = (stored: { state: string; valid: boolean; invalidReason: string | null }) => replaceableCopy(stored) && (stored.valid || !late);
+    // (9.3) A COMPLETED run under a new id whose unfinished (or refused) copy is stored under another id upgrades that copy,
+    // unless the same run is already stored in a copy that stays (counted, or removed by an officer).
     let copyUpgrade = false;
     if (!existing && run.state === "COMPLETED" && check.ok && run.startedAt && run.endedAt) {
-      const unfinishedCopy = await sameRunAs(tx, guildId, run, true);
-      if (unfinishedCopy && unfinishedCopy.instanceId === run.instanceId) { existing = unfinishedCopy; copyUpgrade = true; }
+      const poorCopy = await sameRunAs(tx, guildId, run, true);
+      if (poorCopy && poorCopy.instanceId === run.instanceId && replaces(poorCopy)) {
+        const kept = await sameRunAs(tx, guildId, run);
+        if (!kept || replaceableCopy(kept)) { existing = poorCopy; copyUpgrade = true; }
+      }
     }
     // (9.3) A run whose final boss only a guildmate's copy vouched for (the addon recovered it from that copy, `peerConfirmed`)
     // ranks only when the guildmate's OWN copy is also stored COMPLETED by final boss: two reporters agree. Until then it
     // gets a retry receipt (not an acknowledgement) so the addon keeps it. When they agree, ours folds into that stored run
     // as a corroborating copy (the run is never stored or ranked twice).
     let peerAgrees: Awaited<ReturnType<typeof sameRunAs>> = null;
-    if (run.state === "COMPLETED" && check.ok && existing?.state !== "COMPLETED" && peerVouched(run)) {
+    if (run.state === "COMPLETED" && check.ok && (!existing || existing.state !== "COMPLETED" || replaces(existing)) && peerVouched(run)) {
       const candidate = run.startedAt && run.endedAt ? await sameRunAs(tx, guildId, run) : null;
       if (candidate && candidate.state === "COMPLETED" && candidate.valid && candidate.completedBy === "final boss" && candidate.runRef !== run.id && candidate.instanceId === run.instanceId) peerAgrees = candidate;
       else {
@@ -627,9 +655,9 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
     run = { ...run, players: dedupeRunPlayers(run.players) };
     // A run first stored as ABANDONED/INVALID can arrive again as COMPLETED under the same id: the
     // addon recovers a final-boss kill it did not recognise (8.4.4 to 8.4.6, Forever dungeons).
-    // It replaces the stored copy once; a COMPLETED run is never rewritten this way.
+    // It replaces the stored copy once; a counted run, or one an officer removed, is never rewritten this way.
     let upgraded: typeof existing = null;
-    if (existing && !reconciled && !peerAgrees && existing.state !== "COMPLETED" && run.state === "COMPLETED" && check.ok
+    if (existing && !reconciled && !peerAgrees && replaces(existing) && run.state === "COMPLETED" && check.ok
       && existing.instanceId === run.instanceId && run.startedAt && run.endedAt) {
       const recoveredDuration = run.endedAt - run.startedAt;
       upgraded = await tx.dungeonRun.update({ where: { id: existing.id }, data: {
@@ -639,10 +667,12 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         // Without the seconds the players' meter numbers below could never be graded (role-grades.ts).
         ...(run.meterSec ? { meterSec: run.meterSec } : {}),
         difficultyId: run.difficultyId,
+        // A refused copy: who reported it was part of what was wrong, and the public boards check it again.
+        ...(existing.valid ? {} : { recorder: run.recorder ?? null, reporterNames: run.reporterNames ?? [], protocolVersion: run.protocolVersion }),
         competitionData: { ...(run.integrity ? { integrity: run.integrity } : {}),
           players: run.players.map(p => ({ name: p.character, level: p.level ?? null, minLevel: p.minLevel ?? null, ...(p.integrity ? { integrity: p.integrity } : {}) })),
           encounters: run.encounters ?? [], observerReports: [run], gameBuild: run.gameBuild ?? null, startTrigger: run.startTrigger ?? null,
-          challengeMode: run.challengeMode ?? false, upgradedFrom: existing.state } as Prisma.InputJsonValue,
+          challengeMode: run.challengeMode ?? false, upgradedFrom: existing.state, ...(existing.valid ? {} : { refusedBefore: existing.invalidReason }) } as Prisma.InputJsonValue,
         addonVersion: run.addonVersion ?? existing.addonVersion,
         players: { deleteMany: {}, create: run.players.map(player => ({
           character: player.character, memberId: findCharacter(characters, player.character, player.realm, gameEditionOf(run))?.memberId ?? null,
@@ -822,7 +852,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
     // An upgraded copy under a new id is recorded as a COPY of the upgraded run (knownRuns answers it from this receipt on every
     // later upload): sending it through the whole loop again would append the same report to the run's observer reports each time.
     receipts.push({ runRef: run.id, outcome: copyUpgrade ? "copy" : "stored", state: run.state, reason: receiptReason(notScored), runId: stored.id, fresh: true });
-    if (copyUpgrade) logDungeonRun("completed copy upgraded a stored unfinished run", run);
+    if (copyUpgrade) logDungeonRun("completed copy upgraded a stored unfinished or refused run", run);
     let points = 0;
     const playerPoints = new Map<string, number>();
     let achievements: DungeonImportResult["achievements"] = [];

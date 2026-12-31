@@ -1,8 +1,10 @@
 // Guild > Tools (phone page review 7, 22 Dec 2026, Kevin: "All 6"): the pure rules behind the Tools grid's live counts, the Recent row
 // and the tool chosen for the top bar. The grid is ToolsHub.tsx; the stored values are in storage.ts.
 
-export type BarTool = "crafting" | "groups" | "map" | "roster" | "bank" | "news" | "polls" | "activity";
-export const BAR_TOOLS: BarTool[] = ["crafting", "groups", "map", "roster", "bank", "news", "polls", "activity"];
+// Groups has a tab of its own in the bar since 28 December 2026 (Kevin: the group tool was "hidden in back of a couple clicks"), so it is
+// not a choice here; a phone that had chosen it gets Crafting back beside it.
+export type BarTool = "crafting" | "map" | "roster" | "bank" | "news" | "polls" | "activity";
+export const BAR_TOOLS: BarTool[] = ["crafting", "map", "roster", "bank", "news", "polls", "activity"];
 export const DEFAULT_BAR_TOOL: BarTool = "crafting";
 export const parseBarTool = (raw: string): BarTool => (BAR_TOOLS as string[]).includes(raw) ? raw as BarTool : DEFAULT_BAR_TOOL;
 

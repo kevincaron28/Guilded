@@ -248,10 +248,14 @@ export interface SeatAccount { hall: Record<string, number>; renown: number; tit
   /** 1.2: the new weapons are open on this phone (game/unlocks.ts): a party run has them only when every seat says so. */
   arsenal?: boolean;
   /** This game deals a party's level-up cards at full speed behind a shield (engine CARD_SHIELD): a party does only when every seat says so. */
-  shield?: boolean }
+  shield?: boolean;
+  /** This game's cards know the class cards a hero already holds (engine PartyRun.held): again only when every seat says so. */
+  held?: boolean;
+  /** The class powers are open on this phone (game/unlocks.ts), like `arsenal`. */
+  powers?: boolean }
 const shortId = (v: unknown): string | undefined => (typeof v === "string" && /^[a-z_0-9-]{1,24}$/.test(v) ? v : undefined);
 export const seatAccountOf = (raw: unknown): SeatAccount => {
   const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const title = shortId(r["title"]), frame = shortId(r["frame"]);
-  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["shield"] === true ? { shield: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}) };
+  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0, ...(title ? { title } : {}), ...(frame ? { frame } : {}), ...(r["shield"] === true ? { shield: true } : {}), ...(r["held"] === true ? { held: true } : {}), ...(r["arsenal"] === true ? { arsenal: true } : {}), ...(r["powers"] === true ? { powers: true } : {}) };
 };

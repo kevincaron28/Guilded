@@ -14,6 +14,7 @@ import { clock } from "../play/words";
 import { GLASS, GamePage, GameTabs, Medal, Panel, Bar, Pill, PlateButton, Ring, RoundBack, SectionTitle, sceneOf } from "../game/gameKit";
 import { HEADLINER_ART } from "../game/eventScenes";
 import { SHORT_PHONE, fitSize } from "../game/textFit";
+import { NavBar, type Nav } from "../game/NavBar";
 import { OpensOn } from "../game/OpensOn";
 import { g } from "../game/words";
 import { gameNow, unlockDef, unlocked } from "../game/unlocks";
@@ -23,11 +24,10 @@ import { ZONE_BANNER, portraitOf } from "./art";
 import { GoldPill } from "./bits";
 import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { BountyBoard } from "./HallPage";
-import { hw } from "./hallWords";
 import { SECOND_TWIST_AT, keyBestEmbers, keyDungeons, keyGoldMult, keyScale, keyTwists, newKeys, weekBestOf, weeklyTwists } from "./keys";
 import { HEROIC_LEVEL, MAX_HERO_LEVEL, goalOf, heroSave, heroicOpen, nextStage, stageOpen, xpToLevel, zoneOpen, zoneStars, type CampaignSave } from "./progress";
 import { twistDef, type TwistDef, type TwistId } from "./twists";
-import { KIND_ICON, SLOT_ICON, UPGRADE_ICON } from "./uiArt";
+import { KIND_ICON, SLOT_ICON } from "./uiArt";
 import { c } from "./words";
 import { PRESS, appear, rise } from "../game/motion";
 
@@ -35,8 +35,8 @@ const minutes = (lang: Lang, stage: StageDef): string => (stage.length <= 75 ? g
 
 // ---- the road: every zone ----
 
-export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage, onKey }: {
-  lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
+export function RoadPage({ lang, save, account, nav, hero, heroic, setHeroic, onZone, onCharacter, onExit, onStage, onKey }: {
+  lang: Lang; save: CampaignSave; account: Account; nav?: Nav; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
   onKey: (stageId: string) => void;
 }) {
   const { width, height } = useWindowDimensions(), small = height < SHORT_PHONE;
@@ -44,16 +44,15 @@ export function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic,
   const next = nextStage(h, heroic), at = next ? stageById(next.id) : null;
   const canHeroic = heroicOpen(h), max = h.level >= MAX_HERO_LEVEL, need = xpToLevel(h.level);
   const face = next?.boss ? portraitOf(next.boss) : undefined;
-  return <GamePage scene={sceneOf(at?.zone.id ?? "blightmarch")} title={c(lang, "map")} back="Trash Pull" onBack={onExit} hold={0.05} right={<GoldPill copper={save.gold} label={c(lang, "gold")} />}>
-    <View style={st.medals}>
-      <Medal small={small} m={{ key: "heroes", label: c(lang, "switchCharacter"), art: PORTRAITS[hero]!, color: def.color, onPress: onHeroes }} />
-      <Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON["weapon"]!, color: "#5fd0ff", onPress: onCharacter }} />
-      <Medal small={small} m={{ key: "hall", label: hw(lang, "hall"), art: UPGRADE_ICON["heat"]!, color: "#ff9a3c", onPress: onHall }} />
-    </View>
-    <View style={st.hero}>
+  return <GamePage scene={sceneOf(at?.zone.id ?? "blightmarch")} title={c(lang, "map")} back="Trash Pull" onBack={onExit} hold={0.02} nav={nav ? <NavBar lang={lang} nav={nav} at="road" over /> : null} right={<GoldPill copper={save.gold} label={c(lang, "gold")} />}>
+    <View style={st.who}>
+      <Ring art={PORTRAITS[hero]!} size={small ? 58 : 70} color={def.color} />
+      <View style={st.hero}>
       <Outlined size={small ? 26 : 32} color={readable(def.color)} edge="#120818">{def.name[lang].toUpperCase()}</Outlined>
-      <View style={st.heroRow}><Text style={st.level}>{c(lang, "level", { n: h.level })}</Text>
-        <Bar style={{ width: 170 }} part={max ? 1 : h.xp / need} color="#7a5cf0" text={max ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`} /></View>
+      <View style={st.heroRow}><Text style={st.level}>{c(lang, "level", { n: h.level })}</Text></View>
+        <Bar style={{ alignSelf: "stretch", marginTop: 3 }} part={max ? 1 : h.xp / need} color="#7a5cf0" text={max ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`} />
+      </View>
+      <Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON["weapon"]!, color: "#5fd0ff", onPress: onCharacter }} />
     </View>
     {next ? <Animated.View entering={rise()} style={{ marginTop: 4, marginHorizontal: 4 }}>
       <PlateButton label={c(lang, "play").toUpperCase()} says={c(lang, "continue", { stage: next.name[lang] })} sub={next.name[lang]} art={face ?? KIND_ICON["hold"]!} icon={!face} ring={heroic ? "#b77bff" : "#ff6a3a"} tag={minutes(lang, next)} small={small} onPress={() => onStage(next.id)} />
@@ -241,8 +240,8 @@ export function KeyCard({ lang, save, stageId, onClose, onStart }: { lang: Lang;
 }
 
 const st = StyleSheet.create({
-  medals: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-start" },
-  hero: { alignItems: "center", marginTop: 6 },
+  who: { flexDirection: "row", alignItems: "center", gap: 10 },
+  hero: { flex: 1, alignItems: "center" },
   heroRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -2 },
   level: { color: "#fff", fontSize: 16, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, ...TITLE },
   say: { color: "#f3e6c4", fontSize: 14, lineHeight: 19, fontWeight: "600", textAlign: "center", marginTop: 4, textShadowColor: "#000", textShadowRadius: 5 },

@@ -108,7 +108,7 @@ export class CoopSession extends Session {
       if (i === this.me) return [];
       const prev = this.prevPartners.get(i) ?? [m.x, m.y];
       return [{ name: m.name, hero: m.hero, x: m.x, y: m.y, px: prev[0], py: prev[1], face: m.face, moving: m.moving, hp: m.hp, maxHp: m.maxHp,
-        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m) }];
+        alive: m.alive, shots: m.shots, weapons: m.weapons, raise: m.alive ? 0 : Math.min(1, m.raise / (3 * STEPS_PER_SECOND)), guard: guardOf(m), pow: m.pow, feats: m.feats }];
     });
   }
 

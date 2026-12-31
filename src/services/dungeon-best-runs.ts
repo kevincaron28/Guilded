@@ -4,6 +4,7 @@ import type { Lang } from "../i18n.js";
 import { difficultyName, type RecordRow } from "./dungeon-stats.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { canonicalClass, displayCharacterName, loadFullNameBook } from "./character-display.js";
+import { dungeonDisplayName } from "./dungeon-card.js";
 import { bossRecordLines, type BossRecordRow } from "./dungeon-records.js";
 import { BRAND } from "../brand.js";
 
@@ -49,6 +50,27 @@ export async function seasonBestRuns(database: Pick<PrismaClient, "dungeonRun"> 
     .sort((a, b) => a.dungeonName.localeCompare(b.dungeonName) || a.difficultyId - b.difficultyId);
 }
 
+/** The name in English whatever language the uploader's game was in (owner, 22 Dec 2026). */
+const shownDungeon = (row: RecordRow) => dungeonDisplayName({ dungeonName: row.dungeonName, instanceId: row.instanceId });
+
+export const NEWEST_RECORDS = 6, NEWEST_BOSS_RECORDS = 3;
+/** The short text beside the rankings card (28 Dec 2026): the season's newest records first; every other one is in /dungeon records. */
+export function newestRecordsEmbed(rows: readonly RecordRow[], lang: Lang, bosses: readonly BossRecordRow[] = []): EmbedBuilder {
+  const fr = lang === "fr";
+  const newest = [...rows].sort((a, b) => (b.endedAt?.getTime() ?? 0) - (a.endedAt?.getTime() ?? 0)).slice(0, NEWEST_RECORDS);
+  const lines = newest.map(row => {
+    const difficulty = row.difficultyId > 1 ? difficultyName(row.difficultyId) : "";
+    return `**${formatDuration(row.durationSec)}** · **${escapeMarkdown(shownDungeon(row))}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n-# ${row.players.map(name => escapeMarkdown(name)).join(", ").slice(0, 300)}`;
+  });
+  if (!rows.length) lines.push(fr ? "Le premier donjon terminé ouvrira le tableau." : "The first completed dungeon will open the board.");
+  const more = rows.length - newest.length;
+  lines.push(more > 0 ? (fr ? `Les ${more} autres meilleurs temps : \`/dungeon records\`` : `The ${more} other best times: \`/dungeon records\``) : (fr ? "Tous les records : `/dungeon records`" : "Every record: `/dungeon records`"));
+  const embed = new EmbedBuilder().setColor(BRAND.colors.gold).setTitle(fr ? "⏱️ Derniers records de la guilde" : "⏱️ The guild's newest records").setDescription(lines.join("\n"));
+  const bossLines = bossRecordLines(bosses.slice(0, NEWEST_BOSS_RECORDS), 900);
+  if (bossLines.length) embed.addFields({ name: fr ? "⚔️ Derniers boss tués le plus vite" : "⚔️ Newest fastest boss kills", value: bossLines.join("\n") });
+  return embed;
+}
+
 export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly BossRecordRow[] = []): EmbedBuilder {
   const fr = lang === "fr";
   const intro = fr ? "**Un meilleur temps par donjon et difficulté · saison actuelle**\nRejouer n’ajoute pas d’entrées : il faut battre le chrono. Les noms affichés sont ceux de la guilde."
@@ -57,7 +79,7 @@ export function bestRunsEmbed(rows: RecordRow[], lang: Lang, bosses: readonly Bo
   let shown = 0;
   for (const row of rows) {
     const difficulty = difficultyName(row.difficultyId);
-    const line = `\n🏅 **${escapeMarkdown(row.dungeonName)}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n⏱️ **${formatDuration(row.durationSec)}** · ${row.players.map(name => escapeMarkdown(name)).join(", ")}`;
+    const line = `\n🏅 **${escapeMarkdown(shownDungeon(row))}**${difficulty ? ` · ${escapeMarkdown(difficulty)}` : ""}\n⏱️ **${formatDuration(row.durationSec)}** · ${row.players.map(name => escapeMarkdown(name)).join(", ")}`;
     if (lines.join("\n").length + line.length > 2600) break;
     lines.push(line); shown++;
   }

@@ -18,7 +18,7 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 | Screen polish, sign-in gifts | With the launch, if Kevin says yes | Every screen gone over in English and French; seven launch gifts and sign-in streak rewards (`mobile/src/game/dailyGifts.ts`, `events.ts` `gifts`) | Built 24 December 2026, waits for Kevin's yes on the amounts |
 
 Dates live in `mobile/src/game/events.ts`, `mobile/src/game/unlocks.ts` and `site/trash-pull-calendar.json`; the website file can move a date
-without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.2.md`, and [release-1.3.3.md](../../mobile/store/trash-pull/release-1.3.3.md) for the next version (prepared 26 December 2026; building and sending it wait for Google's answer on 1.3.2 and Kevin's yes).
+without a Play upload. Release text: `mobile/store/trash-pull/release-1.3.2.md`, and [release-1.3.3.md](../../mobile/store/trash-pull/release-1.3.3.md) for the next version (out to the testers since 27 December 2026), then [release-1.3.4.md](../../mobile/store/trash-pull/release-1.3.4.md): AI allies who spread out, the Fights page redone and class cards in a party (prepared 28 December; merging, building and sending each wait for Kevin's yes).
 
 Waiting for Kevin's pick (docs/AI_HANDOFF.md "Researched"): Trash Pull cosmetics (monetization leftovers) and the next friends phase (Play Games friends).
 
@@ -68,6 +68,15 @@ A program that plays by itself can't be fully stopped, which is why prizes are l
 **Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
 
 - [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
+
+## Powers that belong to one class (asked 27 December 2026)
+
+Kevin, after his test: "the power ups all seem similar and everything happens wuickly, should we have powerups specefic to each class, so not every class seems the same?"
+Measured: two classes are offered 79% the same cards. Design, numbers, what other games do and a measured prototype: [TRASH_PULL_CLASS_POWERS.md](TRASH_PULL_CLASS_POWERS.md).
+
+- [x] One signature power and one PULL ending for each class, a class card in every hand, 3.5 s to read ("Build them", then "make the new classes for 1.3.4", 28 December 2026). Built; merging and the release are their own yes.
+- [x] The fault with held class cards in dungeons: fixed.
+- [ ] The second wave: about twenty more class cards, after the first has been played (his yes).
 
 ## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
 

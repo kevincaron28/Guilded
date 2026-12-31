@@ -2,7 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
-import { setMainCharacter } from "./character-main.js";
+import { isGuessedMain, setMainCharacter } from "./character-main.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
@@ -10,6 +10,7 @@ import { characterTrustMap, trustSuffix } from "./character-trust.js";
 import { loadRosterPresence, withoutDeparted } from "./roster-presence.js";
 import { characterKey } from "../../companion/character-identity.mjs";
 import { claimCharacter } from "./character-autolink.js";
+import { shownFullName } from "./character-copies.js";
 import { DETACHED } from "./character-move.js";
 import { linkBackRow, tellAutoLinked, unlinkNotMine } from "./companion-link-dm.js";
 
@@ -75,8 +76,12 @@ export async function characterPanel(database: Db, discordUserId: string, discor
   const trust = await characterTrustMap(database, member.guildId, characters);
   const lines = characters.map((character) =>
     `${character.isMain ? "⭐" : "•"} ${escapeMarkdown(displayCharacterName(character, book))} — ${character.className}${character.level ? ` ${character.level}` : ""}${trustSuffix(trust.get(character.id), lang)}`);
+  // The main can be the bot's own guess (highest level). It stays in the "Set as main" menu until the member picks it: only a
+  // picked main counts for the promotion helper's alt suggestions, and a correct guess could never be confirmed (27 Dec 2026).
+  const guessed = characters.find(isGuessedMain);
   const content = [
     notice, t(lang, "panel.title", { server: escapeMarkdown(member.guild.name) }), lines.length ? lines.join("\n") : t(lang, "panel.empty"),
+    guessed ? t(lang, "panel.mainGuess", { name: escapeMarkdown(displayCharacterName(guessed, book)) }) : "",
     pages > 1 ? t(lang, "panel.page", { page: page + 1, pages, hidden: total - characters.length }) : ""
   ].filter(Boolean).join("\n\n");
   const options = (rows: typeof characters) => rows.map((character) => ({ label: label(displayCharacterName(character, book), 100), value: character.id, description: label(character.className, 100) }));
@@ -88,8 +93,8 @@ export async function characterPanel(database: Db, discordUserId: string, discor
     new ButtonBuilder().setCustomId(id("page", discordGuildId, String(page - 1))).setLabel(t(lang, "panel.prev")).setStyle(ButtonStyle.Secondary).setDisabled(page === 0),
     new ButtonBuilder().setCustomId(id("page", discordGuildId, String(page + 1))).setLabel(t(lang, "panel.next")).setStyle(ButtonStyle.Secondary).setDisabled(page >= pages - 1));
   const components = [row(...buttons)];
-  const others = characters.filter((character) => !character.isMain);
-  if (others.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("main", discordGuildId)).setPlaceholder(t(lang, "panel.mainMenu")).addOptions(options(others))));
+  const pickable = characters.filter((character) => !character.isMain || isGuessedMain(character));
+  if (pickable.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("main", discordGuildId)).setPlaceholder(t(lang, "panel.mainMenu")).addOptions(options(pickable).map((option) => (option.value === guessed?.id ? { ...option, description: label(t(lang, "panel.mainConfirm"), 100) } : option)))));
   if (characters.length) components.push(row(new StringSelectMenuBuilder().setCustomId(id("unlink", discordGuildId)).setPlaceholder(t(lang, "panel.unlinkMenu")).addOptions(options(characters))));
   return view(content, components);
 }
@@ -102,8 +107,13 @@ export async function linkView(database: Db, context: Context): Promise<PanelVie
   // Departed players (the in-game roster says inGuild=false) are not offered; the roster is read before the cut so the menu stays full.
   const waitingAll = await database.unclaimedCharacter.findMany({ where: { guildId: member.guildId }, orderBy: { name: "asc" }, take: MAX_OPTIONS * 2 });
   const presence = await loadRosterPresence(database, member.guildId, waitingAll[0]?.gameEdition ?? "forever").catch(() => []);
-  const waiting = withoutDeparted(waitingAll.map((row) => ({ ...row, key: row.nameKey ?? characterKey(row.name, row.realm, row.gameEdition) })), presence).slice(0, MAX_OPTIONS);
-  const rows = [...own, ...waiting].slice(0, MAX_OPTIONS);
+  // A copy of a character that is already linked is not a choice: an old first-name report, or the member's own copy that was put away.
+  const fullOf = (row: { name: string; displayName: string | null; gameEdition: string }, always: boolean) => shownFullName(row) ?? (always ? row.name : null);
+  const copyNames = [...new Set([...own.map((row) => fullOf(row, true)), ...waitingAll.map((row) => fullOf(row, false))].filter((name): name is string => Boolean(name)))];
+  const linkedNames = new Set(copyNames.length ? (await database.character.findMany({ where: { guildId: member.guildId, detachedAt: null, OR: copyNames.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) }, select: { name: true } })).map((row) => row.name.toLowerCase()) : []);
+  const isCopy = (name: string | null) => name !== null && linkedNames.has(name.toLowerCase());
+  const waiting = withoutDeparted(waitingAll.filter((row) => !isCopy(fullOf(row, false))).map((row) => ({ ...row, key: row.nameKey ?? characterKey(row.name, row.realm, row.gameEdition) })), presence).slice(0, MAX_OPTIONS);
+  const rows = [...own.filter((row) => !(row.gameEdition === "forever" && isCopy(fullOf(row, true)))), ...waiting].slice(0, MAX_OPTIONS);
   const book = await loadFullNameBook(database, member.guildId);
   const guildId = member.guild.discordId;
   const components: PanelView["components"] = [];

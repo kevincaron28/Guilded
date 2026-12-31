@@ -176,6 +176,15 @@ describe("raid signup post (Components V2)", () => {
     expect(text).toContain("🙋 **`OPEN SPOTS`** `3`\n-# anyone in the guild can sign up to fill\n>>> 🛡️ 1 Tank · ⚔️ 2 DPS");
   });
 
+  it("keeps a private core raid's open seats for the core, in both languages", () => {
+    const input = raid({ tanks: 2, healers: 4, dps: 14 }, { maybe: 0, waitlist: 0, declined: 0, pending: 1, bench: 0 });
+    const short = { ...input, raid: { ...input.raid, tankLimit: 3 }, coreOnly: true };
+    expect(render(short).text).toContain("🙋 **`OPEN SPOTS`** `1`\n-# for the core's members\n>>> 🛡️ 1 Tank");
+    const { text } = render({ ...short, lang: "fr" });
+    expect(text).toContain("**`PLACES LIBRES`** `1`\n-# pour les membres du core\n");
+    expect(text).not.toContain("tout membre de la guilde");
+  });
+
   it("keeps the closed raid's status and removes the signup buttons", () => {
     const input = raid({ tanks: 2, healers: 4, dps: 14 });
     const { root, text } = render({ ...input, raid: { ...input.raid, status: "COMPLETED" } }, false);

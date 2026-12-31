@@ -34,6 +34,8 @@ export interface Partner {
   raise: number;
   /** What is left of the shield they choose a card behind, 0 to 1 (0: none). */
   guard: number;
+  /** Their class power at work (engine PowerState), and the class cards they hold. */
+  pow?: RunState["pow"]; feats?: RunState["feats"];
 }
 
 /** What is left of a hero's card shield, 0 to 1. */

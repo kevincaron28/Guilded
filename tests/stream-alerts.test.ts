@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMMUNITY_STREAMER, MAX_COMMUNITY_STREAMS, addStream, checkStreams, kickProvider, parseStreamInput, removeMemberStreams, twitchProvider, youtubeProvider,
+  COMMUNITY_STREAMER, MAX_COMMUNITY_STREAMS, MAX_POST_TRIES, addStream, checkStreams, kickProvider, parseStreamInput, removeMemberStreams, twitchProvider, youtubeProvider,
   type LiveInfo, type StreamIo, type StreamProvider
 } from "../src/services/stream-alerts.js";
 
@@ -205,6 +205,93 @@ describe("checkStreams", () => {
     expect(configs[0]).toMatchObject({ channelId: null });
     // No kick accounts, so the failing provider is never asked.
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("tries a go-live post Discord refused again while the stream runs, and posts it once", async () => {
+    const { db } = await setup();
+    const out = io();
+    let down = true;
+    const again: boolean[] = [];
+    const flaky: StreamIo = { ...out.io, post: async (channelId, payload, seen) => { again.push(seen); return down ? "failed" : out.io.post(channelId, payload, seen); } };
+    const provider = fixedProvider("twitch", { alice: info("s1") });
+    await checkStreams(db, [provider], flaky, at(1));
+    down = false;
+    for (let m = 3; m < 120; m += 2) await checkStreams(db, [provider], flaky, at(m));
+    expect(out.posts).toHaveLength(1);
+    expect(again).toEqual([false, true]);
+  });
+
+  it("gives up a broadcast Discord keeps refusing, and still announces the next one", async () => {
+    const { db } = await setup();
+    let tries = 0;
+    const refusing: StreamIo = { ...io().io, post: async () => { tries++; return "failed"; } };
+    const provider = fixedProvider("twitch", { alice: info("s1") });
+    for (let m = 1; m < 400; m += 2) await checkStreams(db, [provider], refusing, at(m));
+    expect(tries).toBe(MAX_POST_TRIES);
+    provider.set({});
+    await checkStreams(db, [provider], refusing, at(420));
+    provider.set({ alice: info("s2") });
+    const out = io();
+    expect(await checkStreams(db, [provider], out.io, at(500))).toBe(1);
+  });
+
+  it("a WoW-only server hears of a stream that switches to WoW after it started, once", async () => {
+    const { db } = await setup({ wowOnly: true });
+    const out = io();
+    const provider = fixedProvider("twitch", { alice: info("s1", "Just Chatting") });
+    for (let m = 1; m < 180; m += 2) {
+      if (m > 10) provider.set({ alice: info("s1", m > 90 ? "Just Chatting" : "World of Warcraft") });
+      await checkStreams(db, [provider], out.io, at(m));
+    }
+    expect(out.posts).toHaveLength(1);
+  });
+
+  it("does not announce a stream already running when an officer sets the streams channel", async () => {
+    const { db, configs } = await setup({ channelId: null });
+    const out = io();
+    const provider = fixedProvider("twitch", { alice: info("s1") });
+    await checkStreams(db, [provider], out.io, at(1));
+    configs[0]!["channelId"] = "c1";
+    await checkStreams(db, [provider], out.io, at(3));
+    expect(out.posts).toHaveLength(0);
+  });
+
+  it("removes the old post when the bot was away between two streams", async () => {
+    const { db } = await setup();
+    const out = io();
+    const provider = fixedProvider("twitch", { alice: info("s1") });
+    await checkStreams(db, [provider], out.io, at(1));
+    provider.set({ alice: info("s2") });
+    await checkStreams(db, [provider], out.io, at(300));
+    provider.set({});
+    await checkStreams(db, [provider], out.io, at(400));
+    expect(out.removed.map((r) => r.messageId)).toEqual(["m1", "m2"]);
+  });
+
+  it("tries to remove an ended stream's post again when Discord was down, for a day at most", async () => {
+    const { db, accounts } = await setup();
+    const out = io();
+    let down = true;
+    let tries = 0;
+    const flaky: StreamIo = { ...out.io, remove: async (channelId, id) => { tries++; if (down) throw new Error("HTTP 503"); await out.io.remove(channelId, id); } };
+    const provider = fixedProvider("twitch", { alice: info("s1") });
+    await checkStreams(db, [provider], flaky, at(1));
+    provider.set({});
+    await checkStreams(db, [provider], flaky, at(30));
+    expect(accounts[0]).toMatchObject({ liveId: null, messageId: "m1" });
+    down = false;
+    await checkStreams(db, [provider], flaky, at(32));
+    await checkStreams(db, [provider], flaky, at(34));
+    expect(out.removed).toHaveLength(1);
+    expect(accounts[0]).toMatchObject({ liveId: null, messageId: null });
+    down = true;
+    provider.set({ alice: info("s2") });
+    await checkStreams(db, [provider], flaky, at(60));
+    provider.set({});
+    tries = 0;
+    await checkStreams(db, [provider], flaky, at(60 + 25 * 60));
+    await checkStreams(db, [provider], flaky, at(60 + 26 * 60));
+    expect(tries).toBe(1);
   });
 });
 

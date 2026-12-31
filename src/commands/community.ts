@@ -112,7 +112,8 @@ export const communityCommand = new SlashCommandBuilder().setName("community").s
   .addSubcommand(sub => sub.setName("honors-settings").setDescription("Weekly MVP options").setDescriptionLocalizations({ fr: "Options du MVP" })
     .addBooleanOption(o => o.setName("weekly").setDescription("Weekly MVP and post").setDescriptionLocalizations({ fr: "MVP et annonce hebdo" }))
     .addStringOption(o => o.setName("week-start").setDescription("When a week starts").setDescriptionLocalizations({ fr: "Début de semaine" }).addChoices({ name: "Monday / Lundi", value: "MONDAY" }, { name: "WoW reset", value: "RESET" }))
-    .addBooleanOption(o => o.setName("ping").setDescription("Notify the MVP").setDescriptionLocalizations({ fr: "Notifier le MVP" })));
+    .addBooleanOption(o => o.setName("ping").setDescription("Notify the MVP").setDescriptionLocalizations({ fr: "Notifier le MVP" }))
+    .addChannelOption(o => o.setName("posts-channel").setDescription("MVP and top 3 channel").setDescriptionLocalizations({ fr: "Salon du MVP et du top 3" }).addChannelTypes(ChannelType.GuildText)));
 
 async function getActivity(guild: Guild, guildId: string, id: string, userId: string, kind?: string, organizer = false) {
   const row = await prisma.communityActivity.findFirst({ where: { id, season: { guildId }, ...(kind ? { kind } : {}) }, include: { season: true } });
@@ -486,14 +487,19 @@ async function honorsReply(guild: Guild, guildId: string, sub: string, actor: st
     return preview ? { ...preview, allowedMentions: { parse: [] } } : { content: missing };
   }
   const weekly = interaction.options.getBoolean("weekly"), start = interaction.options.getString("week-start"), ping = interaction.options.getBoolean("ping");
-  const honors = await configureCommunityHonors(prisma, guildId, { ...(weekly === null ? {} : { weeklyEnabled: weekly }), ...(start === null ? {} : { weekStart: weekMode(start) }), ...(ping === null ? {} : { pingMvp: ping }) });
+  const posts = interaction.options.getChannel("posts-channel");
+  if (posts) {
+    const target = await guild.channels.fetch(posts.id).catch(() => null), me = guild.members.me;
+    if (!target || !me || !target.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ReadMessageHistory])) throw new Error("Choisis un salon accessible au bot / Choose a channel the bot can use.");
+  }
+  const honors = await configureCommunityHonors(prisma, guildId, { ...(weekly === null ? {} : { weeklyEnabled: weekly }), ...(start === null ? {} : { weekStart: weekMode(start) }), ...(ping === null ? {} : { pingMvp: ping }), ...(posts ? { awardsChannelId: posts.id } : {}) });
   if (!honors) return { content: missing };
   const on = (value: boolean) => value ? say(lang, "on", "activé") : say(lang, "off", "désactivé");
   return { content: [
     `${say(lang, "Weekly MVP and post", "MVP et annonce hebdo")} : **${on(honors.weeklyEnabled)}**`,
     `${say(lang, "Week starts", "Début de semaine")} : **${weekMode(honors.weekStart) === "RESET" ? say(lang, "WoW weekly reset (Tuesday)", "réinitialisation WoW (mardi)") : say(lang, "Monday, server time", "lundi, heure du serveur")}**`,
     `${say(lang, "MVP notified", "MVP notifié")} : **${on(honors.pingMvp)}**`,
-    honors.channelId ? `<#${honors.channelId}>` : ""
+    honors.channelId ? `${say(lang, "Weekly MVP and monthly top 3", "MVP et top 3 du mois")} : <#${honors.awardsChannelId ?? honors.channelId}>` : ""
   ].filter(Boolean).join("\n"), allowedMentions: { parse: [] } };
 }
 

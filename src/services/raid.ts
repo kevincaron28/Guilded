@@ -1,4 +1,4 @@
-import { allianceSeats } from "./raid-alliance.js";
+import { allianceSeats, takeOffAlliance } from "./raid-alliance.js";
 import type {
   Prisma,
   PrismaClient,
@@ -101,6 +101,12 @@ function deadline(scheduledAt: Date, hours: number, now = new Date()): Date {
   if (closesAt.getTime() <= now.getTime()) throw new Error("That signup deadline is already past: choose fewer hours, or none.");
   return closesAt;
 }
+
+// A raid moved to another time gets everything that is sent once before its start again: the reminder, the "not answered yet" post,
+// the open raid's message to its leader, and the members' own "Remind me" messages that already went out.
+const TIME_MOVED = { reminderSentAt: null, nudgeSentAt: null, leaderPromptAt: null } as const;
+const rearmDmReminders = (raidId: string, tx: Pick<Prisma.TransactionClient, "raidDmReminder">) =>
+  tx.raidDmReminder.updateMany({ where: { raidId, sentAt: { not: null } }, data: { sentAt: null } });
 
 type RaidDb = Pick<PrismaClient, "raid" | "raidSignup" | "raidCoreMember"> & Partial<Pick<PrismaClient, "raidCore">>;
 
@@ -339,7 +345,7 @@ export function createRaidService(database: PrismaClient) {
             ...(input.title === undefined ? {} : { title: input.title.trim() }),
             ...(input.description === undefined ? {} : { description: input.description?.trim() || null }),
             // A new time gets its reminders again.
-            ...(input.scheduledAt === undefined ? {} : { scheduledAt: input.scheduledAt, ...(input.scheduledAt.getTime() === raid.scheduledAt.getTime() ? {} : { reminderSentAt: null, nudgeSentAt: null }) }),
+            ...(input.scheduledAt === undefined ? {} : { scheduledAt: input.scheduledAt, ...(input.scheduledAt.getTime() === raid.scheduledAt.getTime() ? {} : TIME_MOVED) }),
             ...(input.repeatWeekly === undefined ? {} : { repeatWeekly: input.repeatWeekly }),
             ...(input.tankLimit === undefined ? {} : { tankLimit: input.tankLimit }),
             ...(input.healerLimit === undefined ? {} : { healerLimit: input.healerLimit }),
@@ -348,6 +354,7 @@ export function createRaidService(database: PrismaClient) {
             ...(input.rangedLimit === undefined ? {} : { rangedLimit: input.rangedLimit })
           }
         });
+        if (input.scheduledAt && input.scheduledAt.getTime() !== raid.scheduledAt.getTime()) await rearmDmReminders(raid.id, tx);
         // A raised cap opens slots for the waitlist.
         const promoted = await promoteWaitlist(raid.id, tx);
         return Object.assign(updated, { promoted });
@@ -377,10 +384,12 @@ export function createRaidService(database: PrismaClient) {
         if (moved && await tx.raid.findFirst({ where: { guildId, coreId: raid.coreId ?? null, title: raid.title, status: { not: "CANCELLED" }, scheduledAt: new Date(start) }, select: { id: true } })) {
           throw new Error("Next week's raid is already there.");
         }
+        if (moved) await rearmDmReminders(raid.id, tx);
+        if (raid.coreId && raid.allianceId) await takeOffAlliance(tx, raid.id);
         return tx.raid.update({ where: { id: raid.id }, data: { status: "PLANNED", recruitingAt: null, recruitingBy: null, publicPug: false,
           // A raid the core's own weekly dates made keeps repeating through them.
           ...(options.weekly && !raid.weeklyOccurrence ? { repeatWeekly: true } : {}),
-          ...(moved ? { scheduledAt: new Date(start), reminderSentAt: null, nudgeSentAt: null,
+          ...(moved ? { scheduledAt: new Date(start), ...TIME_MOVED,
             ...(raid.signupsCloseAt ? { signupsCloseAt: new Date(start - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime())) } : {}) } : {}) } });
       });
     },

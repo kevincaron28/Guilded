@@ -20,18 +20,20 @@ export interface Seat { name: string; hero: HeroId; save: HeroSave; /** Their ac
 export const PARTY_SCALE = { foeHp: 0.65, bossHp: 0.9, count: 0.3 };
 /** The raid is tuned for five: a boss that needs everyone, and less trash per extra hero. */
 export const RAID_SCALE = { foeHp: 0.4, bossHp: 0.9, count: 0.15 };
+/** With the class powers on, heroes hit harder and mend each other: the world answers (scripts/trash-pull-allies-sim.ts --powers). */
+export const POWER_SCALE = { foeHp: 1.3, foeDmg: 1.45, bossHp: 1.4 }, POWER_RAID_SCALE = { foeHp: 1.2, foeDmg: 1.25, bossHp: 1.3 };
 const scaleOf = (stage: StageDef) => (stage.kind === "raid" ? RAID_SCALE : PARTY_SCALE);
 
 /** The world's mods for a party: the monsters for the party's average level, made tougher for each extra hero. */
-export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean, twist?: TwistId, arsenal = false): RunMods {
-  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic, twist, { arsenal }));
+export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean, twist?: TwistId, arsenal = false, powers = false): RunMods {
+  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic, twist, { arsenal, powers }));
   const avg = (k: "foeHp" | "foeDmg" | "foeSpeed" | "bossHp" | "bossDmg") => Math.round(per.reduce((n, m) => n + m[k], 0) / per.length);
   const extra = seats.length - 1;
-  const base = per[0]!;
+  const base = per[0]!, tough = powers ? (stage.kind === "raid" ? POWER_RAID_SCALE : POWER_SCALE) : { foeHp: 1, foeDmg: 1, bossHp: 1 };
   return {
     ...base,
-    foeHp: Math.round(avg("foeHp") * (1 + scaleOf(stage).foeHp * extra)), foeDmg: avg("foeDmg"), foeSpeed: avg("foeSpeed"),
-    bossHp: Math.round(avg("bossHp") * (1 + scaleOf(stage).bossHp * extra)), bossDmg: avg("bossDmg")
+    foeHp: Math.round(avg("foeHp") * tough.foeHp * (1 + scaleOf(stage).foeHp * extra)), foeDmg: Math.round(avg("foeDmg") * tough.foeDmg), foeSpeed: avg("foeSpeed"),
+    bossHp: Math.round(avg("bossHp") * tough.bossHp * (1 + scaleOf(stage).bossHp * extra)), bossDmg: avg("bossDmg")
   };
 }
 
@@ -52,19 +54,23 @@ export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, he
   // the new weapons (game/unlocks.ts) join only when every seat says they are open for it: read from the seats, which are the
   // same on every phone, never from this phone's date, so a room around the opening day stays in step
   const arsenal = seats.every((s) => s.account?.arsenal === true);
+  // and for the class powers
+  const powers = seats.every((s) => s.account?.powers === true);
   // the party's Heat on the world; each hero's own Hall and unlocked cards on their own mods
   // cards at full speed behind a shield (engine CARD_SHIELD): only when every seat's game knows it. A party with AI allies slows
   // down instead (cardPace.ts), so its seats never say so
   const shield = seats.every((s) => s.account?.shield === true);
-  const world = withAccount(partyWorld(stage, seats, heroic, twist, arsenal), 0, {}, 1_000_000, heat);
+  // the same for cards that know the class cards already held (engine PartyRun.held); every AI ally's seat says it
+  const held = seats.every((s) => s.account?.held === true);
+  const world = withAccount(partyWorld(stage, seats, heroic, twist, arsenal, powers), 0, {}, 1_000_000, heat);
   delete world.locked;
   const memberMods = (s: Seat) => {
-    const own = stageMods(s.hero, s.save, stage, heroic, twist, { arsenal });
+    const own = stageMods(s.hero, s.save, stage, heroic, twist, { arsenal, powers });
     const mods = withAccount(own, heroDef(s.hero)!.hp, s.account?.hall ?? {}, s.account?.renown ?? 0, heat);
     return { ...mods, foeHp: world.foeHp, foeDmg: world.foeDmg, foeSpeed: world.foeSpeed, bossHp: world.bossHp, bossDmg: world.bossDmg };
   };
   const party = createPartyRun(seed, { arena: stage.arena, boss: stage.boss!, waves: heatWaves(partyWaves(zone, stage, seed, heroic, seats.length, twist), heat), mods: world },
-    seats.map((s) => ({ name: s.name, hero: s.hero, mods: memberMods(s) })), shield);
+    seats.map((s) => ({ name: s.name, hero: s.hero, mods: memberMods(s) })), shield, held);
   party.members.forEach((m, i) => {
     const p = heroPower(seats[i]!.hero, seats[i]!.save);
     if (p.opening && m.weapons[0]) m.weapons[0].level = 2;

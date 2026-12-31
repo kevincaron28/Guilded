@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { compareProfessions, withoutOldCopies } from "./character-copies.js";
 import { lastSeenOf } from "./last-seen.js";
 import { normalizeProfessionName, professionSlug, professionSpellings } from "./profession-names.js";
 
@@ -24,10 +25,11 @@ type Db = Pick<PrismaClient, "professionSkill"> & Partial<Pick<PrismaClient, "re
 // Guild professions are few enough (a few hundred rows at most) to load and
 // group in memory, which also merges "mining" / "Mining" typed differently.
 export async function loadGuildSkills(database: Db, guildId: string): Promise<ProfessionHolder[]> {
-  const rows = await database.professionSkill.findMany({
+  // An old copy of a character (its first name alone, another realm spelling) is not a second crafter.
+  const rows = withoutOldCopies(await database.professionSkill.findMany({
     where: { character: { member: { guildId, status: "ACTIVE" } } },
     include: { character: { include: { member: true } } }
-  });
+  }), (row) => row.character, compareProfessions);
   // The fallback date: the newest recipe scan per character name, only for characters the roster never saw.
   const unseen = rows.filter((row) => !row.character.lastSeenAt).map((row) => row.character.name);
   const scans = new Map<string, Date>();

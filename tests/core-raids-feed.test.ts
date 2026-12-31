@@ -6,6 +6,8 @@ const soon = new Date(Date.now() + 3_600_000);
 const raid = (id: string, title: string, over: object = {}) => ({ id, guildId: "g1", title, scheduledAt: soon, description: "secret note", status: "PLANNED", coreId: null, recruitingAt: null, core: null, signups: [], calendarUnlinked: [], open: false, createdBy: "a-x", guild: { discordId: "d1", name: "G" }, ...over });
 const secret = { coreId: "core", createdBy: "a-boss", core: { name: "Pull", members: [{ memberId: "raider", character: { name: "Thrall", realm: "R" }, backups: [] }] } };
 let raids = [raid("private", "Core night", secret), raid("open", "Open night", { scheduledAt: new Date(soon.getTime() + 60_000) })];
+/** Raids the "who may see it" read (raidViewers, the one asking for running raids too) missed. */
+const unread = new Set<string>();
 type Where = { id?: string; status?: { in?: string[] } | string; AND?: unknown[] };
 const visible = (where: Where) => raids.filter((row) => (!where.id || row.id === where.id) && where.status !== "CANCELLED" && (!where.AND || !row.coreId || row.recruitingAt));
 vi.mock("../src/database.js", () => {
@@ -14,7 +16,7 @@ vi.mock("../src/database.js", () => {
     if (model === "$transaction") return async (fn: (tx: unknown) => unknown) => fn(prisma);
     if (model.startsWith("$")) return async () => [];
     return new Proxy({}, { get: (_t, method) => async (args: { where: Where }) => {
-      if (model === "raid" && method === "findMany") return visible(args.where);
+      if (model === "raid" && method === "findMany") return visible(args.where).filter((row) => typeof args.where.status !== "object" || !unread.has(row.id));
       if (model === "raid" && method === "findFirst") return visible(args.where)[0] ?? null;
       const m = String(method);
       return m === "findMany" || m === "groupBy" ? [] : m.startsWith("aggregate") ? {} : m === "count" ? 0 : null;
@@ -59,6 +61,21 @@ describe("a private core raid in the companion feed", () => {
   it("is in the phone's one list for the core only: a phone makes no in-game events", async () => {
     expect((await feed("raider", { phone: true })).raids).toEqual(["private", "open"]);
     expect((await feed("stranger", { phone: true })).raids).toEqual(["open"]);
+  });
+
+  it("is left out while nobody knows yet who may see it: made between the two reads", async () => {
+    unread.add("private");
+    try {
+      for (const out of [await feed("stranger"), await feed("stranger", { phone: true })]) {
+        expect(out.raids).toEqual(["open"]);
+        expect(out.text).not.toContain("Core night");
+      }
+      // Not even an officer's addon gets it as a guild raid.
+      expect((await feed("boss", { officer: true })).raids).toEqual(["open"]);
+      // A raid with no core is the guild's either way.
+      unread.add("open");
+      expect((await feed("stranger")).raids).toEqual(["open"]);
+    } finally { unread.clear(); }
   });
 
   it("is an ordinary guild raid while an officer recruits", async () => {

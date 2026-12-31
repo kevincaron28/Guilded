@@ -14,8 +14,8 @@ const script = block.replace(/^ {10}/gm, "");
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
 
-/** `down` maps a target to what its watcher reports; a target that is not listed is up. */
-function run(down: Record<string, string>, crashed: string[] = []) {
+/** `down` maps a target to what its watcher reports; a target that is not listed is up. `watching`: still busy long after the test. */
+function run(down: Record<string, string>, crashed: string[] = [], watching: string[] = []) {
   const folder = mkdtempSync(join(tmpdir(), "uptime-"));
   folders.push(folder);
   const executable = (name: string, body: string) => {
@@ -25,6 +25,7 @@ function run(down: Record<string, string>, crashed: string[] = []) {
   executable("node", [
     ...Object.entries(down).map(([target, why]) => `[[ "$2" == ${target} ]] && { echo "failed=${why}" >> "$GITHUB_OUTPUT"; exit 1; }`),
     ...crashed.map((target) => `[[ "$2" == ${target} ]] && exit 7`),
+    ...watching.map((target) => `[[ "$2" == ${target} ]] && exec sleep 60`),
     "exit 0"
   ].join("\n"));
   executable("curl", `printf '%s\\n' "$*" >> "${folder}/sent"`);
@@ -36,7 +37,7 @@ function run(down: Record<string, string>, crashed: string[] = []) {
     timeout: 20_000,
     env: {
       ...process.env, PATH: `${folder}${delimiter}${process.env["PATH"]}`, RUNNER_TEMP: folder, GITHUB_OUTPUT: join(folder, "output"),
-      GITHUB_REPOSITORY: "owner/repo", GITHUB_RUN_ID: "1", MINUTES: "0", WEBHOOK: "https://example.invalid/hook"
+      GITHUB_REPOSITORY: "owner/repo", GITHUB_RUN_ID: "1", GRACE_SECONDS: "2", MINUTES: "0", WEBHOOK: "https://example.invalid/hook"
     }
   });
   return { code: result.status, output: readFileSync(join(folder, "output"), "utf8"), sent: readFileSync(join(folder, "sent"), "utf8") };
@@ -63,9 +64,20 @@ describe.skipIf(process.platform !== "linux")("the uptime workflow's check step"
     expect(sent).toContain("prices are 13 hours old");
   });
 
+  // 28 December 2026: the website stopped answering at 01:47 UTC, and the failure email came at 06:45, when Goblin Ledger's watch ended.
+  it("ends at once when Guilded is down, though Goblin Ledger's watch still runs", () => {
+    const started = Date.now();
+    expect(run({ guilded: "website: HTTP 502" }, [], ["goblin"])).toMatchObject({ code: 1, output: "failed=website: HTTP 502\n" });
+    expect(Date.now() - started).toBeLessThan(15_000);
+  });
+
   it("says so when a watcher itself crashes", () => {
     const { code, sent } = run({}, ["goblin"]);
     expect(code).toBe(1);
     expect(sent).toContain("goblin: the check itself");
+  });
+
+  it("keeps watching Guilded when only Goblin Ledger is down", () => {
+    expect(script).toMatch(/if \[\[ \$target == guilded && -n "\$why"/);
   });
 });

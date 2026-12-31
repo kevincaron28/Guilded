@@ -54,6 +54,8 @@ export const BLITZ_TUNE: Record<StageKind, { foeHp: number; foeDmg: number; boss
 export const CROWD_HP: [number, number] = [26, 3];
 /** Experience each card asks for, and the kills each PULL does. */
 export const CARDS = [55, 140, 300, 480, 700, 950, 1200];
+/** With the class powers on, the first card waits two seconds more: a hand worth reading, once the crowd is met. */
+export const POWER_CARDS = [110, 85, 300, 480, 700, 950, 1200];
 export const PULLS = [0, 100, 240, 330, 400, 460];
 
 /** How a twist changes the crowd's numbers (percent). */
@@ -64,7 +66,7 @@ export function twistCrowd(twist: TwistId | undefined): number {
 /** When a paced stage's minute is up (seconds): the boss's own time after it lands, a hold's whole length. */
 export const fuseOf = (stage: Pick<StageDef, "kind" | "bossAt" | "length">): number => (stage.kind === "hold" ? stage.length : Math.min(stage.length, stage.bossAt + BOSS_TIME[stage.kind][0]));
 
-export interface BlitzOpts { heroic: boolean; twists: (TwistId | undefined)[]; /** The Hordes pact, a party... (percent). */ crowd?: number; thin?: number }
+export interface BlitzOpts { heroic: boolean; twists: (TwistId | undefined)[]; /** The Hordes pact, a party... (percent). */ crowd?: number; thin?: number; /** The class powers are on. */ powers?: boolean }
 
 /** The one-minute mods of a stage: its crowd from its zone's monsters. */
 export function blitzMods(zone: ZoneDef, stage: StageDef, opts: BlitzOpts): BlitzMods {
@@ -77,7 +79,7 @@ export function blitzMods(zone: ZoneDef, stage: StageDef, opts: BlitzOpts): Blit
   const pct = opts.twists.reduce((n, t) => (n * twistCrowd(t)) / 100, (opts.crowd ?? 100) * (opts.heroic ? 1.1 : 1));
   const fuse = fuseOf(stage);
   return {
-    fuse: fuse * S, frenzy: Math.round((hold ? fuse - 14 : stage.bossAt + 8) * S), cards: CARDS, pulls: PULLS, thin: opts.thin ?? 100,
+    fuse: fuse * S, frenzy: Math.round((hold ? fuse - 14 : stage.bossAt + 8) * S), cards: opts.powers ? POWER_CARDS : CARDS, pulls: PULLS, thin: opts.thin ?? 100,
     crowd: { curve, share: CROWD_HP, pct: Math.round(pct), pool: [zone.pool[1].map(monsterIndex), zone.pool[2].map(monsterIndex), zone.pool[3].map(monsterIndex)], tiers: [10 * S, 26 * S] },
     ring: { at: RINGS[kind].map((t) => Math.round((t * end * S) / last)), n: RING[0], share: RING[1] }
   };

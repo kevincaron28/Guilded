@@ -27,6 +27,8 @@ type Db = Pick<PrismaClient, "raid" | "communityActivity" | "guildSettings" | "d
 const key = (type: EventSourceType, id: string) => `scheduled-event:${type}:${id}`;
 const marker = (guildId: string, type: EventSourceType, id: string) => `Guilded event ${guildId}:${type}:${id}`;
 const signature = (source: EventSource | null) => createHash("sha256").update(JSON.stringify(source)).digest("hex");
+/** A job that stopped for good (a deleted channel, no venue) is tried again only after this long, or when its raid or activity changed. */
+const FAILED_AGAIN_MS = 6 * 3_600_000;
 const fail = (code: string): never => { throw Object.assign(new Error(code), { code }); };
 const missingEvent = (error: unknown) => !!error && typeof error === "object" && "code" in error && error.code === 10070;
 // Discord answers 50001 (Missing Access) for an event the bot made earlier once it can no longer see the event's channel
@@ -129,7 +131,13 @@ export async function queueScheduledEvent(database: Db, guildId: string, type: E
   // A reconciliation pass must not reset backoff or steal a live delivery lease.
   const job = await database.discordJob.findUnique({ where: { guildId_key: { guildId, key: key(type, id) } } });
   if (job?.status === "PENDING") return;
-  await enqueueDiscordJob(database, guildId, key(type, id), "SCHEDULED_EVENT", { sourceType: type, sourceId: id });
+  const current = signature(source);
+  if (job?.status === "FAILED") {
+    const tried = (job.payload as { signature?: string } | null)?.signature;
+    const failedLongAgo = !!job.updatedAt && now.getTime() - job.updatedAt.getTime() >= FAILED_AGAIN_MS;
+    if ((!tried || tried === current) && !failedLongAgo) return;
+  }
+  await enqueueDiscordJob(database, guildId, key(type, id), "SCHEDULED_EVENT", { sourceType: type, sourceId: id, signature: current });
 }
 
 export async function queueGuildScheduledEvents(database: Db, guildId: string, now = new Date()): Promise<void> {

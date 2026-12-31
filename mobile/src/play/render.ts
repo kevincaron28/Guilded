@@ -867,7 +867,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (bear && run.alive && hasSprite(bearKey)) {
       radial(canvas, k.glow, heroX, heroY, 74, [c4(0.45, 1, 0.35, 0.5), c4(0.3, 0.8, 0.2, 0)], null); k.glow.setShader(null);
       stand(SPRITES.get(bearKey), heroY, heroX + hx, heroY - 14 + hy, 98, ha, true, struck);
-    } else if (!(session.partners.length && !run.alive)) stand(SPRITES.get(heroKey), heroY, heroX + hx, heroY - 12 + breathe + hy, 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3]) : undefined);
+    } else if (!(session.partners.length && !run.alive)) {
+      // a look glows in its own colour, under the hero
+      if (wash) { radial(canvas, k.glow, heroX, heroY - 6, 58, [c4(wash[0], wash[1], wash[2], 0.62), c4(wash[0], wash[1], wash[2], 0)], null); k.glow.setShader(null); }
+      stand(SPRITES.get(heroKey), heroY, heroX + hx, heroY - 12 + breathe + hy, 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3] * 0.7) : undefined);
+    }
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(), corpseFlash = batch();

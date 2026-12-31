@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Posting the loot needs a group.
+  ["Join a party or raid first."] = "Rejoins d'abord un groupe ou un raid.",
   -- The raid's loot list (Modules/RaidLoot.lua).
   ["Loot list"] = "Liste du butin",
   ["who won what in this raid, with the rolls"] = "qui a gagn\195\169 quoi dans ce raid, avec les jets",
@@ -1890,6 +1892,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Posting the loot needs a group.
+  ["Join a party or raid first."] = "Tritt zuerst einer Gruppe oder einem Raid bei.",
   -- The raid's loot list (Modules/RaidLoot.lua).
   ["Loot list"] = "Beuteliste",
   ["who won what in this raid, with the rolls"] = "wer in diesem Raid was gewonnen hat, mit den W\195\188rfen",
@@ -5314,6 +5318,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Posting the loot needs a group.
+  ["Join a party or raid first."] = "\195\154nete primero a un grupo o una banda.",
   -- The raid's loot list (Modules/RaidLoot.lua).
   ["Loot list"] = "Lista de bot\195\173n",
   ["who won what in this raid, with the rolls"] = "qui\195\169n gan\195\179 qu\195\169 en esta banda, con las tiradas",

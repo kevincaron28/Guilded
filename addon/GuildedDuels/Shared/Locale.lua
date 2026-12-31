@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
@@ -351,6 +352,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
@@ -999,6 +1001,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Posting the loot needs a group.
   -- The raid's loot list (Modules/RaidLoot.lua).
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.

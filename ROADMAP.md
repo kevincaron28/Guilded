@@ -112,7 +112,7 @@ State on 31 December 2026: all five are written and tested on the branch `fix/le
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 
-State on 31 December 2026: written with tests on the branch `fix/site-clarity-fixes`, built on top of `fix/leaderboards-easier-to-read`. Not merged and not live: that waits for Kevin's yes, after 10.4.0 and after the five upgrades above. No score, rank or formula changes.
+State on 31 December 2026: written with tests on the branch `fix/site-clarity-fixes`, built on top of `fix/leaderboards-easier-to-read`. Kevin, 31 December: "Merge and go live". It goes out with the five upgrades above, right after 10.4.0, in one bot restart. Not merged and not live yet. No score, rank or formula changes.
 
 | # | Fix | What it does |
 | --- | --- | --- |

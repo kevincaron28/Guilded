@@ -111,4 +111,5 @@ Modules\StandingsTable.lua
 Modules\LootAnswers.lua
 Modules\Minimap.lua
 Modules\Options.lua
+Modules\LeaderSetup.lua
 Modules\FirstRunSetup.lua

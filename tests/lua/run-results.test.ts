@@ -23,7 +23,7 @@ describe("end of dungeon run summary", () => {
     session = newLuaSession(); session.run('NS={getDb=function() return {} end}');
     session.load("Modules/RunResults.lua");
     const shown = (instanceId: number, name: string, ...bosses: string[]) =>
-      session.run(`return NS.runResults.displayName({name="${name}",instanceId=${instanceId},encounters={${bosses.map((boss) => `{name="${boss}",success=true}`).join(",")}}})`);
+      session!.run(`return NS.runResults.displayName({name="${name}",instanceId=${instanceId},encounters={${bosses.map((boss) => `{name="${boss}",success=true}`).join(",")}}})`);
     expect(shown(229, "Blackrock Spire", "Highlord Omokk", "Overlord Wyrmthalak")).toBe("Lower Blackrock Spire");
     expect(shown(229, "Blackrock Spire", "General Drakkisath")).toBe("Upper Blackrock Spire");
     expect(shown(329, "Stratholme", "Baron Rivendare")).toBe("Stratholme: Service Gate");

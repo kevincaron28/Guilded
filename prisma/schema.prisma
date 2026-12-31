@@ -1025,6 +1025,8 @@ model GuildSettings {
   raidTempRoles            Boolean   @default(true)
   // The Class & role button on raid sign-up posts. Officers turn it off.
   raidClassRole            Boolean   @default(true)
+  // Open raids (services/open-raid.ts): off = any member may post one; on = Raid Leaders and above only.
+  openRaidsLeadersOnly     Boolean   @default(false)
   // Extra EP proposed when every planned boss of a raid dies.
   epCompletionBonus        Int       @default(0)
   // Weekly guild report posted to the notify channel.

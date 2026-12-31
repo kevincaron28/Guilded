@@ -8,7 +8,8 @@ import { hasPermission, isCoreOfficer } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { createRaidService } from "../services/raid.js";
 import { RAID_PRESETS } from "../services/raid-presets.js";
-import { formatRaidTime, parseRaidTime } from "../services/raid-time.js";
+import { formatRaidTime, parseRaidTime, typedRaidTime, unclearMorning } from "../services/raid-time.js";
+import { askMorningOrEvening } from "./morning-evening.js";
 import { createCoreApplicationChannel } from "../services/core-channels.js";
 import { syncCoreRoster } from "../services/raid-core.js";
 import { cleanCharacterName } from "../services/character-display.js";
@@ -97,9 +98,9 @@ const DENIED = { en: "Only Officers and Guild Masters can use these tools.", fr:
 
 // A raid's buttons also answer the officers of the raid's own core (2 December 2026); a core's buttons answer Raid Leaders
 // and that core's officers, as /core edit does (21 December 2026). Checked only for a member who holds some role beyond
-// @everyone, so a plain member's click still costs no database read. An open raid's signup controls (sig*) also answer the
-// raid's leader and the member who posted it, as its leader panel does.
-const SIGNUP_ACTIONS = new Set(["sig", "sig-p", "sig-out", "sig-bench", "sig-up"]);
+// @everyone, so a plain member's click still costs no database read. An open raid's signup controls (sig*) and edit form also
+// answer the raid's leader and the member who posted it, as its leader panel does.
+const LEADER_ACTIONS = new Set(["edit", "sig", "sig-p", "sig-out", "sig-bench", "sig-up"]);
 async function raidCoreOfficerAccess(interaction: OfficerInteraction, deps: OfficerDeps, kind: string, entityId: string, action = ""): Promise<boolean> {
   const member = interaction.member;
   if (!member || !interaction.guild) return false;
@@ -118,7 +119,7 @@ async function raidCoreOfficerAccess(interaction: OfficerInteraction, deps: Offi
     const raid = await deps.db.raid.findFirst({ where: { id: entityId, guildId }, select: { core: { select: { officerRoleId: true } } } });
     if (isCoreOfficer(member as never, raid?.core ?? null)) return true;
   }
-  if (!SIGNUP_ACTIONS.has(action)) return false;
+  if (!LEADER_ACTIONS.has(action)) return false;
   const guildId = await deps.guildIdFor(interaction);
   const raid = await deps.db.raid.findFirst({ where: { id: entityId, guildId }, select: { open: true, createdBy: true, leaderMemberId: true } });
   if (!raid?.open) return false;
@@ -212,7 +213,8 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
         const size = [raid.tankLimit, raid.healerLimit, raid.dpsLimit].every(limit => limit !== null) ? String(raid.tankLimit! + raid.healerLimit! + raid.dpsLimit!) : "";
         await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("raid", raid.id)).setTitle(pick(lang, "Edit raid details", "Modifier le raid")).addComponents(
           field("title", pick(lang, "Title", "Titre"), raid.title, true),
-          field("time", pick(lang, "Date and time (e.g. friday 8pm)", "Date et heure (ex. vendredi 20h)"), formatRaidTime(raid.scheduledAt, timezone, lang), true),
+          // Prefilled in a form the time reader takes back, so changing only the hour works.
+          field("time", pick(lang, "Date and time (e.g. friday 8pm)", "Date et heure (ex. vendredi 20h)"), typedRaidTime(raid.scheduledAt, timezone), true),
           field("size", pick(lang, "Raid size (10/20/25/30/40, blank = keep)", "Taille (10/20/25/30/40, vide = garder)"), size, false, TextInputStyle.Short, 3),
           field("notes", pick(lang, "Notes", "Notes"), raid.description ?? "", false, TextInputStyle.Paragraph, 1000)));
         return;
@@ -590,7 +592,7 @@ export function resolveRole(value: string, roles: { cache: { values(): Iterable<
 export async function handleOfficerModal(interaction: ModalSubmitInteraction, deps: OfficerDeps = defaultOfficerDeps): Promise<void> {
   const id = parseOfficerModalId(interaction.customId);
   if (!id) return;
-  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId, id.kind === "raid" ? "edit" : "")) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
   const guildId = await deps.guildIdFor(interaction);
   const lang = await deps.languageFor(guildId);
   const missing = pick(lang, "That raid or core is not on this server any more.", "Ce raid ou ce core n'est plus sur ce serveur.");
@@ -605,9 +607,17 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
       const timeText = interaction.fields.getTextInputValue("time").trim();
       const sizeText = interaction.fields.getTextInputValue("size").trim();
       const notes = interaction.fields.getTextInputValue("notes").trim();
-      const preset = sizeText ? SIZES.get(Number(sizeText)) : undefined;
-      if (sizeText && !preset) throw new Error(pick(lang, "Raid size must be 10, 20, 25, 30 or 40.", "La taille doit être 10, 20, 25, 30 ou 40."));
-      const scheduledAt = timeText && timeText !== formatRaidTime(raid.scheduledAt, timezone, lang) ? parseRaidTime(timeText, timezone) : undefined;
+      // The size left as it was keeps the raid's own seats: Hyjal Summit's 5 healers went back to 4 when only the hour was changed.
+      const seats = [raid.tankLimit, raid.healerLimit, raid.dpsLimit];
+      const sameSize = seats.every(limit => limit != null) && Number(sizeText) === seats.reduce<number>((sum, limit) => sum + limit!, 0);
+      const preset = sizeText && !sameSize ? SIZES.get(Number(sizeText)) : undefined;
+      if (sizeText && !sameSize && !preset) throw new Error(pick(lang, "Raid size must be 10, 20, 25, 30 or 40.", "La taille doit être 10, 20, 25, 30 ou 40."));
+      let scheduledAt = timeText && timeText !== typedRaidTime(raid.scheduledAt, timezone) && timeText !== formatRaidTime(raid.scheduledAt, timezone, lang) ? parseRaidTime(timeText, timezone) : undefined;
+      if (scheduledAt && unclearMorning(timeText)) {
+        const asked = await askMorningOrEvening(interaction, scheduledAt, timezone, lang);
+        if (!asked) { await interaction.editReply({ content: pick(lang, "Nothing was changed: the question expired.", "Rien n'a été modifié : la question a expiré."), components: [] }); return; }
+        scheduledAt = asked;
+      }
       const updated = await createRaidService(deps.db).edit(raid.id, guildId, {
         ...(title && title !== raid.title ? { title } : {}),
         ...(scheduledAt ? { scheduledAt } : {}),
@@ -619,7 +629,7 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
         after: { title: updated.title, scheduledAt: updated.scheduledAt.toISOString(), ...(preset ? { size: preset.raidSize } : {}) }
       });
       await deps.refreshRaid(interaction, guildId, raid.id);
-      await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${updated.title}**` });
+      await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${updated.title}**${scheduledAt ? ` · <t:${Math.floor(updated.scheduledAt.getTime() / 1000)}:F>` : ""}`, components: [] });
       return;
     }
     const core = await deps.db.raidCore.findFirst({ where: { id: id.entityId, guildId } });

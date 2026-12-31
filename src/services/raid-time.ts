@@ -73,6 +73,40 @@ function parseClock(text: string): [number, number] | null {
   return [hour, minute];
 }
 
+/** A start time typed alone in a form: "7pm", "7 p.m.", "19:00", "19 h 30", "7". `unclear`: a morning hour on a 24-hour clock ("7:00", "7h")
+ *  with no am or pm. Most raids are in the evening, so the caller asks which one is meant (a core typed as 7:00 was once planned for 7 AM). */
+export function readStartTime(text: string): { hour: number; minute: number; unclear: boolean } | null {
+  const tidy = text.trim().toLowerCase().replace(/^(at|à)\s+/, "").replace(/([ap])\.?\s?m\.?$/, "$1m").replace(/\s*([:h])\s*/g, "$1");
+  const clock = parseClock(tidy);
+  if (!clock) return null;
+  return { hour: clock[0], minute: clock[1], unclear: clock[0] >= 1 && clock[0] <= 11 && !tidy.endsWith("am") };
+}
+
+/** A whole typed date and time ("friday 7:00") that ends in a morning hour with no am or pm. A full date ("2027-01-02 07:00") is meant as it is. */
+export function unclearMorning(text: string): boolean {
+  if (/^\s*\d{4}-\d{2}-\d{2}/.test(text)) return false;
+  const clock = text.match(/(?:^|\s)(\d{1,2}(?:[:h]\d{2}|h)?)\s*$/i)?.[1];
+  return !!clock && /[:h]/i.test(clock) && readStartTime(clock)?.unclear === true;
+}
+
+/** "2027-01-02 19:00" in the server's time zone: what a form's date box holds, and parseRaidTime reads back. */
+export function typedRaidTime(date: Date, timeZone: string): string {
+  const at = localParts(date, timeZone), two = (value: number) => String(value).padStart(2, "0");
+  return `${at.year}-${two(at.month)}-${two(at.day)} ${two(at.hour)}:${two(at.minute)}`;
+}
+
+/** The next `count` days in the server's time zone, today first: "2027-01-01", with a day name for a menu. */
+export function nextDays(timeZone: string, count: number, lang: "en" | "fr", now = new Date()): { value: string; label: string }[] {
+  const today = localParts(now, timeZone);
+  const name = new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+  return Array.from({ length: count }, (_, offset) => {
+    const day = new Date(Date.UTC(today.year, today.month - 1, today.day + offset, 12));
+    const text = lang === "fr" ? name.format(day).replace(/ 1 /, " 1er ") : name.format(day);
+    const near = offset === 0 ? (lang === "fr" ? "Aujourd'hui · " : "Today · ") : offset === 1 ? (lang === "fr" ? "Demain · " : "Tomorrow · ") : "";
+    return { value: day.toISOString().slice(0, 10), label: near + (near ? text : text.charAt(0).toUpperCase() + text.slice(1)) };
+  });
+}
+
 function addDays(parts: LocalParts, days: number): { year: number; month: number; day: number } {
   const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };

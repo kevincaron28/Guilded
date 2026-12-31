@@ -30,18 +30,21 @@ const isRaidLeaderRole = (interaction: { member: unknown }) => {
   return !!member && typeof member.permissions?.has === "function" && hasPermission(member, "raidLeader");
 };
 
+/** Why this person can't post an open raid right now, or null. Raid Leaders and above always can. */
+export async function openRaidRefusal(guildId: string, userId: string, leads: boolean, settings: { openRaidsLeadersOnly?: boolean | null } | null, lang: Lang): Promise<string | null> {
+  if (leads) return null;
+  if (settings?.openRaidsLeadersOnly) return t(lang, "openRaid.leadersOnly");
+  const planned = await prisma.raid.count({ where: { guildId, open: true, createdBy: userId, status: { in: ["PLANNED", "ACTIVE"] }, isTest: false } });
+  return planned >= OPEN_RAIDS_PER_MEMBER ? t(lang, "openRaid.tooMany", { count: planned }) : null;
+}
+
 /** /raid open: any member posts a guild raid with no core, a loot method and (by default) themselves as its leader. */
 export async function executeOpenRaid(interaction: ChatInputCommandInteraction, context: { guildId: string; memberId: string }): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const settings = await guildService.getSettings(context.guildId);
   const lang = asLang(settings?.language);
-  if (!isRaidLeaderRole(interaction)) {
-    const planned = await prisma.raid.count({ where: { guildId: context.guildId, open: true, createdBy: interaction.user.id, status: { in: ["PLANNED", "ACTIVE"] }, isTest: false } });
-    if (planned >= OPEN_RAIDS_PER_MEMBER) {
-      await interaction.editReply({ content: t(lang, "openRaid.tooMany", { count: planned }) });
-      return;
-    }
-  }
+  const refusal = await openRaidRefusal(context.guildId, interaction.user.id, isRaidLeaderRole(interaction), settings, lang);
+  if (refusal) { await interaction.editReply({ content: refusal }); return; }
   const loot = interaction.options.getString("loot");
   const lootMethod = isOpenRaidLoot(loot) ? loot : DEFAULT_OPEN_RAID_LOOT;
   const lead = interaction.options.getBoolean("lead") ?? true;
@@ -92,7 +95,8 @@ export function leaderPanel(raidId: string, status: string, lang: Lang): ActionR
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       b("STEPDOWN", "openRaid.panel.stepDown", ButtonStyle.Secondary, !planned && !active),
       b("CANCEL", "openRaid.panel.cancel", ButtonStyle.Danger, !planned),
-      // The officer tools' signup controls (remove, bench, move up), which also answer the raid's leader and poster.
+      // The officer tools' edit form and signup controls (remove, bench, move up), which also answer the raid's leader and poster.
+      new ButtonBuilder().setCustomId(officerId("raid", raidId, "edit")).setLabel(t(lang, "openRaid.panel.edit")).setStyle(ButtonStyle.Secondary).setDisabled(!planned),
       new ButtonBuilder().setCustomId(officerId("raid", raidId, "sig")).setLabel(lang === "fr" ? "👥 Inscrits" : "👥 Signups").setStyle(ButtonStyle.Secondary).setDisabled(!planned))
   ];
 }

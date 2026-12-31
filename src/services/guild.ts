@@ -132,6 +132,7 @@ export function createGuildService(database: PrismaClient) {
       raidRemindMe?: boolean;
       raidSupplies?: boolean;
       raidClassRole?: boolean;
+      openRaidsLeadersOnly?: boolean;
       epCompletionBonus?: number;
       notifyChannelId?: string | null;
       dungeonChannelId?: string | null;

@@ -8,6 +8,26 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  ["No item open yet. MS > OS rolls, +1."] = "Aucun objet ouvert pour l'instant. Jets MS > OS, +1.",
+  ["No item open yet. EPGP priority."] = "Aucun objet ouvert pour l'instant. Priorit\195\169 EPGP.",
+  ["No item is open for answers."] = "Aucun objet n'est ouvert aux r\195\169ponses.",
+  ["Only officers can hand out loot."] = "Seuls les officiers peuvent donner le butin.",
+  ["%s: cancelled."] = "%s : annul\195\169.",
+  ["%s from an earlier session ran out while you were away and was dropped."] = "%s, ouvert dans une session pr\195\169c\195\169dente, a expir\195\169 pendant ton absence et a \195\169t\195\169 abandonn\195\169.",
+  ["%s was restored after the reload%s."] = "%s a \195\169t\195\169 restaur\195\169 apr\195\168s le rechargement%s.",
+  ["Open item"] = "Ouvrir l'objet",
+  ["Award first in line"] = "Attribuer au premier",
+  ["Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."] = "MS d'abord, puis le moins de +1 dans ce raid, puis un jet. Un gain MS compte +1.",
+  ["Every item has its set price. The highest PR that wants it gets it and pays that price."] = "Chaque objet a son prix fixe. Le plus haut PR qui le veut l'obtient et paie ce prix.",
+  ["Members without the addon whisper you: want, os or pass."] = "Les membres sans l'addon te chuchotent : want, os ou pass.",
+  ["MS > OS +1"] = "MS > OS +1",
+  ["main spec before off-spec, then the fewest +1, then a roll"] = "sp\195\169 principale avant secondaire, puis le moins de +1, puis un jet",
+  ["Priority loot"] = "Priorit\195\169 EPGP",
+  ["set prices: the highest PR that wants it gets it"] = "prix fixes : le plus haut PR qui le veut l'obtient",
+  ["No GP was recorded: this guild keeps points per raid core and none is picked. Pick it with /guilded core <name>, then /guilded gp %s %d %s."] = "Aucun GP enregistr\195\169 : cette guilde garde les points par core de raid et aucun n'est choisi. Choisis-le avec /guilded core <nom>, puis /guilded gp %s %d %s.",
+  ["No raid core is picked, so the winner's GP cannot be recorded. Pick it before the award: /guilded core <name>."] = "Aucun core de raid n'est choisi : les GP du gagnant ne peuvent pas \195\170tre enregistr\195\169s. Choisis-le avant d'attribuer : /guilded core <nom>.",
+  ["You won %s."] = "Tu as gagn\195\169 %s.",
   -- Rolls that end on a timer (Modules/LootRoll.lua).
   ["%d seconds left to roll: %s."] = "Encore %d secondes pour lancer les d\195\169s : %s.",
   ["Nobody rolled in time: %s."] = "Personne n'a lanc\195\169 les d\195\169s \195\160 temps : %s.",
@@ -1749,6 +1769,26 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  ["No item open yet. MS > OS rolls, +1."] = "Noch kein Gegenstand offen. MS > OS-W\195\188rfe, +1.",
+  ["No item open yet. EPGP priority."] = "Noch kein Gegenstand offen. EPGP-Priorit\195\164t.",
+  ["No item is open for answers."] = "Kein Gegenstand ist f\195\188r Antworten offen.",
+  ["Only officers can hand out loot."] = "Nur Offiziere k\195\182nnen Beute vergeben.",
+  ["%s: cancelled."] = "%s: abgebrochen.",
+  ["%s from an earlier session ran out while you were away and was dropped."] = "%s aus einer fr\195\188heren Sitzung ist w\195\164hrend deiner Abwesenheit abgelaufen und wurde verworfen.",
+  ["%s was restored after the reload%s."] = "%s wurde nach dem Neuladen wiederhergestellt%s.",
+  ["Open item"] = "Gegenstand \195\182ffnen",
+  ["Award first in line"] = "An Ersten vergeben",
+  ["Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."] = "Erst MS, dann die wenigsten +1 im Raid, dann ein Wurf. Ein MS-Gewinn z\195\164hlt +1.",
+  ["Every item has its set price. The highest PR that wants it gets it and pays that price."] = "Jeder Gegenstand hat seinen festen Preis. Der h\195\182chste PR, der ihn will, bekommt ihn und zahlt ihn.",
+  ["Members without the addon whisper you: want, os or pass."] = "Mitglieder ohne Addon fl\195\188stern dir: want, os oder pass.",
+  ["MS > OS +1"] = "MS > OS +1",
+  ["main spec before off-spec, then the fewest +1, then a roll"] = "Haupt- vor Zweitspezialisierung, dann die wenigsten +1, dann ein Wurf",
+  ["Priority loot"] = "EPGP-Priorit\195\164t",
+  ["set prices: the highest PR that wants it gets it"] = "feste Preise: der h\195\182chste PR, der ihn will, bekommt ihn",
+  ["No GP was recorded: this guild keeps points per raid core and none is picked. Pick it with /guilded core <name>, then /guilded gp %s %d %s."] = "Keine GP gespeichert: Diese Gilde f\195\188hrt Punkte pro Stammgruppe und keine ist gew\195\164hlt. W\195\164hle sie mit /guilded core <Name>, dann /guilded gp %s %d %s.",
+  ["No raid core is picked, so the winner's GP cannot be recorded. Pick it before the award: /guilded core <name>."] = "Keine Stammgruppe gew\195\164hlt: Die GP des Gewinners k\195\182nnen nicht gespeichert werden. W\195\164hle sie vor der Vergabe: /guilded core <Name>.",
+  ["You won %s."] = "Du hast %s gewonnen.",
   -- Rolls that end on a timer (Modules/LootRoll.lua).
   ["%d seconds left to roll: %s."] = "Noch %d Sekunden zum W\195\188rfeln: %s.",
   ["Nobody rolled in time: %s."] = "Niemand hat rechtzeitig gew\195\188rfelt: %s.",
@@ -4237,7 +4277,7 @@ local DE = {
   ["Rating"] = "Wertung",
   ["Season %s"] = "Saison %s",
   ["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duelle: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d.",
-  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Alle werden ab dem ersten Duell gerankt.",
+  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Rang ab dem ersten Duell.",
   ["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Deine Bilanz: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d. Klicke auf einen Spieler, um deine Bilanz gegen ihn zu sehen.",
   ["You have not duelled %s in this season."] = "Du hast dich in dieser Saison nicht mit %s duelliert.",
   -- 9.3.1 UI polish
@@ -5038,6 +5078,26 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  ["No item open yet. MS > OS rolls, +1."] = "Ning\195\186n objeto abierto todav\195\173a. Tiradas MS > OS, +1.",
+  ["No item open yet. EPGP priority."] = "Ning\195\186n objeto abierto todav\195\173a. Prioridad EPGP.",
+  ["No item is open for answers."] = "Ning\195\186n objeto est\195\161 abierto a respuestas.",
+  ["Only officers can hand out loot."] = "Solo los oficiales pueden repartir el bot\195\173n.",
+  ["%s: cancelled."] = "%s: cancelado.",
+  ["%s from an earlier session ran out while you were away and was dropped."] = "%s, de una sesi\195\179n anterior, venci\195\179 mientras no estabas y se descart\195\179.",
+  ["%s was restored after the reload%s."] = "%s se restaur\195\179 tras la recarga%s.",
+  ["Open item"] = "Abrir objeto",
+  ["Award first in line"] = "Otorgar al primero",
+  ["Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."] = "Primero MS, luego menos +1 en la banda, luego una tirada. Ganar en MS suma +1.",
+  ["Every item has its set price. The highest PR that wants it gets it and pays that price."] = "Cada objeto tiene su precio fijo. El PR m\195\161s alto que lo quiera se lo lleva y paga ese precio.",
+  ["Members without the addon whisper you: want, os or pass."] = "Los miembros sin el addon te susurran: want, os o pass.",
+  ["MS > OS +1"] = "MS > OS +1",
+  ["main spec before off-spec, then the fewest +1, then a roll"] = "principal antes que secundaria, luego menos +1, luego una tirada",
+  ["Priority loot"] = "Prioridad EPGP",
+  ["set prices: the highest PR that wants it gets it"] = "precios fijos: se lo lleva el PR m\195\161s alto que lo quiera",
+  ["No GP was recorded: this guild keeps points per raid core and none is picked. Pick it with /guilded core <name>, then /guilded gp %s %d %s."] = "No se registraron GP: esta hermandad lleva los puntos por equipo de banda y no hay ninguno elegido. El\195\173gelo con /guilded core <nombre> y luego /guilded gp %s %d %s.",
+  ["No raid core is picked, so the winner's GP cannot be recorded. Pick it before the award: /guilded core <name>."] = "No hay equipo de banda elegido: los GP del ganador no se pueden registrar. El\195\173gelo antes de otorgar: /guilded core <nombre>.",
+  ["You won %s."] = "Has ganado %s.",
   -- Rolls that end on a timer (Modules/LootRoll.lua).
   ["%d seconds left to roll: %s."] = "Quedan %d segundos para tirar: %s.",
   ["Nobody rolled in time: %s."] = "Nadie tir\195\179 a tiempo: %s.",
@@ -6168,7 +6228,7 @@ local ES = {
   ["Linked to Discord as %s"] = "Vinculado con Discord como %s",
   ["Reported, not confirmed"] = "Informado, sin confirmar",
   ["Live timer"] = "Cron\195\179metro",
-  ["Card art"] = "Ilustraci\195\179n",
+  ["Card art"] = "Arte",
   ["Shows the dungeon's painting behind the result card. Turn it off to save a little memory."] = "Muestra la pintura de la mazmorra detr\195\161s de la tarjeta de resultado. Desact\195\173vala para ahorrar algo de memoria.",
   ["Loaded. /guilded help for commands - raid '%s' is still active."] = "Cargado. /guilded help muestra los comandos - la banda '%s' sigue activa.",
   ["Loaded. /guilded help for commands."] = "Cargado. /guilded help muestra los comandos.",
@@ -6491,7 +6551,7 @@ local ES = {
   ["Raid name"] = "Nombre",
   ["Raid night"] = "Noche de banda",
   ["Raid running: %s (%d seen in your group)"] = "Banda en curso: %s (%d vistos en tu grupo)",
-  ["Raid status"] = "Estado de la banda",
+  ["Raid status"] = "Estado de banda",
   ["Raid target icon on your target"] = "Icono de objetivo de banda en tu objetivo",
   ["Read the in-game guild calendar so the answers reach Discord, and make in-game events for your Discord raids."] = "Lee el calendario de hermandad para enviar las respuestas a Discord y crea eventos en el juego para tus bandas de Discord.",
   ["Reading the guild calendar..."] = "Leyendo el calendario de hermandad...",
@@ -9529,7 +9589,7 @@ FR["Not counted on the ladder."] = "Non compt\195\169 au classement."
 FR["Rating"] = "Cote"
 FR["Season %s"] = "Saison %s"
 FR["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duels : %d victoires, %d d\195\169faites (%d%%), s\195\169rie %s, cote %d."
-FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 \195\160 chaque saison. Tout le monde est class\195\169 d\195\168s le premier duel."
+FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 chaque saison. Tous class\195\169s d\195\168s le premier duel."
 FR["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Ton bilan : victoires %d, d\195\169faites %d (%d%%), s\195\169rie %s, cote %d. Clique sur un joueur pour voir ton bilan contre lui."
 FR["You have not duelled %s in this season."] = "Tu n'as pas affront\195\169 %s cette saison."
 -- World PvP places and the map probe

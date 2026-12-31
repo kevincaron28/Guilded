@@ -2,16 +2,17 @@
 
 The hosted bot lets guilds use the same running Guilded bot for free. Your guild
 does not need to download the bot, create a database, or keep a computer running.
-Every server starts on Guilded Lite right away; full Guilded needs the Guilded owner's
-approval for each Discord server, given by hand or automatically once a server is
-set up and active (see below). Hosting capacity is limited, so approval is not guaranteed.
+Every server gets at least Guilded Lite right away; full Guilded needs an approval
+for each Discord server, given by hand by the Guilded owner or automatically when the
+host has turned that on (see below). Hosting capacity is limited, so approval is not guaranteed.
 
 **[Add Guilded to your server](https://discord.com/oauth2/authorize?client_id=1552633893587394590&scope=bot+applications.commands&integration_type=0&permissions=2270826941508694)**
 
-Adding the bot puts your server on **Guilded Lite** straight away and sends KCaron a
-request. **Full Guilded unlocks with KCaron's approval.** When the host has turned on
-automatic approval, it also unlocks by itself after a few days once you ran
-`/setup start`, your server has a few members and someone used Guilded that week.
+**When automatic approval is on and there is room**, full Guilded works as soon as you
+add the bot, or after a few days of normal use, depending on how the host set it.
+**Otherwise** your server starts on **Guilded Lite** straight away, KCaron gets a request,
+and full Guilded unlocks with KCaron's approval. The bot's welcome message says when
+your server is on Lite.
 
 ## What Guilded Lite includes
 
@@ -38,8 +39,8 @@ The hosted bot is free. Optional support never buys approval or priority.
 
 1. Open the **Add Guilded to your server** link above as a server
    owner or someone allowed to manage your server.
-2. Guilded starts on Lite (see above) and sends its application owner a private
-   Discord message with **Approve** and **Block** buttons. You can run
+2. Unless it is approved automatically, Guilded starts on Lite (see above) and sends its
+   application owner a private Discord message with **Approve** and **Block** buttons. You can run
    `/setup start` for roles and channels now; the rest unlocks on approval.
    The owner can also preapprove your server ID and send a server-specific invite.
    When the server is approved from that message, Guilded sends **the server's owner**
@@ -67,20 +68,22 @@ do not work there. Reapproval does not erase saved guild data.
 L'addon Guilded fonctionne sans Discord. Pour les inscriptions aux raids,
 les classements connectés et les activités Discord, votre guilde peut demander
 l'accès au bot hébergé. Aucun hébergement ni base de données n'est à créer
-pour une guilde approuvée. Le serveur commence en Guilded Lite tout de suite; tout
-Guilded se débloque avec l'approbation de KCaron, ou automatiquement après quelques
-jours si l'hôte l'a activé et que le serveur est configuré et actif.
+pour une guilde approuvée. Quand l'approbation automatique est active et qu'il reste
+de la place, tout Guilded fonctionne dès l'ajout du bot, ou après quelques jours
+d'utilisation normale. Sinon, le serveur commence en Guilded Lite tout de suite et tout
+Guilded se débloque avec l'approbation de KCaron. Le message d'accueil du bot indique
+si le serveur est en Lite.
 
 1. Un propriétaire ou gestionnaire du serveur utilise **Add Guilded to your server**.
-2. Le serveur passe tout de suite en **Guilded Lite** (50 serveurs au plus) :
+2. Sans approbation automatique, le serveur passe tout de suite en **Guilded Lite** (50 serveurs au plus) :
    `/setup start` pour les rôles et les salons, `/help`, `/mod faq`, `/report bug`,
    `/dungeon group` et les inscriptions `/raid` simples (sans core ni répétition).
    L'approbation de KCaron débloque tout le reste : synchronisation de l'addon,
    EPGP, saisons, activités, page de guilde et tâches planifiées.
    Un serveur Lite sans aucune commande pendant 30 jours reçoit un avis; sans
    commande dans les 7 jours suivants, Guilded quitte le serveur pour libérer la place.
-   Le plafond est de **cinq serveurs, celui du propriétaire inclus**; les places
-   dépendent de la capacité disponible. Aucun délai d'admission n'est garanti.
+   Le nombre de serveurs approuvés est limité; les places dépendent de la capacité
+   disponible. Aucun délai d'admission n'est garanti.
 3. Après l'accord, lancez `/setup start`, choisissez la langue et les fonctions,
    puis contrôlez `/setup start status:true`. Placez le rôle du bot au-dessus
    des rôles qu'il doit attribuer.
@@ -118,8 +121,8 @@ for the answer. Keep private officer information out of public FAQ entries.
 ### Approve from Discord
 
 `npm run pilot -- request-link` prints the invitation you can share with applicants.
-Inviting requests access; it never grants approval. New servers start on Guilded Lite
-(see above) until the Discord application's owner clicks **Approve** in the bot's DM.
+Unless automatic approval is on (below), inviting requests access and never grants
+approval: new servers start on Guilded Lite (see above) until the Discord application's owner clicks **Approve** in the bot's DM.
 `HOSTED_LITE_LIMIT` (default 50, separate from `HOSTED_GUILD_LIMIT`) caps how many
 waiting servers get Lite; `0` restores the old behaviour (no access until approved).
 Lite servers get only the Lite command list (`src/commands/lite.ts`); any other
@@ -130,7 +133,7 @@ For team-owned applications, only the team's owner receives and can use these bu
 The DM shows the server name, ID, owner ID and member count. Names are unverified
 labels; verify the ID before admitting a server.
 
-Approval respects the five-server cap, saves to `.env.local`, updates access
+Approval respects `HOSTED_GUILD_LIMIT`, saves to `.env.local`, updates access
 immediately and registers the setup commands without restarting. It then DMs the
 approved server's owner a bilingual welcome (`src/services/pilot-welcome.ts`); your
 confirmation says whether that DM was delivered. A closed DM never undoes the approval.
@@ -153,16 +156,28 @@ approves a Lite server by itself once it has been on Lite that many days, ran `/
 (default 5) and used a command in the last 7 days. Your request DM shows the date; **Block**
 before then is the veto. An automatic approval follows the same path as the button (saved to
 `.env.local`, commands registered, owner welcome) and sends you a DM with the server, its member
-count and `npm run pilot -- revoke ID`. It respects `HOSTED_GUILD_LIMIT` (raise it, up to 100,
+count, a **Block** button and `npm run pilot -- revoke ID`. It respects `HOSTED_GUILD_LIMIT` (raise it, up to 100,
 to leave room); when full, waiting servers stay on Lite. Restart the bot after editing these values.
 
 **Instant approval** (owner decision, 12 December 2026): `HOSTED_AUTO_APPROVE_INSTANT=true`
 approves a server the moment the bot joins it, with no wait, member count or `/setup start`
 condition, and approves every server already waiting at the next startup or hourly sweep. You
-get the same automatic-approval DM with the revoke command. `HOSTED_GUILD_LIMIT` still applies:
-when it is full, the server gets the usual request DM and waits. Block still leaves a server for good.
+get the same automatic-approval DM with its **Block** button and the revoke command.
+`HOSTED_GUILD_LIMIT` still applies: when it is full, you get the usual request DM and the server waits.
 
-Pending, Lite and block decisions and delivered-message IDs live in
+**What you take away stays away.** Automatic approval never gives a server back what you removed,
+also after a restart, an hourly check or a new invite:
+
+| You did this | What happens |
+| --- | --- |
+| **Block**, on a request or on an automatic approval | Access ends, the bot leaves, and leaves again on every new invite |
+| `/guilded-console`, Toggle approval tier (to Lite) | The server stays on Lite until you approve it |
+| `/guilded-console`, Leave server | The bot leaves; a new invite sends you a request and waits |
+| `npm run pilot -- revoke ID`, then a restart | The server goes to Lite and you get a request with **Approve** and **Block** |
+
+Your own approval (button, console or command) is what gives access back.
+
+Pending, Lite, approved, removed and block decisions and delivered-message IDs live in
 `backups/pilot-requests.json` (private, preserved by deployment). Back up this
 file alongside `.env.local`. There are at most 100 pending requests; additional
 unapproved invites are left until that queue is reduced. Already-approved guilds
@@ -182,8 +197,7 @@ npm run pilot -- approve DISCORD_SERVER_ID
 
 These commands edit only `HOSTED_PILOT` and `HOSTED_GUILD_IDS` in `.env.local`.
 The primary `DISCORD_GUILD_ID` is always approved. Approve any existing personal
-test server you intend to retain before restarting. Do not automatically approve
-every server the bot happens to be in. The default `HOSTED_GUILD_LIMIT=5` counts
+test server you intend to retain before restarting. The default `HOSTED_GUILD_LIMIT=5` counts
 the primary server and rejects excess approvals.
 
 On Oracle, apply changes with `sudo systemctl restart guilded` and verify
@@ -216,10 +230,11 @@ approval changes made only in a local checkout do not update Oracle.
 
 ### Pilot rollout and optional support
 
-Start by approving only a couple of additional guilds. The five-server cap
+Start by approving only a couple of additional guilds. `HOSTED_GUILD_LIMIT`
 includes the owner's server and any approved test server; it is a safety ceiling,
 not a target that must be filled. Check each guild's setup, pairing and activity
-before approving the next one. No guild is approved automatically; Lite is not approval.
+before approving the next one, or before raising the limit when automatic approval is on.
+Lite is not approval.
 
 [Support Guilded](SUPPORT_GUILDED.md) explains voluntary support. Donations do
 not unlock the addon, hosted approval, extra permissions or a guaranteed uptime.

@@ -38,12 +38,14 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "
 const seconds = (clock: string) => clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
 
 const byName = new Map(ROUTE_BOSSES.map((route) => [localDungeonName({ instanceId: route.instanceId, routeKey: route.key, dungeonName: route.name } as never, "en"), route]));
+const targets = new Map<string, number>();
 function readRun(id: string, html: string): { run: LeaderRun; score: number | null } | null {
   const name = plain(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? "");
   const route = byName.get(name);
   const tile = (key: string) => plain(new RegExp(`<div class="k">${key}</div><div class="v">([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "");
   const clock = tile("Time");
   if (!route || !/^\d+(:\d\d)+$/.test(clock)) { console.log("skip run", name, clock); return null; }
+  const goal = /target (\d+(?::\d\d)+)/.exec(html)?.[1]; if (goal) targets.set(route.key, seconds(goal));
   const durationSec = seconds(clock);
   const iso = /"datePublished":"([^"]+)"/.exec(html)?.[1];
   const day = /(\d{4}-\d\d-\d\d) UTC/.exec(html)?.[1];
@@ -85,6 +87,7 @@ const runs = read.map((row) => row.run).sort((a, b) => b.endedAt.getTime() - a.e
 
 const season2 = season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], S2, "current-v1", SCORING_V2, BOSS_SCORING_V2).rules;
 (season2 as { curve?: unknown }).curve = { version: 1, exponent: 0.75 };
+for (const route of season2.routes) { const live = targets.get(route.dungeonKey); if (live) route.targetSec = live; }
 const calendar: OfficialWindow[] = [{ number: 1, name: "Season 1", start: new Date("2026-11-04T23:00:00Z"), end: S2 }, { number: 2, name: "Season 2", start: S2, end: null, rules: snapshotRules(season2, S2) }];
 // The scores this branch works out from what the live run pages say, against the scores those pages print.
 const compared = read.filter((row) => row.run.endedAt >= S2 && row.score !== null).map((row) => ({ live: row.score!, here: rateRun(row.run, season2).score?.points ?? null, name: row.run.dungeonName, id: row.run.runId }));
@@ -153,7 +156,7 @@ const server = createServer((request, response) => { void (async () => {
 })().catch((error) => { console.log("page error", request.url, error); response.writeHead(500); response.end("error"); }); });
 await new Promise<void>((done) => server.listen(8811, "127.0.0.1", () => done()));
 
-const hero = pathOf(top[0]!);
+const hero = pathOf(top[0]!), heroHere = `/leaderboards/character/${encodeURIComponent(top[0]!.name)}`;
 const skipped = read.filter((row) => row.run.endedAt >= S2 && row.score).find((row) => { const all = ROUTE_BOSSES.find((r) => r.key === row.run.routeKey)!.bosses.filter((b) => !b.optional).length; return ((row.run.evidence as unknown as { encounters: unknown[] }).encounters.length) < all && row.run.players.every((p) => (p.level ?? 0) === 60); })?.run.runId;
 const full = read.filter((row) => row.run.endedAt >= S2 && row.score && row.score > 250 && row.score < 390 && row.run.instanceId === 289).sort((a, b) => b.score! - a.score!)[0]?.run.runId ?? runs[0]!.runId;
 const guild = [...guildList.values()].find((g) => /bec gold/i.test(g.name) && g.slug) ?? [...guildList.values()][0]!;
@@ -166,7 +169,7 @@ async function shoot(base: string, tag: string, langs: ("en" | "fr")[]) {
   for (const width of [390, 1280]) for (const lang of langs) {
     const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1, locale: lang }); await context.addInitScript("globalThis.__name = (f) => f");
     await Promise.all([0, 1, 2].map(async (lane) => { const page = await context.newPage(); const errors: string[] = []; page.on("pageerror", (error) => errors.push(String(error)));
-      for (const [index, [name, path]] of list.entries()) { if (index % 3 !== lane) continue;
+      for (const [index, [name, live]] of list.entries()) { if (index % 3 !== lane) continue; const path = name === "player" && tag === "new" ? heroHere : live;
         const url = `${base}${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
         try {
           const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 }); await page.waitForTimeout(500);
@@ -185,7 +188,7 @@ async function shoot(base: string, tag: string, langs: ("en" | "fr")[]) {
 await shoot("http://127.0.0.1:8811", "new", ["en", "fr"]);
 await shoot(LIVE, "live", ["en"]);
 // The menus open, as on a phone.
-for (const lang of ["en", "fr"]) for (const [name, path, open] of [["menu", "/leaderboards/raids/", ".hub-tabs summary"], ["picker", "/leaderboards/characters/", ".board-bar .pick summary"], ["filters", "/leaderboards/dungeons/", ".board-bar .pick:last-of-type summary"], ["gear", hero, ".pfold summary"]] as const) for (const width of [390, 1280]) {
+for (const lang of ["en", "fr"]) for (const [name, path, open] of [["menu", "/leaderboards/raids/", ".hub-tabs summary"], ["picker", "/leaderboards/characters/", ".board-bar .pick summary"], ["filters", "/leaderboards/dungeons/", ".board-bar .pick:last-of-type summary"], ["gear", heroHere, ".pfold summary"]] as const) for (const width of [390, 1280]) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1 }); await context.addInitScript("globalThis.__name = (f) => f"); const page = await context.newPage();
   await page.goto(`http://127.0.0.1:8811${path}?lang=${lang}`); const button = page.locator(open).first(); if (await button.count()) { await button.click(); await page.waitForTimeout(200); }
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

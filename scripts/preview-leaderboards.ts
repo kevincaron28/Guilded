@@ -228,7 +228,7 @@ const full = read.filter((row) => row.run.endedAt >= S2 && row.score && row.scor
 const guild = [...guildList.values()].find((g) => /bec gold/i.test(g.name) && g.slug) ?? [...guildList.values()][0]!;
 const list: [string, string][] = [["overview", "/leaderboards/"], ["dungeons", "/leaderboards/dungeons/"], ["dungeon", "/leaderboards/dungeons/?dungeon=289"], ["wings", "/leaderboards/dungeons/?dungeon=329"], ["wing", "/leaderboards/dungeons/?dungeon=329&wing=service"], ["dungeon-tanks", "/leaderboards/dungeons/?dungeon=289&role=TANK"],
   ["players", "/leaderboards/characters/"], ["player", hero], ["guilds", "/leaderboards/guilds/"], ["guild", `/leaderboards/guild/${guild.slug ?? guild.id}`], ["run", `/leaderboards/run/${full}`], ...(skipped ? [["run-skipped", `/leaderboards/run/${skipped}`] as [string, string]] : []), ["scoring", "/leaderboards/scoring/"],
-  ["pvp", "/leaderboards/pvp/"], ["duels", "/leaderboards/duels/"], ["raids", "/leaderboards/raids/"], ["raid", `/leaderboards/raids/${raidBoard.raids[0]?.instanceId ?? 3052}/`], ["levels", "/leaderboards/levels/"], ["roles", "/leaderboards/roles/?role=tank"]];
+  ["pvp", "/leaderboards/pvp/"], ["duels", "/leaderboards/duels/"], ["raids", "/leaderboards/raids/"], ["raid", `/leaderboards/raids/${raidBoard.raids[0]?.instanceId ?? 3052}/`], ["levels", "/leaderboards/levels/"], ["roles", "/leaderboards/roles/?role=tank"], ["roles-dps", "/leaderboards/roles/?role=dps"], ["roles-healer", "/leaderboards/roles/?role=healer"]].filter(([n]) => n.startsWith("roles-")) as [string, string][];
 const browser = await chromium.launch();
 const checks: Record<string, unknown>[] = [];
 async function shoot(base: string, tag: string, langs: ("en" | "fr")[]) {

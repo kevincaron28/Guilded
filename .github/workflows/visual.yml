@@ -36,7 +36,7 @@ jobs:
         shell: bash
         env:
           # Placeholders so the settings file loads: nothing connects anywhere with them.
-          APP_PREVIEW: '1'
+          APP_PREVIEW: ''
           DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
           DISCORD_TOKEN: placeholder
           DISCORD_CLIENT_ID: '1'

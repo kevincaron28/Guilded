@@ -20,10 +20,23 @@ jobs:
       - run: npm run prisma:generate
       - run: npx playwright install --with-deps chromium
       - run: npm run site:build
+        env:
+          GUILDED_WEBAPP: '0'
+      - name: The phone app for the web, before and after
+        run: |
+          (cd mobile && npm ci --no-audit --no-fund)
+          git fetch --depth=1 origin main && git worktree add ../old FETCH_HEAD
+          cp -r mobile/node_modules ../old/mobile/node_modules
+          (cd mobile && npx tsc --noEmit) || echo "::warning::type errors"
+          (cd mobile && EXPO_PUBLIC_GUILDED_WEB_URL=http://127.0.0.1:8821 node scripts/build-web.mjs ../webapp-new) &
+          (cd ../old/mobile && EXPO_PUBLIC_GUILDED_WEB_URL=http://127.0.0.1:8822 node scripts/build-web.mjs "$GITHUB_WORKSPACE/webapp-old") &
+          wait
+          ls webapp-new webapp-old
       - run: mkdir -p preview-out && npx tsx scripts/preview-leaderboards.ts 2>&1 | tee preview-out/log.txt; exit ${PIPESTATUS[0]}
         shell: bash
         env:
           # Placeholders so the settings file loads: nothing connects anywhere with them.
+          APP_PREVIEW: '1'
           DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
           DISCORD_TOKEN: placeholder
           DISCORD_CLIENT_ID: '1'

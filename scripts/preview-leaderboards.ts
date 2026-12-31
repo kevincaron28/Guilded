@@ -157,6 +157,71 @@ const server = createServer((request, response) => { void (async () => {
 })().catch((error) => { console.log("page error", request.url, error); response.writeHead(500); response.end("error"); }); });
 await new Promise<void>((done) => server.listen(8811, "127.0.0.1", () => done()));
 
+// ---- the phone app (its web build), before and after, fed by this branch's own answers -----------------------------------------
+const liveOnly = /^\/leaderboards\/(raids|levels|roles|summary|pvp|duels)\.json$|^\/leaderboards\/character\/[^/]+\/(sheet\.json|figure\.webp)$|^\/leaderboards\/icon\/|^\/players\/search\.json$|^\/g\//;
+function appServer(dir: string, port: number) {
+  const base = resolve(dir);
+  return new Promise<ReturnType<typeof createServer>>((done) => { const app2 = createServer((request, response) => { void (async () => {
+    const url = new URL(request.url!, `http://127.0.0.1:${port}`);
+    if (url.pathname.startsWith("/webapp")) {
+      const rest = url.pathname.replace(/^\/webapp\/?/, ""); let file = resolve(base, rest || "index.html"); if (!file.startsWith(base) || !existsSync(file)) file = resolve(base, "index.html");
+      const types: Record<string, string> = { ...mime, ".html": "text/html; charset=utf-8", ".wasm": "application/wasm", ".json": "application/json" };
+      response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }); response.end(readFileSync(file)); return;
+    }
+    if (liveOnly.test(url.pathname)) { const res = await fetch(LIVE + url.pathname + url.search, { headers: { "user-agent": "Mozilla/5.0 (preview build check)" } }); response.writeHead(res.status, { "content-type": res.headers.get("content-type") ?? "text/plain" }); response.end(Buffer.from(await res.arrayBuffer())); return; }
+    const file = resolve(root, "." + decodeURIComponent(url.pathname));
+    if (mime[extname(file)] && file.startsWith(root) && existsSync(file)) { response.writeHead(200, { "content-type": mime[extname(file)]! }); response.end(readFileSync(file)); return; }
+    const res = await app.respond({ method: "GET", path: url.pathname, query: url.searchParams, headers: { host: "localhost" } });
+    response.writeHead(res?.status ?? 404, { "content-type": res?.headers["content-type"] ?? "text/plain" }); response.end(res?.body ?? "");
+  })().catch((error) => { console.log("app server", request.url, String(error)); response.writeHead(500); response.end("error"); }); }); app2.listen(port, "127.0.0.1", () => done(app2)); });
+}
+if (process.env.APP_PREVIEW) {
+  const servers = [await appServer("webapp-new", 8821), await appServer("webapp-old", 8822)];
+  const first = top[0]!.name; const browser2 = await chromium.launch(); const seen: Record<string, unknown>[] = [];
+  const words = { en: { skip: "Skip", dungeons: "Dungeons", players: "Players", guilds: "Guilds", raids: "Raids", pvp: "PvP", duels: "Duels", race: "Race to 60", roles: "Role grades (beta)", how: "How scores work", filters: "Filters", role: "Role", gear: "Gear, talents and stats", follow: "Find and follow", back: "Back" },
+    fr: { skip: "Passer", dungeons: "Donjons", players: "Joueurs", guilds: "Guildes", raids: "Raids", pvp: "PvP", duels: "Duels", race: "Course au 60", roles: "Notes par rôle (bêta)", how: "Comment les scores sont calculés", filters: "Filtres", role: "Rôle", gear: "Équipement, talents et statistiques", follow: "Trouver et suivre", back: "Retour" } } as const;
+  const jobs: Promise<void>[] = [];
+  for (const tag of ["new", "old"] as const) for (const lang of tag === "new" ? ["en", "fr"] as const : ["en"] as const) for (const tall of [false, true]) jobs.push((async () => {
+    const W = words[lang], port = tag === "new" ? 8821 : 8822;
+    const context = await browser2.newContext({ viewport: { width: 390, height: tall ? 2600 : 760 }, deviceScaleFactor: tall ? 1 : 2, locale: lang === "fr" ? "fr-CA" : "en-CA", timezoneId: "America/Toronto" });
+    await context.addInitScript("globalThis.__name = (f) => f"); await context.addInitScript(`localStorage.setItem("guilded.mobile.intro.v1","1")`);
+    const page = await context.newPage(); const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 300))); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 300)); });
+    const shot = async (name: string) => {
+      await page.waitForTimeout(1200);
+      const facts = await page.evaluate((who) => {
+        const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        const all = [...document.querySelectorAll("*")].filter(visible);
+        const row = [...document.querySelectorAll("[aria-label]")].filter(visible).find((el) => (el.getAttribute("aria-label") ?? "").includes(who));
+        return { wide: all.filter((el) => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map((el) => (el.textContent ?? "").slice(0, 60)), cut: all.filter((el) => el.children.length === 0 && (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1 && (el.textContent ?? "").trim()).slice(0, 6).map((el) => (el.textContent ?? "").slice(0, 60)), firstRow: row ? Math.round(row.getBoundingClientRect().top) : null };
+      }, first).catch((e) => ({ failed: String(e).slice(0, 200) }));
+      seen.push({ tag, lang, tall, name, errors: errors.splice(0), ...facts });
+      await page.screenshot({ path: `${OUT}/app-${tag}-${name}-${lang}${tall ? "-long" : ""}.jpg`, type: "jpeg", quality: tall ? 60 : 75 });
+    };
+    const step = async (name: string, act: () => Promise<unknown>) => { try { await act(); await shot(name); } catch (error) { seen.push({ tag, lang, tall, name, failed: String(error).slice(0, 300), errors: errors.splice(0) }); await page.screenshot({ path: `${OUT}/app-${tag}-${name}-${lang}-failed.jpg`, type: "jpeg", quality: 50 }).catch(() => {}); } };
+    const press = (label: string | RegExp, nth = 0) => page.getByLabel(label).filter({ visible: true }).nth(nth).click({ timeout: 8000 });
+    const words2 = (label: string) => page.getByText(label, { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 });
+    const tab = (label: string) => page.getByRole("tab", { name: label }).filter({ visible: true }).first().click({ timeout: 8000 });
+    await step("open", async () => { await page.goto(`http://127.0.0.1:${port}/webapp/`, { waitUntil: "load", timeout: 60000 }); await page.waitForTimeout(3000); });
+    await step("stats", async () => { await words2("Stats"); await page.waitForTimeout(2500); });
+    if (tag === "old") {
+      await step("player", () => press(new RegExp(first)));
+      await step("duels", async () => { await press("Back"); await tab("Duels"); }); await step("raids", () => tab("Raids")); await step("pvp", () => tab("PvP")); await step("players", () => tab("Players"));
+    } else {
+      await step("menu", () => tab(lang === "fr" ? "Plus ▾" : "More ▾"));
+      await step("dungeons", () => tab(W.dungeons)); await step("dungeon", () => press(/^Scholomance/)); await step("run", () => press(/^\d+:\d\d/)); await step("scoring", () => words2(W.how));
+      await step("wings", async () => { await tab(W.dungeons).catch(() => {}); await press(W.back); await press(/^Scholomance/).catch(() => {}); await press(W.dungeons, 1).catch(() => {}); await press(/^Stratholme/); });
+      await step("wing-pick", () => press(lang === "fr" ? /Aile|Porte|Toutes/ : /Wing|Gate|All wings/));
+      await step("players", () => tab(W.players)); await step("filters", () => press(W.filters)); await step("role", () => press(W.role));
+      await step("search", () => words2("☆ " + W.follow)); await step("player", async () => { await press(W.players).catch(() => {}); await press(new RegExp(first)); }); await step("gear", async () => { await words2(W.gear); await page.waitForTimeout(2500); });
+      await step("guilds", async () => { await press(W.back); await tab(W.guilds); });
+      for (const key of ["raids", "pvp", "duels", "race", "roles"] as const) await step(key, async () => { await page.getByRole("tab").filter({ visible: true }).nth(4).click({ timeout: 8000 }); await words2(W[key]); await page.waitForTimeout(1200); });
+    }
+    await context.close();
+  })());
+  await Promise.all(jobs);
+  writeFileSync(`${OUT}/app-report.json`, JSON.stringify(seen, null, 1)); await browser2.close(); for (const s2 of servers) s2.close(); process.exit(0);
+}
+
 const hero = pathOf(top[0]!), heroHere = `/leaderboards/character/${encodeURIComponent(top[0]!.name)}`;
 const skipped = read.filter((row) => row.run.endedAt >= S2 && row.score).find((row) => { const all = ROUTE_BOSSES.find((r) => r.key === row.run.routeKey)!.bosses.filter((b) => !b.optional).length; return ((row.run.evidence as unknown as { encounters: unknown[] }).encounters.length) < all && row.run.players.every((p) => (p.level ?? 0) === 60); })?.run.runId;
 const full = read.filter((row) => row.run.endedAt >= S2 && row.score && row.score > 250 && row.score < 390 && row.run.instanceId === 289).sort((a, b) => b.score! - a.score!)[0]?.run.runId ?? runs[0]!.runId;

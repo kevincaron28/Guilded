@@ -1,5 +1,5 @@
 import { coreContext } from "../services/core-context.js";
-import { SlashCommandBuilder, type ChatInputCommandInteraction, MessageFlags } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder, StringSelectMenuBuilder, type ChatInputCommandInteraction, type MessageComponentInteraction, MessageFlags } from "discord.js";
 import { createLootService } from "../services/loot.js";
 import { notifications, notify } from "../services/notify.js";
 import { createWishlistService } from "../services/wishlist.js";
@@ -10,8 +10,9 @@ import { prisma } from "../database.js";
 import { hasCorePermission } from "../permissions.js";
 import { coreForRaid, effectiveRules, LOOT_MODE_LABEL } from "../services/core-rules.js";
 import { createItemValueService } from "../services/item-values.js";
-import { plusOneCounts, plusOneSnapshot, plusOneText } from "../services/core-loot.js";
+import { correctableAwards, correctAward, plusOneCounts, plusOneSnapshot, plusOneText } from "../services/core-loot.js";
 import { describePriority, priorityFor } from "../services/loot-priority.js";
+import { createAuditService } from "../services/audit.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
 import { LOOT_MODE_LABEL_FR } from "../services/core-rules.js";
@@ -42,8 +43,8 @@ export const lootCommand = new SlashCommandBuilder()
     .addIntegerOption((o) => o.setName("amount").setDescription("Bid amount").setMinValue(1).setRequired(true)))
   .addSubcommand((sub) => sub.setName("close").setDescription("Close an auction.")
     .addStringOption((o) => o.setName("auction").setDescription("Auction (start typing the item)").setAutocomplete(true).setRequired(true)))
-  .addSubcommand((sub) => sub.setName("priority").setDescription("Who gets an item by EPGP priority (highest PR wins), and its price.")
-    .addStringOption((o) => o.setName("item").setDescription("Item (pick a known one, or type)").setAutocomplete(true).setRequired(true).setMaxLength(100))
+  .addSubcommand((sub) => sub.setName("priority").setDescription("Who gets an item by EPGP, or the raid's +1 list (view, correct).")
+    .addStringOption((o) => o.setName("item").setDescription("Item (not needed for a +1 list)").setAutocomplete(true).setMaxLength(100))
     .addStringOption((o) => o.setName("raid").setDescription("Raid, to use its core's roster, prices and pool (start typing its name)").setAutocomplete(true)))
   .addSubcommand((sub) => sub.setName("history").setDescription("View awarded loot.").addStringOption(o => o.setName("core").setDescription("Raid core (defaults to this channel)").setAutocomplete(true)))
   .addSubcommand((sub) => sub.setName("reserves").setDescription("Who soft-reserved what (the list kept in the game addon).")
@@ -79,6 +80,45 @@ export function reserveAnswer(lang: Lang, outcome: ReserveOutcome, character: st
   if (outcome.replaced) lines.push(tx(lang, "It replaces your earlier reserve (one per player)."));
   if (!outcome.itemId) lines.push(tx(lang, "Guilded does not know this item's number, so the loot keeper adds it by hand. For an automatic reserve, give its link or its Wowhead address."));
   return lines.join("\n");
+}
+
+// The +1 list of a raid, with a menu to correct an award: a wrong one is taken back, or stays without its +1 (bank, enchanter, off-spec).
+async function showPlusOnes(interaction: ChatInputCommandInteraction, lang: Lang, guildId: string, raid: { id: string; title: string }): Promise<void> {
+  const fr = lang === "fr";
+  const list = async () => plusOneText(lang, raid.title, await plusOneCounts(prisma, guildId, raid.id));
+  const awards = await correctableAwards(prisma, guildId, raid.id);
+  const allowedMentions = { parse: [] };
+  await interaction.reply({ content: await list(), flags: MessageFlags.Ephemeral, allowedMentions,
+    components: awards.length ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("plus1:award")
+      .setPlaceholder(fr ? "Corriger un objet donné…" : "Correct an award…")
+      .addOptions(awards.map((award) => ({ value: award.id, label: `${award.name}: ${award.item}`.slice(0, 100), description: award.counts ? "+1" : fr ? "pas compté" : "not counted" }))))] : [] });
+  if (!awards.length) return;
+  const message = await interaction.fetchReply();
+  const wait = (ids: string[]) => message.awaitMessageComponent({ time: 5 * 60_000,
+    filter: (value: MessageComponentInteraction) => value.user.id === interaction.user.id && ids.includes(value.customId) }).catch(() => null);
+  const picked = await wait(["plus1:award"]);
+  const award = picked?.isStringSelectMenu() ? awards.find((row) => row.id === picked.values[0]) : undefined;
+  if (!picked || !award) { await interaction.editReply({ components: [] }).catch(() => undefined); return; }
+  const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  await picked.update({ content: fr ? `**${award.item}** (${award.name}) : que veux-tu corriger ?` : `**${award.item}** (${award.name}): what should change?`, allowedMentions,
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      award.counts ? button("plus1:uncount", fr ? "Garder, sans +1" : "Keep it, no +1") : button("plus1:count", fr ? "Compter un +1" : "Count a +1"),
+      button("plus1:remove", fr ? "Retirer de l'historique" : "Remove it", ButtonStyle.Danger), button("plus1:keep", fr ? "Ne rien changer" : "Change nothing"))] });
+  const answer = await wait(["plus1:uncount", "plus1:count", "plus1:remove", "plus1:keep"]);
+  const change = answer?.customId.slice("plus1:".length);
+  if (!answer || (change !== "remove" && change !== "count" && change !== "uncount")) {
+    if (answer) await answer.deferUpdate();
+    await interaction.editReply({ content: await list(), components: [], allowedMentions }).catch(() => undefined);
+    return;
+  }
+  await answer.deferUpdate();
+  const done = await correctAward(prisma, guildId, award.id, change, interaction.user.id);
+  if (done) await createAuditService(prisma).record({ guildId, actorId: interaction.user.id, action: "RAID_OFFICER", entityId: raid.id, metadata: { change: `loot ${change}`, awardId: award.id, item: done.item, player: done.name } });
+  const note = !done ? (fr ? "Cet objet n'est déjà plus dans l'historique." : "That award is already gone.")
+    : change === "remove" ? (fr ? `✅ Retiré : ${done.item} (${done.name}).` : `✅ Removed: ${done.item} (${done.name}).`)
+      : change === "count" ? (fr ? `✅ ${done.item} compte maintenant un +1 pour ${done.name}.` : `✅ ${done.item} now counts a +1 for ${done.name}.`)
+        : (fr ? `✅ ${done.item} reste à ${done.name}, sans +1.` : `✅ ${done.item} stays with ${done.name}, without a +1.`);
+  await interaction.editReply({ content: `${note}\n\n${await list()}`.slice(0, 2000), components: [], allowedMentions });
 }
 
 export async function executeLoot(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -134,11 +174,12 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
     // No points order with this method: the +1 count of the raid is what decides who rolls first.
     if (!raidForMode) throw new Error(tx(lang, "Choose raid: the +1 count is kept per raid."));
     const raid = await prisma.raid.findUniqueOrThrow({ where: { id: raidForMode }, select: { title: true } });
-    await interaction.reply({ content: plusOneText(lang, raid.title, await plusOneCounts(prisma, context.guildId, raidForMode)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    await showPlusOnes(interaction, lang, context.guildId, { id: raidForMode, title: raid.title });
     return;
   }
   if (subcommand === "priority") {
-    const itemName = interaction.options.getString("item", true);
+    const itemName = interaction.options.getString("item");
+    if (!itemName) throw new Error(tx(lang, "Choose item: to see who gets it."));
     const result = await priorityFor(prisma, context.guildId, itemName, { coreId: raidCore?.id ?? null, separatePool: rules.separatePool, baseGp: rules.baseGp, minEp: rules.minEp, visibleTies: !!readPricingPolicy(raidCore?.pricingPolicy) });
     await interaction.reply({ content: describePriority(itemName, raidCore?.name ?? null, result).slice(0, 1990), flags: MessageFlags.Ephemeral });
     return;
@@ -166,7 +207,7 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
       gp: gp ?? 0, raidId: raidForMode ?? undefined,
       ...(policy && raidCore ? { pricingSnapshot: { preset: policy.preset, edition: policy.edition, revision: raidCore.pricingRevision, coreId: raidCore.id,
         itemLink: itemName, baseGp: basePrice, finalGp: gp ?? 0, response: offspec ? "offspec" : "main", source: "officer", provisional: true, via: "discord" } }
-        : lootMode === "MS_OS_PLUS1" ? { pricingSnapshot: plusOneSnapshot(offspec, "discord") } : {}),
+        : lootMode === "MS_OS_PLUS1" ? { pricingSnapshot: plusOneSnapshot(offspec ? "offspec" : "main", "discord") } : {}),
       bossName: interaction.options.getString("boss") ?? undefined, awardedBy: interaction.user.id
     });
     const plus = lootMode === "MS_OS_PLUS1" && raidForMode ? (await plusOneCounts(prisma, context.guildId, raidForMode)).find((row) => row.memberId === target.id)?.plus ?? 0 : null;
@@ -180,7 +221,7 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
       COUNCIL: "officers decide. In game, officers open the loot council (answer BiS, Upgrade, Off-spec or Pass in the popup) and award with `/lead loot award` or in the Council tab; add the item to your `/character wishlist` to state interest.",
       RESERVE: "players reserve items before the raid (`/loot reserve` here or `/guilded reserve` in game) and the reservers of a dropped item roll for it. Officers record the award with `/lead loot award`.",
       PRIORITY: "every item has a set GP price and goes to the highest PR of the players who want it (wishlist here, the popup in game). `/lead loot priority` shows who is next; `/lead loot award` charges the set price.",
-      MS_OS_PLUS1: "players roll in game, main spec before off-spec, and whoever already won a main-spec item in the raid (+1) rolls after the others. Officers record the winner with `/lead loot award` (offspec:True when it is off-spec); `/lead loot priority` shows the +1 count of the raid."
+      MS_OS_PLUS1: "players roll in game, main spec before off-spec, and whoever already won a main-spec item in the raid (+1) rolls after the others. Officers record the winner with `/lead loot award` (offspec:True when it is off-spec); `/lead loot priority` shows the +1 count of the raid and corrects a mistake."
     };
     await interaction.reply({ content: tx(lang, "This raid uses **{mode}**: {how}", { mode: lang === "fr" ? LOOT_MODE_LABEL_FR[lootMode] : LOOT_MODE_LABEL[lootMode], how: tx(lang, how[lootMode] ?? "") }), flags: MessageFlags.Ephemeral });
     return;

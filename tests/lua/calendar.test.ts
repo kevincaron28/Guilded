@@ -745,6 +745,25 @@ describe("Calendar.lua private core raids", () => {
     expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 900))`)).toBe("nil");
   });
 
+  it("moves its one event when the raid gets another time on Discord, and keeps the invites", () => {
+    const s = withCalendar({ officer: false });
+    s.run(`NS.sendsToDiscord = function() return true end; ${CORE(', make = true, invite = { "Thrall", "Jaina" }')}`);
+    s.run("NS.calendar.sync(true, true)");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("created");
+    s.run("NS.calendar.sync(true, true)");
+    s.run("for i = 1, 12 do NS.calendar.onWorldClick(NOW_UTC + 60 + i * 20) end");
+    s.run(`GuildedCoreRaids[1].at = "2026-10-03T20:00:00.000Z"
+      C_Calendar.EventSetTitle = function(t) OPENED.title = t end
+      C_Calendar.EventSetDescription = function(t) OPENED.description = t end
+      C_Calendar.EventSetDate = function(m, d, y) OPENED.startTime.month, OPENED.startTime.monthDay, OPENED.startTime.year = m, d, y end
+      C_Calendar.EventSetTime = function(h, m) OPENED.startTime.hour, OPENED.startTime.minute = h, m end
+      C_Calendar.UpdateEvent = function() UPDATED = (UPDATED or 0) + 1 end
+      NS.calendar.sync(true, true); RESULTS = {}
+      for i = 1, 6 do RESULTS[#RESULTS + 1] = tostring(NS.calendar.onWorldClick(NOW_UTC + 600 + i * 20)) end`);
+    expect(s.run("return table.concat(RESULTS, ',')")).toContain("moved");
+    expect(s.run("return #EVENTS[3] .. '|' .. EVENTS[3][1].startTime.hour .. '|' .. #EVENTS[3][1].invites .. '|' .. UPDATED .. '|' .. #CREATEDKINDS")).toBe("1|23|2|1|1");
+  });
+
   it("invites nobody when the game says the event takes no invites, and stops at the game's first error window", () => {
     const setup = CORE(', make = true, invite = { "Thrall", "Jaina" }');
     const signUp = withCalendar({ officer: false });

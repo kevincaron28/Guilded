@@ -3,13 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { addonLootSchema } from "../src/integrations/addon.js";
 import { lootRulesAnswer } from "../src/services/answers.js";
 import {
-  coreLootChangedText, plusOneCounts, plusOneSnapshot, plusOneText, raidLootLine, recruitLootLine, refreshCoreLoot, refreshGuildLoot, withLootLine
+  coreLootChangedText, correctAward, plusOneCounts, plusOneSnapshot, plusOneText, raidLootLine, recruitLootLine, refreshCoreLoot, refreshGuildLoot, withLootLine
 } from "../src/services/core-loot.js";
 import { asLootMode, coreLootText, describeRules, effectiveRules, extraLootRules, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR, LOOT_MODES, namesOnlyAMethod } from "../src/services/core-rules.js";
 import { shownSchedule } from "../src/services/core-weekly-time.js";
 import { lootRulesForAddon } from "../src/services/loot-rules-export.js";
 import { OPEN_RAID_LOOT } from "../src/services/open-raid.js";
 import { coreRosterLayout } from "../src/services/raid-core.js";
+import { applyAddonLoot } from "../src/services/raid-import.js";
 import { signupLayout } from "../src/services/signup-layout.js";
 
 // One loot method per raid core (owner, 31 December 2026: the Pull Before Ready card showed "Butin: MS>OS +1", a typed text, and
@@ -138,11 +139,11 @@ describe("changing the method", () => {
 describe("the +1 count", () => {
   const award = (memberId: string, snapshot: unknown = null) => ({ memberId, pricingSnapshot: snapshot, member: { displayName: memberId } });
   it("counts main-spec wins of the raid only; off-spec never counts", async () => {
-    const findMany = vi.fn(async () => [award("Ana", plusOneSnapshot(false, "discord")), award("Ana", plusOneSnapshot(true, "addon")), award("Bob", plusOneSnapshot(true, "discord")), award("Ana"), award("Cy")]);
+    const findMany = vi.fn(async () => [award("Ana", plusOneSnapshot("main", "discord")), award("Ana", plusOneSnapshot("offspec", "addon")), award("Bob", plusOneSnapshot("other", "discord")), award("Ana"), award("Cy")]);
     const rows = await plusOneCounts({ lootAward: { findMany } } as any, "g1", "r1");
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { guildId: "g1", raidId: "r1" } }));
     expect(rows.map((row) => [row.name, row.plus, row.offspec])).toEqual([["Ana", 2, 1], ["Cy", 1, 0], ["Bob", 0, 1]]);
-    expect(plusOneText("en", "Barrow", rows)).toContain("• Ana: **+2** · 1 off-spec (not counted)");
+    expect(plusOneText("en", "Barrow", rows)).toContain("• Ana: **+2** · 1 not counted (off-spec, bank)");
     expect(plusOneText("fr", "Barrow", [])).toContain("Personne n'a encore de +1");
   });
   it("reads the addon's main or off-spec mark, and ignores one it does not know", () => {
@@ -150,6 +151,45 @@ describe("the +1 count", () => {
     expect(addonLootSchema.parse({ ...row, response: "offspec" }).response).toBe("offspec");
     expect(addonLootSchema.parse({ ...row, response: "greed" }).response).toBeUndefined();
     expect(addonLootSchema.parse(row).response).toBeUndefined();
+  });
+});
+
+describe("correcting an award", () => {
+  const world = (award: any) => {
+    const tx: any = {
+      lootAward: { findFirst: vi.fn(async ({ where }: any) => (award && where.id === award.id && where.guildId === "g1" && where.amount === 0 ? award : null)), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
+      addonHeldEntry: { upsert: vi.fn(async () => ({})) }
+    };
+    return { tx, db: { ...tx, $transaction: async (run: any) => run(tx) } as any };
+  };
+  const award = { id: "a1", itemName: "Sword", sourceRef: "qg-loot:9", member: { displayName: "Ana" } };
+  it("takes an award recorded in game out for good: the next upload does not bring it back", async () => {
+    const { tx, db } = world(award);
+    expect(await correctAward(db, "g1", "a1", "remove", "u1")).toEqual({ item: "Sword", name: "Ana" });
+    expect(tx.lootAward.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
+    expect(tx.addonHeldEntry.upsert.mock.calls[0][0]).toMatchObject({ where: { guildId_kind_sourceRef: { guildId: "g1", kind: "LOOT", sourceRef: "qg-loot:9" } }, create: { dismissedBy: "u1", dismissedAt: expect.any(Date) } });
+  });
+  it("one from Discord is just removed, and a +1 can be dropped or added without removing the item", async () => {
+    const { tx, db } = world({ ...award, sourceRef: null });
+    await correctAward(db, "g1", "a1", "remove", "u1");
+    expect(tx.addonHeldEntry.upsert).not.toHaveBeenCalled();
+    await correctAward(db, "g1", "a1", "uncount", "u1");
+    expect(tx.lootAward.update.mock.calls[0][0].data.pricingSnapshot.response).toBe("other");
+    await correctAward(db, "g1", "a1", "count", "u1");
+    expect(tx.lootAward.update.mock.calls[1][0].data.pricingSnapshot.response).toBe("main");
+    expect(tx.lootAward.delete).toHaveBeenCalledTimes(1);
+  });
+  it("never touches another server's award", async () => {
+    const { tx, db } = world(award);
+    expect(await correctAward(db, "g2", "a1", "remove", "u1")).toBeNull();
+    expect(tx.lootAward.delete).not.toHaveBeenCalled();
+  });
+  it("an award voided in game leaves the history, and is not stored when it was not there yet", async () => {
+    const tx: any = { lootAward: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 1 })), create: vi.fn() } };
+    const out = await applyAddonLoot(tx, "g1", [{ ref: "qg-loot:9", character: "Ana", realm: "", item: "Sword", gp: 0, voided: true } as any], [], new Map(), "u1");
+    expect(tx.lootAward.deleteMany).toHaveBeenCalledWith({ where: { guildId: "g1", amount: 0, sourceRef: { in: ["qg-loot:9"] } } });
+    expect(tx.lootAward.create).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ recorded: 0, unmatched: [] });
   });
 });
 

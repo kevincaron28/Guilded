@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toute la guilde voit un \195\169v\195\169nement de guilde. Pour un raid que seul le core voit, cr\195\169e-le sur Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s \195\160 %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -1788,6 +1790,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Die ganze Gilde sieht einen Gildentermin. Einen Schlachtzug, den nur der Core sieht, erstellst du auf Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s bis %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -5111,6 +5115,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- The event window's choices (31 Dec 2026)
+  ["The whole guild sees a guild event. For a raid only the core sees, make it on Discord."] = "Toda la hermandad ve un evento de hermandad. Para una banda que solo vea el core, cr\195\169ala en Discord.",
   -- A raid's hours when it has a planned end (31 December 2026)
   ["%s to %s"] = "%s a %s",
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).

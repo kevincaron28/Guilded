@@ -523,6 +523,18 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     expect(s.run(`return shown()`)).toMatch(/\d\d:\d\d to \d\d:\d\d/);
   });
 
+  it("names the raid's core under the title, with the hours or alone, and nothing for an open raid", () => {
+    const s = withSignup(`${REAL}
+      C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }
+      GuildedRaids[1].core = ""`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`return shown()`)).not.toContain("Pull Before Ready");
+    s.run(`GuildedRaids[1].core = "Pull Before Ready"; NS.raidSignup.refreshPanel()`);
+    expect(s.run(`return shown()`)).toContain("/ Pull Before Ready /");
+    s.run(`GuildedRaids[1].endsAt = NS.util.isoEpoch(GuildedRaids[1].at) + 10800; NS.raidSignup.refreshPanel()`);
+    expect(s.run(`return shown()`)).toMatch(/to \d\d:\d\d \u00b7 Pull Before Ready \//);
+  });
+
   it("is only the answer for an event Discord does not know, and stays away from a new event its maker is still writing", () => {
     const s = withSignup(`${REAL}
       TITLE = "molten core"

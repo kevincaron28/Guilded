@@ -26,7 +26,9 @@ their own method (`Raid.lootMethod`).
 
 MS > OS rolls, +1: officers record a win with `/lead loot award` and
 `offspec:True` when it is off-spec. Each main-spec win is a +1 for that raid;
-`/lead loot priority` lists the count. EP, GP and prices stay stored, unused.
+`/lead loot priority` lists the count, and its menu corrects an award: no +1 (bank,
+enchanter) or removed. In game, `/guilded void loot` takes the newest one back.
+EP, GP and prices stay stored, unused.
 
 Point awards, decay, auctions, direct awards (including zero-GP council loot),
 and addon imports require a valid core pool. Item prices do not fall back to a

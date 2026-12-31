@@ -20,6 +20,8 @@ const { raidViewers } = await import("../src/services/core-privacy.js");
 const { publicRaids } = await import("../src/services/public-raids.js");
 const { localParts, nextDays } = await import("../src/services/raid-time.js");
 const { MemberAnswerError } = await import("../src/services/member-answer.js");
+const { createRaidService } = await import("../src/services/raid.js");
+const { fillCoreWeeklyRaids, saveCoreWeeklySchedule } = await import("../src/services/core-weekly-raids.js");
 const { prisma } = await import("../src/database.js");
 
 const ZONE = "America/Toronto", MEMBER = "800000000000000001", LEADER = "800000000000000002", CORE_OFFICER = "800000000000000003", OTHER = "800000000000000004";
@@ -192,9 +194,9 @@ for (const language of ["en", "fr"] as const) {
   shots[`${language}-other-post`] = structuredClone(posts(world, "raid-signup").at(-1));
   await prisma.raid.delete({ where: { id: typedDay.id } });
   // Left at the check: nothing is posted.
-  const count = await prisma.raid.count();
+  const count = await raidsHere(world);
   assert.match((await send(world, MEMBER, "open", form({ day: "other" }), { date: "jan 20", time: "8pm" })).last.content, language === "fr" ? /expiré/ : /expired/);
-  assert.equal(await prisma.raid.count(), count);
+  assert.equal(await raidsHere(world), count);
   await prisma.raid.updateMany({ where: { guildId: world.guild.id }, data: { status: "PLANNED" } });
 
   // 4. Its leader leaves the server: the raid stays, asks for a leader, and the officers' log says so.
@@ -251,6 +253,23 @@ for (const language of ["en", "fr"] as const) {
   assert.match((await send(world, MEMBER, "open", form({ time: "8 pm" }))).last.content, language === "fr" ? /seuls les chefs de raid/ : /only Raid Leaders/);
   assert.deepEqual(values((await pickRaid(world, CORE_OFFICER)).last), [world.core!.id]);
   await send(world, LEADER, "open", form({ time: "8 pm" })); assert.equal(await raidsHere(world), 1);
+
+  // 7b. A weekly core raid and a cancelled one keep their length, and an old raid without an end stays without one.
+  const service = createRaidService(prisma), week = 7 * 86_400_000, start = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 86_400_000), length = 4.5 * 3_600_000;
+  const weekly = await service.create({ guildId: world.guild.id, title: "Weekly night", scheduledAt: start, plannedEndAt: new Date(start.getTime() + length), createdBy: LEADER, repeatWeekly: true });
+  const nextWeek = await service.createNextRepeat(weekly.id, world.guild.id);
+  assert.equal(nextWeek!.plannedEndAt!.getTime() - nextWeek!.scheduledAt.getTime(), length);
+  assert.equal((await service.edit(weekly.id, world.guild.id, { scheduledAt: new Date(start.getTime() + 3_600_000) })).plannedEndAt!.getTime(), start.getTime() + 3_600_000 + length);
+  await service.cancel(weekly.id, world.guild.id);
+  const back = await service.reopen(weekly.id, world.guild.id, { weekly: true }, new Date(start.getTime() + 2 * 86_400_000));
+  assert.equal(back.scheduledAt.getTime(), start.getTime() + 3_600_000 + week); assert.equal(back.plannedEndAt!.getTime() - back.scheduledAt.getTime(), length);
+  const old = await service.create({ guildId: world.guild.id, title: "Old raid", scheduledAt: start, createdBy: LEADER });
+  assert.equal((await service.edit(old.id, world.guild.id, { scheduledAt: new Date(start.getTime() + 3_600_000) })).plannedEndAt, null);
+  await assert.rejects(service.edit(old.id, world.guild.id, { plannedEndAt: start }), /end must be after the start/);
+  // A core's weekly schedule gives each night its end.
+  await saveCoreWeeklySchedule(prisma, world.guild.id, world.core!.id, "mardi/jeudi 20h à 0h30", LEADER);
+  const nights = await prisma.raid.findMany({ where: { id: { in: await fillCoreWeeklyRaids(prisma, world.guild.id, world.core!.id) } } });
+  assert.ok(nights.length >= 1 && nights.every((night) => night.plannedEndAt!.getTime() - night.scheduledAt.getTime() === length && localParts(night.plannedEndAt!, ZONE).minute === 30));
 
   // 8. No signup channel: members are not offered it, a Raid Leader is told what to set. No cores: a Raid Leader gets the form at once.
   world = await server(language, { channel: false });

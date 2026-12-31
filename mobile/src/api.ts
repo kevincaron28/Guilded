@@ -424,7 +424,7 @@ function parseRaid(value: unknown): RaidEvent | null {
   if (!row || !id || !title || !at || Number.isNaN(Date.parse(at))) return null;
   const signups = parseSignupRows(row.signups);
   const open = row.open === true ? { loot: str(row.loot)?.slice(0, 40) ?? null, lead: str(row.lead)?.slice(0, 40) ?? null } : null;
-  return { id, title: title.slice(0, 80), at, ...(moment(row.end) ? { end: moment(row.end)! } : {}), core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}), ...(open ? { open } : {}) };
+  return { id, title: title.slice(0, 80), at, ...(moment(row.endAt) ? { end: moment(row.endAt)! } : {}), core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}), ...(open ? { open } : {}) };
 }
 
 export function parseStandings(body: unknown): StandingsView {

@@ -59,6 +59,7 @@ function withCalendar(options: { api?: boolean; officer?: boolean } = {}): LuaSe
 const cmd = (s: LuaSession, line: string) =>
   s.run(`local a = {}; for w in string.gmatch(${JSON.stringify(line)}, "%S+") do a[#a + 1] = w end; NS.commandHandlers["calendar"](a)`);
 const last = (s: LuaSession) => s.run("return CHAT_LOG[#CHAT_LOG]");
+const lines = (s: LuaSession) => s.run("return table.concat(CHAT_LOG or {}, '\\n')");
 
 describe("Calendar.lua time", () => {
   it("turns a server clock time into UTC and back, whatever the time zone of this PC", () => {
@@ -577,6 +578,17 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     expect(late.run("return tostring(INVITED)")).toBe("nil");
   });
 
+  // The owner's picture of 31 Dec 2026: "The game did not add ... to the calendar event Mount Hyjal." four times in a row.
+  it("says nothing in chat about the sign-ups of a guild sign-up event, however many", () => {
+    const s = withCalendar();
+    s.run(`${SETUP}; INVITE_TYPE = 1; for i = 1, 12 do table.insert(GuildedRaids[1].signups, { "Player" .. i, "D", "MAGE", "S", 10 + i }) end`);
+    cmd(s, "sync");
+    const before = lines(s);
+    for (let at = 60; at < 1500; at += 20) expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + ${at}))`)).toBe("nil");
+    expect(lines(s)).toBe(before);
+    expect(s.run("return tostring(INVITED)")).toBe("nil");
+  });
+
   it("still marks a can't-come player Out on a sign-up event, only where the game offers that status", () => {
     const run = (options: string) => {
       const s = withCalendar();
@@ -668,7 +680,16 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("invited");
     expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 80)`)).toBe("invited");
     expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 100)`)).toBe("skipped");
-    expect(last(s)).toContain("The game did not add Vaquero to the calendar event Molten Core");
+    // One line with every name, once nobody is left to try (Kevin's picture of 31 Dec 2026 had one line per player).
+    expect(lines(s)).not.toContain("did not add");
+    for (const at of [120, 140, 160]) s.run(`NS.calendar.onWorldClick(NOW_UTC + ${at})`);
+    expect(lines(s).match(/did not add/g)).toHaveLength(1);
+    expect(last(s)).toContain("The game did not add 2 players to the calendar event Molten Core: Vaquero, Maybe. Invite them from the event window.");
+    const one = withCalendar();
+    one.run(`${SETUP}; GuildedRaids[1].signups = { GuildedRaids[1].signups[1] }; C_Calendar.EventInvite = function() end`);
+    cmd(one, "sync");
+    for (const at of [60, 62, 80, 100]) one.run(`NS.calendar.onWorldClick(NOW_UTC + ${at})`);
+    expect(last(one)).toContain("The game did not add Vaquero to the calendar event Molten Core.");
     const t = withCalendar();
     t.run(`${SETUP}; NS.util.clientBuild = function() return "88" end
       C_Calendar.EventInvite = function() TRIES = (TRIES or 0) + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-// @ts-expect-error a plain script without types
 import { overlapsIn } from "../../scripts/guilded-preview/overlaps.mjs";
 
 // (31 December 2026) The game check of 10.4.0 found French buttons lying on each other at 90%, though every picture made here was fine: at

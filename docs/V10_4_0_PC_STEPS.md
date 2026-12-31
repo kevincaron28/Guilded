@@ -1,8 +1,8 @@
 # Guilded 10.4.0: the final candidate on the PC
 
-**Commit: the main commit that merged pull request #NNNN.** The build script finds it by itself and writes it to `D:\GuildedRelease\candidate.txt`, which the install script reads.
+**Commit: the main commit that merged pull request #2092.** The build script finds it by itself and writes it to `D:\GuildedRelease\candidate.txt`, which the install script reads.
 
-It replaces `7f0bdf04` (pull request #2064), the build of the morning of 31 December: its game check found five faults, and #NNNN fixes them (section 5 has the short re-check). The build holds the calendar popup fix (#2060) and the changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), MS over OS +1 as a loot method (#2069), and the polish and newcomer fixes (#2064), and the fixes of the game check (#NNNN). GitHub checks: the pull request was merged only after all of them passed.
+It replaces `7f0bdf04` (pull request #2064), the build of the morning of 31 December: its game check found five faults, and #2092 fixes them (section 5 has the short re-check). The build holds the calendar popup fix (#2060) and the changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), MS over OS +1 as a loot method (#2069), and the polish and newcomer fixes (#2064), and the fixes of the game check (#2092). GitHub checks: the pull request was merged only after all of them passed.
 
 Kevin, 31 December, 7:07 AM Toronto time: "we need to release everything we are holding back today and do a polish round to make sure everything is perfect". Test build only: no release, no tag, no version change, no CurseForge, GitHub, Store or website upload.
 
@@ -18,8 +18,8 @@ The addon fix needs nothing from the bot.
 set -eo pipefail
 BOT="/c/Users/Kev/Desktop/Quebec Gold Bot"
 git -C "$BOT" fetch -q origin main
-FULL=$(git -C "$BOT" log origin/main --first-parent -1 --format=%H --grep='^Merge pull request #NNNN ')
-[ ${#FULL} = 40 ] || { echo "PR NNNN IS NOT MERGED YET - STOP"; exit 1; }
+FULL=$(git -C "$BOT" log origin/main --first-parent -1 --format=%H --grep='^Merge pull request #2092 ')
+[ ${#FULL} = 40 ] || { echo "PR 2092 IS NOT MERGED YET - STOP"; exit 1; }
 SHORT=${FULL:0:8}
 tasklist | grep -iE '^wow' && { echo "GAME OPEN - STOP"; exit 3; } || true
 export npm_config_cache='D:\GuildedRelease\npm-cache' ELECTRON_CACHE='D:\GuildedRelease\electron-cache' ELECTRON_BUILDER_CACHE='D:\GuildedRelease\electron-builder-cache' TEMP='D:\GuildedRelease\tmp' TMP='D:\GuildedRelease\tmp'
@@ -233,4 +233,4 @@ One line per check: works, does not work, or not tested and why. Then any red er
 
 ## 7. What is new since the build on the PC (`7f0bdf04`)
 
-The layout, loot page, setup hour and bidding fixes of #NNNN, and the officer menu on Discord (#2077, nothing in the addon). The companion is the same.
+The layout, loot page, setup hour and bidding fixes of #2092, and the officer menu on Discord (#2077, nothing in the addon). The companion is the same.

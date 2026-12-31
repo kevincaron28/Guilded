@@ -9,6 +9,9 @@ it, and never while Kevin is playing.
 >
 > If the earlier kit is already installed: keep its backup folder and use that same folder here. Skip `backup`, because a new one would
 > save the faulty build as the "before". Run `install` again with this kit.
+>
+> Kit commit 043fadde has the same addon code as this one: only the text of GoldCandle's changelog differs. If it is already installed,
+> there is nothing to install again.
 
 **What it checks:** that clicking a character at the mailbox no longer crashes the game, the "New on the auction house" list in the Buy tab, the old Guilded Market data fix, and nothing else that is new
 since 0.8.0. The branch `claude/goldcandle-game-test-kit-090` is the 0.9.0 pull request plus this folder. It is never merged.

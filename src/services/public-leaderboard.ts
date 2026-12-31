@@ -17,6 +17,8 @@ import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
 import { classLabel as classLabelRaw, className as classFromText, factionLabel, FACTIONS, roleLabel, ROLES } from "./recruitment.js";
 import { armoryClassName } from "./armory-sync.js";
+import { loadLostLetters, type LostLetterBook } from "./lost-letters.js";
+import { guildPageIn, guildPageSections, type GuildPageView } from "./guild-page.js";
 import type { CharacterSheet } from "./armory-profile.js";
 import { characterSheetHtml } from "./armory-sheet-html.js";
 import { loadRaidBoard } from "./raid-progress.js";
@@ -492,6 +494,17 @@ export function publicRealm(realm: string | null | undefined): string | null {
 }
 
 /**
+ * The realm to print after a name, or null. In WoW Forever some clients send a character's last name as its realm ("Pawrful Twink" of realm
+ * "Twink"), which printed the last name twice: a realm that only repeats the name's last word is left out. Display only, like publicRealm.
+ */
+export function realmBeside(name: string | null | undefined, realm: string | null | undefined): string | null {
+  const shown = publicRealm(realm);
+  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+  const words = (name ?? "").trim().split(/\s+/);
+  return shown && words.length > 1 && plain(words[words.length - 1]!).endsWith(plain(shown)) ? null : shown;
+}
+
+/**
  * The tag after a dungeon name on the guild page, telling apart two rows that would read the same: the difficulty, when another row
  * has the same name (route rows already have their own names, "Scarlet Monastery: Armory"). Never a raw route key or "difficulty 0".
  */
@@ -549,6 +562,21 @@ export function withFullDisplayNames(runs: LeaderRun[]): LeaderRun[] {
     return full === shown ? p : { ...p, displayName: full };
   }) }));
 }
+/** Names the addon cut the first letter off (lost-letters.ts), shown whole. Display only, and never the same name twice in one party. */
+export function withLostLetters(runs: LeaderRun[], book: LostLetterBook): LeaderRun[] {
+  return runs.map((run) => {
+    const shown = new Set(run.players.map((p) => (p.displayName || p.character).toLowerCase()));
+    let changed = false;
+    const players = run.players.map((p) => {
+      const name = p.displayName || p.character, full = book.restore(name);
+      if (full === name || shown.has(full.toLowerCase())) return p;
+      shown.add(full.toLowerCase());
+      changed = true;
+      return { ...p, displayName: full };
+    });
+    return changed ? { ...run, players } : run;
+  });
+}
 const newestFirst = (a: LeaderRun, b: LeaderRun) => b.endedAt.getTime() - a.endedAt.getTime();
 
 /**
@@ -567,7 +595,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
     for (let cursor: string | null = null; ;) {
       const page: PublicRunRow[] = await database.publicRun.findMany({ where: { ...where, gameEdition: currentEdition() }, orderBy: { id: "asc" }, take: 5_000, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: PUBLIC_RUN_SELECT });
       runs.push(...page.map(leaderRun));
-      if (page.length < 5_000) return hideRuns(normalizeLeaderRuns(runs));
+      if (page.length < 5_000) return hideRuns(withLostLetters(normalizeLeaderRuns(runs), await loadLostLetters(database as never, currentEdition(), hiddenSet ? hiddenNow : undefined)));
       cursor = page[page.length - 1]!.id;
     }
   }
@@ -895,7 +923,9 @@ export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalSt
   /** Blizzard Armory character sheets and item icons (armory-profile.ts); no sheet without it. */
   sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> };
   /** The landing page's and main boards' last good copy for signed-out visitors (landing-snapshot.ts), served while a restart's cold build runs. */
-  snapshots?: LandingSnapshots }
+  snapshots?: LandingSnapshots;
+  /** A guild's own page by its slug (guild-page.ts): the sections its officers turned on, shown on the guild's leaderboard page. */
+  guildSections?: (slug: string) => Promise<GuildPageView | null> }
 
 export { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
 
@@ -987,7 +1017,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   // "WoW Forever" (or "Forever") stands in for a realm the game left blank: it is the only game, so it says nothing next to a name.
   const shownRealm = (realm: string | null | undefined): boolean => !!publicRealm(realm);
   const who = (ctx: WebContext, player: LeaderPlayer) => player.hidden ? `<span class="char c-${classSlug(player.className)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`
-    + (shownRealm(player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
+    + (realmBeside(player.displayName || player.character, player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
   const party = (ctx: WebContext, run: LeaderRun) => run.players.map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
   const bracketName = (ctx: WebContext, key: string) => key === "60" ? ctx.t("Level 60", "Niveau 60") : `${ctx.t("Levels", "Niveaux")} ${key.replace("-", "–")}`;
   const periodName = (ctx: WebContext, period: PublicPeriod) => ctx.t(period.label, period.labelFr);
@@ -1031,7 +1061,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const cls = player.className ? classLabel(player.className, ctx.lang) : "";
     const guild = guildOf(ctx, player);
     return { main: player.hidden ? `<span class="char c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`,
-      sub: [cls ? `<span class="class-name c-${classSlug(player.className)}">${escapeHtml(cls)}</span>` : "", player.role ? escapeHtml(roleLabel(player.role, ctx.lang)) : "", guild ? `<span class="guild-tag">${guildLink(ctx, guild)}</span>` : "", shownRealm(player.realm) ? escapeHtml(player.realm) : ""].filter(Boolean).join(" · ") };
+      sub: [cls ? `<span class="class-name c-${classSlug(player.className)}">${escapeHtml(cls)}</span>` : "", player.role ? escapeHtml(roleLabel(player.role, ctx.lang)) : "", guild ? `<span class="guild-tag">${guildLink(ctx, guild)}</span>` : "", realmBeside(player.displayName || player.character, player.realm) ? escapeHtml(player.realm) : ""].filter(Boolean).join(" · ") };
   };
   const scoreLink = (ctx: WebContext) => `<a href="${link("/leaderboards/scoring/", ctx.lang)}">${ctx.t("How scores work →", "Comment les scores sont calculés →")}</a>`;
 
@@ -1240,7 +1270,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const base: Keep = Object.fromEntries(["season", "period"].map((key) => [key, ctx.request.query.get(key)]));
     const keep: Keep = { ...base, bracket: ctx.request.query.get("bracket"), q: filters.q || null, faction: filters.faction, realm: filters.realm, sort: filters.sort === "score" ? null : filters.sort };
     const realms = [...new Set(rows.flatMap((row) => row.stats?.realm ?? []))].sort((a, b) => a.localeCompare(b));
-    const sortLabels: Record<GuildSort, string> = { score: t("Score", "Score"), members: t("Members", "Membres"), at60: t("Characters at 60", "Personnages au niveau 60"),
+    const sortLabels: Record<GuildSort, string> = { score: t("Score", "Score"), members: t("Known members", "Membres connus"), at60: t("Characters at 60", "Personnages au niveau 60"),
       level: t("Average level", "Niveau moyen"), runs: t("Public runs", "Essais publics"), records: t("Dungeon records", "Records de donjon"), duels: t("Duels", "Duels"), name: t("Name", "Nom") };
     const any = { value: "", label: t("Any", "Tous") };
     const form = `<form class="filters" method="get" action="/leaderboards/guilds/">${hiddenFields(ctx, { ...base, bracket: ctx.request.query.get("bracket") })}`
@@ -1271,8 +1301,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         const s = row.stats;
         return { rank: filters.sort === "score" && row.points === null ? dash : rankCell((page - 1) * GUILDS_PER_PAGE + index + 1), main: guildLink(ctx, row.guild),
           sub: [s?.faction ? `<span class="fac-${s.faction.toLowerCase()}">${escapeHtml(factionLabel(s.faction, lang))}</span>` : "", s?.realm && shownRealm(s.realm) ? escapeHtml(s.realm) : "",
-            row.rated ? ratedText(ctx, row.rated) : elsewhere ? `${elsewhere.points} · ${escapeHtml(bracketName(ctx, elsewhere.bracket))}` : t("not ranked yet", "pas encore classée"),
-            row.guild.slug ? `<a href="/g/${encodeURIComponent(row.guild.slug)}/">${t("guild page", "page de guilde")}</a>` : ""].filter(Boolean).join(" · "),
+            row.rated ? ratedText(ctx, row.rated) : elsewhere ? `${elsewhere.points} · ${escapeHtml(bracketName(ctx, elsewhere.bracket))}` : t("not ranked yet", "pas encore classée")].filter(Boolean).join(" · "),
           value: value(row), valueClass: "score", extra: [...(byScore ? [] : [score(row)]), here ? `${who(ctx, here.best.player)} <span class="tag">${here.best.points}</span>` : dash, String(row.runs), String(row.records)] };
       })) + pager(ctx, "/leaderboards/guilds/", keep, page, pages)
       : `<p class="muted">${t("No guild matches these filters.", "Aucune guilde ne correspond à ces filtres.")}</p>`;
@@ -1347,8 +1376,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<p>${t(`Guilded ranks WoW Forever guilds by their dungeon runs. Each finished run is scored by comparing the group's time with that route's target time, and a player's best routes count toward their score. A guild's score in a level bracket adds up its ${GUILD_COUNT} best players there, so a small, active guild can rank next to a much bigger one.`, `Guilded classe les guildes de WoW Forever selon leurs donjons. Chaque essai terminé reçoit un score en comparant le temps du groupe au temps cible de ce parcours, et les meilleurs parcours d'un joueur comptent dans son score. Le score d'une guilde dans une tranche de niveaux additionne ses ${GUILD_COUNT} meilleurs joueurs de cette tranche : une petite guilde active peut donc se classer à côté d'une guilde beaucoup plus grande.`)}</p>`
       + `<p>${t("Level brackets keep guilds of different levels apart: a guild that is still levelling is compared with other levelling guilds, not with level 60 raiders. Season covers the whole season, and This week shows the current week only, which is the place to spot a guild on the rise.", "Les tranches de niveaux séparent les guildes de niveaux différents : une guilde qui monte encore de niveau est comparée aux autres guildes en montée, pas aux raideurs de niveau 60. Saison couvre toute la saison, et Cette semaine montre seulement la semaine en cours, l'endroit pour repérer une guilde qui monte.")}</p>`
       + `<p>${t("Want your guild on the list? Install the free Guilded addon, link your characters, and have an officer publish your runs with /mod leaderboard in Discord. Guilds that don't use Guilded can still show up from public runs once at least two of their characters are seen.", "Vous voulez voir votre guilde dans la liste? Installez l'addon gratuit Guilded, liez vos personnages et demandez à un officier de publier vos essais avec /mod leaderboard dans Discord. Les guildes qui n'utilisent pas Guilded peuvent quand même apparaître grâce aux essais publics, dès qu'au moins deux de leurs personnages sont vus.")}</p>`
-      + `<p class="muted">${t("Dungeon score: the guild's best level bracket this period (its five best members). Records: dungeons whose fastest public clear this period has one of its members. Members, linked and levels are counts from the guild's Guilded data, never names; members hidden from the race to 60 board are not counted in levels. Faction comes from the guild's recruitment listing or, failing that, from the races of its known players; realm from its recruitment listing. Gear score is not shown: Guilded has no gear data yet.",
-        "Score de donjon : la meilleure tranche de niveaux de la guilde pour la période (ses cinq meilleurs membres). Records : donjons dont l'essai public le plus rapide de la période compte un de ses membres. Membres, liés et niveaux sont des nombres tirés des données Guilded de la guilde, jamais des noms ; les membres masqués de la course au 60 ne comptent pas dans les niveaux. La faction vient de l'annonce de recrutement de la guilde ou, à défaut, des races de ses joueurs connus ; le royaume, de l'annonce. Le score d'équipement n'est pas affiché : Guilded n'a pas encore de données d'équipement.")}</p>`
+      + `<p class="muted">${t("Dungeon score: the guild's best level bracket this period (its five best members). Records: dungeons whose fastest public clear this period has one of its members. Known members, linked and levels are counts from the guild's Guilded data, never names; members hidden from the race to 60 board are not counted in levels. Faction comes from the guild's recruitment listing or, failing that, from the races of its known players; realm from its recruitment listing. Gear score is not shown: Guilded has no gear data yet.",
+        "Score de donjon : la meilleure tranche de niveaux de la guilde pour la période (ses cinq meilleurs membres). Records : donjons dont l'essai public le plus rapide de la période compte un de ses membres. Membres connus, liés et niveaux sont des nombres tirés des données Guilded de la guilde, jamais des noms ; les membres masqués de la course au 60 ne comptent pas dans les niveaux. La faction vient de l'annonce de recrutement de la guilde ou, à défaut, des races de ses joueurs connus ; le royaume, de l'annonce. Le score d'équipement n'est pas affiché : Guilded n'a pas encore de données d'équipement.")}</p>`
       + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("Dungeon runs guide →", "Guide des donjons →")}</a></p></section>`;
   }
   async function guildsBoard(request: WebContext, kit: WebKit, scope?: { realm?: string; faction?: string; title: string }): Promise<WebResponse> {
@@ -1729,7 +1758,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       return kit.page(200, name, `<h1>${escapeHtml(name)}</h1><p>${t("Which character?", "Quel personnage ?")}</p><ul>${items}</ul>`, { noindex: true });
     }
     const duelSide: DuelSide | null = [...sidesFound.values()][0] ?? null;
-    const shown = shownRealm(realm) ? realm : shownRealm(duelSide?.realm) ? duelSide!.realm : null;
+    const shown = realmBeside(name, realm) ?? realmBeside(duelSide?.name, duelSide?.realm);
     // The address keeps the realm, as before; only the heading drops the placeholder one.
     const addressName = `${me?.displayName || me?.character || duelSide?.name || name}${realm ? `-${realm}` : duelSide?.realm ? `-${duelSide.realm}` : ""}`;
     const title = `${me?.displayName || me?.character || duelSide?.name || name}${shown ? `-${shown}` : ""}`;
@@ -1871,7 +1900,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const idIn = new Map(current.map((row) => [row.bracket, characterId(row.player)] as const));
     const standings = me && current.length ? bracketStandings(seasonScores, current.map((row) => row.bracket), (row) => characterId(row.player) === idIn.get(row.bracket)) : [];
     // WP11: follow this character in this browser (follow-players.ts).
-    const follow = runs.length || duelSide ? followButton(ctx, { name: me?.displayName || me?.character || duelSide?.name || name, realm: shown, path: `/leaderboards/character/${encodeURIComponent(addressName)}` }) : "";
+    const follow = runs.length || duelSide ? followButton(ctx, { name: me?.displayName || me?.character || duelSide?.name || name, realm: shownRealm(realm) ? realm : shownRealm(duelSide?.realm) ? duelSide!.realm : null, path: `/leaderboards/character/${encodeURIComponent(addressName)}` }) : "";
     const history = seasons.map((p) => ({ p, rows: mine(characterScores(inPeriod(p), periodRules(p))) })).filter((h) => h.rows.length);
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
     // Who this is, in one line, then the score, its place and the runs it adds up; the gear folds up underneath.
@@ -2042,6 +2071,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       "no-member-in-runs": t("Runs were received, but none has a member of this guild linked to a character yet.", "Des donjons ont été reçus, mais aucun n'a de membre de cette guilde lié à un personnage."),
       "no-ranked-member": t("Not ranked yet: no ranked clear by a member of this guild so far.", "Pas encore classée : aucun essai classé d'un membre de cette guilde pour l'instant.")
     };
+    // Two member counts that never match (31 Dec 2026): people in the guild's Discord that Guilded knows, and characters (alts included) on
+    // Blizzard's own guild list. A guild that is not on Guilded has neither the first nor a Discord: its count is the characters its runs show.
+    const observed = guild.indexable === undefined;
     const tile = (k: string, v: string) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
     const dash = `<span class="muted">–</span>`;
     const tiles = `<div class="tiles">`
@@ -2051,7 +2083,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + tile(t("Public runs", "Essais publics"), String(stats.runs))
       + tile(t("Dungeon records", "Records de donjon"), String(stats.records))
       + (stats.ranked ? tile(t("Role mix", "Rôles"), (["TANK", "HEALER", "DPS"] as const).map((role) => `<span title="${escapeHtml(roleLabel(role, lang))}">${roleEmblem(role)}${stats.roleMix[role]}</span>`).join(" ")) : "")
-      + (info ? tile(t("Members", "Membres"), String(info.members)) + tile(t("At level 60", "Niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`)
+      + (info ? tile(observed ? t("Players seen in runs", "Joueurs vus en donjon") : t("Members on Guilded", "Membres sur Guilded"), String(info.members)) + (observed ? "" : tile(t("Linked characters at 60", "Personnages liés au niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`))
         + (averageLevel(info) === null ? "" : tile(t("Average level", "Niveau moyen"), String(averageLevel(info)))) + (info.linked ? tile(t("Linked members", "Membres liés"), String(info.linked)) : "") : "") + `</div>`;
     const dungeonTable = stats.dungeons.length ? table([t("Dungeon", "Donjon"), t("Clears", "Réussites"), t("Best time", "Meilleur temps"), t("Date", "Date"), ""],
       stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${guildRowTag(d, stats.dungeons, t)}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>${oneReportMark(ctx, { confirmations: d.bestConfirmations ?? 2 })}` : ""}</td></tr>`), [1, 2])
@@ -2063,14 +2095,19 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const pvpForGuild = pvpOpen() ? await pvpDataSafe() : null;
     const base = guildBase(ctx, guild);
     const profile = deps.store.guildProfile ? await cached(`gprofile:${guild.id}`, () => deps.store.guildProfile!(guild.id)).catch(() => null) : null;
+    // One page per guild (31 Dec 2026): what officers wrote and turned on for /g/<slug>/ shows here, in the visitor's language, and /g/<slug>/
+    // leads here. Left out of the "This week" view, which is only about scores.
+    const ownPage = guild.slug && deps.guildSections && !filters.week ? await cached(`gsections:${guild.id}`, () => deps.guildSections!(guild.slug!)).catch(() => null) : null;
+    const own = ownPage ? guildPageSections(guildPageIn(ownPage, lang)) : null;
+    const lists = own?.lists.length ? `<h2>${t("Guild lists", "Listes de la guilde")}</h2>` + own.lists.map((list) => `<details class="pfold"><summary>${list.title}</summary><div>${list.html}</div></details>`).join("") : "";
     const about = profile?.intro ? `<h2>${t("About the guild", "À propos de la guilde")}</h2>` + profile.intro.split(/\n{2,}/).slice(0, 8).map((part) => `<p>${escapeHtml(part.trim()).replace(/\n/g, "<br>")}</p>`).join("") : "";
     const join = profile?.inviteUrl && /^https:\/\/(discord\.gg|discord\.com\/invite)\//.test(profile.inviteUrl) ? `<p><a class="button" href="${escapeHtml(profile.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoignez-nous sur Discord")}</a></p>` : "";
     const armoryPart = profile?.armory ? (() => {
       const a = profile.armory!;
       const peak = Math.max(1, ...a.classes.map((c) => c.count));
-      return `<h2>${t("Roster", "Effectif")}</h2><div class="tiles">${tile(t("Members", "Membres"), String(a.memberCount))}${tile(t("At level 60", "Niveau 60"), String(a.at60))}${a.achievementPoints ? tile(t("Achievement points", "Points de haut fait"), String(a.achievementPoints)) : ""}</div>`
-        + table([t("Class", "Classe"), t("Members", "Membres"), ""], a.classes.map((c) => `<tr><td class="c-${classSlug(c.className)}">${escapeHtml(classLabel(c.className, lang))}</td><td class="num">${c.count}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * c.count / peak)}%"></div></td></tr>`), [1])
-        + `<p class="muted">${t(`From the WoW Forever armory, updated ${date(a.fetchedAt)}.`, `D'après l'armurerie WoW Forever, mise à jour le ${date(a.fetchedAt)}.`)}</p>`;
+      return `<h2>${t("Roster", "Effectif")}</h2><div class="tiles">${tile(t("Characters in the guild", "Personnages dans la guilde"), String(a.memberCount))}${tile(t("At level 60", "Niveau 60"), String(a.at60))}${a.achievementPoints ? tile(t("Achievement points", "Points de haut fait"), String(a.achievementPoints)) : ""}</div>`
+        + table([t("Class", "Classe"), t("Characters", "Personnages"), ""], a.classes.map((c) => `<tr><td class="c-${classSlug(c.className)}">${escapeHtml(classLabel(c.className, lang))}</td><td class="num">${c.count}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * c.count / peak)}%"></div></td></tr>`), [1])
+        + `<p class="muted">${t(`From the WoW Forever armory, updated ${date(a.fetchedAt)}: every character on Blizzard's guild list, alts included.`, `D'après l'armurerie WoW Forever, mise à jour le ${date(a.fetchedAt)} : tous les personnages de la liste de guilde de Blizzard, rerolls compris.`)}${info && !observed ? ` ${t(`The ${info.members} members on Guilded are the people Guilded knows from the guild's Discord.`, `Les ${info.members} membres sur Guilded sont les personnes du Discord de la guilde que Guilded connaît.`)}` : ""}</p>`;
     })() : "";
     const raidPart = profile?.raids.length ? `<h2>${t("Raid progress", "Progression en raid")}</h2>` + table([t("Raid", "Raid"), t("Bosses", "Boss"), t("Rank", "Rang"), ""],
       profile.raids.map((r) => `<tr><td>${escapeHtml(r.instanceName)}</td><td class="num">${r.bosses}/${r.known || "?"}</td><td class="num">#${r.rank} / ${r.of}</td><td>${r.fullClearAt ? `<span class="badge ok">${t("Full clear", "Raid terminé")} ${date(r.fullClearAt)}</span>` : ""}</td></tr>`), [1, 2]) : "";
@@ -2078,11 +2115,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const memberPodium = topMembers.length ? `<h2>${t("Top members", "Meilleurs membres")} · ${escapeHtml(bracketName(ctx, rules.brackets[0]!.key))}</h2>` + podium(topMembers.map((row): PodiumEntry => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, href: link(characterPath(row.player), lang), sub: row.player.className ? classLabel(row.player.className, lang) : "", value: String(row.points), className: classSlug(row.player.className) }))) : "";
     const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
       + guildBanner(guild.id) + `<p class="eyebrow">${t("Guild", "Guilde")} · ${escapeHtml(periodName(ctx, period))}</p><div class="hero"><h1>${escapeHtml(guild.name)}${info?.faction ? ` <small>${factionTag(info.faction, lang)}</small>` : ""}</h1>`
-      + (guild.slug ? `<a href="/g/${encodeURIComponent(guild.slug)}/">${t("Guild page →", "Page de guilde →")}</a>` : "") + `</div>` + joinStrip(ctx)
+      + `</div>` + joinStrip(ctx)
       + (armoryGuildUrl(guild.name, lang) ? `<p class="muted"><a href="${escapeHtml(armoryGuildUrl(guild.name, lang)!)}" target="_blank" rel="noopener noreferrer">${t("View on the WoW armory ↗", "Voir sur l'armurerie WoW ↗")}</a></p>` : "")
       + (standing.length ? `<p>${standing.join(" &nbsp; ")}</p>` : "")
       + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link(base, lang)}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link(base, lang, { period: "week" })}">${t("This week", "Cette semaine")}</a>${deps.store.guildDuelRows ? `<a href="${link(`${base}/duels`, lang)}">${t("Duels", "Duels")}</a>` : ""}</nav>`
-      + join + about + tiles + raidPart + armoryPart + memberPodium + (pvpForGuild ? guildPvpPanel(await pvpEnv(ctx), pvpForGuild, guild.id, { period: readPvpPeriod(ctx.request.query), href: (pvpPeriod) => link(base, lang, { ...Object.fromEntries([...ctx.request.query].filter(([k]) => k !== "lang" && k !== "pvpPeriod")), ...(pvpPeriod === "all" ? { pvpPeriod } : {}) }) + "#pvp" }) : "") + (reason ? `<p class="notice">${reasonText[reason]}</p>` : "")
+      + join + about + tiles + raidPart + (own?.style ? `<style>${own.style}</style>` : "") + (lists ? STANDING_CSS : "") + (own?.about ?? "") + armoryPart + lists + memberPodium + (pvpForGuild ? guildPvpPanel(await pvpEnv(ctx), pvpForGuild, guild.id, { period: readPvpPeriod(ctx.request.query), href: (pvpPeriod) => link(base, lang, { ...Object.fromEntries([...ctx.request.query].filter(([k]) => k !== "lang" && k !== "pvpPeriod")), ...(pvpPeriod === "all" ? { pvpPeriod } : {}) }) + "#pvp" }) : "") + (reason ? `<p class="notice">${reasonText[reason]}</p>` : "")
       + `<h2>${t("Dungeons", "Donjons")}</h2>` + dungeonTable
       + (roleRows ? `<h2>${t("Top player per role", "Meilleur joueur par rôle")}</h2>${roleRows}` : "")
       + (activity ? `<h2>${t("Activity", "Activité")}</h2>${activity}` : "")
@@ -2099,7 +2136,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const guildArmory = armoryGuildUrl(guild.name, lang);
     const jsonLd = ldGraph({ "@type": "Organization", name: guild.name, url: guildUrl, description, ...(guildArmory ? { sameAs: [guildArmory] } : {}) },
       breadcrumbLd([{ name: "Guilded", url: publicUrl("/", currentEdition()) }, { name: t("Guilds", "Guildes"), url: publicUrl("/leaderboards/guilds", currentEdition()) }, { name: guild.name, url: guildUrl }]));
-    return kit.page(200, guild.name, body, { description, documentTitle, jsonLd, ...(guild.indexable === false ? { noindex: true } : {}) });
+    return kit.page(200, guild.name, body, { description, documentTitle, jsonLd, ...(guild.indexable === false ? { noindex: true } : guild.slug ? { written: true } : {}) });
   }
 
   // The duel page's filters, read from the query. Before the rating start: when (all time, this season, this week). From it: which
@@ -2342,7 +2379,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       filterFold(t, form, [q, f.className].filter(Boolean).length));
     const person = (name: string, className: string | null, realm: string, key?: string) => {
       const label = `<span class="c-${classSlug(className)}">${escapeHtml(name)}</span>`;
-      return `${key && !isHiddenKey(key) ? `<a class="char" href="${link(here, lang, { when: seasonId, p: key })}">${label}</a>` : label}${publicRealm(realm) ? ` <span class="muted">${escapeHtml(publicRealm(realm)!)}</span>` : ""}`;
+      return `${key && !isHiddenKey(key) ? `<a class="char" href="${link(here, lang, { when: seasonId, p: key })}">${label}</a>` : label}${realmBeside(name, realm) ? ` <span class="muted">${escapeHtml(realmBeside(name, realm)!)}</span>` : ""}`;
     };
     // A search (WP3) keeps each player's place; a hidden profile never matches.
     const matched = q ? board.rows.filter((row) => !isHiddenKey(row.key) && boardMatch(q, row.name, row.guild)) : board.rows;

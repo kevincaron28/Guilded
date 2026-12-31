@@ -142,10 +142,15 @@ if (live) {
         const item = document.createElement('li');
         const name = document.createElement('strong');
         name.textContent = String(run.dungeon);
-        item.append(name, ` · ${run.levels} · ${run.time} · ${run.score}`);
+        // "score 358": the number says what it is, and the line under the list says what it means.
+        const points = document.createElement('b');
+        points.textContent = `score ${run.score}`;
+        item.append(name, ` · ${run.levels} · ${run.time} · `, points);
         return item;
       }));
       list.hidden = !runs.length;
+      const note = live.querySelector('[data-live="score-note"]');
+      if (note) note.hidden = !runs.length;
       live.querySelector('[data-live="empty"]').hidden = runs.length > 0;
       numbers.hidden = false;
     })

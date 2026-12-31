@@ -11,6 +11,8 @@ import { isHiddenPlayer, loadHiddenIdentity, type HiddenIdentity } from "./profi
 import { escapeHtml, link } from "./web-layout.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
+import { cleanCharacterName } from "./character-display.js";
+import { loadLostLetters, type LostLetterBook } from "./lost-letters.js";
 
 // The public level board, /leaderboards/levels/ (board proof relax, 2 December 2026, docs/plans/BOARD_PROOF_RELAX_2026-12-02.md): every
 // character of a guild that shares its pages, by level, so the boards are not empty while few players run the companion. Four sources, the
@@ -97,6 +99,18 @@ export const LEVEL_READ_PAGE = 5_000;
 // The id breaks ties, so a row never moves between pages while they are read.
 const HIGHEST_FIRST = [{ level: "desc" as const }, { name: "asc" as const }, { id: "asc" as const }];
 
+/** The names as the pages print them (docs/NAME_STANDARD.md): the letters the addon cut off put back, no last name that only repeats the first
+ * and no "Forever" as a last name. Last step, after every lookup by stored name; a name another row already shows is left as stored. */
+export function withShownNames(rows: LevelRow[], book: LostLetterBook): LevelRow[] {
+  const taken = new Set(rows.map((row) => row.name.toLowerCase()));
+  return rows.map((row) => {
+    const name = cleanCharacterName(book.restore(row.name));
+    if (name === row.name || taken.has(name.toLowerCase())) return row;
+    taken.add(name.toLowerCase());
+    return { ...row, name };
+  });
+}
+
 /** Logs a source that filled its cap: rows past it were left out of the board (audit 3 Dec 2026: no silent truncation). */
 export function noteLevelCap(source: keyof typeof LEVEL_READ_CAPS, count: number, log: (line: string) => void = console.warn): boolean {
   if (count < LEVEL_READ_CAPS[source]) return false;
@@ -152,7 +166,8 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
     outside: outside.map((row) => ({ guildId: outsideGuildId(row.guildSlug), name: row.name, level: row.level, classId: row.classId, wowId: row.wowId })),
     hidden
   });
-  return { rows: withReachedDates(rows, await loadReachedAt(db, ids), edition), builtAt: now };
+  const dated = withReachedDates(rows, await loadReachedAt(db, ids), edition);
+  return { rows: withShownNames(dated, await loadLostLetters(db as never, edition, async () => hidden)), builtAt: now };
 }
 
 type ReachedDb = Partial<Pick<PrismaClient, "raceHallEntry" | "levelRaceEntry">>;

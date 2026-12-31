@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 26 December / décembre 2026.
+Last updated / Dernière mise à jour : 31 December / décembre 2026.
 
 ## English
 
@@ -208,10 +208,9 @@ Delete my data. Addon-observed local presence was never uploaded to that feature
 
 ### Advertising and cookies
 
-Some public pages of guildedwow.com (the home page, the public leaderboards, player and guild pages, the command
-reference and some guides) and
-the creator page kcaron.top may show advertising from Google AdSense. Ads never appear on download, companion,
-install, sign-in or account pages, in the addon or the companion. The Android phone app shows one banner from
+Some reading pages of guildedwow.com (the home page, the player articles, the command reference and some guides) and
+the creator page kcaron.top may show advertising from Google AdSense. Ads never appear on the leaderboards, player
+and guild pages, on download, companion, install, sign-in or account pages, in the addon or the companion. The Android phone app shows one banner from
 version 0.8.0 (see "Phone app" below).
 
 - **Non-personalised until you accept.** On these pages Google's ad script loads with the page and shows
@@ -525,10 +524,10 @@ par l'addon n'est pas téléversée vers cette fonction.
 
 ### Publicité et témoins
 
-Certaines pages publiques de guildedwow.com (l'accueil, les classements publics, les pages de joueurs et de guildes,
-la référence des commandes et certains guides) et la page de créateur kcaron.top peuvent afficher de la publicité Google AdSense. Aucune publicité
-n'apparaît sur les pages de téléchargement, du compagnon, d'installation, de connexion ou de compte, ni dans
-l'addon ou le compagnon. L'application Android affiche une bannière à partir de la version 0.8.0 (voir « Application
+Certaines pages de lecture de guildedwow.com (l'accueil, les articles, la référence des commandes et certains guides) et
+la page de créateur kcaron.top peuvent afficher de la publicité Google AdSense. Aucune publicité n'apparaît sur les
+classements, les pages de joueurs et de guildes, ni sur les pages de téléchargement, du compagnon, d'installation, de
+connexion ou de compte, ni dans l'addon ou le compagnon. L'application Android affiche une bannière à partir de la version 0.8.0 (voir « Application
 mobile » plus bas).
 
 - **Non personnalisées tant que vous n'acceptez pas.** Sur ces pages, le script publicitaire de Google se charge

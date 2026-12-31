@@ -793,10 +793,11 @@ describe("leaderboard and personal pages", () => {
     expect(guilds.status).toBe(200);
     expect(guilds.body).toContain("Classement des guildes");
     expect(guilds.body).toMatch(/<td><span class="medal m1" aria-label="#1">1<\/span><\/td><td(?: class="wrap")?><a href="\/forever\/leaderboards\/guild\/quebec-gold\?lang=fr">Quebec Gold<\/a>/);
-    expect(guilds.body).toContain('href="/g/quebec-gold/"');
+    // One page per guild (31 Dec 2026): the guild's name is the only link to it.
+    expect(guilds.body).not.toContain('href="/g/');
     const season = await request("GET", "/leaderboards/guild/quebec-gold/");
     expect(season.body).toContain("#1 / 1");
-    expect(season.body).toContain("Guild page →");
+    expect(season.body).not.toContain('href="/g/');
     expect(season.body).not.toContain("<b>Bad</b>");
     const guild = await request("GET", "/leaderboards/guild/quebec-gold?period=week");
     expect(guild.status).toBe(200);

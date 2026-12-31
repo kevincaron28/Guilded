@@ -4,6 +4,9 @@ import { displayCharacterName } from "./character-display.js";
 import { BOARD_CSS, boardBar, boardHead, pickMenu, rankList, type RankRow } from "./leaderboard-board.js";
 import { HUB_CSS, hubTabs } from "./leaderboard-hub.js";
 import { gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BETA, type GradeRole, type RoleBoard, type RunGrade } from "./role-grades.js";
+import { currentEdition } from "./edition-context.js";
+import { loadLostLetters, type LostLetterBook } from "./lost-letters.js";
+import { hiddenLookup } from "./profile-privacy.js";
 import { instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { escapeHtml, link } from "./web-layout.js";
@@ -75,10 +78,21 @@ function progressTable(board: RoleBoard, { t }: Pick<WebContext, "t" | "lang">):
 export const betaTag = (t: WebContext["t"]) => `<span class="beta-tag" style="display:inline-block;font-size:.55em;vertical-align:middle;padding:.1em .5em;border:1px solid #e5cc80;border-radius:.6em;color:#e5cc80;text-transform:uppercase;letter-spacing:.05em">${t("beta", "bêta")}</span>`;
 export const betaNote = (t: WebContext["t"]) => `<p class="beta-note" style="border-left:3px solid #e5cc80;padding:.3em .7em;color:#e5cc80">${escapeHtml(t(ROLE_GRADES_BETA.en, ROLE_GRADES_BETA.fr))}</p>`;
 
+/** The letters the addon cut off a name, put back (lost-letters.ts); a name another row already shows is left as stored. */
+export function withShownNames(board: RoleBoard, book: LostLetterBook): RoleBoard {
+  const taken = new Set(board.rows.map((row) => row.character.toLowerCase()));
+  return { ...board, rows: board.rows.map((row) => {
+    const character = book.restore(row.character);
+    if (character === row.character || taken.has(character.toLowerCase())) return row;
+    taken.add(character.toLowerCase());
+    return { ...row, character };
+  }) };
+}
+
 export function roleBoardJson(board: RoleBoard): Record<string, unknown> {
   return { role: PARAM_OF[board.role], beta: true, betaNote: { ...ROLE_GRADES_BETA }, since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, earlyCohort: ROLE_GRADE_RULES.earlyCohort, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
     progress: gradeProgress(board.role).map((row) => ({ dungeon: row.dungeonKey, name: dungeonOfKey(row.dungeonKey), runs: row.runs })),
-    players: board.rows.map((row, index) => ({ rank: index + 1, name: row.character, class: row.className, guild: row.guild, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })) };
+    players: board.rows.map((row, index) => ({ rank: index + 1, name: displayCharacterName(row.character), class: row.className, guild: row.guild, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })) };
 }
 
 export function roleBoardBody(board: RoleBoard, ctx: Pick<WebContext, "t" | "lang">): string {
@@ -111,6 +125,7 @@ function explain({ t, lang }: Pick<WebContext, "t" | "lang">): string {
 }
 
 export function createRoleBoardWeb(db: PrismaClient): { route: WebRoute } {
+  const hiding = hiddenLookup(db);
   const route: WebRoute = async (ctx: WebContext, kit: WebKit) => {
     const path = ctx.request.path;
     const isJson = path === "/leaderboards/roles.json";
@@ -118,7 +133,7 @@ export function createRoleBoardWeb(db: PrismaClient): { route: WebRoute } {
     if (!["GET", "HEAD"].includes(ctx.request.method)) return null;
     if (path === "/leaderboards/roles") return kit.redirect(`/leaderboards/roles/${ctx.request.query.size ? `?${ctx.request.query.toString()}` : ""}`);
     const role = ROLE_PARAM[(ctx.request.query.get("role") ?? "").toLowerCase()] ?? "DPS";
-    const board = await loadRoleBoard(db, role, { now: ctx.now });
+    const board = withShownNames(await loadRoleBoard(db, role, { now: ctx.now }), await loadLostLetters(db as never, currentEdition(), () => hiding.get()));
     if (isJson) {
       const text = JSON.stringify(roleBoardJson(board));
       return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : text };

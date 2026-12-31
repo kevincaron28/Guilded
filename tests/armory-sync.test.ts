@@ -178,7 +178,7 @@ describe("website roster from the Armory", () => {
       { name: "Slaiker Moonbrook", level: 60, className: "Rogue", rank: 0, rankLabel: "Guild Master", source: "addon" as const },
       { name: "<b>Dude</b>", level: 42, className: "Warrior", rank: 3, rankLabel: "Rank 3", source: "armory" as const }] };
     const html = renderGuildPage({ ...base, armory });
-    expect(html).toContain("341 members. Updated 2026-11-20 12:00 UTC from the Blizzard Armory.");
+    expect(html).toContain("341 characters on Blizzard's guild list, alts included. Updated 2026-11-20 12:00 UTC from the Blizzard Armory.");
     expect(html).toContain("Slaiker Moonbrook</td>");
     expect(html).toContain("&lt;b&gt;Dude&lt;/b&gt; <span class=\"tag\">from the Armory</span>");
     expect(renderGuildPage({ ...base, language: "fr", armory })).toContain("Mis à jour le 2026-11-20 12:00 UTC à partir de l'Armurerie Blizzard.");

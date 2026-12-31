@@ -21,7 +21,9 @@ Original rollback note: delete the variable. Pages go back to the strict policy 
   `default-src 'none'` bot pages and the static `site/_headers` policy are both handled, no other directive loosened).
   The bot's `web-layout.ts` and `site/_headers` stay strict and untouched, so every other page keeps its policy.
 - `worker/consent-script.mjs`: English/French banner, Accept and Decline equally prominent, choice in
-  `localStorage` (try/catch), footer button "Cookie choices / Choix de témoins". No Google script before a choice.
+  `localStorage` (try/catch), footer button "Cookie choices / Choix de témoins". Since 11 December 2026 (owner
+  decision) the ad script is in the page from the start, non-personalised until Accept; the pages for visitors
+  (about, terms, privacy) say so since 31 December 2026. Before that, no Google script ran before a choice.
   Accept loads `adsbygoogle.js?client=ca-pub-6948243189424271` (async, crossorigin anonymous), personalised; Decline loads the same loader non-personalised. Auto ads are switched on
   in AdSense; there are no manual ad units.
 - Allowed: home (`/`, `/fr/`), the guides hub and the dungeons, EPGP, Discord bot, link-character and troubleshooting

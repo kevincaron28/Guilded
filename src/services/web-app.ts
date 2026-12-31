@@ -34,7 +34,7 @@ export interface WebContext {
 // Extra pages (the leaderboards, personal pairing) plug in here and share the session.
 export type WebRoute = (context: WebContext, kit: WebKit) => Promise<WebResponse | null>;
 export interface WebKit {
-  page(status: number, title: string, body: string, options?: { description?: string; noindex?: boolean; cookies?: string[]; shareImage?: string; documentTitle?: string; jsonLd?: unknown; languageParams?: Record<string, string | null | undefined> }): WebResponse;
+  page(status: number, title: string, body: string, options?: { description?: string; noindex?: boolean; /** A guild page its officers published: search engines may list it (index-policy.ts). */ written?: boolean; cookies?: string[]; shareImage?: string; documentTitle?: string; jsonLd?: unknown; languageParams?: Record<string, string | null | undefined> }): WebResponse;
   redirect(location: string, cookies?: string[]): WebResponse;
   signInPrompt(): WebResponse;
 }
@@ -99,7 +99,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function kitFor(context: WebContext): WebKit {
     const page: WebKit["page"] = (status, title, body, extra = {}) => ({
-      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex || generatedPageNoindex(context.request.path, context.request.query) ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
+      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex || generatedPageNoindex(context.request.path, context.request.query, extra.written) ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
       headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...(extra.cookies ? { "set-cookie": extra.cookies } : {}) }
     });
     return {
@@ -291,7 +291,7 @@ export function createWebApp(deps: WebAppDeps) {
       + tags(ctx, [listing.faction && factionLabel(listing.faction, lang), listing.realm, listing.language && languageLabel(listing.language, lang)])
       + (listing.note ? `<p class="muted">${escapeHtml(listing.note)}</p>` : "")
       + `<p><a class="button" href="${link(`/recruitment/apply/${listing.id}`, lang)}">${t("Apply", "Postuler")}</a>`
-      + (listing.pageSlug ? ` &nbsp;<a href="/g/${escapeHtml(listing.pageSlug)}/">${t("Guild page", "Page de la guilde")}</a>` : "")
+      + (listing.pageSlug ? ` &nbsp;<a href="/g/${escapeHtml(listing.pageSlug)}/${lang === "fr" ? "?lang=fr" : ""}">${t("Guild page", "Page de la guilde")}</a>` : "")
       + ` &nbsp;${reportButton(ctx, "listing", listing.id)}</p></div>`;
   }
 

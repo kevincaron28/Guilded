@@ -87,8 +87,7 @@ if (existsSync(painted)) {
   await png(iconSvg(1024, { background: false, scale: .62 }), join(out, "adaptive-icon.png"), 1024, 1024);
   await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024" fill="url(#bg)"/></svg>`, join(out, "adaptive-background.png"), 1024, 1024);
 }
-// Themed (monochrome) icons keep the lantern silhouette: a painting does not reduce to one flat shape.
-await sharp(Buffer.from(iconSvg(1024, { background: false, scale: .62 }))).resize(1024, 1024).greyscale().threshold(40).png().toFile(join(out, "adaptive-monochrome.png"));
+// The themed (one-colour) launcher icon and the reminder's icon are the goblin as a flat shape: scripts/gen-one-color-icons.py.
 // The splash: the painted goblin (made with ChatGPT for this game, all of it inside the circle Android 12+ cuts a splash to), or the lantern.
 const splash = join(here, "..", "assets", "game", "source", "splash-painted.png");
 if (existsSync(splash)) await sharp(splash).resize(800, 800).png({ compressionLevel: 9 }).toFile(join(out, "splash.png"));

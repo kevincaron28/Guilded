@@ -24,7 +24,7 @@ export function SupporterCard({ lang, account, hero, change, inShop }: { lang: L
   return <View style={[st.box, inShop && { marginTop: 0 }]}>
     <Text style={st.title} accessibilityRole="header">{sw(lang, "packTitle")}</Text>
     <View style={st.row}>
-      <PaintedPlate skin="banner" back={PLATE_BACK.banner} height={74} style={st.plate}>
+      <PaintedPlate skin="banner" back={PLATE_BACK.banner} height={78} style={st.plate}>
         <Text style={st.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{titleName(lang, SUPPORTER)}</Text>
       </PaintedPlate>
       <View style={st.show} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -53,10 +53,10 @@ export function SupporterCard({ lang, account, hero, change, inShop }: { lang: L
 const st = StyleSheet.create({
   box: { marginTop: 20, borderRadius: 14, borderWidth: 1, borderColor: "#6b48b8", backgroundColor: "#1a1030", padding: 14 },
   title: { color: "#e6d6ff", fontSize: 20, fontWeight: "800", ...TITLE },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, marginBottom: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12, marginBottom: 10 },
   plate: { flex: 1, minWidth: 0 },
   show: { width: 142, height: 130 },
-  name: { color: "#fff3d0", fontWeight: "800", fontSize: 14, ...TITLE },
+  name: { color: "#fff3d0", fontWeight: "800", fontSize: 11, textAlign: "center", ...TITLE },
   item: { color: colors.text, fontSize: 14, lineHeight: 21 },
   text: { color: "#c3b6dc", fontSize: 13, lineHeight: 18, marginTop: 8 },
   button: { marginTop: 12, minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#8f5cff", borderWidth: 2, borderColor: "#d9c2ff", paddingHorizontal: 12 },

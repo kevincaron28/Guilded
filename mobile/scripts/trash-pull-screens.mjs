@@ -342,6 +342,8 @@ async function scene(name, lang, size) {
     async pull() { await page.getByRole("button", { name: /^PULL!/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(1500); },
     /** The result is up: its big button is there. */
     over: () => page.getByRole("button", { name: /^(NEXT PULL!|PULL SUIVANT !|AGAIN|ENCORE|REVENGE!|REVANCHE !)$/ }).filter({ visible: true }).count(),
+    /** The PULL is charged: what it heals shows on its button. */
+    charged: () => page.getByText(/^\S*\s*\+\d+%$/).filter({ visible: true }).count(),
     /** The last boss's bar is up, with at most this much of its Health left. */
     bossNear: (pct) => page.evaluate((most) => /yells|Tusker the Unbroken/.test(document.body.innerText) && [...document.querySelectorAll("div")].some((el) => !el.children.length && /^\d+%$/.test(el.textContent ?? "") && Number.parseInt(el.textContent, 10) <= most), pct),
     /** Pictures as fast as they come while the boss goes down, keeping the ones around its end (its fall lasts a second and a half). */
@@ -360,7 +362,7 @@ async function scene(name, lang, size) {
       for (let done = 0, turn = 0; done < times && Date.now() < end; turn++) {
         if (await s.over()) break;
         if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
-        if (await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+        if (await button.count() && await s.charged()) {
           // the button beats while it waits, so Playwright's own click would never find it still
           const at = await button.first().boundingBox(); if (!at) continue;
           await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); done++;
@@ -376,7 +378,7 @@ async function scene(name, lang, size) {
       const { width: w, height: h } = SIZE[size], end = Date.now() + 200000, button = page.getByRole("button", { name: /^PULL ?: / });
       for (let turn = 0; Date.now() < end; turn++) {
         if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
-        if (await button.count() && await button.first().getAttribute("aria-disabled") !== "true") break;
+        if (await button.count() && await s.charged()) break;
         const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn % 4];
         await page.mouse.move(w / 2, h * 0.55); await page.mouse.down(); await page.mouse.move(w / 2 + dx, h * 0.55 + dy, { steps: 4 }); await page.waitForTimeout(1000); await page.mouse.up();
       }
@@ -398,7 +400,7 @@ async function scene(name, lang, size) {
           if (!hands++) { await page.waitForTimeout(500); await s.shot(`${label}-cards`, { fold: true }); }
           await card.nth(1).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400); continue;
         }
-        if (hands && shots >= 3 && await button.count() && await button.first().getAttribute("aria-disabled") !== "true") {
+        if (hands && shots >= 3 && await button.count() && await s.charged()) {
           const at = await button.first().boundingBox(); if (!at) continue;
           await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); pulls++;
           for (let i = 0; i < 9; i++) await s.shot(`${label}-pull${pulls}-${i}`, { fold: true });

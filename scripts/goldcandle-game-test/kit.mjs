@@ -17,8 +17,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** The addon code of GoldCandle 0.9.0 beta and the companion code it was tried with (line endings aside). */
-const EXPECTED = { GoldCandle: "5f4f9cadce25aab6", GuildedMarket: "b1d21617131af1ea", companion: "1b5c3707b3b44c97" };
-const CODE = "GoldCandle 0.9.0 beta with the mail click fix";
+const EXPECTED = { GoldCandle: "012823fc41650385", GuildedMarket: "b1d21617131af1ea", companion: "1b5c3707b3b44c97" };
+const CODE = "GoldCandle 0.9.0 beta with the mailbox fixes";
 const ADDONS = ["GoldCandle", "GuildedMarket"];
 const DATA = "GoldCandleData";
 const SAVED = ["GoldCandle.lua", "GoldCandle.lua.bak", "GuildedMarket.lua", "GuildedMarket.lua.bak"];

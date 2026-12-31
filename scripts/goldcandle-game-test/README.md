@@ -3,21 +3,14 @@
 For a session on Kevin's PC. Prepared 31 December 2026. Preparing it is not a go-ahead: start only when Kevin has said yes to running
 it, and never while Kevin is playing.
 
-> **Wait for the next kit before a new run.** The code in this one (pull request commit ef79302b) did not pass on 31 December: the click on a
-> name works and the game keeps running, but closing or reopening the mailbox after it shows "GoldCandle has been blocked from an action only
-> available to the Blizzard UI". The kit is made again from the final commit once that is fixed. The list below is already the new one.
+> **Every earlier 0.9.0 kit is out of date**, also when it is already installed. a98634d2 can crash the game at the mailbox, and ef79302b (kits
+> 043fadde, 6aeb73f4 and b9eed5b4) did not pass on 31 December: a blocked popup when closing the mailbox. The right kit says
+> `Code: GoldCandle 0.9.0 beta with the mailbox fixes, checked`. If it says anything else, stop and fetch this one.
 >
-> **Don't use the earlier 0.9.0 kit** (made from commit a98634d2, kit commit 80669cb8). A click on a character in its mailbox list can
-> crash the game, as in the public 0.8.0. The right kit says `Code: GoldCandle 0.9.0 beta with the mail click fix, checked`. If it says
-> only `GoldCandle 0.9.0 beta, checked`, stop and fetch this one.
->
-> If the earlier kit is already installed: keep its backup folder and use that same folder here. Skip `backup`, because a new one would
-> save the faulty build as the "before". Run `install` again with this kit.
->
-> Kit commit 043fadde has the same addon code as this one: only the text of GoldCandle's changelog differs. If it is already installed,
-> there is nothing to install again.
+> If an earlier 0.9.0 kit is installed now: keep its backup folder and use that same folder here. Skip `backup`, because a new one would save the
+> faulty build as the "before". Run `install` again with this kit.
 
-**What it checks:** that clicking a character at the mailbox no longer crashes the game, the "New on the auction house" list in the Buy tab, the old Guilded Market data fix, and nothing else that is new
+**What it checks:** that clicking a character at the mailbox works without a crash or a blocked popup, the "New on the auction house" list in the Buy tab, the old Guilded Market data fix, and nothing else that is new
 since 0.8.0. The branch `claude/goldcandle-game-test-kit-090` is the 0.9.0 pull request plus this folder. It is never merged.
 
 ## Can it run with the Guilded 10.4.0 check?
@@ -66,7 +59,7 @@ $pc = "--wow","<game folder>","--account","<account folder>","--backup","<new ba
 node $kit check @pc
 ```
 
-It must say `Code: GoldCandle 0.9.0 beta with the mail click fix, checked`.
+It must say `Code: GoldCandle 0.9.0 beta with the mailbox fixes, checked`.
 
 ## Install, in this order
 
@@ -103,26 +96,20 @@ Type this once after every login and every `/reload`. It prints the name of the 
 /run local f=CreateFrame("Frame")for _,e in ipairs({"ADDON_ACTION_FORBIDDEN","ADDON_ACTION_BLOCKED"})do f:RegisterEvent(e)end f:SetScript("OnEvent",function(_,e,a,n)print(e,a,n)end)
 ```
 
-"Close and reopen" means: close the mail window, open the mailbox again, close it once more. No "has been blocked" popup at any of the three, and
-nothing printed by the line above. If one shows, press **Ignore**, never **Disable**, and copy the printed line word for word.
-Do `/reload` where the table says so: a block caused by an earlier step stays until then.
+"Close and reopen" means three times: close the mail window, open the mailbox again. No "has been blocked" popup, and nothing printed by the line
+above. If one shows, press **Ignore**, never **Disable**, copy the printed line word for word, and do `/reload` before the next row.
 
 | # | Do | What should be seen |
 | --- | --- | --- |
-| M1 | Open a mailbox | The game's mail window, with GoldCandle's **Send to** list beside it. The list holds Kevin's own characters only, never guildmates |
-| M2 | Close and reopen, before any click on GoldCandle | No popup. This is the "before" |
-| M3 | On the inbox page, click a character in **Send to** that has nothing "ready" | The name is in the To box from its first letter, and the game keeps running |
-| M4 | Close and reopen | No popup |
-| M5 | `/reload`. Open the mailbox, press the game's own **Send Mail** tab by hand, click the same character, then close and reopen | No popup |
-| M6 | `/reload`. The same as M5 with a character that has something "ready", so that items get attached | Items attached, nothing sent. No popup when closing and reopening. The items are back in the bags |
-| M7 | Click a second character while items are attached | A chat line says to send them or take them off first |
-| M8 | Clear the To box and type a guildmate's name by hand, letter by letter | The letters appear as typed, the game suggests names, and it keeps running. This is the only way to a guildmate |
-| M9 | Click the longest name of the list | The whole name shows in the To box, last letter included, and nothing touches the Postage label |
-| M10 | Look at **Fill mail** on the Send Mail page, without and with items attached | It covers no attachment slot, no money box and none of the game's buttons |
-| M11 | `/reload`. **Fill mail**, when a group has a character to go to (skip otherwise), then close and reopen | Filled like M6, no popup |
-| M12 | `/gc debug` | "No errors recorded." |
+| M1 | Open the mailbox, then close and reopen before any click on GoldCandle | No popup. This is the "before" |
+| M2 | On the inbox page, click a character in **Send to** without "ready" beside the name | A line under the list: Now click "Send Mail". The page doesn't open by itself, and nothing is filled yet |
+| M3 | Click the game's **Send Mail** tab | The name is in the To box and nothing is attached. Then close and reopen: no popup |
+| M4 | Open **Send Mail** by hand, then click a character with "ready" beside the name | Name and items filled with one click, nothing sent. Then close and reopen: no popup, and the items are back in the bags |
+| M5 | `/reload`, open **Send Mail**, press **Fill mail** when it has something to send (skip otherwise) | Filled like M4. Then close and reopen: no popup |
+| M6 | Look at **Fill mail** and at the longest name of the list in the To box | Fill mail stands beside the tabs and covers no attachment, money box or button. The whole name is under the list. Note it if its end is cut off in the box |
+| M7 | Only if a mail from a player is there: on the inbox page click a name in **Send to**, then open that mail and press **Reply** | The To box has the sender's name, nothing is attached, and the line under the list is gone. Close without sending |
 
-Take one picture of M9 and one of M10 with items attached. Then close the mailbox.
+M3 without items and M4 with items tell the two possible causes of the popup apart. Take one picture of M4. Then `/gc debug`: "No errors recorded."
 
 ### Then: the new items list
 
@@ -172,10 +159,10 @@ Only if step 5 said `none sent`. Do it after the Guilded check, because the comp
 
 ## Report
 
-- The mailbox rows M1 to M12 first: did the game keep running at every click, and which rows gave a blocked popup, with the printed line?
+- The mailbox rows M1 to M7 first: did the game keep running at every click, and which rows gave a blocked popup, with the printed line?
 - Which addons were ticked for the character, and any tick that was changed.
 - Game version, and whether GuildedMarket loaded.
 - N in the game against the kit's number, and how many new items came in all (nobody has measured a normal day yet).
 - Whether the data came from the 10.4.0 companion, from `data`, or from `--demo`.
 - Every row that didn't match, word for word, and `/gc debug`.
-- The four pictures, and whether 0.9.0 was left in or undone.
+- The three pictures, and whether 0.9.0 was left in or undone.

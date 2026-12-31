@@ -1,0 +1,143 @@
+# Guilded 10.4.0 release notes
+
+Prepared 31 December 2026. Protocol 2. Checks and ship steps: docs/V10_4_0_RELEASE_ACCEPTANCE.md.
+
+## Short version, for players
+
+- **Raid recap:** after a raid, one window shows the bosses, tries, best try, loot and who came. It stays private until you press Share.
+- **Raid supplies:** see the flasks and food the next raid needs, and say "I'll bring it" in the game or on Discord.
+- **Raid night check:** officers scan the group and see who has no flask or food, what it costs and who can make it.
+- **Post groups from the game:** dungeons, battlegrounds and world PvP go straight to your guild's Discord.
+- **A cleaner look:** every page and window was tidied up so its words fit, in French too.
+- **Fixed:** EP, GP, attendance and awards work for characters with a first and a last name.
+- **Every wing counts:** a second wing done without leaving the dungeon gets its own run.
+- **Fixed:** the Ready to promote button stays until the person reaches the right rank.
+- **Fixed:** the Admin page shows the points of the raid core you award in, and the Roster window no longer stays over the other pages or covers the menu.
+- **Fixed:** on the promote page, each waiting group shows how many more names it has.
+- **New guild leaders:** the first-run window helps you add the Discord bot, pick a loot rule, plan a first raid night and tell your guild.
+- **Standings as a table:** rank, player, PR, EP and GP in straight columns.
+- **Bids and council answers in rows:** each player has their own Award button, and it asks you to confirm.
+- **Private core raids:** a core's raid shows only to its core, with its own invite-only event in the game calendar.
+- **Hardcore page:** your guild's graveyard and who is alive the longest, on Hardcore characters.
+- **Fixed:** no more "Members are automatically invited to sign up for this event." window.
+- **Fixed:** a run or an answer no longer gets stuck on your PC because of one damaged file or a /reload.
+- **Role grades, in beta, come sooner:** from 10 runs a dungeon shows an early grade marked ~, and it becomes a full grade at 20. A run without a grade says why.
+
+## Version courte, pour les joueurs
+
+- **Bilan du raid :** après un raid, une fenêtre montre les boss, les essais, le meilleur essai, le butin et les présents. Elle reste privée tant que tu n'appuies pas sur Partager.
+- **Provisions du raid :** vois les flacons et la nourriture qu'il faut pour le prochain raid, et dis « Je l'apporte » en jeu ou sur Discord.
+- **Vérification avant le raid :** les officiers voient qui n'a pas de flacon ou de nourriture, combien ça coûte et qui peut en fabriquer.
+- **Groupes publiés depuis le jeu :** donjons, champs de bataille et PvP mondial vont directement sur le Discord de la guilde.
+- **Une présentation plus propre :** chaque page et chaque fenêtre a été refaite pour que les mots tiennent, en français aussi.
+- **Corrigé :** les EP, les GP, les présences et le butin fonctionnent pour les personnages avec un prénom et un nom.
+- **Chaque aile compte :** une deuxième aile faite sans quitter le donjon devient son propre parcours.
+- **Corrigé :** le bouton « Prêts à être promus » reste jusqu'à ce que la personne ait le bon rang.
+- **Corrigé :** la page Admin montre les points du core où tu donnes des EP, et la fenêtre des membres ne reste plus par-dessus les autres pages et ne cache plus le menu.
+- **Corrigé :** sur la page des promotions, chaque groupe en attente dit combien de noms il reste.
+- **Nouveaux maîtres de guilde :** la première fenêtre t'aide à ajouter le bot Discord, choisir une règle de butin, prévoir une première soirée de raid et prévenir ta guilde.
+- **Le classement en tableau :** rang, joueur, PR, EP et GP dans des colonnes droites.
+- **Les mises et les réponses au conseil en lignes :** chaque joueur a son propre bouton Attribuer, qui demande de confirmer.
+- **Raids de core privés :** le raid d'un core n'apparaît que pour ce core, avec son propre événement sur invitation dans le calendrier du jeu.
+- **Page Hardcore :** le cimetière de ta guilde et qui est en vie depuis le plus longtemps, sur les personnages Hardcore.
+- **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus.
+- **Corrigé :** un parcours ou une réponse ne reste plus coincé sur ton PC à cause d'un fichier abîmé ou d'un /reload.
+- **Les notes par rôle, en bêta, arrivent plus tôt :** dès 10 parcours, un donjon montre une première note marquée ~, qui devient une note complète à 20. Un parcours sans note dit pourquoi.
+
+## The nine fixes from the game tests
+
+Six were found on 27 December and seen working in the game that night.
+
+1. Clearing a pretend raid no longer leaves negative EP or GP, or its lines in the local log.
+2. The Role grades page no longer prints "No graded members yet" over the column titles.
+3. On the group finder's Dungeons page, "Best next improvement" and the "Last season" column have their own room.
+4. The Admin page shows the points of the raid core you award in.
+5. The Roster window closes when it covers a page and you pick another one, and it opens in the right place at every window size.
+6. Long lines in the promote page's waiting list are no longer cut.
+7. The Roster window no longer opens over the menu and the page tabs.
+8. Each waiting group on the promote page has its own "+N more", so the numbers add up.
+9. The grey line on the group finder's Dungeons page no longer touches the first dungeon.
+
+And one found while playing on 31 December (#2060): the game no longer shows "Members are automatically invited to sign up for this event." because of Guilded.
+
+## Les neuf corrections des tests en jeu
+
+1. Effacer un raid d'essai ne laisse plus de EP ou de GP négatifs, ni ses lignes dans le journal local.
+2. La page des notes par rôle n'écrit plus « aucun membre noté » par-dessus les titres des colonnes.
+3. Sur la page Donjons de la recherche de groupe, la prochaine amélioration et la colonne de la saison passée ont leur propre place.
+4. La page Admin montre les points du core où tu donnes des EP.
+5. La fenêtre des membres se ferme quand elle cache une page et que tu en choisis une autre, et elle s'ouvre au bon endroit à toutes les tailles.
+6. Les longues lignes de la liste d'attente des promotions ne sont plus coupées.
+7. La fenêtre des membres ne s'ouvre plus par-dessus le menu et les onglets.
+8. Chaque groupe en attente de la page des promotions a son propre « +N de plus », alors les nombres sont justes.
+9. La ligne grise de la page Donjons ne touche plus le premier donjon.
+
+Et une autre, vue en jouant le 31 décembre (#2060) : Guilded ne fait plus apparaître la fenêtre du calendrier qui dit que les membres sont invités automatiquement.
+
+## Details
+
+Addon (Guilded; the screens shared with Guilded Dungeons and Guilded Duels get the same look):
+- Raid recap card, `/guilded raidrecap` (#1941).
+- Raid supplies, `/guilded supplies` (#1942).
+- Raid night check on the Raid page, `/guilded raidcheck` (#1924).
+- Post a dungeon group (#1896) or a battleground, arena or world PvP group (#1947) from the Guild groups page or `/guilded groups post`. Arena is not offered on WoW Forever.
+- Every page and popup drawn from the real code and cleaned up, French accents included (#1931 to #1938).
+- The tip request is gone from the game (#1940).
+- Commands read a first and last name as one player (#1981).
+- Early role grades from 10 runs of the same role and dungeon, marked ~. Only full grades, from 20 runs, count on role boards and in the group finder (#1998).
+- No more red error when you right-click a player whose name the game hides, for example after a dungeon (#2001).
+- Ready to promote: the button stays, greyed while the game answers, until the member reaches Member or Alt (#2016).
+- Three small layout faults from the second game check: the Roster window opens clear of the menu, each waiting group on the promote page has its own "+N more", and the rules line on the group finder's Dungeons page stays clear of the first dungeon (#2033).
+- A second wing done without leaving Stratholme, Blackrock Spire, Dire Maul or Scarlet Monastery gets its own run, in any client language (#2010).
+- 217 recipe amounts follow Blizzard's December hotfixes (#2004).
+- Role grades are marked as beta (#2009), and copies of one clear are graded once (#2006).
+- Role grades say why a run has none. Two cases that lost a run's meter numbers are fixed (#1994).
+- The end-of-run card can show Season 3's scoring, where a run with skipped bosses gets a target that matches the bosses killed. Season 2 is unchanged, and Season 3 is not switched on by this release (#1980).
+
+- Guild leader setup in the first-run window, `/guilded setup leader` (#1965).
+- Hardcore page, `/guilded graveyard` (#1967). It shows by itself only on a Hardcore character; Hardcore opens on WoW Forever on 4 February 2027.
+- One word per language for a raid core, a lighter blue for Shaman names and good scores, and German and Spanish screens fixed (#1978).
+- The standings as a table (#1979), and bids and council answers as rows with an Award button that asks to confirm (#1985).
+- Private core raids: shown to the core only, with an invite-only calendar event made by the addon of whoever created the raid (#2025).
+- No more invites to guild sign-up events, which made the game show its calendar window (#2060).
+- A raid answer, a group join or a supply promise stays visible after a /reload until Discord knows it, and waiting runs of this PC's other characters are kept (#2043).
+- Dungeon wings and the missing Barrow Deeps and Hyjal Summit bosses are named (#2062).
+- A last look at every screen: standings buttons stay in view, and short texts fit in French, German and Spanish (#2064).
+
+Companion (new installer and Microsoft Store build):
+- Waiting runs and clicks no longer get stuck because of a damaged file, a record over 2 KB, a wrong PC clock or a first request that fails (#2043).
+- Writes the private raids of the player's own cores for the addon, apart from the guild's raids (#2025).
+- Carries the raid night check, the supplies, the size of a posted group and the role grade reason between Discord and the game.
+- Installs the addon for Mists Classic too (#1987). Not tried on a real Mists install yet.
+- Fresh GoldCandle price scans are shared between guildmates, item prices only, and streamer mode hides names in its window (#1907).
+
+Bot:
+- Weekly recap on one card (#1874) with full clears only, one row per wing (#1964), and one colour style for all posts (#1905).
+- A guild invite request stays until the player is really in the guild or an officer handles it (#1916).
+- Optional rules role in `/setup` (#1950). The applicant role comes back for returning members (#1944).
+- Boards, recaps and guild pages follow each guild's own WoW version (#1990), and Retail guilds get a Mythic+ keys board (#1991).
+- Discord and the guild page name the same dungeon records (#1986), and the website counts each dungeon once (#2000).
+- Sign-ups, applications and setup offer the classes of each WoW version (#2003).
+- The weekly WoW report card thanks guild bank donors (#1945).
+- Raid cores are private: their raids are posted publicly only when an officer recruits (#2024, #2026).
+- `/core add` names a player with no linked character and can link one right there (#2019). A character links by itself when its first and last name are one member's Discord name (#2020), and `/character` lets members confirm the main the bot guessed (#2029).
+- Public runs are no longer hidden over the realm's spelling (#2028).
+- Dungeon rankings: one card with a ranking per level group and shorter text (#2040).
+- The weekly recap counts every new level 60 (#2039), and cards show the right professions for a character stored twice (#2037).
+- Off until an officer turns them on: old honour cards clear themselves and promotion cards get a channel (#2036), and one recap channel holds the race to 60 and the weekly report (#2038).
+- Stuck runs and posts start again by themselves, and private core raid reports stay private (#2042).
+- A core or the guild can have its own strategies channel, with guides for Barrow Deeps, Hyjal Summit and Onyxia (#2046, #2050, #2052, #2056).
+- Open raids record who came by themselves, and attendance lists show names (#2048, #2053).
+- Group sign-up in Discord has a confirm button and says who is in (#2054).
+- Runs over the daily limit count the next days, and boards say why they can't be posted (#2047, #2051).
+- The weekly MVP and monthly top 3 can have their own channel (#2044).
+- Every card names the dungeon wing, and Umbrinoth's kills count (#2061).
+- Private bot messages remove themselves a few minutes after their last use (#2032). Not tried in a real Discord server yet.
+
+Website: search, ranks, badges, follow and compare on player pages, the guild's week, a group finder for members, guild news and polls, battleground win rates, and the design pass (#1891 to #1893, #1897, #1904, #1906, #1926, #1929). Raid pages show boss kill counts, and the download page answers six common questions (#1993).
+
+Database: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel and 20270516130000_core_strategies. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot already runs 08d06b4a of 28 December, so check there first.
+
+## Not in this release
+
+GoldCandle, Trash Pull and the phone app ship on their own.

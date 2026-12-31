@@ -46,10 +46,11 @@ along the bottom, so keep the fallen boss in the upper right and middle.
 | `boss-del-lynar-songwood.jpg` | Del'lynar Songwood, fallen | Kill card (3487) |
 | `boss-ravus-and-darlissa.jpg` | Ravus and Darlissa, fallen | Kill card (3485) |
 | `boss-sonya-darkhallow.jpg` | Sonya Darkhallow, fallen | Kill card (3490) |
+| `boss-umbrinoth.jpg` | Umbrinoth, the secret ninth boss, fallen | Kill card (3488) |
 | `boss-onyxia.jpg` | Onyxia, fallen | Kill card for Onyxia (1084) |
 | `hyjal-summit.jpg` | The Hyjal Summit raid itself (the summit near Nordrassil, after Archimonde's fall) | Hyjal Summit raid report and every Hyjal Summit kill card without its own boss painting |
-| `boss-bandalar.jpg` | Bandalar, fallen | Hyjal Summit kill card (encounter id not known yet) |
-| `boss-ancient-of-decay.jpg` | Ancient of Decay, fallen | Hyjal Summit kill card (id not known yet) |
+| `boss-bandalar.jpg` | Bandalar, fallen | Hyjal Summit kill card (3337) |
+| `boss-ancient-of-decay.jpg` | Ancient of Decay, fallen | Hyjal Summit kill card (3344) |
 | `boss-time-lost-battalion.jpg` | Time-Lost Battalion, fallen | Hyjal Summit kill card (3339) |
 | `boss-sylvestris-dusksong.jpg` | Sylvestris Dusksong, fallen | Hyjal Summit kill card (3340) |
 | `boss-old-gloomlurker.jpg` | Old Gloomlurker, fallen | Hyjal Summit kill card (3338) |
@@ -57,7 +58,7 @@ along the bottom, so keep the fallen boss in the upper right and middle.
 | `boss-kathris-the-haunted.jpg` | Kathris the Haunted, fallen | Hyjal Summit kill card (3346) |
 | `boss-anara-chillwind.jpg` | Anara Chillwind, fallen | Hyjal Summit kill card (3341) |
 | `boss-elder-minderel.jpg` | Elder Minderel, fallen | Hyjal Summit kill card (3342) |
-| `boss-tracker-stillwind.jpg` | Tracker Stillwind, fallen | Hyjal Summit kill card (id not known yet) |
+| `boss-tracker-stillwind.jpg` | Tracker Stillwind, fallen | Hyjal Summit kill card (3343) |
 | `boss-council-of-thorns.jpg` | Council of Thorns, fallen | Hyjal Summit kill card (3347) |
 | `boss-nythus-the-dreambound.jpg` | Nythus the Dreambound, fallen | Hyjal Summit kill card (3348) |
 | `boss-the-wild-king.jpg` | The Wild King, fallen | Hyjal Summit kill card (3349) |

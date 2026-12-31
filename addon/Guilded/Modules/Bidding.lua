@@ -164,6 +164,9 @@ local function openBidding(args)
     ns.message(L("Usage:") .. " /guilded bid start <min GP> <item or shift-click link> [seconds]")
     return
   end
+  if ns.pointsNeedCore and ns.pointsNeedCore() then
+    ns.message(L("No raid core is picked, so the winner's GP cannot be recorded. Pick it before the award: /guilded core <name>."))
+  end
   local id = string.format("%d%03d", time(), math.random(0, 999))
   bidding.current = {
     id = id, item = item, min = math.floor(minimum), seconds = seconds,
@@ -213,10 +216,16 @@ local function awardBidding(wanted)
     if not winner then ns.message(string.format(L("%s has no bid on %s."), wanted, plainItem(auction.item))); return end
   end
   local item = plainItem(auction.item)
-  ns.runCommand("loot " .. ns.util.nameArg(winner.name) .. " " .. item .. " " .. winner.amount)
-  ns.runCommand("gp " .. ns.util.nameArg(winner.name) .. " " .. winner.amount .. " Bid: " .. item)
-  sendAddon(string.format("AWARD|%s|%s|%d", auction.id, winner.name, winner.amount), auction.channel)
-  announce(string.format(L("%s goes to %s for %d GP."), auction.item, winner.name, winner.amount))
+  -- (31 Dec 2026) Points are kept per raid core and none is picked: nothing can be charged. The item is given, no GP is announced,
+  -- and the officer reads how to pick the core and charge it afterwards.
+  local uncharged = ns.pointsNeedCore and ns.pointsNeedCore()
+  ns.runCommand("loot " .. ns.util.nameArg(winner.name) .. " " .. item .. " " .. (uncharged and 0 or winner.amount))
+  if not uncharged then ns.runCommand("gp " .. ns.util.nameArg(winner.name) .. " " .. winner.amount .. " Bid: " .. item) end
+  sendAddon(string.format("AWARD|%s|%s|%d", auction.id, winner.name, uncharged and 0 or winner.amount), auction.channel)
+  if uncharged then
+    announce(string.format(L("%s goes to %s."), auction.item, winner.name))
+    ns.message(string.format(L("No GP was recorded: this guild keeps points per raid core and none is picked. Pick it with /guilded core <name>, then /guilded gp %s %d %s."), ns.util.nameArg(winner.name), winner.amount, item))
+  else announce(string.format(L("%s goes to %s for %d GP."), auction.item, winner.name, winner.amount)) end
   bidding.current = nil
   changed()
 end
@@ -473,7 +482,9 @@ local function onEvent(_, event, ...)
       local id, winner, amount = string.match(text, "^AWARD|([^|]+)|([^|]+)|(%d+)$")
       if bidding.incoming and bidding.incoming.id == id then
         hidePopup()
-        if winner == ns.playerName() then ns.message(string.format(L("You won %s for %s GP."), bidding.incoming.item, amount)) end
+        if winner == ns.playerName() then
+          ns.message(amount == "0" and string.format(L("You won %s."), bidding.incoming.item) or string.format(L("You won %s for %s GP."), bidding.incoming.item, amount))
+        end
         bidding.incoming = nil
       end
     end

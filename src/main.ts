@@ -1744,7 +1744,7 @@ async function registerUserInstallCommands(): Promise<void> {
   }
 }
 
-const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,
+const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals, approved: () => hostedPilot.guildIds,
   liteLimit: config.HOSTED_LITE_LIMIT, replaceLite: replacePilotLite,
   activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
@@ -1753,5 +1753,5 @@ const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled
     // Settings exist after any command; the bot-guide channel only after /setup start.
     ready: async id => Boolean(await prisma.guildSettings.findFirst({ where: { guild: { discordId: id }, guideChannelId: { not: null } }, select: { guildId: true } })) } });
 const ownerConsole = createOwnerConsole({ db: prisma, client, homeGuildId: config.OWNER_CONSOLE_GUILD_ID, ownerId: () => botOwnerId(client),
-  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
+  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), remove: (id, name) => pilotRequests.remove(id, name), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
 await client.login(config.DISCORD_TOKEN);

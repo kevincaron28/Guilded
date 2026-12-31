@@ -73,7 +73,7 @@ function module.current(withBids, gp)
     if not moduleOn("bidding") or not ns.bidding then return nil end
     return bidList() or { id = "none", head = L("No bidding running."), items = {}, empty = "" }
   end
-  return { id = "none", head = moduleOn("council") and ns.council and L("No loot council running.") or "", items = {}, empty = "" }
+  return { id = "none", head = moduleOn("council") and ns.council and ns.council.idleText() or "", items = {}, empty = "" }
 end
 
 -- ui: { newLabel, newButton, at, width, run } from the window (Minimap.lua). opts: { bids = true on the Loot page, gp = function }.
@@ -85,7 +85,7 @@ function module.build(parent, ui, opts)
   frame:SetSize(width, module.HEIGHT)
   board.frame = frame
   board.head = ui.newLabel(frame, "", "GameFontHighlightSmall")
-  ui.at(board.head, frame, 0, -3); board.head:SetWidth(width - 110); board.head:SetJustifyH("LEFT")
+  ui.at(board.head, frame, 0, -3); board.head:SetWidth(width - 118); board.head:SetJustifyH("LEFT")
   if board.head.SetWordWrap then board.head:SetWordWrap(false) end
   board.empty = ui.newLabel(frame, "", "GameFontDisableSmall")
   ui.at(board.empty, frame, 0, -HEAD - 3)
@@ -133,7 +133,7 @@ function module.build(parent, ui, opts)
   board.previous = ui.newButton(frame, "<", 24, function() board.page = board.page - 1; board.draw() end, 18)
   board.following = ui.newButton(frame, ">", 24, function() board.page = board.page + 1; board.draw() end, 18)
   board.pageLabel = ui.newLabel(frame, "", "GameFontHighlightSmall")
-  ui.at(board.previous, frame, width - 104, 0); ui.at(board.following, frame, width - 26, 0); ui.at(board.pageLabel, frame, width - 78, -3)
+  ui.at(board.previous, frame, width - 112, 0); ui.at(board.following, frame, width - 26, 0); ui.at(board.pageLabel, frame, width - 84, -3)
   board.pageLabel:SetWidth(50); board.pageLabel:SetJustifyH("CENTER")
 
   function board.draw()

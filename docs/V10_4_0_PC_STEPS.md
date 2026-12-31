@@ -1,12 +1,12 @@
 # Guilded 10.4.0: the final candidate on the PC
 
-**Commit: the main commit that merged pull request #2064.** The build script finds it by itself and writes it to `D:\GuildedRelease\candidate.txt`, which the install script reads.
+**Commit: the main commit that merged pull request #2092.** The build script finds it by itself and writes it to `D:\GuildedRelease\candidate.txt`, which the install script reads.
 
-This is the one build to install: it replaces 830f254b, which was never put on the PC. It holds the calendar popup fix (#2060) and the changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), MS over OS +1 as a loot method (#2069), and the polish and newcomer fixes (#2064). GitHub checks: the pull request was merged only after all of them passed.
+It replaces `7f0bdf04` (pull request #2064), the build of the morning of 31 December: its game check found five faults, and #2092 fixes them (section 5 has the short re-check). The build holds the calendar popup fix (#2060) and the changes held for after 10.4.0: leader setup (#1965), Hardcore page (#1967), texts and colours (#1978), standings table (#1979), loot rows (#1985), private core raids (#2025), stuck runs and clicks (#2043), boss and wing names (#2062), MS over OS +1 as a loot method (#2069), and the polish and newcomer fixes (#2064), and the fixes of the game check (#2092). GitHub checks: the pull request was merged only after all of them passed.
 
 Kevin, 31 December, 7:07 AM Toronto time: "we need to release everything we are holding back today and do a polish round to make sure everything is perfect". Test build only: no release, no tag, no version change, no CurseForge, GitHub, Store or website upload.
 
-**The build may run while WoW is open only if Kevin's words allow work on the PC then; the install needs WoW closed.** The files are new, so WoW has to start from zero to load them. The install script stops by itself when it sees WoW. The build script as written stops too: leave its first `tasklist` line out only when Kevin allowed it (31 December, 7:07 AM Toronto time: "contineu even if wow is opened"). Closing the game is Kevin's call: the coordinator says whether it was given. They are the scripts already used for `615fee37`, with the commit changed and checks added for the new parts. These exact versions have not been run yet.
+**The build may run while WoW is open only if Kevin's words allow work on the PC then; the install needs WoW closed.** The files are new, so WoW has to start from zero to load them. The install script stops by itself when it sees WoW. The build script as written stops too: leave its first `tasklist` line out only when Kevin allowed it (31 December, 7:07 AM Toronto time: "contineu even if wow is opened"). Closing the game is Kevin's call: the coordinator says whether it was given. They are the scripts already used for `7f0bdf04`, with the commit changed and one check added for the new part.
 
 What is new for the PC: Guilded, Guilded Dungeons, Guilded Duels and the companion. GoldCandle, Guilded Market and Guilded Games are **left alone** (they have their own channel and tests).
 
@@ -18,8 +18,8 @@ The addon fix needs nothing from the bot.
 set -eo pipefail
 BOT="/c/Users/Kev/Desktop/Quebec Gold Bot"
 git -C "$BOT" fetch -q origin main
-FULL=$(git -C "$BOT" log origin/main --first-parent -1 --format=%H --grep='^Merge pull request #2064 ')
-[ ${#FULL} = 40 ] || { echo "PR 2064 IS NOT MERGED YET - STOP"; exit 1; }
+FULL=$(git -C "$BOT" log origin/main --first-parent -1 --format=%H --grep='^Merge pull request #2092 ')
+[ ${#FULL} = 40 ] || { echo "PR 2092 IS NOT MERGED YET - STOP"; exit 1; }
 SHORT=${FULL:0:8}
 tasklist | grep -iE '^wow' && { echo "GAME OPEN - STOP"; exit 3; } || true
 export npm_config_cache='D:\GuildedRelease\npm-cache' ELECTRON_CACHE='D:\GuildedRelease\electron-cache' ELECTRON_BUILDER_CACHE='D:\GuildedRelease\electron-builder-cache' TEMP='D:\GuildedRelease\tmp' TMP='D:\GuildedRelease\tmp'
@@ -38,6 +38,7 @@ grep -q 'function calendar.coreRaids' addon/Guilded/Modules/Calendar.lua || { ec
 grep -q 'function util.listKnowsClick' addon/Guilded/Util.lua || { echo "STUCK CLICKS FIX MISSING - STOP"; exit 1; }
 grep -q 'function loot.tradeHours' addon/Guilded/Modules/Loot.lua || { echo "NEWCOMER FIXES MISSING - STOP"; exit 1; }
 grep -q 'MS_OS_PLUS1 = true' addon/Guilded/Modules/Loot.lua || { echo "MS OVER OS MISSING - STOP"; exit 1; }
+grep -q 'local function settlePages' addon/Guilded/Modules/Minimap.lua || { echo "LAYOUT FIX MISSING - STOP"; exit 1; }
 grep -q '^## Version: 10.3.0' addon/Guilded/Guilded.toc || { echo "VERSION LINE CHANGED - STOP"; exit 1; }
 npm ci --prefer-offline --no-audit --no-fund >/d/GuildedRelease/tmp/ci-root.log 2>&1 & A=$!
 npm ci --prefer-offline --no-audit --no-fund --prefix companion-app >/d/GuildedRelease/tmp/ci-comp.log 2>&1 & B=$!
@@ -104,6 +105,7 @@ foreach($file in 'Guilded\Standings.lua','GuildedDungeons\Accepted.lua'){ "kept 
 "roster window fix in place: $([bool](Select-String -LiteralPath "$A\Guilded\Util.lua" -SimpleMatch 'guildedMenu' -Quiet))"
 "group finder fix in place: $([bool](Select-String -LiteralPath "$A\Guilded\Modules\DungeonScorePanel.lua" -SimpleMatch 'provisional target."' -Quiet))"
 "calendar popup fix in place: $([bool](Select-String -LiteralPath "$A\Guilded\Modules\Calendar.lua" -SimpleMatch 'local function takesInvites' -Quiet))"
+"layout fix in place: $([bool](Select-String -LiteralPath "$A\Guilded\Modules\Minimap.lua" -SimpleMatch 'local function settlePages' -Quiet))"
 foreach($part in 'LeaderSetup','Graveyard','StandingsTable','LootAnswers'){ "$part in place: $(Test-Path "$A\Guilded\Modules\$part.lua")" }
 foreach($name in $names){ "$name $((Select-String -LiteralPath "$A\$name\$name.toc" -Pattern '^## Version').Line)" }
 
@@ -123,7 +125,7 @@ exit 0
 ## 3. It is right when
 
 - every `installed ...` line says `differences=0`, and both `kept ...` lines say `True`
-- all five `... fix in place` lines and the four `... in place` lines say `True`, and `app.asar matches build: True`
+- all six `... fix in place` lines and the four `... in place` lines say `True`, and `app.asar matches build: True`
 - the three version lines still read **10.3.0**. That is on purpose. Never change them: `10.4.0-test` cannot be read, and the companion would put the released addon back
 - after the companion starts, only `\Standings.lua` or `\Accepted.lua` may differ. Its log may say `addon update not needed: up-to-date`
 
@@ -131,7 +133,7 @@ Don't press "Reinstall addon" in the companion. It puts the released 10.3.0 back
 
 WoW then has to start from zero. A `/reload` is not enough.
 
-## 4. Going back to the build of 28 December (`615fee37`)
+## 4. Going back to the build of the morning (`7f0bdf04`)
 
 WoW closed. This puts the addons and the companion back, and keeps the saved data as it is.
 
@@ -140,7 +142,7 @@ $ErrorActionPreference='Stop'
 $short=(Get-Content 'D:\GuildedRelease\candidate.txt' -Raw).Trim(); if($short -notmatch '^[0-9a-f]{8}$'){'NO CANDIDATE - STOP';exit 2}
 if(Get-Process Wow* -ErrorAction SilentlyContinue){'GAME OPEN - STOP';exit 3}
 $A='D:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns'; $B="D:\GuildedRelease\addons-backup-before-$short"
-$setup='D:\GuildedRelease\guilded-10.4.0-test-615fee37-zips\Guilded.Companion.Setup.10.3.0.exe'
+$setup='D:\GuildedRelease\guilded-10.4.0-test-7f0bdf04-zips\Guilded.Companion.Setup.10.3.0.exe'
 foreach($path in "$B\Guilded","$B\GuildedDungeons","$B\GuildedDuels",$setup){ if(-not (Test-Path $path)){"MISSING $path - STOP";exit 4} }
 Set-Content -Path "$env:APPDATA\Guilded Companion\quit-for-update" -Value 'quit' -Encoding ascii
 for($wait=0;$wait -lt 40 -and (Get-Process 'Guilded Companion' -ErrorAction SilentlyContinue);$wait++){Start-Sleep 1}
@@ -149,12 +151,28 @@ foreach($name in 'Guilded','GuildedDungeons','GuildedDuels'){ robocopy "$B\$name
 $proc=Start-Process $setup -ArgumentList '/S' -PassThru; if(-not $proc.WaitForExit(100000)){'installer still running';exit 9}
 Start-Sleep 3
 if(-not (Get-Process 'Guilded Companion' -ErrorAction SilentlyContinue)){ Start-Process "$env:LOCALAPPDATA\Programs\guilded-companion\Guilded Companion.exe" }
-'back on 615fee37'; exit 0
+'back on 7f0bdf04'; exit 0
 ```
 
 The saved data is in the backup's `SavedVariables` folder too. Put it back only if a file is really damaged, because that loses what was played since.
 
-## 5. Game checks, about 30 minutes
+## 5. The short re-check, about 10 minutes
+
+Only what failed on `7f0bdf04`, and a quick look that nothing else moved. The rules of section 6 hold (captures private, nothing written in guild chat, nothing awarded outside the pretend raid, the automatic calendar stays on). WoW started from zero, on the officer character, out of any group, with `/console scriptErrors 1`.
+
+| | Do this | It is right when |
+|---|---|---|
+| 1 | Click around for the whole re-check | The calendar popup never shows, and no "did not add ... to the calendar event" line comes |
+| 12 | Home: press each button once and come back | Each opens its page |
+| 6 | `/guilded setup leader`, page 3 (tick and press nothing that sends or saves) | The next raid shows the same hour as Officer, Calendar and as Discord |
+| 8 | `/guilded core auto`, then `/guilded sim start`, `/guilded bid start 10 Lionheart Helm`, `/guilded sim bids`, Award on one row and its "Confirm?", last `/guilded sim clear` **before any `/reload`** | Opening the bids says that no raid core is picked. The award says who gets the item **without any GP**, and one line says why none was recorded. If a core was picked by itself, the GP is said and recorded instead: right too |
+| 14 | Pick the core set to MS over OS +1: `/guilded core <name>`. Look at Home, Raid, and the last Raids tab. Put the core back after | The tab is called **MS > OS +1**. No "council", no GP box, no GP on that page |
+| 15 | On that core: `/guilded sim start`. On the MS > OS +1 page type Lionheart Helm in the item box, press **Open item**, then `/guilded sim council`, wait or press Close now, press Award on the first row, last `/guilded sim clear` **before any `/reload`** | The popup and the rows say main spec or off-spec, the winner reads +1 for the next item, no GP anywhere. "The roll could not start" is expected in a pretend raid when two are level: name the winner with Award selected Player |
+| 11 | `/guilded lang fr`, `/reload`. Every page once at **90%** (the smallest the - button gave last time), then press - once more and + twice **with the window open** and look at Raids: Raid, Butin and Options again. Then `/guilded lang auto`, `/reload` | No button lies on another, no text under a button, at every size. The buttons move by themselves when the size changes. A capture of Prêt, Raid, Butin, Options and Donjons |
+
+One line per check: works, does not work, or not tested and why. The release goes out only when nothing here does not work.
+
+## 6. All game checks, about 30 minutes (done on `7f0bdf04` on 31 December)
 
 WoW started from zero, on an officer character, out of any group, with `/console scriptErrors 1`. Take a capture of each check. Captures stay on the PC and in the private chat, never in this public repository.
 
@@ -213,6 +231,6 @@ Only the Initiate that Kevin named on 28 December (the coordinator gives the nam
 
 One line per check: works, does not work, or not tested and why. Then any red error text, word for word. The release goes out only when nothing in the list does not work.
 
-## 6. What is new since the build on the PC (615fee37)
+## 7. What is new since the build on the PC (`7f0bdf04`)
 
-Everything in the first paragraph. The companion changed too (stuck runs, core raids), so its installer matters this time.
+The layout, loot page, setup hour and bidding fixes of #2092, and the officer menu on Discord (#2077, nothing in the addon). The companion is the same.

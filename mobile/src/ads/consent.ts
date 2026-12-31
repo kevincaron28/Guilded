@@ -18,7 +18,9 @@ export function prepareAds(): Promise<AdsReady | null> {
 async function start(): Promise<AdsReady | null> {
   const ads = loadAds();
   if (!ads) return null;
-  const info = await ads.AdsConsent.gatherConsent();
+  // A failed consent check (offline, or AdMob has no consent message for this app) is not a "no": Google keeps the last known
+  // answer, and only its canRequestAds decides. Without one it stays false and no ad is asked for.
+  const info = await ads.AdsConsent.gatherConsent().catch(() => ads.AdsConsent.getConsentInfo());
   if (!info.canRequestAds) return null;
   const choices = info.status === ads.AdsConsentStatus.OBTAINED ? await ads.AdsConsent.getUserChoices().catch(() => null) : null;
   await ads.default().setRequestConfiguration({

@@ -40,7 +40,7 @@ import { addDays } from "./season";
 import { afterRun, lockAccount } from "./seasonRun";
 import { shortDate, seasonGainLine, sw } from "./seasonWords";
 import { UNLOCKS, gameDay, unlocked } from "./unlocks";
-import { GLYPHS } from "../play/Glyph";
+import { GLYPHS, Glyph } from "../play/Glyph";
 import { Outlined } from "../play/Outlined";
 import { GLASS, GoldButton, Medal, NIGHT, Pill, PlateButton, RoundBack, SectionTitle, useBreath, type Medallion } from "./gameKit";
 import { SHORT_PHONE, fitSize, twoLines } from "./textFit";

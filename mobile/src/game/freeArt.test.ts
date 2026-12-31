@@ -29,7 +29,7 @@ describe("the pictures of the free cosmetics", () => {
 
 describe("the talents' pictures", () => {
   it("name only talents and painted cards that exist", () => {
-    const ids = new Set(Object.values(TREES).flatMap((trees) => trees.flatMap((x) => x.talents.map((y) => y.id)))), icons = read("../play/art.ts");
+    const ids = new Set(Object.values(TREES).flatMap((trees) => trees.flatMap((x) => x.talents.map((y) => y.id)))), icons = read("../play/art.ts") + read("../campaign/featArt.ts");
     const named = [...read("../campaign/talentArt.ts").matchAll(/"(\w+\.\w+\.\w+)": "(\w+)"/g)];
     expect(named.length).toBeGreaterThan(40);
     for (const [, id, card] of named) { expect(ids.has(id!), id).toBe(true); expect(icons, card).toContain(`${card}: require(`); }

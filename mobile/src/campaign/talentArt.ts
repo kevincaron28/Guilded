@@ -2,6 +2,7 @@
 // Red Fury), the hero's own weapon for the talents that start it stronger, else the painted picture of what a rank gives.
 import { ICONS } from "../play/art";
 import { HEROES, type HeroId } from "../play/engine";
+import "./featArt"; // adds the class cards to ICONS
 import { UPGRADE_ICON } from "./uiArt";
 import type { Effect, TalentDef } from "./talents";
 

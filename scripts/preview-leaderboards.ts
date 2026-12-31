@@ -83,7 +83,8 @@ console.log("runs to read", ids.size);
 const read: { run: LeaderRun; score: number | null }[] = [];
 const queue = [...ids].slice(0, 400);
 await Promise.all([0, 1, 2].map(async () => { for (let id = queue.shift(); id; id = queue.shift()) { const got = readRun(id, await text(`/leaderboards/run/${id}`)); if (got) read.push(got); await wait(120); } }));
-const runs = read.map((row) => row.run).sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
+// A Season 2 run the live page gives no score (still held or refused) is left out, as the live rankings do.
+const runs = read.filter((row) => row.run.endedAt < S2 || row.score !== null).map((row) => row.run).sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
 
 const season2 = season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], S2, "current-v1", SCORING_V2, BOSS_SCORING_V2).rules;
 (season2 as { curve?: unknown }).curve = { version: 1, exponent: 0.75 };

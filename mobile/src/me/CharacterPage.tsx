@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import { classLabel, formatWhen, t, type Lang } from "../i18n";
-import { Card, ClassName, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
+import { Card, ClassName, EmptyState, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
 import { fetchDuelRecord, fetchStanding, runTime, type BracketRank, type DuelRecord, type DungeonStanding } from "./characterData";
 import { placeWords } from "../leaderboards";
 import { CharacterSheetCard } from "../stats/CharacterSheetCard";
+import { BackLine } from "../stats/ScoreParts";
 import { ShareButton } from "../v1/quick/ShareButton";
 import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
 import { RUN_ROWS, bestByDungeon, bestRunIndex, cw, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
@@ -65,13 +66,11 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
   const shownRuns = allRuns ? runs : runs.slice(0, RUN_ROWS);
   const bests = bestByDungeon(runs);
   return <>
-    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel ?? w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
-      <Glyph name="back" /><Text style={common.textButtonLabel}>{backLabel ?? w("back", lang)}</Text>
-    </Pressable>
-    <View style={common.titleRow}>
+    <BackLine label={backLabel ?? w("back", lang)} onBack={onBack} />
+    <View style={[common.titleRow, { alignItems: "center" }]}>
       <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700", flexShrink: 1 }} />
       {link ? <ShareButton lang={lang} message={characterShareMessage(name, link, lang)} url={link} /> : null}
-      {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, favourite.on && common.langOn]}>
+      {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, { paddingHorizontal: 10 }, favourite.on && common.langOn]}>
         <Text style={[common.langText, favourite.on && common.langTextOn]}>{w(favourite.on ? "following" : "follow", lang)}</Text>
       </Pressable> : null}
     </View>

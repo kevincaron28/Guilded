@@ -78,12 +78,12 @@ describe("public guild pages", () => {
   it("tags only characters with a public run in their guild and never prints uploader guild text", async () => {
     const get = appFor(two);
     const page = (await get("/leaderboards/characters/?bracket=15-29")).body;
-    expect(page).toContain('guild-tag">&lt;<a href="/forever/leaderboards/guild/quebec-gold');
+    expect(page).toContain('<a href="/forever/leaderboards/guild/quebec-gold">');
     expect(page).not.toContain("Elsewhere Crew");
     expect(page).not.toContain("Zed");
     // Pickup is on no roster but says "Moonwell Vanguard", a listed guild: no tag from the uploader's text.
     const pickup = /Pickup[\s\S]{0,400}?<\/tr>/.exec(page)?.[0] ?? "";
-    expect(pickup).not.toContain("guild-tag");
+    expect(pickup).not.toContain("/leaderboards/guild/");
   });
 
   it("does not load guild data for run pages, and a failing guild store never breaks a page", async () => {

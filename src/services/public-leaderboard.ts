@@ -26,13 +26,14 @@ import type { OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
+import { instanceEnglishName } from "./dungeon-name-table.js";
 import { localDungeonName } from "./dungeon-names.js";
-import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
+import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, scoreBasis, type PublicPeriod, type RunScore, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
 import { EMBLEM_CSS, classEmblem, roleEmblem } from "./class-emblem.js";
 import { guildBanner } from "./guild-banner.js";
 import { classBorder, dungeonHeader, dungeonThumb } from "./dungeon-thumb.js";
-import { HUB_CSS, HUB_EMBLEMS, boardMatch, boardQueryField, boardQueryNote, emptyBox, emptyPage, hubTabs, notFoundBody, movement, podium, readBoardQuery, searchForm, sectionArt, strip, trendBars, type PodiumEntry } from "./leaderboard-hub.js";
+import { HUB_CSS, HUB_EMBLEMS, boardMatch, boardQueryField, boardQueryNote, emptyBox, emptyPage, hubTabs, notFoundBody, movement, podium, readBoardQuery, searchForm, strip, trendBars, type PodiumEntry } from "./leaderboard-hub.js";
 import { climbers, dungeonMilestones, newcomers, rankMovement, recordsBroken } from "./leaderboard-highlights.js";
 import { escapeHtml, link, options, utcDateTime } from "./web-layout.js";
 import { SITEMAP_PAGE_SIZE, parseSitemapPath, sitemapFiles, sitemapIndex, sitemapUrlset, type SitemapEntry, type SitemapKind } from "./leaderboard-sitemap.js";
@@ -54,7 +55,7 @@ import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName,
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
 import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalBoard, type GlobalDuel, type GlobalRecent } from "./duel-global.js";
-import { bestRunIndex, bracketStandings, compareStandings, compareTable, duelDetails, mergeStandings, STANDING_CSS, standingsTable, type DuelStanding, type ProfileStanding, type StandingQuery } from "./player-standing.js";
+import { bestRunIndex, bracketStandings, compareStandings, compareTable, duelDetails, mergeStandings, placeWords, STANDING_CSS, topPercent, topText, type DuelStanding, type ProfileStanding, type StandingQuery } from "./player-standing.js";
 import { followButton, withFollowScript } from "./follow-players.js";
 import { bgBoard, emptyPvp, guildPvpPanel, loadPvpData, mapTitle, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, worldBoard, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
@@ -62,6 +63,9 @@ import { weekKeyOf } from "./world-pvp.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
 import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
+import { BOARD_CSS, boardBar, boardHead, filterFold, openBracket, pickMenu, rankList, type PickItem, type RankRow } from "./leaderboard-board.js";
+import { appDungeon, appRun, appScoring, countedRuns } from "./leaderboard-app-json.js";
+import { SCORE_CSS, exampleRun, paceWords, scoreFormula, scoreNotes, scoreScale, scoreSteps } from "./score-explain.js";
 import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
 
@@ -117,7 +121,7 @@ export function oneReportMark(ctx: Pick<WebContext, "t">, run: { confirmations: 
 }
 export interface DungeonSummary { instanceId: number; dungeonName: string; /** The record: the fastest run `dungeonSummaries` was told may hold one; null when none may. */ bestSec: number | null; runs: number; /** Set when the row is one wing of the dungeon. */ routeKey?: string | null; evidence?: NonNullable<LeaderRun["evidence"]> | null }
 /** A dungeon or one of its wings: the map and the name shown, so two rows never read the same. */
-const wingKey = (run: LeaderRun) => `${run.instanceId}:${localDungeonName(run, "en")}`;
+export const wingKey = (run: LeaderRun) => `${run.instanceId}:${localDungeonName(run, "en")}`;
 export interface RunQuery { from: Date | null; to: Date | null; instanceId?: number | null }
 
 export interface GuildProfile {
@@ -443,6 +447,39 @@ export function dungeonSummaries(runs: LeaderRun[], record: (run: LeaderRun) => 
     map.set(key, row);
   }
   return [...map.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName));
+}
+
+/** One run on a dungeon's page: its score and place, or neither when the season does not score it. */
+export interface RankedRun { run: LeaderRun; score: RunScore | null; rank: number | null }
+/**
+ * A dungeon's runs, each one once: best score first, then the fastest, then the earliest. A season with an evidence policy lists only the
+ * runs it scores (as its player ranking does); any other lists the unscored ones after the ranked ones, without a place.
+ */
+export function rankRuns(runs: readonly LeaderRun[], rules: BracketedRules): RankedRun[] {
+  const rows = runs.filter((run) => !run.challenge).map((run) => ({ run, score: rateRun(run, rules).score })).filter((row) => row.score || !rules.evidencePolicy);
+  rows.sort((a, b) => (b.score?.points ?? -1) - (a.score?.points ?? -1) || a.run.durationSec - b.run.durationSec || a.run.endedAt.getTime() - b.run.endedAt.getTime());
+  return rows.map((row, index) => ({ ...row, rank: row.score ? index + 1 : null }));
+}
+
+/** One dungeon or wing on the Dungeons page: any run of it (for its name), its level range, its record run and how many runs it has. */
+export interface DungeonRecordRow { run: LeaderRun; bracket: string | null; wing: string | null; record: LeaderRun | null; runs: number }
+/** Every dungeon and wing with a counted run, one row each: the same runs and records as `dungeonSummaries(…, true)`, with who holds the record. */
+export function dungeonRecords(runs: readonly LeaderRun[], rules: BracketedRules): DungeonRecordRow[] {
+  const rows = new Map<string, DungeonRecordRow>();
+  for (const run of runs) {
+    if (run.challenge) continue;
+    const score = rateRun(run, rules).score;
+    if (rules.evidencePolicy && !score) continue;
+    const key = wingKey(run);
+    const route = score?.key ?? run.routeKey ?? String(run.instanceId);
+    const row = rows.get(key) ?? { run, bracket: null, wing: null, record: null, runs: 0 };
+    row.bracket ??= score?.bracket ?? rules.routeBracket[route] ?? null;
+    row.wing ??= route.includes(":") ? route.split(":")[1]! : null;
+    row.runs += 1;
+    if (recordRun(run, rules) && (!row.record || run.durationSec < row.record.durationSec || run.durationSec === row.record.durationSec && run.endedAt < row.record.endedAt)) row.record = run;
+    rows.set(key, row);
+  }
+  return [...rows.values()];
 }
 
 /**
@@ -961,54 +998,63 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     return verdict.score ? `${verdict.score.points}` : `<span title="${escapeHtml(unrankedText(ctx, verdict.reason))}">–</span>`;
   };
   const table = (head: string[], rows: string[], numeric: number[] = [], className = "") => `<div class="table-wrap"><table${className ? ` class="${className}"` : ""}><thead><tr>${head.map((h, i) => `<th${numeric.includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-  // Class once: the name keeps its class colour and the word sits beside it, in normal case.
-  const identity = (ctx: WebContext, player: LeaderPlayer) => {
-    const label = player.className ? classLabel(player.className, ctx.lang) : "";
-    return `${who(ctx, player)}${label ? ` <span class="class-name c-${classSlug(player.className)}">${escapeHtml(label)}</span>` : ""}${guildTag(ctx, player)}`;
+  // The pickers of a ranking page: level range, season (with this week and all time) and role. Each keeps the page's other choices.
+  type Keep = Record<string, string | null | undefined>;
+  const levelPick = (ctx: WebContext, path: string, keep: Keep, list: { key: string }[], selected: string | null, any = false) => pickMenu(ctx.t("Levels", "Niveaux"),
+    [...[...list].reverse().map((b): PickItem => ({ label: bracketName(ctx, b.key), href: link(path, ctx.lang, { ...keep, bracket: b.key, page: null }), on: b.key === selected })),
+      ...(any ? [{ label: ctx.t("All levels", "Tous les niveaux"), href: link(path, ctx.lang, { ...keep, bracket: "all", page: null }), on: selected === null }] : [])]);
+  const seasonPick = (ctx: WebContext, path: string, keep: Keep, filters: Pick<LeaderFilters, "season" | "week">, periods: PublicPeriod[]) => {
+    const item = (label: string, change: Keep, on: boolean): PickItem => ({ label, href: link(path, ctx.lang, { ...keep, page: null, ...change }), on });
+    const seasons = periods.map((p) => item(periodName(ctx, p), { season: p.id, period: null }, !filters.week && filters.season === p.id));
+    return pickMenu(ctx.t("Season", "Saison"), [...seasons.slice(0, 1), item(ctx.t("This week", "Cette semaine"), { season: null, period: "week" }, filters.week), ...seasons.slice(1),
+      item(ctx.t("All time", "Depuis le début"), { season: "all", period: null }, !filters.week && filters.season === "all")]);
   };
-  // Website pick WP2 (phone page review 18, #1853): each dungeon's five fastest record runs and who ran them, folded per dungeon.
-  const fastestRunsPart = (ctx: WebContext, runs: LeaderRun[], rules: BracketedRules, keep: Record<string, string | null>) => {
-    const { t, lang } = ctx;
-    const boards = fastestByDungeon(runs, rules, lang, 5, true).filter((board) => board.fastest.length);
-    if (!boards.length) return "";
-    return `<h2>${t("Fastest runs by dungeon", "Essais les plus rapides par donjon")}</h2><p class="muted">${t("The five fastest record runs of each dungeon in this period, and who ran them.", "Les cinq essais records les plus rapides de chaque donjon pour cette période, et qui les a faits.")}</p>`
-      + boards.map(({ summary, fastest }) => {
-        const name = localDungeonName(summary, lang);
-        return `<details class="fastest"><summary><span class="dcell">${dungeonThumb(summary.dungeonName, name)}<b>${escapeHtml(name)}</b></span> <span class="muted">· ${t("record", "record")} ${time(fastest[0]!.durationSec)} · ${summary.runs} ${t("runs", "essais")}</span></summary>`
-          + table(["#", t("Time", "Temps"), t("Party", "Groupe"), t("Date", "Date")], fastest.map((run, index) => `<tr><td>${index + 1}</td><td class="num"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</td><td>${party(ctx, run)}</td><td>${date(run.endedAt)}</td></tr>`), [1])
-          + `<p><a href="${link("/leaderboards/", lang, { ...keep, dungeon: String(summary.instanceId) })}">${t(`All ${name} rankings →`, `Tout le classement de ${name} →`)}</a></p></details>`;
-      }).join("");
+  const rolePick = (ctx: WebContext, path: string, keep: Keep, active: string | null) => pickMenu(ctx.t("Role", "Rôle"),
+    [{ label: ctx.t("All roles", "Tous les rôles"), short: ctx.t("Role", "Rôle"), href: link(path, ctx.lang, { ...keep, role: null, page: null }), on: !active },
+      ...ROLES.map((role): PickItem => ({ label: roleLabel(role, ctx.lang), href: link(path, ctx.lang, { ...keep, role, page: null }), on: active === role }))]);
+  // The choices a filter form does not show itself, so sending it keeps them.
+  const hiddenFields = (ctx: WebContext, keep: Keep) => [["lang", ctx.lang], ["edition", currentEdition()], ...Object.entries(keep)].map(([name, value]) => value ? `<input type="hidden" name="${name}" value="${escapeHtml(value)}">` : "").join("");
+  // A party in one short line: the first three names, then how many more.
+  const partyLine = (ctx: WebContext, run: LeaderRun, links = true) => {
+    const one = (player: LeaderPlayer) => { const name = escapeHtml(player.displayName || player.character);
+      return player.hidden || !links ? `<span class="c-${classSlug(player.className)}">${name}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${name}</a>`; };
+    const rest = run.players.length - 3;
+    return run.players.slice(0, 3).map(one).join(", ") + (rest > 0 ? ` ${ctx.t(`and ${rest} more`, `et ${rest} de plus`)}` : "");
   };
-  const chosenBracket = <T extends { key: string }>(list: T[], asked: string | null) => list.find((item) => item.key === asked) ?? list[0] ?? null;
-  const bracketSwitch = (ctx: WebContext, list: { key: string }[], selected: string | null, href: (key: string) => string) => list.length < 2 ? ""
-    : `<nav class="bracket-switch" aria-label="${ctx.t("Level bracket", "Tranche de niveaux")}">${list.map((item) => `<a class="${item.key === selected ? "on" : ""}" href="${href(item.key)}">${escapeHtml(bracketName(ctx, item.key))}</a>`).join("")}</nav>`;
+  // How much of the dungeon a run killed, in words. Nothing when its bosses are not known.
+  const bossWords = (ctx: WebContext, run: LeaderRun): string => {
+    const bosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
+    if (!bosses) return "";
+    return bosses.killed < bosses.total ? `<b class="skipped">${ctx.t(`${bosses.killed} of ${bosses.total} bosses`, `${bosses.killed} boss sur ${bosses.total}`)}</b>` : ctx.t(`all ${bosses.total} bosses`, `les ${bosses.total} boss`);
+  };
+  // A character as a ranking row: the name, then class, role, guild and realm under it.
+  const rankedPlayer = (ctx: WebContext, player: LeaderPlayer): Pick<RankRow, "main" | "sub"> => {
+    const cls = player.className ? classLabel(player.className, ctx.lang) : "";
+    const guild = guildOf(ctx, player);
+    return { main: player.hidden ? `<span class="char c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`,
+      sub: [cls ? `<span class="class-name c-${classSlug(player.className)}">${escapeHtml(cls)}</span>` : "", player.role ? escapeHtml(roleLabel(player.role, ctx.lang)) : "", guild ? `<span class="guild-tag">${guildLink(ctx, guild)}</span>` : "", shownRealm(player.realm) ? escapeHtml(player.realm) : ""].filter(Boolean).join(" · ") };
+  };
+  const scoreLink = (ctx: WebContext) => `<a href="${link("/leaderboards/scoring/", ctx.lang)}">${ctx.t("How scores work →", "Comment les scores sont calculés →")}</a>`;
 
-  function filterForm(ctx: WebContext, filters: LeaderFilters, dungeons: DungeonSummary[], periods: PublicPeriod[]): string {
+  // The Dungeons pages' folded filters: one dungeon, a class, a role, a realm. The level range and the season have their own pickers.
+  function dungeonFilters(ctx: WebContext, filters: LeaderFilters, dungeons: DungeonSummary[], keep: Keep, rolePicked = false): string {
     const { t, lang } = ctx;
     const any = { value: "", label: t("Any", "Tous") };
-    const seasons = periods.map((p) => ({ value: p.id, label: periodName(ctx, p) }));
-    const classes = FOREVER_CLASSES;
-    const advanced = Boolean(filters.instanceId || filters.className || filters.role || filters.realm || filters.confirmed);
-    return `<form class="filters" method="get" action="/leaderboards/dungeons/"><input type="hidden" name="lang" value="${lang}">`
-      + `<input type="hidden" name="edition" value="${escapeHtml(currentEdition())}">`
-      + `<div><label for="season">${t("Season", "Saison")}</label><select id="season" name="season">${options([...seasons, { value: "all", label: t("All time", "Depuis le début") }], filters.season)}</select></div>`
-      + `<div><label for="period">${t("Period", "Période")}</label><select id="period" name="period">${options([{ value: "", label: t("Whole season", "Toute la saison") }, { value: "week", label: t("This week", "Cette semaine") }], filters.week ? "week" : "")}</select></div>`
-      + `<div><label for="bracket">${t("Levels", "Niveaux")}</label><select id="bracket" name="bracket">${options([any, ...[...new Set([...brackets(), ...periods.flatMap(period => periodRules(period).brackets.map(b => b.key))])].map((value) => ({ value, label: bracketName(ctx, value) }))], filters.bracket)}</select></div>`
-      + `<div><button class="button" type="submit">${t("Show rankings", "Afficher le classement")}</button></div>`
-      + `<details class="advanced-filters" style="grid-column:1/-1"${advanced ? " open" : ""}><summary>${t("More filters", "Plus de filtres")}${advanced ? ` · ${t("active", "actifs")}` : ""}</summary><div class="filters">`
+    const form = `<form class="filters" method="get" action="/leaderboards/dungeons/">${hiddenFields(ctx, keep)}`
       + `<div><label for="dungeon">${t("Dungeon", "Donjon")}</label><select id="dungeon" name="dungeon">${options([{ value: "", label: t("All dungeons", "Tous les donjons") }, ...dungeons.map((d) => ({ value: String(d.instanceId), label: localDungeonName(d, lang) }))], filters.instanceId ? String(filters.instanceId) : "")}</select></div>`
-      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...classes.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
+      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
       + `<div><label for="role">${t("Role", "Rôle")}</label><select id="role" name="role">${options([any, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], filters.role)}</select></div>`
       + `<div><label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="60" value="${escapeHtml(filters.realm ?? "")}"></div>`
-      + `<div><button class="button" type="submit">${t("Apply filters", "Appliquer les filtres")}</button></div></div></details></form>`;
+      + `<div><button class="button" type="submit">${t("Show rankings", "Afficher le classement")}</button></div></form>`;
+    return filterFold(t, form, [filters.className, rolePicked ? null : filters.role, filters.realm].filter(Boolean).length);
   }
 
   function scoreTable(ctx: WebContext, rows: ScoreRow[], limit: number): string {
-    const { t, lang } = ctx;
+    const { t } = ctx;
     if (!rows.length) return `<p class="muted">${t("No rated run yet.", "Aucun essai classé pour l'instant.")}</p>`;
-    return table(["#", t("Character", "Personnage"), t("Role", "Rôle"), t("Score", "Score"), t("Routes", "Parcours")],
-      rows.slice(0, limit).map((row, i) => `<tr class="rk${classBorder(classSlug(row.player.className))}"><td>${rankCell(i + 1)}</td><td>${identity(ctx, row.player)}</td>`
-        + `<td>${roleEmblem(row.player.role)}${row.player.role ? escapeHtml(roleLabel(row.player.role, lang)) : ""}</td><td class="num score">${row.points}</td><td class="num">${row.routes.filter((r) => r.counted).length}/${row.routes.length}</td></tr>`), [3, 4], "rank-cards");
+    return rankList({ name: t("Player", "Joueur"), value: t("Score", "Score"), extra: [{ label: t("Dungeons", "Donjons") }] },
+      rows.slice(0, limit).map((row, i): RankRow => ({ rank: rankCell(i + 1), ...rankedPlayer(ctx, row.player), value: String(row.points), valueClass: "score", rowClass: `rk${classBorder(classSlug(row.player.className))}`,
+        extra: [`${row.routes.filter((r) => r.counted).length}<span class="tag">/${row.routes.length}</span>`] })));
   }
 
   function topRuns(ctx: WebContext, runs: LeaderRun[], filters: LeaderFilters, rules: BracketedRules, limit = 10): string {
@@ -1020,9 +1066,24 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     if (!rated.length) return `<div class="empty-cta"><p><strong>${t("No rated standard dungeon run this week yet. Be the first on the board.", "Aucun essai de donjon standard classé cette semaine. Soyez le premier au classement.")}</strong></p>`
       + `<p class="muted">${t("Install Guilded Dungeons and clear a dungeon with your group. Your run reaches this board when your companion, or the companion of anyone in your group, sends it.", "Installez Guilded Dungeons et terminez un donjon en groupe. Votre essai arrive ici quand votre compagnon, ou celui d'un membre de votre groupe, l'envoie.")} `
       + `<a href="${link("/download/", ctx.lang)}">${t("Download", "Télécharger")}</a> · <a href="${link("/guide/dungeons/", ctx.lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
-    return table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), ""],
-      rated.map(({ run, s }) => `<tr><td>${escapeHtml(localDungeonName(run, ctx.lang))}</td><td>${escapeHtml(bracketName(ctx, s.bracket))}</td><td class="num">${time(run.durationSec)}</td>`
-        + `<td class="num score">${s.points}${s.penaltyPercent ? ` <span class="tag">−${s.penaltyPercent}%</span>` : ""}</td><td>${party(ctx, run)}</td><td></td></tr>`), [2, 3]);
+    return rankList({ name: t("Run", "Essai"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Levels", "Niveaux"), num: false }, { label: t("Date", "Date"), num: false }] },
+      rated.map(({ run, s }, i): RankRow => ({ rank: rankCell(i + 1), main: `<a href="${link(runPath(run.runId), ctx.lang)}"><b>${escapeHtml(localDungeonName(run, ctx.lang))}</b></a>`, sub: partyLine(ctx, run), phone: time(run.durationSec),
+        value: `${s.points}${s.penaltyPercent ? ` <span class="tag">−${s.penaltyPercent}%</span>` : ""}`, valueClass: "score", extra: [time(run.durationSec), escapeHtml(bracketName(ctx, s.bracket)), date(run.endedAt)] })));
+  }
+
+  // The one step that adds points most easily, in a sentence: it stands right under a character's score. `safe` makes a dungeon's
+  // name safe where the sentence goes: escaped in a page, as it is in the phone's JSON.
+  function planLead(ctx: WebContext, plan: ImprovementPlan, safe: (text: string) => string = escapeHtml): string {
+    const { t } = ctx;
+    const n = plan.bestCount;
+    const nameOf = (key: string) => safe(plan.routes.find((r) => r.key === key)?.name ?? key);
+    const lead = plan.counted < n
+      ? t(`Places filled in the best ${n}: ${plan.counted}. Any ranked clear of a route not counted yet adds its whole score.`, `Places remplies parmi les ${n} meilleurs : ${plan.counted}. Tout essai classé d'un parcours qui ne compte pas encore ajoute tout son score.`)
+      : plan.easiest?.next ? (plan.easiest.next.durationSec === null
+        ? t(`Most within reach: any ranked clear of ${nameOf(plan.easiest.key)} adds at least ${plan.easiest.next.gain} (season score ${plan.total} → ${plan.easiest.next.total}).`, `Le plus accessible : tout essai classé de ${nameOf(plan.easiest.key)} ajoute au moins ${plan.easiest.next.gain} (score de saison ${plan.total} → ${plan.easiest.next.total}).`)
+        : t(`Most within reach: ${nameOf(plan.easiest.key)} in ${time(plan.easiest.next.durationSec)} adds ${plan.easiest.next.gain} (season score ${plan.total} → ${plan.easiest.next.total}).`, `Le plus accessible : ${nameOf(plan.easiest.key)} en ${time(plan.easiest.next.durationSec)} ajoute ${plan.easiest.next.gain} (score de saison ${plan.total} → ${plan.easiest.next.total}).`))
+        : t("No run in this bracket can raise the season score.", "Aucun essai de cette tranche ne peut faire monter le score de saison.");
+    return lead;
   }
 
   // Best next improvement (public-guidance.ts): scenarios under the season's rules, not predictions.
@@ -1045,12 +1106,6 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         ? `<br><span class="muted">${t(`Beating ${time(r.best.durationSec)} adds nothing until the run scores over ${plan.weakest.points}.`, `Battre ${time(r.best.durationSec)} n'ajoute rien tant que l'essai ne dépasse pas ${plan.weakest.points}.`)}</span>` : "";
       return `${from}<strong>${when}</strong> → +${next.gain} ${season(next.total)}${out}${nothing}`;
     };
-    const lead = plan.counted < n
-      ? t(`Places filled in the best ${n}: ${plan.counted}. Any ranked clear of a route not counted yet adds its whole score.`, `Places remplies parmi les ${n} meilleurs : ${plan.counted}. Tout essai classé d'un parcours qui ne compte pas encore ajoute tout son score.`)
-      : plan.easiest?.next ? (plan.easiest.next.durationSec === null
-        ? t(`Most within reach: any ranked clear of ${nameOf(plan.easiest.key)} adds at least ${plan.easiest.next.gain} (season score ${plan.total} → ${plan.easiest.next.total}).`, `Le plus accessible : tout essai classé de ${nameOf(plan.easiest.key)} ajoute au moins ${plan.easiest.next.gain} (score de saison ${plan.total} → ${plan.easiest.next.total}).`)
-        : t(`Most within reach: ${nameOf(plan.easiest.key)} in ${time(plan.easiest.next.durationSec)} adds ${plan.easiest.next.gain} (season score ${plan.total} → ${plan.easiest.next.total}).`, `Le plus accessible : ${nameOf(plan.easiest.key)} en ${time(plan.easiest.next.durationSec)} ajoute ${plan.easiest.next.gain} (score de saison ${plan.total} → ${plan.easiest.next.total}).`))
-        : t("No run in this bracket can raise the season score.", "Aucun essai de cette tranche ne peut faire monter le score de saison.");
     const outside = plan.weakest ? ` ${t(`Outside the best ${n}, a run adds nothing until it scores over ${plan.weakest.points} (${nameOf(plan.weakest.key)}, the lowest counted route).`, `Hors des ${n} meilleurs, un essai n'ajoute rien tant qu'il ne dépasse pas ${plan.weakest.points} (${nameOf(plan.weakest.key)}, le plus bas des parcours comptés).`)}` : "";
     const assumed = plan.level !== null ? t(` Level ${plan.level} is taken as the party's highest.`, ` Le niveau ${plan.level} est pris comme le plus haut du groupe.`) : "";
     const status = (r: RoutePlan) => r.fit === "carry"
@@ -1058,30 +1113,22 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       : r.best ? (r.best.counted ? t("Counts toward your score", "Compte dans votre score") : t("Cleared, but not in your best routes", "Terminé, mais pas parmi vos meilleurs parcours"))
         : r.fit === "below" ? t(`Not cleared yet this season (from level ${r.band.min})`, `Pas encore terminé cette saison (dès le niveau ${r.band.min})`)
           : t("Not cleared yet this season", "Pas encore terminé cette saison");
-    return `<h2>${t("Best next improvement", "Meilleure prochaine amélioration")} · ${escapeHtml(bracketName(ctx, plan.bracket))}</h2>`
+    return `<h2 id="next-points">${t("Best next improvement", "Meilleure prochaine amélioration")} · ${escapeHtml(bracketName(ctx, plan.bracket))}</h2>`
       + `<p class="muted">${t(`Scenarios, not predictions. For each route: the slowest clear that would add at least ${GAIN_STEP} points to the season score (or all that is left) once the best ${n} routes are picked again, and exactly what that clear adds; a faster one adds more. Targets are this season's.`,
         `Des scénarios, pas des prédictions. Pour chaque parcours : le temps le plus lent qui ajouterait au moins ${GAIN_STEP} points au score de saison (ou ce qui reste) une fois les ${n} meilleurs parcours choisis de nouveau, et ce que ce temps ajoute exactement; plus rapide ajoute plus. Les cibles sont celles de la saison.`)}${assumed}</p>`
-      + `<p>${lead}${outside}</p>`
+      + (outside ? `<p>${outside.trim()}</p>` : "")
       + table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible"), t("Best", "Meilleur"), t(`In best ${n}`, `Dans les ${n} meilleurs`), t("Next gain (scenario)", "Prochain gain (scénario)"), t("Status", "Statut")],
         plan.routes.map((r) => `<tr><td>${escapeHtml(r.name)}</td><td data-l="${t("Levels", "Niveaux")}">${levels(r)}</td><td class="num" data-l="${t("Target", "Cible")}">${time(r.targetSec)}</td>`
           + `<td class="num" data-l="${t("Best", "Meilleur")}">${r.best ? `${time(r.best.durationSec)} · <span class="score">${r.best.points}</span>` : "–"}</td><td data-l="${t(`In best ${n}`, `Dans les ${n} meilleurs`)}">${r.best ? (r.best.counted ? "✔" : t("no", "non")) : "–"}</td><td data-l="${t("Next gain", "Prochain gain")}">${nextGain(r)}</td><td>${status(r)}</td></tr>`), [2, 3], "rank-cards");
   }
 
-  // Overall | Tank | Healer | DPS: the role filter as tabs. A role board scores each character from the runs played in that role only.
-  function roleTabs(ctx: WebContext, path: string, keep: Record<string, string | null | undefined>, active: string | null): string {
-    const { t, lang } = ctx;
-    const to = (role: string | null) => link(path, lang, { ...keep, role, page: null });
-    return `<nav class="tabs views" aria-label="${t("Role", "Rôle")}"><a class="${active ? "" : "on"}" href="${to(null)}">${t("Overall", "Global")}</a>`
-      + ROLES.map((role) => `<a class="${active === role ? "on" : ""}" href="${to(role)}">${roleEmblem(role)}${escapeHtml(roleLabel(role, lang))}</a>`).join("") + `</nav>`;
-  }
-
-  // Raider.IO-style tiles at the top of a character page: the overall score of the top bracket and the tank, healer and DPS scores of
-  // that bracket (each from that role's runs only), the main role highlighted, and each role's best counted routes.
+  // Raider.IO-style tiles on a character page: the tank, healer and DPS scores of the level range the page opens on (each from that
+  // role's runs only), the main role highlighted, and each role's best counted routes.
   function roleTiles(ctx: WebContext, overall: ScoreRow | undefined, summary: ReturnType<typeof roleSummary>, tierOf: (bracket: string, points: number) => string = (_bracket, points) => scoreTier(points)): string {
     const { t, lang } = ctx;
     if (!overall) return "";
     const tile = (label: string, icon: string, value: string, main: boolean, extra = "") => `<div class="tile${main ? " main-role" : ""}"${main ? ' style="border-color:var(--gold)"' : ""}><div class="k">${icon}${label}${main ? ` <span class="tag">${t("main", "principal")}</span>` : ""}</div><div class="v${value === "–" ? " muted" : ""}">${value}</div>${extra}</div>`;
-    const tiles = `<div class="tiles">` + tile(t("Overall", "Global"), "", `<span class="score ${tierOf(overall.bracket, overall.points)}">${overall.points}</span>`, false, `<div class="muted">${escapeHtml(bracketName(ctx, overall.bracket))}</div>`)
+    const tiles = `<h2>${t("Role scores", "Scores par rôle")} · ${escapeHtml(bracketName(ctx, overall.bracket))}</h2><div class="tiles">`
       + summary.roles.map((r) => tile(escapeHtml(roleLabel(r.role, lang)), roleEmblem(r.role), r.points === null ? "–" : `<span class="score ${tierOf(overall.bracket, r.points)}">${r.points}</span>`, summary.main === r.role,
         `<div class="muted">${r.runs === 1 ? t("1 ranked run", "1 essai classé") : t(`${r.runs} ranked runs`, `${r.runs} essais classés`)}</div>`)).join("") + `</div>`;
     const bests = summary.roles.filter((r) => r.best.length);
@@ -1106,15 +1153,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
 
   const periodRange = (ctx: WebContext, period: PublicPeriod) => `${period.from ? utcDateTime(period.from, ctx.lang) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcDateTime(period.to, ctx.lang) : ctx.t("ongoing", "en cours")}`;
   const periodDates = (ctx: WebContext, period: PublicPeriod) => `<p class="muted">${ctx.t("Selected period", "Période sélectionnée")}${ctx.t(":", " :")} ${escapeHtml(periodName(ctx, period))} · ${period.from ? utcDateTime(period.from, ctx.lang) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcDateTime(period.to, ctx.lang) + " (" + ctx.t("exclusive", "exclu") + ")" : ctx.t("ongoing", "en cours")}</p>`;
-  const intro = (ctx: WebContext, period: PublicPeriod) => currentEdition() !== "forever"
-    ? `${sectionArt("dungeons")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${ctx.t("Dungeon leaderboards", "Classements des donjons")}</h1><p>${ctx.t("Runs from this WoW edition only. Dungeon ratings require reviewed season routes and targets; Mythic+ has a separate keystone leaderboard.", "Essais de cette version de WoW seulement. Les cotes nécessitent des parcours et cibles de saison vérifiés ; Mythic+ possède son propre classement de clés.")}</p>`
-    : `${sectionArt("dungeons")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${ctx.t("Dungeon leaderboards", "Classements des donjons")}</h1>`
-    // One plain sentence first; the full scoring and evidence rules stay one click away.
-    + `<p>${ctx.t("The fastest dungeon clears by players and guilds using Guilded. Beat the final boss with your group, sync your runs and climb the board.", "Les donjons les plus rapides des joueurs et des guildes qui utilisent Guilded. Battez le boss final en groupe, synchronisez vos essais et montez au classement.")}</p>`
-    + `<details class="rules"><summary>${ctx.t("How scores work", "Comment les scores sont calculés")}</summary><p><a href="${link("/leaderboards/scoring/", ctx.lang)}">${ctx.t("Read the full explanation →", "Lire l'explication complète →")}</a></p><p class="muted">${ctx.t("Team-clear scores and times from Guilded and Guilded Dungeons. Your score compares your time with each route's target; your best routes count, and targets remain provisional.",
-      "Scores et temps d'équipe de Guilded et Guilded Dungeons. Votre score compare votre temps à la cible de chaque parcours ; vos meilleurs parcours comptent, et les cibles restent provisoires.")}`
-    + seasonRuleTexts(ctx.lang === "fr" ? "fr" : "en", periodRules(period)).map((text) => ` ${escapeHtml(text)}`).join("")
-    + (period.changedAt ? ` ${ctx.t(`Rules last changed on ${date(period.changedAt)}.`, `Règles modifiées pour la dernière fois le ${date(period.changedAt)}.`)}` : period.frozenAt ? ` ${ctx.t(`This season's rules were frozen on ${date(period.frozenAt)}.`, `Les règles de cette saison sont figées depuis le ${date(period.frozenAt)}.`)}` : "") + `</p></details>`;
+  // What stands under the dungeon rankings: one plain sentence, then the season's own rules one click away.
+  const dungeonNotes = (ctx: WebContext, period: PublicPeriod) => currentEdition() !== "forever"
+    ? `<p>${ctx.t("Runs from this WoW edition only. Dungeon ratings require reviewed season routes and targets; Mythic+ has a separate keystone leaderboard.", "Essais de cette version de WoW seulement. Les cotes nécessitent des parcours et cibles de saison vérifiés ; Mythic+ possède son propre classement de clés.")}</p>`
+    : `<p class="muted">${ctx.t("The fastest dungeon clears by players and guilds using Guilded. Beat the final boss with your group, sync your runs and climb the board.", "Les donjons les plus rapides des joueurs et des guildes qui utilisent Guilded. Battez le boss final en groupe, synchronisez vos essais et montez au classement.")} ${scoreLink(ctx)}</p>`
+    + `<details class="rules"><summary>${ctx.t("This season's rules", "Les règles de cette saison")}</summary><p class="muted">`
+    + seasonRuleTexts(ctx.lang === "fr" ? "fr" : "en", periodRules(period)).map((text) => `${escapeHtml(text)} `).join("")
+    + (period.changedAt ? ctx.t(`Rules last changed on ${date(period.changedAt)}.`, `Règles modifiées pour la dernière fois le ${date(period.changedAt)}.`) : period.frozenAt ? ctx.t(`This season's rules were frozen on ${date(period.frozenAt)}.`, `Les règles de cette saison sont figées depuis le ${date(period.frozenAt)}.`) : ctx.t("Target times are provisional.", "Les temps cibles sont provisoires.")) + `</p></details>`;
 
   // The one tab bar of every leaderboard page: Overview | Dungeons | Duels | Players | Guilds.
   const views = (ctx: WebContext, active: "characters" | "guilds" | "rankings", filters: LeaderFilters) => HUB_CSS
@@ -1178,58 +1223,63 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // Only a roster character with a public run of that guild is tagged. The uploader-supplied player.guild text is stored for later, validated use and never printed.
     return [player.character, ...(player.aliases ?? [])].map((name) => index.byKey.get(characterKey(name, player.realm, currentEdition()))).find((guild) => guild) ?? null;
   };
-  const guildTag = (ctx: WebContext, player: LeaderPlayer) => {
-    const guild = guildOf(ctx, player);
-    return guild ? ` <span class="tag guild-tag">&lt;${guildLink(ctx, guild)}&gt;</span>` : "";
-  };
   function guildTable(ctx: WebContext, ranks: GuildRank[], limit: number): string {
     const { t } = ctx;
     if (!ranks.length) return `<p class="muted">${t("No rated guild yet.", "Aucune guilde classée pour l'instant.")}</p>`;
-    return table(["#", t("Guild", "Guilde"), t("Score", "Score"), t("Rated", "Classés"), t("Best character", "Meilleur personnage")],
-      ranks.slice(0, limit).map((rank, i) => `<tr><td>${rankCell(i + 1)}</td><td>${guildLink(ctx, rank.guild)}</td><td class="num score">${rank.points}</td><td class="num">${rank.rated}</td><td>${who(ctx, rank.best.player)} <span class="tag">${rank.best.points}</span></td></tr>`), [2, 3]);
+    return rankList({ name: t("Guild", "Guilde"), value: t("Score", "Score"), extra: [{ label: t("Best player", "Meilleur joueur"), num: false }] },
+      ranks.slice(0, limit).map((rank, i): RankRow => ({ rank: rankCell(i + 1), main: guildLink(ctx, rank.guild), sub: ratedText(ctx, rank.rated), value: String(rank.points), valueClass: "score", extra: [`${who(ctx, rank.best.player)} <span class="tag">${rank.best.points}</span>`] })));
   }
 
-  // The guild leaderboard table: every listed guild in one dense, filterable, sortable table.
+  const ratedText = (ctx: WebContext, n: number) => n === 1 ? ctx.t("1 ranked player", "1 joueur classé") : ctx.t(`${n} ranked players`, `${n} joueurs classés`);
+  // The guild ranking of one level range: every listed guild, the ranked ones first, with the number the list is sorted by beside the name.
   const GUILDS_PER_PAGE = 50;
-  function guildOverviewSection(ctx: WebContext, rows: GuildOverviewRow[], period: LeaderFilters, withStats: boolean): string {
+  function guildOverviewSection(ctx: WebContext, rows: GuildOverviewRow[], ranks: GuildRank[], bracket: string | null): { filters: string; list: string } {
     const { t, lang } = ctx;
     const filters = readGuildOverviewFilters(ctx.request.query);
     const shown = filterGuildOverview(rows, filters);
     const pages = Math.max(1, Math.ceil(shown.length / GUILDS_PER_PAGE));
     const page = Math.min(filters.page, pages);
-    const keep = { season: period.season, period: period.week ? "week" : null, q: filters.q || null, faction: filters.faction, realm: filters.realm, sort: filters.sort === "score" ? null : filters.sort };
+    const base: Keep = Object.fromEntries(["season", "period"].map((key) => [key, ctx.request.query.get(key)]));
+    const keep: Keep = { ...base, bracket: ctx.request.query.get("bracket"), q: filters.q || null, faction: filters.faction, realm: filters.realm, sort: filters.sort === "score" ? null : filters.sort };
     const realms = [...new Set(rows.flatMap((row) => row.stats?.realm ?? []))].sort((a, b) => a.localeCompare(b));
-    const sortLabels: Record<GuildSort, string> = { score: t("Dungeon score", "Score de donjon"), members: t("Members", "Membres"), at60: t("Characters at 60", "Personnages au niveau 60"),
+    const sortLabels: Record<GuildSort, string> = { score: t("Score", "Score"), members: t("Members", "Membres"), at60: t("Characters at 60", "Personnages au niveau 60"),
       level: t("Average level", "Niveau moyen"), runs: t("Public runs", "Essais publics"), records: t("Dungeon records", "Records de donjon"), duels: t("Duels", "Duels"), name: t("Name", "Nom") };
     const any = { value: "", label: t("Any", "Tous") };
-    const form = `<form class="filters" method="get" action="/leaderboards/guilds/"><input type="hidden" name="lang" value="${lang}">`
-      + (period.week ? `<input type="hidden" name="period" value="week">` : `<input type="hidden" name="season" value="${escapeHtml(period.season)}">`)
+    const form = `<form class="filters" method="get" action="/leaderboards/guilds/">${hiddenFields(ctx, { ...base, bracket: ctx.request.query.get("bracket") })}`
       + `<div><label for="gq">${t("Guild name", "Nom de la guilde")}</label><input id="gq" name="q" type="search" maxlength="40" value="${escapeHtml(filters.q)}"></div>`
       + `<div><label for="gfaction">${t("Faction", "Faction")}</label><select id="gfaction" name="faction">${options([any, ...FACTIONS.map((value) => ({ value, label: factionLabel(value, lang) })), { value: "UNKNOWN", label: t("Unknown", "Inconnue") }], filters.faction)}</select></div>`
       + `<div><label for="grealm">${t("Realm", "Royaume")}</label><select id="grealm" name="realm">${options([any, ...realms.map((value) => ({ value, label: value }))], filters.realm)}</select></div>`
       + `<div><label for="gsort">${t("Sort by", "Trier par")}</label><select id="gsort" name="sort">${options(GUILD_SORTS.map((value) => ({ value, label: sortLabels[value] })), filters.sort)}</select></div>`
       + `<div><button class="button" type="submit">${t("Show guilds", "Afficher les guildes")}</button></div></form>`;
     const dash = `<span class="muted">–</span>`;
-    const num = (value: number | null | undefined) => value === null || value === undefined ? dash : String(value);
-    const faction = (value: string | null | undefined) => value ? `<span class="fac-${value.toLowerCase()}">${escapeHtml(factionLabel(value, lang))}</span>` : dash;
-    const head = ["#", t("Guild", "Guilde"), t("Faction", "Faction"), t("Realm", "Royaume"),
-      ...(withStats ? [t("Members", "Membres"), t("Linked", "Liés"), t("At 60", "Niv. 60"), t("Avg. level", "Niv. moyen")] : []),
-      t("Dungeon score", "Score de donjon"), t("Rated", "Classés"), t("Runs", "Essais"), t("Records", "Records"), ...(withStats ? [t("Duels", "Duels")] : [])];
-    const numeric = withStats ? [4, 5, 6, 7, 8, 9, 10, 11, 12] : [4, 5, 6, 7];
-    const table = shown.length ? `<div class="table-wrap"><table class="dense${page === 1 ? " ranked" : ""}"><thead><tr>${head.map((h, i) => `<th${numeric.includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>`
-      + shown.slice((page - 1) * GUILDS_PER_PAGE, page * GUILDS_PER_PAGE).map((row, index) => {
-        const rank = (page - 1) * GUILDS_PER_PAGE + index + 1;
+    const score = (row: GuildOverviewRow) => row.points === null ? dash : String(row.points);
+    const byScore = filters.sort === "score" || filters.sort === "name";
+    const value = (row: GuildOverviewRow): string => {
+      const s = row.stats;
+      switch (filters.sort) {
+        case "members": return s ? String(s.members) : dash;
+        case "at60": return s ? `${s.at60}<span class="tag">/${s.levelled}</span>` : dash;
+        case "level": return String(averageLevel(s) ?? dash);
+        case "runs": return String(row.runs);
+        case "records": return String(row.records);
+        case "duels": return s?.duels && guildPath(ctx, row.guild) ? `<a href="${link(`${guildPath(ctx, row.guild)}/duels`, lang)}">${s.duels}</a>` : s ? String(s.duels) : dash;
+        default: return score(row);
+      }
+    };
+    const list = shown.length ? rankList({ name: t("Guild", "Guilde"), value: byScore ? sortLabels.score : sortLabels[filters.sort], extra: [...(byScore ? [] : [{ label: sortLabels.score }]), { label: t("Best player", "Meilleur joueur"), num: false }, { label: t("Runs", "Essais") }, { label: t("Records", "Records") }] },
+      shown.slice((page - 1) * GUILDS_PER_PAGE, page * GUILDS_PER_PAGE).map((row, index): RankRow => {
+        const own = ranks.filter((r) => r.guild.id === row.guild.id);
+        const here = own.find((r) => r.bracket === bracket), elsewhere = here ? undefined : [...own].sort((a, b) => b.points - a.points)[0];
         const s = row.stats;
-        const name = `${guildLink(ctx, row.guild)}${row.guild.slug ? ` <a class="tag" href="/g/${encodeURIComponent(row.guild.slug)}/">${t("page", "page")}</a>` : ""}`;
-        return `<tr><td>${rankCell(rank)}</td><td class="wrap">${name}</td><td>${faction(s?.faction)}</td><td>${s?.realm ? escapeHtml(s.realm) : dash}</td>`
-          + (withStats ? `<td class="num">${num(s?.members)}</td><td class="num">${num(s?.linked)}</td><td class="num" title="${t("Linked characters at level 60, out of those with a known level", "Personnages liés au niveau 60, sur ceux dont le niveau est connu")}">${s ? `${s.at60}<span class="tag">/${s.levelled}</span>` : dash}</td><td class="num">${num(averageLevel(s))}</td>` : "")
-          + `<td class="num score">${row.points === null ? dash : `${row.points}`}${row.bracket ? ` <span class="tag">${escapeHtml(row.bracket.replace("-", "–"))}</span>` : ""}</td><td class="num">${row.rated}</td><td class="num">${row.runs}</td><td class="num">${row.records}</td>`
-          + (withStats ? `<td class="num">${s?.duels && guildPath(ctx, row.guild) ? `<a href="${link(`${guildPath(ctx, row.guild)}/duels`, lang)}">${num(s.duels)}</a>` : num(s?.duels)}</td>` : "") + `</tr>`;
-      }).join("") + `</tbody></table></div>`
+        return { rank: filters.sort === "score" && row.points === null ? dash : rankCell((page - 1) * GUILDS_PER_PAGE + index + 1), main: guildLink(ctx, row.guild),
+          sub: [s?.faction ? `<span class="fac-${s.faction.toLowerCase()}">${escapeHtml(factionLabel(s.faction, lang))}</span>` : "", s?.realm && shownRealm(s.realm) ? escapeHtml(s.realm) : "",
+            row.rated ? ratedText(ctx, row.rated) : elsewhere ? `${elsewhere.points} · ${escapeHtml(bracketName(ctx, elsewhere.bracket))}` : t("not ranked yet", "pas encore classée"),
+            row.guild.slug ? `<a href="/g/${encodeURIComponent(row.guild.slug)}/">${t("guild page", "page de guilde")}</a>` : ""].filter(Boolean).join(" · "),
+          value: value(row), valueClass: "score", extra: [...(byScore ? [] : [score(row)]), here ? `${who(ctx, here.best.player)} <span class="tag">${here.best.points}</span>` : dash, String(row.runs), String(row.records)] };
+      })) + pager(ctx, "/leaderboards/guilds/", keep, page, pages)
       : `<p class="muted">${t("No guild matches these filters.", "Aucune guilde ne correspond à ces filtres.")}</p>`;
-    return `<h2>${t("All guilds", "Toutes les guildes")} <span class="tag">(${shown.length})</span></h2>` + form + table + pager(ctx, "/leaderboards/guilds/", keep, page, pages)
-      + `<p class="muted">${t("Dungeon score: the guild's best level bracket this period (its five best members). Records: dungeons whose fastest public clear this period has one of its members. Members, linked and levels are counts from the guild's Guilded data, never names; members hidden from the race to 60 board are not counted in levels. Faction comes from the guild's recruitment listing or, failing that, from the races of its known players; realm from its recruitment listing. Gear score is not shown: Guilded has no gear data yet.",
-        "Score de donjon : la meilleure tranche de niveaux de la guilde pour la période (ses cinq meilleurs membres). Records : donjons dont l'essai public le plus rapide de la période compte un de ses membres. Membres, liés et niveaux sont des nombres tirés des données Guilded de la guilde, jamais des noms ; les membres masqués de la course au 60 ne comptent pas dans les niveaux. La faction vient de l'annonce de recrutement de la guilde ou, à défaut, des races de ses joueurs connus ; le royaume, de l'annonce. Le score d'équipement n'est pas affiché : Guilded n'a pas encore de données d'équipement.")}</p>`;
+    const active = [filters.q, filters.faction, filters.realm, filters.sort !== "score"].filter(Boolean).length;
+    return { filters: filterFold(t, form, active), list };
   }
 
   // Previous / numbered / next page links, keeping the page's filters.
@@ -1250,10 +1300,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const { periods, filters, period } = await pageFilters(ctx);
     await ensureIndex(ctx, period);
     const rules = periodRules(period);
-    const bracketKeys = rules.brackets.map((b) => b.key as string);
-    const bracket = filters.bracket && bracketKeys.includes(filters.bracket) ? filters.bracket : bracketKeys[0] ?? null;
     const all = (await periodRuns(period)).filter((run) => !run.challenge);
-    const rows = bracket ? characterScores(all, rules, keepPlayer(filters, rules)).filter((row) => row.bracket === bracket) : [];
+    const scored = characterScores(all, rules, keepPlayer(filters, rules));
+    const bracket = openBracket(rules.brackets, filters.bracket, (key) => scored.filter((row) => row.bracket === key).length)?.key ?? null;
+    const rows = scored.filter((row) => row.bracket === bracket);
     // Score colours compare with the whole bracket, not only the rows a class, role or realm filter keeps.
     const filtered = !!(filters.className || filters.role || filters.realm);
     const bracketScores = (filtered && bracket ? characterScores(all, rules).filter((row) => row.bracket === bracket) : rows).map((row) => row.points);
@@ -1265,16 +1315,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const pages = Math.max(1, Math.ceil(ranked.length / CHARACTERS_PER_PAGE));
     const page = Math.min(Number.isFinite(pageAsked) && pageAsked > 1 ? pageAsked : 1, pages);
     const keep = { season: filters.season, period: filters.week ? "week" : null, bracket, class: filters.className, role: filters.role, realm: filters.realm, confirmed: filters.confirmed ? "1" : null, q: q || null };
-    const classes = FOREVER_CLASSES;
-    const any = { value: "", label: t("Any", "Tous") };
-    const form = `<form class="filters" method="get" action="/leaderboards/characters/"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${escapeHtml(currentEdition())}">`
-      + `<div><label for="season">${t("Season", "Saison")}</label><select id="season" name="season">${options([...periods.map((p) => ({ value: p.id, label: periodName(ctx, p) })), { value: "all", label: t("All time", "Depuis le début") }], filters.season)}</select></div>`
-      + `<div><label for="period">${t("Period", "Période")}</label><select id="period" name="period">${options([{ value: "", label: t("Whole season", "Toute la saison") }, { value: "week", label: t("This week", "Cette semaine") }], filters.week ? "week" : "")}</select></div>`
-      + `<div><label for="bracket">${t("Levels", "Niveaux")}</label><select id="bracket" name="bracket">${options(bracketKeys.map((value) => ({ value, label: bracketName(ctx, value) })), bracket)}</select></div>`
-      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([any, ...classes.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
-      + `<div><label for="role">${t("Role", "Rôle")}</label><select id="role" name="role">${options([any, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], filters.role)}</select></div>`
-      + `<div><label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="60" value="${escapeHtml(filters.realm ?? "")}"></div>`
+    const here = "/leaderboards/characters/";
+    const form = `<form class="filters" method="get" action="${here}">${hiddenFields(ctx, { season: keep.season, period: keep.period, bracket: keep.bracket, role: keep.role })}`
       + boardQueryField(t, q)
+      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...FOREVER_CLASSES.map((name) => ({ value: name, label: classLabel(name, lang) }))], filters.className)}</select></div>`
+      + `<div><label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="60" value="${escapeHtml(filters.realm ?? "")}"></div>`
       + `<div><button class="button" type="submit">${t("Show rankings", "Afficher le classement")}</button></div></form>`;
     // Movement since the weekly reset, shown only when there is an earlier record to compare with.
     const weekFrom = publicWeek(now()).from!;
@@ -1282,17 +1327,16 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const moves = running && bracket && all.some((run) => run.endedAt < weekFrom) ? rankMovement(all, weekFrom, rules, bracket, keepPlayer(filters, rules)) : null;
     const bestRuns = (row: ScoreRow) => row.routes.filter((r) => r.counted).sort((a, b) => b.points - a.points).slice(0, 3)
       .map((r) => `<a href="${link(runPath(r.run.runId), lang)}">${escapeHtml(localDungeonName(r.run, lang))}</a> <span class="tag">${r.points}</span>`).join(" ");
-    const list = ranked.length ? `<div class="table-wrap"><table class="dense rank-cards${page === 1 && !q ? " ranked" : ""}"><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th>${t("Role", "Rôle")}</th><th class="num">${t("Score", "Score")}</th><th class="num">${t("Routes", "Parcours")}</th><th>${t("Best runs", "Meilleurs essais")}</th></tr></thead><tbody>`
-      + ranked.slice((page - 1) * CHARACTERS_PER_PAGE, page * CHARACTERS_PER_PAGE).map(({ row, rank }) => `<tr class="rk${classBorder(classSlug(row.player.className))}"><td>${rankCell(rank)}${moves ? ` ${movement(t, moves.get(characterId(row.player)) ?? null)}` : ""}</td><td>${identity(ctx, row.player)}</td>`
-        + `<td>${row.player.role ? escapeHtml(roleLabel(row.player.role, lang)) : ""}</td>`
-        + `<td class="num score ${percentileTier(row.points, bracketScores)}">${row.points}</td><td class="num">${row.routes.filter((r) => r.counted).length}/${row.routes.length}</td><td class="wrap best-runs">${bestRuns(row)}</td></tr>`).join("")
-      + `</tbody></table></div>`
+    const best = rules.brackets.find((b) => b.key === bracket)?.bestCount ?? 0;
+    const list = ranked.length ? rankList({ name: t("Player", "Joueur"), value: t("Score", "Score"), extra: [{ label: t("Dungeons", "Donjons") }, { label: t("Best runs", "Meilleurs essais"), num: false }] },
+      ranked.slice((page - 1) * CHARACTERS_PER_PAGE, page * CHARACTERS_PER_PAGE).map(({ row, rank }): RankRow => ({ rank: `${rankCell(rank)}${moves ? ` ${movement(t, moves.get(characterId(row.player)) ?? null)}` : ""}`, ...rankedPlayer(ctx, row.player),
+        value: String(row.points), valueClass: `score ${percentileTier(row.points, bracketScores)}`, extra: [`${row.routes.filter((r) => r.counted).length}<span class="tag">/${best}</span>`, `<span class="best-runs">${bestRuns(row)}</span>`], rowClass: `rk${classBorder(classSlug(row.player.className))}` })))
       : q && rows.length ? "" : `<p class="muted">${t("Nobody is ranked with these filters yet: your first ranked clear puts you on the board.", "Personne n'est encore classé avec ces filtres : votre premier essai classé vous place au classement.")}</p>`;
-    const body = PAGE_CSS + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Characters", "Personnages"), null]], escapeHtml)
-      + `${sectionArt("players")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${t("Character rankings", "Classement des personnages")}${bracket ? ` · ${escapeHtml(bracketName(ctx, bracket))}` : ""}</h1>`
-      + `<p class="muted">${t("Score adds a character’s best distinct rated routes in the level bracket. Best runs are the counted routes with their points; open one for its party and time.", "Le score additionne les meilleurs parcours classés distincts du personnage dans la tranche. Les meilleurs essais sont les parcours comptés avec leurs points ; ouvrez-en un pour voir le groupe et le temps.")}</p>`
-      + periodDates(ctx, period) + views(ctx, "rankings", { ...filters, bracket }) + roleTabs(ctx, "/leaderboards/characters/", keep, filters.role) + form
-      + `<h2>${t("Ranked characters", "Personnages classés")} <span class="tag">(${rows.length})</span></h2>` + boardQueryNote(t, q, ranked.length, link("/leaderboards/characters/", lang, { ...keep, q: null })) + list + pager(ctx, "/leaderboards/characters/", keep, page, pages);
+    const body = PAGE_CSS + BOARD_CSS + views(ctx, "rankings", { ...filters, bracket })
+      + boardHead("players", `Guilded · ${escapeHtml(periodName(ctx, period))}`, `${t("Players", "Joueurs")}${bracket ? ` · ${escapeHtml(bracketName(ctx, bracket))}` : ""}`)
+      + boardBar(levelPick(ctx, here, keep, rules.brackets, bracket), seasonPick(ctx, here, keep, filters, periods), rolePick(ctx, here, keep, filters.role), filterFold(t, form, [q, filters.className, filters.realm].filter(Boolean).length))
+      + boardQueryNote(t, q, ranked.length, link(here, lang, { ...keep, q: null })) + list + pager(ctx, here, keep, page, pages)
+      + `<div class="board-notes"><p class="muted">${t(`Score: the player's best ${best} dungeons added up. ${rows.length} ranked players.`, `Score : les ${best} meilleurs donjons du joueur additionnés. ${rows.length} joueurs classés.`)} ${scoreLink(ctx)}</p>${periodDates(ctx, period)}</div>`;
     return kit.page(200, t("Character rankings", "Classement des personnages"), body, { shareImage: "/images/social/og-players.jpg", description: t("WoW Forever dungeon score rankings by season and level bracket, with class, role and realm filters.", "Classement des scores de donjon WoW Forever par saison et tranche de niveaux, avec filtres de classe, rôle et royaume.") });
   }
 
@@ -1301,32 +1345,35 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   function guildRankingsAbout(ctx: WebContext): string {
     const { t, lang } = ctx;
     return `<section class="about-rankings"><h2>${t("About these rankings", "À propos de ce classement")}</h2>`
+      + `<p>${t("The strongest guilds on WoW Forever, ranked by the dungeon runs their members finish. The rankings update as new runs come in, so check back after your guild's next dungeon night.", "Les guildes les plus fortes de WoW Forever, classées selon les donjons que leurs membres terminent. Le classement se met à jour à chaque nouvel essai : revenez après la prochaine soirée de donjons de votre guilde.")}</p>`
       + `<p>${t(`Guilded ranks WoW Forever guilds by their dungeon runs. Each finished run is scored by comparing the group's time with that route's target time, and a player's best routes count toward their score. A guild's score in a level bracket adds up its ${GUILD_COUNT} best players there, so a small, active guild can rank next to a much bigger one.`, `Guilded classe les guildes de WoW Forever selon leurs donjons. Chaque essai terminé reçoit un score en comparant le temps du groupe au temps cible de ce parcours, et les meilleurs parcours d'un joueur comptent dans son score. Le score d'une guilde dans une tranche de niveaux additionne ses ${GUILD_COUNT} meilleurs joueurs de cette tranche : une petite guilde active peut donc se classer à côté d'une guilde beaucoup plus grande.`)}</p>`
-      + `<p>${t("Level brackets keep guilds of different levels apart: a guild that is still levelling is compared with other levelling guilds, not with level 60 raiders. The Season tab covers the whole season, and This week shows the current week only, which is the place to spot a guild on the rise.", "Les tranches de niveaux séparent les guildes de niveaux différents : une guilde qui monte encore de niveau est comparée aux autres guildes en montée, pas aux raideurs de niveau 60. L'onglet Saison couvre toute la saison, et Cette semaine montre seulement la semaine en cours, l'endroit pour repérer une guilde qui monte.")}</p>`
+      + `<p>${t("Level brackets keep guilds of different levels apart: a guild that is still levelling is compared with other levelling guilds, not with level 60 raiders. Season covers the whole season, and This week shows the current week only, which is the place to spot a guild on the rise.", "Les tranches de niveaux séparent les guildes de niveaux différents : une guilde qui monte encore de niveau est comparée aux autres guildes en montée, pas aux raideurs de niveau 60. Saison couvre toute la saison, et Cette semaine montre seulement la semaine en cours, l'endroit pour repérer une guilde qui monte.")}</p>`
       + `<p>${t("Want your guild on the list? Install the free Guilded addon, link your characters, and have an officer publish your runs with /mod leaderboard in Discord. Guilds that don't use Guilded can still show up from public runs once at least two of their characters are seen.", "Vous voulez voir votre guilde dans la liste? Installez l'addon gratuit Guilded, liez vos personnages et demandez à un officier de publier vos essais avec /mod leaderboard dans Discord. Les guildes qui n'utilisent pas Guilded peuvent quand même apparaître grâce aux essais publics, dès qu'au moins deux de leurs personnages sont vus.")}</p>`
+      + `<p class="muted">${t("Dungeon score: the guild's best level bracket this period (its five best members). Records: dungeons whose fastest public clear this period has one of its members. Members, linked and levels are counts from the guild's Guilded data, never names; members hidden from the race to 60 board are not counted in levels. Faction comes from the guild's recruitment listing or, failing that, from the races of its known players; realm from its recruitment listing. Gear score is not shown: Guilded has no gear data yet.",
+        "Score de donjon : la meilleure tranche de niveaux de la guilde pour la période (ses cinq meilleurs membres). Records : donjons dont l'essai public le plus rapide de la période compte un de ses membres. Membres, liés et niveaux sont des nombres tirés des données Guilded de la guilde, jamais des noms ; les membres masqués de la course au 60 ne comptent pas dans les niveaux. La faction vient de l'annonce de recrutement de la guilde ou, à défaut, des races de ses joueurs connus ; le royaume, de l'annonce. Le score d'équipement n'est pas affiché : Guilded n'a pas encore de données d'équipement.")}</p>`
       + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("Dungeon runs guide →", "Guide des donjons →")}</a></p></section>`;
   }
   async function guildsBoard(request: WebContext, kit: WebKit, scope?: { realm?: string; faction?: string; title: string }): Promise<WebResponse> {
     const ctx: WebContext = scope ? { ...request, request: { ...request.request, query: new URLSearchParams([...[...request.request.query].filter(([key]) => key !== "realm" && key !== "faction"), ...(scope.realm ? [["realm", scope.realm]] : []), ...(scope.faction ? [["faction", scope.faction]] : [])] as [string, string][]) } } : request;
     const { t, lang } = ctx;
-    const { filters, period } = await pageFilters(ctx);
+    const { periods, filters, period } = await pageFilters(ctx);
     await ensureIndex(ctx, period);
+    const rules = periodRules(period);
     const entries = await guildEntries(period);
-    const ranks = rankGuilds(entries, periodRules(period));
+    const ranks = rankGuilds(entries, rules);
     const stats = await allGuildStats();
-    const overview = guildOverview(entries, ranks, stats, await periodRuns(period), currentEdition(), periodRules(period));
+    const bracket = openBracket(rules.brackets, filters.bracket, (key) => ranks.filter((r) => r.bracket === key).length)?.key ?? null;
+    const overview = guildOverview(entries, ranks.filter((r) => r.bracket === bracket), stats, await periodRuns(period), currentEdition(), rules);
     const base = "/leaderboards/guilds/";
-    const body = PAGE_CSS + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), scope ? link("/leaderboards/guilds/", lang) : null], ...(scope ? [[scope.title, null] as [string, null]] : [])], escapeHtml)
-      + `${sectionArt("guilds")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${scope?.title ?? t("Guild rankings", "Classement des guildes")}</h1>`
-      + (scope ? "" : `<p class="lead">${t("The strongest guilds on WoW Forever, ranked by the dungeon runs their members finish. The rankings update as new runs come in, so check back after your guild's next dungeon night.", "Les guildes les plus fortes de WoW Forever, classées selon les donjons que leurs membres terminent. Le classement se met à jour à chaque nouvel essai : revenez après la prochaine soirée de donjons de votre guilde.")}</p>`)
-      + `<p class="muted">${t(`A guild's score in a level bracket is its ${GUILD_COUNT} best members' scores added up. Guilds that use Guilded count their linked characters. Other guilds are listed from public runs, by the in-game guild their players' clients showed (at least two characters), and count those players.`, `Le score d'une guilde dans une tranche de niveaux additionne les scores de ses ${GUILD_COUNT} meilleurs membres. Les guildes qui utilisent Guilded comptent leurs personnages liés. Les autres guildes sont listées à partir des essais publics, selon la guilde en jeu affichée par le client de leurs joueurs (au moins deux personnages), et comptent ces joueurs.`)}</p>`
-      + periodDates(ctx, period) + views(ctx, "guilds", filters)
-      + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link(base, lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link(base, lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>`
-      + guildOverviewSection(ctx, overview, filters, !!deps.store.guildStats)
-      + `<h2>${t("By level bracket", "Par tranche de niveaux")}</h2>`
-      + bracketSwitch(ctx, periodRules(period).brackets, (chosenBracket(periodRules(period).brackets, filters.bracket))?.key ?? null, (key) => link(base, lang, { season: filters.season, period: filters.week ? "week" : null, bracket: key }))
-      + periodRules(period).brackets.filter((b) => b.key === (chosenBracket(periodRules(period).brackets, filters.bracket)?.key ?? b.key)).slice(0, 1).map((b) => `<section><h3>${escapeHtml(bracketName(ctx, b.key))}</h3>${guildTable(ctx, ranks.filter((r) => r.bracket === b.key), 50)}</section>`).join("")
-      + `<p class="muted">${t("Officers publish their guild's runs with /mod leaderboard in Discord.", "Les officiers publient les essais de leur guilde avec /mod leaderboard dans Discord.")}</p>`
+    const asked = readGuildOverviewFilters(ctx.request.query);
+    const keep: Keep = { season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket, q: asked.q || null, faction: asked.faction, realm: asked.realm, sort: asked.sort === "score" ? null : asked.sort };
+    const section = guildOverviewSection(ctx, overview, ranks, bracket);
+    const body = PAGE_CSS + BOARD_CSS + views(ctx, "guilds", filters) + (scope ? breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [scope.title, null]], escapeHtml) : "")
+      + boardHead("guilds", `Guilded · ${escapeHtml(periodName(ctx, period))}`, `${scope?.title ?? t("Guilds", "Guildes")}${bracket ? ` · ${escapeHtml(bracketName(ctx, bracket))}` : ""}`)
+      + boardBar(levelPick(ctx, base, keep, rules.brackets, bracket), seasonPick(ctx, base, keep, filters, periods), section.filters)
+      + section.list
+      + `<div class="board-notes"><p class="muted">${t(`Score: the guild's ${GUILD_COUNT} best players in this level range added up. ${overview.length} guilds listed. Records: dungeons whose fastest run this period has one of its members.`, `Score : les ${GUILD_COUNT} meilleurs joueurs de la guilde dans cette tranche de niveaux additionnés. ${overview.length} guildes listées. Records : les donjons dont l'essai le plus rapide de la période compte un de ses membres.`)} ${scoreLink(ctx)}</p>`
+      + `<p class="muted">${t("Guilds that use Guilded count their linked characters. Other guilds are listed from public runs, by the in-game guild their players' clients showed (at least two characters). Members, average level and duels are on each guild's own page.", "Les guildes qui utilisent Guilded comptent leurs personnages liés. Les autres guildes viennent des essais publics, selon la guilde en jeu affichée par le client de leurs joueurs (au moins deux personnages). Les membres, le niveau moyen et les duels sont sur la page de chaque guilde.")}</p>${periodDates(ctx, period)}</div>`
       + (scope ? "" : guildRankingsAbout(ctx));
     return kit.page(200, scope?.title ?? t("Guild rankings", "Classement des guildes"), body, { shareImage: "/images/social/og-guilds.jpg", description: t("WoW Forever guild rankings by dungeon score: each guild's five best members per level bracket.", "Classement des guildes WoW Forever par score de donjon : les cinq meilleurs membres de chaque guilde par tranche de niveaux.") });
   }
@@ -1451,12 +1498,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     await ensureIndex(ctx, period);
     const rules = periodRules(period);
     const all = (await periodRuns(period)).filter((run) => !run.challenge);
-    // No level range asked for: open on the busiest one (the most ranked players), not on the lowest.
+    // No level range asked for: open on level 60 once somebody is ranked there, else on the busiest range (openBracket), like every board.
     const asked = ctx.request.query.get("bracket");
-    let bracket = chosenBracket(rules.brackets, asked);
-    if (!asked) for (const other of rules.brackets) {
-      if (bracket && (await hubPanels(period, other.key as string)).scores.length > (await hubPanels(period, bracket.key as string)).scores.length) bracket = other;
-    }
+    const ranked = new Map<string, number>();
+    if (!asked) for (const other of rules.brackets) ranked.set(other.key as string, (await hubPanels(period, other.key as string)).scores.length);
+    const bracket = openBracket(rules.brackets, asked, (key) => ranked.get(key) ?? 0);
     const week = publicWeek(now());
     const panels = await hubPanels(period, bracket?.key ?? null);
     const scores = panels.scores;
@@ -1570,68 +1616,88 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const all = periodResults.filter(run => !run.challenge);
     const activeRules = periodRules(period);
     const dungeons = dungeonSummaries(activeRules.evidencePolicy ? all.filter(run => rateRun(run, activeRules).score) : all, (run) => recordRun(run, activeRules)).sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang)));
-    const wings = dungeonSummaries(activeRules.evidencePolicy ? all.filter(run => rateRun(run, activeRules).score) : all, (run) => recordRun(run, activeRules), true).sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang)));
+    const here = "/leaderboards/dungeons/";
+    const everyLevel = ctx.request.query.get("bracket") === "all";
     const filterDungeons = [...dungeons];
     for (const run of periodResults) if (!filterDungeons.some(d => d.instanceId === run.instanceId)) {
       filterDungeons.push({ instanceId: run.instanceId, dungeonName: run.dungeonName, bestSec: run.durationSec, runs: 1 });
     }
     let body: string;
     if (filters.instanceId) {
-      const runs = all.filter((run) => run.instanceId === filters.instanceId && (!filters.bracket || run.bracket === filters.bracket));
-      const ranked = rankCharacters(runs, filters, 100, activeRules);
-      const found = dungeons.find((d) => d.instanceId === filters.instanceId);
-      const name = found ? localDungeonName(found, lang) : t("Dungeon", "Donjon");
-      const levels = [...new Set(runs.map((run) => run.bracket).filter((key): key is string => !!key))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-      const facts = [...(levels.length ? [escapeHtml(levels.map((key) => bracketName(ctx, key)).join(", "))] : []), ...(found ? [...(found.bestSec === null ? [] : [`${t("Record", "Record")} <b>${time(found.bestSec)}</b>`]), `${found.runs} ${t("runs", "essais")}`] : [])];
+      const inLevels = all.filter((run) => run.instanceId === filters.instanceId && (!filters.bracket || run.bracket === filters.bracket));
+      // A dungeon with wings: all of them together, or one (`wing`, its route's own key).
+      const wings = dungeonRecords(inLevels, activeRules).filter((row) => row.wing).sort((a, b) => localDungeonName(a.run, lang).localeCompare(localDungeonName(b.run, lang)));
+      const wing = wings.find((row) => row.wing === ctx.request.query.get("wing")) ?? null;
+      const runs = wing ? inLevels.filter((run) => wingKey(run) === wingKey(wing.run)) : inLevels;
+      const summary = dungeons.find((d) => d.instanceId === filters.instanceId);
+      const name = wing ? localDungeonName(wing.run, lang) : wings.length > 1 ? instanceEnglishName(filters.instanceId) ?? localDungeonName(summary ?? wings[0]!.run, lang) : wings[0] ? localDungeonName(wings[0].run, lang) : summary ? localDungeonName(summary, lang) : t("Dungeon", "Donjon");
       const marks = dungeonMilestones(runs, activeRules);
-      const markTile = (label: string, run: LeaderRun | null) => run ? `<div class="tile"><div class="k">${label}</div><div class="v"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</div><div class="tag">${date(run.endedAt)} · ${party(ctx, run)}</div></div>` : "";
-      const milestones = marks.fastest ? `<div class="tiles">${markTile(t("Fastest clear", "Essai le plus rapide"), marks.fastest)}${markTile(t("First clear", "Première réussite"), marks.first)}</div>` : "";
-      const keep = { dungeon: String(filters.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket };
-      const presentClasses = FOREVER_CLASSES.filter((cls) => runs.some((run) => run.players.some((p) => p.className?.toLowerCase() === cls.toLowerCase())));
-      const classChips = presentClasses.length > 1 ? `<nav class="tabs views" aria-label="${t("Class", "Classe")}"><a class="${filters.className ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { ...keep, role: filters.role })}">${t("All classes", "Toutes les classes")}</a>`
-        + presentClasses.map((cls) => `<a class="${filters.className?.toLowerCase() === cls.toLowerCase() ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { ...keep, role: filters.role, class: cls })}">${escapeHtml(classLabel(cls, lang))}</a>`).join("") + `</nav>` : "";
-      const chips = roleTabs(ctx, "/leaderboards/dungeons/", { ...keep, class: filters.className }, filters.role) + classChips;
-      body = dungeonHeader(escapeHtml(name), facts, found?.dungeonName, name) + milestones + chips + (ranked.length
-        ? table(["#", t("Character", "Personnage"), t("Role", "Rôle"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Party", "Groupe"), t("Date", "Date"), ""],
-          ranked.map((entry, index) => `<tr class="rk${classBorder(classSlug(entry.player.className))}"><td>${index + 1}</td><td>${identity(ctx, entry.player)}</td>`
-            + `<td>${roleEmblem(entry.player.role)}${entry.player.role ? escapeHtml(roleLabel(entry.player.role, lang)) : ""}</td>`
-            + `<td class="num">${time(entry.run.durationSec)}</td><td class="num score">${scoreCell(ctx, entry.run, periodRules(period), entry.player)}</td><td class="num">${entry.run.deaths ?? "?"}</td><td>${party(ctx, entry.run)}</td><td>${date(entry.run.endedAt)}</td><td></td></tr>`), [3, 4, 5], "rank-cards run-cards")
-        : `<p class="muted">${t("No run matches these filters yet.", "Aucun essai ne correspond encore à ces filtres.")}</p>`);
+      const rows = rankRuns(runs, activeRules);
+      const levels = [...new Set(rows.map((row) => row.score?.bracket ?? row.run.bracket).filter((key): key is string => !!key))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+      // One target only when every run here shares it: a dungeon's wings each have their own.
+      const targets = new Set(rows.flatMap((row) => row.score ? [routeTargetAt(activeRules, row.score.key, now()) ?? 0] : []));
+      const target = targets.size === 1 ? [...targets][0] : 0;
+      const facts = [...(levels.length ? [escapeHtml(levels.map((key) => bracketName(ctx, key)).join(", "))] : []), ...(target ? [t(`target ${time(target)}`, `cible ${time(target)}`)] : []), `${rows.length} ${rows.length === 1 ? t("run", "essai") : t("runs", "essais")}`];
+      const markTile = (label: string, run: LeaderRun | null) => run ? `<div class="tile"><div class="k">${label}</div><div class="v"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</div><div class="tag">${date(run.endedAt)} · ${partyLine(ctx, run)}</div></div>` : "";
+      const milestones = marks.fastest ? `<h2>${t("Records", "Records")}</h2><div class="tiles">${markTile(t("Fastest clear", "Essai le plus rapide"), marks.fastest)}${markTile(t("First clear", "Première réussite"), marks.first)}</div>` : "";
+      const keep: Keep = { dungeon: String(filters.instanceId), wing: wing?.wing ?? null, season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket, class: filters.className, role: filters.role, realm: filters.realm };
+      const bar = boardBar(
+        pickMenu(t("Wing", "Aile"), wings.length > 1 ? [{ label: t("All wings", "Toutes les ailes"), href: link(here, lang, { ...keep, wing: null }), on: !wing }, ...wings.map((row): PickItem => ({ label: localDungeonName(row.run, lang).replace(/^[^:]*: /, ""), href: link(here, lang, { ...keep, wing: row.wing }), on: row === wing }))] : []),
+        seasonPick(ctx, here, keep, filters, periods), rolePick(ctx, here, keep, filters.role),
+        dungeonFilters(ctx, filters, filterDungeons, { season: keep["season"], period: keep["period"], bracket: keep["bracket"] }, true));
+      // Each run once, by everyone in it. A class, a role or a realm asks about players, so those rank players.
+      const players = !!(filters.className || filters.role || filters.realm);
+      const ranked = players ? rankCharacters(runs, filters, 100, activeRules) : [];
+      const list = players
+        ? ranked.length ? rankList({ name: t("Player", "Joueur"), value: t("Time", "Temps"), extra: [{ label: t("Score", "Score") }, { label: t("Deaths", "Morts") }, { label: t("Date", "Date"), num: false }] },
+          ranked.map(({ player, run }, index): RankRow => ({ rank: rankCell(index + 1), ...rankedPlayer(ctx, player), phone: `${t("Score", "Score")} ${scoreCell(ctx, run, activeRules, player)}`,
+            value: `<a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>`, extra: [scoreCell(ctx, run, activeRules, player), run.deaths === null ? "?" : String(run.deaths), date(run.endedAt)], rowClass: `rk${classBorder(classSlug(player.className))}` }))) : ""
+        : rows.length ? rankList({ name: t("Run", "Essai"), value: t("Score", "Score"), extra: [{ label: t("Deaths", "Morts") }, { label: t("Date", "Date"), num: false }] },
+          rows.slice(0, 100).map(({ run, score, rank }): RankRow => ({ rank: rank ? rankCell(rank) : "–",
+            main: `<a class="run-link" href="${link(runPath(run.runId), lang)}"><b>${time(run.durationSec)}</b>${wings.length > 1 && !wing ? ` · ${escapeHtml(localDungeonName(run, lang).replace(/^[^:]*: /, ""))}` : ""}</a>`,
+            sub: [bossWords(ctx, run), partyLine(ctx, run)].filter(Boolean).join(" · "),
+            value: score ? String(score.points) : `<span class="muted" title="${escapeHtml(unrankedText(ctx, rateRun(run, activeRules).reason))}">–</span>`, valueClass: "score", extra: [run.deaths === null ? "?" : String(run.deaths), date(run.endedAt)] }))) : "";
+      body = dungeonHeader(`<a href="${link(here, lang, { season: filters.season, period: filters.week ? "week" : null })}">${t("Dungeons", "Donjons")}</a> · ${escapeHtml(periodName(ctx, period))}`, escapeHtml(name), facts, wing?.run.dungeonName, summary?.dungeonName, name)
+        + bar + (list || `<p class="muted">${t("No run matches these filters yet.", "Aucun essai ne correspond encore à ces filtres.")}</p>`)
+        + (list ? `<p class="muted">${players ? t("Each player's fastest run here. The time opens the run.", "L'essai le plus rapide de chaque joueur ici. Le temps ouvre l'essai.") : t("Every run once, best score first. A run opens with its whole group.", "Chaque essai une seule fois, meilleur score d'abord. Un essai s'ouvre avec tout son groupe.")} ${scoreLink(ctx)}</p>` : "")
+        + milestones;
     } else {
       const weekPeriod = filterPeriod({ season: filters.season, week: true }, now(), periods);
       const week = filters.week ? all : await periodRuns(weekPeriod);
-      const scores = characterScores(all, periodRules(period), keepPlayer(filters, periodRules(period)));
-      const allBrackets = periodRules(period).brackets;
-      const shown = chosenBracket(allBrackets, filters.bracket);
-      const ranks = await guildRanks(period);
-      const weekHtml = topRuns(ctx, week, filters, periodRules(weekPeriod));
-      // A week with no rated runs is one sentence and a link, not a "0 this week" headline above the season table.
-      const weekBlock = weekHtml.includes('class="empty-cta"') ? weekHtml
-        : `<h2>${t("Top runs this week", "Meilleurs essais de la semaine")}</h2><p class="muted">${t("A weekly snapshot; character and guild rankings below use your selected period.", "Aperçu hebdomadaire ; les classements des personnages et des guildes ci-dessous utilisent la période choisie.")}</p>${weekHtml}`;
-      const bracketHref = (key: string) => link("/leaderboards/", lang, { season: filters.season, period: filters.week ? "week" : null, bracket: key, class: filters.className, role: filters.role, realm: filters.realm });
-      const rankedHere = shown ? scores.some((row) => row.bracket === shown.key) : false;
-      const characters = !shown ? "" : rankedHere
-        ? `${roleTabs(ctx, "/leaderboards/", { season: filters.season, period: filters.week ? "week" : null, bracket: shown.key, class: filters.className, realm: filters.realm }, filters.role)}${bracketSwitch(ctx, allBrackets, shown.key, bracketHref)}<section><h2>${escapeHtml(bracketName(ctx, shown.key))} <span class="tag">${t(`best ${shown.bestCount} routes`, `${shown.bestCount} meilleurs parcours`)}</span></h2>${scoreTable(ctx, scores.filter((row) => row.bracket === shown.key), 25)}<p><a href="${link("/leaderboards/characters/", lang, { season: filters.season, period: filters.week ? "week" : null, bracket: shown.key, class: filters.className, role: filters.role, realm: filters.realm })}">${t("Full ranking →", "Classement complet →")}</a></p></section>`
-        : `${bracketSwitch(ctx, allBrackets, shown.key, bracketHref)}${emptyBox(t("Nobody is ranked yet in this period", "Personne n'est encore classé pour cette période"), [t("Your first ranked clear puts you on the board.", "Votre premier essai classé vous place au classement.")], "season")}`;
-      const guildsBlock = ranks.length && shown && !filters.className && !filters.role && !filters.realm && !filters.confirmed
-        ? `<h2>${t("Top guilds", "Meilleures guildes")}</h2>${bracketSwitch(ctx, allBrackets, shown.key, (key) => link("/leaderboards/", lang, { season: filters.season, period: filters.week ? "week" : null, bracket: key }))}<section><h3>${escapeHtml(bracketName(ctx, shown.key))}</h3>${guildTable(ctx, ranks.filter((r) => r.bracket === shown.key), 5)}</section><p><a href="${link("/leaderboards/guilds/", lang, { season: filters.season, period: filters.week ? "week" : null, bracket: shown.key })}">${t("All guild rankings →", "Tout le classement des guildes →")}</a></p>`
+      const scores = characterScores(all, activeRules, keepPlayer(filters, activeRules));
+      const allBrackets = activeRules.brackets;
+      const open = openBracket(allBrackets, filters.bracket, (key) => scores.filter((row) => row.bracket === key).length);
+      const shown = everyLevel ? null : open;
+      const keep: Keep = { season: filters.season, period: filters.week ? "week" : null, bracket: everyLevel ? "all" : filters.bracket, class: filters.className, role: filters.role, realm: filters.realm };
+      const filtered = !!(filters.className || filters.role || filters.realm);
+      const rankedHere = open ? scores.filter((row) => row.bracket === open.key) : [];
+      const characters = open ? `<h2>${t("Top characters", "Meilleurs personnages")} · ${escapeHtml(bracketName(ctx, open.key))}</h2>` + (rankedHere.length
+        ? `${scoreTable(ctx, rankedHere, filtered ? 25 : 5)}<p><a href="${link("/leaderboards/characters/", lang, { ...keep, bracket: open.key })}">${t("Full player ranking →", "Classement complet des joueurs →")}</a></p>`
+        : emptyBox(t("Nobody is ranked yet in this period", "Personne n'est encore classé pour cette période"), [t("Your first ranked clear puts you on the board.", "Votre premier essai classé vous place au classement.")], "season")) : "";
+      const ranks = (await guildRanks(period)).filter((r) => r.bracket === open?.key);
+      const guildsBlock = ranks.length && open && !filtered
+        ? `<h2>${t("Top guilds", "Meilleures guildes")} · ${escapeHtml(bracketName(ctx, open.key))}</h2>${guildTable(ctx, ranks, 5)}<p><a href="${link("/leaderboards/guilds/", lang, { season: filters.season, period: filters.week ? "week" : null, bracket: open.key })}">${t("All guild rankings →", "Tout le classement des guildes →")}</a></p>`
         : "";
-      body = `<h2>${t("Top characters", "Meilleurs personnages")} · ${escapeHtml(periodName(ctx, period))}</h2><p class="muted">${t("Score adds a character’s best distinct rated routes in each level bracket. Higher is better.", "Le score additionne les meilleurs parcours classés distincts du personnage dans chaque tranche de niveaux. Plus il est élevé, mieux c’est.")}</p>`
-        // Website pick WP3: find a name or guild in the full character ranking of this period and bracket.
-        + `<form class="filters" method="get" action="/leaderboards/characters/" role="search"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${escapeHtml(currentEdition())}">`
-        + (filters.season ? `<input type="hidden" name="season" value="${escapeHtml(filters.season)}">` : "") + (filters.week ? `<input type="hidden" name="period" value="week">` : "") + (shown ? `<input type="hidden" name="bracket" value="${escapeHtml(shown.key)}">` : "")
-        + boardQueryField(t, "", "dungeon-q") + `<div><button class="button" type="submit">${t("Search", "Chercher")}</button></div></form>`
-        + characters
-        + (filters.bracket && !allBrackets.some((b) => b.key === filters.bracket) ? `<p class="muted">${t("This bracket is not rated yet (launch data needed).", "Cette tranche n'est pas encore classée (données de lancement requises).")}</p>` : "")
-        + weekBlock
-        + `<h2>${t("Dungeon records", "Records des donjons")}</h2>` + (wings.length
-          ? table([t("Dungeon", "Donjon"), t("Record", "Record"), t("Runs", "Essais")], wings.map((d) => `<tr><td><span class="dcell">${dungeonThumb(d.dungeonName, localDungeonName(d, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(d.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })}">${escapeHtml(localDungeonName(d, lang))}</a></span></td><td class="num">${d.bestSec === null ? "–" : time(d.bestSec)}</td><td class="num">${d.runs}</td></tr>`), [1, 2], "rank-cards")
-          : `<p class="muted">${t("No standard dungeon record in this period yet. Install Guilded Dungeons and finish a dungeon with a group: your companion, or a groupmate's, sends it.", "Aucun record de donjon standard pour cette période. Installez Guilded Dungeons et terminez un donjon en groupe : votre compagnon, ou celui d'un coéquipier, l'envoie.")} <a href="${link("/me/", lang)}">${t("My page", "Ma page")}</a></p>`)
-        + fastestRunsPart(ctx, all, activeRules, { season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })
-        + guildsBlock;
+      const weekHtml = topRuns(ctx, week, { ...filters, bracket: shown?.key ?? null }, periodRules(weekPeriod));
+      // A week with no rated runs is one sentence and a link, not a "0 this week" headline.
+      const weekBlock = weekHtml.includes('class="empty-cta"') ? weekHtml : `<h2>${t("Top runs this week", "Meilleurs essais de la semaine")}</h2>${weekHtml}`;
+      // Every dungeon (and wing) once, with its record and who holds it. A season with rated routes lists the chosen level range only.
+      const listed = dungeonRecords(all, activeRules).filter((row) => !shown || row.bracket === null || row.bracket === shown.key).sort((a, b) => localDungeonName(a.run, lang).localeCompare(localDungeonName(b.run, lang)));
+      const records = `<h2 class="first">${t("Dungeon records", "Records des donjons")}</h2>` + (listed.length
+        ? rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Record", "Record"), extra: [{ label: t("Runs", "Essais") }] }, listed.map((row): RankRow => {
+          const name = localDungeonName(row.run, lang);
+          return { rank: dungeonThumb(row.run.dungeonName, name), main: `<a href="${link("/leaderboards/dungeons/", lang, { dungeon: String(row.run.instanceId), wing: row.wing, season: filters.season, period: filters.week ? "week" : null })}">${escapeHtml(name)}</a>`,
+            sub: row.record ? partyLine(ctx, row.record, false) : t("No full clear yet", "Aucun donjon complet pour l'instant"), phone: `${row.runs} ${row.runs === 1 ? t("run", "essai") : t("runs", "essais")}`,
+            value: row.record ? time(row.record.durationSec) : "–", extra: [String(row.runs)], rowClass: "art" };
+        }))
+        : `<p class="muted">${t("No standard dungeon record in this period yet. Install Guilded Dungeons and finish a dungeon with a group: your companion, or a groupmate's, sends it.", "Aucun record de donjon standard pour cette période. Installez Guilded Dungeons et terminez un donjon en groupe : votre compagnon, ou celui d'un coéquipier, l'envoie.")} <a href="${link("/me/", lang)}">${t("My page", "Ma page")}</a></p>`);
+      body = boardHead("dungeons", `Guilded · ${escapeHtml(periodName(ctx, period))}`, `${t("Dungeons", "Donjons")} · ${escapeHtml(shown ? bracketName(ctx, shown.key) : t("All levels", "Tous les niveaux"))}`)
+        + boardBar(levelPick(ctx, here, keep, allBrackets, shown?.key ?? null, true), seasonPick(ctx, here, keep, filters, periods), dungeonFilters(ctx, filters, filterDungeons, { season: keep["season"], period: keep["period"], bracket: keep["bracket"] }))
+        // A class, role or realm ranks players, so their list comes first.
+        + (filtered ? characters + records + weekBlock : records + weekBlock + characters + guildsBlock);
     }
-    const scoreExample = `<p class="muted">${t("Standard dungeon score example: two counted routes worth 150 and 200 points give 350. Unranked reports add no points; provisional targets may still change before rules are frozen.", "Exemple de score des donjons standards : deux parcours comptabilisés à 150 et 200 points donnent 350. Les rapports non classés n'ajoutent aucun point ; les cibles provisoires peuvent évoluer avant le gel des règles.")}</p>`;
-    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + intro(ctx, period) + season2Banner(lang, await season2Now()) + body + periodDates(ctx, period) + `<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>` + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>` + filterForm(ctx, filters, filterDungeons, periods) + scoreExample,
+    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "dungeons") + season2Banner(lang, await season2Now()) + body
+      + `<div class="board-notes">${dungeonNotes(ctx, period)}${periodDates(ctx, period)}<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p></div>`,
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
@@ -1720,6 +1786,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const level = levels.length ? Math.max(...levels) : null;
     const running = !season.to || now() < season.to;
     const plan = me && running ? planImprovements({ runs: seasonRuns, rules: periodRules(season), me, level, now: now() }) : null;
+    const nextPoints = plan ? planLead(ctx, plan) : "";
     const guidance = plan ? planSection(ctx, plan, periodRules(season))
       : me && running && level !== null ? `<h2>${t("Best next improvement", "Meilleure prochaine amélioration")}</h2><p class="muted">${t(`No rated bracket at level ${level} yet (launch data needed).`, `Aucune tranche classée au niveau ${level} pour l'instant (données de lancement requises).`)}</p>` : "";
     const previous = seasons.slice(1).find(p => inPeriod(p).length > 0);
@@ -1730,8 +1797,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // Every ranked character of this season (badges and the Raider.IO-style colours compare with them).
     const seasonScores = me && current.length ? (await seasonStandingRows()).scores : [];
     const tierOf = tierLookup(seasonScores);
-    const roles = (me && current.length && seasonRoles ? roleTiles(ctx, current[0], roleSummary(seasonRoles, current[0]!.bracket), tierOf) : "")
-      + (me && current.length && seasonRoles ? roleSection(ctx, season, seasonRoles, current.map((row) => row.bracket)) : "")
+    // The level range the page opens on: the highest one this character is ranked in, the level they play at now.
+    const rangeMin = (row: ScoreRow) => periodRules(season).brackets.find((bracket) => bracket.key === row.bracket)?.min ?? 0;
+    const lead = [...current].sort((a, b) => rangeMin(b) - rangeMin(a))[0];
+    const roles = (me && lead && seasonRoles ? roleTiles(ctx, lead, roleSummary(seasonRoles, lead.bracket), tierOf)
+      + `<details><summary>${t("Role scores in every level range", "Scores par rôle dans chaque tranche de niveaux")}</summary>${roleSection(ctx, season, seasonRoles, current.map((row) => row.bracket))}</details>` : "")
       + (me && previous && previousRows.length ? `<details><summary>${t("Previous-season role context", "Rôles de la saison précédente")}</summary>`
         + `<p class="muted">${t("Each season uses its own rules; totals from different brackets or seasons are not directly comparable.", "Chaque saison utilise ses propres règles ; les totaux de tranches ou de saisons différentes ne sont pas directement comparables.")}</p>`
         + roleSection(ctx, previous, previousRoles!, previousRows.map(row => row.bracket)) + `</details>` : "");
@@ -1792,37 +1862,50 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const external = (href: string, text: string) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     const figureHtml = wowId ? `<figure class="char-figure"><img src="${link(`/leaderboards/character/${raw}/figure.webp`, lang)}" alt="${escapeHtml(t(`${fullName} in game`, `${fullName} en jeu`))}" height="280" loading="lazy" decoding="async"><figcaption>${t("Character picture from the WoW Forever armory · © Blizzard Entertainment", "Image du personnage tirée de l'armurerie WoW Forever · © Blizzard Entertainment")}${armory ? ` · ${external(armory, t("Open the armory ↗", "Ouvrir l'armurerie ↗"))}` : ""}</figcaption></figure>` : "";
     const charCard = me ? characterCardHtml({ name: fullName, className: me.className, classLabel: me.className ? classLabel(me.className, lang) : null, level: me.level, guild: me.guild ?? myGuild?.name ?? null, armoryUrl: armory }, t) : "";
-    const profileLinks = myGuild ? `<p class="muted">${[
-      myGuild ? `${t("Guild", "Guilde")} ${guildLink(ctx, myGuild)}${guildArmory ? ` (${external(guildArmory, t("guild armory ↗", "armurerie de la guilde ↗"))})` : ""}` : ""].filter(Boolean).join(" · ")}</p>` : "";
     const badgeShelf = badgeList.length ? `<div class="pbadges" aria-label="${t("Badges", "Badges")}">${badgeList.map((b) => `<span><img src="${b.img}" alt="" width="28" height="28" loading="lazy">${escapeHtml(b.text)}</span>`).join("")}</div>` : "";
     // WP5: the listed run with the most points is marked "Best run" (phone #1863).
     const listedRuns = runs.slice(0, 300);
     const bestRunId = listedRuns[bestRunIndex(listedRuns.map((run) => rateRun(run, rulesAt(seasons, run.endedAt), run.players.find(isMe)).score?.points))]?.runId ?? null;
-    const runRow = (run: LeaderRun) => `<tr><td>${date(run.endedAt)}</td><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td class="num">${run.deaths ?? "?"}</td><td>${escapeHtml(run.bracket ?? "?")}</td><td>${run.runId === bestRunId ? `<span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td></tr>`;
+    const runList = (rows: LeaderRun[]) => rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Deaths", "Morts") }, { label: t("Levels", "Niveaux"), num: false }, { label: t("Date", "Date"), num: false }] },
+      rows.map((run): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a>${run.runId === bestRunId ? ` <span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}`,
+        ...(bossWords(ctx, run) ? { sub: bossWords(ctx, run) } : {}), phone: `${time(run.durationSec)} · ${date(run.endedAt)}`, value: cell(run), valueClass: "score", extra: [time(run.durationSec), run.deaths === null ? "?" : String(run.deaths), escapeHtml(run.bracket ?? "?"), date(run.endedAt)], rowClass: "art" })));
     // WP5: the place and "Top N%" in every level range this season (phone #1863).
     const idIn = new Map(current.map((row) => [row.bracket, characterId(row.player)] as const));
     const standings = me && current.length ? bracketStandings(seasonScores, current.map((row) => row.bracket), (row) => characterId(row.player) === idIn.get(row.bracket)) : [];
-    const rankHtml = standings.length ? `<h3>${t("Rank this season", "Rang cette saison")}</h3>` + standingsTable(standings, ctx, escapeHtml) : "";
     // WP11: follow this character in this browser (follow-players.ts).
     const follow = runs.length || duelSide ? followButton(ctx, { name: me?.displayName || me?.character || duelSide?.name || name, realm: shown, path: `/leaderboards/character/${encodeURIComponent(addressName)}` }) : "";
     const history = seasons.map((p) => ({ p, rows: mine(characterScores(inPeriod(p), periodRules(p))) })).filter((h) => h.rows.length);
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
-    const body = PAGE_CSS + HUB_CSS + STANDING_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>${follow}`
-      + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>` + joinStrip(ctx)
-      + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
-          iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
-        : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
-        + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${tierOf(row.bracket, row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` + rankHtml : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
-        + roles + roleGradesHtml + guidance
-        + `<h2>${t("Routes", "Parcours")}</h2><p class="muted">${t(`${best.size} ${best.size === 1 ? "dungeon" : "dungeons"} with a public best time.`, `${best.size} ${best.size === 1 ? "donjon" : "donjons"} avec un meilleur temps public.`)}</p>`
+    // Who this is, in one line, then the score, its place and the runs it adds up; the gear folds up underneath.
+    const shownClass = me?.className ?? duelSide?.className ?? null, shownLevel = me?.level ?? duelSide?.level ?? null;
+    const about = [[shownClass ? classLabel(shownClass, lang) : "", me?.role ? roleLabel(me.role, lang).toLowerCase() : ""].filter(Boolean).map(escapeHtml).join(", "),
+      shownLevel ? `${t("level", "niveau")} ${shownLevel}` : "",
+      myGuild ? guildLink(ctx, myGuild) : ""].filter(Boolean).join(" · ");
+    const place = lead ? standings.find((row) => row.bracket === lead.bracket) : undefined;
+    const countedRuns = lead ? lead.routes.filter((route) => route.counted).sort((a, b) => b.points - a.points) : [];
+    const others = current.filter((row) => row !== lead);
+    const scoreCard = lead ? `<section class="pscore"><p class="eyebrow">${t("Dungeon score", "Score de donjon")} · ${escapeHtml(bracketName(ctx, lead.bracket))} · ${escapeHtml(periodName(ctx, season))}</p>`
+        + `<div class="pbig"><span class="score ${tierOf(lead.bracket, lead.points)}">${lead.points}</span><span>${place ? `<b>${placeWords(place, ctx)}${place.rank > 3 && (topPercent(place.rank, place.of) ?? 100) <= 50 ? ` · ${topText(topPercent(place.rank, place.of)!, lang)}` : ""}</b>` : ""}<span class="muted">${countedRuns.length === 1 ? t("1 dungeon counted so far", "1 donjon compté pour l'instant") : t(`best ${countedRuns.length} dungeons added up`, `${countedRuns.length} meilleurs donjons additionnés`)}</span></span></div>`
+        + `<ul class="pruns">${countedRuns.map((route) => `<li><a href="${link(runPath(route.run.runId), lang)}"><span>${escapeHtml(localDungeonName(route.run, lang))}</span><b>${route.points}</b><i style="--w:${Math.round(route.points / 4)}%"></i></a></li>`).join("")}</ul>`
+        + (nextPoints ? `<div class="pnext"><p class="k">${t("Easiest next points", "Prochains points les plus faciles")}</p><p>${nextPoints} <a href="#next-points">${t("Every dungeon's next step", "La prochaine étape de chaque donjon")}</a></p></div>` : "")
+        + (others.length ? `<p class="muted" style="margin:12px 0 0">${t("Also ranked:", "Aussi classé :")} ${others.map((row) => { const at = standings.find((entry) => entry.bracket === row.bracket); return `${escapeHtml(bracketName(ctx, row.bracket))} <span class="score ${tierOf(row.bracket, row.points)}">${row.points}</span>${at ? ` (${placeWords(at, ctx)})` : ""}`; }).join(" · ")}</p>` : "")
+        + `<p style="margin:10px 0 0">${scoreLink(ctx)}</p></section>`
+      : runs.length ? `<section class="pscore"><p class="muted" style="margin:0">${t("No rated run this season yet.", "Aucun essai classé cette saison.")} ${scoreLink(ctx)}</p>${nextPoints ? `<div class="pnext"><p class="k">${t("Easiest next points", "Prochains points les plus faciles")}</p><p>${nextPoints} <a href="#next-points">${t("Every dungeon's next step", "La prochaine étape de chaque donjon")}</a></p></div>` : ""}</section>` : "";
+    const gear = sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
+        iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
+      : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard;
+    const gearFold = gear ? `<details class="pfold"><summary>${sheet ? t("Gear, talents and stats", "Équipement, talents et statistiques") : figureHtml ? t("Picture and armory", "Image et armurerie") : t("Armory", "Armurerie")}</summary><div>${gear}${guildArmory ? `<p>${external(guildArmory, t("Guild armory ↗", "Armurerie de la guilde ↗"))}</p>` : ""}</div></details>` : "";
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + STANDING_CSS + hubTabs(t, lang, "players")
+      + `<header class="phead"><h1 class="c-${classSlug(shownClass)}">${escapeHtml(title)}</h1>${follow}${about ? `<p class="pline">${about}</p>` : ""}</header>`
+      + scoreCard + badgeShelf + gearFold + (runs.length ? roles + roleGradesHtml + guidance
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
-        + table([t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), t("Date", "Date"), ""],
-          [...best.values()].sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang))).map((run) => `<tr><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${cell(run)}</td><td>${party(ctx, run)}</td><td>${date(run.endedAt)}</td><td></td></tr>`), [1, 2])
+        + rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Date", "Date"), num: false }] },
+          [...best.values()].sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang))).map((run): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a>`,
+            sub: [bossWords(ctx, run), partyLine(ctx, run)].filter(Boolean).join(" · "), phone: `${time(run.durationSec)} · ${date(run.endedAt)}`, value: cell(run), valueClass: "score", extra: [time(run.durationSec), date(run.endedAt)], rowClass: "art" })))
         + duelPanel + pvpPanel
         + `<h2>${t("Recent runs", "Essais récents")}</h2>`
-        + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Levels", "Niveaux"), ""],
-          runs.slice(0, 30).map(runRow), [2, 3, 4])
-        + (runs.length > 30 ? `<details><summary>${t(`All ${runs.length} runs`, `Les ${runs.length} essais`)}</summary>` + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Deaths", "Morts"), t("Levels", "Niveaux"), ""], runs.slice(30, 300).map(runRow), [2, 3, 4]) + `</details>` : "")
+        + runList(runs.slice(0, 30))
+        + (runs.length > 30 ? `<details><summary>${t(`All ${runs.length} runs`, `Les ${runs.length} essais`)}</summary>` + runList(runs.slice(30, 300)) + `</details>` : "")
         + `<h2>${t("Score history", "Historique du score")}</h2>` + (history.length
           ? table([t("Season", "Saison"), t("Levels", "Niveaux"), t("Score", "Score"), ""], history.flatMap((h) => h.rows.map((row) => `<tr><td>${escapeHtml(periodName(ctx, h.p))}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * row.points / top)}%"></div></td></tr>`)), [2])
           : `<p class="muted">${t("No rated season yet.", "Aucune saison classée.")}</p>`)
@@ -1902,12 +1985,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const tile = (key: string, value: string, note = "") => `<div class="tile"><div class="k">${key}</div><div class="v">${value}</div>${note ? `<div class="tag">${note}</div>` : ""}</div>`;
     const tiles = `<div class="tiles">`
       + tile(t("Time", "Temps"), escapeHtml(displayedTime), !run.challenge && target ? escapeHtml(t(`target ${time(target)}`, `cible ${time(target)}`)) : "")
-      + tile(run.challenge ? t("Key", "Clé") : t("Score", "Score"), run.challenge ? `+${run.challenge.level}` : verdict.score ? `<span class="score">${verdict.score.points}</span>` : "–",
-        run.challenge ? escapeHtml(run.challenge.onTime ? t("In time", "À temps") : t("Overtime", "Hors délai")) : verdict.score?.penaltyPercent ? `−${verdict.score.penaltyPercent}%` : "")
+      + (run.challenge ? tile(t("Key", "Clé"), `+${run.challenge.level}`, escapeHtml(run.challenge.onTime ? t("In time", "À temps") : t("Overtime", "Hors délai"))) : "")
       + tile(t("Levels", "Niveaux"), escapeHtml((verdict.score?.bracket ?? run.bracket ?? "?").replace("-", "–")))
       + tile(t("Deaths", "Morts"), run.deaths === null ? "?" : String(run.deaths))
       + (bosses ? tile(t("Bosses", "Boss"), `${bosses.killed}/${bosses.total}`, bosses.killed < bosses.total ? escapeHtml(t("some skipped", "certains sautés")) : "") : "")
       + tile(t("Season", "Saison"), escapeHtml(period ? periodName(ctx, period) : t("Past run", "Ancien donjon")), escapeHtml(`${date(run.endedAt)} UTC`)) + `</div>`;
+    // What the score means, in words: how far from the target, on the 50 to 400 scale, and what else moved it (score-explain.ts).
+    const basis = scoreBasis(run, rules);
+    const scoreBox = run.challenge ? "" : `<div class="score-box"><div class="top">` + (verdict.score && basis
+      ? `<span class="big">${verdict.score.points}</span><span class="why"><b>${paceWords(t, basis)}</b><span class="muted">${escapeHtml(bosses ? (bosses.killed < bosses.total ? t(`${bosses.killed} of ${bosses.total} bosses killed`, `${bosses.killed} boss tués sur ${bosses.total}`) : t(`All ${bosses.total} bosses killed`, `Les ${bosses.total} boss tués`)) : t("Score of this run", "Score de cet essai"))}</span></span></div>${scoreScale(t, verdict.score.points)}`
+        + scoreNotes(t, run, basis).map((note) => `<p>${escapeHtml(note)}</p>`).join("")
+      : `<span class="big muted">–</span><span class="why"><b>${t("No score for this run", "Pas de score pour cet essai")}</b><span class="muted">${escapeHtml(unrankedText(ctx, verdict.reason))}</span></span></div>`)
+      + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a></p></div>`;
     // (10.0) Role grades of the party, when a sharing guild's copy of this clear was graded.
     const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, RunGrade>()) : new Map<string, RunGrade>();
     const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : grades.get(gradeKeyOf(p.character)) ?? (p.displayName ? grades.get(gradeKeyOf(p.displayName)) : undefined);
@@ -1918,10 +2007,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
     const metered = ungraded.length && !run.challenge && deps.store.runMetered ? await cached(`runmetered:${id}`, () => deps.store.runMetered!(run)).catch(() => undefined) : undefined;
     const gradeHint = gradeNote(ctx, metered, run.routeKey ?? String(run.instanceId), ungraded.map((p) => p.role));
-    return kit.page(200, title, PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
-      + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + tiles
+    return kit.page(200, title, PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
+      + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + scoreBox + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
-      + (verdict.reason ? `<p>${escapeHtml(unrankedText(ctx, verdict.reason))}</p>` : "")
       + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
@@ -1965,7 +2053,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + tile(t("Public runs", "Essais publics"), String(stats.runs))
       + tile(t("Dungeon records", "Records de donjon"), String(stats.records))
       + (stats.ranked ? tile(t("Role mix", "Rôles"), (["TANK", "HEALER", "DPS"] as const).map((role) => `<span title="${escapeHtml(roleLabel(role, lang))}">${roleEmblem(role)}${stats.roleMix[role]}</span>`).join(" ")) : "")
-      + (info ? tile(t("Members", "Membres"), String(info.members)) + tile(t("At level 60", "Niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`) : "") + `</div>`;
+      + (info ? tile(t("Members", "Membres"), String(info.members)) + tile(t("At level 60", "Niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`)
+        + (averageLevel(info) === null ? "" : tile(t("Average level", "Niveau moyen"), String(averageLevel(info)))) + (info.linked ? tile(t("Linked members", "Membres liés"), String(info.linked)) : "") : "") + `</div>`;
     const dungeonTable = stats.dungeons.length ? table([t("Dungeon", "Donjon"), t("Clears", "Réussites"), t("Best time", "Meilleur temps"), t("Date", "Date"), ""],
       stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${guildRowTag(d, stats.dungeons, t)}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>${oneReportMark(ctx, { confirmations: d.bestConfirmations ?? 2 })}` : ""}</td></tr>`), [1, 2])
       : `<p class="muted">${t("No dungeon cleared by a member in this period yet.", "Aucun donjon terminé par un membre pour cette période.")}</p>`;
@@ -1989,7 +2078,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       profile.raids.map((r) => `<tr><td>${escapeHtml(r.instanceName)}</td><td class="num">${r.bosses}/${r.known || "?"}</td><td class="num">#${r.rank} / ${r.of}</td><td>${r.fullClearAt ? `<span class="badge ok">${t("Full clear", "Raid terminé")} ${date(r.fullClearAt)}</span>` : ""}</td></tr>`), [1, 2]) : "";
     const topMembers = rules.brackets[0] ? scores.filter((row) => row.bracket === rules.brackets[0]!.key).slice(0, 3) : [];
     const memberPodium = topMembers.length ? `<h2>${t("Top members", "Meilleurs membres")} · ${escapeHtml(bracketName(ctx, rules.brackets[0]!.key))}</h2>` + podium(topMembers.map((row): PodiumEntry => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, href: link(characterPath(row.player), lang), sub: row.player.className ? classLabel(row.player.className, lang) : "", value: String(row.points), className: classSlug(row.player.className) }))) : "";
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
       + guildBanner(guild.id) + `<p class="eyebrow">${t("Guild", "Guilde")} · ${escapeHtml(periodName(ctx, period))}</p><div class="hero"><h1>${escapeHtml(guild.name)}${info?.faction ? ` <small>${factionTag(info.faction, lang)}</small>` : ""}</h1>`
       + (guild.slug ? `<a href="/g/${encodeURIComponent(guild.slug)}/">${t("Guild page →", "Page de guilde →")}</a>` : "") + `</div>` + joinStrip(ctx)
       + (armoryGuildUrl(guild.name, lang) ? `<p class="muted"><a href="${escapeHtml(armoryGuildUrl(guild.name, lang)!)}" target="_blank" rel="noopener noreferrer">${t("View on the WoW armory ↗", "Voir sur l'armurerie WoW ↗")}</a></p>` : "")
@@ -2094,7 +2183,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const lines = ratingView ? ratingRuleLines(lang, startsAt) : duelRuleLines(lang);
     const transition = ratingView && !ADDON_SHOWS_RATING ? `<p class="notice">${t("The in-game ladder shows the old score until the next addon update.", "Le classement dans le jeu affiche l'ancien score jusqu'à la prochaine mise à jour de l'addon.")}</p>` : "";
     const rules = lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, link(base, lang)], [t("Duels", "Duels"), null]], escapeHtml)
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, link(base, lang)], [t("Duels", "Duels"), null]], escapeHtml)
       + `<p class="eyebrow">${t("Guild", "Guilde")} · ${t("Duels", "Duels")}${f.rating && f.seasonId ? ` · ${escapeHtml(ratingSeasonName(f.seasonId, lang))}` : ""}</p><h1>${escapeHtml(guild.name)}</h1>`
       + `<nav class="tabs"><a href="${link(base, lang)}">${t("Dungeons", "Donjons")}</a><a class="on" href="${link(here, lang)}">${t("Duels", "Duels")}</a></nav>`
       + `<div class="tiles"><div class="tile"><div class="k">${t("Counted duels", "Duels comptés")}</div><div class="v">${board.duels}</div></div><div class="tile"><div class="k">${t("Duellists", "Duellistes")}</div><div class="v">${board.rows.length}</div></div>${record ? `<div class="tile"><div class="k">${t("Record against anyone", "Bilan contre tous")}</div><div class="v">${record.wins}–${record.losses}</div></div>` : ""}`
@@ -2213,7 +2302,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const data = await pvpData();
     const filters = readPvpFilters(ctx.request.query);
     const classes = [...new Set([...data.week, ...data.total, ...data.games].flatMap((p) => p.className ? [canonicalClass(p.className) ?? p.className] : []))].sort();
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "pvp") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], ["PvP", null]], escapeHtml) + sectionArt("pvp")
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "pvp")
       + pvpPageBody(await pvpEnv(ctx), data, filters, classes);
     return kit.page(200, t("PvP leaderboards", "Classements PvP"), body, { shareImage: "/images/social/og-pvp.jpg", description: t("Guilded PvP leaderboards: open-world kills and deaths, battleground results and hot zones across guilds.", "Les classements PvP de Guilded : éliminations et morts en monde ouvert, résultats de champs de bataille et zones chaudes des guildes.") });
   }
@@ -2245,12 +2334,14 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const classesNow = [...new Set(buildGlobalBoard(scoped, seasonId, RATING_START, { className: null, levels: f.filters.levels }).rows.map((row) => row.className).filter((c): c is string => !!c))].sort();
     const q = readBoardQuery(ctx.request.query);
     const seasons = ratingSeasonIds(now(), RATING_START).map((id) => ({ value: id, label: ratingSeasonName(id, lang) }));
-    const form = `<form class="filters" method="get" action="${escapeHtml(here)}"><input type="hidden" name="lang" value="${lang}">`
-      + `<div><label for="when">${t("Season", "Saison")}</label><select id="when" name="when">${options(seasons, seasonId)}</select></div>`
-      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...classesNow.map((name) => ({ value: name, label: classLabel(name, lang) }))], f.className ?? "")}</select></div>`
-      + `<div><label for="levels">${t("Levels", "Niveaux")}</label><select id="levels" name="levels">${options([{ value: "", label: t("All levels", "Tous") }, ...DUEL_LEVEL_BANDS.map((b) => ({ value: b.key, label: b.key === "60" ? t("Level 60", "Niveau 60") : `${t("Levels", "Niveaux")} ${b.key.replace("-", "–")}` }))], f.band?.key ?? "")}</select></div>`
+    const keep: Keep = { when: seasonId, class: f.className, levels: f.band?.key, q: q || null };
+    const form = `<form class="filters" method="get" action="${escapeHtml(here)}">${hiddenFields(ctx, { when: seasonId, levels: f.band?.key })}`
       + boardQueryField(t, q)
+      + `<div><label for="class">${t("Class", "Classe")}</label><select id="class" name="class">${options([{ value: "", label: t("Any", "Toutes") }, ...classesNow.map((name) => ({ value: name, label: classLabel(name, lang) }))], f.className ?? "")}</select></div>`
       + `<div><button class="button" type="submit">${t("Show", "Afficher")}</button></div></form>`;
+    const bar = boardBar(pickMenu(t("Season", "Saison"), seasons.map(({ value, label }) => ({ label, href: link(here, lang, { ...keep, when: value }), on: value === seasonId }))),
+      pickMenu(t("Levels", "Niveaux"), [{ label: t("All levels", "Tous les niveaux"), href: link(here, lang, { ...keep, levels: null }), on: !f.band }, ...[...DUEL_LEVEL_BANDS].reverse().map((b) => ({ label: bracketName(ctx, b.key), href: link(here, lang, { ...keep, levels: b.key }), on: f.band?.key === b.key }))]),
+      filterFold(t, form, [q, f.className].filter(Boolean).length));
     const person = (name: string, className: string | null, realm: string, key?: string) => {
       const label = `<span class="c-${classSlug(className)}">${escapeHtml(name)}</span>`;
       return `${key && !isHiddenKey(key) ? `<a class="char" href="${link(here, lang, { when: seasonId, p: key })}">${label}</a>` : label}${publicRealm(realm) ? ` <span class="muted">${escapeHtml(publicRealm(realm)!)}</span>` : ""}`;
@@ -2259,8 +2350,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const matched = q ? board.rows.filter((row) => !isHiddenKey(row.key) && boardMatch(q, row.name, row.guild)) : board.rows;
     const guildCells = new Map<string, string>();
     for (const row of matched.slice(0, 100)) guildCells.set(row.key, await guildLinkFor(ctx, row.guild));
-    const ranking = matched.length ? table([t("#", "#"), t("Player", "Joueur"), t("Guild", "Guilde"), t("Level", "Niveau"), t("Rating", "Cote"), t("W–L", "V–D"), t("Win rate", "Taux"), t("Streak", "Série"), t("Last duel", "Dernier duel")],
-      matched.slice(0, 100).map((row) => `<tr><td class="num">${row.rank || "·"}</td><td id="p-${escapeHtml(row.key)}">${person(row.name, row.className, row.realm, row.key)}${row.className ? ` <span class="class-name c-${classSlug(row.className)}">${escapeHtml(classLabel(row.className, lang))}</span>` : ""}</td><td>${guildCells.get(row.key) ?? ""}</td><td class="num">${row.level ?? "–"}</td><td class="num score">${row.placement ? `<span class="muted">${t("placement", "placement")} ${row.placement.duels}/${row.placement.needDuels}</span>` : String(Math.round(row.score))}</td><td class="num">${row.wins}–${row.losses}</td><td class="num">${percent(row.winRate)}</td><td class="num">${streakText(row.streak)}</td><td>${date(row.lastAt)}</td></tr>`), [0, 3, 4, 5, 6, 7], "dense")
+    const ranking = matched.length ? rankList({ name: t("Player", "Joueur"), value: t("Rating", "Cote"), extra: [{ label: t("W–L", "V–D") }, { label: t("Win rate", "Taux") }, { label: t("Streak", "Série") }, { label: t("Last duel", "Dernier duel"), num: false }] },
+      matched.slice(0, 100).map((row): RankRow => ({ rank: row.rank ? rankCell(row.rank) : "·", main: `<span id="p-${escapeHtml(row.key)}">${person(row.name, row.className, row.realm, row.key)}</span>`,
+        sub: [row.className ? `<span class="class-name c-${classSlug(row.className)}">${escapeHtml(classLabel(row.className, lang))}</span>` : "", row.level ? `${t("level", "niveau")} ${row.level}` : "", guildCells.get(row.key) ?? ""].filter(Boolean).join(" · "),
+        phone: t(`${row.wins} won, ${row.losses} lost`, `${row.wins} gagné${row.wins > 1 ? "s" : ""}, ${row.losses} perdu${row.losses > 1 ? "s" : ""}`),
+        value: row.placement ? `<span class="muted" style="font-size:14px">${t("placement", "placement")} ${row.placement.duels}/${row.placement.needDuels}</span>` : String(Math.round(row.score)), valueClass: "score",
+        extra: [`${row.wins}–${row.losses}`, percent(row.winRate), streakText(row.streak), date(row.lastAt)], rowClass: `rk${classBorder(classSlug(row.className))}` })))
       : q && board.rows.length ? "" : `<p class="muted">${t("No duel recorded for these filters yet.", "Aucun duel enregistré pour ces filtres.")}</p>`;
     const change = (value: number, rated: boolean) => rated ? showChange(value) : "0";
     const recent = board.recent.length ? table([t("Date", "Date"), t("Winner", "Gagnant"), t("Loser", "Perdant"), t("Rating", "Cote"), ""],
@@ -2295,11 +2390,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + (mine ? `<p>${mine.rank ? `#${mine.rank} · ` : ""}${mine.placement ? `${t("placement", "placement")} ${mine.placement.duels}/${mine.placement.needDuels}` : `${t("Rating", "Cote")} ${Math.round(mine.score)}`} · ${mine.wins}–${mine.losses}</p>` : "")
         + table([t("Date", "Date"), t("Winner", "Gagnant"), t("Loser", "Perdant"), ""], theirs.map((d) => `<tr><td>${date(d.endedAt)}</td><td>${escapeHtml(d.winner)}</td><td>${escapeHtml(d.loser)}</td><td></td></tr>`), [], "dense")
       : `<p class="muted">${t("No duel found for this player this season.", "Aucun duel trouvé pour ce joueur cette saison.")}</p>`;
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "duels") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Duels", "Duels"), null]], escapeHtml)
-      + `${sectionArt("duels")}<p class="eyebrow">${t("Duels", "Duels")} · ${escapeHtml(ratingSeasonName(seasonId, lang))}</p><h1>${t("Duel ladder", "Classement des duels")}</h1>`
-      + `<div class="tiles"><div class="tile"><div class="k">${t("Counted duels", "Duels comptés")}</div><div class="v">${board.duels}</div></div><div class="tile"><div class="k">${t("Ranked players", "Joueurs classés")}</div><div class="v">${board.rows.filter((row) => row.rank).length}</div></div></div>`
-      + form + playerSection + `<h2>${t("Ranking", "Classement")}</h2>` + boardQueryNote(t, q, matched.length, link(here, lang, { when: seasonId, class: f.className, levels: f.band?.key })) + ranking
-      + `<details class="rules" open><summary>${t("How scoring works", "Comment fonctionne le score")}</summary><ul>${rules}</ul></details>`
+    const body = PAGE_CSS + HUB_CSS + BOARD_CSS + hubTabs(t, lang, "duels")
+      + boardHead("duels", `Guilded · ${escapeHtml(ratingSeasonName(seasonId, lang))}`, t("Duel ladder", "Classement des duels")) + bar
+      + playerSection + (playerSection ? `<h2>${t("Ranking", "Classement")}</h2>` : "") + boardQueryNote(t, q, matched.length, link(here, lang, { when: seasonId, class: f.className, levels: f.band?.key })) + ranking
+      + `<p class="muted">${t(`${board.rows.filter((row) => row.rank).length} ranked players, ${board.duels} counted duels.`, `${board.rows.filter((row) => row.rank).length} joueurs classés, ${board.duels} duels comptés.`)}</p>`
+      + `<details class="rules"><summary>${t("How scoring works", "Comment fonctionne le score")}</summary><ul>${rules}</ul></details>`
       + `<p class="notice">${t("Results come from players' addons. The ladder fills up as players update the addon. The in-game ladder shows the old score until the next addon update.", "Les résultats viennent des addons des joueurs. Le classement se remplit à mesure que les joueurs mettent l'addon à jour. Le classement dans le jeu affiche l'ancien score jusqu'à la prochaine mise à jour de l'addon.")}</p>`
       + (recent ? `<h2>${t("Recent duels", "Duels récents")}</h2>${recent}` : "")
       + `<h2 id="compare">${t("Head to head", "Face à face")}</h2>` + h2hForm + h2h + compare
@@ -2476,18 +2571,28 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // ?season=<id> picks a season; an unknown id falls back to the current one. `seasons` lists the ids the app may ask for.
     // Phone app 0.6.0 ("my character"): ?player=<name> adds that character's rank in every bracket where it is rated and its
     // 10 newest runs of the season. Public numbers only (the same as the full ranking pages); a hidden profile never matches.
+    // &detail=1 (the leaderboard upgrades on the phone) adds the runs each score adds up and the easiest next points.
     const wanted = playerKey(ctx.request.query.get("player"));
+    const detail = ctx.request.query.get("detail") === "1";
     const playerPart = wanted ? (() => {
       const isWanted = (p: LeaderPlayer) => !p.hidden && [p.displayName ?? "", p.character, ...(p.aliases ?? [])].some((name) => name && playerKey(name) === wanted);
       const brackets = rules.brackets.flatMap((b) => {
         const rows = scores.filter((row) => row.bracket === b.key);
         const at = rows.findIndex((row) => isWanted(row.player as LeaderPlayer));
-        return at < 0 ? [] : [{ key: b.key, name: bracketName(ctx, b.key), rank: at + 1, points: rows[at]!.points, of: rows.length }];
+        return at < 0 ? [] : [{ key: b.key, name: bracketName(ctx, b.key), rank: at + 1, points: rows[at]!.points, of: rows.length,
+          ...(detail ? { counted: countedRuns(rows[at]!, (run) => localDungeonName(run, ctx.lang)) } : {}) }];
       });
+      // The easiest next points, in the website's own sentence, while the season runs.
+      const next = () => {
+        const played = all.flatMap((run) => (run.players as LeaderPlayer[]).filter(isWanted));
+        const levels = played.flatMap((p) => p.level ?? []);
+        const plan = played[0] && (!period.to || now() < period.to) ? planImprovements({ runs: all, rules, me: played[0], level: levels.length ? Math.max(...levels) : null, now: now() }) : null;
+        return plan ? planLead(ctx, plan, (text) => text) : null;
+      };
       const runs = all.flatMap((run) => { const p = (run.players as LeaderPlayer[]).find(isWanted); return p ? [{ run, p }] : []; })
         .sort((a, b) => b.run.endedAt.getTime() - a.run.endedAt.getTime()).slice(0, 10)
         .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
-      return { brackets, runs };
+      return { brackets, runs, ...(detail ? { next: next() } : {}) };
     })() : undefined;
     // Page review 18 (phone): ?limit=10-50 lists more of each board (10 when absent), and ?dungeons=1 adds each dungeon's
     // fastest record runs (five each, visible players only). Older phones send neither and get the same answer as before.
@@ -2504,6 +2609,38 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       }))
     });
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+  }
+
+  // The phone's own "How scores work" and dungeon screens (leaderboard-app-json.ts): the same rules, runs and words as the pages.
+  async function scoringJson(ctx: WebContext): Promise<WebResponse> {
+    const { t, lang } = ctx;
+    const season = (await seasonsNow())[0]!;
+    const rules = periodRules(season);
+    const answer = appScoring(t, lang, rules, { bracket: (key) => bracketName(ctx, key), dungeon: (r) => localDungeonName({ instanceId: r.instanceId, dungeonName: r.name, routeKey: r.dungeonKey }, lang), run: (run) => localDungeonName(run, lang) },
+      await scoreExample(season), periodName(ctx, season), now());
+    return { status: 200, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(answer) };
+  }
+  // Without ?dungeon=: every dungeon and wing with its level range, record and number of runs, as on the Dungeons page.
+  // ?dungeon=<instance id> [&wing=<route key>] [&season=<id>]: each run once, best score first, 50 at most.
+  async function dungeonRunsJson(ctx: WebContext): Promise<WebResponse> {
+    const send = (status: number, value: unknown): WebResponse => ({ status, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(value) });
+    const { filters, period } = await pageFilters(ctx);
+    await ensureIndex(ctx, period);
+    const rules = periodRules(period);
+    if (!filters.instanceId) return send(200, {
+      season: periodName(ctx, period), seasonId: period.id, brackets: rules.brackets.map((b) => ({ key: b.key, name: bracketName(ctx, b.key) })),
+      dungeons: dungeonRecords((await periodRuns(period)).filter((run) => !run.challenge), rules)
+        .map((row) => appDungeon(row, localDungeonName(row.run, ctx.lang))).sort((a, b) => a.name.localeCompare(b.name))
+    });
+    const here = (await periodRuns(period)).filter((run) => !run.challenge && run.instanceId === filters.instanceId);
+    const wings = dungeonRecords(here, rules).filter((row) => row.wing).sort((a, b) => localDungeonName(a.run, ctx.lang).localeCompare(localDungeonName(b.run, ctx.lang)));
+    const wing = wings.find((row) => row.wing === ctx.request.query.get("wing")) ?? null;
+    const rows = rankRuns(wing ? here.filter((run) => wingKey(run) === wingKey(wing.run)) : here, rules);
+    return send(200, {
+      season: periodName(ctx, period), seasonId: period.id, instanceId: filters.instanceId, wing: wing?.wing ?? null, total: rows.length,
+      wings: wings.length > 1 ? wings.map((row) => ({ key: row.wing, name: localDungeonName(row.run, ctx.lang).replace(/^[^:]*: /, "") })) : [],
+      runs: rows.slice(0, 50).map((row) => appRun(ctx.t, row, rules, localDungeonName(row.run, ctx.lang)))
+    });
   }
 
   const jsonHeaders = () => ({ "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
@@ -2566,7 +2703,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
             `Un essai est classé jusqu'à ${len.overLevels} niveaux au-dessus d'un parcours et ${len.belowLevels} niveaux en dessous. Au-delà, il n'est pas classé.`)
         ] : [t(`Playing above the levels of a route costs ${rules.overlevelPenalty.percentPerLevel}% of the score per level, up to ${len.overLevels} levels above. Further above, the run is not ranked.`,
           `Jouer au-dessus des niveaux d'un parcours retire ${rules.overlevelPenalty.percentPerLevel} % du score par niveau, jusqu'à ${len.overLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)]),
-        ...seasonRuleTexts(lang, rules)
+        ...seasonRuleTexts(lang, rules, { curve: false })
       ],
       ranked: [
         t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas."),
@@ -2579,6 +2716,20 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const items = (list: string[]) => list.map((text) => `<li>${escapeHtml(text)}</li>`).join("");
   const bestLines = (ctx: WebContext, rules: ReturnType<typeof periodRules>) => rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${ctx.t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
 
+  // Each level range's dungeons with their target time (the time worth 200 points), as the season scores them on `at`.
+  function targetTables(ctx: WebContext, rules: ReturnType<typeof periodRules>, at: Date, folded: boolean): string {
+    const { t, lang } = ctx;
+    return [...rules.brackets].reverse().map((b, index) => {
+      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && rules.routeBracket[r.dungeonKey] === b.key)
+        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
+        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name, routeKey: r.dungeonKey }, lang))}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}–${r.competitionBand!.max}`}</td><td class="num">${time(routeTargetAt(rules, r.dungeonKey, at) ?? r.targetSec!)}</td></tr>`);
+      if (!rows.length) return "";
+      const name = escapeHtml(bracketName(ctx, b.key as string));
+      const list = table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2]);
+      return folded ? `<details class="rules"${index === 0 ? " open" : ""}><summary>${name}</summary>${list}</details>` : `<h3>${name}</h3>${list}`;
+    }).join("");
+  }
+
   // The scheduled Season 2, from the rules stored with it. Nothing is stated about rules the bot has not stored.
   function season2Section(ctx: WebContext, upcoming: NonNullable<ReturnType<typeof upcomingSeason2>>): string {
     const { t, lang } = ctx;
@@ -2587,16 +2738,14 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const rules = upcoming.window?.rules?.rules;
     if (!rules) return title + `<p>${t("Season 2's rules and target times appear here once the season is scheduled.", "Les règles et les temps cibles de la saison 2 apparaîtront ici dès que la saison sera programmée.")}</p>`;
     const list = scoringRuleItems(ctx, rules);
-    const targets = rules.brackets.map((b) => {
-      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && r.competitionBand.min >= b.min && r.competitionBand.max <= b.max)
-        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
-        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name }, lang))}${r.dungeonKey.includes(":") ? ` <span class="tag">${escapeHtml(r.dungeonKey.split(":")[1]!)}</span>` : ""}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}-${r.competitionBand!.max}`}</td><td class="num">${time(r.targetSec!)}</td></tr>`);
-      return rows.length ? `<h3>${escapeHtml(bracketName(ctx, b.key as string))}</h3>${table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2])}` : "";
-    }).join("");
+    const targets = targetTables(ctx, rules, upcoming.start, false);
     return title + `<p>${t("These are the rules stored for Season 2. Season 1 keeps its own until it ends.", "Voici les règles enregistrées pour la saison 2. La saison 1 garde les siennes jusqu'à sa fin.")}</p>`
       + `<ul>${items([...list.run, ...list.ranked.slice(2)])}${bestLines(ctx, rules)}</ul>`
       + (targets ? `<details class="rules"><summary>${t("Season 2 target times", "Les temps cibles de la saison 2")}</summary>${targets}</details>` : "");
   }
+
+  // The real run the scoring page and the phone explain.
+  const scoreExample = (season: PublicPeriod) => cached(`score-example:${season.id}:${season.from?.getTime() ?? ""}`, async () => exampleRun(await periodRuns(season), periodRules(season)));
 
   // "How scores work": written from the running season's own rules (the same numbers rateRun and characterScores use).
   async function scoringPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
@@ -2605,23 +2754,22 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const rules = periodRules(season);
     const list = scoringRuleItems(ctx, rules);
     const upcoming = await season2Now();
-    const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
+    const example = await scoreExample(season);
+    const body = PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
       + `<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, season))}</p><h1>${t("How dungeon scores work", "Comment les scores de donjon sont calculés")}</h1>`
       + season2Banner(lang, upcoming)
-      + `<p>${t("A score compares your clear time with a target time for each dungeon. Faster than the target is worth more; slower is worth less. Your season score adds up your best dungeons.", "Un score compare votre temps de complétion à un temps cible pour chaque donjon. Plus rapide que la cible vaut plus de points ; plus lent, moins. Votre score de saison additionne vos meilleurs donjons.")}</p>`
-      + `<h2>${t("1. The score of one run", "1. Le score d'un essai")}</h2><ul>`
-      + `<li>${t("Score = 200 × target time ÷ your time, rounded. Matching the target gives 200. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ votre temps, arrondi. Atteindre la cible donne 200. Il ne descend jamais sous 50 ni ne dépasse 400.")}</li>`
-      + `<li>${t("Each dungeon route has its own target. Targets are provisional until enough launch data exists, and each season freezes the targets it started with.", "Chaque parcours de donjon a sa propre cible. Les cibles sont provisoires tant que les données du lancement manquent, et chaque saison fige les cibles de son départ.")}</li>`
-      + items(list.run) + `</ul>`
-      + `<h2>${t("2. Which runs are ranked", "2. Quels essais sont classés")}</h2><ul>`
-      + items(list.ranked)
-      + `<li>${t("A run that is not ranked still shows on the page as activity, with its time. Hover the dash in the score column to see why.", "Un essai non classé apparaît quand même sur la page comme activité, avec son temps. Survolez le tiret de la colonne du score pour voir pourquoi.")}</li></ul>`
-      + `<h2>${t("3. Your season score", "3. Votre score de saison")}</h2><ul>`
-      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bestLines(ctx, rules)}</ul></li>`
-      + `<li>${t("Example: two counted routes worth 150 and 200 points give 350.", "Exemple : deux parcours comptabilisés à 150 et 200 points donnent 350.")}</li>`
-      + `<li>${t("Tank, healer and DPS scores are computed from the runs played in that role only and are never added together.", "Les scores de tank, de soigneur et de DPS viennent uniquement des essais joués dans ce rôle et ne s'additionnent jamais.")}</li></ul>`
-      + `<h2>${t("4. Guild score", "4. Score de guilde")}</h2><p>${t(`A guild's score in a bracket is the sum of its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche est la somme des scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
-      + `<h2>${t("5. Records and first clears", "5. Records et premières réussites")}</h2><p>${t("Each dungeon page shows the fastest ranked clear and the first ranked clear of the season, and a time record only counts for runs that score.", "Chaque page de donjon montre l'essai classé le plus rapide et la première réussite classée de la saison ; un record de temps ne compte que pour les essais qui obtiennent un score.")}</p>`
+      + `<p>${t("Each dungeon has a target time. Match it and the run scores 200. Faster scores more, slower scores less, always between 50 and 400.", "Chaque donjon a un temps cible. L'atteindre donne 200 points. Plus vite donne plus, plus lent donne moins, toujours entre 50 et 400.")}</p>`
+      + (example ? `<h2>${t("One real run", "Un vrai essai")}</h2><div class="score-box"><p style="margin:0 0 10px"><a href="${link(runPath(example.run.runId), lang)}"><strong>${escapeHtml(localDungeonName(example.run, lang))}</strong></a></p>`
+        + `<div class="top"><span class="big">${example.points}</span><span class="why"><b>${paceWords(t, example.basis)}</b><span class="muted">${t(`Time ${time(example.run.durationSec)}, target ${time(example.basis.targetSec)}`, `Temps ${time(example.run.durationSec)}, cible ${time(example.basis.targetSec)}`)}</span></span></div>${scoreScale(t, example.points)}</div>` : "")
+      + scoreSteps(t, rules) + `<p class="muted">${scoreFormula(t, lang, rules)}</p>`
+      + `<h2>${t("Your season score", "Votre score de saison")}</h2><p>${t("Only your best run of each dungeon counts. Your best dungeons in a level range are added up:", "Seul votre meilleur essai de chaque donjon compte. Vos meilleurs donjons d'une tranche de niveaux s'additionnent :")}</p><ul>${bestLines(ctx, rules)}</ul>`
+      + `<p class="muted">${t("Tank, healer and DPS scores use only the runs played in that role. They are never added together.", "Les scores de tank, de soigneur et de DPS utilisent seulement les essais joués dans ce rôle. Ils ne s'additionnent jamais.")}</p>`
+      + `<h2>${t("Target times", "Temps cibles")}</h2><p>${t("Matching one of these is worth 200 points. They may still change between seasons as more runs come in.", "Atteindre un de ces temps vaut 200 points. Ils peuvent encore changer d'une saison à l'autre, à mesure que les essais arrivent.")}</p>`
+      + targetTables(ctx, rules, now(), true)
+      + `<h2>${t("What else changes a score", "Ce qui change aussi un score")}</h2><ul>${items(list.run)}</ul>`
+      + `<h2>${t("Runs without a score", "Les essais sans score")}</h2><p>${t("They show a dash instead of a score. Open the run to see why. To be ranked:", "Ils montrent un tiret au lieu d'un score. Ouvrez l'essai pour savoir pourquoi. Pour être classé :")}</p><ul>${items(list.ranked)}</ul>`
+      + `<h2>${t("Guild score", "Score de guilde")}</h2><p>${t(`A guild's score in a level range adds up its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche de niveaux additionne les scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
+      + `<h2>${t("Records and first clears", "Records et premières réussites")}</h2><p>${t("A dungeon's record is its fastest ranked run with every boss killed. The first such run of the season is shown beside it.", "Le record d'un donjon est son essai classé le plus rapide avec tous les boss tués. Le premier essai de ce genre de la saison est affiché à côté.")}</p>`
       + (upcoming ? season2Section(ctx, upcoming) : "")
       + `<p class="muted">${t("Community reports from the Guilded addon. Provisional targets. Not verified by Blizzard.", "Rapports communautaires de l'addon Guilded. Cibles provisoires. Non vérifié par Blizzard.")}</p>`
       + `<p><a href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon leaderboards →", "Classements des donjons →")}</a></p>`;
@@ -2643,6 +2791,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const recentPicture = /^\/leaderboards\/recent\/(dungeon|duel|raid)\/([a-f0-9]{16})\.png$/.exec(path);
     if (recentPicture && ["GET", "HEAD"].includes(ctx.request.method)) return recentCard(ctx, kit, recentPicture[1]!, recentPicture[2]!);
     if (path === "/leaderboards/boards.json" && ["GET", "HEAD"].includes(ctx.request.method)) return boardsJson(ctx);
+    if (path === "/leaderboards/scoring.json" && ["GET", "HEAD"].includes(ctx.request.method)) return scoringJson(ctx);
+    if (path === "/leaderboards/dungeon-runs.json" && ["GET", "HEAD"].includes(ctx.request.method)) return dungeonRunsJson(ctx);
     const card = /^\/leaderboards\/character\/([^/]{1,200})\/card\.png$/.exec(path);
     if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, "card");
     const icon = /^\/leaderboards\/icon\/([a-z0-9-]{1,24}(?:~|%7E)[a-z0-9_-]{1,80})\.jpg$/i.exec(path);

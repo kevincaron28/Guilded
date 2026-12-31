@@ -92,6 +92,49 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md). Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md) (release plan, 23 December 2026).
 
+## Leaderboards easier to read — requested 31 December 2026 (Kevin: "The leaderboards website and scoring is a bit hecticle the way everything is layout go page by page on the webisite while researching and suggest upgrades", then "Build all five")
+
+State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Kevin was sent before and after pictures and said "Merge and go live" (31 December). It goes in and live right after the 10.4.0 release, not before. No score, rank or formula changes, and every old address keeps working.
+
+| # | Upgrade | State |
+| --- | --- | --- |
+| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Kevin said yes on 31 December; goes live after 10.4.0 |
+
+**On the phone app** (Kevin, 31 December 2026: "make sure this carries over to the mobile application"). The app draws its own leaderboard screens from the bot's JSON, so the website change does not reach it and does not break it.
+
+| # | Part | State |
+| --- | --- | --- |
+| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
+| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; merge only after the bot is live |
+| 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+
+**Smaller fixes from the same review, not started:**
+
+1. Overview: name what each podium number counts, and drop the duel and PvP podiums until there is more to show.
+2. Overview, latest runs: show the bosses killed, so a short boss-skip run does not read like a record.
+3. Role grades: the board asks for 3 dungeons, a player's own page shows a grade from 1. Use one rule.
+4. Role grades and Race to 60: names should open the player's page, and letters like ø and ð should not be lost.
+5. Duels: some last names print twice.
+6. PvP: the busiest zone can read "Unknown zone (2482)".
+7. Guild page: two member counts (Guilded's list and the Armory) without a label; some dungeons listed twice; one guild has two pages.
+8. "Get your guild on this board": hide it for guilds that are already there.
+9. Recruitment: send people to Find a guild while its sections are empty.
+10. Home: say what the number beside a top run is, and use a sample a single run can score.
+11. The WoW Forever hub and the Forever edition page repeat Download and Leaderboards: merge them.
+12. Download and the install guide disagree on installing one addon or both.
+13. Support says every server needs approval, other pages say Guilded Lite works right away.
+14. About and Terms say ads wait for a consent choice, the privacy page says basic ads show before it. They should match.
+15. French: article cards and "À propos" open English pages.
+
+**Two scoring questions, waiting for Kevin, not started:**
+
+1. A run's target is adjusted for the group's levels. Upgrade 1 already says the adjusted target in words on the run's page (no score changes); the target column elsewhere still shows the dungeon's own.
+2. Scores saved under "Forever" and "WoW Forever" count as two players. Joining them would move some ranks.
+
 ## Officer commands and setup — requested 31 December 2026 (Kevin: "There are many commands and officer buttons and it can be a bit cunfusing, also make sure a new server setup or other servers dont have trouble installing or changing things in the bot")
 
 Done: setup and settings on every kind of server (#2070), a new owner's first evening (#2075), and `/officer panel` as one menu by subject (its own pull request, waits for Kevin's yes on the pictures). `scripts/verify-setup.ts` runs the real commands against a pretend Discord in the PostgreSQL checks; extend it with any new setting.

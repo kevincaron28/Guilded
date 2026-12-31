@@ -105,7 +105,7 @@ State on 31 December 2026: all five are written and tested on the branch `fix/le
 | # | Part | State |
 | --- | --- | --- |
 | 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
-| 2 | The same five upgrades on the app's Stats tab and character page | being built, own pull request |
+| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; merge only after the bot is live |
 | 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
 
 **Smaller fixes from the same review, not started:**

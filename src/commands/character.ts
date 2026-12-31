@@ -9,7 +9,7 @@ import { autoLinkUnclaimed, linkUnclaimed } from "../services/character-autolink
 import { askUnlink } from "../services/companion-link-dm.js";
 import { postToLogChannel } from "../services/housekeeping.js";
 import { hasPermission } from "../permissions.js";
-import { guildService, requireGuildContext } from "./context.js";
+import { guildService, memberLang, requireGuildContext } from "./context.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
 import { guildEdition } from "../services/game-edition.js";
 import { pickedClass } from "./edition-choices.js";
@@ -269,12 +269,13 @@ ${PANEL_HINT}`,
       const people = queue.length ? await prisma.member.findMany({ where: { id: { in: queue.flatMap((row) => [row.ownerMemberId, row.claimantMemberId]) } }, select: { id: true, discordUserId: true } }) : [];
       const mention = (memberId: string) => { const member = people.find((row) => row.id === memberId); return member && !isHoldingMember(member) ? `<@${member.discordUserId}>` : "someone"; };
       const detached = await prisma.character.findMany({ where: { member: { guildId: context.guildId }, ...DETACHED }, select: { name: true, displayName: true }, orderBy: { name: "asc" }, take: 30 });
+      const fr = await memberLang(context.guildId) === "fr";
       const parts = [
         rows.length
-          ? `**${rows.length} unclaimed:** ${rows.map((row) => `${displayCharacterName(row, book)} — ${row.realm} (${row.className}${row.level ? ` ${row.level}` : ""})`).join(", ")}\nOwners: DM the bot your character's full name (First Last), or type it in the guild-invite channel. Officers: \`/officer character link\` or \`/officer character autolink\`.`.slice(0, 1200)
-          : "Every character the addons reported is linked.",
-        ...(queue.length ? [`**Waiting for you (two members claim it):** ${queue.map((row) => `${characterName(row.character)}: linked to ${mention(row.ownerMemberId)}, claimed by ${mention(row.claimantMemberId)}`).join("; ")}\nDecide with \`/officer character move\`.`.slice(0, 450)] : []),
-        ...(detached.length ? [`**Unlinked, history kept:** ${detached.map((row) => characterName(row)).join(", ")}`.slice(0, 280)] : [])
+          ? `**${rows.length} ${fr ? "non liés :" : "unclaimed:"}** ${rows.map((row) => `${displayCharacterName(row, book)} — ${row.realm} (${row.className}${row.level ? ` ${row.level}` : ""})`).join(", ")}\nOwners: DM the bot your character's full name (First Last), or type it in the guild-invite channel. Officers: \`/officer character link\` or \`/officer character autolink\`.`.slice(0, 1200)
+          : fr ? "Tous les personnages vus par l'addon sont liés." : "Every character the addons reported is linked.",
+        ...(queue.length ? [`**${fr ? "À décider (deux membres le réclament) :" : "Waiting for you (two members claim it):"}** ${queue.map((row) => `${characterName(row.character)}: linked to ${mention(row.ownerMemberId)}, claimed by ${mention(row.claimantMemberId)}`).join("; ")}\nDecide with \`/officer character move\`.`.slice(0, 450)] : []),
+        ...(detached.length ? [`**${fr ? "Déliés, historique gardé :" : "Unlinked, history kept:"}** ${detached.map((row) => characterName(row)).join(", ")}`.slice(0, 280)] : [])
       ];
       await interaction.reply({ content: parts.join("\n\n"), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       return;

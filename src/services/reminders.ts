@@ -4,6 +4,7 @@ import type { DiscordJob, PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t } from "../i18n.js";
 import { raidPingChannel } from "./core-privacy.js";
 import { deliverDiscordJob } from "./discord-jobs.js";
+import { discordStartsIn } from "./raid-time.js";
 
 // Due once the raid is within `minutes` of starting, until it starts, and
 // only if no reminder was sent yet.
@@ -62,7 +63,7 @@ export async function deliverRaidReminder(guild: Guild, database: PrismaClient, 
   if (!delivered) {
     const userIds = raid.signups.map(signup => signup.member.discordUserId).slice(0, 100);
     await channel.send({ content: t(asLang(settings?.language), "reminder", { raid: raid.title,
-      when: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:R>`, mentions: userIds.map(id => `<@${id}>`).join(" ") }).slice(0, 1900),
+      when: discordStartsIn(raid, asLang(settings?.language)), mentions: userIds.map(id => `<@${id}>`).join(" ") }).slice(0, 1900),
       embeds: [new EmbedBuilder().setFooter({ text: marker })],
       allowedMentions: { parse: [], users: userIds }, nonce: job.id.slice(-25), enforceNonce: true });
   }

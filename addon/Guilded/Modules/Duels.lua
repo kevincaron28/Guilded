@@ -1828,6 +1828,8 @@ function duels.buildPage(page, ui)
     local periodLabel = string.format(L("Season %s"), view.season or "-")
     periodButton:SetText(periodLabel); fit(periodButton, 120)
     classButton:SetText(pageState.myClass and L("My class only") or L("All classes")); fit(classButton, 150)
+    local wide = periodButton.GetWidth and periodButton:GetWidth()
+    classButton:ClearAllPoints(); classButton:SetPoint("TOPLEFT", page, "TOPLEFT", math.max(126, type(wide) == "number" and math.ceil(wide) + 6 or 0), -22)
     cardBox:SetChecked(duels.cardEnabled())
     for i = 1, ROWS do
       local row = view.rows[i]

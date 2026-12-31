@@ -4,6 +4,7 @@ import { pilotGuildScope } from "../hosted-pilot.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { raidPingChannel } from "./core-privacy.js";
 import { deliverDiscordJob } from "./discord-jobs.js";
+import { discordStartsIn } from "./raid-time.js";
 
 // The day before a raid: one message in the signup channel for those who have not answered (a core raid's
 // members with no answer at all) and those who answered Maybe. Once per raid; officers turn it off in
@@ -38,8 +39,8 @@ export function nudgeTargets(signups: Array<Answer & { memberId: string }>, core
   return { unanswered, maybe };
 }
 
-export function nudgeMessage(lang: Lang, input: { title: string; scheduledAt: Date; unanswered: string[]; maybe: string[]; postUrl: string | null }): { content: string; users: string[] } {
-  const lines = [t(lang, "nudge.title", { raid: input.title, when: `<t:${Math.floor(input.scheduledAt.getTime() / 1000)}:R>` })];
+export function nudgeMessage(lang: Lang, input: { title: string; scheduledAt: Date; plannedEndAt?: Date | null; unanswered: string[]; maybe: string[]; postUrl: string | null }): { content: string; users: string[] } {
+  const lines = [t(lang, "nudge.title", { raid: input.title, when: discordStartsIn(input, lang) })];
   const users: string[] = [];
   const end = input.postUrl ? t(lang, "nudge.answerLink", { link: input.postUrl }) : t(lang, "nudge.answer");
   // Discord refuses a message over 2000 characters: mentions that do not fit are left out whole.
@@ -116,7 +117,7 @@ export async function deliverRaidNudge(guild: Guild, database: PrismaClient, job
   const delivered = recent.some(message => message.author.id === guild.client.user?.id && message.embeds.some(embed => embed.footer?.text === marker));
   if (!delivered) {
     const postUrl = raid.signupMessageId && raid.signupChannelId ? `https://discord.com/channels/${guild.id}/${raid.signupChannelId}/${raid.signupMessageId}` : null;
-    const message = nudgeMessage(asLang(settings?.language), { title: raid.title, scheduledAt: raid.scheduledAt, ...targets, postUrl });
+    const message = nudgeMessage(asLang(settings?.language), { title: raid.title, scheduledAt: raid.scheduledAt, plannedEndAt: raid.plannedEndAt, ...targets, postUrl });
     await channel.send({ content: message.content, embeds: [new EmbedBuilder().setFooter({ text: marker })],
       allowedMentions: { parse: [], users: message.users }, nonce: job.id.slice(-25), enforceNonce: true });
   }

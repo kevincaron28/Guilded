@@ -1,0 +1,1627 @@
+{
+ "at": "2026-12-31T23:33:26.021Z",
+ "redirects": [
+  {
+   "path": "/g/quebec-gold/",
+   "lang": "en-US",
+   "hops": [
+    "301 /g/quebec-gold/",
+    "200 /forever/leaderboards/guild/quebec-gold"
+   ]
+  },
+  {
+   "path": "/g/quebec-gold/",
+   "lang": "fr-CA,fr;q=0.9",
+   "hops": [
+    "301 /g/quebec-gold/",
+    "200 /forever/leaderboards/guild/quebec-gold?lang=fr"
+   ]
+  },
+  {
+   "path": "/g/quebec-gold",
+   "lang": "en-US",
+   "hops": [
+    "301 /g/quebec-gold",
+    "301 /g/quebec-gold/",
+    "200 /forever/leaderboards/guild/quebec-gold"
+   ]
+  },
+  {
+   "path": "/g/quebec-gold/?lang=fr",
+   "lang": "en-US",
+   "hops": [
+    "301 /g/quebec-gold/?lang=fr",
+    "200 /forever/leaderboards/guild/quebec-gold?lang=fr"
+   ]
+  },
+  {
+   "path": "/g/quebec-gold/?lang=en",
+   "lang": "fr-CA",
+   "hops": [
+    "301 /g/quebec-gold/?lang=en",
+    "200 /forever/leaderboards/guild/quebec-gold"
+   ]
+  },
+  {
+   "path": "/forever/g/quebec-gold/",
+   "lang": "en-US",
+   "hops": [
+    "404 /forever/g/quebec-gold/"
+   ]
+  },
+  {
+   "path": "/leaderboards/guild/quebec-gold",
+   "lang": "en-US",
+   "hops": [
+    "301 /leaderboards/guild/quebec-gold",
+    "200 /forever/leaderboards/guild/quebec-gold"
+   ]
+  },
+  {
+   "path": "/forever/leaderboards/guild/quebec-gold",
+   "lang": "en-US",
+   "hops": [
+    "200 /forever/leaderboards/guild/quebec-gold"
+   ]
+  },
+  {
+   "path": "/g/no-such-guild-xyz/",
+   "lang": "en-US",
+   "hops": [
+    "404 /g/no-such-guild-xyz/"
+   ]
+  },
+  {
+   "path": "/recruitment/guilds/sitemap.xml",
+   "lang": "en-US",
+   "hops": [
+    "200 /recruitment/guilds/sitemap.xml",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://guildedwow.com/forever/leaderboards/guild/quebec-gold</loc></url></urlset>\n"
+   ]
+  },
+  {
+   "path": "/g/quebec-gold/guild.json",
+   "lang": "en-US",
+   "hops": [
+    "404 /g/quebec-gold/guild.json",
+    ""
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "guild",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 28683,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBERS ON GUILDED\n192",
+     "MEMBERS WITH A LINKED CHARACTER\n106",
+     "CHARACTERS IN THE GUILD\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "guild",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 21823,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBERS ON GUILDED\n192",
+     "MEMBERS WITH A LINKED CHARACTER\n106",
+     "CHARACTERS IN THE GUILD\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "guild",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 21888,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBRES SUR GUILDED\n192",
+     "MEMBRES AVEC UN PERSONNAGE LIÉ\n106",
+     "PERSONNAGES DANS LA GUILDE\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "guild",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 28981,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBRES SUR GUILDED\n192",
+     "MEMBRES AVEC UN PERSONNAGE LIÉ\n106",
+     "PERSONNAGES DANS LA GUILDE\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "roster",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 28683,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBERS ON GUILDED\n192",
+     "MEMBERS WITH A LINKED CHARACTER\n106",
+     "CHARACTERS IN THE GUILD\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "roster",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 21823,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBERS ON GUILDED\n192",
+     "MEMBERS WITH A LINKED CHARACTER\n106",
+     "CHARACTERS IN THE GUILD\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "roster",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 28981,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBRES SUR GUILDED\n192",
+     "MEMBRES AVEC UN PERSONNAGE LIÉ\n106",
+     "PERSONNAGES DANS LA GUILDE\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "roster",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guild/quebec-gold?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Québec Gold Horde",
+    "overflow": 0,
+    "height": 21888,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/guild/quebec-gold",
+    "no": [
+     "Nø Ðøubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "MEMBRES SUR GUILDED\n192",
+     "MEMBRES AVEC UN PERSONNAGE LIÉ\n106",
+     "PERSONNAGES DANS LA GUILDE\n535"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "home",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Less organizing.\nMore playing.",
+    "overflow": 0,
+    "height": 6979,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342",
+     "score 269"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "home",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Less organizing.\nMore playing.",
+    "overflow": 0,
+    "height": 5041,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342",
+     "score 269"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "home",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Moins d’organisation.\nPlus de jeu.",
+    "overflow": 0,
+    "height": 7266,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342",
+     "score 269"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "home",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Moins d’organisation.\nPlus de jeu.",
+    "overflow": 0,
+    "height": 5063,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342",
+     "score 269"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "hub",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded for WoW Forever",
+    "overflow": 0,
+    "height": 6355,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "hub",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded for WoW Forever",
+    "overflow": 0,
+    "height": 3719,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "hub",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/forever/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Guilded pour WoW Forever",
+    "overflow": 0,
+    "height": 6690,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/?lang=fr",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "hub",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/forever/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Guilded pour WoW Forever",
+    "overflow": 0,
+    "height": 3746,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/?lang=fr",
+    "no": [],
+    "doubles": [],
+    "scores": [
+     "score 358",
+     "score 343",
+     "score 342"
+    ],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "about",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/about/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "About Guilded",
+    "overflow": 0,
+    "height": 3092,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/about/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Those ads are not personalised unless you press Accept on the banner (see the privacy notice)."
+    ]
+   }
+  },
+  {
+   "name": "about",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/about/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "About Guilded",
+    "overflow": 0,
+    "height": 2079,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/about/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Those ads are not personalised unless you press Accept on the banner (see the privacy notice)."
+    ]
+   }
+  },
+  {
+   "name": "about",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/about/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "About Guilded",
+    "overflow": 0,
+    "height": 3329,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/about/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Ces publicités ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la bannière (voir l’avis de confidentialité)."
+    ]
+   }
+  },
+  {
+   "name": "about",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/about/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "About Guilded",
+    "overflow": 0,
+    "height": 2211,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/about/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Ces publicités ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la bannière (voir l’avis de confidentialité)."
+    ]
+   }
+  },
+  {
+   "name": "terms",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/terms/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Terms of use",
+    "overflow": 0,
+    "height": 3365,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/terms/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Ads are not personalised unless you press Accept on the banner, as the privacy notice describes, and they never appear on download, sign-in or account pages."
+    ]
+   }
+  },
+  {
+   "name": "terms",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/terms/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Terms of use",
+    "overflow": 0,
+    "height": 2371,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/terms/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Ads are not personalised unless you press Accept on the banner, as the privacy notice describes, and they never appear on download, sign-in or account pages."
+    ]
+   }
+  },
+  {
+   "name": "terms",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/terms/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Terms of use",
+    "overflow": 0,
+    "height": 3717,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/terms/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Les annonces ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la bannière, comme l’explique l’avis de confidentialité, et elles n’apparaissent jamais sur les pages de téléchargement, de connexion ou de compte."
+    ]
+   }
+  },
+  {
+   "name": "terms",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/terms/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Terms of use",
+    "overflow": 0,
+    "height": 2504,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/terms/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": [
+     " Les annonces ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la bannière, comme l’explique l’avis de confidentialité, et elles n’apparaissent jamais sur les pages de téléchargement, de connexion ou de compte."
+    ]
+   }
+  },
+  {
+   "name": "privacy",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 30535,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 17114,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 30535,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 17114,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy-fr",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 30535,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy-fr",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 17114,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy-fr",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 30535,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "privacy-fr",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/docs/PRIVACY",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilded privacy / Confidentialité",
+    "overflow": 0,
+    "height": 17114,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/docs/PRIVACY",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "features",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/features/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Your guild tools.\nCloser to the game.",
+    "overflow": 0,
+    "height": 12229,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/features/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "features",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/features/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Your guild tools.\nCloser to the game.",
+    "overflow": 0,
+    "height": 17763,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/features/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "features",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/features/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Your guild tools.Closer to the game.",
+    "overflow": 0,
+    "height": 18441,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/features/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "features",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/features/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Your guild tools.Closer to the game.",
+    "overflow": 0,
+    "height": 12739,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/features/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guide",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/guide/dungeons/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "WoW Forever dungeon runs and scores",
+    "overflow": 0,
+    "height": 5603,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/guide/dungeons/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guide",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/guide/dungeons/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "WoW Forever dungeon runs and scores",
+    "overflow": 0,
+    "height": 4333,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/guide/dungeons/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guide",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/fr/guide/dungeons/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "WoW Forever dungeon runs and scores",
+    "overflow": 0,
+    "height": 6059,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/guide/dungeons/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guide",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/fr/guide/dungeons/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "WoW Forever dungeon runs and scores",
+    "overflow": 0,
+    "height": 4385,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/guide/dungeons/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "duels",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/duels/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Duel ladder",
+    "overflow": 0,
+    "height": 3162,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/duels/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "duels",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/duels/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Duel ladder",
+    "overflow": 0,
+    "height": 2426,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/duels/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "duels",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/duels/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Classement des duels",
+    "overflow": 0,
+    "height": 3253,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/duels/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "duels",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/duels/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Classement des duels",
+    "overflow": 0,
+    "height": 2426,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/duels/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "levels",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?q=N%C3%B8",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Race to 60",
+    "overflow": 0,
+    "height": 1896,
+    "noindex": true,
+    "no": [
+     "Nø øubt",
+     "Nø øg",
+     "Nø øt",
+     "Nø tøx"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "levels",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?q=N%C3%B8&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Course au niveau 60",
+    "overflow": 0,
+    "height": 1943,
+    "noindex": true,
+    "no": [
+     "Nø øubt",
+     "Nø øg",
+     "Nø øt",
+     "Nø tøx"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "levels",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?q=N%C3%B8",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Race to 60",
+    "overflow": 0,
+    "height": 1331,
+    "noindex": true,
+    "no": [
+     "Nø øubt",
+     "Nø øg",
+     "Nø øt",
+     "Nø tøx"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "levels",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?q=N%C3%B8&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Course au niveau 60",
+    "overflow": 0,
+    "height": 1331,
+    "noindex": true,
+    "no": [
+     "Nø øubt",
+     "Nø øg",
+     "Nø øt",
+     "Nø tøx"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "race",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Race to 60",
+    "overflow": 0,
+    "height": 9569,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/levels/",
+    "no": [
+     "Nø øubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "race",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Race to 60",
+    "overflow": 0,
+    "height": 7307,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/leaderboards/levels/",
+    "no": [
+     "Nø øubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "race",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Course au niveau 60",
+    "overflow": 0,
+    "height": 9655,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/levels/",
+    "no": [
+     "Nø øubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "race",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/levels/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Course au niveau 60",
+    "overflow": 0,
+    "height": 7307,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/leaderboards/levels/",
+    "no": [
+     "Nø øubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "roles",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/roles/?role=dps",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Role grades · DPS BETA",
+    "overflow": 0,
+    "height": 4022,
+    "noindex": true,
+    "no": [
+     "Nø ubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "roles",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/roles/?role=dps&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Notes par rôle · DPS BÊTA",
+    "overflow": 0,
+    "height": 4350,
+    "noindex": true,
+    "no": [
+     "Nø ubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "roles",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/roles/?role=dps",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Role grades · DPS BETA",
+    "overflow": 0,
+    "height": 2526,
+    "noindex": true,
+    "no": [
+     "Nø ubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "roles",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/roles/?role=dps&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Notes par rôle · DPS BÊTA",
+    "overflow": 0,
+    "height": 2551,
+    "noindex": true,
+    "no": [
+     "Nø ubt"
+    ],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guilds",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guilds/?sort=members",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilds · Level 60",
+    "overflow": 0,
+    "height": 5997,
+    "noindex": true,
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [
+     "members\n1"
+    ],
+    "ads": []
+   }
+  },
+  {
+   "name": "guilds",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/leaderboards/guilds/?sort=members&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Guildes · Niveau 60",
+    "overflow": 0,
+    "height": 6274,
+    "noindex": true,
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guilds",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guilds/?sort=members",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Guilds · Level 60",
+    "overflow": 0,
+    "height": 4798,
+    "noindex": true,
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "guilds",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/leaderboards/guilds/?sort=members&lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Guildes · Niveau 60",
+    "overflow": 0,
+    "height": 4875,
+    "noindex": true,
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "directory",
+   "lang": "en",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/recruitment/guilds/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Find a guild",
+    "overflow": 0,
+    "height": 10046,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/recruitment/guilds/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "directory",
+   "lang": "fr",
+   "width": 390,
+   "status": 200,
+   "url": "/forever/recruitment/guilds/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Trouver une guilde",
+    "overflow": 0,
+    "height": 10837,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/recruitment/guilds/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "directory",
+   "lang": "en",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/recruitment/guilds/",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "en",
+    "h1": "Find a guild",
+    "overflow": 0,
+    "height": 6924,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/forever/recruitment/guilds/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  },
+  {
+   "name": "directory",
+   "lang": "fr",
+   "width": 1280,
+   "status": 200,
+   "url": "/forever/recruitment/guilds/?lang=fr",
+   "found": true,
+   "errors": [],
+   "facts": {
+    "lang": "fr",
+    "h1": "Trouver une guilde",
+    "overflow": 0,
+    "height": 6975,
+    "noindex": false,
+    "canonical": "https://guildedwow.com/fr/forever/recruitment/guilds/",
+    "no": [],
+    "doubles": [],
+    "scores": [],
+    "counts": [],
+    "ads": []
+   }
+  }
+ ]
+}

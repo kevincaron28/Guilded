@@ -8,7 +8,7 @@ One page for the officer running the raid: before, during and after. The loot ru
 ## Before
 
 1. **Once:** `/core setup` creates the raid core and its weekly raid nights.
-2. **Post the raid:** `/lead create`, with a time such as `friday 8pm`. Members sign up with the buttons
+2. **Post the raid:** `/lead create`, with a time such as `friday 8pm to 11pm`. Members sign up with the buttons
    on the post. `/raid roster` shows who is coming.
 3. **Check readiness:** `/lead readiness-raid` shows who is ready for tonight.
 4. **Soft reserves (if you use them),** in game: an officer types

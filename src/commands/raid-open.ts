@@ -5,7 +5,7 @@ import {
 import { prisma } from "../database.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
-import { parseRaidTime } from "../services/raid-time.js";
+import { discordWhen, whenOf } from "../services/raid-time.js";
 import { createRaidService } from "../services/raid.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import { voiceAttendancePlan, nameList } from "../services/voice-attendance.js";
@@ -16,6 +16,7 @@ import {
 import { guildService } from "./context.js";
 import { officerId } from "../services/officer-buttons.js";
 import { syncSignupEmbed } from "./raid.js";
+import { askWhen } from "./when.js";
 
 // Open raids on Discord (services/open-raid.ts has the rules): /raid open posts one, the post's 👑 Lead button volunteers and
 // opens the Leader panel, whose buttons run the raid without a Raid Leader role.
@@ -55,10 +56,13 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
   const dps = interaction.options.getInteger("dps");
   const melee = interaction.options.getInteger("melee");
   const ranged = interaction.options.getInteger("ranged");
+  const when = await askWhen(interaction, { time: interaction.options.getString("time", true) }, { zone: settings?.timezone ?? "America/Toronto", lang, expired: t(lang, "when.expired") });
+  if (!when) return;
   const raid = await raidService.create({
     guildId: context.guildId,
     title: interaction.options.getString("title", true),
-    scheduledAt: parseRaidTime(interaction.options.getString("time", true), settings?.timezone ?? "America/Toronto"),
+    scheduledAt: when.start,
+    plannedEndAt: when.end,
     createdBy: interaction.user.id,
     open: true,
     lootMethod,
@@ -74,9 +78,8 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
     ...(ranged === null ? {} : { rangedLimit: ranged })
   });
   if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raid.id);
-  const when = Math.floor(raid.scheduledAt.getTime() / 1000);
-  await interaction.editReply({ content: t(lang, "openRaid.created", {
-    raid: raid.title, when: `<t:${when}:F> (<t:${when}:R>)`, loot: lootLabel(lang, lootMethod) ?? lootMethod,
+  await interaction.editReply({ components: [], content: t(lang, "openRaid.created", {
+    raid: raid.title, when: discordWhen(whenOf(raid), lang), loot: lootLabel(lang, lootMethod) ?? lootMethod,
     lead: t(lang, lead ? "openRaid.createdLead" : "openRaid.createdNoLead")
   }) });
 }

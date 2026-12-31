@@ -4,6 +4,7 @@ import { createEpgpService } from "./epgp.js";
 import { t, tx, type Lang } from "../i18n.js";
 import { asLootMode, coreLootText, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL } from "./core-rules.js";
 import { companionDownloadLine } from "./companion-download.js";
+import { endText } from "./raid-time.js";
 
 // The answer channel (5.0): members ask a question in one channel and the bot replies.
 //   1. Officer-written answers (FaqEntry, /mod faq): a message matches an entry when it contains
@@ -145,7 +146,7 @@ export async function scheduleAnswer(
   if (raids.length) {
     if (lines.length) lines.push("");
     lines.push(tx(lang, "Next raid:"));
-    for (const raid of raids) lines.push(`• ${raid.title}${raid.core ? ` [${raid.core.name}]` : ""} — ${when(raid.scheduledAt)}`);
+    for (const raid of raids) lines.push(`• ${raid.title}${raid.core ? ` [${raid.core.name}]` : ""} — ${when(raid.scheduledAt)}${endText(raid.plannedEndAt, timeZone, lang)}`);
   }
   return lines.join("\n").slice(0, MAX_ANSWER_LENGTH);
 }
@@ -435,7 +436,7 @@ export async function guildFacts(
     for (const core of cores) lines.push(`- ${core.name}${core.schedule ? `: ${core.schedule}` : ""}, loot: ${coreLootText("en", asLootMode(core.lootMode ?? settings?.lootMode), core.reservesPerPlayer)}${core.description ? ` (${core.description.slice(0, 120)})` : ""}`);
   }
   lines.push(raids.length ? "Next raids:" : "No raid is scheduled right now.");
-  for (const raid of raids) lines.push(`- ${raid.title}${raid.core ? ` [${raid.core.name}]` : ""}: ${when(raid.scheduledAt)} (${raid.status.toLowerCase()})`);
+  for (const raid of raids) lines.push(`- ${raid.title}${raid.core ? ` [${raid.core.name}]` : ""}: ${when(raid.scheduledAt)}${endText(raid.plannedEndAt, timeZone, "en")} (${raid.status.toLowerCase()})`);
   if (memberId && await database.member.findFirst({ where: { id: memberId, guildId }, select: { id: true } })) {
     const characters = await database.character.findMany({ where: { memberId }, select: { name: true, className: true, level: true, isMain: true } });
     if (characters.length) lines.push(`The asker's characters: ${characters.map((c) => `${c.name} (${c.level ?? "?"} ${c.className}${c.isMain ? ", main" : ""})`).join(", ")}.`);

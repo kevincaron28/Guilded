@@ -8,7 +8,8 @@ bonus for the leader.
 ## What a member sees
 
 - **Post one from the group finder** (31 December 2026): **Post a group** > **Raid** opens one form: the raid, the day (two weeks), the
-  start time, the loot (default picked) and a note. A bare `7:00` asks morning or evening. Anyone who runs a raid core is first asked who
+  time (with an end if they know it), the loot (default picked) and a note. A bare `7:00` asks morning or evening, and **Other date…**
+  takes any day, see [RAID_TIMES.md](RAID_TIMES.md). Anyone who runs a raid core is first asked who
   the raid is for, see "From the group finder" below.
 - **Post one by command:** `/raid open title:<name> time:<friday 8pm>` (any member). Options: `loot` (default *Need roll, main spec > off
   spec*; also soft reserve, group loot, master looter, loot council), `preset` (seat caps by raid size), `tanks`/`healers`/`dps`,

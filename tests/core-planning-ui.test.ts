@@ -60,8 +60,8 @@ describe("core planning forms", () => {
     expect(await editCoreSchedule(i as never, "guild", "core")).toBeNull();
     expect(i.editReply.mock.calls[0]![0].components).toHaveLength(2);
     const labels = submitted.editReply.mock.calls[0]![0].components[0].toJSON().components.map((button: { label: string }) => button.label);
-    expect(labels).toEqual(["\u{1F319} mercredi 19h00", "\u2600\uFE0F mercredi 07h00"]);
-    expect(submitted.editReply.mock.calls[1]![0].content).toContain("mercredi 19h00");
+    expect(labels).toEqual(["\u{1F319} Wednesday 19:00", "\u2600\uFE0F Wednesday 07:00"]);
+    expect(submitted.editReply.mock.calls[1]![0].content).toContain("Wednesday 19:00");
     expect(submitted.editReply.mock.calls[1]![0].content).not.toContain("in the morning");
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -75,5 +75,21 @@ describe("core planning forms", () => {
     expect(submitted.editReply.mock.calls[0]![0].content).toContain("America/Toronto");
     expect(mocks.update).not.toHaveBeenCalled();
     expect(choice.showModal.mock.calls[0]![0].toJSON().components).toHaveLength(4);
+  });
+  it("answers a schedule it can't read with what to type, and reopens the form as it was typed", async () => {
+    const answers = (time: string) => ({ getTextInputValue: (key: string) => ({ time, start: "2026-12-04", days: "28", custom: "" })[key] });
+    const expired = async () => { throw new Error("expired"); };
+    const second = { ...access(), id: "second", fields: answers("8 pm to 11 pm"), deferUpdate: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: expired })) };
+    const fix = { ...access(), id: "fix", showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => second) };
+    const first = { ...access(), id: "first", fields: answers("8 pm to 7 pm"), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => fix })) };
+    const choice = { ...access(), id: "choice", isStringSelectMenu: () => true, values: ["5"], showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => first) };
+    const i = { ...access(), id: "click", user: { id: "leader" }, reply: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => choice })) };
+    expect(await editCoreSchedule(i as never, "guild", "core")).toBeNull();
+    expect(first.editReply.mock.calls[0]![0].content).toContain("more than 12 hours after the start");
+    const reopened = JSON.stringify(fix.showModal.mock.calls[0]![0].toJSON());
+    expect(reopened).toContain("8 pm to 7 pm");
+    expect(reopened).toContain("2026-12-04");
+    expect(second.editReply.mock.calls[0]![0].content).toContain("Friday 20:00 to 23:00");
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });

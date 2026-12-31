@@ -48,6 +48,7 @@ import { keyTwists, newKeys, settleKey, type KeyOutcome } from "./keys";
 import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
+import "./loadingArt";
 import { DefeatScene, FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
 
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";

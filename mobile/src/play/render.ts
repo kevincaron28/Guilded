@@ -869,7 +869,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       stand(SPRITES.get(bearKey), heroY, heroX + hx, heroY - 14 + hy, 98, ha, true, struck);
     } else if (!(session.partners.length && !run.alive)) {
       // a look glows in its own colour, under the hero
-      if (wash) { radial(canvas, k.glow, heroX, heroY - 6, 58, [c4(wash[0], wash[1], wash[2], 0.62), c4(wash[0], wash[1], wash[2], 0)], null); k.glow.setShader(null); }
+      if (wash) { radial(canvas, k.glow, heroX, heroY - 6, 58, [c4(wash[0], wash[1], wash[2], 0.45), c4(wash[0], wash[1], wash[2], 0)], null); k.glow.setShader(null); }
       stand(SPRITES.get(heroKey), heroY, heroX + hx, heroY - 12 + breathe + hy, 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3] * 0.7) : undefined);
     }
   }

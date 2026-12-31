@@ -113,7 +113,7 @@ export const addonLootSchema = z.object({
   awardedAt: z.coerce.date().optional(),
   raidRef: z.string().min(1).optional(),
   boss: z.string().min(1).optional(),
-  // MS > OS rolls, +1 (addon 10.4.0): whether the item was won for main spec (it counts as a +1) or off-spec. Absent elsewhere.
+  // MS > OS rolls, +1 (sent by addons after 10.4.0): whether the item was won for main spec (it counts as a +1) or off-spec. Absent elsewhere.
   response: z.enum(["main", "offspec"]).optional().catch(undefined),
   pricing: z.object({
     preset: z.literal("december-flat-v1"), revision: z.number().int().min(0),

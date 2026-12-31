@@ -407,6 +407,14 @@ describe("GoldCandle", () => {
       function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
       fire_event("MAIL_SHOW"); CreateFrame = create`);
     expect(run(`local tab, all = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == OpenAllMail then all = all + 1 end end; return tab .. "," .. all`)).toBe("1,0");
+    // Fill mail takes the same place on the Send Mail page, clear of the money boxes.
+    setup();
+    run(`MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); SendMailFrame = CreateFrame("Frame"); MailFrameTab2 = CreateFrame("Button")
+      local create = CreateFrame
+      POINTS = {}
+      function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
+      fire_event("MAIL_SHOW"); CreateFrame = create`);
+    expect(run(`local tab, page = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == SendMailFrame then page = page + 1 end end; return tab .. "," .. page`)).toBe("2,0");
   });
 
   describe("characters filed under their last name (the Forever client gives it where the realm goes)", () => {
@@ -1874,23 +1882,123 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(GoldCandleDB.chars["Lebowski-Holyroller - " .. NS.realmName()])`)).toBe("nil");
     // Typed with a dash, it still finds the character (not just the first name).
     expect(run(`return tostring(NS.charByName("Lebowski-Holyroller"))`)).toBe("Lebowski Holyroller - TestRealm");
-    // The To box gets the name with the space, widens up to the Postage label and shows the start.
-    run(`WIDTH, CURSOR, FONT = 100, nil, "normal"; GameFontHighlightSmall = GameFontHighlightSmall or "small"
+    // The To box gets the name with the space, is as wide as the room before the Postage label and shows the start.
+    run(`WIDTH, CURSOR = 100, nil
       SendMailNameEditBox = { text = "",
         SetText = function(self, t) self.text = t; SENT_TO = t end, GetText = function(self) return self.text end,
         GetWidth = function() return WIDTH end, SetWidth = function(_, w) WIDTH = w end, GetLeft = function() return 100 end,
-        GetFontObject = function() return "normal" end, SetFontObject = function(_, f) FONT = f end,
-        SetCursorPosition = function(_, p) CURSOR = p end,
-        CreateFontString = function() return { SetFontObject = function(self, f) self.f = f end, SetText = function(self, t) self.t = t end,
-          GetStringWidth = function(self) return #(self.t or "") * (self.f == GameFontHighlightSmall and 5 or 7) end, Hide = function() end } end }
-      SendMailCostMoneyFrame = { GetLeft = function() return 340 end }
+        SetCursorPosition = function(_, p) CURSOR = p end }
+      MONEY_LEFT = 340; SendMailCostMoneyFrame = { GetLeft = function() return MONEY_LEFT end }
       function GetSendMailItem() return nil end`);
-    expect(run(`NS.fillMailFor("Lebowski-Holyroller"); return SENT_TO .. "," .. WIDTH .. "," .. tostring(CURSOR) .. "," .. FONT`))
-      .toBe("Lebowski Holyroller,155,0,normal");
-    // Too long for the room: the smaller font, never wider than the room.
-    expect(run(`NS.fillMailFor("Highpriest Cheechandchongsworth"); return WIDTH .. "," .. tostring(FONT == GameFontHighlightSmall)`)).toBe("164,true");
-    // Short again: back to the game's font and width.
-    expect(run(`NS.fillMailFor("Bo"); return WIDTH .. "," .. FONT`)).toBe("100,normal");
+    expect(run(`NS.fillMailFor("Lebowski-Holyroller"); return SENT_TO .. "," .. WIDTH .. "," .. tostring(CURSOR)`)).toBe("Lebowski Holyroller,164,0");
+    // No room to spare: never narrower than the game made it.
+    expect(run(`MONEY_LEFT = 200; NS.fillMailFor("Bo"); return WIDTH`)).toBe("100");
+    // The Postage label itself says where the room ends; attached items change the postage and move it.
+    run(`SEND_MAIL_COST = "Postage:"; LABEL_LEFT = 285
+      SendMailCostMoneyFrame.GetRegions = function() return { GetText = function() return "Postage:" end, GetLeft = function() return LABEL_LEFT end } end`);
+    expect(run(`NS.fillMailFor("Bo"); return WIDTH`)).toBe("179");
+    expect(run(`LABEL_LEFT = 270; fire_event("MAIL_SEND_INFO_UPDATE"); fire_event("MAIL_SEND_INFO_UPDATE"); NS.runTimers(); return WIDTH`)).toBe("164");
+  });
+
+  // (31 December 2026, Kevin: "when i clicked a character to mail it made the game crash".) The game's To box, with the
+  // two ways a client may raise OnTextChanged for a new text, font or width: at once, or on the next frame. ONLY names the one
+  // change that raises it, nil means all three. The crash report: a stack overflow in the old fitMailToBox, at SetFontObject.
+  const TO_BOX = `GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; NS.setMailTo("Cloth", "Amy")
+      BAGS[0][1] = { 2589, 20, false }; USED = 0
+      C_Container.UseContainerItem = function() USED = USED + 1 end
+      function GetSendMailItem() return nil end
+      EVENTS, DEPTH, PENDING, HOOKS, CALLS = 0, 0, false, {}, {}
+      local function changed(what)
+        CALLS[what] = (CALLS[what] or 0) + 1
+        if ONLY and ONLY ~= what then return end
+        if DEFERRED then PENDING = true; return end
+        EVENTS, DEPTH = EVENTS + 1, DEPTH + 1
+        if DEPTH > 20 then error("OnTextChanged without end") end
+        for _, f in ipairs(HOOKS) do f(SendMailNameEditBox, false) end
+        DEPTH = DEPTH - 1
+      end
+      function FRAME() if not PENDING then return end; PENDING = false; EVENTS = EVENTS + 1; for _, f in ipairs(HOOKS) do f(SendMailNameEditBox, false) end end
+      SendMailNameEditBox = { text = "", width = 109, font = "ChatFontNormal",
+        SetText = function(self, t) self.text = t; changed("SetText") end, GetText = function(self) return self.text end,
+        GetWidth = function(self) return self.width end, SetWidth = function(self, w) self.width = w; changed("SetWidth") end, GetLeft = function() return 90 end,
+        GetFontObject = function(self) return self.font end, SetFontObject = function(self, f) self.font = f; changed("SetFont") end,
+        GetFont = function() return "Fonts/ARIALN.TTF", 14, "" end, SetFont = function() changed("SetFont") end,
+        HookScript = function(_, name, f) if name == "OnTextChanged" then HOOKS[#HOOKS + 1] = f end end,
+        SetCursorPosition = function() end,
+        CreateFontString = function() return { SetFontObject = function() end, SetText = function(self, t) self.t = t end, GetStringWidth = function(self) return #(self.t or "") * 7 end } end }
+      SendMailCostMoneyFrame = { GetLeft = function() return 290 end }
+      -- The mail window, and a real click on the character's line in the Send to list.
+      PAGE = PAGE or false
+      SendMailFrame = CreateFrame("Frame"); SendMailFrame.IsShown = function() return PAGE end
+      MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); MailFrameTab2 = CreateFrame("Button")
+      PRESSED = 0; MailFrameTab2.Click = function() PRESSED = PRESSED + 1 end
+      -- The player's own click on the Send Mail tab.
+      function SHOW_PAGE() PAGE = true; if SendMailFrame.scripts.OnShow then SendMailFrame.scripts.OnShow(SendMailFrame) end end
+      function OPEN_PAGE() SHOW_PAGE(); if MailFrameTab2.scripts.OnClick then MailFrameTab2.scripts.OnClick(MailFrameTab2) end; NS.runTimers() end
+      -- The game's Reply opens the same page, then writes the sender's name.
+      function REPLY(to) SHOW_PAGE(); SendMailNameEditBox:SetText(to); NS.runTimers() end
+      local create, frames = CreateFrame, {}
+      function CreateFrame(...)
+        local f = create(...); frames[#frames + 1] = f
+        f.CreateFontString = function() return setmetatable({ text = "", SetText = function(self, t) self.text = t end }, { __index = function() return function() end end }) end
+        return f
+      end
+      function PANEL() for _, f in ipairs(frames) do if type(rawget(f, "rows")) == "table" and rawget(f, "hint") then return f end end end
+      fire_event("MAIL_SHOW"); CreateFrame = create
+      function CLICK(name) for _, f in ipairs(frames) do if type(f.row) == "table" and f.row.name == name then f.scripts.OnClick(f, "LeftButton"); return true end end; error("no line for " .. name) end`;
+
+  it("a click on a character in the Send to list never sets off the To box's own events again and again", () => {
+    for (const deferred of [false, true]) {
+      setup();
+      run(`PAGE = true; DEFERRED = ${deferred}; ${TO_BOX}`);
+      expect(run(`CLICK("Amy Banker"); return SendMailNameEditBox.text .. "," .. USED .. "," .. tostring(PAGE)`)).toBe("Amy Banker,1,true");
+      expect(run(`for _ = 1, 50 do FRAME() end; return tostring(PENDING) .. "," .. tostring(EVENTS <= 2)`)).toBe("false,true");
+      // The game's box keeps its own font, and nothing of GoldCandle listens to it.
+      expect(run(`return #HOOKS .. "," .. tostring(CALLS.SetFont) .. "," .. SendMailNameEditBox.font`)).toBe("0,nil,ChatFontNormal");
+      // A second click changes no width, and a name typed by hand after a click sets nothing off either.
+      expect(run(`local w = CALLS.SetWidth; CLICK("Amy Banker"); FRAME(); return tostring(CALLS.SetWidth == w)`)).toBe("true");
+      expect(run(`EVENTS = 0; SendMailNameEditBox:SetText("Guildmate"); for _ = 1, 50 do FRAME() end; return EVENTS .. "," .. SendMailNameEditBox.text`)).toBe("1,Guildmate");
+      // Fill mail takes the same way.
+      expect(run(`EVENTS = 0; SendMailNameEditBox.text = ""; local to = NS.fillMail(); for _ = 1, 50 do FRAME() end; return to .. "," .. tostring(EVENTS <= 1)`)).toBe("Amy,true");
+    }
+  });
+
+  for (const only of ["SetFont", "SetWidth"]) it(`a click on "Lebowski Assets" ends when ${only} alone raises the To box's event`, () => {
+    for (const deferred of [false, true]) {
+      setup();
+      run(`PAGE = true; DEFERRED, ONLY = ${deferred}, "${only}"; ${TO_BOX.replaceAll("Amy Banker", "Lebowski Assets").replaceAll('"Amy"', '"Lebowski Assets"')}`);
+      expect(run(`CLICK("Lebowski Assets"); for _ = 1, 50 do FRAME() end; return SendMailNameEditBox.text .. "," .. USED .. "," .. #HOOKS .. "," .. tostring(PENDING) .. "," .. tostring(EVENTS <= 1)`))
+        .toBe("Lebowski Assets,1,0,false,true");
+      expect(run(`return tostring(CALLS.SetFont)`)).toBe("nil");
+    }
+  });
+
+  it("items are only put on an open Send Mail page: anywhere else the same call would use them", () => {
+    setup();
+    run(TO_BOX);
+    expect(run(`CLICK("Amy Banker"); return USED .. "," .. SendMailNameEditBox.text`)).toBe("0,");
+  });
+
+  // (31 December 2026, the game check: "GoldCandle has been blocked from an action only available to the Blizzard UI".)
+  it("never presses the game's Send Mail tab: from the inbox, the name waits for the player's own click", () => {
+    setup();
+    run(TO_BOX);
+    expect(run(`CLICK("Amy Banker"); return PRESSED .. "," .. USED .. "," .. SendMailNameEditBox.text`)).toBe("0,0,");
+    expect(run(`OPEN_PAGE(); return PRESSED .. "," .. USED .. "," .. SendMailNameEditBox.text`)).toBe("0,1,Amy Banker");
+    // Filled once: opening the page again fills nothing.
+    expect(run(`SendMailNameEditBox.text = ""; OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
+    // Reply opens the page too: the waiting name is forgotten, nothing is attached to the reply, now or at a later click.
+    expect(run(`PAGE = false; CLICK("Amy Banker"); REPLY("Stranger"); return USED .. "," .. SendMailNameEditBox.text .. "," .. PANEL().hint.text`)).toBe("1,Stranger,");
+    expect(run(`PAGE = false; OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,Stranger");
+    // Another name clicked while one waits: only the last one is filled.
+    expect(run(`GoldCandleDB.chars["Bo Assets - TestRealm"] = { realm = "TestRealm", faction = "Horde" }; NS.refreshAltPanel()
+      PAGE = false; CLICK("Amy Banker"); CLICK("Bo Assets"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,Bo Assets");
+    // The line under the list names who the box is for, and goes when the box holds another name.
+    expect(run(`return PANEL().hint.text`)).toBe("To: Bo Assets");
+    expect(run(`local p = PANEL(); p.scripts.OnUpdate(p, 1); local kept = p.hint.text; SendMailNameEditBox:SetText("Guildmate"); p.scripts.OnUpdate(p, 1); return kept .. "|" .. p.hint.text`)).toBe("To: Bo Assets|");
+    // A closed mailbox forgets the name.
+    expect(run(`PAGE = false; CLICK("Amy Banker"); SendMailNameEditBox.text = ""; fire_event("MAIL_CLOSED"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
   });
 
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
@@ -2053,6 +2161,31 @@ describe("GoldCandle", () => {
       expect(shown).toMatch(/Star Ruby\|x3\|6g\|first 8g {2}-25%/);
       expect(shown).toMatch(/Mongoose\|x1\|95g\|first 95g {2}steady/);
       expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("says how many there are when it can't show them all, and how old the prices are", () => {
+      setup(); run(NEWS);
+      const head = () => run(`for _, r in ipairs(NS.listRows()) do if (r.name or ""):find("New on the auction house", 1, true) then return r.name .. "\\n" .. r.hint end end`);
+      run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(head()).toContain("Prices updated 10 min ago.");
+      expect(head()).not.toContain("shown.");
+      run(`local h = GoldCandleMarketData.houses.Horde
+        for id = 50001, 50060 do h.items[id] = { 100, 100, 1, 100 }; h.new[id] = { H - 40, 100 } end NS.redraw()`);
+      expect(run(`local list, total = NS.newItems(); return #list .. "," .. total .. "," .. list[1].id`)).toBe("50,63,4306");
+      expect(head()).toContain("last 3 days: 50 / 63. Click here");
+      expect(head()).toContain("50 of 63 shown.");
+      expect(run(`GoldCandleMarketData = nil; local list, total = NS.newItems(); return #list .. "," .. total`)).toBe("0,0");
+    });
+
+    it("keeps the last column short with real prices", () => {
+      setup(); run(NEWS);
+      run(`local h = GoldCandleMarketData.houses.Horde
+        h.new = { [4306] = { H - 1, 123456 }, [7910] = { H - 2, 12345678 }, [13491] = { H - 3, 100 } }
+        NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+      expect(rows()).toMatch(/Silk Cloth\|x40\|11s\|first 12g 35s {2}-99%/);
+      expect(rows()).toMatch(/Star Ruby\|x3\|6g\|first 1,235g {2}-100%/);
+      expect(rows()).toMatch(/Mongoose\|x1\|95g\|first 1s {2}>999%/);
+      expect(run(`for _, r in ipairs(NS.listRows()) do if r.id == 4306 then return r.hint end end`).replace(/\|c[0-9a-f]{8}|\|r/g, "")).toContain("at 12g 34s 56c.");
     });
 
     it("never puts a first price under the title Profit", () => {

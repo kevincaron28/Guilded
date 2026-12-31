@@ -127,7 +127,7 @@ describe("changing the method", () => {
     expect(en).toContain("**PBR** now uses **MS > OS rolls, +1**");
     expect(en).toContain("its core card, its 2 upcoming raids, its recruiting post");
     expect(en).toContain("Not changed: the other cores, open raids");
-    expect(coreLootChangedText("fr", core, "EPGP", { card: false, raids: 1, recruitPost: "failed" })).toMatch(/ses 1 raid à venir[\s\S]*Je n'ai pas pu modifier/);
+    expect(coreLootChangedText("fr", core, "EPGP", { card: false, raids: 1, recruitPost: "failed" })).toMatch(/son raid à venir[\s\S]*Je n'ai pas pu modifier/);
   });
   it("the guild's default reaches the cores that follow it, and names the others", async () => {
     const { db, jobs } = world([{ id: "c1", name: "PBR", lootMode: null }, { id: "c2", name: "Alts", lootMode: "RESERVE", reservesPerPlayer: 2 }]);

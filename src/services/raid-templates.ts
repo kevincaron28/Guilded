@@ -1,6 +1,6 @@
 import type { PrismaClient, RaidTemplate } from "../generated/prisma/client.js";
 import { raidPreset } from "./raid-presets.js";
-import { localParts, parseRaidTime } from "./raid-time.js";
+import { localParts, readWhen, type When } from "./raid-time.js";
 import type { CreateRaidInput } from "./raid.js";
 
 // Raid templates (6 December 2026): an officer saves a raid setup once and posts an ordinary raid from it.
@@ -28,15 +28,17 @@ export interface TemplateOptions {
 export type TemplateData = Omit<RaidTemplate, "id" | "guildId" | "name" | "nameKey" | "createdBy" | "createdAt" | "updatedAt">;
 
 type SourceRaid = {
-  title: string; description: string | null; scheduledAt: Date; coreId: string | null; signupsCloseAt: Date | null; repeatWeekly: boolean;
+  title: string; description: string | null; scheduledAt: Date; plannedEndAt?: Date | null; coreId: string | null; signupsCloseAt: Date | null; repeatWeekly: boolean;
   tankLimit: number | null; healerLimit: number | null; dpsLimit: number | null; meleeLimit: number | null; rangedLimit: number | null;
   bosses: { name: string }[];
 };
 
-/** "friday 20:00": the raid's weekday and time in the server's timezone, readable again by parseRaidTime. */
-export function weekdayTime(date: Date, timeZone: string): string {
+/** "friday 20:00" or "friday 20:00 to 23:00": the raid's weekday and time in the server's timezone, readable again by readWhen.
+ *  A morning hour says "am", so it is never taken for the evening. */
+export function weekdayTime(date: Date, timeZone: string, end?: Date | null): string {
   const parts = localParts(date, timeZone);
-  return `${WEEKDAYS[parts.weekday]} ${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+  const clock = (at: typeof parts) => `${String(at.hour).padStart(2, "0")}:${String(at.minute).padStart(2, "0")}${at.hour >= 1 && at.hour <= 11 ? "am" : ""}`;
+  return `${WEEKDAYS[parts.weekday]} ${clock(parts)}${end ? ` to ${clock(localParts(end, timeZone))}` : ""}`;
 }
 
 /**
@@ -49,9 +51,9 @@ export function templateData(options: TemplateOptions, source: SourceRaid | null
     typed ?? (source ? copied ?? null : kept ?? null);
   const title = (options.title ?? source?.title ?? previous?.title ?? "").trim();
   if (title.length < 3) throw new Error("Give the template a raid title (title:), or copy a raid (raid:). / Donne un titre de raid (title:), ou copie un raid (raid:).");
-  const time = pick(options.time?.trim(), source ? weekdayTime(source.scheduledAt, timeZone) : null, previous?.time);
+  const time = pick(options.time?.trim(), source ? weekdayTime(source.scheduledAt, timeZone, source.plannedEndAt) : null, previous?.time);
   // A typo is refused now, not on the night someone posts from the template.
-  if (options.time) parseRaidTime(options.time.trim(), timeZone, now);
+  if (options.time) readWhen(options.time.trim(), timeZone, now);
   const closeHours = pick(options.closeHours, source?.signupsCloseAt ? Math.round((source.scheduledAt.getTime() - source.signupsCloseAt.getTime()) / HOUR_MS) : null, previous?.closeHours);
   const typedBosses = options.bosses?.split(",").map((name) => name.trim()).filter(Boolean);
   const seats = {
@@ -74,14 +76,17 @@ export function templateData(options: TemplateOptions, source: SourceRaid | null
   };
 }
 
-/** The raid a template makes, at `time` (typed when posting) or at the template's usual time. */
-export function raidFromTemplate(template: RaidTemplate, input: { time?: string | null; createdBy: string; timeZone: string; now?: Date }): CreateRaidInput {
+/** The raid a template makes, at `when` (already read), at `time` (typed when posting) or at the template's usual time. */
+export function raidFromTemplate(template: RaidTemplate, input: { when?: When; time?: string | null; createdBy: string; timeZone: string; now?: Date }): CreateRaidInput {
   const time = input.time?.trim() || template.time;
-  if (!time) throw new Error("This template has no usual time: add time:. / Ce modèle n'a pas d'heure : ajoute time:.");
+  // A bare "7:00" is the evening, as raids are; the raid posted shows its whole date.
+  const when = input.when ?? (time ? readWhen(time, input.timeZone, input.now ?? new Date())[0]! : null);
+  if (!when) throw new Error("This template has no usual time: add time:. / Ce modèle n'a pas d'heure : ajoute time:.");
   return {
     guildId: template.guildId,
     title: template.title,
-    scheduledAt: parseRaidTime(time, input.timeZone, input.now ?? new Date()),
+    scheduledAt: when.start,
+    ...(when.end ? { plannedEndAt: when.end } : {}),
     createdBy: input.createdBy,
     ...(template.description ? { description: template.description } : {}),
     ...(template.coreId ? { coreId: template.coreId } : {}),

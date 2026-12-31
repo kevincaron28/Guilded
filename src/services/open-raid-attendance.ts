@@ -26,11 +26,11 @@ const KILL_MARGIN_MS = 30 * 60_000;
 
 export const openRaidAttendanceKey = (raidId: string) => `raid-attendance:${raidId}`;
 
-interface RaidTimes { status: string; scheduledAt: Date; startedAt: Date | null; endedAt: Date | null }
+interface RaidTimes { status: string; scheduledAt: Date; plannedEndAt?: Date | null; startedAt: Date | null; endedAt: Date | null }
 
-/** When the raid was over: its End, else four hours after its start. */
+/** When the raid was over: its End, else four hours after its start or its planned end, whichever is later. */
 export const raidOverAt = (raid: RaidTimes): Date =>
-  raid.status === "COMPLETED" && raid.endedAt ? raid.endedAt : new Date((raid.startedAt ?? raid.scheduledAt).getTime() + RAID_LENGTH_MS);
+  raid.status === "COMPLETED" && raid.endedAt ? raid.endedAt : new Date(Math.max((raid.startedAt ?? raid.scheduledAt).getTime() + RAID_LENGTH_MS, raid.plannedEndAt?.getTime() ?? 0));
 
 export interface SeenInput {
   /** Name keys (raidNameKey) of the guild members in the raid group at each boss kill of that evening. */
@@ -150,7 +150,7 @@ export async function runOpenRaidAttendance(database: Db, scope: object = {}, no
       { scheduledAt: { lte: new Date(now.getTime() - RAID_LENGTH_MS - ATTENDANCE_POST_AFTER_MS) } }
     ] },
     orderBy: { scheduledAt: "asc" }, take: 200,
-    select: { id: true, status: true, scheduledAt: true, startedAt: true, endedAt: true }
+    select: { id: true, status: true, scheduledAt: true, plannedEndAt: true, startedAt: true, endedAt: true }
   });
   let queued = 0;
   for (const raid of raids) {

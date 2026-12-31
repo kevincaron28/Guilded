@@ -20,6 +20,13 @@ describe("add a raid to the calendar", () => {
     expect(url.searchParams.get("dates")).toBe("20261212T010000Z/20261212T040000Z");
     expect(url.searchParams.get("details")).toBe("Ajouté depuis l'app Guilded.");
   });
+  it("uses the raid's planned end when it has one, also past midnight", () => {
+    const dates = (end: string) => new URL(raidCalendarLink({ title: "Onyxia", at: "2026-12-12T01:00:00Z", end, core: null }, "en")!).searchParams.get("dates");
+    expect(dates("2026-12-12T05:30:00Z")).toBe("20261212T010000Z/20261212T053000Z");
+    // An end that is unreadable or before the start: three hours, as before.
+    expect(dates("soon")).toBe("20261212T010000Z/20261212T040000Z");
+    expect(dates("2026-12-12T00:00:00Z")).toBe("20261212T010000Z/20261212T040000Z");
+  });
   it("gives nothing for a time it cannot read", () => {
     expect(raidCalendarLink({ title: "X", at: "tonight", core: null }, "en")).toBeNull();
   });

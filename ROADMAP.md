@@ -112,22 +112,40 @@ State on 31 December 2026: all five are written and tested on the branch `fix/le
 | 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; merge only after the bot is live |
 | 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
 
-**Smaller fixes from the same review, not started:**
+### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
+
+State on 31 December 2026: written with tests on the branch `fix/site-clarity-fixes`, built on top of `fix/leaderboards-easier-to-read`. Kevin, 31 December: "Merge and go live". It goes out with the five upgrades above, right after 10.4.0, in one bot restart. Not merged and not live yet. No score, rank or formula changes.
+
+| # | Fix | What it does |
+| --- | --- | --- |
+| 1 | **Ad wording** | About, Terms and the privacy notice say the same thing in both languages: ads on reading pages are not personalised unless the visitor presses Accept, and leaderboards, player and guild pages have none |
+| 2 | **One page per guild** | The guild's leaderboard page also shows what its officers published (raid times, loot rules, week, rosters, recruitment), in the visitor's language. `/g/<name>/` leads there. A guild with private runs keeps `/g/<name>/` as its one page. The Worker must be live before the bot: the old Worker answers an error to the new redirect |
+| 3 | **Member counts** | "Members on Guilded" (people Guilded knows from the guild's Discord) and "Characters in the guild" (Blizzard's guild list, alts included) |
+| 4 | **Home page scores** | "score 358" with one line on what it means, and a line under the sample card about its "+41" |
+| 5 | **Names** | No last name printed twice on duels, player and run pages; no doubled first name on Race to 60 and in the role grades' data; cut-off first letters put back for a character Guilded knows ("Nø ubt" shows as "Nø Ðøubt") |
+
+**Left from these five:**
+
+- **Addon, after 10.4.0:** `capitalized()` in `addon/Guilded/Util.lua` (and its copies in GuildedDuels and GuildedDungeons, and `Core.lua` line 82) takes the first byte of a name, so a first letter such as Ð or É is lost at each pass. It must take the whole first letter. Until then new runs keep arriving with cut names, and the website repairs only what it shows.
+- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done.
+- **Phone app:** the week's top runs print a bare score (`mobile/src/stats/StatsTab.tsx`, `SummaryCard`): add the word "score". The app's public guild page asks for `/g/<name>/guild.json`, which the website answers with 404 because the Worker does not forward that address (`worker/index.mjs`, `guildPage`).
+
+**Smaller fixes from the same review, not started** (numbers kept; the ones built above are marked):
 
 1. Overview: name what each podium number counts, and drop the duel and PvP podiums until there is more to show.
 2. Overview, latest runs: show the bosses killed, so a short boss-skip run does not read like a record.
 3. Role grades: the board asks for 3 dungeons, a player's own page shows a grade from 1. Use one rule.
-4. Role grades and Race to 60: names should open the player's page, and letters like ø and ð should not be lost.
-5. Duels: some last names print twice.
+4. Role grades and Race to 60: names should open the player's page.
+5. *(built above)*
 6. PvP: the busiest zone can read "Unknown zone (2482)".
-7. Guild page: two member counts (Guilded's list and the Armory) without a label; some dungeons listed twice; one guild has two pages.
+7. Guild page: some dungeons are listed twice.
 8. "Get your guild on this board": hide it for guilds that are already there.
 9. Recruitment: send people to Find a guild while its sections are empty.
-10. Home: say what the number beside a top run is, and use a sample a single run can score.
+10. *(built above)*
 11. The WoW Forever hub and the Forever edition page repeat Download and Leaderboards: merge them.
 12. Download and the install guide disagree on installing one addon or both.
 13. Support says every server needs approval, other pages say Guilded Lite works right away.
-14. About and Terms say ads wait for a consent choice, the privacy page says basic ads show before it. They should match.
+14. *(built above)*
 15. French: article cards and "À propos" open English pages.
 
 **Two scoring questions, waiting for Kevin, not started:**

@@ -190,13 +190,16 @@ function loot.label(mode)
 end
 
 -- The +1 count of the running raid: how many main-spec items a player won in it. An off-spec win
--- never counts; an award recorded without an answer does (the bot counts the same way).
+-- never counts, nor one given to somebody who did not ask for it (enchanter, bank), nor one taken
+-- back with /guilded void loot. A plain /guilded loot does count (the bot counts the same way).
+-- Kept on the PC of the officer who hands out the loot: one officer does it for the whole raid.
 function loot.plusOnes(name)
   local raid, d = ns.getActiveRaid and ns.getActiveRaid(), ns.getDb and ns.getDb()
   if not (raid and raid.id and d and name) then return 0 end
   local count = 0
   for _, row in pairs(d.loot or {}) do
-    if type(row) == "table" and row.raid == raid.id and row.player == name and row.response ~= "offspec" then count = count + 1 end
+    if type(row) == "table" and row.raid == raid.id and row.player == name and not row.voided
+      and row.response ~= "offspec" and row.response ~= "other" then count = count + 1 end
   end
   return count
 end
@@ -392,6 +395,8 @@ function loot.drop(args)
   elseif mode == "MS_OS_PLUS1" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end
     if not (ns.council and ns.council.startMainOff) then ns.message(L("Priority loot is not loaded.")) return end
+    -- The +1 count belongs to a raid: without one every player would stay at 0 all night.
+    if ns.getActiveRaid and not ns.getActiveRaid() then ns.message(L("Start the raid first with /guilded start: the +1 count is kept per raid.")) return end
     ns.council.startMainOff(item, seconds)
   elseif mode == "PRIORITY" then
     if not moduleOn("council") then ns.message(L("Loot council is off (/guilded modules).")) return end

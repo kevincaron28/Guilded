@@ -295,8 +295,9 @@ export function parseAddonExportDatabase(database, realm) {
       ...(row.at ? { awardedAt: row.at } : {}),
       ...(row.raid ? { raidRef: row.raid } : {}),
       ...(row.pricing ? { pricing: row.pricing } : {}),
-      // MS > OS rolls, +1: whether the win counts as a +1 (main spec) or not.
-      ...(row.response === "main" || row.response === "offspec" ? { response: row.response } : {}),
+      // MS > OS rolls, +1: main counts as a +1, offspec and other (enchanter, bank) do not. Voided: /guilded void loot.
+      ...(["main", "offspec", "other"].includes(row.response) ? { response: row.response } : {}),
+      ...(row.voided ? { voided: true } : {}),
       ...(row.boss ? { boss: row.boss } : {})
     });
   }

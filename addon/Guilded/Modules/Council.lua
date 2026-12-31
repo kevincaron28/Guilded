@@ -455,6 +455,7 @@ awardSession = function(args)
   local gp = math.floor(tonumber(args[2]) or session.price or 0)
   local answer = session.responses[name]
   local offspecAnswer = answer and answer.tier == "os"
+  local mainWin = answer and answer.tier == "want"
   local offspecWin = not tonumber(args[2]) and session.price and answer and answer.tier == "os"
   if offspecWin then gp = math.floor(session.price * (tonumber(session.offspec) or 50) / 100 + 0.5) end
   if gp < 0 or gp > MAX_GP then ns.message(L("That GP is out of range.")); return end
@@ -467,7 +468,8 @@ awardSession = function(args)
   end
   if session.kind == "msos" then
     gp = 0
-    ns.lootAwardResponse = offspecAnswer and "offspec" or "main"
+    -- Only somebody who asked for it as main spec gets a +1: not the enchanter or the bank it was handed to.
+    ns.lootAwardResponse = offspecAnswer and "offspec" or (answer and answer.tier == "want" and "main") or "other"
     if session.rollStarted and ns.lootRoll then ns.lootRoll.session = nil end
   end
   ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. item .. " " .. gp)
@@ -478,7 +480,7 @@ awardSession = function(args)
     announce(string.format(L("%s goes to %s for %d GP."), session.item, name, gp) .. (offspecWin and (" " .. L("(off-spec)")) or ""))
   elseif session.kind == "msos" then
     announce(string.format(L("%s goes to %s."), session.item, name) .. " " ..
-      (offspecAnswer and L("(off-spec)") or string.format(L("%s is now at +%d."), name, math.max(1, plusOnesFor(name)))))
+      (offspecAnswer and L("(off-spec)") or mainWin and string.format(L("%s is now at +%d."), name, plusOnesFor(name)) or L("(no +1)")))
   else
     announce(string.format(L("%s goes to %s."), session.item, name))
   end

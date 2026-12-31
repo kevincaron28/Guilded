@@ -399,6 +399,16 @@ describe("Council.lua MS > OS rolls, +1", () => {
     expect(s.run("return SENT[#SENT]")).toContain("(off-spec)");
   });
 
+  it("an item handed to somebody who did not ask for it is not a +1", () => {
+    const s = msos();
+    say(s, "Bob", "want"); say(s, "Eve", "pass");
+    council(s, "close");
+    council(s, "award Zed"); // the enchanter: no answer at all
+    expect(s.run("return RAN[1]")).toBe("loot Zed Sword 0|other");
+    expect(s.run("return SENT[#SENT]")).toContain("(no +1)");
+    expect(s.run("return SENT[#SENT]")).not.toContain("is now at");
+  });
+
   it("a player's popup says MS > OS instead of a price", () => {
     const s = withCouncil("RAID", false);
     addon(s, "Boss", "OPENP|77|60|0|Sword");

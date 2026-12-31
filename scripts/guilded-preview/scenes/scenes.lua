@@ -263,5 +263,16 @@ end
 -- A core with soft reserves: the page is listed only then.
 scene("page-reserves-core", page("Reserves", function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
   NS.getSettings().lootMode = "RESERVE"; NS.onLootChange(); NS.windowState().selectTabByName("Reserves") end))
+-- Items still to hand over and a message on the window's own line: in 10.4.0, from the fourth item on, the lines about them lay on it.
+scene("page-loot-trade-waiting", page("Loot", function()
+  if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  for _, trade in ipairs(NS.loot.openTrades()) do trade.done = true end
+  NS.getSettings().lootMode = "EPGP"; NS.onLootChange()
+  for i, name in ipairs({ "Lionheart Helm", "Halo of Transcendence", "Brutality Blade", "Band of Accuria" }) do
+    NS.loot.addTrade({ link = "|cffa335ee|Hitem:" .. 12639 + i .. "::|h[" .. name .. "]|h|r", holder = ROSTER[7][1], winner = ROSTER[i + 1][1], at = NOW - i * 20 * 60 })
+  end
+  NS.windowState().selectTabByName("Loot")
+  NS.message(NS.L("Bidding is already running for %s. Award or cancel it first."):format("Lionheart Helm"))
+end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

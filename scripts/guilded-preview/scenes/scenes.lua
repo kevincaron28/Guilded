@@ -130,6 +130,15 @@ scene("window-leader-3-raid", leader(3))
 scene("window-leader-3-raid-done", leader(3, function() NS.leaderSetup.addRaid(NS.L("Raid night")) end))
 scene("window-leader-4-share", leader(4))
 scene("window-leader-member", popup(function() local rank = NS.isOfficer; NS.isOfficer = function() return false end; NS.getDb().setupWizard = nil; NS.firstRunSetup.open(); NS.isOfficer = rank end))
+-- Items to hand over (Modules/Trades.lua): three this player carries, two that others hold.
+scene("window-trades", popup(function()
+  local function epic(id, name) return "|cffa335ee|Hitem:" .. id .. "::|h[" .. name .. "]|h|r" end
+  for _, t in ipairs({ { 12640, "Lionheart Helm", "Nora Lightwell", 2, 20 }, { 18814, "Choker of the Fire Lord", "Nora Lightwell", 5, 95 }, { 17063, "Band of Accuria", "Nora Lightwell", 2, 45 },
+    { 16921, "Halo of Transcendence", ROSTER[7][1], 3, 60 }, { 18832, "Brutality Blade", ROSTER[8][1], 9, 130 } }) do
+    NS.loot.addTrade({ link = epic(t[1], t[2]), holder = t[3], winner = ROSTER[t[4]][1], at = NOW - t[5] * 60 })
+  end
+  NS.trades.open()
+end))
 scene("window-setup", popup(function() NS.options.openSetup() end))
 scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
 scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
@@ -242,5 +251,8 @@ scene("page-council-rows", page("Council", function() NS.getSettings().lootMode 
   NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.council.addResponse("Oona Brackenfoot", "bis", "Helm of Wrath (76)"); NS.council.addResponse("Alder Ashwood", "bis", "Lionheart Helm (56)")
   NS.council.addResponse("Thorga Wolfheart", "up", ""); NS.council.addResponse("Petit Voleur", "os", ""); NS.council.addResponse("Bastien Mistral", "pass", ""); NS.commandHandlers["council"]({ "close" })
   NS.council.addVote("Nora Lightwell", NS.council.current.id, "Oona Brackenfoot"); NS.onLootChange(); NS.windowState().selectTabByName("Council") end))
+-- A core with soft reserves: the page is listed only then.
+scene("page-reserves-core", page("Reserves", function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  NS.getSettings().lootMode = "RESERVE"; NS.onLootChange(); NS.windowState().selectTabByName("Reserves") end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

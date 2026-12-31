@@ -645,6 +645,12 @@ local function buildEpgpPage(page)
     "Opens the Guilded window on its Loot page. The guild window has no Loot tab.")
 end
 
+-- Opens the list of items still to hand over (Modules/Trades.lua); on every page where an officer awards loot.
+local function tradesButton(page, x, y)
+  return tip(at(newButton(page, "To hand over", 120, function() if ns.trades then ns.trades.open() end end), page, x, y),
+    "Items that went to somebody else than the player who carries them, with a Trade button each.")
+end
+
 -- Loot: GP bidding on an item, or giving it directly at a set price.
 local function buildLootPage(page)
   at(newLabel(page, "Item (click the box, then shift-click the item)"), page, 0, 0)
@@ -717,6 +723,7 @@ local function buildLootPage(page)
 
   -- Epic items seen dropping (Loot.lua): one click starts each the way this core decides loot.
   at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -342)
+  tradesButton(page, 220, -336)
   ui.dropRows = {}
   for i = 1, 4 do
     local y = -358 - (i - 1) * 20
@@ -875,10 +882,12 @@ local function buildReservePage(page)
     local text = itemText()
     if text then run("reserve roll " .. text) end
   end), page, 0, -110), true)
-  forModule("reserve", at(newButton(page, "Award to selected Player", 170, function()
+  local award = forModule("reserve", at(newButton(page, "Award to selected Player", 170, function()
     local text, name = itemText(), needPlayer()
     if text and name then run("reserve award " .. name .. " " .. text) ui.reserveItemBox:SetText("") end
   end), page, 176, -110), true)
+  local trades = forModule("reserve", tradesButton(page, 352, -110), true)
+  if trades.ClearAllPoints then trades:ClearAllPoints(); trades:SetPoint("LEFT", award, "RIGHT", 6, 0) end
 
   ui.reserveStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146)
   ui.reserveStatus:SetWidth(PAGE_WIDTH)
@@ -917,6 +926,7 @@ local function buildCouncilPage(page)
   at(newLabel(page, "GP", "GameFontNormalSmall"), page, 200, -114)
   ui.councilGpBox = at(newEdit(page, 50, true), page, 226, -110)
   ui.councilGpBox:SetText("0")
+  tradesButton(page, 300, -110)
   at(newButton(page, "Award selected Player", 160, function()
     local name = needPlayer()
     if name then run("council award " .. name .. " " .. (tonumber(ui.councilGpBox:GetText()) or 0)) ui.councilItemBox:SetText("") end

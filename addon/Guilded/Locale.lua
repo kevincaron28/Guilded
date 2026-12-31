@@ -8,6 +8,24 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "\195\128 remettre",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Les objets attribu\195\169s \195\160 quelqu'un d'autre que le joueur qui les porte, avec un bouton \195\137changer pour chacun.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s n'est pas dans tes sacs.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s n'est pas dans ton groupe. Cible ce joueur et clique encore sur \195\137changer.",
+  ["Walk up to %s, then press Trade again."] = "Approche-toi de %s, puis clique encore sur \195\137changer.",
+  ["Handed over: %s to %s."] = "Remis : %s \195\160 %s.",
+  ["Items to hand over"] = "Objets \195\160 remettre",
+  ["Nothing to hand over."] = "Rien \195\160 remettre.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Tu portes ces objets. Place-toi \195\160 c\195\180t\195\169 du gagnant et clique sur \195\137changer.",
+  ["Others carry these. They have been told."] = "D'autres joueurs portent ces objets. On les a pr\195\169venus.",
+  ["Trade"] = "\195\137changer",
+  ["Put it in"] = "Y mettre",
+  ["held by %s"] = "chez %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "L'objet se place tout seul dans l'\195\169change. Tu v\195\169rifies et tu acceptes, comme d'habitude.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - les objets que tu dois encore remettre \195\160 leur gagnant, avec un bouton \195\137changer pour chacun",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s a attribu\195\169 %s \195\160 %s. C'est toi qui l'as : clique sur \195\137changer dans la fen\195\170tre quand tu es \195\160 c\195\180t\195\169.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1 : la sp\195\169 principale avant la secondaire ; qui a le moins gagn\195\169 dans ce raid passe d'abord, et une \195\169galit\195\169 se joue aux d\195\169s.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -1732,6 +1750,24 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "Zu \195\188bergeben",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Gegenst\195\164nde, die an jemand anderen gingen als an den, der sie tr\195\164gt, jeweils mit einem Handeln-Knopf.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s ist nicht in deinen Taschen.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s ist nicht in deiner Gruppe. W\195\164hle die Person als Ziel und dr\195\188cke noch einmal Handeln.",
+  ["Walk up to %s, then press Trade again."] = "Geh zu %s und dr\195\188cke noch einmal Handeln.",
+  ["Handed over: %s to %s."] = "\195\156bergeben: %s an %s.",
+  ["Items to hand over"] = "Gegenst\195\164nde zu \195\188bergeben",
+  ["Nothing to hand over."] = "Nichts zu \195\188bergeben.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Du tr\195\164gst diese Gegenst\195\164nde. Stell dich neben den Gewinner und dr\195\188cke Handeln.",
+  ["Others carry these. They have been told."] = "Andere tragen diese Gegenst\195\164nde. Sie wissen Bescheid.",
+  ["Trade"] = "Handeln",
+  ["Put it in"] = "Hineinlegen",
+  ["held by %s"] = "bei %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "Der Gegenstand wird f\195\188r dich in den Handel gelegt. Du pr\195\188fst und nimmst an, wie immer.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - Gegenst\195\164nde, die du ihrem Gewinner noch geben musst, jeweils mit einem Handeln-Knopf",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s hat %s an %s vergeben. Du tr\195\164gst es: Dr\195\188cke im Fenster Handeln, wenn du daneben stehst.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: Hauptspezialisierung vor Zweitspezialisierung; wer in diesem Raid weniger gewonnen hat, kommt zuerst, bei Gleichstand wird gew\195\188rfelt.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -5005,6 +5041,24 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Trade button: the pages that open the list.
+  ["To hand over"] = "Por entregar",
+  ["Items that went to somebody else than the player who carries them, with a Trade button each."] = "Objetos que fueron para alguien distinto de quien los lleva, con un bot\195\179n Comerciar para cada uno.",
+  -- Trade button for items still to hand over (Modules/Trades.lua).
+  ["%s is not in your bags."] = "%s no est\195\161 en tus bolsas.",
+  ["%s is not in your group. Target them and press Trade again."] = "%s no est\195\161 en tu grupo. Selecciona a esa persona y pulsa Comerciar otra vez.",
+  ["Walk up to %s, then press Trade again."] = "Ac\195\169rcate a %s y pulsa Comerciar otra vez.",
+  ["Handed over: %s to %s."] = "Entregado: %s a %s.",
+  ["Items to hand over"] = "Objetos por entregar",
+  ["Nothing to hand over."] = "Nada que entregar.",
+  ["You carry these. Stand next to the winner and press Trade."] = "Llevas estos objetos. Ponte junto al ganador y pulsa Comerciar.",
+  ["Others carry these. They have been told."] = "Otros llevan estos objetos. Ya se les avis\195\179.",
+  ["Trade"] = "Comerciar",
+  ["Put it in"] = "Ponerlo",
+  ["held by %s"] = "lo tiene %s",
+  ["The item goes into the trade for you. You check it and accept, as always."] = "El objeto se pone solo en el comercio. T\195\186 lo revisas y aceptas, como siempre.",
+  ["/guilded trades - items you still have to hand to their winner, with a Trade button each"] = "/guilded trades - objetos que a\195\186n debes entregar a su ganador, con un bot\195\179n Comerciar para cada uno",
+  ["%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."] = "%s dio %s a %s. Lo llevas t\195\186: pulsa Comerciar en la ventana cuando est\195\169s al lado.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled."] = "MS > OS, +1: la especializaci\195\179n principal antes que la secundaria; quien gan\195\179 menos en esta banda va primero, y un empate se tira a dados.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).

@@ -2351,7 +2351,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const ranking = matched.length ? rankList({ name: t("Player", "Joueur"), value: t("Rating", "Cote"), extra: [{ label: t("W–L", "V–D") }, { label: t("Win rate", "Taux") }, { label: t("Streak", "Série") }, { label: t("Last duel", "Dernier duel"), num: false }] },
       matched.slice(0, 100).map((row): RankRow => ({ rank: row.rank ? rankCell(row.rank) : "·", main: `<span id="p-${escapeHtml(row.key)}">${person(row.name, row.className, row.realm, row.key)}</span>`,
         sub: [row.className ? `<span class="class-name c-${classSlug(row.className)}">${escapeHtml(classLabel(row.className, lang))}</span>` : "", row.level ? `${t("level", "niveau")} ${row.level}` : "", guildCells.get(row.key) ?? ""].filter(Boolean).join(" · "),
-        phone: t(`${row.wins} won, ${row.losses} lost`, `${row.wins} gagnés, ${row.losses} perdus`),
+        phone: t(`${row.wins} won, ${row.losses} lost`, `${row.wins} gagné${row.wins > 1 ? "s" : ""}, ${row.losses} perdu${row.losses > 1 ? "s" : ""}`),
         value: row.placement ? `<span class="muted" style="font-size:14px">${t("placement", "placement")} ${row.placement.duels}/${row.placement.needDuels}</span>` : String(Math.round(row.score)), valueClass: "score",
         extra: [`${row.wins}–${row.losses}`, percent(row.winRate), streakText(row.streak), date(row.lastAt)], rowClass: `rk${classBorder(classSlug(row.className))}` })))
       : q && board.rows.length ? "" : `<p class="muted">${t("No duel recorded for these filters yet.", "Aucun duel enregistré pour ces filtres.")}</p>`;

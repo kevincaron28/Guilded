@@ -29,6 +29,8 @@ export interface SignupAnswerJob {
   characterId?: string;
   kind?: "M" | "R";
   roleGuessed?: true;
+  /** (31 Dec 2026) "I'll be late" pressed on or off in game; absent: not touched. */
+  late?: boolean;
 }
 
 export interface SignupAnswerSummary {
@@ -54,7 +56,8 @@ export function planSignupAnswers(answers: readonly AddonSignupAnswer[], charact
     if (earlier && Date.parse(earlier.at) >= answer.at.getTime()) continue;
     jobs.set(key, { raidId: answer.raidId, memberId: character.memberId, status: answer.status, ...(answer.role ? { role: answer.role } : {}), at: answer.at.toISOString(),
       ...(answer.lead === true && answer.status === "ACCEPTED" ? { lead: true as const } : {}),
-      characterId: character.id, ...(answer.kind && answer.role === "DPS" ? { kind: answer.kind } : {}), ...(answer.roleGuessed ? { roleGuessed: true as const } : {}) });
+      characterId: character.id, ...(answer.kind && answer.role === "DPS" ? { kind: answer.kind } : {}), ...(answer.roleGuessed ? { roleGuessed: true as const } : {}),
+      ...(typeof answer.late === "boolean" && answer.status !== "DECLINED" ? { late: answer.late } : {}) });
   }
   return [...jobs.values()];
 }
@@ -100,11 +103,21 @@ async function applyAnswers(database: PrismaClient, guildId: string, jobs: reado
         const role = (job.role ?? existing?.role ?? "DPS") as RaidRole;
         const wantMaybe = job.status === "TENTATIVE";
         const guessed = job.roleGuessed === true;
-        const same = existing && existing.role === role && (existing.roleGuessed ?? false) === guessed && !job.kind && (wantMaybe ? existing.status === "MAYBE" : ACTIVE.has(existing.status));
-        if (same) { summary.unchanged++; continue; }
+        const same = existing && existing.role === role && ((existing.roleGuessed ?? false) === guessed || job.late !== undefined) && !job.kind && (wantMaybe ? existing.status === "MAYBE" : ACTIVE.has(existing.status));
+        // "I'll be late" on an answer that otherwise stands: only the mark changes, the player keeps their place in the order.
+        const setLate = async () => {
+          if (job.late === undefined || Date.now() - at > LEAD_REQUEST_MS) return false;
+          const { count } = await database.raidSignup.updateMany({ where: { raidId: job.raidId, memberId: job.memberId, late: !job.late, status: { not: "CANCELLED" } }, data: { late: job.late } });
+          return count > 0;
+        };
+        if (same) {
+          if (await setLate()) { summary.applied++; summary.changedRaidIds.push(job.raidId); } else summary.unchanged++;
+          continue;
+        }
         const byCharacter = (await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } }))?.characterSignups ?? false;
         await raids.signup(job.raidId, guildId, job.memberId, role, wantMaybe ? "MAYBE" : "AVAILABLE", byCharacter ? job.characterId : undefined, true, false, { roleGuessed: guessed });
         if (role === "DPS" && job.kind) await pickDpsKind(database, raids, job.raidId, guildId, job.memberId, job.characterId, job.kind === "M" ? "MELEE" : "RANGED");
+        await setLate();
       }
       summary.applied++;
       summary.changedRaidIds.push(job.raidId);
@@ -129,14 +142,15 @@ export function discordName(value: string | null | undefined): string {
 }
 
 /** One raid's answers as the addon shows them: compact rows, nearest raids only. */
-/** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec tells (services/dps-kind.ts); left out otherwise. */
-export interface AddonRaidSignup { name: string; role: "T" | "H" | "D"; class: string; status: "S" | "M" | "W"; at: number; kind?: "M" | "R" }
+/** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec tells (services/dps-kind.ts); left out otherwise.
+ *  `late`: the player said they will be late. */
+export interface AddonRaidSignup { name: string; role: "T" | "H" | "D"; class: string; status: "S" | "M" | "W"; at: number; kind?: "M" | "R"; late?: true }
 
 const ROLE_LETTER = { TANK: "T", HEALER: "H", DPS: "D" } as const;
 const STATUS_LETTER = { SIGNED_UP: "S", MAYBE: "M", WAITLISTED: "W" } as const;
 
 export function addonSignupRows(signups: readonly {
-  role: string; status: string; signedUpAt: Date; characterName?: string | null; spec?: string | null;
+  role: string; status: string; signedUpAt: Date; characterName?: string | null; spec?: string | null; late?: boolean;
   character?: { name: string; className: string } | null;
   member?: { displayName?: string | null; characters?: readonly { name: string; className: string }[] } | null;
 }[], limit = 40): AddonRaidSignup[] {
@@ -151,7 +165,7 @@ export function addonSignupRows(signups: readonly {
     if (!letter || !role || !name) continue;
     const kind = role === "D" ? dpsKind(character?.className, signup.spec) : null;
     rows.push({ name: name.slice(0, 40), role, class: (character?.className ?? "").toUpperCase().replace(/[^A-Z]/g, ""), status: letter, at: Math.floor(signup.signedUpAt.getTime() / 1000),
-      ...(kind ? { kind: kind === "MELEE" ? "M" as const : "R" as const } : {}) });
+      ...(kind ? { kind: kind === "MELEE" ? "M" as const : "R" as const } : {}), ...(signup.late ? { late: true as const } : {}) });
     if (rows.length >= limit) break;
   }
   return rows;

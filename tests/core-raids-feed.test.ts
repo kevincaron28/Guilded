@@ -8,6 +8,8 @@ const secret = { coreId: "core", createdBy: "a-boss", core: { name: "Pull", memb
 let raids = [raid("private", "Core night", secret), raid("open", "Open night", { scheduledAt: new Date(soon.getTime() + 60_000) })];
 /** Raids the "who may see it" read (raidViewers, the one asking for running raids too) missed. */
 const unread = new Set<string>();
+/** Raids an officer pressed Recruit for just before that same read, after the raid list was read. */
+const recruited = new Set<string>();
 type Where = { id?: string; status?: { in?: string[] } | string; AND?: unknown[] };
 const visible = (where: Where) => raids.filter((row) => (!where.id || row.id === where.id) && where.status !== "CANCELLED" && (!where.AND || !row.coreId || row.recruitingAt));
 vi.mock("../src/database.js", () => {
@@ -16,7 +18,8 @@ vi.mock("../src/database.js", () => {
     if (model === "$transaction") return async (fn: (tx: unknown) => unknown) => fn(prisma);
     if (model.startsWith("$")) return async () => [];
     return new Proxy({}, { get: (_t, method) => async (args: { where: Where }) => {
-      if (model === "raid" && method === "findMany") return visible(args.where).filter((row) => typeof args.where.status !== "object" || !unread.has(row.id));
+      if (model === "raid" && method === "findMany") return visible(args.where).filter((row) => typeof args.where.status !== "object" || !unread.has(row.id))
+        .map((row) => typeof args.where.status === "object" && recruited.has(row.id) ? { ...row, recruitingAt: new Date() as never } : row);
       if (model === "raid" && method === "findFirst") return visible(args.where)[0] ?? null;
       const m = String(method);
       return m === "findMany" || m === "groupBy" ? [] : m.startsWith("aggregate") ? {} : m === "count" ? 0 : null;
@@ -56,6 +59,19 @@ describe("a private core raid in the companion feed", () => {
     const rows = async (id: string) => ((await feed(id, { officer: true })).answer.coreRaids ?? []) as { make?: true; invite?: string[] }[];
     expect((await rows("boss"))[0]).toMatchObject({ make: true, invite: ["Thrall"] });
     expect((await rows("other"))[0]).not.toHaveProperty("invite");
+  });
+
+  it("names who of the core has not answered to that core only, never beside a raid the whole guild sees", async () => {
+    const core = ((await feed("raider")).answer.coreRaids ?? []) as { silent?: string[] }[];
+    expect(core[0]?.silent).toEqual(["Thrall"]);
+    expect((await feed("stranger")).text).not.toContain("silent");
+    // Recruit was pressed between the two reads: the list read before it does not follow the raid out to the guild.
+    recruited.add("private");
+    const out = await feed("stranger");
+    recruited.clear();
+    expect(out.raids).toEqual(["private", "open"]);
+    expect(out.text).not.toContain("silent");
+    expect(out.text).not.toContain("Thrall");
   });
 
   it("is in the phone's one list for the core only: a phone makes no in-game events", async () => {

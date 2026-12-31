@@ -256,7 +256,9 @@ export const addonSignupAnswerSchema = z.object({
   lead: z.boolean().optional(),
   // (11 Dec 2026) The sign-up panel: melee (M) or ranged (R) for DPS, and a role guessed by the addon that the player did not confirm.
   kind: z.enum(["M", "R"]).optional(),
-  roleGuessed: z.boolean().optional()
+  roleGuessed: z.boolean().optional(),
+  // (31 Dec 2026) "I'll be late" pressed on (true) or off (false); absent: not touched.
+  late: z.boolean().optional()
 });
 
 export type AddonSignupAnswer = z.infer<typeof addonSignupAnswerSchema>;

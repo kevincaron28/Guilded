@@ -168,6 +168,10 @@ function appServer(dir: string, port: number) {
       const types: Record<string, string> = { ...mime, ".html": "text/html; charset=utf-8", ".wasm": "application/wasm", ".json": "application/json" };
       response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }); response.end(readFileSync(file)); return;
     }
+    if (/^\/g\/[a-z0-9-]+\/guild\.json$/.test(url.pathname)) { // sample cores: the live website answers 404 here until its front door passes this address
+      const core = { name: "Core One", description: null, realm: null, schedule: "Wednesday 19:00", timezone: "America/Toronto", lootMode: "EPGP", decayPercent: 0.1, minEp: 0,
+        roster: [{ name: "Sample Tank", className: "WARRIOR", role: "TANK", bench: false, trial: false }, { name: "Sample Healer", className: "PRIEST", role: "HEALER", bench: false, trial: false }, { name: "Sample Mage", className: "MAGE", role: "DPS", bench: false, trial: true }], ranking: [{ name: "Sample Tank", ep: 100, gp: 50, pr: 2 }, { name: "Sample Mage", ep: 80, gp: 50, pr: 1.6 }] };
+      response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ slug: "sample", name: "Sample guild", language: "en", intro: "What officers wrote about the guild.", edition: "forever", sections: ["cores", "rosters", "rankings"], recruitment: null, dungeonPage: null, cores: [core], dungeons: null, recap: null, armory: null })); return; }
     if (liveOnly.test(url.pathname)) { const res = await fetch(LIVE + url.pathname + url.search, { headers: { "user-agent": "Mozilla/5.0 (preview build check)" } }); response.writeHead(res.status, { "content-type": res.headers.get("content-type") ?? "text/plain" }); response.end(Buffer.from(await res.arrayBuffer())); return; }
     const file = resolve(root, "." + decodeURIComponent(url.pathname));
     if (mime[extname(file)] && file.startsWith(root) && existsSync(file)) { response.writeHead(200, { "content-type": mime[extname(file)]! }); response.end(readFileSync(file)); return; }
@@ -213,7 +217,7 @@ if (process.env.APP_PREVIEW) {
       await step("wing-pick", () => press(lang === "fr" ? /Main Gate|Porte|Toutes/ : /Wing|Gate|All wings/));
       await step("players", () => tab(W.players)); await step("filters", () => press(W.filters)); await step("role", () => press(W.role));
       await step("search", () => words2("☆ " + W.follow)); await step("player", async () => { await press(W.players).catch(() => {}); await press(new RegExp(first)); }); await step("gear", async () => { await words2(W.gear); await page.waitForTimeout(2500); });
-      await step("guilds", async () => { await press(W.back); await tab(W.guilds); });
+      await step("guilds", async () => { await press(W.back); await tab(W.guilds); }); await step("guild", async () => { await press(/bec Gold/); await page.waitForTimeout(1200); }); await press(W.back).catch(() => {});
       for (const key of ["raids", "pvp", "duels", "race", "roles"] as const) await step(key, async () => { await page.getByRole("tab").filter({ visible: true }).nth(4).click({ timeout: 8000 }); await words2(W[key]); await page.waitForTimeout(1200); });
     }
     await context.close();

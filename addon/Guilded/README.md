@@ -118,6 +118,7 @@ After login, an officer (guild rank 0 or 1 by default) can use:
 /guilded raidcheck
 /guilded supplies
 /guilded raidrecap
+/guilded graveyard
 /guilded enchants
 /guilded slots level 60
 /guilded snapshot pre-pull

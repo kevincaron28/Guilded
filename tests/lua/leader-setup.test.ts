@@ -140,12 +140,12 @@ describe("who gets the guild leader pages", () => {
 });
 
 describe("walking the pages", () => {
-  it("goes through the four pages and on to the member steps at the companion", () => {
+  it("goes through the five pages and on to the member steps at the companion", () => {
     const s = addon();
     s.run(`NS.runCommand("setup"); press(button("Yes, set up my guild"))`);
     const seen: string[] = [];
-    for (let i = 0; i < 4; i++) { seen.push(at(s) + " " + s.run(`return F().counter.text`)); s.run(`press(F().next)`); }
-    expect(seen).toEqual(["leader:bot Step 1 of 4", "leader:loot Step 2 of 4", "leader:raid Step 3 of 4", "leader:share Step 4 of 4"]);
+    for (let i = 0; i < 5; i++) { seen.push(at(s) + " " + s.run(`return F().counter.text`)); s.run(`press(F().next)`); }
+    expect(seen).toEqual(["leader:bot Step 1 of 5", "leader:loot Step 2 of 5", "leader:raid Step 3 of 5", "leader:officers Step 4 of 5", "leader:share Step 5 of 5"]);
     expect(at(s)).toBe("nil:companion");
     expect(s.run(`return tostring(M.asks())`)).toBe("false");
     // Walking through sent and changed nothing.
@@ -156,7 +156,7 @@ describe("walking the pages", () => {
     const s = addon();
     s.run(`NS.runCommand("setup"); press(button("Yes, set up my guild")); press(F().back)`);
     expect(at(s)).toBe("nil:welcome");
-    s.run(`NS.getDb().setupWizard.done = true; NS.runCommand("setup leader"); W.go(4)`);
+    s.run(`NS.getDb().setupWizard.done = true; NS.runCommand("setup leader"); W.go(5)`);
     expect(s.run(`return F().next.text`)).toBe("Finish");
     s.run(`press(F().next)`);
     expect(s.run(`return tostring(W.isOpen())`)).toBe("false");
@@ -358,23 +358,37 @@ describe("the raid night page", () => {
   });
 });
 
-// Only the guild master and the rank below open the officer tools, and a change counts on one PC (10.4.0 says so plainly).
-describe("who the officer tools are for", () => {
-  it("tells the guild leader on the last page, and a lower officer what to ask for", () => {
+// Which guild ranks are officers in Guilded: the guild master ticks them here and everybody's addon follows (Modules/OfficerRanks.lua).
+describe("the officers page", () => {
+  const RANKS = `RANK_NAMES = { "Guild Master", "Officer", "Veteran", "Member", "Initiate" }
+    function GuildControlGetNumRanks() return #RANK_NAMES end
+    function GuildControlGetRankName(i) return RANK_NAMES[i] end
+    local set = NS.getSettings(); set.officerRanks, set.officers, set.officerShare = { [0] = true, [1] = true }, {}, nil`;
+
+  it("gives the guild master one tick per rank, and is done once they picked", () => {
     const s = addon();
-    s.run(`NS.runCommand("setup leader"); W.go(4)`);
-    expect(s.run(`return F().body.text`)).toContain("Give your officers that second rank in the guild window.");
-    s.run(`CHAT_LOG = {}; NS.runCommand("officer rank 2 on")`);
-    expect(s.chat().join("\n")).toContain("This counts on this PC only.");
-    s.run(`NS.runCommand("officer rank 2 off"); RANK = 2; CHAT_LOG = {}; NS.runCommand("start Test")`);
-    expect(s.chat().join("\n")).toContain("Ask your guild master for that rank.");
+    s.run(`${RANKS}; NS.runCommand("setup leader"); W.go(4)`);
+    expect(at(s)).toBe("leader:officers");
+    expect(s.run(`return F().body.text`)).toContain("Tick the guild ranks that may do that.");
+    expect(s.run(`local out = {}; for _, name in ipairs({ "Officer", "Veteran", "Member", "Initiate" }) do for _, f in ipairs(FRAMES) do if f.text == name and f.shown then out[#out + 1] = name break end end end return table.concat(out, ",")`)).toBe("Officer,Veteran,Member,Initiate");
+    expect(s.run(`return tostring(M.stepDone("officers"))`)).toBe("false");
+    s.run(`local row; for _, f in ipairs(FRAMES) do if rawget(f, "rank") == 2 then row = f end end; row.GetChecked = function() return true end; row.scripts.OnClick(row)`);
+    expect(s.run(`return tostring(M.stepDone("officers")) .. " " .. F().body.text`)).toMatch(/^true .*Officer ranks now: Guild Master, Officer, Veteran\./s);
+  });
+
+  it("shows an officer the ranks without the ticks, and tells a lower rank who to ask", () => {
+    const s = addon();
+    s.run(`${RANKS}; RANK = 1; NS.runCommand("setup leader"); W.go(4)`);
+    expect(s.run(`return M.render(F(), "officers", 100) .. " " .. F().body.text`)).toMatch(/^0 .*Only the guild master picks them\. Officer ranks now: Guild Master, Officer\./s);
+    s.run(`RANK = 2; CHAT_LOG = {}; NS.runCommand("start Test")`);
+    expect(s.chat().join("\n")).toContain("Your guild master picks the officer ranks in Guilded");
   });
 });
 
 describe("the line for the guild", () => {
   it("goes to guild chat once, from its button", () => {
     const s = addon();
-    s.run(`NS.runCommand("setup leader"); W.go(4)`);
+    s.run(`NS.runCommand("setup leader"); W.go(5)`);
     expect(s.run(`return #SAID`)).toBe("0");
     // While the game locks chat the line stays unsent and the button stays usable.
     s.run(`C_ChatInfo.InChatMessagingLockdown = function() return true end; press(button("Share in guild chat"))`);

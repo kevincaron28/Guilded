@@ -2,7 +2,7 @@ import { COMMUNITY_MILESTONE_LABEL } from "../services/community-badge-rules.js"
 import { ActionRowBuilder, ButtonBuilder, ChannelType, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder, escapeMarkdown, type ButtonInteraction, type Guild, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction, type UserSelectMenuInteraction, MessageFlags } from "discord.js";
 import type { CommunitySeason } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
-import { asLang, type Lang } from "../i18n.js";
+import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { guildService } from "./context.js";
 import { accessibleCommunityActivities, accessibleCommunityPolls, accessibleCommunitySeasons, assertCommunityChannelAudience, communityAccess, resolveCommunitySeason } from "../services/community-access.js";
@@ -13,7 +13,7 @@ import { createCommunityService } from "../services/community.js";
 import { createParticipationService } from "../services/participation.js";
 import { participationBadge, participationRules } from "../services/participation-rules.js";
 import { eligibleParticipationMember } from "../services/participation-discord.js";
-import { parseRaidTime } from "../services/raid-time.js";
+import { discordWhen, parseRaidTime, readEnd } from "../services/raid-time.js";
 import { communityRankingLines } from "../services/community-ranking-display.js";
 import { breakdownOf, GAME_SHORT } from "../services/community-ingame.js";
 
@@ -28,6 +28,7 @@ const mineSplit = (row: Parameters<typeof breakdownOf>[0], T: (en: string, fr: s
   return `${T("Sources", "Sources")} : 💬 Discord **${split.discord}** · 🏰 ${T("Dungeons & raids", "Donjons et raids")} **${split.dungeons + (split.games["WOW"] ?? 0)}** · ⚔️ ${T("PvP", "PvP")} **${split.pvp}**${gameParts(split.games)}\n`;
 };
 import { decideNominationFromCard, postNominationCards } from "../services/nomination-cards.js";
+import { askWhen } from "./when.js";
 
 const service = createCommunityService(prisma), participation = createParticipationService(prisma);
 const say = (lang: Lang, en: string, fr: string) => lang === "fr" ? fr : en;
@@ -188,10 +189,12 @@ export async function handleCommunityHub(interaction: HubInteraction): Promise<v
     if (!["quiz", "gaming", "challenge"].includes(kind)) throw new Error("Modèle invalide / Invalid template.");
     await validateCommunityDestination(guild, season, season.announcementChannelId ?? season.channelId, actor);
     const value = (name: string) => interaction.fields.getTextInputValue(name).trim();
-    const points = Number(value("points")), endsAt = parseRaidTime(value("ends"), timezone);
+    const starts = kind === "gaming" ? await askWhen(interaction, { time: value("starts") }, { zone: timezone, lang, expired: t(lang, "when.expired") }) : undefined;
+    if (starts === null) return;
+    const points = Number(value("points")), endsAt = starts ? readEnd(value("ends"), starts.start, timezone) : parseRaidTime(value("ends"), timezone);
     const rules = kind === "quiz" ? { choices: value("choices").split(/\r?\n/).map(s => s.trim()), correct: Number(value("correct")) - 1, points } : kind === "gaming" ? { capacity: Number(value("capacity")), points } : { instructions: value("instructions"), points };
-    const row = await service.create(record.id, season.id, { kind: kind === "quiz" ? "QUIZ" : kind === "gaming" ? "EVENT" : "CHALLENGE", title: value("title"), rules, ...(kind === "gaming" ? { startsAt: parseRaidTime(value("starts"), timezone) } : {}), endsAt, actorId: actor });
-    content = `${T("Activity saved", "Activité enregistrée")} : **${escapeMarkdown(row.title)}** · <#${communityActivityChannel({ ...row, season })}>`;
+    const row = await service.create(record.id, season.id, { kind: kind === "quiz" ? "QUIZ" : kind === "gaming" ? "EVENT" : "CHALLENGE", title: value("title"), rules, ...(starts ? { startsAt: starts.start } : {}), endsAt, actorId: actor });
+    content = `${T("Activity saved", "Activité enregistrée")} : **${escapeMarkdown(row.title)}** · <#${communityActivityChannel({ ...row, season })}>\n📅 ${starts ? discordWhen({ start: starts.start, end: endsAt }, lang) : `${T("Closes", "Se ferme")} ${discordWhen({ start: endsAt, end: null }, lang)}`}`;
   } else throw new Error("Action inconnue / Unknown action.");
   await interaction.editReply({ content: content.slice(0, 1950), allowedMentions: noMentions });
 }

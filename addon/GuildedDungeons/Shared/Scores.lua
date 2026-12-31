@@ -197,6 +197,14 @@ function scores.defaultBracket(season, name, level)
   return season.brackets[1].key
 end
 
+-- The player's own score kept from the companion's copy when a guildmate's newer, shorter board came in (SeasonSync.lua).
+function scores.keptScore(season, name, key)
+  for _, row in ipairs(season and season.ownScores or {}) do
+    if ns.normalizeName(row.name) == name and (not key or row.bracket == key) then return row.points, nil, row.bracket end
+  end
+  return nil
+end
+
 -- Only the current authoritative season is presented as a player rating. With a
 -- level, an all-level season gives that level's bracket; without one, the best.
 function scores.scoreOf(name, level)
@@ -214,7 +222,7 @@ function scores.scoreOf(name, level)
   for _, row in ipairs(board.rows or {}) do
     if ns.normalizeName(row.name) == name and (not key or row.bracket == key) then return row.points, nil, row.bracket end
   end
-  return nil
+  return scores.keptScore(board, name, key)
 end
 
 -- ---------------------------------------------------------------------

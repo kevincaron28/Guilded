@@ -87,7 +87,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       if (interaction.member && hasPermission(interaction.member as GuildMember, "raidLeader")) {
         if (focused.name === "name") choices = (await listTemplates(prisma, guild.id)).filter((row) => row.nameKey.includes(query.toLowerCase()))
           .map((row) => ({ name: `${row.name} · ${row.title}`.slice(0, 100), value: row.name }));
-        else if (focused.name === "time") choices = timeSuggestions(query, timeZone, language);
+        else if (focused.name === "time") choices = timeSuggestions(query, timeZone, language, new Date(), true);
         else if (focused.name === "preset") choices = raidPresetChoices(query);
         else if (focused.name === "core") choices = await coreChoices(prisma, guild.id, query);
         else if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: ["PLANNED", "ACTIVE", "COMPLETED", "CANCELLED"], timeZone, language });
@@ -148,7 +148,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     } else if (command === "raid" && focused.name === "preset") {
       choices = raidPresetChoices(query);
     } else if ((command === "raid" || command === "worldbuff") && focused.name === "time") {
-      choices = timeSuggestions(query, timeZone, language);
+      choices = timeSuggestions(query, timeZone, language, new Date(), command === "raid");
     } else if (command === "bg" && focused.name === "player") {
       // /bg enemy: add offers suggestions, Most wanted and the gank log's attackers; remove offers the list (ROADMAP E4).
       const action = interaction.options.getString("action") ?? "suggest";

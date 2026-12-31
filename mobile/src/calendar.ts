@@ -4,18 +4,19 @@
  */
 import type { Lang } from "./i18n";
 
-/** Raids are booked for three hours unless the bot ever says otherwise. */
+/** Raids with no planned end are booked for three hours. */
 export const RAID_HOURS = 3;
 
 const stamp = (at: number) => new Date(at).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 
-export interface CalendarRaid { title: string; at: string; core: string | null; guildName?: string | null; discordLink?: string | null }
+export interface CalendarRaid { title: string; at: string; end?: string | undefined; core: string | null; guildName?: string | null; discordLink?: string | null }
 
 /** The event link, or null when the raid's time cannot be read. */
 export function raidCalendarLink(raid: CalendarRaid, lang: Lang): string | null {
   const start = Date.parse(raid.at);
   if (!Number.isFinite(start)) return null;
-  const end = start + RAID_HOURS * 3_600_000;
+  const planned = Date.parse(raid.end ?? "");
+  const end = planned > start ? planned : start + RAID_HOURS * 3_600_000;
   const details = [
     raid.core ? `${lang === "fr" ? "Groupe" : "Core"}: ${raid.core}` : null,
     raid.discordLink ?? null,

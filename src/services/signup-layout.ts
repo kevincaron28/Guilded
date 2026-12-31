@@ -7,6 +7,7 @@ import { t, type Lang, type StringKey } from "../i18n.js";
 import { characterIcon, characterName, freshGearCheck, type RoleEmojiKey } from "./character-display.js";
 import { coreMark, openKindSpots, openSpots, type CoreRow, type SignupEmbedInput, type SignupRow } from "./signup-embed.js";
 import type { DpsKind } from "./dps-kind.js";
+import { discordEnd } from "./raid-time.js";
 
 // The signup post as Discord Components V2, read like a calendar event card: guild header,
 // linked title, local time, a two-per-line summary, one block per role with a count badge
@@ -134,7 +135,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   for (let index = 0; index < facts.length; index += 2) {
     pairs.push(facts.slice(index, index + 2).map(([label, value]) => `**${label}** ${value}`).join(" · "));
   }
-  const summary = [`**${t(lang, "signup.localTime")}**`, `<t:${unix(raid.scheduledAt)}:F> · <t:${unix(raid.scheduledAt)}:R>`, "", ...pairs].join("\n");
+  const summary = [`**${t(lang, "signup.localTime")}**`, `<t:${unix(raid.scheduledAt)}:F>${discordEnd(raid.plannedEndAt, lang)} · <t:${unix(raid.scheduledAt)}:R>`, "", ...pairs].join("\n");
 
   // One block per role, a player per line; the counts include late players, who keep their seat.
   const badge = (icon: string, label: string, count: string) => `${icon} **\`${label}\`** \`${count}\``;

@@ -425,6 +425,13 @@ export function formatWhen(iso: string, lang: Lang): string {
   }).format(date);
 }
 
+/** formatWhen with the planned end: "Fri, Jan 15, 8:00 p.m. – 11:00 p.m.". */
+export function formatWhenTo(iso: string, end: string | undefined, lang: Lang): string {
+  const to = end ? new Date(end) : null;
+  if (!to || Number.isNaN(to.getTime())) return formatWhen(iso, lang);
+  return `${formatWhen(iso, lang)} – ${new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(to)}`;
+}
+
 export function formatPr(value: number): string {
   if (!Number.isFinite(value)) return "—";
   return value >= 100 ? String(Math.round(value)) : value.toFixed(2);

@@ -2,6 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import { createEpgpService } from "./epgp.js";
 import { t, tx, type Lang } from "../i18n.js";
+import { asLootMode, coreLootText, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL } from "./core-rules.js";
 import { companionDownloadLine } from "./companion-download.js";
 
 // The answer channel (5.0): members ask a question in one channel and the bot replies.
@@ -161,9 +162,20 @@ export function looksLikeLootRulesQuestion(text: string): boolean {
 // A free explanation of the guild's own loot rules, straight from its settings. Synchronous:
 // callers already have the settings row (from answerSettings/guildService.getSettings).
 export function lootRulesAnswer(
-  settings: { lootMode: string; baseGp: number; epgpDecayPercent: number; epgpDecayIntervalHours: number } | null, lang: Lang
+  settings: { lootMode: string; coreLootOnly?: boolean; baseGp: number; epgpDecayPercent: number; epgpDecayIntervalHours: number } | null, lang: Lang,
+  // The guild's raid cores: one with its own method is named, unless it is private to its members.
+  cores: { name: string; lootMode: string | null; reservesPerPlayer?: number | null; membersOnly: boolean }[] = []
 ): string | null {
   if (!settings) return null;
+  if (settings.coreLootOnly || cores.some((core) => core.lootMode && core.lootMode !== settings.lootMode)) {
+    const shown = cores.filter((core) => !core.membersOnly).slice(0, 10)
+      .map((core) => `• **${core.name}** — ${coreLootText(lang, asLootMode(core.lootMode ?? settings.lootMode), core.reservesPerPlayer)}`);
+    return [tx(lang, "Each raid core decides its loot; the method is on the core's card and on its raid posts."), ...shown].join("\n").slice(0, MAX_ANSWER_LENGTH);
+  }
+  const mode = asLootMode(settings.lootMode);
+  if (mode === "RESERVE" || mode === "MS_OS_PLUS1") {
+    return tx(lang, "This guild uses **{method}**: {how}", { method: coreLootText(lang, mode), how: (lang === "fr" ? LOOT_MODE_HELP_FR : LOOT_MODE_HELP)[mode] });
+  }
   if (settings.lootMode === "COUNCIL") {
     return tx(lang, "This guild uses council loot: officers decide who gets each drop. There is no bidding.");
   }
@@ -404,23 +416,23 @@ export async function guildFacts(
 ): Promise<string> {
   const [guild, settings, faq, cores, raids] = await Promise.all([
     database.guild.findUnique({ where: { id: guildId }, select: { name: true } }),
-    database.guildSettings.findUnique({ where: { guildId }, select: { baseGp: true, lootMode: true } }),
+    database.guildSettings.findUnique({ where: { guildId }, select: { baseGp: true, lootMode: true, coreLootOnly: true } }),
     database.faqEntry.findMany({ where: { guildId }, orderBy: { uses: "desc" }, take: 30 }),
-    database.raidCore.findMany({ where: { guildId, membersOnly: false }, select: { name: true, schedule: true, description: true }, take: 10 }),
+    database.raidCore.findMany({ where: { guildId, membersOnly: false }, select: { name: true, schedule: true, description: true, lootMode: true, reservesPerPlayer: true }, take: 10 }),
     database.raid.findMany({
       where: { guildId, AND: [PUBLIC_RAID_WHERE], isTest: false, status: { in: ["PLANNED", "ACTIVE"] }, scheduledAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } },
       orderBy: { scheduledAt: "asc" }, take: 5, include: { core: { select: { name: true } } }
     })
   ]);
   const when = (date: Date) => date.toLocaleString("en-CA", { timeZone, weekday: "long", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const lines = [`Guild: ${guild?.name ?? "this guild"}. Time zone: ${timeZone}. Now: ${when(now)}. Loot system: ${settings?.lootMode ?? "EPGP"}.`];
+  const lines = [`Guild: ${guild?.name ?? "this guild"}. Time zone: ${timeZone}. Now: ${when(now)}. Loot system: ${settings?.coreLootOnly ? "each raid core has its own" : LOOT_MODE_LABEL[asLootMode(settings?.lootMode)]}.`];
   if (faq.length) {
     lines.push("Officer answers:");
     for (const entry of faq) lines.push(`- (${entry.triggers.join(" / ")}) ${entry.answer.slice(0, 300)}`);
   }
   if (cores.length) {
     lines.push("Raid cores:");
-    for (const core of cores) lines.push(`- ${core.name}${core.schedule ? `: ${core.schedule}` : ""}${core.description ? ` (${core.description.slice(0, 120)})` : ""}`);
+    for (const core of cores) lines.push(`- ${core.name}${core.schedule ? `: ${core.schedule}` : ""}, loot: ${coreLootText("en", asLootMode(core.lootMode ?? settings?.lootMode), core.reservesPerPlayer)}${core.description ? ` (${core.description.slice(0, 120)})` : ""}`);
   }
   lines.push(raids.length ? "Next raids:" : "No raid is scheduled right now.");
   for (const raid of raids) lines.push(`- ${raid.title}${raid.core ? ` [${raid.core.name}]` : ""}: ${when(raid.scheduledAt)} (${raid.status.toLowerCase()})`);

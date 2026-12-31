@@ -697,10 +697,13 @@ local function buildLootPage(page)
   local cancel = forModule("bidding", at(newButton(page, "Cancel", 80), page, 322, -114))
   confirmClick(cancel, "Cancel", function() run("bid cancel") end)
 
-  ui.bidStatus = forModule("bidding", at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146))
-  ui.bidStatus:SetWidth(PAGE_WIDTH)
+  -- The bids (or the council answers) as rows with an Award button each: Modules/LootAnswers.lua. Its place never changes size, so
+  -- nothing below it moves under the mouse while bids come in.
+  ui.lootRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { bids = true, awarded = function() ui.itemBox:SetText("") end })
+  at(ui.lootRows.frame, page, 0, -144)
 
-  at(newLabel(page, "Or skip bidding: give it straight to the selected Player for Min GP", "GameFontNormalSmall"), page, 0, -262)
+  at(newLabel(page, "Or skip bidding: give it straight to the selected Player for Min GP", "GameFontNormalSmall"), page, 0, -298)
   at(newButton(page, "Give directly", 110, function()
     local name, link, n = needPlayer(), item(), minGp()
     if name and link and n then
@@ -709,14 +712,14 @@ local function buildLootPage(page)
       if n > 0 then run("gp " .. name .. " " .. n .. " " .. plain) end
       ui.itemBox:SetText("")
     end
-  end), page, 0, -278)
-  forModule("bidding", at(newLabel(page, "Pugs without the addon bid by whispering you a number.", "GameFontDisableSmall"), page, 116, -283))
+  end), page, 0, -314)
+  forModule("bidding", at(newLabel(page, "Pugs without the addon bid by whispering you a number.", "GameFontDisableSmall"), page, 116, -319))
 
   -- Epic items seen dropping (Loot.lua): one click starts each the way this core decides loot.
-  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -306)
+  at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -342)
   ui.dropRows = {}
   for i = 1, 4 do
-    local y = -322 - (i - 1) * 20
+    local y = -358 - (i - 1) * 20
     local row = {}
     row.button = at(newButton(page, L("Drop"), 60, function()
       if row.index then run("drops " .. row.index) end
@@ -725,9 +728,9 @@ local function buildLootPage(page)
     row.label:SetWidth(PAGE_WIDTH - 66)
     ui.dropRows[i] = row
   end
-  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -326)
+  ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -362)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
-  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -404)
+  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -440)
   ui.tradeText:SetWidth(PAGE_WIDTH)
 end
 
@@ -922,25 +925,22 @@ local function buildCouncilPage(page)
     run("council award")
     ui.councilItemBox:SetText("")
   end), page, 166, -134)
-  -- Another officer's council: vote for the selected Player (the host counts the votes).
-  ui.councilVote = at(newButton(page, "Vote for selected", 130, function()
-    local name = needPlayer()
-    if name then run("council vote " .. name) end
-  end), page, 292, -134)
-
-  ui.councilStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -170)
-  ui.councilStatus:SetWidth(PAGE_WIDTH)
-  at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -300)
+  -- Another officer's council shows in the rows below with a Vote button each (the host counts the votes).
+  ui.councilRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
+  at(ui.councilRows.frame, page, 0, -168)
+  at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
 end
 
 -- Local guild: set up a guild's raid teams and loot without Discord, in three numbered steps, each
 -- with one line saying what it is for. Every button says what happened in chat.
-local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY" }
+local LOOT_MODES = { "EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1" }
 local LOOT_MODE_HELP = {
   EPGP = "GP bids: players earn EP for raiding and bid GP on each item; the highest bid wins and pays it.",
   COUNCIL = "Loot council: raiders answer BiS, upgrade or off-spec, and officers decide who gets the item.",
   RESERVE = "Soft reserves: players reserve items before the raid; when one drops, its reservers roll (SR = how many each).",
   PRIORITY = "EPGP priority: every item has a set GP price; it goes to the highest PR (EP/GP) of those who want it.",
+  MS_OS_PLUS1 = "MS > OS rolls, +1: main spec before off-spec; whoever won less in this raid goes first, and a tie is rolled.",
 }
 local function buildLocalGuildPage(page)
   local y = 0
@@ -1154,7 +1154,11 @@ local function buildStandingsPage(page)
   ui.standingsList:SetWidth(PAGE_WIDTH)
   local sheet = at(newButton(page, "Copy for Excel", 140, function() run("sheet standings") end), page, 0, -420)
   sheet:ClearAllPoints()
-  sheet:SetPoint("TOPLEFT", ui.standingsList, "BOTTOMLEFT", 0, -16)
+  local board = ns.standingsTable.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH,
+    resized = function() if ui.standingsResized then ui.standingsResized() end end })
+  board:ClearAllPoints()
+  board:SetPoint("TOPLEFT", ui.standingsList, "BOTTOMLEFT", 0, -8)
+  sheet:SetPoint("TOPLEFT", board, "BOTTOMLEFT", 0, -12)
   tip(sheet, "Shows the standings as a table to copy (Ctrl+C) and paste into Excel or Google Sheets. /guilded sheet loot||attendance||raids||dungeons for the others.")
   -- Standalone guilds (no Discord bot): the officer's own ledger becomes everyone's standings.
   local publish = officerOnly(at(newButton(page, "Share my ledger as standings", 230), page, 0, -420))
@@ -1546,8 +1550,11 @@ end
 
 local function classColor(class)
   local c = RAID_CLASS_COLORS and class and RAID_CLASS_COLORS[class]
-  if c and c.colorStr then return "|c" .. c.colorStr end
-  if c and c.r then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+  if c and c.colorStr then return "|c" .. ns.util.textHex(c.colorStr) end
+  if c and c.r then
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x", r * 255, g * 255, b * 255)
+  end
   return ""
 end
 
@@ -1644,8 +1651,24 @@ local function buildHomePage(page)
   link("Me", "My character", 0, -18, 170, "Your gear check and attunements.")
   link("Dungeons", "Dungeons", 178, -18, 170, "Your dungeon runs and the guild's dungeon boards.")
   link("Standings", "Standings", 356, -18, 170, "The guild's EP and GP, and each raid core's.")
-  link("Calendar", "Calendar", 0, -56, 170, "Read the guild calendar and make the Discord raids' events in it.")
+  -- The Calendar page is an officer page: everybody else gets the raid sign-up (refreshHome sets the label).
+  local raids = link("Calendar", "Calendar", 0, -56, 170, nil)
+  raids:SetScript("OnClick", function() ui.selectTabByName(ui.homeRaidsPage or "Calendar") end)
+  tip(raids, function()
+    return ui.homeRaidsPage == "Signups" and "Sign up for raids, with role counts." or "Read the guild calendar and make the Discord raids' events in it."
+  end)
   link("Layer invite", "Change layer", 178, -56, 170, "Ask guildmates on your continent to invite you, so you land on their layer.")
+  -- 10.4.0: the way into the setup, until it is finished (refreshHome shows it and picks which one).
+  local setup = link("Setup", "Finish setup", 356, -56, 170, nil)
+  setup:SetScript("OnClick", function()
+    if ui.homeSetup == "leader" and ns.leaderSetup then ns.leaderSetup.open()
+    elseif ns.firstRunSetup then ns.firstRunSetup.open() end
+  end)
+  tip(setup, function()
+    return ui.homeSetup == "leader" and "Four short steps: the Discord bot, the loot rule, the first raid night and a line for your guild."
+      or "Opens the setup window where you left it."
+  end)
+  setup:Hide()
   -- 9.5.4: the raid core, raid and loot buttons left Home (they stay under Raids and Officer).
 
   -- Linking to Discord, in the open: the Windows app does it in one step; a name sent to the bot is the fallback (no code box since November 2026).
@@ -2033,7 +2056,7 @@ local TAB_DEFS = {
     link = function() if ns.openRosterAdmin then ns.openRosterAdmin() end end },
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
-  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
+  { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true, MS_OS_PLUS1 = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
   { name = "Dungeons", label = "My season", hint = "your season score and your best run per dungeon", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
   { name = "Dungeon runs", label = "Runs", hint = "the run being recorded now and your recent runs", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("run") },
   { name = "Guild groups", label = "Groups", hint = "the guild's open groups from Discord and the phone: join or leave", group = "Dungeons", module = "groupfinder", build = function(page) if ns.groupFinder and ns.groupFinder.buildPage then ns.groupFinder.buildPage(page, { newLabel = newLabel, newButton = newButton, newEdit = newEdit, newCheck = newCheck, at = at, width = PAGE_WIDTH }) end end },
@@ -2041,6 +2064,7 @@ local TAB_DEFS = {
     build = buildDungeonPane("season"),
     link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.open then ns.dungeonScorePanel.open("season") end end },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
+  { name = "Hardcore", hint = "the guild's fallen, and who is longest alive", group = "Guild", module = "hardcore", available = function() return ns.graveyard ~= nil and ns.graveyard.visible() end, build = function(page) if ns.graveyard and ns.graveyard.buildPage then ns.graveyard.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
 }
 
@@ -2215,6 +2239,7 @@ end
 local function moduleSignature()
   local parts = {}
   for _, module in ipairs(ns.MODULES or {}) do table.insert(parts, moduleOn(module.key) and "1" or "0") end
+  table.insert(parts, ns.graveyard and ns.graveyard.visible() and "h" or "") -- the Hardcore page comes and goes with the character
   return table.concat(parts)
 end
 
@@ -2267,6 +2292,18 @@ local function refreshHome(db, officer, me)
   if GetGuildInfo then local _; _, rankName = GetGuildInfo("player") end
   if type(rankName) ~= "string" or rankName == "" then rankName = officer and L("Officer") or L("Member") end
   ui.homeGreeting:SetText(string.format("%s   |cff999999%s|r", ns.displayName(me), rankName))
+
+  do
+    local signups
+    for _, t in ipairs(ui.tabs or {}) do if t.name == "Signups" then signups = tabListed(t, officer) end end
+    ui.homeRaidsPage = (officer or not signups) and "Calendar" or "Signups"
+    ui.homeLinks.Calendar:SetText(L(ui.homeRaidsPage == "Signups" and "Raid sign-up" or "Calendar"))
+    if officer or signups then ui.homeLinks.Calendar:Show() else ui.homeLinks.Calendar:Hide() end
+    ui.homeSetup = ns.leaderSetup and ns.leaderSetup.asks() and "leader"
+      or ns.firstRunSetup and not ns.firstRunSetup.completed() and not (ns.verifyStatus and ns.verifyStatus().linked) and "member" or nil
+    ui.homeLinks.Setup:SetText(L(ui.homeSetup == "leader" and "Set up my guild" or "Finish setup"))
+    if ui.homeSetup then ui.homeLinks.Setup:Show() else ui.homeLinks.Setup:Hide() end
+  end
 
   local now = {}
   local raid = ns.getActiveRaid and ns.getActiveRaid()
@@ -2417,26 +2454,15 @@ refresh = function()
       ui.epgpInfo:SetText(table.concat(lines, "\n"))
     end
 
-    if ui.councilStatus then
-      local councilText = moduleOn("council") and ns.council and ns.council.statusText and ns.council.statusText() or ""
-      local voting = moduleOn("council") and ns.council and ns.council.voting
-      if voting and not ns.council.current then
-        local names = {}
-        for i, entry in ipairs(voting.candidates) do table.insert(names, string.format("%d. %s (%s)", i, ns.displayName(entry.name), entry.tier)) end
-        councilText = string.format(L("Vote for %s: %s"), voting.item, table.concat(names, ", "))
-          .. (voting.mine and ("\n" .. string.format(L("Your vote: %s for %s."), voting.mine, voting.item)) or "")
-      end
-      ui.councilStatus:SetText(councilText)
+    if ui.councilRows then
+      ui.councilRows.draw()
       local session = moduleOn("council") and ns.council and ns.council.current
       if session and session.open and not ui.councilTickPending and C_Timer then
         ui.councilTickPending = true
         C_Timer.After(1, function() ui.councilTickPending = false; refresh() end)
       end
     end
-    local activeCouncil = moduleOn("council") and ns.council and ns.council.current
-    ui.bidStatus:SetText(activeCouncil and ns.council.statusText(4)
-      or (moduleOn("bidding") and ns.bidding and ns.bidding.statusText and ns.bidding.statusText() or ""))
-    if activeCouncil or moduleOn("bidding") then ui.bidStatus:Show() else ui.bidStatus:Hide() end
+    ui.lootRows.draw()
     if ui.dropRows and ns.loot and ns.loot.drops then
       local drops = ns.loot.drops()
       for i, row in ipairs(ui.dropRows) do
@@ -2452,10 +2478,6 @@ refresh = function()
       end
       ui.dropEmpty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
       ui.tradeText:SetText(ns.loot.tradesText and ns.loot.tradesText() or "")
-    end
-    if ui.councilVote then
-      local voting = ns.council and ns.council.voting
-      if voting then ui.councilVote:Show() else ui.councilVote:Hide() end
     end
     -- Keep the bid countdown moving while bidding is open.
     local auction = moduleOn("bidding") and ns.bidding and ns.bidding.current
@@ -2527,6 +2549,7 @@ refresh = function()
   if not updatedAt and not localOnly then
     ui.standingsPlayer:SetText(L("No standings yet."))
     ui.standingsList:SetText(L(ns.isInGameOnly and ns.isInGameOnly() and "No shared standings yet. Officers can publish their local ledger on the Standings page." or "They come from the Discord bot through an officer's addon. Check back after the next raid."))
+    ns.standingsTable.set({}, name, core and core.id or "")
   else
     local rows = standingsRows(core)
     local row
@@ -2537,18 +2560,15 @@ refresh = function()
       or string.format(L("%s: no standings (character not linked on Discord?)"), ns.displayName(name or "?")))
     local lines = { ns.standingsSource and ns.standingsSource() or L("Local ledger (this PC)") }
     if updatedAt then lines[#lines + 1] = string.format(L("Top by PR (snapshot, %s):"), ns.util.whenText(updatedAt) or updatedAt) end
-    if #rows == 0 then table.insert(lines, L("No characters in this view.")) end
+    if #rows == 0 and (core or not localOnly) then table.insert(lines, L("No characters in this view.")) end
     -- 9.5.4: when nobody has any EP or GP yet, one line instead of an alphabetical list of zeros.
     local anyPoints = false
     for _, r in ipairs(rows) do
       if (tonumber(r.row.ep) or 0) ~= 0 or (tonumber(r.row.gp) or 0) ~= 0 or (tonumber(r.row.pr) or 0) ~= 0 then anyPoints = true; break end
     end
     if #rows > 0 and not anyPoints then table.insert(lines, L("No EP/GP recorded yet.")) end
-    for i = 1, anyPoints and math.min(15, #rows) or 0 do
-      local r = rows[i]
-      table.insert(lines, string.format("%2d. %-14s PR %.2f   EP %d / GP %d", i, ns.displayName(r.name), r.row.pr, r.row.ep, r.row.gp))
-    end
     ui.standingsList:SetText(table.concat(lines, "\n"))
+    ns.standingsTable.set(anyPoints and rows or {}, name, core and core.id or "")
   end
   if ui.gearColumns and ns.ready and ns.ready.gearColumns then
     local cols, count = ns.ready.gearColumns()
@@ -2587,7 +2607,7 @@ updateGuildScroll = function()
     return type(height) == "number" and height or 16
   end
   local height = 220
-  if tab.name == "Standings" then height = 80 + textHeight(ui.standingsList) + 52
+  if tab.name == "Standings" then height = 80 + textHeight(ui.standingsList) + 8 + (ns.standingsTable.height or 0) + 48
   elseif tab.name == "Local guild" then height = (ui.localGuildInfoTop or 220) + textHeight(ui.localGuildInfo) + 12
   elseif tab.name == "Crafting" then
     height = ui.craftHeight and ui.craftHeight() or 400
@@ -2644,6 +2664,7 @@ updateGuildScroll = function()
     if range > 1 then bar:Show() else bar:Hide() end
   end
 end
+ui.standingsResized = function() updateGuildScroll() end -- the standings table changed page
 
 ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() end end
 
@@ -3090,7 +3111,7 @@ end
 selectTabByNameNow = function(name)
   if name == "Loot" and ns.loot and ns.loot.mode then
     local mode = ns.loot.mode()
-    if mode == "RESERVE" then name = "Reserves" elseif mode == "COUNCIL" or mode == "PRIORITY" then name = "Council" end
+    if mode == "RESERVE" then name = "Reserves" elseif mode == "COUNCIL" or mode == "PRIORITY" or mode == "MS_OS_PLUS1" then name = "Council" end
   end
   -- 9.6.8: the old season names open the Dungeons page of this window on My season.
   local dungeonTab

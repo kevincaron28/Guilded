@@ -320,13 +320,15 @@ export class FakeDiscord {
 }
 
 type Values = Record<string, unknown>;
-export interface FakeInteraction { replies: any[]; last: any; interaction: any; click(customId: string, values?: string[]): Promise<any>; refusals: string[] }
+export interface FakeInteraction { replies: any[]; last: any; interaction: any; click(customId: string, values?: string[]): Promise<any>; refusals: string[]; modals: any[]; /** First answers everyone in the channel can read. */ open: any[];
+  /** A press on a component of `shown` (a sent or answered message), for handlers that main.ts calls by the id's prefix. */
+  press(shown: any, customId: string, values?: string[], ephemeral?: boolean): any }
 
 /** A slash command by a member: answers are checked against Discord's limits; clicks go to the reply's collector. */
 export function fakeCommand(discord: FakeDiscord, options: Values & { group?: string; sub?: string } = {}, userId = FAKE_OWNER_ID, channelId?: string): FakeInteraction {
   const guild = discord.guild;
   const collector = Object.assign(new EventEmitter(), { stop(reason?: string) { collector.emit("end", new Map(), reason); } });
-  const state: FakeInteraction = { replies: [], last: null, interaction: null, refusals: [], click: async () => undefined };
+  const state: FakeInteraction = { replies: [], last: null, interaction: null, refusals: [], modals: [], open: [], click: async () => undefined, press: () => undefined };
   const accept = (payload: any) => {
     const body = typeof payload === "string" ? { content: payload } : payload;
     const json = { ...(state.last ?? {}), ...body, ...(body.embeds ? { embeds: body.embeds.map((e: any) => e.toJSON?.() ?? e) } : {}), ...(body.components ? { components: body.components.map((c: any) => c.toJSON?.() ?? c) } : {}) };
@@ -337,18 +339,20 @@ export function fakeCommand(discord: FakeDiscord, options: Values & { group?: st
   };
   const member = guild.members.cache.get(userId)!;
   const typed = (kind: string) => (name: string, required?: boolean) => { const value = options[name] ?? null; if (required && value === null) throw new Error(`fake: ${kind} option ${name} missing`); return value; };
-  const base = { guild, guildId: guild.id, client: discord.client, member, user: member.user, memberPermissions: member.permissions, locale: "en-US", channelId: channelId ?? null,
+  const base = { guild, guildId: guild.id, client: discord.client, member, user: member.user, memberPermissions: member.permissions, locale: options["locale"] ?? "en-US", channelId: channelId ?? null,
     get channel() { return channelId ? guild.channels.cache.get(channelId) ?? null : null; } };
+  const seen = (p: any) => { if (!(Number(p?.flags ?? 0) & 64) && p?.ephemeral !== true) state.open.push(p ?? null); };
   const make = (extra: object): any => {
     const i: any = { ...base, id: discord.id(), deferred: false, replied: false, ephemeral: true, createdTimestamp: Date.now(),
       inCachedGuild: () => true, inGuild: () => true,
-      async deferReply() { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.deferred = true; },
+      async deferReply(p: any) { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.deferred = true; seen(p); },
       async deferUpdate() { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.deferred = true; },
-      async reply(p: any) { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.replied = true; accept(p); return message; },
+      async reply(p: any) { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.replied = true; seen(p); accept(p); return message; },
       async update(p: any) { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.replied = true; accept(p); return message; },
       async editReply(p: any) { if (!i.deferred && !i.replied) throw new Error("not acknowledged"); accept(p); return message; },
       async followUp(p: any) { state.replies.push(p); return message; },
-      async fetchReply() { return message; }, async deleteReply() {}, ...extra };
+      async fetchReply() { return message; }, async deleteReply() {},
+      async showModal(modal: any) { if (i.deferred || i.replied) throw new Error("already acknowledged"); i.replied = true; state.modals.push(modal.toJSON?.() ?? modal); }, ...extra };
     return i;
   };
   const message = { id: discord.id(), createMessageComponentCollector: () => collector, awaitMessageComponent: () => new Promise(() => undefined) };
@@ -357,13 +361,20 @@ export function fakeCommand(discord: FakeDiscord, options: Values & { group?: st
     options: { getSubcommand: () => options.sub ?? null, getSubcommandGroup: () => options.group ?? null, getString: typed("string"), getInteger: typed("integer"), getNumber: typed("number"), getBoolean: typed("boolean"),
       getChannel: typed("channel"), getRole: typed("role"), getUser: typed("user"), getMember: typed("member"), getAttachment: typed("attachment"), get: typed("any") }
   });
+  const component = (shown: any, customId: string, values?: string[], ephemeral = true) => make({ customId, values: values ?? [], message: { ...message, flags: { has: () => ephemeral } }, component: shown,
+    isButton: () => shown.type === ComponentType.Button, isStringSelectMenu: () => shown.type === ComponentType.StringSelect, isRoleSelectMenu: () => shown.type === ComponentType.RoleSelect,
+    isChannelSelectMenu: () => shown.type === ComponentType.ChannelSelect, isUserSelectMenu: () => shown.type === ComponentType.UserSelect, isAnySelectMenu: () => shown.type !== ComponentType.Button });
+  state.press = (shown, customId, values, ephemeral = true) => {
+    const part = (shown?.components ?? []).flatMap((row: any) => row.components).find((c: any) => c.custom_id === customId);
+    if (!part) throw new Error(`"${customId}" is not on the message`);
+    return component(part, customId, values, ephemeral);
+  };
   state.click = async (customId, values) => {
     const shown = (state.last?.components ?? []).flatMap((row: any) => row.components).find((c: any) => c.custom_id === customId);
     if (!shown) throw new Error(`"${customId}" is not on the screen: ${(state.last?.components ?? []).flatMap((r: any) => r.components).map((c: any) => c.custom_id).join(", ")}`);
     if (shown.disabled) throw new Error(`"${customId}" is greyed out`);
     const before = state.replies.length;
-    const i = make({ customId, values: values ?? [], message, component: shown, isButton: () => shown.type === ComponentType.Button, isStringSelectMenu: () => shown.type === ComponentType.StringSelect,
-      isRoleSelectMenu: () => shown.type === ComponentType.RoleSelect, isChannelSelectMenu: () => shown.type === ComponentType.ChannelSelect, isUserSelectMenu: () => shown.type === ComponentType.UserSelect, isAnySelectMenu: () => shown.type !== ComponentType.Button });
+    const i = component(shown, customId, values);
     collector.emit("collect", i);
     // The last answer of a click is the one with no "⏳": wait for it.
     for (let turn = 0; turn < 3000; turn++) {

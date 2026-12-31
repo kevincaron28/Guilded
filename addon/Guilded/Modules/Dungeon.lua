@@ -459,6 +459,14 @@ local function nextWingOpen(d, instance)
     and ns.util.gameEdition() ~= "retail" and now() - (tonumber(d.completedAt) or 0) >= NEXT_WING_AFTER_SECONDS
 end
 
+-- Dead or a ghost (also when the game does not let the addon see it).
+local function playerIsDead()
+  if not UnitIsDeadOrGhost then return false end
+  local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+  if not ok then return false end
+  return (ns.isSecret and ns.isSecret(dead)) or (dead and true or false)
+end
+
 -- Called on zone changes, login, and every tick.
 local function evaluate()
   local d = db()
@@ -488,6 +496,13 @@ local function evaluate()
       if run.state == "STARTING" or run.state == "DETECTED" then
         -- Never pulled anything: not a run.
         d.current = nil
+        return
+      end
+      -- Trash pulled on the way out of a finished wing opened this run. It ends at the door (finish() forgets it), or the next visit
+      -- within the grace period below would continue its clock. A dead player running back is still in it, and with a boss down it
+      -- is a real run of the next wing: that one keeps the grace period of any run.
+      if run.nextWing and not killedABoss(run) and not playerIsDead() then
+        finish("ABANDONED", "left the dungeon")
         return
       end
       if now() - run.leftAt >= ABANDON_AFTER_SECONDS then
@@ -1404,6 +1419,27 @@ function dungeon.markSyncedIfChanged()
   return true
 end
 
+-- A run one of this PC's characters played (the character logged in, or one Guilded saw log in here).
+-- (9.5.12) This PC's character keys, worked out once per list instead of once per saved run.
+local function hereNames()
+  local names = {}
+  local mine = me()
+  if mine then names[#names + 1] = mine end
+  local d = ns.getDb and ns.getDb()
+  for _, info in pairs(d and type(d.myCharacters) == "table" and d.myCharacters or {}) do
+    local name = type(info) == "table" and ns.normalizeName(info.name)
+    if name then names[#names + 1] = name end
+  end
+  return names
+end
+local function playedHere(run, names)
+  local players = type(run.players) == "table" and run.players or {}
+  for _, name in ipairs(names or hereNames()) do
+    if players[name] then return true end
+  end
+  return false
+end
+
 function dungeon.markSynced()
   local d = db()
   if not d then return end
@@ -1437,13 +1473,13 @@ function dungeon.markSynced()
   end
   local cutoff = now() - KEEP_SYNCED_DAYS * 86400
   local peerCutoff = now() - KEEP_PEER_DAYS * 86400
-  local mine = me()
+  local names = hereNames() -- ours: a run of any character of this PC, not only the one logged in
   for id, run in pairs(d.runs) do
     local at = run.endedAt or run.detectedAt or 0
     -- (9.0) A copy a guildmate's bot confirmed (ACK or catch-up) ages out like a synced one; a
     -- guildmate's run nobody confirmed goes after 45 days. Our own unconfirmed runs stay.
     local confirmed = run.synced or run.syncedVia
-    local ours = mine and run.players and run.players[mine]
+    local ours = playedHere(run, names)
     if (confirmed and at < cutoff) or (not confirmed and not ours and at < peerCutoff) then
       if confirmed then tombstone(d, id, run) end
       d.runs[id] = nil
@@ -1457,7 +1493,7 @@ function dungeon.markSynced()
     local list = {}
     for id, run in pairs(d.runs) do
       local confirmed = run.synced or run.syncedVia
-      local ours = mine and run.players and run.players[mine]
+      local ours = playedHere(run, names)
       list[#list + 1] = { id = id, at = run.endedAt or run.detectedAt or 0, class = confirmed and 0 or (ours and 2 or 1) }
     end
     if #list > MAX_RUNS then
@@ -1495,27 +1531,6 @@ function dungeon.markSynced()
     dungeon.parkedDropped = true
     dungeon.flushAckNotices()
   end
-end
-
--- A run one of this PC's characters played (the character logged in, or one Guilded saw log in here).
--- (9.5.12) This PC's character keys, worked out once per list instead of once per saved run.
-local function hereNames()
-  local names = {}
-  local mine = me()
-  if mine then names[#names + 1] = mine end
-  local d = ns.getDb and ns.getDb()
-  for _, info in pairs(d and type(d.myCharacters) == "table" and d.myCharacters or {}) do
-    local name = type(info) == "table" and ns.normalizeName(info.name)
-    if name then names[#names + 1] = name end
-  end
-  return names
-end
-local function playedHere(run, names)
-  local players = type(run.players) == "table" and run.players or {}
-  for _, name in ipairs(names or hereNames()) do
-    if players[name] then return true end
-  end
-  return false
 end
 
 -- (9.0.8) Finished runs no bot has confirmed yet: neither ours (synced) nor a guildmate's (syncedVia).

@@ -81,6 +81,16 @@ for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board
   "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
   scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
 end
+-- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
+scene("page-standings-guild", page("Standings", function()
+  local db = NS.getDb()
+  local function iso(at) return date("!%Y-%m-%dT%H:%M:%SZ", at) end
+  local kept = { db.raids, db.attendance }
+  db.raids = { { id = "p1", title = "Barrow Deeps", startedAt = iso(NOW - 8 * DAY) }, { id = "p2", title = "Chillhowl 10", startedAt = iso(NOW - DAY) } }
+  db.attendance = { p1 = {}, p2 = {} }
+  for i = 1, 16 do db.attendance[i % 4 == 0 and "p1" or "p2"][ROSTER[i][1]] = { status = i == 6 and "LATE" or "PRESENT" } end
+  NS.windowState().standingsCoreId = ""; NS.openToolsPage("Standings"); db.raids, db.attendance = kept[1], kept[2]
+end))
 scene("page-crafting-mine", page("Crafting", function() press("My requests") end))
 scene("page-crafting-guild", page("Crafting", function() press("Craft for the guild") end))
 scene("page-crafting-advanced", page("Crafting", function() press("Advanced") end))
@@ -94,6 +104,32 @@ scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))
 scene("window-promotion", popup(function() NS.promotion.open() end))
 scene("window-invites", popup(function() NS.inviteQueue.open() end))
 for i = 1, 5 do scene("window-first-run-" .. i, popup(function() NS.firstRunSetup.open(); NS.firstRunSetup.go(i) end)) end
+-- The guild leader's pages, in a guild without the bot yet; "-done" after saving a loot rule and adding a raid night.
+local calendarDay = {}
+local function leader(step, after)
+  return popup(function()
+    local db = NS.getDb()
+    GuildedStandings, GuildedLoot, GuildedRaids, db.standings, db.lootRules, db.officerBridge, db.calendarEvents = nil, nil, nil, nil, nil, nil, nil
+    db.setupWizard, db.localGuild, db.settings.activeCore, db.settings.setupMode, calendarDay = nil, nil, nil, "local", {}
+    C_DateAndTime = { GetCurrentCalendarTime = function() local t = os.date("!*t", NOW); return { year = t.year, month = t.month, monthDay = t.day, hour = t.hour, minute = t.min } end }
+    local event = {}
+    C_Calendar = { OpenCalendar = function() end, SetAbsMonth = function() end, CanAddEvent = function() return true end, GetNumDayEvents = function() return #calendarDay end,
+      GetDayEvent = function(_, _, i) return calendarDay[i] end, CreateGuildSignUpEvent = function() event = { calendarType = "GUILD_EVENT", startTime = {} } end,
+      EventSetTitle = function(t) event.title = t end, EventSetDescription = function() end, EventSetType = function() end,
+      EventSetDate = function(m, d, y) event.startTime.month, event.startTime.monthDay, event.startTime.year = m, d, y end,
+      EventSetTime = function(h, m) event.startTime.hour, event.startTime.minute = h, m end, AddEvent = function() calendarDay[#calendarDay + 1] = event end }
+    if step == 0 then NS.firstRunSetup.open() else NS.leaderSetup.open(); NS.firstRunSetup.go(step) end
+    if after then after(); NS.firstRunSetup.render() end
+  end)
+end
+scene("window-leader-0-question", leader(0))
+scene("window-leader-1-bot", leader(1))
+scene("window-leader-2-loot", leader(2))
+scene("window-leader-2-loot-done", leader(2, function() NS.leaderSetup.saveLoot("RESERVE", NS.L("Main raid")) end))
+scene("window-leader-3-raid", leader(3))
+scene("window-leader-3-raid-done", leader(3, function() NS.leaderSetup.addRaid(NS.L("Raid night")) end))
+scene("window-leader-4-share", leader(4))
+scene("window-leader-member", popup(function() local rank = NS.isOfficer; NS.isOfficer = function() return false end; NS.getDb().setupWizard = nil; NS.firstRunSetup.open(); NS.isOfficer = rank end))
 scene("window-setup", popup(function() NS.options.openSetup() end))
 scene("window-backup", popup(function() NS.commandHandlers["backup"]() end))
 scene("window-restore", popup(function() NS.commandHandlers["restore"]({}) end))
@@ -120,6 +156,21 @@ scene("popup-raid-supplies-covered", popup(function()
   for _, item in ipairs(NS.raidSupplies.view().items) do NS.raidSupplies.offer("r1", item.id, item.mine + item.left) end
   NS.raidSupplies.open(); NS.getDb().supplyAnswers = nil
 end))
+-- The Hardcore page: before Hardcore opens, empty on a Hardcore character, and full of made-up names (its own example, never saved).
+local function hardcorePage(on, example, fn)
+  return function()
+    closeAll()
+    C_GameRules = { IsHardcoreActive = function() return on end }
+    NS.getDb().graveyard = nil
+    if on then NS.hardcore.login() end
+    if fn then fn() end
+    NS.graveyard.open(example); RUN_TIMERS(1, 1)
+    C_GameRules, NS.getDb().graveyard, NS.getDb().hardcore = nil, nil, nil
+  end
+end
+scene("page-hardcore-before", hardcorePage(false))
+scene("page-hardcore-empty", hardcorePage(true))
+scene("page-hardcore-sample", hardcorePage(true, true))
 scene("popup-raid-recap", popup(function() NS.raidRecap.show(NS.raidRecap.sample()) end))
 -- Two real nights through the game's events, so the arrows and the "last time" line show too.
 scene("popup-raid-recap-close", popup(function()
@@ -139,6 +190,10 @@ scene("popup-milestone", popup(function()
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))
+-- The same evening with a long list, a real raid's names and notes: two pages of bids, one of them waiting for its second press.
+scene("page-loot-bids-long", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" })
+  for i, name in ipairs({ "Alder Ashwood", "Mirabelle Songwind", "Thorga Wolfheart", "Bastien Mistral", "Oona Brackenfoot", "Petit Voleur", "Xalda Emberveil", "Grokdar Ironhide" }) do NS.bidding.addBid(name, 40 + (i * 7) % 5 * 15) end
+  NS.windowState().lootRows.rows[1].button:GetScript("OnClick")(NS.windowState().lootRows.rows[1].button) end))
 scene("page-council-open", page("Council", function() NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.simulateCouncil() end))
 -- The in-game test of 10.4.0 (27 Dec 2026): each fault it found, as a scene. The core's own point pool stays on after page-epgp-core.
 scene("window-promotion-waiting", popup(function()
@@ -182,5 +237,10 @@ scene("window-dungeons-small-provisional", function()
   local board = NS.getDb().dungeonBoard; local before = board.provisionalTargets
   board.provisionalTargets = true; S["window-dungeons-small"](); board.provisionalTargets = before
 end)
+-- Last, because it changes the loot system: a core that decides by loot council has its own page, here closed and waiting for the officers.
+scene("page-council-rows", page("Council", function() NS.getSettings().lootMode = "COUNCIL"
+  NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.council.addResponse("Oona Brackenfoot", "bis", "Helm of Wrath (76)"); NS.council.addResponse("Alder Ashwood", "bis", "Lionheart Helm (56)")
+  NS.council.addResponse("Thorga Wolfheart", "up", ""); NS.council.addResponse("Petit Voleur", "os", ""); NS.council.addResponse("Bastien Mistral", "pass", ""); NS.commandHandlers["council"]({ "close" })
+  NS.council.addVote("Nora Lightwell", NS.council.current.id, "Oona Brackenfoot"); NS.onLootChange(); NS.windowState().selectTabByName("Council") end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

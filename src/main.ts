@@ -71,7 +71,7 @@ import { handleRaidSupplies, RAID_SUPPLY_PREFIX } from "./commands/raid-supplies
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
-import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleOfficerPanel, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleCoreRecruit } from "./commands/core-recruit.js";
 import { handleCoreStrategy } from "./commands/core-strategies.js";
 import { STRATEGY_PREFIX } from "./services/core-strategies.js";
@@ -1486,9 +1486,9 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
     try {
-      await handleOfficerPanelButton(interaction);
+      await handleOfficerPanel(interaction);
     } catch (error) {
       reportInteractionError("Officer panel", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not open that list.");

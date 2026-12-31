@@ -93,7 +93,7 @@ const builders = {
   },
   loot(db) {
     const titles = new Map(list(db.raids).map((raid) => [raid.id, raid.title]));
-    const loot = list(db.loot).slice().reverse();
+    const loot = list(db.loot).filter((row) => !row.voided).reverse();
     return [["Date (UTC)", "Raid", "Item", "Player", "GP", "Boss"],
       ...loot.map((row) => [sheetTime(row.at), row.raid ? titles.get(row.raid) ?? "" : "", itemText(row.item), db.displayNames?.[row.player] || row.player || "", num(row.cost), row.boss ?? ""])];
   },
@@ -106,7 +106,7 @@ const builders = {
     return out;
   },
   raids(db) {
-    const loot = list(db.loot);
+    const loot = list(db.loot).filter((row) => !row.voided);
     return [["Raid", "Started (UTC)", "Ended (UTC)", "Attended", "Bosses", "Loot"],
       ...list(db.raids).slice().reverse().map((raid) => [
         raid.title ?? "Raid", sheetTime(raid.startedAt), sheetTime(raid.endedAt),

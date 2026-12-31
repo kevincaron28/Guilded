@@ -1,3 +1,4 @@
+import { grantable, ownPermissions } from "./grantable.js";
 import { ChannelType, PermissionFlagsBits, type Guild as DiscordGuild, type OverwriteResolvable, type PermissionsBitField, type REST, type TextChannel } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { BRAND } from "../brand.js";
@@ -48,7 +49,7 @@ async function ensureDiscordAdminChannel(guild: DiscordGuild, database: PrismaCl
       { id: botId, allow: view }
     ];
     const spec = COMMUNITY_CHANNEL_SPECS[lang].admin;
-    channel = await guild.channels.create({ name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: categoryId, permissionOverwrites: overwrites, reason: `${BRAND.name} /setup` });
+    channel = await guild.channels.create({ name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: categoryId, permissionOverwrites: grantable(guild, overwrites), reason: `${BRAND.name} /setup` });
     created.push(`<#${channel.id}>`);
   }
   if (settings?.adminChannelId !== channel.id) await database.guildSettings.upsert({ where: { guildId }, create: { guildId, adminChannelId: channel.id }, update: { adminChannelId: channel.id } });
@@ -91,7 +92,8 @@ export async function ensureCommunitySetup(guild: DiscordGuild, database: Prisma
 
   const rest = guild.client.rest as REST;
   const hadBoard = !!inCategory(COMMUNITY_BOARD_NAMES);
-  const board = await refresh(rest, database, guild.id, me.id, { categoryId: category.id });
+  const own = ownPermissions(guild);
+  const board = await refresh(rest, database, guild.id, me.id, { categoryId: category.id, ...(own === null ? {} : { own }) });
   if (!board) throw new Error("Community leaderboard unavailable.");
   if (!hadBoard) done.push(`<#${board.channelId}>`);
   // Hall of fame and the weekly/monthly recognition roles.

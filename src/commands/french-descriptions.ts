@@ -126,7 +126,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Clear this setting": "Effacer ce réglage",
   "Timezone for typing raid times (e.g. America/Toronto). /setup has a picker too.": "Fuseau horaire pour écrire les heures de raid (p. ex. America/Toronto). /setup a aussi un sélecteur.",
   "IANA name, e.g. America/Toronto, Europe/Paris": "Nom IANA, p. ex. America/Toronto, Europe/Paris",
-  "Post a weekly guild activity report in the notify channel.": "Publier un rapport hebdomadaire d'activité de la guilde dans le salon de notifications.",
+  "Post a weekly guild activity report.": "Publier un rapport hebdomadaire d'activité de la guilde.",
   "Turn the weekly report on or off": "Activer ou désactiver le rapport hebdomadaire",
   "Apply addon uploads from the companion by itself (no /setup import apply).": "Appliquer seul les envois de l'addon par le compagnon (sans /setup import apply).",
   "Apply uploads automatically": "Appliquer les envois automatiquement",

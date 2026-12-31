@@ -144,7 +144,7 @@ if (live) {
         name.textContent = String(run.dungeon);
         // "score 358": the number says what it is, and the line under the list says what it means.
         const points = document.createElement('b');
-        points.textContent = `score ${run.score}`;
+        points.textContent = `score\u00a0${run.score}`; // no line break between the word and its number
         item.append(name, ` · ${run.levels} · ${run.time} · `, points);
         return item;
       }));

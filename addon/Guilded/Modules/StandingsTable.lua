@@ -11,7 +11,7 @@ ns.standingsTable = module
 
 local function L(text) return ns.L and ns.L(text) or text end
 
-local PER_PAGE, ROW = 15, 18
+local PER_PAGE, ROW = 13, 18 -- 13 leaves room for the page and Copy buttons in the smallest window
 local HEAD, FOOT = 20, 30 -- the column titles above the rows, the page buttons below them
 module.PER_PAGE = PER_PAGE
 

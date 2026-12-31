@@ -2456,7 +2456,7 @@ FR["30 days"] = "30 jours"
 FR["All kept"] = "Tout"
 FR["Pts"] = "Pts"
 FR["You have not duelled %s in this period."] = "Tu n'as pas affront\195\169 %s sur cette p\195\169riode."
-FR["Your record: %d wins, %d losses (%d%%), streak %s. Click a player to see your record against them."] = "Ton bilan : %d victoires, %d d\195\169faites (%d%%), s\195\169rie %s. Clique sur un joueur pour voir ton bilan contre lui."
+FR["Your record: %d wins, %d losses (%d%%), streak %s. Click a player to see your record against them."] = "Ton bilan : victoires %d, d\195\169faites %d (%d%%), s\195\169rie %s. Clique sur un joueur pour voir ton bilan contre lui."
 
 -- Duel card: painted background, stat columns, non-guild duels (9.3)
 FR["Points"] = "Points"

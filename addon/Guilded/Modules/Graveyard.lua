@@ -389,6 +389,7 @@ end
 local function colored(row)
   local c = row.class and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[row.class]
   local hex = type(c) == "table" and type(c.colorStr) == "string" and c.colorStr:match("^%x%x%x%x%x%x%x%x$") or "ffffffff"
+  hex = ns.util and ns.util.textHex and ns.util.textHex(hex) or hex
   return "|c" .. hex .. (tostring(ns.displayName and ns.displayName(row.name) or row.name):gsub("|", "")) .. "|r"
 end
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { newLuaSession, type LuaSession } from "./harness.js";
 
-// The Standings page's table (SP3): a page of 15 at a time, the chosen player's row lit, and the last raid this PC knows of.
+// The Standings page's table (SP3): a page of 13 at a time, the chosen player's row lit, and the last raid this PC knows of.
 let session: LuaSession | undefined;
 afterEach(() => { session?.close(); session = undefined; });
 
@@ -48,16 +48,16 @@ function standings(names: number): LuaSession {
 }
 
 describe("the standings table", () => {
-  it("shows 15 a page, lights the chosen player and turns pages within the list", () => {
+  it("shows 13 a page, lights the chosen player and turns pages within the list", () => {
     const s = standings(32);
     const first = s.run("return ROWS()").split("\n");
-    expect(first).toHaveLength(15);
+    expect(first).toHaveLength(13);
     expect(first[1]).toBe("2 <SHAMAN>Kev 9.80 998 102 *");
     expect(first[0]).toBe("1 P1 9.90 999 101");
     expect(s.run("return NS.standingsTable.pageLabel.text")).toBe("Page 1 / 3");
     expect(s.run("return tostring(NS.standingsTable.previous.enabled)")).toBe("false");
     s.run("NS.standingsTable.following.click(); NS.standingsTable.following.click(); NS.standingsTable.following.click()");
-    expect(s.run("return ROWS()")).toBe("31 P31 6.90 969 131\n32 P32 6.80 968 132");
+    expect(s.run("return ROWS()")).toBe([27, 28, 29, 30, 31, 32].map((i) => `${i} P${i} ${(10 - i / 10).toFixed(2)} ${1000 - i} ${100 + i}`).join("\n"));
     expect(s.run("return tostring(NS.standingsTable.following.enabled)")).toBe("false");
     // The same view refreshed keeps its page; another core starts at the top.
     s.run(`NS.standingsTable.set(LIST, "Kev", "")`);

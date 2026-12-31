@@ -26,6 +26,7 @@ One window in the game for your guild's raids, loot, dungeon runs and crafters. 
 - **Easier to start:** Home shows the setup until it is done, empty pages say what fills them, and a member's Raid sign-up button is right there.
 - **Standings as a table:** rank, player, PR, EP and GP in straight columns.
 - **Bids and council answers in rows:** each player has their own Award button, and it asks you to confirm.
+- **MS over OS, +1:** a new loot method for a raid core, in the game and on Discord. Main spec before off-spec, whoever won less goes first, and a tie is rolled.
 - **Private core raids:** a core's raid shows only to its core, with its own invite-only event in the game calendar.
 - **Hardcore page:** your guild's graveyard and who is alive the longest, on Hardcore characters.
 - **Fixed:** no more "Members are automatically invited to sign up for this event." window, and no more "did not add" lines in chat.
@@ -57,6 +58,7 @@ Une seule fenêtre en jeu pour les raids, le butin, les donjons et les artisans 
 - **Plus facile pour commencer :** l'accueil montre la configuration tant qu'elle n'est pas finie, les pages vides disent ce qui les remplit, et l'inscription aux raids a son bouton.
 - **Le classement en tableau :** rang, joueur, PR, EP et GP dans des colonnes droites.
 - **Les mises et les réponses au conseil en lignes :** chaque joueur a son propre bouton Attribuer, qui demande de confirmer.
+- **MS avant OS, +1 :** une nouvelle méthode de butin pour un core, en jeu et sur Discord. La spé principale avant la secondaire, qui a le moins gagné passe d'abord, et une égalité se joue aux dés.
 - **Raids de core privés :** le raid d'un core n'apparaît que pour ce core, avec son propre événement sur invitation dans le calendrier du jeu.
 - **Page Hardcore :** le cimetière de ta guilde et qui est en vie depuis le plus longtemps, sur les personnages Hardcore.
 - **Corrigé :** la fenêtre du calendrier qui dit que les membres sont invités automatiquement ne revient plus, ni les lignes « n'a pas ajouté » dans le chat.
@@ -123,6 +125,8 @@ Addon (Guilded; the screens shared with Guilded Dungeons and Guilded Duels get t
 - A raid answer, a group join or a supply promise stays visible after a /reload until Discord knows it, and waiting runs of this PC's other characters are kept (#2043).
 - Dungeon wings and the missing Barrow Deeps and Hyjal Summit bosses are named (#2062).
 - A last look at every screen: standings buttons stay in view, and short texts fit in French, German and Spanish (#2064).
+- MS over OS, +1 as a core's loot method: `/guilded drop <item>` asks for main spec or off-spec, a main-spec win counts as a +1, and `/guilded void loot` takes one back (#2069). It is a choice in the leader setup too (#2064).
+- A won item that is still owed counts 4 hours of trading on WoW Forever and Retail, 2 on the other versions (#2064).
 - The officer tools open for the guild master and the rank just below. The setup and the locked commands now say so; sharing another choice with the whole guild is on the roadmap (#2064).
 
 Companion (new installer and Microsoft Store build):
@@ -153,11 +157,14 @@ Bot:
 - Runs over the daily limit count the next days, and boards say why they can't be posted (#2047, #2051).
 - The weekly MVP and monthly top 3 can have their own channel (#2044).
 - Every card names the dungeon wing, and Umbrinoth's kills count (#2061).
+- One loot method per raid core, shown the same everywhere, with MS over OS, +1 as a choice (#2068). An award can be changed or removed from the raid's list (#2079).
+- `/setup` and the settings work on every server and say what is missing (#2070), and a new owner needs fewer steps for the first raid (#2075).
+- The guild page and the dungeon board keep a record for every wing (#2072).
 - Private bot messages remove themselves a few minutes after their last use (#2032). Not tried in a real Discord server yet.
 
 Website: search, ranks, badges, follow and compare on player pages, the guild's week, a group finder for members, guild news and polls, battleground win rates, and the design pass (#1891 to #1893, #1897, #1904, #1906, #1926, #1929). Raid pages show boss kill counts, and the download page answers six common questions (#1993).
 
-Database: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel and 20270516130000_core_strategies. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot already runs 08d06b4a of 28 December, so check there first.
+Database: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel and 20270516130000_core_strategies. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot may already have them, so check there first.
 
 ## Not in this release
 

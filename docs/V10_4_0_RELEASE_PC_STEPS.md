@@ -8,6 +8,7 @@ GoldCandle, Trash Pull and the phone app are not part of these steps.
 
 ## 0. Before the first step
 
+- Main holds #2079 (corrections of a +1), so the bot counts items the way the new addon does: `git log origin/main --oneline --grep="#2079"` prints one line. If it prints nothing, report it before step 3.
 - The Quebec Gold Bot folder is on clean `main`. Anything untracked in it stops the bot update.
 - Release and build files stay in `D:\GuildedRelease`. The first script makes a fresh copy of main there.
 - What needs Kevin, step by step. "Nothing" means that the saved logins on this PC do it; only an expired one stops it.

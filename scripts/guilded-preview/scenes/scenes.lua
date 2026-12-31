@@ -56,7 +56,10 @@ local function fill()
     waiting = { { name = ROSTER[21][1], why = "3 more days" } }, steps = { { fromRank = "Raider", toRank = "Veteran", minDays = 30, minLevel = 60, minRaids = 4, ready = { ROSTER[8][1] }, waiting = {} } } }
 end
 function START()
-  fire_event("ADDON_LOADED", "Guilded"); fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD")
+  fire_event("ADDON_LOADED", "Guilded"); fire_event("PLAYER_LOGIN")
+  -- A window size kept from last time is there before the window is built (a moment after the login), as after a /reload.
+  if SCALE and SCALE ~= 1 then NS.getSettings().panelScale = SCALE end
+ ; fire_event("PLAYER_ENTERING_WORLD")
   RUN_TIMERS(10)
   if not EMPTY then
     local ok, err = pcall(fill)
@@ -230,6 +233,8 @@ scene("window-dungeons-small-board", function() S["window-dungeons-small"](); NS
 scene("window-roster-over-page", function() closeAll(); NS.openToolsPage("EPGP"); NS.openRosterAdmin(); RUN_TIMERS(1, 1) end)
 scene("window-roster-then-page", function() S["window-roster-over-page"](); NS.openToolsPage("Raid"); RUN_TIMERS(1, 1) end)
 scene("page-epgp-core", page("EPGP", function()
+  NS.getSettings().setupMode = "connected" -- the guild leader pages before it leave a guild without rules behind
+  NS.getDb().lootRules = NS.getDb().lootRules or { default = "EPGP", cores = { { id = "core1", name = "Pull Before Ready", mode = "EPGP", players = {} } } }
   local core = NS.getLootRules().cores[1]
   core.pool = true; NS.getSettings().activeCore = core.name
   NS.runCommand("award \"" .. NS.playerName() .. "\" 50 Raid attendance"); NS.openToolsPage("EPGP")
@@ -255,5 +260,9 @@ scene("page-council-rows", page("Council", function() NS.getSettings().lootMode 
   NS.commandHandlers["council"]({ "start", "Lionheart", "Helm" }); NS.council.addResponse("Oona Brackenfoot", "bis", "Helm of Wrath (76)"); NS.council.addResponse("Alder Ashwood", "bis", "Lionheart Helm (56)")
   NS.council.addResponse("Thorga Wolfheart", "up", ""); NS.council.addResponse("Petit Voleur", "os", ""); NS.council.addResponse("Bastien Mistral", "pass", ""); NS.commandHandlers["council"]({ "close" })
   NS.council.addVote("Nora Lightwell", NS.council.current.id, "Oona Brackenfoot"); NS.onLootChange(); NS.windowState().selectTabByName("Council") end))
+-- The same page for a core on MS > OS +1 and for one on set prices, with nothing open: their own words, no GP box (game check, 31 Dec 2026).
+for name, mode in pairs({ ["page-loot-plus1"] = "MS_OS_PLUS1", ["page-loot-priority"] = "PRIORITY" }) do
+  scene(name, page("Council", function() NS.council.current = nil; NS.getSettings().lootMode = mode; NS.onLootChange(); NS.windowState().selectTabByName("Loot") end))
+end
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

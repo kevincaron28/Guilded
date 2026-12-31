@@ -408,3 +408,49 @@ describe("the line for the guild", () => {
     s.run(`NS.getSettings().language = nil`);
   });
 });
+
+// The game check of 31 December 2026: a raid moved on Discord, a +1 core on a page that said "loot council", GP announced and not recorded.
+describe("what the second game check found", () => {
+  it("shows a moved raid at its new hour, not at the hour the calendar was read with", () => {
+    const s = addon();
+    s.run(`GuildedRaids = { { id = "r1", title = "Hyjal Summit", at = "2027-01-17T19:00:00Z" } }
+      local old = NS.util.isoEpoch("2027-01-17T07:00:00Z")
+      NS.getDb().calendarEvents = { events = { { ref = "9", title = "Hyjal Summit", startsAt = old, kind = "RAID" } } }`);
+    expect(s.run(`local r = M.nextRaid(); return r.title .. " " .. (r.at - NS.util.isoEpoch("2027-01-17T19:00:00Z"))`)).toBe("Hyjal Summit 0");
+    // Next week's night of the same name, only in the calendar, and one linked by its id, still count for themselves.
+    s.run(`GuildedRaids[1].at = "2027-01-24T19:00:00Z"`);
+    expect(s.run(`local r = M.nextRaid(); return tostring(r.at == NS.util.isoEpoch("2027-01-17T07:00:00Z"))`)).toBe("true");
+    s.run(`NS.getDb().calendarEvents.events[1].botRaidId = "r1"`);
+    expect(s.run(`local r = M.nextRaid(); return tostring(r.at == NS.util.isoEpoch("2027-01-24T19:00:00Z"))`)).toBe("true");
+  });
+
+  it("gives an item without naming GP when the guild keeps points per core and none is picked", () => {
+    const s = addon();
+    s.run(`NS.getSettings().setupMode = "connected"
+      NS.getDb().lootRules = { default = "EPGP", coreOnly = true, cores = { { id = "a", name = "Tuesday", mode = "EPGP", pool = true, players = {} }, { id = "b", name = "Friday", mode = "EPGP", pool = true, players = {} } } }
+      NS.runCommand("sim start"); NS.runCommand("bid start 10 Cape"); NS.bidding.addBid("Testbravo", 15); NS.runCommand("bid award")`);
+    const chat = s.chat().join("\n");
+    expect(chat).toContain("Cape goes to Testbravo.");
+    expect(chat).not.toContain("for 15 GP.");
+    expect(chat).toContain("No raid core is picked, so the winner's GP cannot be recorded.");
+    expect(chat).toContain("/guilded gp Testbravo 15 Cape");
+    expect(s.run(`local l = NS.getDb().loot; return l[#l].player .. "/" .. l[#l].cost`)).toBe("Testbravo/0");
+    // With the core picked the price is charged and said, as before.
+    s.run(`CHAT_LOG = {}; NS.runCommand("core Tuesday"); NS.runCommand("bid start 10 Cape"); NS.bidding.addBid("Testbravo", 15); NS.runCommand("bid award")`);
+    expect(s.chat().join("\n")).toContain("Cape goes to Testbravo for 15 GP.");
+    s.run(`NS.runCommand("end"); NS.runCommand("sim clear")`);
+  });
+
+  it("speaks of the core's own way while nothing is open, never of a council a +1 core does not have", () => {
+    const s = addon();
+    s.run(`M.saveLoot("MS_OS_PLUS1", "Main raid")`);
+    expect(s.run(`return NS.council.kindNow() .. "|" .. NS.council.statusText() .. "|" .. NS.lootAnswers.current().head`))
+      .toBe("msos|No item open yet. MS > OS rolls, +1.|No item open yet. MS > OS rolls, +1.");
+    s.run(`CHAT_LOG = {}; NS.runCommand("council award"); NS.runCommand("council cancel")`);
+    expect(s.chat().join("\n")).not.toMatch(/council/i);
+    s.run(`M.saveLoot("PRIORITY", "Main raid")`);
+    expect(s.run(`return NS.council.statusText()`)).toBe("No item open yet. EPGP priority.");
+    s.run(`M.saveLoot("COUNCIL", "Main raid")`);
+    expect(s.run(`return NS.council.statusText()`)).toBe("No loot council running.");
+  });
+});

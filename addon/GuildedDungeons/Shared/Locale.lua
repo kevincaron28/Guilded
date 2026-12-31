@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "C'est pour les officiers. Ton ma\195\174tre de guilde choisit les rangs officiers dans Guilded : Options, Officiers.",
@@ -429,6 +430,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Das ist f\195\188r Offiziere. Dein Gildenmeister w\195\164hlt die Offiziersr\195\164nge in Guilded: Optionen, Offiziere.",
@@ -1244,6 +1246,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Shared officer ranks: the leader setup page.
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Esto es para oficiales. Tu maestro de hermandad elige los rangos de oficial en Guilded: Opciones, Oficiales.",
@@ -1569,7 +1572,7 @@ local ES = {
   ["Leveling"] = "Subir de nivel",
   ["Levels %d-%d"] = "Niveles %d-%d",
   ["Live timer"] = "Cron\195\179metro",
-  ["Card art"] = "Ilustraci\195\179n",
+  ["Card art"] = "Arte",
   ["Shows the dungeon's painting behind the result card. Turn it off to save a little memory."] = "Muestra la pintura de la mazmorra detr\195\161s de la tarjeta de resultado. Desact\195\173vala para ahorrar algo de memoria.",
   ["Local audit"] = "Registro de auditor\195\173a local",
   ["Loot and GP bidding are on the Loot tab."] = "El bot\195\173n y las pujas de GP est\195\161n en la pesta\195\177a Bot\195\173n.",

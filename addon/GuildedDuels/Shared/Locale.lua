@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -334,6 +335,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -968,6 +970,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).

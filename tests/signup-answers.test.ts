@@ -13,7 +13,7 @@ vi.mock("../src/services/raid.js", () => ({ createRaidService: () => raidService
 const openRaid = vi.hoisted(() => ({ volunteerToLead: vi.fn(async () => ({ status: "leading" })) }));
 vi.mock("../src/services/open-raid.js", () => openRaid);
 
-import { addonSignupRows, applySignupAnswers, discordName, lastSignupChange, planSignupAnswers, type SignupAnswerJob } from "../src/services/signup-answers.js";
+import { addonSignupRows, applySignupAnswers, discordName, lastSignupChange, mergeSignupJobs, planSignupAnswers, type SignupAnswerJob } from "../src/services/signup-answers.js";
 
 const T = (iso: string) => new Date(iso);
 const answer = (extra: Partial<Parameters<typeof planSignupAnswers>[0][number]> = {}) => ({
@@ -56,15 +56,18 @@ describe("applySignupAnswers: the latest change per member wins", () => {
   let raid: unknown;
   const database = {
     raid: { findFirst: vi.fn(async () => raid) },
-    raidSignup: { findUnique: vi.fn(async () => signup), updateMany: vi.fn(async () => ({ count: 1 })) }
+    raidSignup: { findUnique: vi.fn(async () => signup), updateMany: vi.fn(async () => ({ count: 1 })), createMany: vi.fn(async () => ({ count: 1 })) },
+    raidCoreMember: { count: vi.fn(async () => coreSpots) }
   };
+  let coreSpots = 0;
   const job = (extra: Partial<SignupAnswerJob> = {}): SignupAnswerJob => ({ raidId: "r1", memberId: "m1", status: "ACCEPTED", role: "HEALER", at: "2026-11-10T12:00:00.000Z", ...extra });
   const run = (...jobs: SignupAnswerJob[]) => applySignupAnswers(database as never, "g1", jobs);
 
   beforeEach(() => {
     vi.clearAllMocks();
     signup = null;
-    raid = { id: "r1" };
+    coreSpots = 0;
+    raid = { id: "r1", coreId: null, recruitingAt: null };
     raidService.signup.mockResolvedValue({ status: "SIGNED_UP" });
     raidService.cancelSignup.mockResolvedValue({});
   });
@@ -74,7 +77,7 @@ describe("applySignupAnswers: the latest change per member wins", () => {
     expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "HEALER", "AVAILABLE", undefined, true, false, { roleGuessed: false });
     expect(summary).toEqual({ applied: 1, unchanged: 0, failed: 0, changedRaidIds: ["r1"] });
     // Only a raid of this guild that is still planned and real is looked at.
-    expect(database.raid.findFirst).toHaveBeenCalledWith({ where: { id: "r1", guildId: "g1", status: "PLANNED", isTest: false }, select: { id: true } });
+    expect(database.raid.findFirst).toHaveBeenCalledWith({ where: { id: "r1", guildId: "g1", status: "PLANNED", isTest: false }, select: { id: true, coreId: true, recruitingAt: true } });
   });
 
   it("Tentative becomes a Maybe signup", async () => {
@@ -140,6 +143,43 @@ describe("applySignupAnswers: the latest change per member wins", () => {
     expect((await run(job({ at, late: true }))).applied).toBe(1);
     expect(raidService.signup).toHaveBeenCalledTimes(1);
     expect(database.raidSignup.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a core player's can't come even when they never signed up, so nobody waits for them", async () => {
+    raid = { id: "r1", coreId: "core", recruitingAt: null };
+    coreSpots = 1;
+    expect(await run(job({ status: "DECLINED" }))).toMatchObject({ applied: 1, changedRaidIds: ["r1"] });
+    const at = T("2026-11-10T12:00:00Z");
+    expect(database.raidSignup.createMany).toHaveBeenCalledWith({ data: [{ raidId: "r1", memberId: "m1", status: "CANCELLED", role: "HEALER", signedUpAt: at, cancelledAt: at }], skipDuplicates: true });
+    // Somebody who is not in the core: nothing to keep.
+    coreSpots = 0;
+    expect((await run(job({ status: "DECLINED" }))).unchanged).toBe(1);
+    expect(database.raidSignup.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets nobody into a private core raid from outside it by a click passed on or sent by a member's own companion", async () => {
+    raid = { id: "r1", coreId: "core", recruitingAt: null };
+    expect(await run(job({ insidersOnly: true }))).toMatchObject({ applied: 0, failed: 1 });
+    // A "can't come" row does not open it either: an officer's removal leaves one.
+    signup = { status: "CANCELLED", role: "DPS", signedUpAt: T("2026-11-09T10:00:00Z"), cancelledAt: T("2026-11-09T11:00:00Z") };
+    expect(await run(job({ insidersOnly: true }))).toMatchObject({ applied: 0, failed: 1 });
+    expect(raidService.signup).not.toHaveBeenCalled();
+    // Down for it as a pug, in the core, an officer's own click, or a raid an officer recruits for: as before.
+    signup = { status: "MAYBE", role: "HEALER", signedUpAt: T("2026-11-09T10:00:00Z"), cancelledAt: null };
+    expect((await run(job({ insidersOnly: true }))).applied).toBe(1);
+    signup = null;
+    expect((await run(job())).applied).toBe(1);
+    coreSpots = 1;
+    expect((await run(job({ insidersOnly: true }))).applied).toBe(1);
+    coreSpots = 0;
+    raid = { id: "r1", coreId: "core", recruitingAt: new Date() };
+    expect((await run(job({ insidersOnly: true }))).applied).toBe(1);
+  });
+
+  it("takes one answer per member from the uploader's own clicks and the ones they heard, the later one", () => {
+    const own = job({ at: "2026-11-10T12:00:00.000Z" }), heard = job({ at: "2026-11-10T12:05:00.000Z", status: "DECLINED", insidersOnly: true });
+    expect(mergeSignupJobs([own], [heard, job({ memberId: "m2" })])).toEqual([heard, job({ memberId: "m2" })]);
+    expect(mergeSignupJobs([heard], [own])).toEqual([heard]);
   });
 
   it("keeps the signup's role when the answer names none, and falls back to DPS", async () => {
@@ -233,12 +273,13 @@ describe("Discord signups on their way to the addon", () => {
     };
     const read = async () => (await upcomingRaidsForAddon({ raid: { findMany: async () => [raid] } } as never, "g1", T("2026-11-10T00:00:00Z")))[0];
     const row = await read();
-    expect(row).toMatchObject({ seats: { t: 2, h: 0, m: 3 }, silent: ["Bea", "Mainy"], out: ["Cy"], signups: [{ name: "Ann", late: true }] });
+    expect(row).toMatchObject({ seats: { t: 2, h: 0, m: 3 }, silent: ["Bea", "Mainy"], crew: ["Ann", "Bea", "Cy", "Benchy", "Mainy"], out: ["Cy"], signups: [{ name: "Ann", late: true }] });
     const lua = standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [], coreRaids: [row] });
-    expect(lua).toContain(', "S", 1794304800, "", "L" } }, out = { "Cy" }, seats = { t = 2, h = 0, m = 3 }, silent = { "Bea", "Mainy" } },');
+    expect(lua).toContain(', "S", 1794304800, "", "L" } }, out = { "Cy" }, seats = { t = 2, h = 0, m = 3 }, silent = { "Bea", "Mainy" }, crew = { "Ann", "Bea", "Cy", "Benchy", "Mainy" } },');
     // An officer recruits for it: the whole guild sees the raid, never who of the core has not answered.
     raid.recruitingAt = T("2026-11-10T09:00:00Z");
     expect(await read()).not.toHaveProperty("silent");
+    expect(await read()).not.toHaveProperty("crew");
     expect(raidSeatsToLua({ t: -1, h: "2", d: 5000 })).toBe(", seats = { d = 100 }");
     expect(raidSeatsToLua(undefined)).toBe("");
   });
@@ -300,6 +341,11 @@ GuildedDB = {
     ["r3"] = { ["status"] = "SOON", ["at"] = 1790000000, ["name"] = "Kev" },
     ["r4"] = { ["status"] = "ACCEPTED", ["role"] = "WIZARD", ["at"] = 1790000000, ["name"] = "Kev" },
   },
+  ["sharedAnswers"] = {
+    ["r1"] = { ["Ann"] = { ["status"] = "TENTATIVE", ["role"] = "DPS", ["kind"] = "R", ["at"] = 1790000200, ["late"] = false, ["savedAt"] = 1790000300 },
+      ["Bea"] = { ["status"] = "MAYBE", ["at"] = 1790000200 } },
+    ["bad id!"] = { ["Ann"] = { ["status"] = "ACCEPTED", ["at"] = 1790000000 } },
+  },
   ["exports"] = { ["2026-10-01T19:00:00Z"] = true },
 }
 `;
@@ -315,6 +361,8 @@ GuildedDB = {
     expect(byRaid["r2"]).not.toHaveProperty("late");
     expect(byRaid["r1"]!.at.getTime()).toBe(1790000000 * 1000);
     expect(byRaid["r2"]).toMatchObject({ status: "DECLINED" });
+    // What guildmates answered in game, heard by this PC's addon, goes apart: the bot takes it from an officer only.
+    expect(snapshot.relayedAnswers).toEqual([{ raidId: "r1", character: "Ann", realm: "Forever", status: "TENTATIVE", role: "DPS", kind: "R", late: false, at: new Date(1790000200 * 1000) }]);
     // A role the bot does not know is dropped by the schema's row check, never sent as something else.
     expect(byRaid["r4"]?.role).toBeUndefined();
   });

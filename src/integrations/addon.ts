@@ -337,6 +337,10 @@ export const addonSnapshotSchema = z.object({
   // game from a calendar that was not read. Optional: older companions send none (and then no raid is cancelled from a scan).
   calendarScannedAt: z.coerce.date().optional(),
   signupAnswers: z.array(addonSignupAnswerSchema).max(100).default([]),
+  // (31 Dec 2026) Guildmates' answers this PC's addon heard in game (Modules/SignupSync.lua); taken from an officer's upload only.
+  relayedAnswers: z.array(addonSignupAnswerSchema).max(200).default([]),
+  // Set by the bot itself on a member's own upload (services/companion-access.ts personalSnapshot), never by the companion.
+  personal: z.literal(true).optional(),
   groupAnswers: z.array(addonGroupAnswerSchema).max(30).default([]),
   groupPosts: z.array(addonGroupPostSchema).max(10).default([]),
   supplyAnswers: z.array(addonSupplyAnswerSchema).max(60).default([]),
@@ -417,7 +421,7 @@ export type AddonSnapshot = z.infer<typeof addonSnapshotSchema>;
 const ROW_SCHEMAS = {
   transactions: addonTransactionSchema, epgpTransactions: addonEpgpTransactionSchema, readiness: addonReadinessSchema,
   attunements: addonAttunementSchema, raids: addonRaidSchema, loot: addonLootSchema, characters: addonCharacterSchema,
-  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema, supplyAnswers: addonSupplyAnswerSchema,
+  alts: addonCharacterSchema, itemPrices: addonItemPriceSchema, calendarEvents: addonCalendarEventSchema, signupAnswers: addonSignupAnswerSchema, relayedAnswers: addonSignupAnswerSchema, groupAnswers: addonGroupAnswerSchema, groupPosts: addonGroupPostSchema, supplyAnswers: addonSupplyAnswerSchema,
   recipes: addonRecipeSetSchema, cooldowns: addonCooldownSetSchema, battlegroundReports: battlegroundReportSchema
 } as const;
 

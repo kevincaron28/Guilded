@@ -3,6 +3,7 @@ import { guildEdition } from "./game-edition.js";
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import type { AddonSignupAnswer } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
+import { isPrivateRaid } from "./core-privacy.js";
 import { createRaidService } from "./raid.js";
 import { volunteerToLead } from "./open-raid.js";
 import { dpsKind, specsForRole } from "./dps-kind.js";
@@ -31,6 +32,8 @@ export interface SignupAnswerJob {
   roleGuessed?: true;
   /** (31 Dec 2026) "I'll be late" pressed on or off in game; absent: not touched. */
   late?: boolean;
+  /** (31 Dec 2026) From a member's own companion or passed on by an officer's: a private core raid counts only for its core and who is down for it. */
+  insidersOnly?: true;
 }
 
 export interface SignupAnswerSummary {
@@ -45,7 +48,7 @@ export interface SignupAnswerSummary {
 interface LinkedCharacter { id: string; name: string; realm: string; memberId: string }
 
 /** Answers from the upload -> jobs for the members they belong to. Unlinked characters are left out. */
-export function planSignupAnswers(answers: readonly AddonSignupAnswer[], characters: readonly LinkedCharacter[]): SignupAnswerJob[] {
+export function planSignupAnswers(answers: readonly AddonSignupAnswer[], characters: readonly LinkedCharacter[], insidersOnly = false): SignupAnswerJob[] {
   const jobs = new Map<string, SignupAnswerJob>();
   for (const answer of answers) {
     const character = findCharacter(characters, answer.character, answer.realm);
@@ -57,7 +60,18 @@ export function planSignupAnswers(answers: readonly AddonSignupAnswer[], charact
     jobs.set(key, { raidId: answer.raidId, memberId: character.memberId, status: answer.status, ...(answer.role ? { role: answer.role } : {}), at: answer.at.toISOString(),
       ...(answer.lead === true && answer.status === "ACCEPTED" ? { lead: true as const } : {}),
       characterId: character.id, ...(answer.kind && answer.role === "DPS" ? { kind: answer.kind } : {}), ...(answer.roleGuessed ? { roleGuessed: true as const } : {}),
-      ...(typeof answer.late === "boolean" && answer.status !== "DECLINED" ? { late: answer.late } : {}) });
+      ...(typeof answer.late === "boolean" && answer.status !== "DECLINED" ? { late: answer.late } : {}), ...(insidersOnly ? { insidersOnly: true as const } : {}) });
+  }
+  return [...jobs.values()];
+}
+
+/** One job per member and raid from the uploader's own answers and the guildmates' answers an officer's addon heard: the later click wins. */
+export function mergeSignupJobs(...lists: readonly (readonly SignupAnswerJob[])[]): SignupAnswerJob[] {
+  const jobs = new Map<string, SignupAnswerJob>();
+  for (const job of lists.flat()) {
+    const key = `${job.raidId}:${job.memberId}`;
+    const earlier = jobs.get(key);
+    if (!earlier || Date.parse(job.at) > Date.parse(earlier.at)) jobs.set(key, job);
   }
   return [...jobs.values()];
 }
@@ -89,14 +103,24 @@ async function applyAnswers(database: PrismaClient, guildId: string, jobs: reado
   for (const job of jobs) {
     const at = Date.parse(job.at);
     const raid = Number.isFinite(at)
-      ? await database.raid.findFirst({ where: { id: job.raidId, guildId, status: "PLANNED", isTest: false }, select: { id: true } })
+      ? await database.raid.findFirst({ where: { id: job.raidId, guildId, status: "PLANNED", isTest: false }, select: { id: true, coreId: true, recruitingAt: true } })
       : null;
     if (!raid) { summary.failed++; continue; }
     const existing = await database.raidSignup.findUnique({ where: { raidId_memberId: { raidId: job.raidId, memberId: job.memberId } } });
     if (existing && at <= lastSignupChange(existing)) { summary.unchanged++; continue; }
+    const inCore = raid.coreId ? await database.raidCoreMember.count({ where: { coreId: raid.coreId, memberId: job.memberId } }) > 0 : false;
+    // A core's raid is private (core-privacy.ts): a click of somebody who left the core, or was never in it, does not let them in.
+    if (job.insidersOnly && isPrivateRaid(raid) && !inCore && (!existing || existing.status === "CANCELLED")) { summary.failed++; continue; }
     try {
       if (job.status === "DECLINED") {
-        // "Can't" frees the member's place; with no signup there is nothing to cancel.
+        // "Can't" frees the member's place. With no signup there is nothing to cancel, but a core waits for each of its players' answers:
+        // theirs is kept as "can't come", as an absence is (mobile-absences.ts), so nobody asks them again.
+        if (!existing && inCore) {
+          const stamp = new Date(at);
+          const { count } = await database.raidSignup.createMany({ data: [{ raidId: job.raidId, memberId: job.memberId, status: "CANCELLED", role: job.role ?? "DPS", signedUpAt: stamp, cancelledAt: stamp }], skipDuplicates: true });
+          if (count) { summary.applied++; summary.changedRaidIds.push(job.raidId); } else summary.unchanged++;
+          continue;
+        }
         if (!existing || existing.status === "CANCELLED") { summary.unchanged++; continue; }
         await raids.cancelSignup(job.raidId, guildId, job.memberId);
       } else {

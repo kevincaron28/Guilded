@@ -26,15 +26,40 @@ then `python3 scripts/guilded-preview/render.py OUT OUT`.
 | --- | --- |
 | `signups[n][7] = "L"` | this player said they will be late |
 | `seats = { t, h, d, m, r }` | tanks, healers, all DPS, melee, ranged; only those an officer set |
+| `crew = { ... }` | private core raids only: the core's players, the only ones besides the sign-ups the addon may tell that raid to |
 | `silent = { ... }` | private core raids only: the core's players, the bench apart, with no answer yet |
 
-`silent` is made only for a private core raid and taken off any raid that goes to the whole guild, also when an officer presses Recruit
-between the two reads of one answer (`src/companion-api.ts`, `withoutSilent`).
+`silent` and `crew` are made only for a private core raid and taken off any raid that goes to the whole guild, also when an officer presses Recruit
+between the two reads of one answer (`src/companion-api.ts`, `withoutCoreNames`).
 
 "I'll be late" pressed in game travels as `late` on the answer (`signupAnswers`). It changes only the mark, so a player keeps their place in the
 waitlist, and a click older than a day no longer changes what Discord says.
 
+## Answers between guildmates
+
+`addon/Guilded/Modules/SignupSync.lua`. No player needs the companion for this.
+
+- A click goes to the guildmates who are online, so their lists show it at once. An officer's addon keeps it, and that officer's companion
+  sends it to Discord after the officer's next /reload or logout (`relayedAnswers`).
+- A guild raid is told to the guild in one short message. A core's own raid is whispered, one player at a time, to the online players on that raid's
+  list. Nothing about it, not even its id, is ever sent to the guild.
+- An answer nobody took to Discord yet is given again at the player's next login and when an officer with the app comes online.
+- A core player without the app gets their core's raids from a core mate who has it. They ask the guild "does anyone hold raids for me?", which names
+  no raid and no core. Only a list that names them is sent, straight from what Discord gave that core mate, never passed on a second time,
+  and it is dropped after two days without a new one. It never makes an event in anyone's calendar.
+- Nobody can answer for somebody else: a message says only "I", and the game says who sent it.
+
+The bot takes `relayedAnswers` from an officer's upload only (`personalSnapshot`), for linked characters. The latest change per member wins. For a
+private core raid, an answer from a member's own companion or passed on by an officer counts only for the core and who is already down for it.
+A member's own companion now also delivers that member's clicks: before, the bot dropped them. "Can't come" from a core player who never signed up is
+kept, so the core stops waiting for them.
+
 ## Still to see in the game
+
+- Two players in one guild: one clicks, the other sees it without /reload. The same for a core raid, with a third player outside the core who must see nothing.
+- A core player without the app gets the core's raid about a minute after login.
+- Reading a newer list without /reload, from small addon folders the companion rewrites (load on demand). Other addons disagree on whether WoW Forever
+  allows it, so nothing here depends on it.
 
 - The page itself on WoW Forever: long names, French, a 40-player raid, window scales 80% to 120%.
 - "See who's coming" beside the game's own event window opens the page on that raid.

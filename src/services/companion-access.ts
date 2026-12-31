@@ -113,6 +113,9 @@ export function personalSnapshot(snapshot: AddonSnapshot, owned: { name: string;
     // Duels outside the guild: only the ones this member reported as a side of the duel (the record's own side decides).
     externalDuels: snapshot.externalDuels.filter((row) => { const r = row as { winner?: unknown; loser?: unknown; side?: unknown } | null; const name = r?.side === "winner" ? r.winner : r?.side === "loser" ? r.loser : null; return typeof name === "string" && ownsName(name); }),
     milestones: snapshot.milestones.filter((row) => { const c = (row as { character?: unknown } | null)?.character; return typeof c === "string" && ownsMilestone(c); }),
+    // (31 Dec 2026) What the member answered to raids in game, their own characters only: it was left out here, so a member's click never
+    // reached Discord through their own companion. Guildmates' answers (relayedAnswers) are taken from officers only and stay out.
+    personal: true, signupAnswers: snapshot.signupAnswers.filter(own), supplyAnswers: (snapshot.supplyAnswers ?? []).filter(own),
     // 8.5: the member's own dungeon runs and guildmates' runs reported by someone who played them
     // (guildmate-relay.ts). The usual run validation and one-row-per-run-id still apply on import.
     dungeonRuns: relayableDungeonRuns(snapshot.dungeonRuns, ownNames, undefined, ownIds)

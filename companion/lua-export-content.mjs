@@ -363,6 +363,23 @@ export function parseAddonExportDatabase(database, realm) {
       ...(typeof answer.late === "boolean" ? { late: answer.late } : {})
     }));
 
+  // (31 Dec 2026) Raid answers guildmates gave in game and this PC's addon heard from them (addon Modules/SignupSync.lua): the name is the
+  // one the game delivered the message from. The bot takes them from an officer's upload only.
+  const relayedAnswers = Object.entries(database.sharedAnswers ?? {})
+    .filter(([raidId, answers]) => /^[a-zA-Z0-9_-]{1,80}$/.test(String(raidId)) && answers && typeof answers === "object")
+    .flatMap(([raidId, answers]) => Object.entries(answers).map(([name, answer]) => ({ raidId: String(raidId), name: String(name), answer })))
+    .filter(({ name, answer }) => name && name.length <= 60 && Number(answer?.at) > 0 && ["ACCEPTED", "TENTATIVE", "DECLINED"].includes(answer.status))
+    .sort((a, b) => Number(b.answer.at) - Number(a.answer.at)).slice(0, 200)
+    .map(({ raidId, name, answer }) => ({
+      raidId, character: name, realm, status: String(answer.status),
+      ...(["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
+      at: new Date(Number(answer.at) * 1000).toISOString(),
+      ...(answer.lead === true ? { lead: true } : {}),
+      ...(answer.kind === "M" || answer.kind === "R" ? { kind: answer.kind } : {}),
+      ...(answer.guessed === true ? { roleGuessed: true } : {}),
+      ...(typeof answer.late === "boolean" ? { late: answer.late } : {})
+    }));
+
   // (23 Dec 2026) Group finder answers given in game (addon Modules/GroupFinder.lua): Join as a role, or Leave, per group.
   const groupAnswers = Object.entries(database.groupAnswers ?? {})
     .filter(([groupId, answer]) => /^[a-zA-Z0-9_-]{1,80}$/.test(String(groupId)) && answer?.name && Number(answer.at) > 0 && ["JOIN", "LEAVE"].includes(answer.action))
@@ -462,6 +479,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(calendarEvents.length ? { calendarEvents } : {}),
     ...(calendarScannedAt ? { calendarScannedAt } : {}),
     ...(signupAnswers.length ? { signupAnswers } : {}),
+    ...(relayedAnswers.length ? { relayedAnswers } : {}),
     ...(groupAnswers.length ? { groupAnswers } : {}),
     ...(groupPosts.length ? { groupPosts } : {}),
     ...(supplyAnswers.length ? { supplyAnswers } : {}),

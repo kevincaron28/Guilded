@@ -554,7 +554,7 @@ export function raidSignupsToLua(signups) {
 
 // One upcoming raid of GuildedRaids or GuildedCoreRaids. `make` and `invite` (core raids only): this player's addon makes the invite-only
 // in-game event, for these characters.
-const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidSeatsToLua(raid.seats)}${raidOutToLua(raid.silent, "silent")}${raidInviteToLua(raid)} },`;
+const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidSeatsToLua(raid.seats)}${raidOutToLua(raid.silent, "silent")}${raidOutToLua(raid.crew, "crew")}${raidInviteToLua(raid)} },`;
 // (31 Dec 2026) The seats of each role, only those an officer set: t tanks, h healers, d all DPS, m melee, r ranged. Older addons ignore it.
 export function raidSeatsToLua(seats) {
   if (!seats || typeof seats !== "object") return "";
@@ -568,10 +568,11 @@ function raidInviteToLua(raid) {
 }
 
 // The names of who answered "can't come" (8 Dec 2026): the addon sets that player's own in-game calendar answer to Declined.
-// New field: older addons ignore it. `silent` (31 Dec 2026, a core's own raid): who gave no answer yet, written the same way.
+// New field: older addons ignore it. Written the same way on a core's own raid (31 Dec 2026): `silent`, who gave no answer
+// yet, and `crew`, the core's players, the only ones besides the sign-ups the addon may tell that raid to.
 export function raidOutToLua(out, field = "out") {
   if (!Array.isArray(out)) return "";
-  const names = out.filter((name) => typeof name === "string" && name).slice(0, 40).map((name) => luaString(name.slice(0, 40)));
+  const names = out.filter((name) => typeof name === "string" && name).slice(0, field === "crew" ? 60 : 40).map((name) => luaString(name.slice(0, 40)));
   return names.length ? `, ${field} = { ${names.join(", ")} }` : "";
 }
 

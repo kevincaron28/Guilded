@@ -8,6 +8,9 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
+  ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Ton core le voit quand il est en ligne, et l'appli Guilded d'un officier l'envoie sur Discord.",
+  ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Les membres en ligne le voient d\195\169j\195\160, et l'appli Guilded d'un officier l'envoie sur Discord.",
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   ["Melee"] = "M\195\170l\195\169e",
   ["%d tank"] = "%d tank",
@@ -21,7 +24,6 @@ local FR = {
   ["Still needed: %s"] = "Il manque : %s",
   ["Discord list not received yet"] = "Liste Discord pas encore re\195\167ue",
   ["Discord list: %s"] = "Liste Discord : %s",
-  ["This PC has no Guilded app to take it to Discord: answer there too."] = "Ce PC n'a pas l'appli Guilded pour l'envoyer sur Discord : r\195\169ponds aussi l\195\160-bas.",
   ["late"] = "retard",
   ["open spot"] = "place libre",
   ["%d open spot"] = "%d place libre",
@@ -1763,6 +1765,9 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
+  ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Dein Core sieht es, wenn er online ist, und die Guilded-App eines Offiziers bringt es zu Discord.",
+  ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Gildenmitglieder online sehen es sofort, und die Guilded-App eines Offiziers bringt es zu Discord.",
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   ["Melee"] = "Nahkampf",
   ["%d tank"] = "%d Tank",
@@ -1776,7 +1781,6 @@ local DE = {
   ["Still needed: %s"] = "Es fehlen noch: %s",
   ["Discord list not received yet"] = "Discord-Liste noch nicht da",
   ["Discord list: %s"] = "Discord-Liste: %s",
-  ["This PC has no Guilded app to take it to Discord: answer there too."] = "Auf diesem PC fehlt die Guilded-App, die es zu Discord bringt: antworte auch dort.",
   ["late"] = "sp\195\164t",
   ["open spot"] = "freier Platz",
   ["%d open spot"] = "%d freier Platz",
@@ -5067,6 +5071,9 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
+  ["Your core sees it when they are online, and an officer's Guilded app takes it to Discord."] = "Tu core lo ve cuando est\195\161 conectado, y la app Guilded de un oficial lo lleva a Discord.",
+  ["Online guildmates see it now, and an officer's Guilded app takes it to Discord."] = "Los miembros conectados ya lo ven, y la app Guilded de un oficial lo lleva a Discord.",
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   ["Melee"] = "Mel\195\169",
   ["%d tank"] = "%d tanque",
@@ -5080,7 +5087,6 @@ local ES = {
   ["Still needed: %s"] = "Faltan: %s",
   ["Discord list not received yet"] = "Lista de Discord a\195\186n no recibida",
   ["Discord list: %s"] = "Lista de Discord: %s",
-  ["This PC has no Guilded app to take it to Discord: answer there too."] = "Este PC no tiene la app Guilded para llevarlo a Discord: responde tambi\195\169n all\195\173.",
   ["late"] = "tarde",
   ["open spot"] = "plaza libre",
   ["%d open spot"] = "%d plaza libre",

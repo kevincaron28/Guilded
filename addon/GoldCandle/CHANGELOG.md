@@ -1,3 +1,8 @@
+# Next version (not released)
+
+- **Open all and Fill mail stand clear of the controller hint.** With a controller, the game draws its RB hint right after the mail window's last tab. It hid the first letter of Fill mail in French.
+- **New group** has more room for its French label.
+
 # GoldCandle 0.9.0 beta (31 December 2026)
 
 - **New on the auction house.** The Buy tab lists the items seen for sale on your auction house for the first time in the last 3 days, under the great deals: today's lowest price, the first price and how far it moved. What sells for the most gold comes first, 50 at most. Click one to search it, or the first line to search one of each. Every buy still needs your click. The list comes with the GoldCandle app's prices through the Guilded companion, version 10.4.0 or newer; with an older companion nothing changes.

@@ -747,7 +747,7 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
     + boardQueryNote(t, q, guildRows.length, link("/leaderboards/raids/", lang))
     + `<div id="guilds">${rankList({ name: t("Guild", "Guilde"), value: t("Bosses", "Boss"), extra: [{ label: t("First kills", "Premières victoires") }, { label: t("Last kill", "Dernière victoire"), num: false }] },
       guildRows.slice(0, 100).map(({ row, rank }): RankRow => ({ rank: String(rank), main: `<a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}`,
-        phone: `${row.worldFirsts} ${row.worldFirsts === 1 ? t("first kill", "première victoire") : t("first kills", "premières victoires")}`, value: String(row.bosses), valueClass: "score", extra: [String(row.worldFirsts), date(row.lastKillAt)] })))}</div>` + about;
+        ...(row.worldFirsts ? { phone: `${row.worldFirsts} ${row.worldFirsts === 1 ? t("first kill", "première victoire") : t("first kills", "premières victoires")}` } : {}), value: String(row.bosses), valueClass: "score", extra: [String(row.worldFirsts), date(row.lastKillAt)] })))}</div>` + about;
   if (!q) {
     body += statStrip([[t("Guilds", "Guildes"), board.rows.length], [t("Boss kills", "Boss tués"), board.totalKills], [t("Bosses down", "Boss tombés"), board.raids.reduce((sum, raid) => sum + raid.bossCounts.length, 0)], [t("Full clears", "Raids nettoyés"), board.raids.reduce((sum, raid) => sum + fullClears(raid), 0)]])
       + pageParts(t, [["newest", t("Newest kills", "Dernières victoires")], ...board.raids.map((raid) => [`raid-${raid.instanceId}`, escapeHtml(raidTitle(raid, lang))] as const), ["first-kills", t("First kills", "Premières victoires")]]);

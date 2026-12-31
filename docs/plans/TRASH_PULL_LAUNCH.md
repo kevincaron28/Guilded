@@ -28,7 +28,7 @@ Google approved 1.3.2 for the testers on 26 December, less than a day after it w
 | 28 December | Build 1.3.3, `check`, then `testers` | On Kevin's yes | Yes |
 | 29 December | On a real phone, from Google Play: Play Games sign-in, Remove ads, the reward, a co-op fight, the sound | Kevin, about 10 minutes | Yes: nobody has tried them yet |
 | **30 December** | The public release sent to Google | A click in Play Console, on Kevin's yes | **Yes** |
-| The day it is live | The four steps below | A session, on Kevin's yes | No |
+| The day it is live | The steps below | A session, on Kevin's yes | No |
 
 **Which version goes public: 1.3.3.** The game itself hands out the sign-up reward, so the public version must hold that code, and 1.3.2 doesn't. A
 reward can't be changed or deleted once it is made ([Google](https://support.google.com/googleplay/android-developer/answer/9859047)): make it only after the
@@ -67,6 +67,25 @@ release goes first: waiting for them costs more than they bring.
 3. **The store page:** put the Great Pull picture in (`great-pull-en.jpg` and `great-pull-fr.jpg` in `mobile/store/trash-pull/screens/launch/`). It shows no days left, so it
    stays right until the event ends.
 4. **Look at the game from Google Play on a phone**, and at the first counts on the dashboard an hour later.
+5. **Turn off test mode in AdMob, right when Publish is pressed** (Settings > Test apps > Trash Pull 1.3.5). While it is on, every phone on 1.3.5 gets test ads
+   and nothing is earned. It went on on 31 December, so that testers and Kevin never tap a real ad before the launch.
+6. **Kevin's own phone** has to be a test device in AdMob (Settings > Test devices) before step 5: tapping your own real ads can get the whole AdMob account
+   closed. The list was empty on 31 December. It takes his phone's advertising ID (Android settings > Google > Ads). Until it is there, he watches no bonus ad.
+7. **Link the game in AdMob** (Apps > Trash Pull > Add store, `top.kcaron.trashpull`). Google only links an app that anyone can install, then reviews it, usually
+   in 2 to 3 days ([Google](https://support.google.com/admob/answer/10564477)). Until then few real ads come. A bonus button without an ad simply isn't shown.
+
+## Ads: why none had come by 31 December 2026
+
+Seen in AdMob that day: not one ad request from Trash Pull in 7 days. Two causes, both on our side:
+
+1. **The store build asked for Google's test ads.** It is built for the update channel `game`, and only `production` counted as a store build
+   (`rewardedUnitFor`). Test ads pay nothing. Fixed in `mobile/src/ads/gameRewards.ts`. It is JavaScript only, so it
+   can reach 1.3.5 together with the art update, without a new version on Google Play, on Kevin's yes to that update.
+2. **AdMob's European consent message covered the three other apps, not this one.** The game then most likely got no answer from Google's consent check, and asked
+   for no ad. Trash Pull was added on 31 December, with https://guildedwow.com/trash-pull-privacy/ as its privacy policy; the message reads "4 apps", published.
+
+Until the launch the game gets test ads only: Google's sample ad now, and its own ad unit in AdMob's test mode once 1 reaches the phones. A bonus button
+(from renown level 2) that plays an ad marked as a test is the proof that it works.
 
 ## Later dates to remember
 

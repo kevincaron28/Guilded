@@ -2277,8 +2277,11 @@ local function renderRequest(view, page, y, off)
   place(view.guildButton, page, 2, y + 3)
   if view.guildButton.SetChecked then view.guildButton:SetChecked(view.guildOnly and true or false) end
   view.guildButton:Show()
-  place(view.onlineButton, page, 150, y + 3)
-  if view.onlineButton.label.SetWidth then view.onlineButton.label:SetWidth(140); view.onlineButton.label:SetJustifyH("LEFT") end
+  -- After the words of the first box, whatever their length.
+  local words = view.guildButton.label.GetStringWidth and view.guildButton.label:GetStringWidth()
+  local onlineX = math.max(150, type(words) == "number" and math.ceil(words) + 34 or 0)
+  place(view.onlineButton, page, onlineX, y + 3)
+  if view.onlineButton.label.SetWidth then view.onlineButton.label:SetWidth(290 - onlineX); view.onlineButton.label:SetJustifyH("LEFT") end
   if view.onlineButton.SetChecked then view.onlineButton:SetChecked(view.onlineOnly and true or false) end
   view.onlineButton:Show()
   local prof = view.profession and (ns.util and ns.util.professionLabel and ns.util.professionLabel(view.profession) or view.profession) or L("All")
@@ -2416,7 +2419,7 @@ local function renderMine(view, page, y, off)
       local cancellable = entry.pending or (entry.order and (entry.view.status == "OPEN" or entry.view.status == "CLAIMED") and not entry.view.waiting)
       local received = entry.order and not entry.view.waiting and (entry.view.status == "DONE" or entry.view.status == "CLAIMED")
       row.first.orderId, row.first.action = entry.order and entry.order.id or nil, "received"
-      row.first:SetText(L("Mark received")); row.first:SetWidth(110)
+      row.first:SetText(L("Mark received")); ns.util.fitButton(row.first, 110, 16)
       setShown(row.first, received)
       row.second.orderId, row.second.action = entry.order and entry.order.id or nil, "cancel"
       row.second.ref = entry.pending and entry.pending.ref or nil
@@ -2482,6 +2485,9 @@ local function renderCraft(view, page, y, off, mine)
           row.first:SetText(L("Done")); row.second:SetText(L("Give back")); row.first:Show(); row.second:Show()
         else row.first:Hide(); row.second:Hide() end
       end
+      -- The words end where the buttons start, however long those are.
+      local buttons = row.first:IsShown() and ns.util.fitButton(row.first, 80, 20) + ns.util.fitButton(row.second, 80, 20) + 16 or 8
+      row.text:SetWidth((view.width or 580) - buttons)
       place(row.frame, page, 0, y)
       row.frame:Show()
       y = y - ROW_H
@@ -2552,6 +2558,13 @@ function orders.render(view)
       button:SetText(button.subId == sub and ("|cffffd100" .. label .. "|r") or label)
     end
   end
+  -- Each as wide as its words and count, one after the other.
+  local tabX = 0
+  for _, button in ipairs(view.tabs) do
+    local wide = ns.util.fitButton(button, 140, 20)
+    button:SetPoint("TOPLEFT", page, "TOPLEFT", tabX, 0)
+    tabX = tabX + wide + 4
+  end
   -- Everything of the other sub-tabs is hidden first.
   for _, widget in ipairs(view.requestWidgets) do widget:Hide() end
   if view.profMenu then view.profMenu:Hide() end   -- any other click closes the profession menu
@@ -2567,9 +2580,13 @@ function orders.render(view)
   else y = renderRequest(view, page, y, off) end
   -- Share, Advanced and the source, on one line (they were two lines: 30 px of the window for nothing).
   place(view.shareButton, page, 0, y)
-  place(view.advancedButton, page, 156, y)
+  local shareWide = ns.util.fitButton(view.shareButton, 150, 20)
+  local advancedWide = ns.util.fitButton(view.advancedButton, 120, 20)
+  place(view.advancedButton, page, shareWide + 6, y)
   view.sourceLabel:SetText(orders.sourceText(current))
-  place(view.sourceLabel, page, SOURCE_X, y - 2)
+  local sourceX = math.max(SOURCE_X, shareWide + 6 + advancedWide + 8)
+  view.sourceLabel:SetWidth(math.max(120, (view.width or 580) - sourceX - 6))
+  place(view.sourceLabel, page, sourceX, y - 2)
   y = y - math.max(FOOTER_H, textHeight(view.sourceLabel) + 8)
   for _, widget in ipairs({ view.alertsButton, view.professions, view.mineLabel, view.cooldowns, view.cooldownLabel }) do setShown(widget, view.advanced) end
   if view.advanced then

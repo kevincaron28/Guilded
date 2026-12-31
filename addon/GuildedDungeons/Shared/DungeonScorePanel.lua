@@ -338,6 +338,17 @@ local function buildRun(pane, width)
     self.recent:SetText(#lines > 0 and table.concat(lines, "\n\n") or L("No saved dungeon result yet."))
     self.timer:SetText(L("Live timer") .. ": " .. L(ns.runResults and ns.runResults.timerEnabled() and "on" or "off"))
     self.cardArt:SetText(L("Card art") .. ": " .. L(ns.dungeonArt and ns.dungeonArt.enabled() and "on" or "off"))
+    -- One row, each button as wide as its words and starting where the one before it ends.
+    local function row(least, pad)
+      local x = 16
+      for _, b in ipairs({ self.last, self.timer, self.cardArt }) do
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", self, "TOPLEFT", x, rowY)
+        x = x + ns.util.fitButton(b, least[b] or 90, pad) + 4
+      end
+      return x
+    end
+    -- The More button stands at the right end of the same row.
+    if row({ [self.last] = narrow and 108 or 136, [self.timer] = narrow and 150 or 170, [self.cardArt] = narrow and 138 or 150 }, 14) > width - 86 then row({}, 10) end
   end
   run:Hide()
   return run
@@ -522,7 +533,10 @@ function view.build(parent, compact, opts)
     local cols = view.boardColumns(width - 32)
     pane.rankings.heads = {}
     for key, text in pairs({ name = "Player", score = "Score", week = "This week", last = "Last season", level = "Level" }) do
-      local head = label(pane.rankings.header, cols[key].x, 0, cols[key].w, "GameFontNormalSmall")
+      -- "Cette semaine" is wider than its numbers: it takes some of the free room on its left, or it wrapped onto the first row.
+      local more = key == "week" and cols.week.x - cols.score.x - cols.score.w - 4 or 0
+      local head = label(pane.rankings.header, cols[key].x - more, 0, cols[key].w + more, "GameFontNormalSmall")
+      if head.SetWordWrap then head:SetWordWrap(false) end
       head:SetText(L(text)); pane.rankings.heads[key] = head
       if key == "score" or key == "week" or key == "last" then head:SetJustifyH("RIGHT") elseif key == "level" then head:SetJustifyH("CENTER") end
     end
@@ -678,6 +692,13 @@ function view.build(parent, compact, opts)
           -- Runs and your best time on the card itself; the rest is in the tooltip and detail page.
           card.extra:SetText(s and s.runs > 0 and (string.format(s.runs == 1 and L("%d run") or L("%d runs"), s.runs) .. (s.rank and s.members > 1 and string.format("  #%d/%d", s.rank, s.members) or "")) or "")
         else card.stats = false; card.extra:SetText("") end
+        -- The name ends where the run count starts, whatever the length of either ("Stratholme: Service Gate (60)", 31 Dec 2026).
+        local count = textWidth(card.extra) or 0
+        local room = math.max(60, cardWidth - 18 - (count > 0 and count + 8 or 0))
+        card.name:SetWidth(0)
+        -- Too long with its levels: the name alone, whole (the levels are in the tooltip), not a name cut in the middle of them.
+        if levels and (textWidth(card.name) or 0) > room then card.name:SetText((row.name:gsub("%s*%b()$", ""))) end
+        card.name:SetWidth(room)
         if (row.points or 0) > 0 then card.bar:Show() else card.bar:Hide() end
       else card.row = nil; card.stats = false; card.art:SetTexture(nil); card.art:Hide(); card:Hide() end
     end

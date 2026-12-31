@@ -36,6 +36,9 @@ function client(name: string, rank = 1, bags: string[] = [HELM]): LuaSession {
     function ClearCursor() CURSOR = nil end
     function ClickTradeButton(slot) assert(TRADING, "no trade window"); GIVE[slot] = BAG[CURSOR]; CURSOR = nil; fire_event("TRADE_PLAYER_ITEM_CHANGED", slot) end
     function GetTradePlayerItemLink(slot) return GIVE[slot] end
+    TAKE = {}
+    function GetTradeTargetItemLink(slot) return TAKE[slot] end
+    function given(slot, link) TAKE[slot] = link; fire_event("TRADE_TARGET_ITEM_CHANGED", slot) end
     function CheckInteractDistance() return NEAR end
     ASKED = {}
     function InitiateTrade(unit) ASKED[#ASKED + 1] = unit; opened(MOCK_UNITS[unit].name) end
@@ -150,10 +153,48 @@ describe("the player who carries the item knows", () => {
     expect(ann.run("return owed()")).toBe("");
   });
 
+  it("clears the officer's list when only the winner has the addon", () => {
+    const kev = client("Kev", 1, []), bob = client("Bob", 4, []);
+    kev.run(`NS.loot.recordDrop(${JSON.stringify(HELM)}, "Ann", "k", 4); NS.loot.noteAward("Lionheart Helm", "Bob")`);
+    const wait = kev.run("return SENT[2]");
+    expect(wait).toBe(`WHISPER:Bob:WAIT|1800000000|Ann|${HELM}`);
+    hear(bob, "Ann-TestRealm", wait.slice("WHISPER:Bob:".length)); // no officer
+    expect(bob.run("return owed()")).toBe("");
+    hear(bob, "Kev-TestRealm", wait.slice("WHISPER:Bob:".length));
+    expect(bob.run("return owed()")).toBe("Ann>Bob:Lionheart Helm");
+    expect(say(bob)).toContain("Ann carries it and will trade it to you.");
+    bob.run(`opened("Ann"); given(1, ${JSON.stringify(RING)}); finish()`); // another item
+    expect(bob.run("return owed() .. #SENT")).toBe("Ann>Bob:Lionheart Helm0");
+    bob.run(`opened("Ann"); given(1, ${JSON.stringify(HELM)}); fire_event("TRADE_CLOSED")`); // called off
+    expect(bob.run("return owed()")).toBe("Ann>Bob:Lionheart Helm");
+    bob.run(`CLOCK = CLOCK + 30; opened("Ann"); given(1, ${JSON.stringify(HELM)}); finish()`);
+    expect(bob.run("return owed()")).toBe("");
+    hear(kev, "Bob-TestRealm", bob.run("return SENT[1]").replace(/^WHISPER:[^:]+:/, ""));
+    expect(kev.run("return owed() .. NS.loot.tradesText()")).toBe("");
+  });
+
+  it("clears an item the officer won and was given", () => {
+    const kev = client("Kev", 1, []);
+    kev.run(`NS.loot.recordDrop(${JSON.stringify(HELM)}, "Ann", "k", 4); NS.loot.noteAward("Lionheart Helm", "Kev")`);
+    expect(kev.run("return owed() .. #SENT")).toBe("Ann>Kev:Lionheart Helm1"); // no message to oneself
+    kev.run(`opened("Ann"); given(1, ${JSON.stringify(HELM)}); finish()`);
+    expect(kev.run("return owed()")).toBe("");
+  });
+
+  it("the officer takes a line off with Done when neither of the two has the addon", () => {
+    const kev = client("Kev", 1, []);
+    kev.run(`BUTTONS = {}; local make = CreateFrame
+      function CreateFrame(kind, ...) local w = make(kind, ...); if kind == "Button" then BUTTONS[#BUTTONS + 1] = w; function w:SetScript(_, fn) self.click = fn end; function w:SetText(t) self.text = t end end return w end
+      NS.loot.recordDrop(${JSON.stringify(HELM)}, "Ann", "k", 4); NS.loot.noteAward("Lionheart Helm", "Bob"); NS.trades.open()`);
+    expect(kev.run("return #BUTTONS .. BUTTONS[1].text .. tostring(NS.trades.isShown())")).toBe("1Donetrue");
+    kev.run("BUTTONS[1].click()");
+    expect(kev.run("return owed() .. #ASKED .. tostring(NS.trades.isShown())")).toBe("0false");
+  });
+
   it("a DONE from somebody else does not clear the list", () => {
     const kev = client("Kev", 1, []);
     kev.run(`NS.loot.recordDrop(${JSON.stringify(HELM)}, "Ann", "k", 4); NS.loot.noteAward("Lionheart Helm", "Bob")`);
-    hear(kev, "Bob-TestRealm", `DONE|1800000000|Bob|${HELM}`);
+    hear(kev, "Cid-TestRealm", `DONE|1800000000|Bob|${HELM}`);
     expect(kev.run("return owed()")).toBe("Ann>Bob:Lionheart Helm");
   });
 });

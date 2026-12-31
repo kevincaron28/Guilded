@@ -8,6 +8,9 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "D'autres joueurs portent ces objets. Clique sur Fait quand un objet est remis.",
+  ["You won %s. %s carries it and will trade it to you."] = "Tu as gagn\195\169 %s. %s le porte et va te l'\195\169changer.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Aucun objet ouvert pour l'instant. Jets MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Aucun objet ouvert pour l'instant. Priorit\195\169 EPGP.",
@@ -39,7 +42,6 @@ local FR = {
   ["Items to hand over"] = "Objets \195\160 remettre",
   ["Nothing to hand over."] = "Rien \195\160 remettre.",
   ["You carry these. Stand next to the winner and press Trade."] = "Tu portes ces objets. Place-toi \195\160 c\195\180t\195\169 du gagnant et clique sur \195\137changer.",
-  ["Others carry these. They have been told."] = "D'autres joueurs portent ces objets. On les a pr\195\169venus.",
   ["Trade"] = "\195\137changer",
   ["Put it in"] = "Y mettre",
   ["held by %s"] = "chez %s",
@@ -1770,6 +1772,9 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "Andere tragen diese Gegenst\195\164nde. Dr\195\188cke Erledigt, sobald einer \195\188bergeben ist.",
+  ["You won %s. %s carries it and will trade it to you."] = "Du hast %s gewonnen. %s tr\195\164gt es und handelt es dir.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Noch kein Gegenstand offen. MS > OS-W\195\188rfe, +1.",
   ["No item open yet. EPGP priority."] = "Noch kein Gegenstand offen. EPGP-Priorit\195\164t.",
@@ -1801,7 +1806,6 @@ local DE = {
   ["Items to hand over"] = "Gegenst\195\164nde zu \195\188bergeben",
   ["Nothing to hand over."] = "Nichts zu \195\188bergeben.",
   ["You carry these. Stand next to the winner and press Trade."] = "Du tr\195\164gst diese Gegenst\195\164nde. Stell dich neben den Gewinner und dr\195\188cke Handeln.",
-  ["Others carry these. They have been told."] = "Andere tragen diese Gegenst\195\164nde. Sie wissen Bescheid.",
   ["Trade"] = "Handeln",
   ["Put it in"] = "Hineinlegen",
   ["held by %s"] = "bei %s",
@@ -5081,6 +5085,9 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
+  ["Others carry these. Press Done once an item is handed over."] = "Otros llevan estos objetos. Pulsa Hecho cuando se haya entregado uno.",
+  ["You won %s. %s carries it and will trade it to you."] = "Has ganado %s. %s lo lleva y te lo dar\195\161.",
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   ["No item open yet. MS > OS rolls, +1."] = "Ning\195\186n objeto abierto todav\195\173a. Tiradas MS > OS, +1.",
   ["No item open yet. EPGP priority."] = "Ning\195\186n objeto abierto todav\195\173a. Prioridad EPGP.",
@@ -5112,7 +5119,6 @@ local ES = {
   ["Items to hand over"] = "Objetos por entregar",
   ["Nothing to hand over."] = "Nada que entregar.",
   ["You carry these. Stand next to the winner and press Trade."] = "Llevas estos objetos. Ponte junto al ganador y pulsa Comerciar.",
-  ["Others carry these. They have been told."] = "Otros llevan estos objetos. Ya se les avis\195\179.",
   ["Trade"] = "Comerciar",
   ["Put it in"] = "Ponerlo",
   ["held by %s"] = "lo tiene %s",

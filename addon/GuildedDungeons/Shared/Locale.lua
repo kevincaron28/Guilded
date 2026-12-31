@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).
@@ -429,6 +430,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).
@@ -1244,6 +1246,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- Trade button: the pages that open the list.
   -- Trade button for items still to hand over (Modules/Trades.lua).

@@ -4,10 +4,12 @@
 -- leaves to trade a drop). One press opens the trade with the winner and puts the item in. Pressing the game's own Trade button
 -- stays with the player: an addon cannot do it, and nobody should give an item away without looking.
 --
--- The officer who awards an item knows who holds it, but the holder's own addon does not. Two private messages close that gap:
+-- The officer who awards an item knows who holds it, but nobody else's addon does. Three private messages close that gap:
 --   OWED|<dropped at>|<winner>|<item link>     officer -> holder: you carry this and it goes to them
---   DONE|<dropped at>|<winner>|<item link>     holder -> officer: handed over
--- An OWED line counts only from an officer of the guild in the same group; it only ever fills this list.
+--   WAIT|<dropped at>|<holder>|<item link>     officer -> winner: they carry what you won
+--   DONE|<dropped at>|<winner>|<item link>     holder or winner -> officer: handed over
+-- OWED and WAIT count only from an officer of the guild in the same group; they only ever fill this list.
+-- When neither of the two has this addon, no addon sees their trade: the officer takes the line off with its Done button.
 --
 -- Works the same in every game version Guilded runs on: InitiateTrade, PickupContainerItem and ClickTradeButton are open to addons.
 local _, ns = ...
@@ -19,7 +21,7 @@ local PREFIX = "GuildedTrade"
 local SLOTS = 6                 -- the game's trade window holds six items to give
 local PLACE_DELAY = 0.3         -- the trade window needs a moment before it takes an item
 local OPEN_WAIT = 20            -- a press counts for a trade that opens within this time
-local WIDTH, ROW, MAX_ROWS = 560, 26, 8
+local WIDTH, ROW, MAX_ROWS = 640, 26, 8
 
 local function L(text) return ns.L and ns.L(text) or text end
 local function say(text) ns.message(text) end
@@ -82,7 +84,7 @@ local function owedTo(name)
 end
 
 local function tell(kind, trade, target)
-  local head = string.format("%s|%d|%s|", kind, tonumber(trade.at) or 0, trade.winner)
+  local head = string.format("%s|%d|%s|", kind, tonumber(trade.at) or 0, kind == "WAIT" and trade.holder or trade.winner)
   local item = trade.link
   if #head + #item > 250 then item = "[" .. nameOf(item) .. "]" end
   ns.comm.send(PREFIX, head .. item, "WHISPER", ns.util.address(target), nil, "retry-lockdown")
@@ -90,7 +92,11 @@ end
 
 -- Called by Loot.lua when an award leaves an item with somebody else than the winner.
 function M.owed(trade)
-  if same(trade.holder, me()) then M.popup() else tell("OWED", trade, trade.holder) end
+  if same(trade.holder, me()) then M.popup()
+  else
+    tell("OWED", trade, trade.holder)
+    if not same(trade.winner, me()) then tell("WAIT", trade, trade.winner) end
+  end
   M.refresh()
 end
 
@@ -98,7 +104,7 @@ end
 -- One press: open the trade, put the item in
 -- ---------------------------------------------------------------------
 local pressed            -- { name, at }: the winner a press asked to trade with
-local session            -- the open trade: { name, links = { [slot] = link } }
+local session            -- the open trade: { name, links = { [slot] = link }, got = { [slot] = link } } (given and received)
 local lastSession        -- the one that just closed (the game says "Trade complete" around the same moment)
 
 local function unitOf(name)
@@ -167,15 +173,26 @@ function M.start(trade)
   return true
 end
 
+-- Off the list, here and with the officer who gave the item away.
+local function clear(trade)
+  trade.done = true
+  if trade.from then tell("DONE", trade, trade.from) end
+end
+
 local function complete(done)
   for _, link in pairs(done.links) do
     for _, trade in ipairs(owedTo(done.name)) do
       if nameOf(trade.link) == nameOf(link) then
-        trade.done = true
+        clear(trade)
         say(string.format(L("Handed over: %s to %s."), trade.link, shown(trade.winner)))
-        if trade.from then tell("DONE", trade, trade.from) end
         break
       end
+    end
+  end
+  -- What this player won and has now been given.
+  for _, link in pairs(done.got) do
+    for _, trade in ipairs(ns.loot.openTrades()) do
+      if same(trade.winner, me()) and same(trade.holder, done.name) and nameOf(trade.link) == nameOf(link) then clear(trade); break end
     end
   end
   if ns.onLootChange then pcall(ns.onLootChange) end
@@ -201,10 +218,16 @@ local function buildRow(index)
   row.item = text("GameFontHighlightSmall", 0, 176)
   row.who = text("GameFontHighlightSmall", 182, 118)
   row.left = text("GameFontDisableSmall", 302, 32, "RIGHT")
-  row.holder = text("GameFontDisableSmall", 342, WIDTH - 40 - 342)
+  row.holder = text("GameFontDisableSmall", 342, WIDTH - 40 - 342 - 94)
   row.button = ns.skinned("button", CreateFrame("Button", nil, row, "UIPanelButtonTemplate"))
   row.button:SetSize(88, 20); row.button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-  row.button:SetScript("OnClick", function() if row.trade then M.start(row.trade) end end)
+  row.button:SetScript("OnClick", function()
+    if not row.trade then return end
+    if same(row.trade.holder, me()) then M.start(row.trade) return end
+    clear(row.trade)
+    if ns.onLootChange then pcall(ns.onLootChange) end
+    M.refresh()
+  end)
   return row
 end
 
@@ -231,7 +254,7 @@ local function draw()
   local list = M.list()
   local mine = 0
   for _, row in ipairs(list) do if row.mine then mine = mine + 1 end end
-  window.head:SetText(#list == 0 and L("Nothing to hand over.") or mine > 0 and L("You carry these. Stand next to the winner and press Trade.") or L("Others carry these. They have been told."))
+  window.head:SetText(#list == 0 and L("Nothing to hand over.") or mine > 0 and L("You carry these. Stand next to the winner and press Trade.") or L("Others carry these. Press Done once an item is handed over."))
   local count = math.min(MAX_ROWS, #list)
   for i = 1, math.max(#window.rows, count) do
     local entry = i <= count and list[i] or nil
@@ -241,19 +264,20 @@ local function draw()
     if entry then
       row.item:SetText(entry.trade.link); row.who:SetText(shown(entry.trade.winner)); row.left:SetText(leftText(entry.left))
       if entry.mine then
-        row.button:SetText(L(session and same(session.name, entry.trade.winner) and "Put it in" or "Trade")); row.button:Show(); row.holder:SetText("")
+        row.button:SetText(L(session and same(session.name, entry.trade.winner) and "Put it in" or "Trade")); row.holder:SetText("")
       else
-        row.button:Hide(); row.holder:SetText(string.format(L("held by %s"), shown(entry.trade.holder)))
+        row.button:SetText(L("Done")); row.holder:SetText(string.format(L("held by %s"), shown(entry.trade.holder)))
       end
       row:Show()
     else row:Hide() end
   end
   local y = -62 - count * ROW - 6
   local more = #list > count and string.format(L("... and %d more."), #list - count) .. "\n" or ""
-  window.note:SetText(#list > 0 and more .. L("The item goes into the trade for you. You check it and accept, as always.") or "")
+  local note = more .. (mine > 0 and L("The item goes into the trade for you. You check it and accept, as always.") or "")
+  window.note:SetText(note)
   window.note:ClearAllPoints(); window.note:SetPoint("TOPLEFT", window, "TOPLEFT", 20, y)
   local height = window.note.GetStringHeight and window.note:GetStringHeight()
-  window:SetHeight(math.floor(-y + (#list > 0 and math.max(12, type(height) == "number" and height or 12) or 0) + 20))
+  window:SetHeight(math.floor(-y + (note ~= "" and math.max(12, type(height) == "number" and height or 12) or 0) + 20))
 end
 
 function M.isShown() return window ~= nil and window:IsShown() == true end
@@ -293,9 +317,16 @@ local function receive(text, address)
       say(string.format(L("%s gave %s to %s. You carry it: press Trade in the window when you stand next to them."), shown(sender), link, shown(winner)))
       M.popup()
     end
+  elseif kind == "WAIT" then
+    local holder = winner
+    if not (ns.isOfficerName(sender) and ns.util.inMyGroup(address)) or same(holder, me()) then return end
+    if ns.loot.addTrade({ link = link, holder = holder, winner = me(), at = at, from = sender }) then
+      say(string.format(L("You won %s. %s carries it and will trade it to you."), link, shown(holder)))
+      M.refresh()
+    end
   elseif kind == "DONE" then
     for _, trade in ipairs(ns.loot.openTrades()) do
-      if same(trade.holder, sender) and same(trade.winner, winner) and nameOf(trade.link) == nameOf(link) and trade.at == at then trade.done = true; break end
+      if (same(trade.holder, sender) or same(trade.winner, sender)) and same(trade.winner, winner) and nameOf(trade.link) == nameOf(link) and trade.at == at then trade.done = true; break end
     end
     if ns.onLootChange then pcall(ns.onLootChange) end
     M.refresh()
@@ -315,7 +346,7 @@ local function onEvent(event, ...)
     local mine = pressed and clock() - pressed.at <= OPEN_WAIT and (name == nil or same(name, pressed.name)) and pressed or nil
     pressed = nil
     name = name or mine and mine.name
-    session = name and { name = name, links = {} } or nil
+    session = name and { name = name, links = {}, got = {} } or nil
     M.refresh()
     -- Only a trade this window opened is filled by itself; for any other the button says "Put it in".
     if mine and session then
@@ -328,8 +359,14 @@ local function onEvent(event, ...)
       local ok, link = pcall(GetTradePlayerItemLink, slot)
       session.links[slot] = ok and not secret(link) and link or nil
     end
+  elseif event == "TRADE_TARGET_ITEM_CHANGED" then
+    local slot = tonumber((...))
+    if session and slot and slot <= SLOTS then
+      local ok, link = pcall(GetTradeTargetItemLink, slot)
+      session.got[slot] = ok and not secret(link) and link or nil
+    end
   elseif event == "TRADE_CLOSED" then
-    if session then lastSession = { name = session.name, links = session.links, at = clock() } end
+    if session then lastSession = { name = session.name, links = session.links, got = session.got, at = clock() } end
     session = nil
     M.refresh()
   elseif event == "UI_INFO_MESSAGE" then
@@ -338,12 +375,12 @@ local function onEvent(event, ...)
     if secret(text) or type(ERR_TRADE_COMPLETE) ~= "string" or text ~= ERR_TRADE_COMPLETE then return end
     local done = session or (lastSession and clock() - lastSession.at <= 3 and lastSession) or nil
     lastSession = nil
-    if done then complete(done); done.links = {} end
+    if done then complete(done); done.links, done.got = {}, {} end
   end
 end
 
 local frame = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LOGIN", "CHAT_MSG_ADDON", "TRADE_SHOW", "TRADE_CLOSED", "TRADE_PLAYER_ITEM_CHANGED", "UI_INFO_MESSAGE" }) do pcall(frame.RegisterEvent, frame, event) end
+for _, event in ipairs({ "PLAYER_LOGIN", "CHAT_MSG_ADDON", "TRADE_SHOW", "TRADE_CLOSED", "TRADE_PLAYER_ITEM_CHANGED", "TRADE_TARGET_ITEM_CHANGED", "UI_INFO_MESSAGE" }) do pcall(frame.RegisterEvent, frame, event) end
 frame:SetScript("OnEvent", function(_, event, ...)
   local ok, err = pcall(onEvent, event, ...)
   if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "Guilded trades: " .. tostring(err)) end

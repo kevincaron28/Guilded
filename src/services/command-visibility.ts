@@ -9,8 +9,8 @@ import { isPermissionRole, type Permission } from "../permissions.js";
 // Which command each bot role needs to see (only checked when the server has that command).
 export const ROLE_COMMANDS: Record<string, readonly string[]> = {
   raidLeader: ["lead"],
-  officer: ["lead", "officer", "organize"],
-  guildMaster: ["lead", "officer", "organize"]
+  officer: ["lead", "officer", "organize", "mod", "config"],
+  guildMaster: ["lead", "officer", "organize", "mod", "config", "setup"]
 };
 
 export interface VisibilityRole { id: string; name: string; permissions: bigint }
@@ -72,4 +72,4 @@ export async function commandVisibility(guild: Guild): Promise<BlockedRole[] | n
 }
 
 export const formatBlocked = (blocked: BlockedRole[]): string =>
-  blocked.map((entry) => `${entry.role} → /${entry.command}`).join(", ");
+  [...new Set(blocked.map((entry) => entry.role))].map((role) => `${role} → ${blocked.filter((entry) => entry.role === role).map((entry) => `/${entry.command}`).join(" ")}`).join(", ");

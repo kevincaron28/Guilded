@@ -26,7 +26,7 @@ end
 
 function browser.statusText(role, realm)
   local rows, fresh = browser.rows(role, realm)
-  if not fresh then return L("Open raids need a fresh companion snapshot. Sync the companion, then /reload. Browse the website for current spots.") end
+  if not fresh then return L("No raid list on this PC yet. Guilds post their open raids on Discord and the Windows companion brings them here. The Website button shows them now, without the companion.") end
   local lines = {
     L("Open raids - other guilds welcome guests."),
     L("Snapshot from:") .. " " .. clean(ns.util.whenText(GuildedPublicRaids.fetchedAt) or GuildedPublicRaids.fetchedAt),

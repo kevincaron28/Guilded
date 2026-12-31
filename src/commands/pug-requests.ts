@@ -1,3 +1,4 @@
+import { grantable } from "../services/grantable.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder, TextInputBuilder, TextInputStyle,
@@ -62,10 +63,10 @@ export async function executePugs(interaction: ChatInputCommandInteraction): Pro
       const spec = BOARD_CHANNEL[lang];
       const created = existing ? null : await interaction.guild.channels.create({
         name: spec.name, topic: spec.topic, type: ChannelType.GuildText,
-        permissionOverwrites: [
+        permissionOverwrites: grantable(interaction.guild, [
           { id: interaction.guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: [PermissionFlagsBits.SendMessages] },
           { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.EmbedLinks] }
-        ]
+        ])
       });
       channel = created ?? await interaction.guild.channels.fetch(existing!.channelId);
     }

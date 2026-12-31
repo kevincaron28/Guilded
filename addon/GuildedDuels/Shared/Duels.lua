@@ -696,7 +696,10 @@ local function agoText(at)
 end
 local function classHex(classFile)
   local c = RAID_CLASS_COLORS and classFile and RAID_CLASS_COLORS[classFile]
-  if c and c.r then return string.format("|cff%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) end
+  if c and c.r then
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+  end
   return "|cffffffff"
 end
 local function className(classFile)

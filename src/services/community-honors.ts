@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { guildWhere } from "./guild-scope.js";
 import { cheerLine } from "./cheer-lines.js";
 import { ChannelType, EmbedBuilder, PermissionFlagsBits, escapeMarkdown, type Guild, type OverwriteResolvable } from "discord.js";
@@ -278,7 +279,7 @@ export async function ensureCommunityHonors(guild: Guild, database: PrismaClient
     const bot = entry(me.id, 1);
     bot.allow |= BOT_POST; bot.deny &= ~BOT_POST;
     const spec = COMMUNITY_CHANNEL_SPECS[lang].honors;
-    channel = await guild.channels.create({ name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: categoryId, permissionOverwrites: [...overwrites.values()] as OverwriteResolvable[], reason });
+    channel = await guild.channels.create({ name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: categoryId, permissionOverwrites: grantable(guild, [...overwrites.values()] as OverwriteResolvable[]), reason });
     created.push(`<#${channel.id}>`);
   }
 

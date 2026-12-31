@@ -1,3 +1,4 @@
+import { plusOneSnapshot } from "./core-loot.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AddonLoot, AddonRaid } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
@@ -124,6 +125,11 @@ export async function applyAddonLoot(
   dismissed: ReadonlySet<string> = new Set()
 ): Promise<{ recorded: number; skipped: number; unmatched: string[]; recordedIds?: string[]; recordedRefs: string[]; held: AddonLoot[] }> {
   if (loot.length === 0) return { recorded: 0, skipped: 0, unmatched: [], recordedRefs: [], held: [] };
+  // Taken back in game (/guilded void loot): the row leaves the loot history and its raid's +1 count, and is not stored later.
+  // Only awards that cost nothing: GP is taken back in the ledger (/guilded void).
+  const voidedRefs = loot.filter((row) => row.voided).map((row) => row.ref);
+  if (voidedRefs.length) await tx.lootAward.deleteMany({ where: { guildId, amount: 0, sourceRef: { in: voidedRefs } } });
+  loot = loot.filter((row) => !row.voided);
   const refs = loot.map((row) => row.ref);
   const existing = new Set((await tx.lootAward.findMany({
     where: { sourceRef: { in: refs } },
@@ -160,7 +166,7 @@ export async function applyAddonLoot(
         bossName: row.boss ?? null,
         awardedBy: appliedBy,
         sourceRef: row.ref,
-        ...(row.pricing ? { pricingSnapshot: row.pricing } : {}),
+        ...(row.pricing ? { pricingSnapshot: row.pricing } : row.response ? { pricingSnapshot: plusOneSnapshot(row.response, "addon") } : {}),
         ...(row.awardedAt ? { awardedAt: row.awardedAt } : {})
       }
     });

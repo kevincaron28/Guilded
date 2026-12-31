@@ -251,7 +251,10 @@ export async function answerMessage(message: Message, productReference: string):
     // Raid-timing questions ("raid night?") get a free, deterministic answer straight from the
     // database (core schedules and next planned raids).
     if (looksLikeScheduleQuestion(text) && await tryAnswer(await scheduleAnswer(prisma, where.guildId, where.timeZone, lang))) return;
-    if (looksLikeLootRulesQuestion(text) && await tryAnswer(lootRulesAnswer(settings, lang))) return;
+    if (looksLikeLootRulesQuestion(text)) {
+      const cores = await prisma.raidCore.findMany({ where: { guildId: where.guildId, archivedAt: null }, orderBy: { name: "asc" }, select: { name: true, lootMode: true, reservesPerPlayer: true, membersOnly: true } });
+      if (await tryAnswer(lootRulesAnswer(settings, lang, cores))) return;
+    }
     if (looksLikeOpenGroupsQuestion(text) && await tryAnswer(await openGroupsAnswer(prisma, where.guildId, lang))) return;
     if (looksLikeActivePollQuestion(text) && await tryAnswer(await activePollAnswer(prisma, where.guildId, lang))) return;
     if (looksLikePersonalStandingQuestion(text)) {

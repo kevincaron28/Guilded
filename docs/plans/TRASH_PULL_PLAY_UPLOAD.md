@@ -26,6 +26,22 @@ If the final step gets no clear answer from Google, it is not repeated: look at 
 
 There is no production mode. The public release stays a click in Play Console ("Promote release" on the version testers have), on Kevin's yes.
 
+## The Guilded phone app, the same way (31 December 2026)
+
+Kevin: "do it yourself". The same workflow sends the Guilded app when **app** is `guilded`. The upload account still has no right to publish to
+players, so the workflow only gets the big file to Google, and the public release is finished in Play Console, on Kevin's yes to that version.
+
+1. Run **Guilded mobile store build** on `main`. `guilded-1.3.1-43-production` is version code 43.
+2. Write `mobile/store/guilded/release-<version>.md`: "What's new" in `en-CA` and `fr-CA`, the store page's two languages.
+3. Look at **Publishing overview**, as in step 3 above, for the Guilded app.
+4. Run the workflow with app `guilded`, the version code and mode `draft`. The bundle becomes a draft in the internal test, which nobody gets.
+5. In Play Console, **Production > Create new release > Add from library**, pick that version, paste the notes, send it for review.
+6. Discard the draft in **Internal testing**. While one is there, the workflow refuses the next version.
+
+It needs one permission, once: Play Console > **Users and permissions** > the upload account > **App permissions** > **Add app** > Guild Sync Companion
+for WoW, with only **View app information (read-only)** and **Release apps to testing tracks**. Nothing changes in Google Cloud: it is the same
+workflow file.
+
 ## One-time setup (done 25 December 2026)
 
 Kept for another app or a new account. Both parts give access, so each waits for Kevin's yes. A PC session can do both in his Chrome while he isn't playing. Only Kevin can accept

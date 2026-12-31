@@ -4,13 +4,14 @@
 export const CARRY_FEATURE = "carry-records";
 export const CARRY_RECEIPT_PREFIX = "carry:";
 export const MAX_CARRIED = 200;
-const MAX_RECORD_BYTES = 2048;
+/** The bot's own limit (CARRY_RECORD_MAX_JSON): the addon's 2 KB of record text is longer as JSON, so a lower limit here dropped full runs silently. */
+const MAX_RECORD_BYTES = 4096;
 
 /** The id a record is acknowledged by: "kind:key". */
 export const carryId = (record) => `${record.kind}:${record.key}`;
 
 /**
- * The records in a saved database's carry table, newest first, each checked to the shape the bot reads. Records over 2 KB, with a
+ * The records in a saved database's carry table, newest first, each checked to the shape the bot reads. Records over 4 KB, with a
  * malformed name or a table that cannot be serialised are left out here (the addon bounds them too; the bot validates again).
  */
 export function exportCarriedRecords(database, { acknowledged = new Set() } = {}) {

@@ -1,3 +1,4 @@
+import { finderIsMerged } from "../services/group-finder.js";
 import { bindGuildScope } from "../services/guild-scope.js";
 import { currentGuildScope } from "../services/guild-scope.js";
 import { isPermissionRoleName } from "../permissions.js";
@@ -45,9 +46,11 @@ import { isValidTimeZone } from "../services/raid-time.js";
 import { updateDungeonLeaderboard } from "../services/dungeon-leaderboard.js";
 import { ensureDungeonSignupGuide } from "../services/dungeon-guide.js";
 import { ensureAllCoresDiscord } from "../services/raid-core.js";
+import { channelAccessNote, officerChannelNote } from "../services/channel-access.js";
 import { botMessageFacts, ensureBotGuide, gettingStartedPost, updateBotMessages } from "../services/bot-messages.js";
 import { dungeonGuideState, LFG_ROLE_NAMES } from "../services/dungeon-guide.js";
-import { guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
+import { ensureTextBoardGuide, guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
+import { grantable, grantableOptions, missingPermissionNote } from "../services/grantable.js";
 import { asLang, tx, type Lang } from "../i18n.js";
 import { selfRoleProblem } from "../services/selfrole.js";
 import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, COMMUNITY_CHANNEL_SPECS, communityChannelNames, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, RETIRED_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
@@ -580,7 +583,9 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     const checks = setupChecks(await gatherFacts(guild, guildId, settings), lang);
     const done = setupComplete(checks);
     // 8.5: with the PvP module and race board on (the defaults), its missing channels count too, so the button still works when every core channel exists.
-    const missingPvp = settings.pvpModuleEnabled ? BG_SETUP_PARTS.filter((part) => !settings[BG_SETUP_FIELDS[part].channel]).length : 0;
+    const missingPvp = settings.pvpModuleEnabled ? BG_SETUP_PARTS.filter((part) => !settings[BG_SETUP_FIELDS[part].channel]
+      // Setup doesn't make a second group channel beside the group finder, so it isn't missing.
+      && !(part === "groups" && finderIsMerged(settings))).length : 0;
     const missingChannels = ALL_CHANNELS.filter((field) => !settings[field]).length + missingPvp + (settings.raceBoardEnabled && !settings.raceBoardChannelId ? 1 : 0);
     await guild.roles.fetch();
     const missingRoles = REQUIRED_ROLES.filter((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role))).length;
@@ -596,29 +601,30 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     ].join("\n").slice(0, 4000));
     // Its own field, so a long checklist on a brand-new server never cuts the next steps off.
     embed.addFields({ name: T("Next steps"), value: [
-      T("1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players."),
-      T("2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL, store: `${STORE_URL} · ${COMPANION_DOWNLOAD_URL}` }),
-      T("3. Raid leaders: `/core setup` builds a raid core (name, players, rules) with menus; then `/lead create core:<name>`."),
-      T("4. Try everything safely: `/setup testraid start` (fake raid, removed with `/setup testraid cleanup`)."),
-      T("5. `/help` lists every command by role.")
+      T("1. Raid times use **{zone}**. If your guild plays elsewhere, change it now with `/config timezone`.", { zone: settings.timezone }),
+      T("2. Give your officers their role, then press **Post a getting-started message for members** below."),
+      T("3. First raid: `/lead create`, with a title and a time like \"friday 8pm\". It is posted with its signup buttons. A fixed team? `/core setup`."),
+      T("4. WoW players only: install the addon ({url}). On Windows, the companion (optional, {store}) sends runs and duels here by itself, and one officer with it confirms everyone's character links.", { url: ADDON_URL, store: `${STORE_URL} · ${COMPANION_DOWNLOAD_URL}` }),
+      T("5. Just looking? `/setup testraid start` makes a fake raid, `/setup testraid cleanup` removes it. `/help` lists every command.")
     ].join("\n").slice(0, 1024) });
     // A missing channel/role after an update used to mean walking back through
     // every wizard step just to reach the one that creates it. These fix
     // everything at once, right from the checklist, in the standard categories
     // (bot-created names) — to link an existing channel instead, use /config.
+    // What fixes something or comes next first; the extras after. A button with nothing left to create is not shown.
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
-      button("st-open", "Streams (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
-      button("create-all-channels", missingChannels ? T("Create missing channels ({count})", { count: missingChannels }) : T("All channels exist"), ButtonStyle.Success, missingChannels === 0),
-      button("create-roles", missingRoles ? T("Create missing roles ({count})", { count: missingRoles }) : T("All roles exist"), ButtonStyle.Success, missingRoles === 0),
-      button("lock-boards", T("Lock board channels"), ButtonStyle.Secondary)
+      ...(missingChannels ? [button("create-all-channels", T("Create missing channels ({count})", { count: missingChannels }), ButtonStyle.Success)] : []),
+      ...(missingRoles ? [button("create-roles", T("Create missing roles ({count})", { count: missingRoles }), ButtonStyle.Success)] : []),
+      button("post-guide", T("Post a getting-started message for members"), done ? ButtonStyle.Success : ButtonStyle.Secondary, !settings.notifyChannelId),
+      button("update-messages", T("Update bot messages")),
+      button("lock-boards", T("Lock board channels"))
     ));
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button("update-messages", T("Update bot messages"), ButtonStyle.Success),
-      button("lfg-roles", T("Create LFG ping roles")),
-      button("post-guide", T("Post a getting-started message for members"), ButtonStyle.Secondary, !settings.notifyChannelId),
       button("organize", T("Tidy my channels into categories")),
-      button("create-community", T("Set up community"))
+      button("create-community", T("Set up community")),
+      button("lfg-roles", T("Create LFG ping roles")),
+      button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
+      button("st-open", "Streams (" + (lang === "fr" ? "facultatif" : "optional") + ")")
     ));
     // Link an existing channel instead of creating one: pick which, then the channel.
     const plan = retirePlan(guildId);
@@ -810,6 +816,10 @@ async function ensureCategory(guild: DiscordGuild, key: CategoryKey, lang: Lang)
 // The permission overwrites for a kind of channel. Leadership can always
 // post in read-only channels; the bot can always post everywhere it makes.
 function overwritesFor(guild: DiscordGuild, access: Access, sharedSupport = false): OverwriteResolvable[] | undefined {
+  const wanted = wantedOverwrites(guild, access, sharedSupport);
+  return wanted && grantable(guild, wanted);
+}
+function wantedOverwrites(guild: DiscordGuild, access: Access, sharedSupport: boolean): OverwriteResolvable[] | undefined {
   const named = (permissions: Permission[]) => guild.roles.cache.filter((role) => permissions.some((permission) => isPermissionRole(permission, role)));
   const officers = named(["guildMaster", "officer"]);
   const leaders = named(["guildMaster", "officer", "raidLeader", "lootLeader", "classLeader"]);
@@ -948,6 +958,8 @@ async function streamsSetupAction(i: MessageComponentInteraction, guild: Discord
   const save = (data: { channelId?: string | null; wowOnly?: boolean; pingRoleId?: string | null; panelMessageId?: string | null }) =>
     prisma.streamAnnounceConfig.upsert({ where: { discordId }, create: { discordId, lang, ...data }, update: { lang, ...data } });
   const postPanel = async (channelId: string) => {
+    const blocked = await channelAccessNote(guild, channelId, lang);
+    if (blocked) return `\n${blocked}`;
     const channel = await guild.channels.fetch(channelId).catch(() => null);
     if (!channel?.isTextBased() || !channel.isSendable()) return fr ? " Le bot ne peut pas écrire dans ce salon." : " The bot can't post in that channel.";
     return ensureStreamPanel(channel, discordId).then(() => "", (error: unknown) => ` ${fr ? "Bouton non publié" : "Button not posted"}: ${error instanceof Error ? error.message : String(error)}`);
@@ -993,6 +1005,20 @@ export const SHARED_CHANNELS: Partial<Record<ChannelField, ChannelField>> = {
   notifyChannelId: "guideChannelId", craftArchiveChannelId: "craftOrdersChannelId", craftLadderChannelId: "craftOrdersChannelId"
 };
 
+/** Discord's answers that a retry as a text channel can't fix: permissions, no access, channel limits. */
+const NOT_ABOUT_THE_KIND = new Set<unknown>([50013, 50001, 30013]);
+
+/** The craft board as a forum; a server without Discord's Community features, where forums don't exist, gets a text channel. */
+async function createForumOrText(guild: DiscordGuild, options: { name: string; topic: string; parent: string; permissionOverwrites?: OverwriteResolvable[] }, lang: Lang) {
+  try {
+    return await guild.channels.create({ ...options, type: ChannelType.GuildForum, availableTags: boardTagNames(lang).map((name) => ({ name })) });
+  } catch (error) {
+    if (NOT_ABOUT_THE_KIND.has((error as { code?: unknown } | null)?.code)) throw error;
+    console.warn(`Setup: Discord refused a forum (${errorText(error)}); making the craft board a text channel`);
+    return guild.channels.create({ ...options, type: ChannelType.GuildText });
+  }
+}
+
 export async function createSectionChannels(guild: DiscordGuild, guildId: string, fields: ChannelField[], lang: Lang): Promise<string> {
   const settings = await guildService.getSettings(guildId);
   const missing = fields.filter((field) => !settings?.[field]);
@@ -1008,17 +1034,18 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
   const guidedFor = (channel: string, error: unknown) => {
     console.warn(`Guide message not posted in ${channel}`, error);
     warnings.push(tx(lang, "Couldn't post the guide message in {channel} ({error}). Run setup again or use \"organize channels\" to retry.", {
-      channel, error: error instanceof Error ? error.message : String(error)
+      channel, error: refusalText(guild, error, lang)
     }));
   };
   const update: Partial<Record<ChannelField, string>> = {};
-  for (const field of missing) {
+  const notes: string[] = [];
+  const makeOne = async (field: ChannelField): Promise<void> => {
     const host = SHARED_CHANNELS[field];
     const hostId = host ? update[host] ?? settings?.[host] : undefined;
     if (hostId && guild.channels.cache.has(hostId)) {
       await guildService.updateSettings(guildId, { [field]: hostId });
       update[field] = hostId;
-      continue;
+      return;
     }
     const spec = channelSpec(field, lang);
     // The guide channel is visible to the whole server (read-only); the invite channel is in the WoW category but stays open to everyone who wants in (no game-role gate).
@@ -1028,7 +1055,7 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
       if (!source || !("permissionOverwrites" in source)) throw new Error("Raid signup permissions unavailable; WoW report access was not broadened.");
       const { reportChannelOverwrites } = await import("../services/report-channel-permissions.js");
       const writers = (overwrites ?? []).filter(entry => new PermissionsBitField(entry.allow).has(PermissionFlagsBits.SendMessages)).map(entry => entry.id as string);
-      overwrites = reportChannelOverwrites(source.permissionOverwrites.cache.map(overwrite => ({ id: overwrite.id, type: overwrite.type, allow: overwrite.allow.bitfield, deny: overwrite.deny.bitfield })), guild.id, writers);
+      overwrites = grantable(guild, reportChannelOverwrites(source.permissionOverwrites.cache.map(overwrite => ({ id: overwrite.id, type: overwrite.type, allow: overwrite.allow.bitfield, deny: overwrite.deny.bitfield })), guild.id, writers));
     }
     // Follow the server's own layout: next to the group's other channels, behind its game role.
     const layout = spec.category === "guild" ? null : serverLayout(guild, { ...settings, ...update }, spec.category, field);
@@ -1045,11 +1072,10 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
     const category = adopted || (existing && spec.category !== "guild") ? null
       : ownCategory?.type === ChannelType.GuildCategory ? ownCategory : await ensureCategory(guild, spec.category, lang);
     const channel = existing || adopted || (spec.forum
-      ? await guild.channels.create({
-        name: spec.name, type: ChannelType.GuildForum, topic: spec.topic, parent: category!.id,
-        availableTags: boardTagNames(lang).map((name) => ({ name })),
+      ? await createForumOrText(guild, {
+        name: spec.name, topic: spec.topic, parent: category!.id,
         ...(overwrites ? { permissionOverwrites: overwrites } : {})
-      })
+      }, lang)
       : await guild.channels.create({
         name: spec.name, type: ChannelType.GuildText, topic: spec.topic, parent: category!.id,
         ...(overwrites ? { permissionOverwrites: overwrites } : {})
@@ -1073,11 +1099,25 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
     // the WoW report's own channel turns the weekly report on (step 7 can still turn it off).
     await guildService.updateSettings(guildId, { [field]: channel.id, ...(field === "weeklyReportChannelId" ? { weeklyReportEnabled: true } : {}) });
     if (field === "answerChannelId") forgetAnswerSettings(guild.id);
+    if (spec.forum && channel.type === ChannelType.GuildText) {
+      await ensureTextBoardGuide(channel, lang).catch((error: unknown) => guidedFor(`<#${channel.id}>`, error));
+      notes.push(tx(lang, "The craft board is an ordinary channel here: Discord only allows forums on servers with its Community features on."));
+    }
     if (spec.forum && channel.type === ChannelType.GuildForum) await postBoardGuide(channel, lang).catch((error: unknown) => guidedFor(`<#${channel.id}>`, error));
     if (field === "guideChannelId" && channel.isTextBased()) await ensureBotGuide(channel, lang).catch((error: unknown) => guidedFor(`<#${channel.id}>`, error));
     update[field] = channel.id;
     made.push(`<#${channel.id}>${spec.access === "officers" ? tx(lang, " (officers only)") : spec.access === "leaders" ? tx(lang, " (officers and raid leaders only)") : ""}`);
+  };
+  // One refused channel never stops the others: each is tried, and what failed is named with the reason.
+  const refused = new Map<string, string[]>();
+  for (const field of missing) {
+    try { await makeOne(field); } catch (error) {
+      console.warn(`Setup: #${channelSpec(field, lang).name} was not made: ${errorText(error)}`);
+      const reason = refusalNote(guild, error, lang);
+      refused.set(reason, [...(refused.get(reason) ?? []), `#${channelSpec(field, lang).name}`]);
+    }
   }
+  for (const [reason, names] of refused) notes.push(tx(lang, "Couldn't make {channels}: {reason}", { channels: names.join(", "), reason }));
   if (update.dungeonSignupChannelId) {
     const channel = await guild.channels.fetch(update.dungeonSignupChannelId);
     if (channel?.isTextBased() && "send" in channel) {
@@ -1085,8 +1125,8 @@ export async function createSectionChannels(guild: DiscordGuild, guildId: string
     }
   }
   if (update.dungeonLeaderboardChannelId) await updateDungeonLeaderboard(guild).catch((error: unknown) => guidedFor(`<#${update.dungeonLeaderboardChannelId}>`, error));
-  const summary = tx(lang, "Configured {channels}. Existing Guilded channels were reused; missing ones were created.", { channels: made.join(", ") });
-  return warnings.length ? `${summary}\n⚠️ ${warnings.join(" ")}` : summary;
+  const summary = made.length ? tx(lang, "Configured {channels}. Existing Guilded channels were reused; missing ones were created.", { channels: made.join(", ") }) : refused.size ? "" : tx(lang, "Those channels were already set. Pick different ones from the menus if you want.");
+  return [summary, ...notes, warnings.length ? `⚠️ ${warnings.join(" ")}` : ""].filter(Boolean).join("\n");
 }
 
 // Tidies channels the bot made earlier (same name as the standard one):
@@ -1118,8 +1158,8 @@ export async function organizeChannels(guild: DiscordGuild, guildId: string, lan
     await channel.edit({ parent: category.id, permissionOverwrites: overwrites ?? [], reason: `${BRAND.name} /setup organize` });
     tidied.push(`<#${channel.id}>`);
   }
-  return `${tidied.length ? tx(lang, "Tidied {channels}.", { channels: tidied.join(", ") }) : tx(lang, "Nothing of mine to tidy yet: run \"Create the missing ones for me\" in step 2, 3 or 4 first.")}`
-    + `${skipped.length ? ` ${tx(lang, "Left alone (renamed or your own): {channels}.", { channels: skipped.join(", ") })}` : ""}`;
+  return `${tidied.length ? tx(lang, "Tidied {channels}.", { channels: [...new Set(tidied)].join(", ") }) : tx(lang, "Nothing of mine to tidy yet: run \"Create the missing ones for me\" in step 2, 3 or 4 first.")}`
+    + `${skipped.length ? ` ${tx(lang, "Left alone (renamed or your own): {channels}.", { channels: [...new Set(skipped)].join(", ") })}` : ""}`;
 }
 
 // The getting-started guide and ensureBotGuide live in services/bot-messages.ts (the checklist
@@ -1135,6 +1175,7 @@ async function refreshBotMessages(guild: DiscordGuild, guildId: string, lang: La
     craftGuide: async () => {
       if (!settings.craftChannelId) return;
       const forum = await guild.channels.fetch(settings.craftChannelId).catch(() => null);
+      if (forum?.type === ChannelType.GuildText) { await ensureTextBoardGuide(forum, lang); return; }
       if (forum?.type !== ChannelType.GuildForum) return;
       const pinned = (await forum.threads.fetchActive().catch(() => null))?.threads.find((thread) => thread.flags.has("Pinned"));
       const starter = pinned ? await pinned.fetchStarterMessage().catch(() => null) : null;
@@ -1157,7 +1198,7 @@ async function withLockedBoards(guild: DiscordGuild, guildId: string, lang: Lang
 async function createEverything(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
   const channels = await createSectionChannels(guild, guildId, ALL_CHANNELS, lang);
   const community = await ensureCommunitySetup(guild, prisma, guildId, lang, userId)
-    .catch((error: unknown) => `⚠️ ${tx(lang, "Community setup didn't finish: {error}", { error: error instanceof Error ? error.message : String(error) })}`);
+    .catch((error: unknown) => `⚠️ ${tx(lang, "Community setup didn't finish: {error}", { error: refusalText(guild, error, lang) })}`);
   const pvp = await ensurePvpModule(guild, prisma, guildId, lang, userId);
   const race = await ensureRaceBoard(guild, guildId, lang);
   const locked = await repairBoardPermissions(guild, prisma, guildId, lang).catch(() => "");
@@ -1350,7 +1391,7 @@ export async function gateWowChannels(guild: DiscordGuild, guildId: string, role
     if (channel.id === settings.inviteChannelId) continue;
     if (channel.permissionOverwrites.cache.get(everyone)?.deny.has(PermissionFlagsBits.ViewChannel)) continue;
     const reason = `${BRAND.name} /setup: WoW channels for the WoW game role`;
-    if (me) await channel.permissionOverwrites.edit(me.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, EmbedLinks: true, ManageMessages: true }, { reason });
+    if (me) await channel.permissionOverwrites.edit(me.id, grantableOptions(guild, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, EmbedLinks: true, ManageMessages: true }), { reason });
     for (const leader of leaders.values()) await channel.permissionOverwrites.edit(leader.id, { ViewChannel: true, ReadMessageHistory: true }, { reason });
     await channel.permissionOverwrites.edit(role.id, { ViewChannel: true, ReadMessageHistory: true }, { reason });
     await channel.permissionOverwrites.edit(everyone, { ViewChannel: false }, { reason });
@@ -1413,7 +1454,7 @@ async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, user
   const gm = await giveGuildMaster(guild, userId, lang).catch(() => "");
   const everything = await createEverything(guild, guildId, lang, userId);
   const hub = await ensureWowHub(guild, guildId, lang)
-    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Salons WoW incomplets" : "WoW channels didn't finish"}: ${error instanceof Error ? error.message : String(error)}`);
+    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Salons WoW incomplets" : "WoW channels didn't finish"}: ${refusalText(guild, error, lang)}`);
   const streams = await (async () => {
     const config = await prisma.streamAnnounceConfig.findUnique({ where: { discordId: guild.id } });
     const named = guild.channels.cache.some((channel) => Object.values(STREAM_CHANNEL_NAME).includes(channel.name));
@@ -1428,7 +1469,7 @@ async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, user
   await orderSetupChannels(guild).catch((error: unknown) => console.warn("Setup: could not order channels", error));
   const wow = await ensureWowGameRole(guild, guildId).catch(() => null);
   const welcome = await ensureWelcomeArea(guild, guildId, lang)
-    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Accueil incomplet" : "Welcome area didn't finish"}: ${error instanceof Error ? error.message : String(error)}`);
+    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Accueil incomplet" : "Welcome area didn't finish"}: ${refusalText(guild, error, lang)}`);
   const gate = wow ? await gateWowChannels(guild, guildId, wow.role, lang).catch(() => "") : "";
   const settings = await guildService.getSettings(guildId);
   let epgp = "";
@@ -1449,13 +1490,18 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
   if (interaction.guild && interaction.guildId && interaction.member) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const context = await requireGuildContext(interaction);
   if (!context || !interaction.guild) return;
-  const startLang = asLang((await guildService.getSettings(context.guildId))?.language);
+  const saved = await guildService.getSettings(context.guildId);
+  // The first time setup is opened on a server, it speaks the officer's own Discord language; the two buttons still change it.
+  const untouched = saved && Number(saved.updatedAt) - Number(saved.createdAt) < 1000 && !saved.notifyChannelId && !saved.raidSignupChannelId;
+  const startLang = untouched && interaction.locale?.startsWith("fr") ? "fr" : asLang(saved?.language);
   if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
     await interaction.editReply({ content: tx(startLang, "Only server admins or Officers / Guild Masters can run setup. (The server owner always can.)") });
     return;
   }
   const guild = interaction.guild;
   const guildId = context.guildId;
+  if (!saved) await guildService.ensureSettings(guildId);
+  if (untouched && startLang !== asLang(saved.language)) await guildService.updateSettings(guildId, { language: startLang });
   // Guilded Lite (hosted, awaiting approval): roles and channels only.
   const lite = hostedPilot.tier(guild.id) === "lite";
 
@@ -1504,11 +1550,18 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
       // Creating channels, roles and the community takes Discord several seconds per item: say so
       // before starting, or the screen looks stuck.
       if (/^create-|^organize$|^lfg-roles$|^quick-setup$/.test(action)) {
+        // Without these nothing can be made: say which, before anything is half done.
+        const missing = missingSetupPermissions(guild, lang);
+        if (missing.length) {
+          note = T("⚠️ Nothing was changed yet. I'm missing {permissions}: turn them on in Server Settings > Roles > {name}, then press the button again.", { permissions: missing.join(", "), name: BRAND.name });
+          await showResult(i, action, await renderStep(step, guild, guildId, note), note, lang);
+          return;
+        }
         await interaction.editReply(await renderStep(step, guild, guildId, `⏳ ${T("Working on it: creating everything can take up to 30 seconds...")}`)).catch(() => undefined);
       }
       const withCommunity = async (channels: string) => `${channels}
 ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
-        .catch((error: unknown) => `⚠️ ${T("Community setup didn't finish: {error}", { error: error instanceof Error ? error.message : String(error) })}`)}`;
+        .catch((error: unknown) => `⚠️ ${T("Community setup didn't finish: {error}", { error: refusalText(guild, error, lang) })}`)}`;
       if (action === "bg-open") step = BG_SETUP_STEP;
       else if (action === "gc-open") step = GOLDCANDLE_STEP;
       else if (action.startsWith("st-")) {
@@ -1523,7 +1576,8 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         note = lang === "fr" ? "Récaps GoldCandle arrêtés. Le salon reste là." : "GoldCandle recaps stopped. The channel stays.";
       } else if (i.isChannelSelectMenu() && action === "gc-select" && i.values[0]) {
         await guildService.updateSettings(guildId, { goldCandleChannelId: i.values[0], goldCandlePosted: {} });
-        note = lang === "fr" ? `Les récaps GoldCandle iront dans <#${i.values[0]}>.` : `GoldCandle recaps will go to <#${i.values[0]}>.`;
+        note = [lang === "fr" ? `Les récaps GoldCandle iront dans <#${i.values[0]}>.` : `GoldCandle recaps will go to <#${i.values[0]}>.`,
+          await channelAccessNote(guild, i.values[0], lang)].filter(Boolean).join("\n");
       } else if (i.isStringSelectMenu() && action === "gc-house" && i.values[0]) {
         const [r, h] = i.values[0].split(":");
         if ((REGIONS as readonly string[]).includes(r ?? "") && Number.isInteger(Number(h))) {
@@ -1636,12 +1690,13 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
             if (boardChannelIds({ [field]: channelId }).length) await repairBoardPermissions(guild, prisma, guildId, lang).catch(() => "");
             if (field === "answerChannelId") forgetAnswerSettings(guild.id);
             pendingField.delete(guildId);
-            note = T("Saved <#{id}>.", { id: channelId });
-            if (field === "guideChannelId") {
+            const blocked = await channelAccessNote(guild, channelId, lang);
+            note = [T("Saved <#{id}>.", { id: channelId }), blocked, await officerChannelNote(guild, field, channelId, lang)].filter(Boolean).join("\n");
+            if (field === "guideChannelId" && !blocked) {
               const channel = await guild.channels.fetch(channelId).catch(() => null);
               if (channel?.isTextBased() && "messages" in channel) await ensureBotGuide(channel, lang);
             }
-            if (field === "dungeonSignupChannelId") {
+            if (field === "dungeonSignupChannelId" && !blocked) {
               const channel = await guild.channels.fetch(channelId).catch(() => null);
               if (channel?.isTextBased() && "send" in channel) await ensureDungeonSignupGuide(channel, lang);
             }
@@ -1651,16 +1706,17 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const field = { "ch-notify": "notifyChannelId", "ch-raid": "raidSignupChannelId", "ch-log": "logChannelId", "ch-welcome": "welcomeChannelId", "ch-rules": "rulesChannelId", "ch-dungeon": "dungeonChannelId", "ch-dungeon-lb": "dungeonLeaderboardChannelId", "ch-dungeon-signup": "dungeonSignupChannelId", "ch-readiness": "readinessChannelId", "ch-attendance": "attendanceChannelId", "ch-craft": "craftChannelId" }[action];
           if (channelId && field) {
             await guildService.updateSettings(guildId, { [field]: channelId });
-            note = T("Saved <#{id}>.", { id: channelId });
+            const blocked = await channelAccessNote(guild, channelId, lang);
+            note = [T("Saved <#{id}>.", { id: channelId }), blocked, await officerChannelNote(guild, field, channelId, lang)].filter(Boolean).join("\n");
             if (field === "dungeonLeaderboardChannelId") {
               await guildService.updateSettings(guildId, { dungeonLeaderboardMessageId: null });
-              await updateDungeonLeaderboard(guild);
+              if (!blocked) await updateDungeonLeaderboard(guild);
             }
-            if (field === "dungeonSignupChannelId") {
+            if (field === "dungeonSignupChannelId" && !blocked) {
               const channel = await guild.channels.fetch(channelId);
               if (channel?.isTextBased() && "send" in channel) await ensureDungeonSignupGuide(channel, lang);
             }
-            if (field === "welcomeChannelId" || field === "rulesChannelId") await refreshWelcomePanel(guild, guildId, lang);
+            if ((field === "welcomeChannelId" || field === "rulesChannelId") && !blocked) await refreshWelcomePanel(guild, guildId, lang);
           }
         } else if (i.isRoleSelectMenu() && action === "welcome-roles") {
           await guildService.updateSettings(guildId, { welcomeRoleIds: i.values.slice(0, MAX_ONBOARDING_ROLES) });
@@ -1698,12 +1754,14 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         } else if (i.isRoleSelectMenu()) {
           const roleId = i.values[0];
           const field = action === "role-applicant" ? "applicantRoleId" : action === "role-rules" ? "rulesRoleId" : "memberRoleId";
-          const rulesRole = action === "role-rules" && roleId ? guild.roles.cache.get(roleId) : undefined;
+          const autoRole = roleId ? guild.roles.cache.get(roleId) : undefined;
           if (action === "role-rules" && !roleId) {
             await guildService.updateSettings(guildId, { rulesRoleId: null });
             note = T("No role is given for accepting the rules.");
-          } else if (rulesRole && selfRoleProblem({ id: rulesRole.id, name: rulesRole.name, managed: rulesRole.managed, permissions: rulesRole.permissions.bitfield }, guild.id)) {
-            note = T("<@&{id}> is a staff or bot role, so accepting the rules can't give it. Pick another role.", { id: rulesRole.id });
+          } else if (autoRole && selfRoleProblem({ id: autoRole.id, name: autoRole.name, managed: autoRole.managed, permissions: autoRole.permissions.bitfield }, guild.id)) {
+            // The Applicant role goes to everyone who joins: the Officer role could be picked there until 31 December 2026.
+            note = action === "role-rules" ? T("<@&{id}> is a staff or bot role, so accepting the rules can't give it. Pick another role.", { id: autoRole.id })
+              : T("<@&{id}> is a staff or bot role, so it can't be given automatically. Pick another role.", { id: autoRole.id });
           } else if (roleId) {
             await guildService.updateSettings(guildId, { [field]: roleId });
             const check = botCanAssign(guild, roleId);
@@ -1782,7 +1840,7 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
     } catch (error) {
       console.warn(`Setup click ${action} failed: ${errorText(error)}`);
       const lang = await currentLang().catch(() => "en" as Lang);
-      note = setupErrorNote(error, lang);
+      note = refusalNote(guild, error, lang);
       const screen = await renderStep(step, guild, guildId, note).catch((renderError: unknown) => {
         console.warn(`Setup: could not draw the screen after ${action}: ${errorText(renderError)}`);
         return null;
@@ -1827,6 +1885,17 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
     if (reason === "closed") return;
     await interaction.editReply({ content: tx(await currentLang().catch(() => "en" as Lang), "Setup timed out after 15 minutes — your choices are saved. Run `/setup start` to continue."), embeds: [], components: [] }).catch(() => undefined);
   }));
+}
+
+/** The same inside a sentence that has its own ⚠️: our own messages stay as they are. */
+const refusalText = (guild: DiscordGuild, error: unknown, lang: Lang): string => typeof (error as { code?: unknown } | null)?.code === "number"
+  ? refusalNote(guild, error, lang).replace(/^⚠️ /, "") : error instanceof Error ? error.message : String(error);
+
+/** Why Discord refused, with the bot's permissions that are really off when that is the cause. */
+function refusalNote(guild: DiscordGuild, error: unknown, lang: Lang): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  const missing = code === 50013 || code === 50001 ? missingPermissionNote(guild, lang, BRAND.name) : "";
+  return missing ? `⚠️ ${missing}` : setupErrorNote(error, lang);
 }
 
 const errorText = (error: unknown): string => {

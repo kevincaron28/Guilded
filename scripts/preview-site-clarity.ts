@@ -18,6 +18,7 @@ import { buildRaidBoard, raidBoardBody, singleRaidBody, type BoardGuild, type Bo
 import { lostLetterBook } from "../src/services/lost-letters.js";
 import type { GuildPageView } from "../src/services/guild-page.js";
 import { roleBoardBody, withShownNames as shownGrades } from "../src/services/role-board-web.js";
+import { setSeasonCalendar } from "../src/services/season-calendar.js";
 import type { OfficialWindow } from "../src/services/official-seasons.js";
 
 const LIVE = "https://guildedwow.com";
@@ -131,7 +132,7 @@ const store: LeaderboardStore = {
   async guilds() { return [...guildList.values()]; },
   async guildRuns(id) { const roster = new Set(rosterOf(id)); return shownRuns.filter((run) => run.players.some((p) => roster.has(p.character.toLowerCase()))); },
   async guildRoster(id) { return rosterOf(id); },
-  async guildStats() { return [{ guildId: qg.id, faction: "HORDE", realm: "WoW Forever", members: 192, linked: 0, levelled: 190, at60: 34, levelSum: 0, duels: 0 }]; },
+  async guildStats() { return [{ guildId: qg.id, faction: "HORDE", realm: "WoW Forever", members: 192, linked: 106, levelled: 190, at60: 34, levelSum: 5833, duels: 0 }]; },
   async guildProfile(id) { return id !== qg.id ? { intro: null, inviteUrl: null, armory: null, raids: [] } : { intro: officers.intro, inviteUrl: officers.recruitment!.inviteUrl, raids: [{ instanceName: "Barrow Deeps", bosses: 5, known: 8, rank: 2, of: 2, fullClearAt: null }],
     armory: { memberCount: 531, at60: 88, achievementPoints: null, fetchedAt: NOW, classes: [["Hunter", 77], ["Paladin", 75], ["Warrior", 69], ["Druid", 67], ["Rogue", 58], ["Mage", 51], ["Shaman", 49], ["Warlock", 43], ["Priest", 42]].map(([className, count]) => ({ className: className as string, count: count as number })) } }; },
   globalDuelRows: async () => (duels?.recent ?? []).map((d) => { const of = (name: string) => duels!.players.find((p) => p.name === name); return {
@@ -161,6 +162,7 @@ const small: WebRoute = async (ctx, kit) => {
   return null;
 };
 clearLeaderboardCaches();
+setSeasonCalendar(calendar);
 const pages = createLeaderboardPages({ store, personal: null, now: () => NOW, calendar: async () => calendar, guildSections: async () => officers });
 const app = createWebApp({ store: memoryWebStore().store, auth: { clientId: "1", clientSecret: "x", siteUrl: LIVE, sessionSecret: "s".repeat(40) }, allows: () => true, postApplication: async () => null, routes: [small, pages.route], now: () => NOW, fetch });
 const root = resolve("dist/site");
@@ -191,8 +193,8 @@ const list: Shot[] = [
   { name: "terms", en: "/terms/", fr: "/fr/terms/", at: "text=/How the site is paid for|Comment le site est/" },
   { name: "privacy", en: "/docs/PRIVACY.html", fr: "/docs/PRIVACY.html", at: "text=/^(Advertising and cookies)$/" },
   { name: "privacy-fr", en: "/docs/PRIVACY.html", fr: "/docs/PRIVACY.html", at: "text=/^(Publicit\u00e9 et t\u00e9moins)$/" },
-  { name: "card", en: "/features/", fr: "/fr/features/", at: "figure:has(img[src*='dungeon-run-'])" },
-  { name: "guide-card", en: "/guide/dungeons/", fr: "/fr/guide/dungeons/", at: "figure:has(img[src*='dungeon-run-'])" },
+  { name: "card", en: "/features/", fr: "/fr/features/", at: "figure:has(img[src*='discord/dungeon-run-'])" },
+  { name: "guide-card", en: "/guide/dungeons/", fr: "/fr/guide/dungeons/", at: "figure:has(img[src*='discord/dungeon-run-'])" },
   { name: "hub", en: "/forever/", fr: "/fr/forever/", at: ".live-strip" },
   { name: "guild", en: "/leaderboards/guild/quebec-gold", fr: "/leaderboards/guild/quebec-gold?lang=fr" },
   { name: "guild-g", en: "/leaderboards/guild/quebec-gold", fr: "/leaderboards/guild/quebec-gold?lang=fr", live: { en: "/g/quebec-gold/", fr: "/g/quebec-gold/" } },

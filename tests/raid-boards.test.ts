@@ -328,7 +328,8 @@ describe("the raid pages' boss list, figures and links (WS12)", () => {
   });
   it("lists every known boss of the raid, the ones still standing last, with guild names escaped", () => {
     const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="ranking"'));
-    expect(list.match(/<tr><td>/g)).toHaveLength(8);
+    // The eight, and the secret ninth.
+    expect(list.match(/<tr><td>/g)).toHaveLength(9);
     expect(list.indexOf("Chillhowl")).toBeLessThan(list.indexOf("Amethrax"));
     expect(list).toContain("Not killed yet");
     expect(html).toContain("<dd>2/8</dd>");

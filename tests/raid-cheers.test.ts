@@ -58,7 +58,7 @@ describe("boss kill card", () => {
   });
 });
 
-function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number; noCore?: boolean; kill?: Record<string, unknown> } = {}) {
+function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number; noCore?: boolean; week?: number[]; kill?: Record<string, unknown> } = {}) {
   const jobs: { key: string; payload: Record<string, unknown> }[] = [];
   const kill = { id: "k1", guildId: "g1", instanceId: 3052, instanceName: "Barrow Deeps", encounterId: 3491, bossName: "Chillhowl", difficultyId: 175, difficultyName: "10 Player",
     killedAt: options.killedAt ?? new Date(NOW.getTime() - 3_600_000), durationSec: 300, groupSize: 10, guildCount: 3, members: ["hulke hogan", "xaldina xaldin", "zibish brainles"], valid: true, ...options.kill };
@@ -67,7 +67,7 @@ function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date
     raidKill: {
       findFirst: async () => kill,
       count: async () => options.earlier ?? 0,
-      findMany: async () => [{ encounterId: 3486 }, { encounterId: 3489 }]
+      findMany: async () => (options.week ?? [3486, 3489]).map((encounterId) => ({ encounterId }))
     },
     guildRosterEntry: { findMany: async () => [{ nameKey: "hulke hogan", name: "Hulke Hogan" }] },
     character: { findMany: async () => [{ name: "Hulke Hogan", memberId: "m1" }, { name: "Xaldina Xaldin", memberId: "m2" }, { name: "Someone Else", memberId: "m9" }] },
@@ -194,8 +194,16 @@ describe("boss kill screen (16 Dec 2026)", () => {
     expect(visual.whoLabel).toBe("Qui l'a vaincu · 3 raiders");
     expect(visual.raiders.every((raider) => raider.className === undefined)).toBe(true);
   });
+  it("counts Barrow Deeps out of eight, and Umbrinoth as a bonus kill beside them", async () => {
+    const all = [3483, 3484, 3485, 3486, 3487, 3489, 3490, 3491];
+    const secret = killDb({ week: all, kill: { encounterId: 3488, bossName: "" } });
+    expect(await queueRaidKillCheer(secret.db, "g1", "k1", NOW)).toBe(true);
+    const visual = (secret.jobs[0]!.payload["card"] as { raidKill: { boss: string; pills: { text: string }[] } }).raidKill;
+    expect(visual.boss).toBe("Umbrinoth");
+    expect(visual.pills.map((pill) => pill.text)).toContain("Barrow Deeps cleared this week");
+  });
   it("names a Hyjal Summit boss by its id and counts x/13 this week", async () => {
-    const wild = killDb({ kill: { instanceId: 2981, instanceName: "", encounterId: 3349, bossName: "", difficultyId: 148, groupSize: 20 } });
+    const wild = killDb({ week: [3337, 3343], kill: { instanceId: 2981, instanceName: "", encounterId: 3349, bossName: "", difficultyId: 148, groupSize: 20 } });
     expect(await queueRaidKillCheer(wild.db, "g1", "k1", NOW)).toBe(true);
     const visual = (wild.jobs[0]!.payload["card"] as { raidKill: { boss: string; place: string; bossArt: string; pills: { text: string }[] } }).raidKill;
     expect(visual.boss).toBe("The Wild King");

@@ -1036,7 +1036,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const scoreLink = (ctx: WebContext) => `<a href="${link("/leaderboards/scoring/", ctx.lang)}">${ctx.t("How scores work →", "Comment les scores sont calculés →")}</a>`;
 
   // The Dungeons pages' folded filters: one dungeon, a class, a role, a realm. The level range and the season have their own pickers.
-  function dungeonFilters(ctx: WebContext, filters: LeaderFilters, dungeons: DungeonSummary[], keep: Keep): string {
+  function dungeonFilters(ctx: WebContext, filters: LeaderFilters, dungeons: DungeonSummary[], keep: Keep, rolePicked = false): string {
     const { t, lang } = ctx;
     const any = { value: "", label: t("Any", "Tous") };
     const form = `<form class="filters" method="get" action="/leaderboards/dungeons/">${hiddenFields(ctx, keep)}`
@@ -1045,7 +1045,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<div><label for="role">${t("Role", "Rôle")}</label><select id="role" name="role">${options([any, ...ROLES.map((role) => ({ value: role, label: roleLabel(role, lang) }))], filters.role)}</select></div>`
       + `<div><label for="realm">${t("Realm", "Royaume")}</label><input id="realm" name="realm" maxlength="60" value="${escapeHtml(filters.realm ?? "")}"></div>`
       + `<div><button class="button" type="submit">${t("Show rankings", "Afficher le classement")}</button></div></form>`;
-    return filterFold(t, form, [filters.className, filters.role, filters.realm].filter(Boolean).length);
+    return filterFold(t, form, [filters.className, rolePicked ? null : filters.role, filters.realm].filter(Boolean).length);
   }
 
   function scoreTable(ctx: WebContext, rows: ScoreRow[], limit: number): string {
@@ -1642,7 +1642,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       const bar = boardBar(
         pickMenu(t("Wing", "Aile"), wings.length > 1 ? [{ label: t("All wings", "Toutes les ailes"), href: link(here, lang, { ...keep, wing: null }), on: !wing }, ...wings.map((row): PickItem => ({ label: localDungeonName(row.run, lang).replace(/^[^:]*: /, ""), href: link(here, lang, { ...keep, wing: row.wing }), on: row === wing }))] : []),
         seasonPick(ctx, here, keep, filters, periods), rolePick(ctx, here, keep, filters.role),
-        dungeonFilters(ctx, filters, filterDungeons, { season: keep["season"], period: keep["period"], bracket: keep["bracket"] }));
+        dungeonFilters(ctx, filters, filterDungeons, { season: keep["season"], period: keep["period"], bracket: keep["bracket"] }, true));
       // Each run once, by everyone in it. A class, a role or a realm asks about players, so those rank players.
       const players = !!(filters.className || filters.role || filters.realm);
       const ranked = players ? rankCharacters(runs, filters, 100, activeRules) : [];

@@ -256,7 +256,7 @@ export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "l
     return body + about + `<div class="notice">${t("No level is known yet. A guild appears here once one of its members runs the Guilded addon, or once Blizzard's roster of the guild is read.", "Aucun niveau n'est encore connu. Une guilde apparaît ici dès qu'un de ses membres utilise l'addon Guilded, ou dès que la liste de guilde de Blizzard est lue.")}</div>`;
   }
   const bar = [pickMenu(t("Source", "Source"), [{ label: t("Guilded players", "Joueurs Guilded"), href: to({ armory: false, guild: filters.guild?.startsWith("armory:") ? null : filters.guild }), on: !view.armory }, { label: t("With Blizzard's Armory", "Avec l'Armurerie de Blizzard"), href: to({ armory: true }), on: view.armory, nofollow: true }]),
-    pickMenu(t("Class", "Classe"), [{ label: t("All classes", "Toutes les classes"), href: to({ className: null }), on: !filters.className }, ...(view.classes.length > 1 ? view.classes.map((cls) => ({ label: cls, href: to({ className: cls }), on: filters.className?.toLowerCase() === cls.toLowerCase() })) : [])])];
+    pickMenu(t("Class", "Classe"), [{ label: t("All classes", "Toutes les classes"), short: t("Class", "Classe"), href: to({ className: null }), on: !filters.className }, ...(view.classes.length > 1 ? view.classes.map((cls) => ({ label: cls, href: to({ className: cls }), on: filters.className?.toLowerCase() === cls.toLowerCase() })) : [])])];
   // A plain GET form (no script): the other filters travel as hidden fields.
   const kept = { ...levelParams({ ...filters, q: null }), lang: lang === "fr" ? "fr" : null };
   const label = t("Find a character or guild", "Trouver un personnage ou une guilde");

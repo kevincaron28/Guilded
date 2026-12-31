@@ -80,6 +80,7 @@ import { dungeonBoardCache, invalidateDungeonBoard } from "./services/dungeon-bo
 import { nextRaidRoster } from "./services/raid-roster.js";
 import { maySeeRaid, raidViewers } from "./services/core-privacy.js";
 import { itemInsights } from "./services/item-insights.js";
+import { refreshCoreLoot } from "./services/core-loot.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
@@ -1838,7 +1839,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (result.rosterCoreId) {
           // The roster message and the core's role follow the change, as after /core add (never throws).
           const discordGuild = client ? await client.guilds.fetch(guild.discordId).catch(() => null) : null;
-          await syncCoreRoster(discordGuild, prisma, guild.id, result.rosterCoreId);
+          // A new loot method also shows on the core's upcoming raids and its recruiting post.
+          if (result.lootChanged) await refreshCoreLoot(discordGuild, prisma, guild.id, result.rosterCoreId);
+          else await syncCoreRoster(discordGuild, prisma, guild.id, result.rosterCoreId);
         }
         json(response, 200, { ok: true, message: result.message, ...(result.rosterCoreId ? { rosterCoreId: result.rosterCoreId } : {}), botVersion: BOT_VERSION });
         return;

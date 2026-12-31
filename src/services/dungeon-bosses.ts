@@ -350,7 +350,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [2811], name: "Rattlegore", optional: true },
     { ids: [2809], name: "Marduk Blackpool", optional: true },
     { ids: [2813], name: "Vectus", optional: true },
-    { ids: [2810], name: "Ras Frostwhisper", optional: true, aliases: ["Ras Frostwhisperer"] },
+    { ids: [2810], name: "Ras Frostwhisperer", optional: true, aliases: ["Ras Frostwhisper"] },
     { ids: [], name: "Death Knight Darkreaver", optional: true },
     { ids: [3055], name: "Kormok", optional: true }
   ] },

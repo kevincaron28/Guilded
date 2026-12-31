@@ -113,7 +113,9 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
     if (!parsed.length) throw new Error(tx(lang, "Choose at least one raid start."));
     const occurrences = weeklyOccurrences(parsed, timezone, new Date(), planning);
     const confirmId = `confirm:${i.id}`;
-    await submitted.editReply({ content: [`**${weeklyScheduleText(parsed)}** (${timezone})`, tx(lang, "Start: {start} · window: {days} days.", { start: planning.weeklyStartDate ?? tx(lang, "now"), days: planning.weeklyHorizonDays }), tx(lang, "{count} dates to prepare now (existing dates are reused).", { count: occurrences.length }), ...occurrences.slice(0, 6).map(row => `<t:${Math.floor(row.scheduledAt.getTime() / 1000)}:F>`), tx(lang, "Raids already posted stay unchanged.")].join("\n"),
+    await submitted.editReply({ content: [`**${weeklyScheduleText(parsed)}** (${timezone})`, tx(lang, "Start: {start} · window: {days} days.", { start: planning.weeklyStartDate ?? tx(lang, "now"), days: planning.weeklyHorizonDays }), tx(lang, "{count} dates to prepare now (existing dates are reused).", { count: occurrences.length }), ...occurrences.slice(0, 6).map(row => `<t:${Math.floor(row.scheduledAt.getTime() / 1000)}:F>`), tx(lang, "Raids already posted stay unchanged."),
+      // "7:00" typed for an evening raid is saved as 7 in the morning (31 December 2026: a core card showed "mercredi 07h00").
+      parsed.some(slot => slot.hour >= 1 && slot.hour < 12) ? tx(lang, "⚠️ This is in the morning. For the evening, type 19:00 or 7pm.") : ""].filter(Boolean).join("\n"),
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(confirmId).setLabel(tx(lang, "Save and prepare the raids")).setStyle(ButtonStyle.Success))] });
     const preview = await submitted.fetchReply();
     const confirm = await preview.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && c.customId === confirmId }).catch(() => null);

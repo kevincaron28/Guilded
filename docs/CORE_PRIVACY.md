@@ -21,11 +21,13 @@ an officer asks to recruit outside the core. This holds on every server, for new
 `#<core>-strategies` (28 December 2026) holds the core's boss plans: a pinned list and one card per boss of the raid the core's size names
 (10 = Barrow Deeps, 20 = Hyjal Summit, 40 = Onyxia's Lair; the WoW Forever raids only).
 
-Barrow Deeps comes with a guide for every guild (Kevin, 28 December 2026: "Every guild"): his overview on the pinned list and one picture per boss, the
-secret boss Umbrinoth included, in `data/raid-guides/barrow/`. The core's officers press **Add our notes** on a card. For the other raids the bot
-knows the names, not the strategies: an officer presses **Write the plan**. To give a raid a guide, add `overview.jpg` and one picture per boss key
-(1200 x 1600, under 500 KB) and set `guide` in `core-strategy-cards.ts`. The Barrow Deeps pictures show the numbers after the hotfixes of 10 to 18 December
-2026: replace them when the raid changes. A channel that already exists gets new pictures from **Create channels & role** or "Update bot messages"; officers' notes stay.
+Every core's channel holds every raid that has a guide: the core's own raid first, on the pinned list, then each other raid with its own list and cards.
+
+Every raid comes with a guide for every guild (Kevin, 28 December 2026: "Every guild"), in `data/raid-guides/`: his overview on the pinned list and one
+picture per boss, the secret boss Umbrinoth of Barrow Deeps included (Onyxia's Lair has one picture, on Onyxia's card). The core's officers press
+**Add our notes** on a card. Where the bot may not attach files the cards are text, and an officer presses **Write the plan**. To give a raid a guide, add `overview.jpg` and one picture per boss key
+(1200 x 1600, under 500 KB) and set `guide` in `core-strategy-cards.ts`. The pictures show the numbers after the hotfixes of 10 to 18 December
+2026: replace them when a raid changes. A channel that already exists gets new pictures from **Create channels & role** or "Update bot messages"; officers' notes stay.
 
 - The core's role reads it; its officer role and the Guild Master write. It stays closed to the guild even with "Members only" off.
   Raids, sign-ups and recruiting posts never go there.
@@ -59,7 +61,7 @@ repeat was ended or its date has passed (it then returns on the next week of the
 ## In game
 
 Every addon turns each raid of the feed's `raids` into a guild event, so a private core raid is never in that list, whatever the addon's
-version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. Addons from 10.4.0 show it on
+version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. The addon version after 10.4.0 shows it on
 their Signups page, and the addon of whoever made the raid adds one player event that only the invited core sees.
 A guild event made before this change stays until someone deletes it in game; it is no longer added again.
 

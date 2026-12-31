@@ -58,7 +58,7 @@ describe("refreshing the race in the recap channel", () => {
     state.settings = settings({ raceBoardMessageId: "m9" });
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const s = server(new Map(), Object.assign(new Error("Service Unavailable"), { code: 0 }));
-    expect(await updateRaceBoard(s.guild, true)).toBe(false);
+    await expect(updateRaceBoard(s.guild, true)).rejects.toThrow("Service Unavailable");
     expect(s.sent).toHaveLength(0);
     quiet.mockRestore();
   });

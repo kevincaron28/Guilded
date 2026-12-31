@@ -5,6 +5,7 @@ import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import type { HighlightKind } from "./dungeon-records.js";
 import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
 import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
+import { isBonusBoss } from "./raid-boards.js";
 
 /**
  * The extra facts of the redesigned weekly recap card (23 Dec 2026, owner pick "One card"): raid progress from the members' addons
@@ -69,7 +70,7 @@ export function raidNames(instanceId: number, encounterId: number, instanceName:
   return {
     raid: catalog?.name.en ?? hint?.name ?? instanceName,
     boss: catalog?.bosses[encounterId]?.en ?? hint?.bosses[encounterId] ?? bossName,
-    total: catalog ? Object.keys(catalog.bosses).length : hint?.bossCount ?? null
+    total: catalog ? Object.keys(catalog.bosses).filter((id) => !isBonusBoss(instanceId, Number(id))).length : hint?.bossCount ?? null
   };
 }
 
@@ -122,7 +123,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     if (raid.seen.has(pull.encounterId) || raid.tries.some((row) => row.boss === raidNames(pull.instanceId, pull.encounterId, pull.instanceName, pull.bossName).boss)) continue;
     raid.tries.push({ boss: raidNames(pull.instanceId, pull.encounterId, pull.instanceName, pull.bossName).boss, wipes: pull.wipes, bestPct: pull.bestPct ?? null });
   }
-  const raidWeeks: RaidWeek[] = [...raids.values()].map(({ seen, ...raid }) => ({ ...raid, killed: seen.size, tries: raid.tries.slice(0, 2) }))
+  const raidWeeks: RaidWeek[] = [...raids.values()].map(({ seen, ...raid }) => ({ ...raid, killed: seen.size, total: raid.total === null ? null : Math.max(raid.total, seen.size), tries: raid.tries.slice(0, 2) }))
     .sort((a, b) => b.killed - a.killed || b.tries.length - a.tries.length || a.name.localeCompare(b.name));
 
   // The guild log: who joined and who was promoted this week (in-game names, at most a handful are drawn).

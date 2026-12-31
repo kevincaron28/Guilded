@@ -2,7 +2,7 @@
 
 Kevin, 24 December 2026: "10.4 will release after in game testing later this week so we can polish". Nothing is
 released before he has tested: no version bump, no "Release 10.4.0" PR, no CurseForge, Store or website upload.
-What a test finds goes in the table at the end, is fixed on main, and is tested again.
+The final candidate and its checks: V10_4_0_PC_STEPS.md. What a test finds goes in the table at the end, is fixed on main, and is tested again.
 
 What is in it: ROADMAP.md, "What a 10.4.0 release from main would hold", plus AN1, AN2, NV1, NV2 and the addon
 screen polish of 24 December, and the fix for players with a first and last name (#1981: EP, GP, attendance and loot
@@ -82,4 +82,5 @@ Only on a test build made after the promote button fix of 27 December (the build
 | 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Roster admin window | With no room beside the main window it opened over the menu and the page tabs | Pull request "Addon: three small faults from the second 10.4.0 game check" |
 | 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Ready to promote | With two long waiting groups open, one "+75 more" for both stood under a heading that said 73 | Pull request "Addon: three small faults from the second 10.4.0 game check" |
 | 28 December 2026 | In-game check of build 8082125e (the six fixes above all work): Dungeons page of the group finder | The grey rules line took two rows and touched the first dungeon card | Pull request "Addon: three small faults from the second 10.4.0 game check" |
+| 31 December 2026 | Seen by Kevin while playing on build 615fee37 (since 10.0.0 in every version) | "Members are automatically invited to sign up for this event." kept coming, with one "did not add" chat line per player: Guilded tried to invite Discord sign-ups to a guild sign-up event, which takes no invites | Pull request "Addon: no more calendar popup from guild sign-up events" |
 | | | | |

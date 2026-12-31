@@ -6,6 +6,7 @@ import { loadHiddenIdentity } from "./profile-privacy.js";
 import { scoreRun, publicRules } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
 import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
+import { englishDungeonName } from "./dungeon-names.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { currentEdition } from "./edition-context.js";
 import { classLabel, roleLabel, ROLES } from "./recruitment.js";
@@ -138,7 +139,7 @@ export function profileDescription(profile: PlayerProfile, t: (en: string, fr: s
   let best: { points: number; dungeon: string } | null = null;
   for (const run of profile.runs) {
     const score = scoreRun(run, publicRules());
-    if (score && (!best || score.points > best.points)) best = { points: score.points, dungeon: run.dungeonName };
+    if (score && (!best || score.points > best.points)) best = { points: score.points, dungeon: englishDungeonName(run) };
   }
   const chars = profile.characters.length;
   return best
@@ -168,7 +169,7 @@ export function profileSummary(ctx: Pick<WebContext, "t" | "lang">, profile: Pla
   }
   const points = profile.runs.map((run) => scoreRun(run, publicRules())?.points ?? null);
   const top = profile.runs[bestRunIndex(points)];
-  if (top) tiles.push(tile(t("Best dungeon score", "Meilleur score de donjon"), String(points[profile.runs.indexOf(top)]), top.dungeonName));
+  if (top) tiles.push(tile(t("Best dungeon score", "Meilleur score de donjon"), String(points[profile.runs.indexOf(top)]), englishDungeonName(top)));
   const duel = standing?.duel;
   if (duel) {
     const rate = winRatePercent(duel.wins, duel.losses);
@@ -191,7 +192,7 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
     const bestAt = bestRunIndex(scores.map(score => score?.points ?? null));
     const runs = profile.runs.map((run, i) => {
       const score = scores[i];
-      return `<tr><td><a href="${link(runPath(run.runId), lang, { edition: run.gameEdition ?? "forever" })}">${escapeHtml(run.dungeonName)}</a>${i === bestAt ? ` <span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td><td>${run.endedAt.toISOString().slice(0, 10)}</td><td>${formatDuration(run.durationSec)}</td><td>${score ? `${score.points}` : "—"}</td><td>${run.confirmations >= 2 ? t("Party confirmed", "Confirmé par le groupe") : t("One upload", "Un envoi")}</td></tr>`;
+      return `<tr><td><a href="${link(runPath(run.runId), lang, { edition: run.gameEdition ?? "forever" })}">${escapeHtml(englishDungeonName(run))}</a>${i === bestAt ? ` <span class="best-run">${t("Best run", "Meilleur essai")}</span>` : ""}</td><td>${run.endedAt.toISOString().slice(0, 10)}</td><td>${formatDuration(run.durationSec)}</td><td>${score ? `${score.points}` : "—"}</td><td>${run.confirmations >= 2 ? t("Party confirmed", "Confirmé par le groupe") : t("One upload", "Un envoi")}</td></tr>`;
     }).join("");
     return `<h2>${t("Characters", "Personnages")}</h2>${characters ? `<ul>${characters}</ul>` : `<p>${t("No linked characters yet. Link a character in your guild's Discord, or upload a completed run with your personal companion.", "Aucun personnage lié. Lie un personnage dans le Discord de ta guilde ou envoie un donjon terminé avec ton compagnon personnel.")}</p>`}`
       + `<h2>${t("Recent public runs", "Donjons publics récents")}</h2><p>${t("Latest 50 accepted runs. Open a character for seasonal scores and best runs. Uploads are community reports, not Blizzard verification.", "Les 50 derniers donjons acceptés. Ouvre un personnage pour ses scores saisonniers et meilleurs donjons. Les envois sont des rapports communautaires, sans vérification de Blizzard.")}</p>`

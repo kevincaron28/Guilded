@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type Guild as DiscordGuild, type GuildBasedChannel } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
+import { ownPermissions } from "./grantable.js";
 
 /** What members must not do in a board channel: write or start threads. Reactions stay allowed (owner decision, 7 November 2026). The bot keeps full posting rights. */
 export const BOARD_LOCK = PermissionFlagsBits.SendMessages | PermissionFlagsBits.CreatePublicThreads
@@ -19,7 +20,7 @@ export interface OverwriteEdit { id: string; allow: bigint; deny: bigint }
  * @everyone deny, which is how a "read-only" channel stays writable). The bot gets what it needs to post. Returns only the
  * overwrites that actually change, so a channel that is already locked costs no Discord calls.
  */
-export function planBoardLock(overwrites: readonly OverwriteBits[], everyoneId: string, memberRoleId: string | null, botId: string): OverwriteEdit[] {
+export function planBoardLock(overwrites: readonly OverwriteBits[], everyoneId: string, memberRoleId: string | null, botId: string, own: bigint | null = null): OverwriteEdit[] {
   const byId = new Map(overwrites.map(o => [o.id, o]));
   const edits: OverwriteEdit[] = [];
   const locked = new Set([everyoneId, ...(memberRoleId ? [memberRoleId] : [])]);
@@ -34,7 +35,11 @@ export function planBoardLock(overwrites: readonly OverwriteBits[], everyoneId: 
   const bot = byId.get(botId) ?? { id: botId, allow: 0n, deny: 0n };
   const botAllow = bot.allow | BOT_NEEDS, botDeny = bot.deny & ~BOT_NEEDS;
   if (botAllow !== bot.allow || botDeny !== bot.deny) edits.push({ id: botId, allow: botAllow, deny: botDeny });
-  return edits;
+  if (own === null) return edits;
+  // Discord refuses a change to a permission the bot does not have itself: those are left as they are.
+  const within = (have: bigint, want: bigint) => have ^ ((have ^ want) & own);
+  return edits.map(edit => { const have = byId.get(edit.id) ?? { allow: 0n, deny: 0n }; return { id: edit.id, allow: within(have.allow, edit.allow), deny: within(have.deny, edit.deny) }; })
+    .filter(edit => { const have = byId.get(edit.id) ?? { allow: 0n, deny: 0n }; return edit.allow !== have.allow || edit.deny !== have.deny; });
 }
 
 /** The board channels a server has saved, never including the member-facing groups channel or the shared bot-guide channel. */
@@ -64,7 +69,7 @@ async function lockPlans(guild: DiscordGuild, db: PrismaClient, guildId: string)
   for (const id of ids) {
     const channel = await guild.channels.fetch(id).catch(() => null) as GuildBasedChannel | null;
     if (!channel || channel.type !== ChannelType.GuildText) continue;
-    const edits = planBoardLock([...channel.permissionOverwrites.cache.values()].map(o => ({ id: o.id, allow: o.allow.bitfield, deny: o.deny.bitfield })), guild.id, settings?.memberRoleId ?? null, me.id);
+    const edits = planBoardLock([...channel.permissionOverwrites.cache.values()].map(o => ({ id: o.id, allow: o.allow.bitfield, deny: o.deny.bitfield })), guild.id, settings?.memberRoleId ?? null, me.id, ownPermissions(guild));
     if (edits.length) plans.push({ id, channel, edits });
   }
   return { me, settings, plans };

@@ -22,8 +22,8 @@ The guild's group finder is the same list in Discord, the phone app and the game
 - **In Discord**, an officer or member posts a group with `/dungeon group`. Each player shows like on a raid sign-up:
   class, character, level, item level, and for a dungeon their timing rating, role grade and runs of that dungeon this season.
   A line under the roles gives the group's average level and item level.
-- **Join with a button** (Tank, Healer or DPS). If you have several characters, you pick which one joins, and you can change it
-  later with **Change character**. A character outside the group's levels, ruleset, faction or Hardcore realm is refused with the reason.
+- **Join with a button** (Tank, Healer or DPS). If you have several characters, a private message shows which one joins: change it
+  if needed, then press the green **Confirm** button. The answer says you're in, with your character and role. Change it later with **Change character**. A character outside the group's levels, ruleset, faction or Hardcore realm is refused with the reason.
 - **On the phone**, the Groups page lists the same groups, your own first, with each player's level and item level.
 - **In game**, the Guild groups page (or `/guilded groups`) shows the open groups, with Tank, Healer and DPS to join, Leave, and
   Invite group for the leader. A click in game reaches Discord and the phone with the next companion upload.

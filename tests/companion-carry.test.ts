@@ -14,7 +14,7 @@ const database = { carry: { records: {
   "externalDuel:x1-aaaa": { kind: "externalDuel", key: "x1-aaaa", author: "Aldric Stone", data: duel, at: 10 },
   "externalDuel:x2-aaaa": { kind: "externalDuel", key: "x2-aaaa", author: "Aldric Stone", data: duel, at: 20 },
   broken: { kind: "externalDuel", key: "x", author: "", data: duel },
-  huge: { kind: "externalDuel", key: "x3-aaaa", author: "Aldric Stone", data: { text: "y".repeat(3000) }, at: 30 }
+  huge: { kind: "externalDuel", key: "x3-aaaa", author: "Aldric Stone", data: { text: "y".repeat(5000) }, at: 30 }
 } } };
 
 const body = (full: unknown, options: Record<string, unknown>) => deviceUploadBody(full, options) as { carriedRecords?: unknown[] };

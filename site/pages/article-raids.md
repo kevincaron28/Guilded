@@ -6,7 +6,7 @@ WoW Forever opened on 4 November 2026 with dungeons only. Its first raids opened
 not the order Classic players remember: two of the three are new, and they come in three different sizes. This
 article sums up what each raid holds, what to know before you go in, and how to get a guild ready.
 
-*Last checked 24 December 2026. Boss names and order come from the live game client. What players found inside comes from
+*Last checked 31 December 2026. Boss names and order come from the live game client. What players found inside comes from
 public player guides (Armory WoW Forever, WoW Forever Progress, Foreverchanges); where only players report something, the
 text says so. Blizzard can still change any of it in a hotfix.*
 
@@ -48,8 +48,8 @@ The last three wait behind the prison door:
 five shards make the brooch, and players report that it also asks for reputation with the Watchers (Honored). A team that
 is new to the raid should plan on five bosses the first week and check the brooch before promising the rest.
 
-Players also report a hidden ninth boss, **Umbrinoth**, past Sonya Darkhallow. The game's achievement counts eight, so you
-do not need it for the clear.
+**The secret ninth boss is Umbrinoth.** Once Sonya Darkhallow is dead, cast a resurrection spell on her: she opens the way to
+his hall. The game's achievement counts eight bosses, so you do not need him for the clear.
 
 **What to bring:** a ten-player raid is unforgiving of a missing role. Plan for two tanks and two or three healers,
 and keep one flexible player who can swap to a healing or tanking set.

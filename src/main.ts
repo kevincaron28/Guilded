@@ -71,7 +71,7 @@ import { handleRaidSupplies, RAID_SUPPLY_PREFIX } from "./commands/raid-supplies
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
-import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleOfficerPanel, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleCoreRecruit } from "./commands/core-recruit.js";
 import { handleCoreStrategy } from "./commands/core-strategies.js";
 import { STRATEGY_PREFIX } from "./services/core-strategies.js";
@@ -134,8 +134,8 @@ import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
-import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
-import { runSetupReminders } from "./services/setup-welcome.js";
+import { greetNewGuild, halfSetup, handleFinishSetup, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { FINISH_SETUP_PREFIX, runSetupReminders } from "./services/setup-welcome.js";
 import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
 import { startReleasePosts } from "./services/release-feed.js";
 import { startLineMemory } from "./services/line-memory.js";
@@ -202,6 +202,10 @@ import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.
 import { syncOutsideArmory } from "./services/armory-outside.js";
 import { backgroundRunning, drainBackground, resumeImportsLeftWaiting, standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
+import { markGuildChanged } from "./services/standings-feed.js";
+import { invalidateDungeonBoard } from "./services/dungeon-board-cache.js";
+import { countDailyLimitRuns } from "./services/daily-limit-runs.js";
+import { shareRuns } from "./services/cross-guild-runs.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
 import { refreshPugBoard } from "./services/pug-board.js";
 import { handlePugComponent } from "./commands/pug-requests.js";
@@ -736,6 +740,18 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void trials(), 60 * 60 * 1000);
   // Opted-in guilds' dungeon runs go to the public leaderboards (/mod leaderboard, 7.0).
   setInterval(() => void publishGuildRuns(prisma, undefined, undefined, reportJobError("Public dungeon runs")).catch(reportJobError("Public dungeon runs")), 15 * 60 * 1000);
+  // Runs over a PC's daily limit are counted the next days, as the bot told them (daily-limit-runs.ts). No cards: they are a day old by then.
+  const limitRuns = () => countDailyLimitRuns(prisma, {
+    eligible: (discordId) => hostedPilot.allows(discordId) && readyClient.guilds.cache.has(discordId),
+    onStored: async ({ guildId, deviceId, characterKeys, result }) => {
+      invalidateDungeonBoard(guildId);
+      markGuildChanged(guildId);
+      if (result.shareable?.length) await shareRuns(prisma, { guildId, deviceId, characterKeys, receivedAt: new Date() }, result.shareable, { eligible: (discordId) => readyClient.guilds.cache.has(discordId) });
+    },
+    failed: reportJobError("Runs over the daily limit")
+  }).then((stored) => { if (stored) console.info(`Runs over the daily limit: ${stored} counted.`); }).catch(reportJobError("Runs over the daily limit"));
+  setTimeout(() => void limitRuns(), 12 * 60 * 1000);
+  setInterval(() => void limitRuns(), 60 * 60 * 1000);
   // Once per start, 8 minutes in: fills the in-game guild of public runs stored before the column existed (idempotent, only rows without one).
   setTimeout(() => void backfillPublicRunGuilds(prisma, reportJobError("Public run guild backfill")).then((done) => console.info(`Public run guild backfill: ${done.runs} runs read, ${done.fromRuns} from run players, ${done.fromRosters} from rosters.`)).catch(reportJobError("Public run guild backfill")), 8 * 60 * 1000).unref?.();
   // Dungeon seasons follow the owner's calendar (/guilded-season, official-seasons.ts): every guild
@@ -924,8 +940,8 @@ client.once(Events.ClientReady, (readyClient) => {
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
     // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
     jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
-    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
-    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    // One reminder to the owner of a server that still has not run (or finished) /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id), halfSetup).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
     jobs.push(scoreAbandonedDailyRuns(prisma).catch(reportJobError("Daily Dungeon Run scoring")));
     await Promise.all(jobs);
@@ -1096,7 +1112,7 @@ client.on(Events.InteractionCreate, async interaction => {
   // First and at once: collectors get this same interaction next, and their answers must be noticed too.
   watchPrivateReplies(interaction);
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX, FINISH_SETUP_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && ((OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName) || interaction.commandName === ANYWHERE_COMMAND))
@@ -1293,6 +1309,14 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     });
     return;
   }
+  if (interaction.isButton() && interaction.customId.startsWith(FINISH_SETUP_PREFIX)) {
+    await handleFinishSetup(interaction).catch(async (error: unknown) => {
+      reportInteractionError("Finish setup", interaction, error);
+      const content = "That didn't work. Run `/setup start` on your server. / Ça n'a pas fonctionné. Lance `/setup start` sur ton serveur.";
+      if (interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
+    });
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(GAME_REMINDER_PREFIX)) {
     await handleGameReminderButton(interaction).catch(async (error: unknown) => {
       reportInteractionError("Game reminders", interaction, error);
@@ -1470,9 +1494,9 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
     try {
-      await handleOfficerPanelButton(interaction);
+      await handleOfficerPanel(interaction);
     } catch (error) {
       reportInteractionError("Officer panel", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not open that list.");
@@ -1728,7 +1752,7 @@ async function registerUserInstallCommands(): Promise<void> {
   }
 }
 
-const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,
+const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals, approved: () => hostedPilot.guildIds,
   liteLimit: config.HOSTED_LITE_LIMIT, replaceLite: replacePilotLite,
   activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
@@ -1737,5 +1761,5 @@ const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled
     // Settings exist after any command; the bot-guide channel only after /setup start.
     ready: async id => Boolean(await prisma.guildSettings.findFirst({ where: { guild: { discordId: id }, guideChannelId: { not: null } }, select: { guildId: true } })) } });
 const ownerConsole = createOwnerConsole({ db: prisma, client, homeGuildId: config.OWNER_CONSOLE_GUILD_ID, ownerId: () => botOwnerId(client),
-  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
+  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), remove: (id, name) => pilotRequests.remove(id, name), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
 await client.login(config.DISCORD_TOKEN);

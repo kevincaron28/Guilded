@@ -1,15 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, type Guild as DiscordGuild } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { currentEdition } from "./edition-context.js";
-import { bossCard, findStrategyBoss, guidePath, strategyList, strategyRaidFor, type StrategyCard, type StrategyRaid } from "./core-strategy-cards.js";
+import { guildEdition } from "./game-edition.js";
+import { bossCard, findStrategyBoss, guidePath, RAID_LIST_KEY, raidList, strategyList, strategyRaidFor, strategyRaidsFor, type StrategyBoss, type StrategyCard, type StrategyRaid } from "./core-strategy-cards.js";
 
 // A raid core's strategies channel (Kevin, 28 December 2026: "a channel dedicated for each core's strategies", then "Yes, do both"):
 // #<core>-strategies, read by the core only and written by its officers. It is made with a NEW core and by "Create channels & role" in
 // /core edit, never at a bot start or by "Update bot messages": an existing server gets no channel it did not ask for, and one an
 // officer deleted stays deleted (see createCoreChannels). Raids and signups are never posted in it.
 //
-// The bot keeps one pinned list and one card per boss of the raid the core's size names. A plan is saved in the database, so a card or
+// The bot keeps one pinned list and one card per boss of the raid the core's size names, then every other raid that has a guide (Kevin wants
+// all of them in his core's channel, 28 December 2026). A plan is saved in the database, so a card or
 // channel deleted by mistake comes back with it ("Create channels & role"). Deleting the core deletes its plans.
 
 export const STRATEGY_PREFIX = "corestrat:";
@@ -81,7 +82,9 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   const channel = await guild.channels.fetch(core.strategyChannelId).catch(() => null);
   if (channel?.type !== ChannelType.GuildText) return false;
   const lang = (await database.guildSettings.findUnique({ where: { guildId: core.guildId }, select: { language: true } }))?.language === "fr" ? "fr" as const : "en" as const;
-  const raid = strategyRaidFor(core.raidSize, currentEdition());
+  // The core's own guild says its WoW version, not the caller: the owner console and a menu left open have no guild of their own, and a wrong
+  // version would take the cards away.
+  const edition = await guildEdition(database, core.guildId), raid = strategyRaidFor(core.raidSize, edition), raids = strategyRaidsFor(core.raidSize, edition);
   const rows = new Map(core.strategies.map((row) => [`${row.raidKey}:${row.bossKey}`, row]));
 
   // A message somebody deleted is posted again; any other refusal (a missing permission) stops here.
@@ -97,10 +100,15 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
   // Without "Attach Files" there the cards are text cards, as for a raid without a guide.
   const me = guild.members.me;
   const mayAttach = !!me && channel.permissionsFor(me).has(PermissionFlagsBits.AttachFiles);
-  const overview = mayAttach ? await guidePicture(raid, "overview") : null;
-  const list = () => message(strategyList({ raid, guide: !!overview, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
-    planned: new Set((raid?.bosses ?? []).filter((boss) => rows.get(`${raid!.key}:${boss.key}`)?.plan).map((boss) => boss.key)),
-    link: (key) => { const id = raid && rows.get(`${raid.key}:${key}`)?.messageId; return id ? `https://discord.com/channels/${guild.id}/${channel.id}/${id}` : null; } }, lang), overview);
+  const overview = mayAttach && raid?.overview ? await guidePicture(raid, "overview") : null;
+  // The other raids are there for their pictures.
+  const others = mayAttach ? raids.filter((entry) => entry !== raid && entry.guide) : [];
+  const linkTo = (raidKey: string, key: string) => { const id = rows.get(`${raidKey}:${key}`)?.messageId; return id ? `https://discord.com/channels/${guild.id}/${channel.id}/${id}` : null; };
+  const planned = (of: StrategyRaid) => new Set(of.bosses.filter((boss) => rows.get(`${of.key}:${boss.key}`)?.plan).map((boss) => boss.key));
+  const list = () => message(strategyList({ raid, guide: mayAttach && !!raid?.guide, raidSize: core.raidSize, chatChannelId: core.chatChannelId,
+    planned: raid ? planned(raid) : new Set(), link: (key) => raid && linkTo(raid.key, key),
+    // A raid of one boss has no list of its own: its card is the link.
+    others: others.map((entry) => ({ name: entry.name, link: linkTo(entry.key, entry.overview ? RAID_LIST_KEY : entry.bosses[0]!.key) })) }, lang), overview);
   const putList = async (id: string | null) => {
     const posted = await put(id, list());
     if (posted !== id) {
@@ -113,19 +121,34 @@ async function sync(guild: DiscordGuild, database: Db, coreId: string, only?: { 
 
   // The list goes first so it stays on top, then the cards, then the list again with a link to each card.
   const listId = core.strategyMessageId ?? await putList(null);
-  const targets = only ? [findStrategyBoss(only.raidKey, only.bossKey)].filter((found) => found !== null) : (raid?.bosses ?? []).map((boss) => ({ raid: raid!, boss }));
-  for (const { raid: of, boss } of targets) {
-    const key = `${of.key}:${boss.key}`, row = rows.get(key);
-    const picture = mayAttach ? await guidePicture(of, boss.key) : null;
-    const posted = await put(row?.messageId ?? null, message(bossCard(boss, row?.plan ?? "", row?.planAt ?? null, lang, !!picture), picture, strategyEditId(coreId, of.key, boss.key)));
-    if (posted === row?.messageId) continue;
-    rows.set(key, await database.raidCoreStrategy.upsert({ where: { coreId_raidKey_bossKey: { coreId, raidKey: of.key, bossKey: boss.key } },
-      create: { coreId, raidKey: of.key, bossKey: boss.key, messageId: posted }, update: { messageId: posted } }));
-  }
-  // The core changed size: the other raid's empty cards go, a written plan stays.
-  if (!only) for (const row of core.strategies.filter((entry) => entry.raidKey !== raid?.key && !entry.plan)) {
-    if (row.messageId) await channel.messages.delete(row.messageId).catch(() => undefined);
-    await database.raidCoreStrategy.deleteMany({ where: { id: row.id, plan: "" } });
+  const putRow = async (raidKey: string, bossKey: string, payload: ReturnType<typeof message>) => {
+    const key = `${raidKey}:${bossKey}`, known = rows.get(key)?.messageId ?? null, posted = await put(known, payload);
+    if (posted !== known) rows.set(key, await database.raidCoreStrategy.upsert({ where: { coreId_raidKey_bossKey: { coreId, raidKey, bossKey } },
+      create: { coreId, raidKey, bossKey, messageId: posted }, update: { messageId: posted } }));
+  };
+  const putCard = async (of: StrategyRaid, boss: StrategyBoss) => {
+    const row = rows.get(`${of.key}:${boss.key}`), picture = mayAttach ? await guidePicture(of, boss.key) : null;
+    await putRow(of.key, boss.key, message(bossCard(boss, row?.plan ?? "", row?.planAt ?? null, lang, !!picture), picture, strategyEditId(coreId, of.key, boss.key)));
+  };
+  const putRaidList = async (of: StrategyRaid) => putRow(of.key, RAID_LIST_KEY, message(raidList(of, planned(of), (key) => linkTo(of.key, key), lang), await guidePicture(of, "overview")));
+  if (only) {
+    const found = findStrategyBoss(only.raidKey, only.bossKey);
+    if (found) await putCard(found.raid, found.boss);
+    if (found?.raid.overview && others.includes(found.raid)) await putRaidList(found.raid);
+  } else {
+    for (const boss of raid?.bosses ?? []) await putCard(raid!, boss);
+    // Then each other raid: its list, its cards, and its list again with the links it did not have yet.
+    for (const of of others) {
+      const fresh = of.overview && of.bosses.some((boss) => !rows.get(`${of.key}:${boss.key}`)?.messageId);
+      if (of.overview) await putRaidList(of);
+      for (const boss of of.bosses) await putCard(of, boss);
+      if (fresh) await putRaidList(of);
+    }
+    // A raid this core's WoW version does not have loses its empty cards, a written plan stays. The core's own raid is on the pinned list.
+    for (const row of core.strategies.filter((entry) => !entry.plan && (!raids.some((of) => of.key === entry.raidKey) || (entry.raidKey === raid?.key && entry.bossKey === RAID_LIST_KEY)))) {
+      if (row.messageId) await channel.messages.delete(row.messageId).catch(() => undefined);
+      await database.raidCoreStrategy.deleteMany({ where: { id: row.id, plan: "" } });
+    }
   }
   await putList(listId);
   return true;

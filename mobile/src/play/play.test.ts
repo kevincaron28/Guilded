@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
-import { ENGINE_VERSION, HEROES, choose, createRun, dailySeed, decodeLog, encodeLog, replay, step, STICK_DIRECTIONS } from "./engine";
+import { ENGINE_VERSION, HEROES, choose, createDailyRun, createRun, dailySeed, decodeLog, encodeLog, replay, step, STICK_DIRECTIONS } from "./engine";
 import { ghostsFor } from "./ghosts";
 import { heroOfClass, playableCharacters } from "./heroes";
 import { asGold, cooldownLeft, targetOf, yell } from "./hud";
@@ -177,6 +177,18 @@ describe("guildmates' ghosts and classes (engine 3)", () => {
     expect(ghost!.run.tick).toBe(run.tick);
     expect(ghost!.run.hp).toBe(replay(seed, decodeLog(log)!)!.hp);
     expect(ghostsFor(seed, [{ name: "x", hero: "mage", log: "nonsense" }])).toEqual([]);
+  });
+
+  it("replays today's short crypt in the short crypt, not the old six-minute one", () => {
+    const seed = dailySeed("2026-12-30");
+    const run = createDailyRun(seed, "hunter");
+    while (run.phase !== "done" && run.tick < 90 * 30) { if (run.phase === "levelup") choose(run, run.level % run.offers.length); else step(run, 1 + ((run.tick >> 5) & 15)); }
+    const log = encodeLog(run.log);
+    expect(decodeLog(log)!.v).toBe(ENGINE_VERSION);
+    const [ghost] = ghostsFor(seed, [{ name: "Holyroller", hero: "hunter", log }]);
+    for (let tick = 0; tick <= run.tick + 30; tick += 7) ghost!.catchUp(tick);
+    const scored = replay(seed, decodeLog(log)!)!;
+    expect([ghost!.run.tick, ghost!.run.hp, ghost!.run.x, ghost!.run.y, ghost!.run.kills]).toEqual([scored.tick, scored.hp, scored.x, scored.y, scored.kills]);
   });
 
   it("plays a member's own character as its class, in four languages", () => {

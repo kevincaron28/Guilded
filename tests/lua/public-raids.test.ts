@@ -33,7 +33,7 @@ describe("public raid snapshot in the real addon", () => {
     const s = setup();
     s.run("NOW = NOW + 601");
     expect(s.run("return #NS.publicRaids.rows()")).toBe("0");
-    expect(s.run("return NS.publicRaids.statusText()")).toContain("fresh companion");
+    expect(s.run("return NS.publicRaids.statusText()")).toContain("No raid list on this PC yet");
     s.run("NOW = NOW - 700");
     expect(s.run("return #NS.publicRaids.rows()")).toBe("0");
     s.run('NOW = NOW + 99; GuildedPublicRaids.raids[1].at = GuildedPublicRaids.fetchedAt');

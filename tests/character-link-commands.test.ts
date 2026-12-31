@@ -26,7 +26,7 @@ vi.mock("../src/permissions.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/permissions.js")>();
   return { ...actual, hasPermission: mocks.hasPermission };
 });
-vi.mock("../src/commands/context.js", () => ({ requireGuildContext: mocks.context, guildService: { ensureMember: mocks.ensureMember } }));
+vi.mock("../src/commands/context.js", () => ({ requireGuildContext: mocks.context, guildService: { ensureMember: mocks.ensureMember }, memberLang: async () => "en" }));
 vi.mock("../src/services/character-verify.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/services/character-verify.js")>();
   return { ...actual, unlinkCharacter: mocks.block };

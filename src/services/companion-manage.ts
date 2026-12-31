@@ -5,7 +5,7 @@ import { createWishlistService } from "./wishlist.js";
 import { createItemValueService, parseItemValues } from "./item-values.js";
 import { createRaidCoreService } from "./raid-core.js";
 import { CharacterNeededError, officerCharacterText } from "./signup-character.js";
-import { effectiveRules, LOOT_MODES } from "./core-rules.js";
+import { effectiveRules, LOOT_MODES, type LootMode } from "./core-rules.js";
 import { DECEMBER_RULES, decemberPricing, PRICING_SLOTS, pricingSlotsSchema, readPricingPolicy } from "./raid-pricing.js";
 import { priority } from "./epgp.js";
 import { addonDungeonBoard } from "./dungeon-stats.js";
@@ -50,6 +50,9 @@ const changes = z.object({
   offspecPercent: z.number().int().min(0).max(100).nullable()
 }).partial().strict();
 
+// Phone apps up to 1.3.1 print a method they do not know as it comes, so the newest one goes out in words ("own" keeps its id).
+const shownLootMode = (mode: LootMode): string => mode === "MS_OS_PLUS1" ? "MS > OS, +1" : mode;
+
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pricing.create"), name: z.string().trim().min(2).max(60) }),
   z.object({ action: z.literal("pricing.enable"), coreId: id, revision: z.number().int().min(0), applyRules: z.boolean() }),
@@ -72,6 +75,8 @@ export interface ManageResult {
   message: string;
   // The core whose roster message must be refreshed in Discord.
   rosterCoreId?: string;
+  // The core's loot method (or its reserves per player) changed: its raids and recruiting post follow too (core-loot.ts).
+  lootChanged?: boolean;
   // Recorded in the audit log (leadership changes only).
   audit?: Record<string, string | number | boolean | null>;
 }
@@ -174,7 +179,7 @@ export function createCompanionManage(database: PrismaClient) {
                 Number(other.belowMin) < Number(row.belowMin) || (other.belowMin === row.belowMin && other.pr > row.pr)).length }));
             })(),
             own: coreOwnValues(core),
-            effective: { attendanceEp: rules.attendanceEp, lateEp: rules.lateEp, bossEp: rules.bossEp, completionEp: rules.completionEp, baseGp: rules.baseGp, decayPercent: Math.round(rules.decayPercent * 100), lootMode: rules.lootMode, reservesPerPlayer: rules.reservesPerPlayer, separatePool: rules.separatePool, offspecPercent: rules.offspecPercent, minEp: rules.minEp },
+            effective: { attendanceEp: rules.attendanceEp, lateEp: rules.lateEp, bossEp: rules.bossEp, completionEp: rules.completionEp, baseGp: rules.baseGp, decayPercent: Math.round(rules.decayPercent * 100), lootMode: shownLootMode(rules.lootMode), reservesPerPlayer: rules.reservesPerPlayer, separatePool: rules.separatePool, offspecPercent: rules.offspecPercent, minEp: rules.minEp },
             prices: allPrices.filter((row) => row.coreId === core.id).map((row) => ({ key: row.itemKey, name: row.itemName, id: row.itemId, gp: row.gp })),
             members: core.members.map((spot) => ({
               memberId: spot.memberId, name: spot.member.displayName, role: spot.role, bench: spot.bench, trial: spot.trial,
@@ -268,7 +273,7 @@ export function createCompanionManage(database: PrismaClient) {
         for (const key of keys) if ((action.base[key] ?? null) !== current[key]) throw new ManageError(STALE, 409);
         const settings = await database.guildSettings.findUnique({ where: { guildId }, select: { coreLootOnly: true } });
         if (settings?.coreLootOnly && keys.includes("lootMode") && action.changes.lootMode === null) {
-          throw new ManageError("Choisis le système de butin de ce core : GP bids, council, reserves ou priority.");
+          throw new ManageError("Every core has its own loot method on this server: pick one. / Chaque core a sa méthode de butin sur ce serveur : choisis-en une.");
         }
         const data: Record<string, string | number | null> = {};
         for (const key of keys) {
@@ -278,7 +283,7 @@ export function createCompanionManage(database: PrismaClient) {
           else data[key] = value;
         }
         await database.raidCore.update({ where: { id: core.id }, data });
-        return { message: `Saved ${core.name}.`, rosterCoreId: core.id, audit: { coreId: core.id, fields: keys.join(",") } };
+        return { message: `Saved ${core.name}.`, rosterCoreId: core.id, ...(keys.some((key) => key === "lootMode" || key === "reservesPerPlayer") ? { lootChanged: true } : {}), audit: { coreId: core.id, fields: keys.join(",") } };
       }
 
       const member = await memberOf(guildId, action.memberId);

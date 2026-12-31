@@ -140,10 +140,10 @@ export async function handleOfferButton(interaction: ButtonInteraction): Promise
       });
       const posted = await postCraftRequest(interaction.guild, request.id);
       await interaction.editReply({ content: posted.posted
-        ? T("Request posted: <#{id}>. {crafter} gets a message.", { id: posted.threadId ?? "", crafter: offer.crafter.displayName })
+        ? T("Request posted: {link}. {crafter} gets a message.", { link: posted.link ?? "", crafter: offer.crafter.displayName })
         : T("Request saved (ID `{id}`). Trade in game.", { id: request.id }) });
       await dm(offer.crafter.discordUserId, T("💰 {name} would like your offer of {item}. Claim the request {where} to take it.", {
-        name: member.displayName, item: `**${offer.item}**`, where: posted.threadId ? `<#${posted.threadId}>` : `(/craft list, \`${request.id}\`)`
+        name: member.displayName, item: `**${offer.item}**`, where: posted.link ? posted.link : `(/craft list, \`${request.id}\`)`
       }));
     } else if (action === "withdraw") {
       await offerService.withdraw(guild.id, offerId, member.id, isOfficer);

@@ -186,7 +186,8 @@ export interface ServerCandidate {
 /** The device a batch of runs came from, and the characters it reported. */
 export interface DeviceRunSource { deviceId: string; characterKeys: readonly string[];
   /** Character ids: the game id (decimal text) each of those keys reported; keys without one are absent. */ characterIds?: KeyIds; /** Signing key derived from the device key sent with this upload. */ sealKey?: string | null;
-  /** (9.3.2) A copy of a run another guild's lane stored (cross-guild-runs.ts): judged like a device's run, but there is no device signature to check. */ shared?: boolean }
+  /** (9.3.2) A copy of a run another guild's lane stored (cross-guild-runs.ts): judged like a device's run, but there is no device signature to check. */ shared?: boolean;
+  /** A run that waited for the daily limit, judged again from its kept copy (daily-limit-runs.ts): the checks of its upload are read back from it. */ again?: boolean }
 export interface DeviceRunResult { stored: number; skipped: number; /** Run ref -> why it waits (not a run anywhere yet). */ pending?: Record<string, string>;
   /** (9.3.2) The runs stored by this call (for the other guilds with a member in them). */ shareable?: unknown[];
   /** (9.3.2) What each stored run came to, for the run cards. */ summaries?: DungeonImportSummary[]
@@ -601,7 +602,7 @@ const COPY_REASON = "Counted with a guildmate's copy of this run";
 const epoch = (date: Date | null | undefined) => date ? Math.floor(date.getTime() / 1000) : null;
 const near = (endedAt: number) => ({ gte: new Date((endedAt - RUN_TRUST.endToleranceSec) * 1000), lte: new Date((endedAt + RUN_TRUST.endToleranceSec) * 1000) });
 interface WitnessRow { id: string; deviceId: string; runRef: string; kind: string; voucher: string; instanceId: number; difficultyId: number; startedAt: Date | null; endedAt: Date | null;
-  players: string[]; bosses: number[]; payload: unknown; status: string; reason?: string | null; firstSeenAt: Date }
+  players: string[]; bosses: number[]; payload: unknown; status: string; reason?: string | null; flags?: unknown; firstSeenAt: Date }
 const statementOfRow = (row: WitnessRow): Statement => ({ deviceId: row.deviceId, voucher: row.voucher, kind: row.kind === "relay" ? "relay" : "first-hand", instanceId: row.instanceId,
   difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt), players: row.players, bosses: row.bosses });
 
@@ -752,7 +753,9 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     if ("wait" in decision) {
       if (!earlier && waiting >= RUN_TRUST.pendingPerDevice) { result.skipped++; continue; }
       if (!earlier || earlier.status !== "pending") waiting++;
-      await record(ref, raw, statement, { status: "pending", reason: earlier?.reason === "released" ? "released" : decision.wait, keepPayload: true });
+      await record(ref, raw, statement, { status: "pending", reason: earlier?.reason === "released" ? "released" : decision.wait, keepPayload: true,
+        // The signature can only be checked while the PC is sending: written down for the pass that judges this run again.
+        ...(source.again ? {} : { flags: batchFlags.get(ref) ?? [] }) });
       pending[ref] = decision.wait;
       continue;
     }
@@ -760,7 +763,7 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     // (a run that waited must not lose the season's upload window).
     const partner = decision.store === "witnessed" ? others.find((other) => independent(statement, statementOfRow(other))) : undefined;
     const usePartner = partner && statement.kind === "relay" && partner.kind === "first-hand" && partner.payload;
-    const flagList: Anomaly[] = [...(batchFlags.get(ref) ?? []), ...flagsFor(usePartner ? partner.payload : raw, ref),
+    const flagList: Anomaly[] = [...((source.again ? earlier?.flags as Anomaly[] | null | undefined : null) ?? batchFlags.get(ref) ?? []), ...flagsFor(usePartner ? partner.payload : raw, ref),
       ...(others.some((other) => contradicts(statement, statementOfRow(other), config.limits)) ? [{ code: "comparison", detail: "comparison" }] : [])];
     if (decision.store !== "witnessed" && earlier?.reason !== "released" && holdsRun(flagList.map((flag) => flag.code), config, strikes)) {
       if (!source.shared) strikes++;

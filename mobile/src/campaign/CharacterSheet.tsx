@@ -17,6 +17,7 @@ import { BAG_SIZE, equip, forge, heroPower, heroSave, learn, resetTalents, sell,
 import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPoints, talentPoints, treePoints } from "./talents";
 import { GoldPill, ItemLine, effectsText } from "./bits";
 import { SLOT_ICON, itemIcon } from "./uiArt";
+import { talentIcon } from "./talentArt";
 import { c } from "./words";
 import { PRESS, appear } from "../game/motion";
 
@@ -110,7 +111,10 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
             const r = h.talents[x.id] ?? 0, can = canLearn(hero, h.level, h.talents, x.id), locked = spent < x.row * ROW_POINTS, full = r >= x.max;
             return <Pressable key={x.id} onPress={() => can && act(() => learn(save, hero, x.id))} disabled={!can} accessibilityRole="button" accessibilityLabel={`${x.name[lang]}. ${r}/${x.max}`} style={({ pressed }) => [pressed && { transform: [{ scale: PRESS }] }]}>
               <Panel color={full ? "#ffc94a" : r ? "#7fd67f" : undefined} style={[st.talent, locked && { opacity: 0.55 }]}>
-                <View style={[st.points, { borderColor: full ? "#ffc94a" : r ? "#7fd67f" : "#8a7aa8" }]}>{locked ? <Glyph k="lock" size={22} /> : <Text style={[st.pointsText, { color: full ? "#ffd23c" : r ? "#9be08a" : "#cbbfe0" }]}>{r}/{x.max}</Text>}</View>
+                <View style={st.pic}>
+                  <Image source={talentIcon(hero, x)} style={[st.picImg, { borderColor: full ? "#ffc94a" : r ? "#7fd67f" : "#8a7aa8" }]} />
+                  <View style={[st.points, { borderColor: full ? "#ffc94a" : r ? "#7fd67f" : "#8a7aa8" }]}>{locked ? <Glyph k="lock" size={15} /> : <Text style={[st.pointsText, { color: full ? "#ffd23c" : r ? "#9be08a" : "#cbbfe0" }]}>{r}/{x.max}</Text>}</View>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={st.name}>{x.name[lang]}</Text>
                   <Text style={st.small}>{EFFECT_TEXT[x.effect](PER_RANK[x.effect] * Math.max(1, r))[lang]}{locked ? ` · ${c(lang, "needPoints", { n: x.row * ROW_POINTS })}` : ""}</Text>
@@ -165,8 +169,10 @@ const st = StyleSheet.create({
   now: { backgroundColor: "rgba(0,0,0,0.35)", borderRadius: 12, padding: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   talent: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },
-  points: { width: 50, height: 50, borderRadius: 25, borderWidth: 3, backgroundColor: "#160c1e", alignItems: "center", justifyContent: "center" },
-  pointsText: { fontSize: 16, fontWeight: "900", ...TITLE },
+  pic: { width: 56, height: 58, alignItems: "center" },
+  picImg: { width: 52, height: 52, borderRadius: 12, borderWidth: 2.5 },
+  points: { position: "absolute", bottom: 0, minWidth: 34, height: 20, borderRadius: 10, borderWidth: 2, backgroundColor: "#160c1e", alignItems: "center", justifyContent: "center" },
+  pointsText: { fontSize: 12, fontWeight: "900", ...TITLE },
   plus: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#3fa04a", borderWidth: 2, borderColor: "#c8f5b0", borderBottomWidth: 4, borderBottomColor: "#1d5a26", alignItems: "center", justifyContent: "center" },
   plusText: { color: "#fff", fontSize: 22, lineHeight: 26, fontWeight: "900" },
   forge: { color: "#ffd98a", fontSize: 16, fontWeight: "800", ...TITLE }

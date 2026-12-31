@@ -41,13 +41,30 @@ const customIds = (call: unknown) => ((call as [{ components: { toJSON(): { comp
   .flatMap(row => row.toJSON().components.map(component => component.custom_id));
 
 describe("core card Officer menu", () => {
-  it("offers roster, players, raid dates, one-off raid and size, then minimums and the details row", async () => {
+  it("offers roster, players, raid dates, one-off raid and size, then the loot method, minimums and the details row", async () => {
     const { deps } = setup({ core });
     const menu = click(officerId("core", "c1", "menu"), true);
     await handleOfficerButton(menu as never, deps);
     expect(customIds(menu.reply.mock.calls[0])).toEqual([
       "offt:core:c1:roster", "offt:core:c1:players", "offt:core:c1:dates", "offt:core:c1:oneoff", "offt:core:c1:size",
-      "offt:core:c1:minimums", "offt:core:c1:edit", "offt:core:c1:appchan", "offt:core:c1:back", "offt:core:c1:archive"]);
+      "offt:core:c1:loot", "offt:core:c1:minimums", "offt:core:c1:edit", "offt:core:c1:appchan", "offt:core:c1:back", "offt:core:c1:archive"]);
+  });
+
+  it("does not keep a loot method typed as an extra rule, and answers with the button that sets it", async () => {
+    const { db, deps } = setup({ core });
+    const save = async (loot: string) => {
+      const values: Record<string, string> = { name: core.name, schedule: "", loot, officer: "" };
+      const modal = { ...click(officerModalId("core", "c1"), true), fields: { getTextInputValue: (id: string) => values[id] ?? "" } };
+      await handleOfficerModal(modal as never, deps);
+      return modal.editReply.mock.calls.at(-1) as unknown as [{ content: string; components?: unknown[] }];
+    };
+    const [typed] = await save("MS>OS +1");
+    expect(db.raidCore.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ lootRulesNote: null }) }));
+    expect(typed.content).toContain("is a loot method");
+    expect(customIds([typed])).toEqual(["offt:core:c1:loot"]);
+    const [extra] = await save("Tier tokens go to raiders first");
+    expect(db.raidCore.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ lootRulesNote: "Tier tokens go to raiders first" }) }));
+    expect(extra.components).toBeUndefined();
   });
 
   it("an archived core only offers its details row", async () => {

@@ -19,7 +19,7 @@ export type OfficerAction =
   | "rec" | "rec-in" | "rec-stop"
   // Weekly raids: reopen a cancelled raid as a weekly one, switch the repeat on or off, and a core's cancelled raids to bring back.
   | "reopen-w" | "weekly" | "back"
-  | "roster" | "dates" | "size" | "oneoff" | "minimums" | "sig" | "sig-p" | "sig-out" | "sig-bench" | "sig-up";
+  | "roster" | "dates" | "loot" | "size" | "oneoff" | "minimums" | "sig" | "sig-p" | "sig-out" | "sig-bench" | "sig-up";
 
 export const officerId = (kind: OfficerKind, entityId: string, action: OfficerAction) => `${OFFICER_PREFIX}${kind}:${entityId}:${action}`;
 // The form a modal answers: the details form when absent ("edit"), else "oneoff" or "minimums".

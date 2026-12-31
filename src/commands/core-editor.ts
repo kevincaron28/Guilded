@@ -13,13 +13,11 @@ import { syncCoreStrategies } from "../services/core-strategies.js";
 import { pricesModal } from "./core-wizard.js";
 import { guildService } from "./context.js";
 import { editCoreSchedule, editCoreComposition } from "./core-planning.js";
-import { asLootMode, effectiveRules, LOOT_MODE_LABEL_FR, LOOT_MODES } from "../services/core-rules.js";
+import { pickCoreLoot } from "./core-loot.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { checkCoreAccess } from "./core-access.js";
 import { characterName } from "../services/character-display.js";
 import { runCorePlayerEditor } from "./core-players.js";
-
-export const CORE_LOOT_LABEL = LOOT_MODE_LABEL_FR;
 
 // /core edit: change a raid core by clicking.
 //   • pick how to add (Tank / Healer / DPS, on the main roster or the bench), then pick the players:
@@ -74,7 +72,7 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
         new ButtonBuilder().setCustomId("coreedit:players").setLabel("🎯 Joueurs : rôle et spé / Players: role & spec").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:composition").setLabel("Taille et roles / Size & roles").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:schedule").setLabel("📅 Horaire hebdomadaire").setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId("coreedit:lootmode").setLabel("🎲 Méthode de butin").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("coreedit:lootmode").setLabel("🎲 Méthode de butin / Loot method").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:membersonly").setLabel(`🔒 Membres seulement / Members only: ${core.membersOnly ? "ON" : "OFF"}`)
           .setStyle(core.membersOnly ? ButtonStyle.Success : ButtonStyle.Secondary))
     ]
@@ -100,26 +98,8 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction | B
     try {
       if (!await checkCoreAccess(i, core.id)) return;
       if (i.customId === "coreedit:lootmode" && i.isButton()) {
-        const current = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
-        const settings = await guildService.getSettings(guildId);
-        const selected = effectiveRules(settings, current).lootMode;
-        const picker = new StringSelectMenuBuilder().setCustomId(`coreloot:${core.id}`).setPlaceholder("Le butin de ce core")
-          .addOptions(LOOT_MODES.map(value => ({ value, label: CORE_LOOT_LABEL[value], default: value === selected })));
-        await i.reply({ content: `**${current.name}** : choisis sa méthode de butin. Les autres cores gardent leurs propres règles.`,
-          components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(picker)], flags: MessageFlags.Ephemeral });
-        const message = await i.fetchReply();
-        const choice = await message.awaitMessageComponent({ time: 5 * 60_000,
-          filter: value => value.user.id === i.user.id && value.customId === `coreloot:${core.id}` }).catch(() => null);
-        if (!choice?.isStringSelectMenu()) {
-          await i.editReply({ content: "Choix expiré; la méthode actuelle est conservée.", components: [] });
-          return;
-        }
-        const lootMode = asLootMode(choice.values[0]);
-        if (!await checkCoreAccess(choice, core.id)) return;
-        await choice.deferUpdate();
-        await prisma.raidCore.update({ where: { id: core.id }, data: { lootMode, ...(settings?.coreLootOnly ? { separatePool: true } : {}) } });
-        await i.editReply({ content: `✅ ${current.name} : ${CORE_LOOT_LABEL[lootMode]}.`, components: [] });
-        await refresh(`Butin : ${CORE_LOOT_LABEL[lootMode]}.`);
+        const answer = await pickCoreLoot(i, guildId, core.id);
+        if (answer) await interaction.editReply(await screen(guildId, core.id, mode, answer.split("\n")[0] ?? ""));
         return;
       }
       if (i.isButton() && ["coreedit:schedule", "coreedit:composition"].includes(i.customId)) {

@@ -10,6 +10,7 @@ import { prisma } from "../database.js";
 import { hasCorePermission } from "../permissions.js";
 import { coreForRaid, effectiveRules, LOOT_MODE_LABEL } from "../services/core-rules.js";
 import { createItemValueService } from "../services/item-values.js";
+import { plusOneCounts, plusOneSnapshot, plusOneText } from "../services/core-loot.js";
 import { describePriority, priorityFor } from "../services/loot-priority.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
@@ -129,6 +130,13 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
     throw new Error(tx(lang, "Loot is kept per core. Choose raid: with a core raid."));
   }
   const lootMode = rules.lootMode;
+  if (subcommand === "priority" && lootMode === "MS_OS_PLUS1") {
+    // No points order with this method: the +1 count of the raid is what decides who rolls first.
+    if (!raidForMode) throw new Error(tx(lang, "Choose raid: the +1 count is kept per raid."));
+    const raid = await prisma.raid.findUniqueOrThrow({ where: { id: raidForMode }, select: { title: true } });
+    await interaction.reply({ content: plusOneText(lang, raid.title, await plusOneCounts(prisma, context.guildId, raidForMode)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return;
+  }
   if (subcommand === "priority") {
     const itemName = interaction.options.getString("item", true);
     const result = await priorityFor(prisma, context.guildId, itemName, { coreId: raidCore?.id ?? null, separatePool: rules.separatePool, baseGp: rules.baseGp, minEp: rules.minEp, visibleTies: !!readPricingPolicy(raidCore?.pricingPolicy) });
@@ -157,10 +165,13 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
       guildId: context.guildId, memberId: target.id, itemName,
       gp: gp ?? 0, raidId: raidForMode ?? undefined,
       ...(policy && raidCore ? { pricingSnapshot: { preset: policy.preset, edition: policy.edition, revision: raidCore.pricingRevision, coreId: raidCore.id,
-        itemLink: itemName, baseGp: basePrice, finalGp: gp ?? 0, response: offspec ? "offspec" : "main", source: "officer", provisional: true, via: "discord" } } : {}),
+        itemLink: itemName, baseGp: basePrice, finalGp: gp ?? 0, response: offspec ? "offspec" : "main", source: "officer", provisional: true, via: "discord" } }
+        : lootMode === "MS_OS_PLUS1" ? { pricingSnapshot: plusOneSnapshot(offspec, "discord") } : {}),
       bossName: interaction.options.getString("boss") ?? undefined, awardedBy: interaction.user.id
     });
-    await interaction.reply({ content: tx(lang, "**{item}** awarded to {user}", { item: award.itemName, user: user.username }) + (award.amount ? ` ${tx(lang, "for {amount} GP", { amount: award.amount })}${usedSetPrice ? ` ${tx(lang, "(its set price)")}` : ""}${offspec ? ` (${tx(lang, "off-spec")}, ${rules.offspecPercent}%)` : ""}` : "") + ".", allowedMentions: { parse: [] } });
+    const plus = lootMode === "MS_OS_PLUS1" && raidForMode ? (await plusOneCounts(prisma, context.guildId, raidForMode)).find((row) => row.memberId === target.id)?.plus ?? 0 : null;
+    await interaction.reply({ content: tx(lang, "**{item}** awarded to {user}", { item: award.itemName, user: user.username }) + (award.amount ? ` ${tx(lang, "for {amount} GP", { amount: award.amount })}${usedSetPrice ? ` ${tx(lang, "(its set price)")}` : ""}${offspec ? ` (${tx(lang, "off-spec")}, ${rules.offspecPercent}%)` : ""}` : "") + "."
+      + (plus === null ? "" : ` ${offspec ? tx(lang, "Off-spec: no +1 ({user} is at +{plus} in this raid).", { user: user.username, plus }) : tx(lang, "{user} is now at +{plus} in this raid.", { user: user.username, plus })}`), allowedMentions: { parse: [] } });
     await notify(interaction.guild, notifications.lootAwarded(award.itemName, award.member.displayName, award.amount), "loot", raidCore?.id ?? null);
     return;
   }
@@ -168,7 +179,8 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
     const how: Record<string, string> = {
       COUNCIL: "officers decide. In game, officers open the loot council (answer BiS, Upgrade, Off-spec or Pass in the popup) and award with `/lead loot award` or in the Council tab; add the item to your `/character wishlist` to state interest.",
       RESERVE: "players reserve items before the raid (`/loot reserve` here or `/guilded reserve` in game) and the reservers of a dropped item roll for it. Officers record the award with `/lead loot award`.",
-      PRIORITY: "every item has a set GP price and goes to the highest PR of the players who want it (wishlist here, the popup in game). `/lead loot priority` shows who is next; `/lead loot award` charges the set price."
+      PRIORITY: "every item has a set GP price and goes to the highest PR of the players who want it (wishlist here, the popup in game). `/lead loot priority` shows who is next; `/lead loot award` charges the set price.",
+      MS_OS_PLUS1: "players roll in game, main spec before off-spec, and whoever already won a main-spec item in the raid (+1) rolls after the others. Officers record the winner with `/lead loot award` (offspec:True when it is off-spec); `/lead loot priority` shows the +1 count of the raid."
     };
     await interaction.reply({ content: tx(lang, "This raid uses **{mode}**: {how}", { mode: lang === "fr" ? LOOT_MODE_LABEL_FR[lootMode] : LOOT_MODE_LABEL[lootMode], how: tx(lang, how[lootMode] ?? "") }), flags: MessageFlags.Ephemeral });
     return;

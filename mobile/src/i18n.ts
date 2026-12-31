@@ -435,7 +435,10 @@ export function lootModeLabel(mode: string | null, lang: Lang): string {
     EPGP: { en: "GP bids", fr: "Enchères GP" },
     COUNCIL: { en: "Loot council", fr: "Conseil" },
     RESERVE: { en: "Soft reserves", fr: "Soft reserves" },
-    PRIORITY: { en: "EPGP priority", fr: "Priorité EP/GP" }
+    PRIORITY: { en: "EPGP priority", fr: "Priorité EP/GP" },
+    MS_OS_PLUS1: { en: "MS > OS rolls, +1", fr: "Jets MS > OS, +1" },
+    // How the server names it for apps that did not know it (companion-manage.ts shownLootMode).
+    "MS > OS, +1": { en: "MS > OS rolls, +1", fr: "Jets MS > OS, +1" }
   };
   return labels[mode ?? ""]?.[lang] ?? mode ?? (lang === "fr" ? "Règle de la guilde" : "Guild default");
 }

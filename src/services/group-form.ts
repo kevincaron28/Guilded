@@ -68,8 +68,6 @@ const clean = (text: string | null | undefined, max: number) => (text ?? "").rep
 export const ALL_BOSSES = "*";
 
 const RAID_OF_PRESET: Record<string, number> = { barrow: 3052, hyjal: 2981, onyxia: 249 };
-// Hyjal Summit's bosses whose encounter id is not known yet (raid-progress.ts): their names are still offered.
-const EXTRA_BOSSES: Record<number, string[]> = { 2981: ["Bandalar", "Ancient of Decay", "Tracker Stillwind"] };
 
 /** The bosses of the raid a preset or a title names, or [] when none is known. */
 export function raidBosses(preset: string | null | undefined, title: string | null | undefined): string[] {
@@ -85,8 +83,7 @@ export function raidBosses(preset: string | null | undefined, title: string | nu
     raidId = names.find(([, name]) => new RegExp(`(^|[^a-z])${fold(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z])`).test(text))?.[0];
   }
   if (!raidId) return [];
-  const known = RAID_CATALOG[raidId] ? Object.values(RAID_CATALOG[raidId]!.bosses).map(boss => boss.en) : Object.values(RAID_NAME_HINTS[raidId]?.bosses ?? {});
-  return [...known, ...(EXTRA_BOSSES[raidId] ?? [])];
+  return RAID_CATALOG[raidId] ? Object.values(RAID_CATALOG[raidId]!.bosses).map(boss => boss.en) : Object.values(RAID_NAME_HINTS[raidId]?.bosses ?? {});
 }
 
 /**

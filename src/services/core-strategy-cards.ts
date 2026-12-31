@@ -17,8 +17,8 @@ const raid = (key: string, name: string, size: number, bosses: readonly string[]
 
 /**
  * WoW Forever's raids by the preset ids of raid-presets.ts, one raid per size. Bosses are in the order of the game's own achievement
- * (docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md), which is not a confirmed kill order; Barrow Deeps is in the guide's own order and has its secret
- * ninth boss, which the raid boards do not know (its encounter id is missing, see RAID_CATALOG). Names stay English on every server (owner, 22 December 2026).
+ * (docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md), which is not a confirmed kill order; Barrow Deeps is in the guide's own order and ends on its
+ * secret ninth boss. Names stay English on every server (owner, 22 December 2026).
  */
 export const STRATEGY_RAIDS: readonly StrategyRaid[] = [
   raid("barrow", "Barrow Deeps", 10, ["Chillhowl", "Khalith the Dreadspinner", "Amethrax", "Elder Tangleclaw", "Well of Sorrow", "Ravus and Darlissa", "Del'lynar Songwood", "Sonya Darkhallow", "Umbrinoth"], true),

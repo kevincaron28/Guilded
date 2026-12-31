@@ -415,6 +415,8 @@ describe("GoldCandle", () => {
       function CreateFrame(...) local f = create(...); f.SetPoint = function(_, ...) POINTS[#POINTS + 1] = { ... } end; return f end
       fire_event("MAIL_SHOW"); CreateFrame = create`);
     expect(run(`local tab, page = 0, 0; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" and p[3] == "RIGHT" then tab = tab + 1 end; if p[2] == SendMailFrame then page = page + 1 end end; return tab .. "," .. page`)).toBe("2,0");
+    // Both stand clear of the controller's RB hint, which the game draws 26 wide right after the last tab.
+    expect(run(`local least = 999; for _, p in ipairs(POINTS) do if p[2] == MailFrameTab2 and p[1] == "LEFT" then least = math.min(least, p[4]) end end; return tostring(least >= 26)`)).toBe("true");
   });
 
   describe("characters filed under their last name (the Forever client gives it where the realm goes)", () => {

@@ -2068,7 +2068,7 @@ local function build()
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
   newName:SetAutoFocus(false)
   newName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  local add = flatButton(window, L("New group"), 90, 22, function()
+  local add = flatButton(window, L("New group"), 104, 22, function()
     local path = ns.newGroup(newName:GetText())
     if path then newName:SetText(""); newName:ClearFocus(); groupOpen = path; ns.refresh() end
   end)
@@ -2661,6 +2661,9 @@ end)
 
 -- Mailbox -------------------------------------------------------------------------------------
 
+-- Room after the mail window's last tab: with a controller the game draws its RB hint there, 26 wide, over whatever stands
+-- beside the tab. It hid the first letter of "Remplir le courrier".
+local TAB_GAP = 30
 local mailButton
 function ns.refreshMail()
   if not mailButton then return end
@@ -2678,7 +2681,7 @@ ns.on("MAIL_SHOW", function()
   -- Beside the window's own tabs: left of the game's Open All it covered the Prev button.
   local tabs = MailFrame.numTabs or 2
   local lastTab = _G["MailFrameTab" .. tabs] or MailFrameTab2
-  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", 8, 0)
+  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", TAB_GAP, 0)
   elseif InboxFrame then mailButton:SetPoint("BOTTOM", InboxFrame, "BOTTOM", 0, 92)
   else mailButton:SetPoint("TOP", MailFrame, "BOTTOM", 0, -4) end
   mailButton:SetScript("OnEnter", function(self)
@@ -2699,7 +2702,7 @@ ns.on("MAIL_SHOW", function()
   end)
   setBackdrop(fill, { 0.30, 0.23, 0.05, 1 }, GOLD)
   -- The same place as Open all, which only shows on the inbox: on the page itself it covered the money boxes.
-  if SendMailFrame and lastTab then fill:SetPoint("LEFT", lastTab, "RIGHT", 8, 0) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
+  if SendMailFrame and lastTab then fill:SetPoint("LEFT", lastTab, "RIGHT", TAB_GAP, 0) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
   fill:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")

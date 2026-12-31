@@ -6,6 +6,25 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.4.0",
+      "date": "2026-12-31",
+      "en": [
+        "A raid recap window: bosses, tries, loot and who came, shared only when you press Share",
+        "Raid supplies: see the flasks and food the next raid needs and say what you'll bring, in the game or on Discord",
+        "Post dungeon, battleground and world PvP groups to Discord from the game",
+        "A setup guide for new guild leaders, standings as a table, and an Award button on every bid",
+        "Fixed: the calendar window that kept coming back, the Ready to promote button, and points for characters with two names"
+      ],
+      "fr": [
+        "Une fenêtre de bilan de raid : boss, essais, butin et présents, partagée seulement quand tu appuies sur Partager",
+        "Provisions du raid : vois les flacons et la nourriture du prochain raid et dis ce que tu apportes, en jeu ou sur Discord",
+        "Publie sur Discord des groupes de donjon, de champ de bataille et de PvP mondial depuis le jeu",
+        "Un guide pour les nouveaux maîtres de guilde, le classement en tableau et un bouton Attribuer sur chaque mise",
+        "Corrigé : la fenêtre du calendrier qui revenait sans cesse, le bouton Prêts à être promus et les points des personnages à deux noms"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.3.0",
       "date": "2026-12-23",
       "en": [

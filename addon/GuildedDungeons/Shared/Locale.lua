@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
@@ -426,6 +427,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
@@ -1238,6 +1240,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
@@ -1560,7 +1563,7 @@ local ES = {
   ["Leveling"] = "Subir de nivel",
   ["Levels %d-%d"] = "Niveles %d-%d",
   ["Live timer"] = "Cron\195\179metro",
-  ["Card art"] = "Ilustraci\195\179n",
+  ["Card art"] = "Arte",
   ["Shows the dungeon's painting behind the result card. Turn it off to save a little memory."] = "Muestra la pintura de la mazmorra detr\195\161s de la tarjeta de resultado. Desact\195\173vala para ahorrar algo de memoria.",
   ["Local audit"] = "Registro de auditor\195\173a local",
   ["Loot and GP bidding are on the Loot tab."] = "El bot\195\173n y las pujas de GP est\195\161n en la pesta\195\177a Bot\195\173n.",

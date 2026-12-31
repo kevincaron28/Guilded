@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
@@ -331,6 +332,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
@@ -881,7 +883,7 @@ local DE = {
   ["Rating"] = "Wertung",
   ["Season %s"] = "Saison %s",
   ["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duelle: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d.",
-  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Alle werden ab dem ersten Duell gerankt.",
+  ["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Gildenduelle: eine Wertung, die jede Saison bei 1000 beginnt. Rang ab dem ersten Duell.",
   ["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Deine Bilanz: %d Siege, %d Niederlagen (%d%%), Serie %s, Wertung %d. Klicke auf einen Spieler, um deine Bilanz gegen ihn zu sehen.",
   ["You have not duelled %s in this season."] = "Du hast dich in dieser Saison nicht mit %s duelliert.",
   -- 9.3.1 UI polish
@@ -962,6 +964,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
@@ -1946,7 +1949,7 @@ FR["Not counted on the ladder."] = "Non compt\195\169 au classement."
 FR["Rating"] = "Cote"
 FR["Season %s"] = "Saison %s"
 FR["Duels: %d wins, %d losses (%d%%), streak %s, rating %d."] = "Duels : %d victoires, %d d\195\169faites (%d%%), s\195\169rie %s, cote %d."
-FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 \195\160 chaque saison. Tout le monde est class\195\169 d\195\168s le premier duel."
+FR["Guild duels: a rating that starts at 1000 each season. Everyone is ranked from the first duel."] = "Duels de guilde : une cote qui part de 1000 chaque saison. Tous class\195\169s d\195\168s le premier duel."
 FR["Your record: %d wins, %d losses (%d%%), streak %s, rating %d. Click a player to see your record against them."] = "Ton bilan : victoires %d, d\195\169faites %d (%d%%), s\195\169rie %s, cote %d. Clique sur un joueur pour voir ton bilan contre lui."
 FR["You have not duelled %s in this season."] = "Tu n'as pas affront\195\169 %s cette saison."
 -- World PvP places and the map probe

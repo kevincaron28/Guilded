@@ -28,7 +28,7 @@ Google approved 1.3.2 for the testers on 26 December, less than a day after it w
 | 28 December | Build 1.3.3, `check`, then `testers` | On Kevin's yes | Yes |
 | 29 December | On a real phone, from Google Play: Play Games sign-in, Remove ads, the reward, a co-op fight, the sound | Kevin, about 10 minutes | Yes: nobody has tried them yet |
 | **30 December** | The public release sent to Google | A click in Play Console, on Kevin's yes | **Yes** |
-| The day it is live | The four steps below | A session, on Kevin's yes | No |
+| The day it is live | The steps below | A session, on Kevin's yes | No |
 
 **Which version goes public: 1.3.3.** The game itself hands out the sign-up reward, so the public version must hold that code, and 1.3.2 doesn't. A
 reward can't be changed or deleted once it is made ([Google](https://support.google.com/googleplay/android-developer/answer/9859047)): make it only after the
@@ -49,6 +49,30 @@ send the public release alone; on 7 January press Publish. The sign-ups can stay
 **Sign-ups** close when the game comes out, so they would be open a few days at most. If Google hasn't approved them by 30 December, the public
 release goes first: waiting for them costs more than they bring.
 
+## Art fixes on top of 1.3.5 (31 December 2026)
+
+Kevin, 31 December: "fix the weak spots right now and lets try to push before release". Google has approved 1.3.5 and holds it ("Changes ready to
+publish": version code 33, full rollout, 10 countries). **Until it is published on 7 January, nothing more is sent to Google for Trash Pull,** not even to
+the closed testers. Google's help page on managed publishing says Publish is possible once "Changes in review" is empty, a new change can go to the back of
+the queue with Publish switched off until the review ends, and a change taken back can still be reviewed. It doesn't say what becomes of an approved
+release when a newer one is sent. Reviews can take seven days or longer; ours took 1 to 19 hours for testers and under three days for the public.
+
+The way around it: 1.3.5 was built with the game's own update channel on (Expo project `trash-pull`, channel `game`, runtime version 1.3.5; build run
+52334026690). At launch the game asks for an update, waits up to 8 seconds and restarts with it, or uses it at the next launch.
+
+1. One branch holds the update, made from 1.3.5's own commit: `claude/trash-pull-1-3-5-update` (the art of #2097 and the ads fix of #2098, nothing else).
+   `version` stays 1.3.5; the reminder's icon and the one-color launcher icon are left out. It is rehearsed on a test phone first, on the channel
+   `game-rehearsal`. Merge it with a **merge commit, not a squash**, so that the rehearsed commit itself is on main.
+2. Actions > "Trash Pull update without the store" with `store_version` 1.3.5, `store_commit` 8c47691312ff696a99e6eb118adc5e823c66f312 and
+   `update_commit` = the rehearsed commit in full: `check` (nothing sent, gives the size).
+3. On Kevin's yes: `live`. Until 7 January only the testers have 1.3.5, so it reaches them alone. Kevin looks at the new art on his phone.
+4. Something wrong: `back` puts 1.3.5's own code out again.
+5. 7 January, on his yes: Publish 1.3.5. New players get the art when they first open the game.
+6. Right after that: 1.3.6 (raise `version`, `release-1.3.6.md`, store build, `check`) goes to Google with the native parts, on his yes.
+
+Limits: Expo's free plan counts 1,000 people a month for updates; what happens above that isn't written on its pages. After 1.3.6 is out, an update
+for 1.3.5 no longer reaches phones that moved on.
+
 ## What could move the date
 
 - 1.3.3 grows, or its phone check finds something. It is the version that must go out, and it holds the reward, the shield and new fight code.
@@ -67,6 +91,25 @@ release goes first: waiting for them costs more than they bring.
 3. **The store page:** put the Great Pull picture in (`great-pull-en.jpg` and `great-pull-fr.jpg` in `mobile/store/trash-pull/screens/launch/`). It shows no days left, so it
    stays right until the event ends.
 4. **Look at the game from Google Play on a phone**, and at the first counts on the dashboard an hour later.
+5. **Turn off test mode in AdMob, right when Publish is pressed** (Settings > Test apps > Trash Pull 1.3.5). While it is on, every phone on 1.3.5 gets test ads
+   and nothing is earned. It went on on 31 December, so that testers and Kevin never tap a real ad before the launch.
+6. **Kevin's own phone** has to be a test device in AdMob (Settings > Test devices) before step 5: tapping your own real ads can get the whole AdMob account
+   closed. The list was empty on 31 December. It takes his phone's advertising ID (Android settings > Google > Ads). Until it is there, he watches no bonus ad.
+7. **Link the game in AdMob** (Apps > Trash Pull > Add store, `top.kcaron.trashpull`). Google only links an app that anyone can install, then reviews it, usually
+   in 2 to 3 days ([Google](https://support.google.com/admob/answer/10564477)). Until then few real ads come. A bonus button without an ad simply isn't shown.
+
+## Ads: why none had come by 31 December 2026
+
+Seen in AdMob that day: not one ad request from Trash Pull in 7 days. Two causes, both on our side:
+
+1. **The store build asked for Google's test ads.** It is built for the update channel `game`, and only `production` counted as a store build
+   (`rewardedUnitFor`). Test ads pay nothing. Fixed in `mobile/src/ads/gameRewards.ts`. It is JavaScript only, so it
+   can reach 1.3.5 together with the art update, without a new version on Google Play, on Kevin's yes to that update.
+2. **AdMob's European consent message covered the three other apps, not this one.** The game then most likely got no answer from Google's consent check, and asked
+   for no ad. Trash Pull was added on 31 December, with https://guildedwow.com/trash-pull-privacy/ as its privacy policy; the message reads "4 apps", published.
+
+Until the launch the game gets test ads only: Google's sample ad now, and its own ad unit in AdMob's test mode once 1 reaches the phones. A bonus button
+(from renown level 2) that plays an ad marked as a test is the proof that it works.
 
 ## Later dates to remember
 

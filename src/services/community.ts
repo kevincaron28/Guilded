@@ -7,7 +7,7 @@ import { communityActivityChannel, communityMonthName, communitySeasonLabel } fr
 import { asLang } from "../i18n.js";
 import { communitySeasonStartCard } from "./community-cards.js";
 import { textlessEmbed } from "./card-only.js";
-import { localParts } from "./raid-time.js";
+import { discordStartsIn, localParts } from "./raid-time.js";
 import type { Standing } from "./community-rules.js";
 import { loadInGamePoints, boardWindow, scoringForSeason, mergedSeasonStandings, mergeStandings, type InGamePoints } from "./community-ingame.js";
 import { retryTransientTransaction, SHORT_TRANSACTION } from "./transaction-retry.js";
@@ -344,7 +344,7 @@ export function createCommunityService(database: PrismaClient) {
         for (const row of reminders) {
           const settings = await tx.guildSettings.findUnique({ where: { guildId }, select: { language: true } });
           const channelId = communityActivityChannel(row);
-          await enqueueDiscordJob(tx, guildId, `community-reminder:${row.id}`, "MESSAGE", { channelId, message: { content: `${settings?.language === "fr" ? "🎮 La soirée commence bientôt" : "🎮 Gaming night starts soon"} : **${row.title}** <t:${Math.floor(row.startsAt!.getTime() / 1000)}:R>\n${row.messageId ? `https://discord.com/channels/${(await tx.guild.findUniqueOrThrow({ where: { id: guildId } })).discordId}/${channelId}/${row.messageId}` : row.id}`, allowedMentions: { parse: [] } } });
+          await enqueueDiscordJob(tx, guildId, `community-reminder:${row.id}`, "MESSAGE", { channelId, message: { content: `${settings?.language === "fr" ? "🎮 La soirée commence bientôt" : "🎮 Gaming night starts soon"} : **${row.title}** ${discordStartsIn({ scheduledAt: row.startsAt!, plannedEndAt: row.endsAt }, settings?.language === "fr" ? "fr" : "en")}\n${row.messageId ? `https://discord.com/channels/${(await tx.guild.findUniqueOrThrow({ where: { id: guildId } })).discordId}/${channelId}/${row.messageId}` : row.id}`, allowedMentions: { parse: [] } } });
           await tx.communityActivity.update({ where: { id: row.id }, data: { reminderAt: now } });
         }
       });

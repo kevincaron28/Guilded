@@ -1,10 +1,11 @@
 import { finderIsMerged } from "../services/group-finder.js";
 import { bindGuildScope } from "../services/guild-scope.js";
-import { currentGuildScope } from "../services/guild-scope.js";
+import { currentGuildScope, guildWhere } from "../services/guild-scope.js";
 import { isPermissionRoleName } from "../permissions.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
+  type ButtonInteraction,
   ButtonStyle,
   ChannelSelectMenuBuilder,
   ChannelType,
@@ -58,7 +59,7 @@ import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { LITE_SETUP_STEPS } from "./lite.js";
-import { missingSetupPermissions, STORE_URL, welcomeNewServer } from "../services/setup-welcome.js";
+import { FINISH_SETUP_PREFIX, finishSetupLabel, missingSetupPermissions, STORE_URL, welcomeNewServer, type HalfSetup } from "../services/setup-welcome.js";
 import { COMPANION_DOWNLOAD_URL } from "../services/companion-download.js";
 import { boardTagNames, postBoardGuide } from "./craft-board.js";
 import { ensureRaceBoard, RACE_CHANNEL_NAMES } from "../services/race-board.js";
@@ -262,6 +263,33 @@ function permissionWarning(guild: DiscordGuild, lang: Lang): string[] {
   return missing.length ? [tx(lang, "⚠️ **I'm missing {permissions}.** I can't create roles or channels until you turn them on: Server Settings > Roles > {name}.", { permissions: missing.join(", "), name: BRAND.name }), ""] : [];
 }
 
+/** What every server needs, as the checklist names it: the four officer roles and these three channels. */
+const REQUIRED_CHANNELS: [ChannelField, string][] = [["notifyChannelId", "Announcements channel"], ["raidSignupChannelId", "Raid signups channel"], ["logChannelId", "Officer log channel"]];
+
+/** A setup that was started but stopped halfway: what is still missing. Null when nothing is, or when nothing was started. */
+export async function unfinishedSetup(guild: DiscordGuild, settings: GuildSettings): Promise<HalfSetup | null> {
+  const lang = asLang(settings.language);
+  const rolesMissing = () => REQUIRED_ROLES.some((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role)));
+  // Checked every hour for the reminder: Discord is asked only when the roles it told us about look incomplete.
+  if (rolesMissing()) await guild.roles.fetch();
+  const missing: string[] = [];
+  if (rolesMissing()) {
+    missing.push(tx(lang, "Permission roles (Guild Master, Officer, Raid Leader, DKP Officer)"));
+  }
+  for (const [field, label] of REQUIRED_CHANNELS) {
+    const id = settings[field];
+    if (!id || await channelIsGone(guild, id)) missing.push(tx(lang, label));
+  }
+  if (!missing.length || missing.length > REQUIRED_CHANNELS.length) return null;
+  return { lang, missing, logChannelId: settings.logChannelId, timeZone: settings.timezone };
+}
+
+/** The same for a server read by its Discord id, for the hourly reminder (services/setup-welcome.ts). Reads only: ensureGuild would empty the leaderboard caches. */
+export async function halfSetup(guild: DiscordGuild): Promise<HalfSetup | null> {
+  const settings = (await prisma.guild.findUnique({ where: guildWhere(guild.id), select: { settings: true } }))?.settings;
+  return settings ? unfinishedSetup(guild, settings) : null;
+}
+
 export async function renderStep(step: number, guild: DiscordGuild, guildId: string, note: string) {
   const settings = await guildService.getSettings(guildId);
   if (!settings) throw new Error("Guild settings are missing.");
@@ -272,8 +300,10 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
   const components: ActionRowBuilder<ButtonBuilder | ChannelSelectMenuBuilder | RoleSelectMenuBuilder | StringSelectMenuBuilder>[] = [];
 
   if (step === 0) {
+    const half = await unfinishedSetup(guild, settings).catch(() => null);
     embed.setDescription([
       ...permissionWarning(guild, lang),
+      ...(half ? [T("**Almost ready.** Still missing: {missing}. **⚡ Finish setup** creates only that.", { missing: half.missing.join(", ") }), ""] : []),
       "🗣️ **Language / Langue**: English or Français, with the buttons below / avec les boutons ci-dessous.",
       "",
       T("**⚡ Set it all up for me**: the officer roles (you get Guild Master), every {name} channel in tidy categories, read-only boards and the pinned guides. About a minute.", { name: BRAND.name }),
@@ -289,7 +319,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("lang-fr", "Français", lang === "fr" ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button("quick-setup", T("⚡ Set it all up for me"), ButtonStyle.Success),
+        ...(half ? [button("finish", finishSetupLabel(lang), ButtonStyle.Success)] : []),
+        button("quick-setup", T("⚡ Set it all up for me"), half ? ButtonStyle.Secondary : ButtonStyle.Success),
         button("next", T("Step by step ▶"), ButtonStyle.Primary),
         button("jump-summary", T("Just show me the checklist"))
       )
@@ -496,7 +527,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("raid-classrole", settings.raidClassRole !== false ? T("Class & role button: on") : T("Class & role button: off"), settings.raidClassRole !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("raid-supplies", settings.raidSupplies !== false ? T("Supplies button: on") : T("Supplies button: off"), settings.raidSupplies !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
-        button("name-link", settings.nameLinkEnabled !== false ? T("Link by full name: on") : T("Link by full name: off"), settings.nameLinkEnabled !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
+        button("name-link", settings.nameLinkEnabled !== false ? T("Link by full name: on") : T("Link by full name: off"), settings.nameLinkEnabled !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
+        button("open-raids", settings.openRaidsLeadersOnly ? T("Members post raids: off") : T("Members post raids: on"), settings.openRaidsLeadersOnly ? ButtonStyle.Secondary : ButtonStyle.Success)
       ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("setup:tz")
         .setPlaceholder(T("🕗 Pick your timezone"))
@@ -1481,6 +1513,47 @@ async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, user
   return [roles, gm, everything, hub, streams && (lang === "fr" ? `Directs : ${streams}.` : `Live streams: ${streams}.`), boards, wowRole, welcome, gate, epgp].filter(Boolean).join("\n");
 }
 
+/** Creates only what a setup that stopped halfway still misses: the officer roles and the core channels not set yet. */
+async function finishSetup(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
+  await pruneDanglingChannels(guild, guildId);
+  await guild.roles.fetch();
+  const rolesMissing = REQUIRED_ROLES.some((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role)));
+  const roles = rolesMissing ? await createMissingRoles(guild, lang) : "";
+  const gm = rolesMissing ? await giveGuildMaster(guild, userId, lang).catch(() => "") : "";
+  const settings = await guildService.getSettings(guildId);
+  const channels = REQUIRED_CHANNELS.some(([field]) => !settings?.[field]) ? await createSectionChannels(guild, guildId, CORE_CHANNELS, lang) : "";
+  return [roles, gm, channels].filter(Boolean).join("\n") || tx(lang, "Nothing was missing: setup is complete.");
+}
+
+const finishing = new Set<string>();
+
+/** The Finish setup button on the reminder: works from a private message, for the server's owner and its officers. */
+export async function handleFinishSetup(interaction: ButtonInteraction): Promise<void> {
+  const guild = interaction.client.guilds.cache.get(interaction.customId.slice(FINISH_SETUP_PREFIX.length));
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const own: Lang = interaction.locale?.startsWith("fr") ? "fr" : "en";
+  if (!guild || (interaction.guildId && interaction.guildId !== guild.id) || hostedPilot.tier(guild.id) === "blocked") {
+    await interaction.editReply({ content: tx(own, "I'm no longer in that server.") }); return;
+  }
+  const member = await guild.members.fetch(interaction.user.id).catch(() => null);
+  const record = await guildService.ensureGuild(guild.id, guild.name);
+  const lang = asLang((await guildService.getSettings(record.id))?.language);
+  if (!member || !hasPermission(member, "officer")) {
+    await interaction.editReply({ content: tx(lang, "Only server admins or Officers / Guild Masters can run setup. (The server owner always can.)") }); return;
+  }
+  // Two quick presses must not create two of everything.
+  if (finishing.has(guild.id)) { await interaction.editReply({ content: tx(lang, "Already on it: this takes a few seconds.") }); return; }
+  finishing.add(guild.id);
+  try {
+    const note = await finishSetup(guild, record.id, lang, interaction.user.id).catch((error: unknown) => refusalNote(guild, error, lang));
+    const left = await halfSetup(guild).catch(() => null);
+    if (!left) await interaction.message.edit({ components: [] }).catch(() => undefined);
+    const next = left ? tx(lang, "Still missing: {missing}. Fix the line above, then press the button again.", { missing: left.missing.join(", ") })
+      : tx(lang, "✅ The basics are ready. `/setup start` on the server has the rest, all optional.");
+    await interaction.editReply({ content: `${clip(note, 1990 - next.length)}\n\n${next}`, allowedMentions: { parse: [] } });
+  } finally { finishing.delete(guild.id); }
+}
+
 // ---------------------------------------------------------------------
 // Command
 // ---------------------------------------------------------------------
@@ -1549,7 +1622,7 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
       // the channels that were created.
       // Creating channels, roles and the community takes Discord several seconds per item: say so
       // before starting, or the screen looks stuck.
-      if (/^create-|^organize$|^lfg-roles$|^quick-setup$/.test(action)) {
+      if (/^create-|^organize$|^lfg-roles$|^quick-setup$|^finish$/.test(action)) {
         // Without these nothing can be made: say which, before anything is half done.
         const missing = missingSetupPermissions(guild, lang);
         if (missing.length) {
@@ -1608,6 +1681,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         else if (action === "create-dungeon-channels") note = await withLockedBoards(guild, guildId, lang, await createSectionChannels(guild, guildId, DUNGEON_CHANNELS, lang));
         else if (action === "create-all-channels") note = await createEverything(guild, guildId, lang, i.user.id);
         else if (action === "create-community") note = await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id);
+        else if (action === "finish") {
+          note = await finishSetup(guild, guildId, lang, i.user.id);
+          step = SUMMARY_STEP;
+        }
         else if (action === "quick-setup") {
           note = await quickSetup(guild, guildId, lang, i.user.id);
           step = SUMMARY_STEP;
@@ -1806,6 +1883,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const on = (await guildService.getSettings(guildId))?.raidSupplies !== false;
           await guildService.updateSettings(guildId, { raidSupplies: !on });
           note = on ? T("Supplies button off: no flask and food list on raid posts or in game.") : T("Supplies button on: members see the flasks and food a raid needs, and say what they bring.");
+        } else if (action === "open-raids") {
+          const leadersOnly = (await guildService.getSettings(guildId))?.openRaidsLeadersOnly === true;
+          await guildService.updateSettings(guildId, { openRaidsLeadersOnly: !leadersOnly });
+          note = leadersOnly ? T("Members can post open raids: up to two planned at once each. Raid cores stay with their officers.") : T("Only Raid Leaders and officers can post open raids. Raids already posted stay.");
         } else if (action === "name-link") {
           const on = (await guildService.getSettings(guildId))?.nameLinkEnabled !== false;
           await guildService.updateSettings(guildId, { nameLinkEnabled: !on });

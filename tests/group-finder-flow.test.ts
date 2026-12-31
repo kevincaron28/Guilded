@@ -2,8 +2,9 @@
 import { Collection } from "discord.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const cores = vi.fn(async (): Promise<any[]> => []);
 const count = vi.fn(async () => 0), create = vi.fn(async ({ data }: any) => ({ id: "grp", status: "OPEN", ...data })), update = vi.fn(async () => ({}));
-vi.mock("../src/database.js", () => ({ prisma: { dungeonGroup: { count, create, update, findUniqueOrThrow: vi.fn(async () => ({ id: "grp", guildId: "scope", title: "Deadmines tonight", kind: "DUNGEON", maxSize: 5, status: "OPEN", minLevel: null, maxLevel: null, leaderId: "member1", voiceChannelId: null })) }, dungeonGroupSignup: { findMany: vi.fn(async () => []) }, member: { findUnique: vi.fn(async () => ({ discordUserId: "1" })) }, groupAlert: { findMany: vi.fn(async () => []) } } }));
+vi.mock("../src/database.js", () => ({ prisma: { raidCore: { findMany: cores }, raid: { count: vi.fn(async () => 0) }, dungeonGroup: { count, create, update, findUniqueOrThrow: vi.fn(async () => ({ id: "grp", guildId: "scope", title: "Deadmines tonight", kind: "DUNGEON", maxSize: 5, status: "OPEN", minLevel: null, maxLevel: null, leaderId: "member1", voiceChannelId: null })) }, dungeonGroupSignup: { findMany: vi.fn(async () => []) }, member: { findUnique: vi.fn(async () => ({ discordUserId: "1" })) }, groupAlert: { findMany: vi.fn(async () => []) } } }));
 const settings: any = { language: "en", dungeonSignupChannelId: "finder", bgGroupsChannelId: "pvpchan", unifiedGroupFinder: true };
 vi.mock("../src/commands/context.js", () => ({ guildService: {
   ensureGuild: vi.fn(async () => ({ id: "scope" })), getSettings: vi.fn(async () => settings), ensureMember: vi.fn(async () => ({ id: "member1" })) }, requireGuildContext: vi.fn() }));
@@ -14,7 +15,7 @@ const send = vi.fn(async () => ({ id: "msg" }));
 const guildWith = () => ({ id: "d1", name: "QG", roles: { cache: new Collection() }, channels: { fetch: vi.fn(async (id: string) => ({ id, isTextBased: () => true, send })) } });
 
 describe("the merged group finder's pinned flow", () => {
-  beforeEach(() => { vi.clearAllMocks(); Object.assign(settings, { language: "en", dungeonSignupChannelId: "finder", bgGroupsChannelId: "pvpchan", unifiedGroupFinder: true }); count.mockResolvedValue(0); });
+  beforeEach(() => { vi.clearAllMocks(); Object.assign(settings, { language: "en", dungeonSignupChannelId: "finder", bgGroupsChannelId: "pvpchan", unifiedGroupFinder: true, raidSignupChannelId: null }); count.mockResolvedValue(0); });
 
   it("asks the activity first: dungeon, battleground, arena or world PvP", async () => {
     const i: any = { customId: "dguide:create", guild: guildWith(), reply: vi.fn(), showModal: vi.fn() };
@@ -36,6 +37,18 @@ describe("the merged group finder's pinned flow", () => {
     await handleDungeonGuideButton(off);
     expect(off.reply).not.toHaveBeenCalled();
     expect(off.showModal.mock.calls[0][0].toJSON().custom_id).toBe("dguide:create:DUNGEON");
+  });
+
+  it("offers raids to members where a raid signup channel is set, unless raids are for Raid Leaders only", async () => {
+    const offered = async (over: object) => { Object.assign(settings, { raidSignupChannelId: "raids", openRaidsLeadersOnly: false }, over);
+      const i: any = { customId: "dguide:create", guild: guildWith(), member: { roles: [] }, memberPermissions: null, reply: vi.fn(), showModal: vi.fn() };
+      await handleDungeonGuideButton(i);
+      return i.reply.mock.calls[0][0].components[0].toJSON().components[0].options.map((o: any) => o.value).includes("RAID"); };
+    expect(await offered({})).toBe(true);
+    expect(await offered({ openRaidsLeadersOnly: true })).toBe(false);
+    expect(await offered({ raidSignupChannelId: null })).toBe(false);
+    cores.mockResolvedValueOnce([{ id: "c1", name: "PBR", officerRoleId: "r1" }]);
+    expect(await offered({ openRaidsLeadersOnly: true })).toBe(false);
   });
 
   it("opens the matching form: PvP activities get a size box, dungeons do not", async () => {

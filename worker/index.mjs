@@ -450,6 +450,16 @@ export async function lastResort(request) {
   }
 }
 
+/**
+ * A guild page's only query is its language: the visitor's choice, else French for a browser set to French, else none (English).
+ * The guild's own language never decides it, and any other query is dropped, so Cloudflare keeps two copies of a page at most.
+ */
+function guildPageSearch(request, url) {
+  const chosen = url.searchParams.get("lang");
+  const french = chosen === "fr" || (chosen !== "en" && /^\s*fr\b/i.test(request.headers.get("accept-language") ?? ""));
+  return french ? "?lang=fr" : "";
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -705,7 +715,7 @@ async function route(request, env, ctx) {
         // Build from a fixed origin and the path, never a user-supplied destination.
         target = new URL(origins[attempt % origins.length]);
         target.pathname = pagePath;
-        target.search = health || guildPage || newsFeed ? "" : url.search;
+        target.search = guildPage ? guildPageSearch(request, url) : health || newsFeed ? "" : url.search;
         // A removed edition's old section (a form post; page views were redirected above) is served as WoW Forever.
         if (section) target.searchParams.set("edition", section.retired ? "forever" : section.edition);
         const remaining = ORIGIN_BUDGET_MS - (Date.now() - startedAt);
@@ -715,7 +725,7 @@ async function route(request, env, ctx) {
             method: request.method, headers, ...(body ? { body } : {}),
             redirect: "manual", signal: AbortSignal.timeout(request.method === "POST" ? 20_000 : Math.max(1_500, remaining)),
             // A guild page is the same for every visitor: Cloudflare keeps it briefly so visits rarely reach the bot.
-            cf: guildPage ? { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "301": 3600, "404": 60, "500-599": 0 } } : { cacheTtl: 0, cacheEverything: false }
+            cf: guildPage ? { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "301": 300, "404": 60, "500-599": 0 } } : { cacheTtl: 0, cacheEverything: false }
           });
         } catch (error) {
           // A timeout is not retried (the visitor already waited); other network failures are, for reads only.
@@ -763,7 +773,7 @@ async function route(request, env, ctx) {
           && redirect?.origin === "https://oauth.battle.net" && redirect.pathname === "/authorize") {
           return new Response(null, { status: 303, headers: withCookies({ location: redirect.href, "cache-control": "no-store" }, upstream) });
         }
-        const allowed = guildPage ? ["/g/"] : web ? ["/recruitment", "/me/", "/players", "/leaderboards", "/auth/"] : null;
+        const allowed = guildPage ? ["/g/", "/leaderboards/guild/"] : web ? ["/recruitment", "/me/", "/players", "/leaderboards", "/auth/"] : null;
         // The bot's own links include the edition's section (/retail/leaderboards/...).
         const redirectPage = splitEditionPath(redirect?.pathname ?? "")?.rest ?? redirect?.pathname;
         if (!allowed || !redirect || !origins.includes(redirect.origin) || !allowed.some((prefix) => redirectPage.startsWith(prefix))) {
@@ -775,6 +785,7 @@ async function route(request, env, ctx) {
       }
       const responseHeaders = new Headers(upstream.headers);
       if (!guildPage) responseHeaders.set("cache-control", "no-store");
+      else responseHeaders.set("vary", "accept-language");
       responseHeaders.delete("set-cookie");
       // Bot-rendered pages are never embedded (nothing of ours iframes them): no framing, no powerful browser features.
       if ((responseHeaders.get("content-type") ?? "").toLowerCase().startsWith("text/html")) {

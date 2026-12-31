@@ -8,6 +8,18 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- The raid's loot list (Modules/RaidLoot.lua).
+  ["Loot list"] = "Liste du butin",
+  ["who won what in this raid, with the rolls"] = "qui a gagn\195\169 quoi dans ce raid, avec les jets",
+  ["%s: %s won"] = "%s : gagn\195\169 par %s",
+  ["Loot tonight (%d)"] = "Butin de la soir\195\169e (%d)",
+  ["+1 so far: %s"] = "+1 jusqu'ici : %s",
+  ["Only officers can post the loot."] = "Seuls les officiers peuvent publier le butin.",
+  ["No loot yet."] = "Pas encore de butin.",
+  ["No loot yet. Every item an officer awards shows here, with its rolls."] = "Pas encore de butin. Chaque objet attribu\195\169 par un officier s'affiche ici, avec ses jets.",
+  ["Nobody rolled for this one: an officer handed it out."] = "Personne n'a lanc\195\169 de jet pour celui-ci : un officier l'a attribu\195\169.",
+  ["Post these rolls"] = "Publier ces jets",
+  ["Post all the loot"] = "Publier tout le butin",
   ["(off-spec)"] = "(sp\195\169 secondaire)",
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   ["%s: /roll 100 main spec, /roll 99 off-spec (%ds)."] = "%s : /roll 100 sp\195\169 principale, /roll 99 hors-sp\195\169 (%ds).",
@@ -1779,6 +1791,18 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- The raid's loot list (Modules/RaidLoot.lua).
+  ["Loot list"] = "Beuteliste",
+  ["who won what in this raid, with the rolls"] = "wer in diesem Raid was gewonnen hat, mit den W\195\188rfen",
+  ["%s: %s won"] = "%s: gewonnen von %s",
+  ["Loot tonight (%d)"] = "Beute heute Abend (%d)",
+  ["+1 so far: %s"] = "+1 bisher: %s",
+  ["Only officers can post the loot."] = "Nur Offiziere k\195\182nnen die Beute posten.",
+  ["No loot yet."] = "Noch keine Beute.",
+  ["No loot yet. Every item an officer awards shows here, with its rolls."] = "Noch keine Beute. Jeder Gegenstand, den ein Offizier vergibt, erscheint hier mit den W\195\188rfen.",
+  ["Nobody rolled for this one: an officer handed it out."] = "Hierf\195\188r hat niemand gew\195\188rfelt: ein Offizier hat es vergeben.",
+  ["Post these rolls"] = "Diese W\195\188rfe posten",
+  ["Post all the loot"] = "Ganze Beute posten",
   ["(off-spec)"] = "(Zweitspezialisierung)",
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   ["%s: /roll 100 main spec, /roll 99 off-spec (%ds)."] = "%s: /roll 100 Hauptspec, /roll 99 Zweitspec (%ds).",
@@ -5099,6 +5123,18 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- The raid's loot list (Modules/RaidLoot.lua).
+  ["Loot list"] = "Lista de bot\195\173n",
+  ["who won what in this raid, with the rolls"] = "qui\195\169n gan\195\179 qu\195\169 en esta banda, con las tiradas",
+  ["%s: %s won"] = "%s: lo gana %s",
+  ["Loot tonight (%d)"] = "Bot\195\173n de esta noche (%d)",
+  ["+1 so far: %s"] = "+1 hasta ahora: %s",
+  ["Only officers can post the loot."] = "Solo los oficiales pueden publicar el bot\195\173n.",
+  ["No loot yet."] = "A\195\186n no hay bot\195\173n.",
+  ["No loot yet. Every item an officer awards shows here, with its rolls."] = "A\195\186n no hay bot\195\173n. Aqu\195\173 sale cada objeto que entrega un oficial, con sus tiradas.",
+  ["Nobody rolled for this one: an officer handed it out."] = "Nadie tir\195\179 por este: lo entreg\195\179 un oficial.",
+  ["Post these rolls"] = "Publicar estas tiradas",
+  ["Post all the loot"] = "Publicar todo el bot\195\173n",
   ["(off-spec)"] = "(especializaci\195\179n secundaria)",
   -- One announcement, one roll (Modules/Council.lua): MS > OS +1 cores and /guilded rolls.
   ["%s: /roll 100 main spec, /roll 99 off-spec (%ds)."] = "%s: /roll 100 especializaci\195\179n principal, /roll 99 secundaria (%ds).",

@@ -83,9 +83,14 @@ local function simClear()
     d.presence[id] = nil
     d.bosses[id] = nil
   end
+  local awards = {}
   for i = #d.loot, 1, -1 do
-    if d.loot[i].raid and testIds[d.loot[i].raid] then table.remove(d.loot, i) end
+    if d.loot[i].raid and testIds[d.loot[i].raid] then
+      if d.loot[i].id then awards[d.loot[i].id] = true end
+      table.remove(d.loot, i)
+    end
   end
+  if ns.raidLoot then ns.raidLoot.forget(awards) end
   for _, account in pairs(d.epgp) do
     for i = #account.ledger, 1, -1 do
       local entry = account.ledger[i]

@@ -2191,6 +2191,7 @@ local TAB_DEFS = {
   { name = "Role grades", hint = "the guild's best tanks, healers and DPS this season", group = "Guild", available = function() return ns.dungeonStats ~= nil and ns.dungeonStats.buildRolePage ~= nil end, build = function(page) if ns.dungeonStats and ns.dungeonStats.buildRolePage then ns.dungeonStats.buildRolePage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Gear", hint = "item level and missing enchants per member", group = "Officer", officer = true, build = buildGearPage },
   { name = "Ready", hint = "who is ready for the raid", group = "Raids", leader = true, build = buildReadyPage },
+  { name = "Raid loot", label = "Loot list", hint = "who won what in this raid, with the rolls", group = "Raids", available = function() return ns.raidLoot ~= nil and ns.raidLoot.available() end, build = function(page) if ns.raidLoot and ns.raidLoot.buildPage then ns.raidLoot.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Reserves", hint = "soft reserves for the raid", group = "Raids", module = "reserve", lootModes = { RESERVE = true }, usesPlayer = true, build = buildReservePage },
   { name = "Signups", label = "Raid sign-up", hint = "sign up for raids, with role counts", group = "Raids", module = "raidsignup", build = function(page) if ns.raidSignup and ns.raidSignup.buildPage then ns.raidSignup.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH }) end end },
   { name = "Calendar", group = "Officer", module = "calendar", officer = true, build = buildCalendarPage },
@@ -2584,6 +2585,7 @@ refresh = function()
   if ui.reserveStatus then
     ui.reserveStatus:SetText(moduleOn("reserve") and ns.reserve and ns.reserve.statusText and ns.reserve.statusText(14) or "")
   end
+  if ns.raidLoot then ns.raidLoot.draw() end
   if ui.reserveRows then
     ui.reserveRows.draw()
     local open = moduleOn("council") and ns.council and ns.council.current ~= nil

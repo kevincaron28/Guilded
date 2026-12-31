@@ -192,16 +192,18 @@ end
 -- The +1 count of the running raid: how many main-spec items a player won in it. An off-spec win
 -- never counts, nor one given to somebody who did not ask for it (enchanter, bank), nor one taken
 -- back with /guilded void loot. A plain /guilded loot does count (the bot counts the same way).
--- Kept on the PC of the officer who hands out the loot: one officer does it for the whole raid.
+-- This officer's own awards, and those of the other officers in the raid (RaidLoot.lua): whoever hands out the next item sees one count.
 function loot.plusOnes(name)
   local raid, d = ns.getActiveRaid and ns.getActiveRaid(), ns.getDb and ns.getDb()
-  if not (raid and raid.id and d and name) then return 0 end
-  local count = 0
-  for _, row in pairs(d.loot or {}) do
-    if type(row) == "table" and row.raid == raid.id and row.player == name and not row.voided
-      and row.response ~= "offspec" and row.response ~= "other" then count = count + 1 end
+  if not (d and name) then return 0 end
+  local count, seen = 0, {}
+  for _, row in pairs(raid and raid.id and d.loot or {}) do
+    if type(row) == "table" and row.raid == raid.id then
+      if row.id then seen[row.id] = true end
+      if row.player == name and not row.voided and row.response ~= "offspec" and row.response ~= "other" then count = count + 1 end
+    end
   end
-  return count
+  return count + (ns.raidLoot and ns.raidLoot.count(name, seen) or 0)
 end
 
 function loot.reserveLimit()

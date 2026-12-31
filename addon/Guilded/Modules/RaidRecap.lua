@@ -182,13 +182,19 @@ local function killsText(count) return count == 1 and L("1 boss down") or string
 -- The night's loot: the game's events, then what the officers recorded that evening (the same item for the same player once).
 local function lootOf(night)
   local out, seen = {}, {}
-  local function add(item, to, quality)
+  local function add(item, to, quality, roll)
     local key = string.lower(item) .. "|" .. string.lower(to)
     if seen[key] then return end
     seen[key] = true
-    out[#out + 1] = { item = item, to = to, q = quality }
+    out[#out + 1] = { item = item, to = to, q = quality, roll = roll }
   end
   local recorded = {}
+  -- What the officers told the raid (RaidLoot.lua): every raider with the addon has these, with the winning roll.
+  local shared = not night.sample and ns.raidLoot and ns.raidLoot.list(night.startedAt - 600, night.lastAt + 1800) or {}
+  for i = #shared, 1, -1 do
+    recorded[string.lower(shared[i].item)] = true
+    add(shared[i].item, shared[i].player, nil, ns.raidLoot.rollText(shared[i]))
+  end
   local db = ns.getDb and ns.getDb()
   for _, row in ipairs(db and db.loot or {}) do
     local at = type(row) == "table" and (type(row.at) == "number" and row.at or ns.util.isoEpoch(row.at)) or nil
@@ -293,7 +299,7 @@ function M.copyText(v)
   if #v.loot > 0 then
     lines[#lines + 1] = ""
     lines[#lines + 1] = L("Loot") .. ":"
-    for _, row in ipairs(v.loot) do lines[#lines + 1] = string.format("- %s: %s", row.item, shown(row.to)) end
+    for _, row in ipairs(v.loot) do lines[#lines + 1] = string.format("- %s: %s", row.item, shown(row.to)) .. (row.roll and row.roll ~= "" and " (" .. row.roll .. ")" or "") end
   end
   return table.concat(lines, "\n")
 end
@@ -507,7 +513,7 @@ local function draw(night)
   for i, row in ipairs(window.loot) do
     local drop = v.loot[i]
     if drop then
-      row.item:SetText("|c" .. (QUALITY[drop.q or 4] or QUALITY[4]) .. drop.item .. "|r"); row.to:SetText(plain(shown(drop.to), 40))
+      row.item:SetText("|c" .. (QUALITY[drop.q or 4] or QUALITY[4]) .. drop.item .. "|r"); row.to:SetText(plain(shown(drop.to), 40) .. (drop.roll and string.match(drop.roll, "^%d+") and "  |cffb0b8c4" .. string.match(drop.roll, "^%d+") .. "|r" or ""))
       place(row.item, y); place(row.to, y); row.item:Show(); row.to:Show()
       y = y - 15
     else row.item:Hide(); row.to:Hide() end

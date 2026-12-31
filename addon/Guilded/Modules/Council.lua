@@ -568,9 +568,13 @@ awardSession = function(args)
     -- Only somebody who asked for it as main spec gets a +1: not the enchanter or the bank it was handed to.
     ns.lootAwardResponse = offspecAnswer and "offspec" or (answer and answer.tier == "want" and "main") or "other"
     if session.rollStarted and ns.lootRoll then ns.lootRoll.session = nil end
+    -- Everybody's rolls go to the raid's loot list with the award (RaidLoot.lua).
+    local rolls = {}
+    for i, r in ipairs(ranked) do rolls[i] = { name = r.name, spec = r.tier == "os" and "o" or "m", roll = r.roll, plus = r.plus } end
+    ns.lootAwardRolls = { roll = answer and answer.tier ~= "pass" and answer.roll or nil, rolls = #rolls > 0 and rolls or nil }
   end
   ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. item .. " " .. gp)
-  ns.lootAwardQuote, ns.lootAwardResponse = nil, nil
+  ns.lootAwardQuote, ns.lootAwardResponse, ns.lootAwardRolls = nil, nil, nil
   -- Points kept per raid core with none picked: the price could not be charged, so it is not announced (see Bidding.lua).
   local uncharged = gp > 0 and ns.pointsNeedCore and ns.pointsNeedCore()
   if gp > 0 then ns.runCommand("gp " .. ns.util.nameArg(name) .. " " .. gp .. " " .. (session.kind == "priority" and "Priority: " or "Council: ") .. item) end

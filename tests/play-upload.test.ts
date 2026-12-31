@@ -5,8 +5,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { CONFIG_FILE, findBuild, googleToken, nextReleases, playClient, reviewStatus, sendToPlay, testerNotes } from "../scripts/play-upload.mjs";
+import { APPS, appNamed, findBuild, googleToken, nextReleases, playClient, reviewStatus, sendToPlay, testerNotes } from "../scripts/play-upload.mjs";
 
+const CONFIG_FILE = `${APPS["trash-pull"].folder}/play-upload.json`;
 // Nothing here reaches Google: a small server on this machine plays its part, uploads that break off included.
 const notes = [{ language: "en-US", text: "New look" }, { language: "fr-CA", text: "Nouveau look" }];
 const live = { name: "26 (1.3.0)", versionCodes: ["26"], status: "completed" };
@@ -230,7 +231,7 @@ describe("Trash Pull to Google Play", () => {
     expect(workflow).toContain("default: check");
     // A status run gets one step of its own, and none of the steps that find, download or send a bundle.
     const steps = workflow.split(/\n {6}- /).slice(1);
-    expect(steps.filter((step) => step.includes("if: inputs.mode == 'status'")).map((step) => /run: (.*)/.exec(step)?.[1])).toEqual(['node scripts/play-upload.mjs status --code "$VERSION_CODE"']);
+    expect(steps.filter((step) => step.includes("if: inputs.mode == 'status'")).map((step) => /run: (.*)/.exec(step)?.[1])).toEqual(['node scripts/play-upload.mjs status --app "$APP" --code "$VERSION_CODE"']);
     for (const step of steps.filter((row) => /play-upload\.mjs (find|send)|gh run download/.test(row))) expect(step).toContain("if: inputs.mode != 'status'");
     // Inputs reach the shell as variables, never pasted into a command.
     for (const command of workflow.matchAll(/run: (?:\|\n((?: {10}.*\n)+)|(.*))/g)) expect(command[0]).not.toContain("${{");
@@ -244,7 +245,56 @@ describe("Trash Pull to Google Play", () => {
     expect(setup).toContain(`PROVIDER=${config["provider"]}`);
     expect(config["serviceAccount"]).toMatch(/^trash-pull-upload@/);
     expect(setup).not.toMatch(/keys create/);
-    // The store build itself still sends nothing.
-    expect(readFileSync(".github/workflows/game-store-build.yml", "utf8")).not.toMatch(/play-upload\.mjs|id-token/);
+    // The store builds themselves still send nothing.
+    for (const { buildWorkflow } of Object.values(APPS)) expect(readFileSync(`.github/workflows/${buildWorkflow}`, "utf8")).not.toMatch(/play-upload\.mjs|id-token/);
+  });
+});
+
+describe("The Guilded app to Google Play", () => {
+  const app = APPS.guilded;
+  const config = JSON.parse(readFileSync(`${app.folder}/play-upload.json`, "utf8")) as Record<string, string>;
+
+  it("goes to the internal test only, with the same account, and never further than a draft", async () => {
+    expect(config).toEqual({ ...JSON.parse(readFileSync(CONFIG_FILE, "utf8")), package: "top.kcaron.guilded", track: "internal" });
+    expect(app.modes).toEqual(["check", "draft"]);
+    for (const { folder: place } of Object.values(APPS)) expect(readFileSync(`${place}/play-upload.json`, "utf8")).not.toContain("production");
+    await expect(sendToPlay({ client: null as never, track: "internal", code: 43, version: "1.3.1", file, size: 1, sha256, notes, mode: "testers", app })).rejects.toThrow('Unknown mode "testers" for Guilded');
+  });
+
+  it("leaves the bundle as a draft beside what internal testers have, and says which app it was", async () => {
+    const written: object[] = [];
+    const client = {
+      openEdit: async () => "e1", track: async () => [{ name: "22 (0.12.0)", versionCodes: ["22"], status: "completed" }], bundles: async () => [],
+      upload: async () => ({ versionCode: 43, sha256 }), setTrack: async (_edit: string, track: string, releases: object[]) => { written.push({ track, releases }); },
+      validate: async () => ({}), commit: async () => ({}), discard: async () => ({}),
+    };
+    const answer = await sendToPlay({ client: client as never, track: config["track"]!, code: 43, version: "1.3.1", file, size: 1, sha256, notes, mode: "draft", app, log: () => {} });
+    expect(answer).toBe("Guilded 1.3.1 (43) is a draft in the internal test. Nobody gets it until it is sent from Play Console.");
+    expect(written).toMatchObject([{ track: "internal", releases: [{ name: "43 (1.3.1)", versionCodes: ["43"], status: "draft" }, { versionCodes: ["22"], status: "completed" }] }]);
+  });
+
+  it("takes only its own production builds from main", async () => {
+    const asked: string[] = [];
+    const find = (name: string) => findBuild({
+      repository: "kevincaron28/Guilded", code: 43, token: "t", app,
+      fetcher: (async (url: string) => { asked.push(url); return Response.json(url.includes("/workflows/") ? { workflow_runs: [{ id: 9 }] } : { artifacts: [{ name, expired: false }] }); }) as unknown as typeof fetch,
+    });
+    expect(await find("guilded-1.3.1-43-production")).toEqual({ runId: 9, artifact: "guilded-1.3.1-43-production", version: "1.3.1" });
+    expect(asked[0]).toContain("actions/workflows/mobile-store-build.yml/runs?branch=main&");
+    for (const other of ["guilded-1.3.1-43-production-no-push", "trash-pull-1.3.1-43"]) await expect(find(other)).rejects.toThrow("No finished Guilded store build");
+  });
+
+  it("has its What's new in the store page's two languages", () => {
+    const words = testerNotes(readFileSync(`${app.folder}/release-1.3.1.md`, "utf8"), app.language);
+    expect(words.map((note) => note.language)).toEqual(["en-CA", "fr-CA"]);
+    expect(() => testerNotes(readFileSync(`${app.folder}/release-1.3.1.md`, "utf8"))).toThrow("no en-US");
+  });
+
+  it("is chosen by name, and an unknown name stops", () => {
+    expect(appNamed("guilded").name).toBe("Guilded");
+    for (const wrong of ["", "goldcandle", "constructor"]) expect(() => appNamed(wrong)).toThrow("--app must be trash-pull or guilded");
+    const workflow = readFileSync(".github/workflows/trash-pull-play-upload.yml", "utf8");
+    expect(/ {6}app:\n[\s\S]*?options:\n((?: {10}- .*\n)+)/.exec(workflow)?.[1]?.match(/[a-z-]*[a-z]/g)).toEqual(Object.keys(APPS));
+    expect(workflow).toContain('--file "$RUNNER_TEMP/bundle/$APP.aab"');
   });
 });

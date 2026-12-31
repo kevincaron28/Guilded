@@ -68,7 +68,7 @@ export function RaidsBoard({ origin, lang, session }: { origin: string; lang: La
           ? <Pressable onPress={() => setPicked({ name: mine.name, slug: mine.slug })} accessibilityRole="button" style={styles.pinned}>
             <Text style={styles.pinnedText}>{w("yourGuild", lang).replace("{rank}", String(mine.rank)).replace("{n}", String(mine.bosses))}</Text><Glyph name="next" /></Pressable> : null; })()}
         <Card style={styles.boardCard}>
-          <Text style={styles.label}>{`${w("guilds", lang)} · ${board.totalKills} ${w("kills", lang)}`}</Text>
+          <Text style={styles.label}>{`${w("guilds", lang)} · ${board.totalKills} ${w("kills", lang)}`.toUpperCase()}</Text>
           {(() => { const rows = searchRaidGuilds(board.guilds, query); return rows.length === 0 ? <Text style={styles.intro}>{w("noMatch", lang)}</Text> : rows.slice(0, 50).map((g) => {
             const mine = isMyGuild(g.name, myGuild);
             return <View key={`${g.slug ?? g.name}-${g.rank}`} style={mine ? styles.mine : null}><Row leading={<RankNumber rank={g.rank} />} name={g.name}

@@ -59,7 +59,7 @@ export function RoleGradesView({ origin, lang, onPick }: { origin: string; lang:
     {!board && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !board ? <ActivityIndicator color={colors.gold} />
       : <Card style={styles.card}>{board.players.length === 0 ? <EmptyState art="pvp" message={w("roleNone", lang)} /> : board.players.slice(0, 50).map((p) => <Row key={`${p.rank}-${p.name}`}
         leading={<><Place origin={origin} rank={p.rank} />{classIconFile(p.className) ? <Image source={{ uri: webPicture(origin, classIconFile(p.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
-        name={p.name} nameColor={classColor(p.className)} sub={[p.guild ? `<${p.guild}>` : null, classLabel(p.className, lang), `${w("best", lang)} ${p.best}`, `${p.dungeons} ${w("dungeonsCount", lang)}`].filter(Boolean).join(" · ")}
+        name={p.name} nameColor={classColor(p.className)} sub={[classLabel(p.className, lang), p.guild, `${w("best", lang)} ${p.best}`, `${p.dungeons} ${w("dungeonsCount", lang)}`].filter(Boolean).join(" · ")}
         trailing={<Text style={[styles.grade, { color: gradeColor(p.grade) }]}>{p.grade}</Text>} onPress={() => onPick({ name: p.name, className: p.className, level: null })} />)}</Card>}
     <Text style={styles.intro}>{w("roleIntro", lang)}</Text>
     <Text style={styles.betaNote}>{board?.betaNote?.[lang] ?? w("roleBeta", lang)}</Text>

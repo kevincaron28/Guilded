@@ -11,14 +11,16 @@ export function SegmentedTabs<T extends string | number>({ options, value, onCha
 }) {
   // Five tabs in a bar (28 Dec 2026: Groups joined the guild bar): a little tighter, so "Artisanat" and "Membres" fit a 320 px phone whole.
   const tight = fill && options.length > 4 && options.some((option) => option.icon);
+  // Five words without icons (Stats, 31 Dec 2026) share the line by their length, so "Dungeons" shows whole beside "More".
+  const byLength = fill && options.length > 4 && !tight;
   return <View style={fill ? [styles.bar, tight && styles.barTight] : styles.row} accessibilityRole="tablist">
     {options.map((option) => {
       const on = option.value === value;
       return <Pressable key={String(option.value)} accessibilityRole="tab" accessibilityLabel={option.label} accessibilityState={{ selected: on }} onPress={() => onChange(option.value)}
-        style={fill ? [styles.segment, tight && styles.segmentTight, on && styles.chipOn] : [styles.chip, on && styles.chipOn]}>
+        style={fill ? [styles.segment, tight && styles.segmentTight, byLength && styles.segmentByLength, on && styles.chipOn] : [styles.chip, on && styles.chipOn]}>
         {/* A bar segment stacks its icon above the label, so "Members" or "Artisanat" fits a 360 px phone (12 Dec 2026: it read "Memb…"). */}
         {fill && option.icon ? <Text style={styles.icon} accessible={false}>{option.icon}</Text> : null}
-        <Text style={[styles.text, fill && option.icon ? styles.stacked : null, tight && styles.textTight, on && styles.textOn]} numberOfLines={1} {...(fill ? { adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {})}>{!fill && option.icon ? `${option.icon} ` : ""}{option.label}</Text>
+        <Text style={[styles.text, fill && option.icon ? styles.stacked : null, tight && styles.textTight, byLength && styles.textByLength, on && styles.textOn]} numberOfLines={1} {...(fill ? { adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {})}>{!fill && option.icon ? `${option.icon} ` : ""}{option.label}</Text>
       </Pressable>;
     })}
   </View>;
@@ -30,6 +32,8 @@ const styles = StyleSheet.create({
   segment: { flex: 1, minWidth: 0, borderRadius: 18, paddingHorizontal: 2, minHeight: 44, alignItems: "center", justifyContent: "center" },
   barTight: { gap: 1 },
   segmentTight: { paddingHorizontal: 0 },
+  segmentByLength: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", paddingHorizontal: 5 },
+  textByLength: { fontSize: 12, letterSpacing: -0.1 },
   textTight: { fontSize: 11, letterSpacing: -0.2 },
   icon: { fontSize: 14, lineHeight: 17 },
   stacked: { fontSize: 11.5, lineHeight: 14 },

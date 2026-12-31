@@ -24,7 +24,7 @@ const words = {
   intro: { en: "Open-world kills and battleground results reported by Guilded's addon, across guilds.", fr: "Les éliminations en monde ouvert et les champs de bataille envoyés par l'addon Guilded, toutes guildes confondues." },
   week: { en: "This week", fr: "Cette semaine" }, all: { en: "All time", fr: "Depuis le début" },
   world: { en: "WORLD PVP", fr: "JCJ SAUVAGE" }, bg: { en: "BATTLEGROUNDS", fr: "CHAMPS DE BATAILLE" }, maps: { en: "BY MAP", fr: "PAR CARTE" },
-  kills: { en: "kills", fr: "victimes" }, deaths: { en: "deaths", fr: "morts" }, games: { en: "games", fr: "parties" }, wins: { en: "wins", fr: "victoires" },
+  kills: { en: "kills", fr: "victimes" }, deaths: { en: "deaths", fr: "morts" }, death: { en: "death", fr: "mort" }, games: { en: "games", fr: "parties" }, wins: { en: "wins", fr: "victoires" },
   noWorld: { en: "No open-world kill reported yet.", fr: "Aucune élimination en monde ouvert pour l'instant." },
   noBg: { en: "No battleground reported yet.", fr: "Aucun champ de bataille pour l'instant." },
   closed: { en: "PvP boards are not open yet.", fr: "Les classements PvP ne sont pas encore ouverts." },
@@ -60,7 +60,7 @@ export function PvpBoard({ origin, lang, session }: { origin: string; lang: Lang
   const shownName = (p: { name: string }) => isFollowed(p.name, favourites.list) ? `★ ${p.name}` : p.name;
   const more = (total: number, all: boolean, open: () => void) => !all && total > FIRST_ROWS
     ? <Pressable onPress={open} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: colors.gold }}>{w("showAll", lang).replace("{n}", String(total))}</Text></Pressable> : null;
-  return <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 40 }} refreshControl={refreshControl}>
+  return <ScrollView contentContainerStyle={{ padding: 24, gap: 12, paddingBottom: 36 }} refreshControl={refreshControl}>
     <BoardBar picks={[
       { key: "period", label: w(period, lang), on: period !== "week", body: (close) => <Choices<"week" | "all"> options={[{ value: "week", label: w("week", lang) }, { value: "all", label: w("all", lang) }]} value={period} onPick={(value) => { setPeriod(value); close(); }} /> },
       pvp && { key: "filters", label: w("filters", lang), on: Boolean(query.trim()), body: () => <SearchBox value={query} onChange={setQuery} label={w("search", lang)} /> }
@@ -74,7 +74,7 @@ export function PvpBoard({ origin, lang, session }: { origin: string; lang: Lang
           {(() => { const rows = searchPvp(pvp.world.players.map((p, i) => ({ ...p, place: i + 1 })), query); const all = allWorld || Boolean(query.trim());
             return pvp.world.players.length === 0 ? <Text style={common.muted}>{w("noWorld", lang)}</Text> : rows.length === 0 ? <Text style={common.muted}>{w("noMatch", lang)}</Text> : <>
               {firstRows(rows, all).map((p) => <View key={`${p.name}-${p.place}`} style={marked(p) ? mineStyle : null}><Row
-                leading={<Text style={[common.body, { width: 28 }]}>{p.place}</Text>} name={shownName(p)} nameColor={classColor(p.className)} sub={`${sub(p)} · ${p.deaths} ${w("deaths", lang)} · ${worldLine(p, lang)}`} score={p.kills} onPress={() => setPicked(p)} /></View>)}
+                leading={<Text style={[common.body, { width: 28 }]}>{p.place}</Text>} name={shownName(p)} nameColor={classColor(p.className)} sub={`${sub(p)} · ${p.deaths} ${w(p.deaths === 1 ? "death" : "deaths", lang)} · ${worldLine(p, lang)}`} score={p.kills} onPress={() => setPicked(p)} /></View>)}
               {more(rows.length, all, () => setAllWorld(true))}</>; })()}
         </Card>
         <Card>

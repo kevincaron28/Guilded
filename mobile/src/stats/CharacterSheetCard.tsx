@@ -80,7 +80,7 @@ function SheetBody({ sheet, origin, lang }: { sheet: CharacterSheet; origin: str
     </> : null}
     {sheet.stats.length ? <>
       <Text style={common.label}>{w("stats", lang)}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>{sheet.stats.map((s) => <View key={s.key} style={{ width: "48%", flexDirection: "row", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>{sheet.stats.map((s) => <View key={s.key} style={{ width: "46%", flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={common.muted}>{STAT_NAMES[s.key][lang]}</Text><Text style={[common.body, { fontWeight: "700" }]}>{statValue(s.key, s.value)}</Text>
       </View>)}</View>
     </> : null}

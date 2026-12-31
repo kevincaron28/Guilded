@@ -2720,7 +2720,7 @@ end)
 -- (0.9.0) GoldCandle never opens the Send Mail page itself. Pressing the game's tab from an addon marks the mail
 -- window's own state as the addon's, and the game then refuses to close the window ("GoldCandle has been blocked").
 -- From the inbox, the name waits until the player clicks Send Mail.
-local altPanel, waiting, hooked
+local altPanel, waiting, hooked, hinted
 -- The Send Mail tab as the game writes it, in the game's own language.
 local function sendTabName()
   local text = MailFrameTab2 and MailFrameTab2.GetText and MailFrameTab2:GetText()
@@ -2728,6 +2728,7 @@ local function sendTabName()
 end
 function ns.mailHint(name, waits)
   if not altPanel then return end
+  hinted = not waits and name or nil
   altPanel.hint:SetText(not name and "" or waits and "|cffd4b038" .. string.format(L("Now click \"%s\": %s"), sendTabName(), name) .. "|r" or string.format(L("To: %s"), name))
 end
 local function sendPageOpen() return not SendMailFrame or SendMailFrame:IsShown() end
@@ -2775,10 +2776,27 @@ local function buildAltPanel()
   altPanel.hint:SetPoint("BOTTOMLEFT", 10, 10)
   altPanel.hint:SetWidth(250)
   altPanel.hint:SetJustifyH("LEFT")
-  if SendMailFrame and not hooked then
+  -- The line goes when the box holds another name: typed by hand, or the game's own Reply. Looked at from here, because
+  -- nothing of GoldCandle may listen to the game's box (Mail.lua).
+  local since = 0
+  altPanel:SetScript("OnUpdate", function(_, elapsed)
+    since = since + (elapsed or 0)
+    if since < 0.3 then return end
+    since = 0
+    local box = SendMailNameEditBox
+    local text = hinted and box and box.GetText and box:GetText()
+    if text and not ns.secret(text) and text ~= ns.mailName(hinted) then ns.mailHint() end
+  end)
+  if SendMailFrame and MailFrameTab2 and not hooked then
     hooked = true
+    -- Only the player's own click on the tab fills the waiting mail, once the game is done opening the page. The page
+    -- also opens for the game's Reply, which then writes the sender's name over ours: the items would be attached for
+    -- one character and addressed to someone else. Opened any other way, the waiting name is forgotten.
+    MailFrameTab2:HookScript("OnClick", function()
+      if waiting and sendPageOpen() and not ns.inCombat() then fillFor(waiting); ns.refreshAltPanel() end
+    end)
     SendMailFrame:HookScript("OnShow", function()
-      if waiting and not ns.inCombat() then fillFor(waiting); ns.refreshAltPanel() end
+      if waiting then ns.after(0, function() if waiting and sendPageOpen() then waiting = nil; ns.mailHint() end end) end
     end)
   end
   altPanel.rows = {}

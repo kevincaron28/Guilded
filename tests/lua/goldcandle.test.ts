@@ -1934,9 +1934,17 @@ describe("GoldCandle", () => {
       MailFrame = CreateFrame("Frame"); MailFrame.numTabs = 2; InboxFrame = CreateFrame("Frame"); MailFrameTab2 = CreateFrame("Button")
       PRESSED = 0; MailFrameTab2.Click = function() PRESSED = PRESSED + 1 end
       -- The player's own click on the Send Mail tab.
-      function OPEN_PAGE() PAGE = true; if SendMailFrame.scripts.OnShow then SendMailFrame.scripts.OnShow(SendMailFrame) end end
+      function SHOW_PAGE() PAGE = true; if SendMailFrame.scripts.OnShow then SendMailFrame.scripts.OnShow(SendMailFrame) end end
+      function OPEN_PAGE() SHOW_PAGE(); if MailFrameTab2.scripts.OnClick then MailFrameTab2.scripts.OnClick(MailFrameTab2) end; NS.runTimers() end
+      -- The game's Reply opens the same page, then writes the sender's name.
+      function REPLY(to) SHOW_PAGE(); SendMailNameEditBox:SetText(to); NS.runTimers() end
       local create, frames = CreateFrame, {}
-      function CreateFrame(...) local f = create(...); frames[#frames + 1] = f; return f end
+      function CreateFrame(...)
+        local f = create(...); frames[#frames + 1] = f
+        f.CreateFontString = function() return setmetatable({ text = "", SetText = function(self, t) self.text = t end }, { __index = function() return function() end end }) end
+        return f
+      end
+      function PANEL() for _, f in ipairs(frames) do if type(rawget(f, "rows")) == "table" and rawget(f, "hint") then return f end end end
       fire_event("MAIL_SHOW"); CreateFrame = create
       function CLICK(name) for _, f in ipairs(frames) do if type(f.row) == "table" and f.row.name == name then f.scripts.OnClick(f, "LeftButton"); return true end end; error("no line for " .. name) end`;
 
@@ -1980,8 +1988,17 @@ describe("GoldCandle", () => {
     expect(run(`OPEN_PAGE(); return PRESSED .. "," .. USED .. "," .. SendMailNameEditBox.text`)).toBe("0,1,Amy Banker");
     // Filled once: opening the page again fills nothing.
     expect(run(`SendMailNameEditBox.text = ""; OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
+    // Reply opens the page too: the waiting name is forgotten, nothing is attached to the reply, now or at a later click.
+    expect(run(`PAGE = false; CLICK("Amy Banker"); REPLY("Stranger"); return USED .. "," .. SendMailNameEditBox.text .. "," .. PANEL().hint.text`)).toBe("1,Stranger,");
+    expect(run(`PAGE = false; OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,Stranger");
+    // Another name clicked while one waits: only the last one is filled.
+    expect(run(`GoldCandleDB.chars["Bo Assets - TestRealm"] = { realm = "TestRealm", faction = "Horde" }; NS.refreshAltPanel()
+      PAGE = false; CLICK("Amy Banker"); CLICK("Bo Assets"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,Bo Assets");
+    // The line under the list names who the box is for, and goes when the box holds another name.
+    expect(run(`return PANEL().hint.text`)).toBe("To: Bo Assets");
+    expect(run(`local p = PANEL(); p.scripts.OnUpdate(p, 1); local kept = p.hint.text; SendMailNameEditBox:SetText("Guildmate"); p.scripts.OnUpdate(p, 1); return kept .. "|" .. p.hint.text`)).toBe("To: Bo Assets|");
     // A closed mailbox forgets the name.
-    expect(run(`PAGE = false; CLICK("Amy Banker"); fire_event("MAIL_CLOSED"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
+    expect(run(`PAGE = false; CLICK("Amy Banker"); SendMailNameEditBox.text = ""; fire_event("MAIL_CLOSED"); OPEN_PAGE(); return USED .. "," .. SendMailNameEditBox.text`)).toBe("1,");
   });
 
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {

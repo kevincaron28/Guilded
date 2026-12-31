@@ -1083,6 +1083,22 @@ local function statusOffered(index, status)
   for _, option in ipairs(options) do if type(option) == "table" and tonumber(option.status) == status then return true end end
   return false
 end
+-- (31 Dec 2026, owner's picture: four "did not add" lines in a row) The names the game did not add, told once per event, in one line,
+-- when nobody is left to try for it.
+local notAdded = {}
+local function tellNotAdded()
+  local left = calendar.nextInvite()
+  for ref, names in pairs(notAdded) do
+    if not (left and left.ref == ref) then
+      notAdded[ref] = nil
+      if #names == 1 then ns.message(string.format(L("The game did not add %s to the calendar event %s. Invite them from the event window."), names[1], names.title))
+      else
+        local shown = table.concat(names, ", ", 1, math.min(#names, 8)) .. (#names > 8 and (" +" .. (#names - 8)) or "")
+        ns.message(string.format(L("The game did not add %d players to the calendar event %s: %s. Invite them from the event window."), #names, names.title, shown))
+      end
+    end
+  end
+end
 local function inviteStep(item, now)
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
@@ -1118,7 +1134,8 @@ local function inviteStep(item, now)
     if editable[item.ref] then editable[item.ref].invites = false end
   elseif state.tries >= 2 then
     state.step = "done"
-    ns.message(string.format(L("The game did not add %s to the calendar event %s. Invite them from the event window."), item.name, item.title))
+    notAdded[item.ref] = notAdded[item.ref] or { title = item.title }
+    table.insert(notAdded[item.ref], item.name)
   else
     state.tries = state.tries + 1
     state.step = "invited"
@@ -1185,7 +1202,7 @@ function calendar.onWorldClick(now)
     ns.message(string.format(L("Marked the in-game event %s as cancelled: its raid was cancelled on Discord."), item.title))
     return "marked"
   end
-  if work == "invite" then return inviteStep(item, now) end
+  if work == "invite" then local did = inviteStep(item, now); tellNotAdded(); return did end
   if work == "move" then return moveStep(item, now) end
   createAttempt = true
   ns.guardedCall = { name = "C_Calendar.AddEvent (Discord raid added by itself)" }

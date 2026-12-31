@@ -75,8 +75,8 @@ release goes first: waiting for them costs more than they bring.
 Seen in AdMob that day: not one ad request from Trash Pull in 7 days. Two causes, both on our side:
 
 1. **The store build asked for Google's test ads.** It is built for the update channel `game`, and only `production` counted as a store build
-   (`rewardedUnitFor`). Test ads pay nothing. Fixed in `mobile/src/ads/gameRewards.ts`. It is JavaScript only, so "Trash Pull small update"
-   (`.github/workflows/trash-pull-update.yml`) can send it to 1.3.5 without a new version on Google Play, on Kevin's yes.
+   (`rewardedUnitFor`). Test ads pay nothing. Fixed in `mobile/src/ads/gameRewards.ts`. It is JavaScript only, so it
+   can reach 1.3.5 together with the art update, without a new version on Google Play, on Kevin's yes to that update.
 2. **AdMob's European consent message covers the three other apps, not this one.** The game then most likely gets no answer from Google's consent check, and asks for no ad.
    AdMob > Privacy & messaging > European regulations: add Trash Pull, with https://guildedwow.com/trash-pull-privacy/ as its privacy policy.
 

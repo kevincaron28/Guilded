@@ -8,6 +8,7 @@ import { bossArtKey, raidKillCard, achievementUnlockedCard } from "./end-cards.j
 import { ACHIEVEMENT_CATALOGUE_VERSION, RETIRED_ACHIEVEMENT_IDS, SECRET_TAG, TIER_LABEL, achievementById, type AchievementDef } from "./achievements-catalogue.js";
 import { loadGeneratedAchievements } from "./game-achievements.js";
 import { RAID_CATALOG, RAID_NAME_HINTS, difficultyName, raidNameKey } from "./raid-progress.js";
+import { isBonusBoss } from "./raid-boards.js";
 import { plainChannelName, type ChannelLike, type Postable } from "./wow-chat.js";
 
 // Raid chat congratulation cards (owner request, 15 December 2026: "in the raid chat we should have a card to congratulate boss kills
@@ -104,7 +105,7 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
   if (!kill || now.getTime() - kill.killedAt.getTime() > KILL_CHEER_MAX_AGE_MS) return false;
   const lang = settings?.language === "fr" ? "fr" : "en";
   const catalog = RAID_CATALOG[kill.instanceId];
-  // A raid whose ids are only partly known (Hyjal Summit) still gets its known names on the card, and its "x/13 this week" count.
+  // A raid whose ids are only partly known still gets its known names on the card, and its "x/13 this week" count.
   const hint = catalog ? undefined : RAID_NAME_HINTS[kill.instanceId];
   const hintBoss = hint?.bosses[kill.encounterId];
   const englishBoss = catalog?.bosses[kill.encounterId]?.en ?? hintBoss ?? kill.bossName;
@@ -115,7 +116,7 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
   let progress: { done: number; total: number } | null = null;
   if (catalog) {
     const week = await db.raidKill.findMany({ where: { ...same, killedAt: { gte: new Date(kill.killedAt.getTime() - WEEK_MS), lte: kill.killedAt } }, select: { encounterId: true }, take: 200 });
-    const bosses = new Set(Object.keys(catalog.bosses).map(Number));
+    const bosses = new Set(Object.keys(catalog.bosses).map(Number).filter((id) => !isBonusBoss(kill.instanceId, id)));
     progress = { done: new Set([...week.map((row) => row.encounterId), kill.encounterId].filter((id) => bosses.has(id))).size, total: bosses.size };
   } else if (hint) {
     // Every encounter of a raid instance is a boss, so the distinct encounters killed this week count even where an id is still unknown.

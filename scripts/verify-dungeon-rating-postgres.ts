@@ -96,7 +96,7 @@ export async function verifyDungeonRatingPostgres(db: PrismaClient, guildId: str
   assert.equal(participation.results[1]?.points, 48, "second clear rounds the combined 95-point award once");
   assert.equal(participation.results[2]?.points, 120, "a separate wing has a fresh account counter");
   assert.deepEqual((await records(db, guildId, null)).map(row => row.dungeonName),
-    ["Scarlet Monastery: graveyard", "Scarlet Monastery: library"]);
+    ["Scarlet Monastery: Graveyard", "Scarlet Monastery: Library"]);
   const before = await db.dungeonPointTransaction.count({ where: { seasonId: fair.id } });
   await db.$transaction(tx => importDungeonRuns(tx, guildId, [fairInput("fair-library", "Arcanist Doan", 4000)],
     characters, "release-test", null, new Date((fairStart + 6000) * 1000)));

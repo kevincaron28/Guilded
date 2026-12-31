@@ -101,6 +101,13 @@ describe("loadAnywhere", () => {
     expect(data.runs.map((row) => [row.runRef, row.publicOk])).toEqual([["A", true], ["B", false], ["C", true]]);
   });
 
+  it("names the wing of a run on a map with several", async () => {
+    const spire = { runRef: "S", guildId: "g1", dungeonName: "Blackrock Spire", instanceId: 229, difficultyId: 0, state: "COMPLETED", durationSec: 2016, startedAt: new Date("2026-12-28T20:13:00Z"),
+      endedAt: new Date("2026-12-28T20:47:00Z"), players: [{ character: "Kev", deaths: 0 }], competitionData: { encounters: [{ id: 275, name: "Overlord Wyrmthalak", success: true }] } };
+    const data = await loadAnywhere({ ...db, dungeonRun: { findMany: async () => [spire] } } as never, "u1");
+    expect(data.runs.map((row) => row.dungeonName)).toEqual(["Lower Blackrock Spire"]);
+  });
+
   it("marks runs of a character an officer took off the public pages, looked up by the run's name", async () => {
     let asked: string[] = [];
     const data = await loadAnywhere({ ...db, publicBoardHide: { findMany: async ({ where }: { where: { nameKey: { in: string[] } } }) => {

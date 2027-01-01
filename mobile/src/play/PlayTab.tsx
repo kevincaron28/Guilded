@@ -49,7 +49,7 @@ const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { lang: Lang; guild?: GuildState; /** Trash Pull: its own painted door (handed in, so the Guilded app does not carry its pictures) and the way back to the home. */ door?: typeof CryptDoor; onExit?: () => void;
+export function PlayTab({ lang, guild, friends, wear, race, onExit, door: Door }: { /** Trash Pull: the weekly race while it is open, in the weekly crypt's place (game/RacePage.tsx). */ race?: { label: string; sub: string; onPress: () => void } | null; lang: Lang; guild?: GuildState; /** Trash Pull: its own painted door (handed in, so the Guilded app does not carry its pictures) and the way back to the home. */ door?: typeof CryptDoor; onExit?: () => void;
   /** Trash Pull 1.4: my friends' names (game/boards.ts friendNames): their rows show first on the guild board. */
   friends?: Set<string>;
   /** What a hero wears from Trash Pull's shop (looks only). */
@@ -230,7 +230,7 @@ export function PlayTab({ lang, guild, friends, wear, onExit, door: Door }: { la
         streak={view && view.member && view.streak.current > 0 ? w(lang, "streak", { n: view.streak.current }) : localStreak > 0 ? w(lang, "playStreak", { n: localStreak }) : null}
         hero={hero} onHero={(id) => { setHero(id); setPlayAs(null); }} locked={door?.kind === "resume"} chars={chars} playAs={playAs} onPlayAs={(ch) => { setPlayAs(ch); setHero(ch.hero); }}
         main={door?.kind === "resume" ? { label: w(lang, "resume"), sub: w(lang, "resumeAt", { time: clock(resumeSeconds) }), onPress: startDaily } : door?.kind === "start" ? { label: w(lang, "start"), sub: w(lang, "oneRun"), onPress: startDaily } : practice}
-        second={[...(played ? [practice] : []), ...(weekly ? [{ key: "weekly", label: w(lang, "weekly"), onPress: startWeekly, sub: weekly.gift ? `${weekly.shinies ? `${sh(lang, "gain", { n: weekly.shinies })}. ` : ""}${w(lang, "weeklyGift", { embers: weekly.gift })}` : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST }) }] : [])]}
+        second={[...(played ? [practice] : []), ...(race ? [{ key: "race", ...race }] : weekly ? [{ key: "weekly", label: w(lang, "weekly"), onPress: startWeekly, sub: weekly.gift ? `${weekly.shinies ? `${sh(lang, "gain", { n: weekly.shinies })}. ` : ""}${w(lang, "weeklyGift", { embers: weekly.gift })}` : weekly.chest ? w(lang, "weeklyBest", { score: weekly.best.toLocaleString() }) : w(lang, "weeklyNote", { embers: WEEKLY_CHEST }) }] : [])]}
         note={why ? w(lang, why) : null} error={error}
         done={door?.kind === "done" ? <Card><Text style={common.heroTitle}>{w(lang, "doneToday")}</Text><Text style={styles.big}>{w(lang, "yourScore", { score: door.mine.score.toLocaleString() })}</Text>
           <Text style={common.muted}>{clock(door.mine.seconds)} · {door.mine.kills} {w(lang, "kills").toLowerCase()}{door.mine.won ? ` · ${w(lang, "bossDown")}` : ""}</Text></Card> : null}

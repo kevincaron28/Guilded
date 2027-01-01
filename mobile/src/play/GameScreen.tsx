@@ -160,7 +160,7 @@ const MUSIC_CREDIT = "Music: \"Heated Lands\", \"Showdown of Misdeeds\" and \"Ca
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
 export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, tutorial, makeSession }: {
-  lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
+  lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; /** The run is over: its score and its log. */ onScore: (score: number, log: string) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
   playerName?: string | null;
   /** Campaign stages: the campaign shows its own result (stars, experience, loot) instead of the score screen. */
@@ -326,7 +326,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     saveLocal();
     const score = scoreOf(run);
     setResult({ run, score, gaveUp, mode: session.mode, practiceBest, day: session.day });
-    onScore(score);
+    onScore(score, session.log);
     setPhase("result");
     void sendEnd();
   }, [session, sound, saveLocal, setPhase, sendEnd, practiceBest, onScore, onFinish]);

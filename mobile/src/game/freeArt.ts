@@ -40,6 +40,7 @@ export const TITLE_MARK: Readonly<Record<string, GlyphName>> = {
   frostbitten: "season_frost", snow_puller: "season_frost", icebreaker: "forge", blizzard_tank: "tank", frost_monarch: "crown", frostfall_legend: "season_frost",
   day_one: "star", headliner: "star", great_puller: "crown", sweeper: "damage", opening_act: "gift", front_row: "gift", early_bird: "coin_g", old_faithful: "heart",
   last_standing: "skull", crypt_regular: "skull", horde_breaker: "damage", warden_breaker: "unlock", tidebreaker: "damage",
+  crypt_racer: "skull", crypt_champion: "crown",
   emberborn: "season_embers", ash_walker: "season_embers", flamecaller: "streak", cinder_tank: "tank", ember_monarch: "crown", kindled: "streak", night_burner: "streak",
   supporter: "heart", dragonfire: "streak",
   window_shopper: "coin_g",

@@ -48,6 +48,9 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   // Ember Night, the Season of Embers' event (game/events.ts)
   { id: "kindled", name: t("Kindled", "Attisé") },
   { id: "night_burner", name: t("Night Burner", "Brûleur de nuit") },
+  // the weekly crypt race (game/race.ts)
+  { id: "crypt_racer", name: t("Crypt Racer", "Coureur de crypte") },
+  { id: "crypt_champion", name: t("Crypt Champion", "Champion de la crypte") },
   // the shop, for embers (game/shop.ts)
   { id: "window_shopper", name: t("Window Shopper", "Lèche-vitrine") },
   // the supporter pack

@@ -7,7 +7,7 @@ import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
 import { warmGame, warmShop } from "../play/skiaReady";
 import { loadPrefs, readSoundOn } from "../play/save";
-import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
+import { ARENAS, BOSSES, ENGINE_VERSION, HEROES, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { GAME_FONT, HAS_GAME_FONT, TITLE } from "../play/font";
 import { useFonts } from "expo-font";
@@ -31,6 +31,9 @@ import { GoldButton, Panel, say, type Medallion } from "./gameKit";
 import { CRYPT_SCENE, HEADLINER_ART } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
 import { ShopPage } from "./ShopPage";
+import { RacePage } from "./RacePage";
+import { rw } from "./race";
+import { useRace } from "./useRace";
 import { SHOP_ART } from "./shopArt";
 import type { Outfit } from "./shop";
 import { shinies } from "./shinies";
@@ -85,9 +88,9 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | "shop" | `event:${string}` | "festival";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | "shop" | "race" | `event:${string}` | "festival";
 /** The pages painted from edge to edge, with their own way back: they keep clear of the phone's bars themselves. */
-const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights", "shop"]);
+const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights", "shop", "race"]);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -175,6 +178,10 @@ export function GameApp({ origin }: { origin: string }) {
   // the online hub opens with the game: friends see me online, invites arrive on any page
   const link = useLink();
   useShinies(link, setAccount);
+  useRace(link, setAccount);
+  const race = link.race, racer = race && HEROES.find((h) => h.id === race.hero), triesLeft = race ? race.max - race.tries : 0;
+  const raceDoor = link.raceOpen ? { label: rw(lang, "title"), onPress: () => setPage("race"),
+    sub: !race || !racer ? rw(lang, "doorPlain") : triesLeft ? rw(lang, "door", { hero: racer.name[lang], n: triesLeft }) : rw(lang, "doorDone", { total: race.total.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA") }) } : null;
   const online = link.friends.filter((f) => f.state === "friend" && f.st && f.st !== "off").length;
   const requests = link.friends.filter((f) => f.state === "in").length;
   // cloud save: back to the menu with changed heroes uploads them
@@ -205,7 +212,7 @@ export function GameApp({ origin }: { origin: string }) {
     const sub = Linking.addEventListener("url", ({ url }) => open(url));
     return () => sub.remove();
   }, []);
-  useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : "home"));
+  useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : page === "race" ? "daily" : "home"));
   // Testers Community report (13 December 2026): one Back on the home screen closed the game. Now the first press shows a
   // short notice and only a second press within two seconds leaves (the same rule as the Guilded phone app).
   useEffect(() => {
@@ -249,9 +256,10 @@ export function GameApp({ origin }: { origin: string }) {
   const nav: Nav = { friends: online, requests, go: (where) => { setStart(undefined); setFriendCode(undefined); if (where === "fights" || where === "friends") setPage(where); else openCampaign(where); } };
 
   let body;
-  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} wear={(h) => shownOutfit(account, h)} door={CryptDoor} onExit={() => setPage("home")} />;
+  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} wear={(h) => shownOutfit(account, h)} race={raceDoor} door={CryptDoor} onExit={() => setPage("home")} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} nav={{ ...nav, go: (where) => { setHomeHero(null); nav.go(where); } }} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "race") body = <RacePage lang={lang} wear={(h) => shownOutfit(account, h)} onExit={() => setPage("daily")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "shop") body = <ShopPage lang={lang} hero={homeHero ?? save?.hero ?? "warrior"} onExit={() => setPage("home")} onTry={(hero) => { setHomeHero(hero); openCampaign("go"); }} />;
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
@@ -275,7 +283,7 @@ export function GameApp({ origin }: { origin: string }) {
       <StatusBar style="light" />
       <View style={{ flex: 1 }}>{body}</View>
       {page === "home" && sheet && account ? <DailySheet lang={lang} account={account} portrait={PORTRAITS[save?.hero ?? "warrior"] ?? PORTRAITS["warrior"]!} today={gameDay()} given={sheet.given} onClaim={claimToday} onClose={() => setSheet(null)} /> : null}
-      {page !== "daily" && page !== "campaign" ? <InviteBanner lang={lang} onJoin={joinParty} /> : null}
+      {page !== "daily" && page !== "campaign" && page !== "race" ? <InviteBanner lang={lang} onJoin={joinParty} /> : null}
     </ImageBackground>
   );
 }

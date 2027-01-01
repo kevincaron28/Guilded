@@ -42,9 +42,10 @@ describe("body layout", () => {
     const names = (report: { text: string }[]) => report.map((r) => r.text).filter((t) => /^Player \d+$/.test(t));
     const party = (n: number) => Array.from({ length: n }, (_, i) => row(`Player ${i}`, "Druid", "DPS"));
     const draw = async (n: number, strip = "Season 2") => renderBodyCard(await base({ tiles: [{ value: "1", label: "x" }], strip, sections: [{ title: "Party", rows: party(n), moreLabel: "more", wrap: true }] }));
-    for (const n of [1, 3, 4, 5, 6, 10]) {
+    for (const n of [1, 3, 4, 5, 6, 8]) {
       const card = await draw(n);
       expect(names(card.report), `${n} players`).toHaveLength(n);
+      expect(card.report.filter((r) => r.text === "Druid")).toHaveLength(n); // the line under each name stays (owner, 1 January 2027: nothing lost)
       expect(card.report.some((r) => /^\+\d/.test(r.text))).toBe(false);
       assertCardRules(card.report);
       expect(await dims(card.png)).toEqual({ width: 1200, height: 630 });
@@ -52,6 +53,13 @@ describe("body layout", () => {
     const raid = await draw(15), shown = names(raid.report).length;
     expect(raid.report.some((r) => r.text === `+${15 - shown} more`)).toBe(true);
   }, 20_000);
+
+  it("keeps the one wide panel, and every word of it, when a row is too long for half the card", async () => {
+    const long = "Level 60 · Night Elf Hunter · Doomhowl · Quebec Gold, the whole Discord";
+    const card = await renderBodyCard(await base({ tiles: [{ value: "1", label: "x" }], strip: "s", sections: [{ title: "Characters", rows: Array.from({ length: 8 }, (_, i) => row(`Player ${i}`, long)), more: 2, moreLabel: "more", wrap: true }] }));
+    expect(card.report.filter((r) => r.text === long)).toHaveLength(3);
+    expect(card.report.some((r) => r.text === "+7 more")).toBe(true);
+  });
 
   it("is 1200 x 630 when it is not cut to its content (the website's share images)", async () => {
     const card = await renderBodyCard(await base({ sections: [{ rows: [row("A")] }] }));

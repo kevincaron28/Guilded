@@ -58,7 +58,7 @@ export interface LadderVisual { columns: LadderColumn[]; boards: LadderBoard[];
  * a list or grid for several). Every field after `footer` is optional so card definitions queued before
  * it existed still draw: without `unlocks` the two-column layout above is used.
  */
-export interface ScoreCard { eyebrow?: string; title: string; subtitle: string; stats: CardStat[]; rowsLabel?: string; rows?: CardRow[]; badges?: CardBadge[]; footer: string;
+export interface ScoreCard { eyebrow?: string; title: string; subtitle: string; stats: CardStat[]; rowsLabel?: string; rows?: CardRow[]; /** Rows the list has beyond `rows`: counted in its last "+N" row. */ rowsMore?: number; badges?: CardBadge[]; footer: string;
   /** Added at delivery from Discord, never stored: a base64 PNG avatar and the member's highest role. */
   portrait?: string; rank?: { label: string; color: string };
   unlocks?: CardUnlock[]; unlocksMore?: number; moreLabel?: string; progress?: CardProgress; tierCounts?: CardTierCount[];
@@ -149,6 +149,7 @@ export interface DungeonCardMember { name: string; color: string; role?: "TANK" 
   score?: string | undefined; scoreNote?: string | undefined;
   /** 9.3.2: the player's level, the score this run added to their season score (0 when it added nothing) and their season total. Only set when the bot knows them: never estimated. */
   level?: number | undefined; gain?: number | undefined; total?: number | undefined;
+  /** The class in words, for the website's run page. */ className?: string | undefined;
   /** 9.1: the addon's name for this player, so delivery can find the guild character's Armory picture (card-portraits.ts). */
   character?: string | undefined;
   /** 9.3: the guild the recorder's game client showed for a player outside this server's guild (display text only: clipped, never used for links, ranking or matching). */
@@ -166,7 +167,9 @@ export interface DungeonVisual { theme: DungeonArtTheme; party: DungeonCardMembe
   /** The traced outline of the death map's floor: walked cells of a 200 x 200 grid (key = column * 200 + row), see dungeon-map-grid.ts. */
   mapOutline?: { map: number; cells: number[] };
   /** A PvP group (pvp-group-post.ts): the PvP icon and a two-column party; `waiting` is the ready-made waiting-list line, `levelLabel` the word before a level. */
-  pvp?: { waiting?: string; levelLabel: string } }
+  pvp?: { waiting?: string; levelLabel: string };
+  /** The website's run page (run-page-card.ts): its own two lines of facts, its bottom line, a class column, and two columns of names for a party over five. Never set on a Discord card. */
+  page?: { facts: string; detail: string; strip: string; levelLabel: string; classLabel: string } }
 
 const fontfile = fileURLToPath(new URL("../../site/fonts/source-serif-latin.ttf", import.meta.url));
 export const CARD_CACHE_BYTES = 8 * 1024 * 1024;

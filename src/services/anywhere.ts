@@ -185,7 +185,7 @@ export function profileCard(person: AnywherePerson, data: AnywhereData, options:
     name: character.name, color: classColor(canonicalClass(character.className) ?? character.className), sub: characterSub(character, lang, share),
     ...(character.isMain ? { right: say(lang, "Main", "Principal"), rightTone: "gold" as const } : {})
   }));
-  if (characters.length > CHARACTER_ROWS) rows.push({ name: say(lang, `+${characters.length - CHARACTER_ROWS} more`, `+${characters.length - CHARACTER_ROWS} de plus`) });
+  const rowsMore = Math.max(0, characters.length - CHARACTER_ROWS);
   return {
     eyebrow: say(lang, "Guilded profile", "Profil Guilded"),
     title: drawable(person.name) ? person.name : say(lang, "Guilded member", "Membre Guilded"),
@@ -197,7 +197,7 @@ export function profileCard(person: AnywherePerson, data: AnywhereData, options:
       { label: say(lang, "Dungeons cleared", "Donjons terminés"), value: cap(done.length, runs.length), accent: "gold" },
       { label: say(lang, "Deathless", "Sans mort"), value: cap(done.filter((run) => run.deaths === 0).length, runs.length), accent: "green" }
     ],
-    ...(rows.length ? { rowsLabel: say(lang, "Characters", "Personnages"), rows } : {}),
+    ...(rows.length ? { rowsLabel: say(lang, "Characters", "Personnages"), rows, rowsMore, moreLabel: say(lang, "more", "de plus") } : {}),
     ...(person.portrait ? { portrait: person.portrait } : {}),
     footer: options.footer
   };
@@ -231,7 +231,7 @@ export function runsCard(person: AnywherePerson, data: AnywhereData, options: { 
       { label: say(lang, "Deathless", "Sans mort"), value: cap(done.filter((run) => run.deaths === 0).length, runs.length), accent: "green" },
       ...(fastest ? [{ label: say(lang, "Fastest clear", "Plus rapide"), value: formatDuration(fastest.durationSec!), note: runLabel(fastest, lang) }] : [])
     ],
-    ...(runs.length ? { rowsLabel: say(lang, "Newest runs", "Derniers donjons"), rows: runs.slice(0, ANYWHERE_RUN_ROWS).map((run) => runRow(run, lang)) } : {}),
+    ...(runs.length ? { rowsLabel: say(lang, "Newest runs", "Derniers donjons"), rows: runs.slice(0, ANYWHERE_RUN_ROWS).map((run) => runRow(run, lang)), moreLabel: say(lang, "more", "de plus") } : {}),
     ...(person.portrait ? { portrait: person.portrait } : {}),
     footer: options.footer
   };
@@ -241,5 +241,6 @@ export function runsCard(person: AnywherePerson, data: AnywhereData, options: { 
 export function cardText(card: ScoreCard): string {
   const lines = [`**${card.title}** · ${card.subtitle}`, card.stats.map((stat) => `${stat.label}: ${stat.value}`).join(" · ")];
   for (const row of card.rows ?? []) lines.push(`• ${row.name}${row.sub ? ` (${row.sub})` : ""}${row.right ? `: ${row.right}` : ""}`);
+  if (card.rowsMore) lines.push(`• +${card.rowsMore} ${card.moreLabel ?? ""}`.trimEnd());
   return lines.join("\n").slice(0, 1900);
 }

@@ -9,6 +9,9 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- The event window's choices (31 Dec 2026)
+  -- A raid's hours when it has a planned end (31 December 2026)
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
@@ -173,6 +176,7 @@ local FR = {
   ["scores from recorded dungeon runs"] = "scores des donjons enregistr\195\169s",
   ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Tes r\195\169ponses arrivent sur Discord avec le prochain envoi du compagnon ; les inscriptions Discord s'affichent ici apr\195\168s la mise \195\160 jour du classement.",
   ["Sign up"] = "S'inscrire",
+  ["Tentative"] = "Provisoire",
   ["Race to 60"] = "Course au 60",
   ["Guild events in the Guilded tab: joins"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : arriv\195\169es",
   ["Guild events in the Guilded tab: leaves"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : d\195\169parts",
@@ -336,6 +340,9 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- The event window's choices (31 Dec 2026)
+  -- A raid's hours when it has a planned end (31 December 2026)
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
@@ -485,6 +492,7 @@ local DE = {
   ["Alert me for"] = "Mich benachrichtigen f\195\188r",
   ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Deine Antworten kommen mit dem n\195\164chsten Upload des Companions zu Discord; Discord-Anmeldungen erscheinen hier, sobald die Rangliste aktualisiert ist.",
   ["Sign up"] = "Anmelden",
+  ["Tentative"] = "Vorl\195\164ufig",
   ["Race to 60"] = "Rennen auf 60",
   ["Guild events in the Guilded tab: joins"] = "Gildenereignisse im Guilded-Tab: Beitritte",
   ["Guild events in the Guilded tab: leaves"] = "Gildenereignisse im Guilded-Tab: Austritte",
@@ -972,6 +980,9 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- The event window's choices (31 Dec 2026)
+  -- A raid's hours when it has a planned end (31 December 2026)
+  -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
   -- 31 Dec 2026: answers shared between guildmates in game (Modules/SignupSync.lua).
   -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
@@ -1121,6 +1132,7 @@ local ES = {
   ["Alert me for"] = "Avisarme de",
   ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Tus respuestas llegan a Discord con la pr\195\179xima subida del companion; las inscripciones de Discord aparecen aqu\195\173 cuando se actualiza la clasificaci\195\179n.",
   ["Sign up"] = "Inscribirme",
+  ["Tentative"] = "Provisional",
   ["Race to 60"] = "Carrera al 60",
   ["Guild events in the Guilded tab: joins"] = "Eventos de hermandad en la pesta\195\177a Guilded: entradas",
   ["Guild events in the Guilded tab: leaves"] = "Eventos de hermandad en la pesta\195\177a Guilded: salidas",

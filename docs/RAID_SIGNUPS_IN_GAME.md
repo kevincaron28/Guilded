@@ -18,6 +18,13 @@ screens, the raid page first. For the version after 10.4.0.
 `addon/Guilded/Modules/RaidSignup.lua` (`M.board`, `M.buildPage`). Pictures of the page: `node scripts/guilded-preview/dump.mjs OUT "page-signups*"`,
 then `python3 scripts/guilded-preview/render.py OUT OUT`.
 
+## Beside the game's calendar
+
+Opening a guild event in the game's calendar shows the same list in a panel beside it, with the role, Coming, Maybe, Can't and I'll be late, and a
+button to the raid page. The line under its title gives the raid's core, and the hours when it has an end. The player who made the event gets the list too.
+Guilded's own choices (core, loot, leader) show only while Discord has no raid for the event: afterwards they are set on Discord, and the panel used
+to say "Core: none (open raid)" beside a core's raid. A new event that is still being written shows no list. An event Discord does not know keeps the small panel with the answer only (`M.refreshPanel`). Pictures: scenes `calendar-signups*`.
+
 ## What the bot sends
 
 `upcomingRaidsForAddon` (`src/services/calendar-sync.ts`), written by `companion/standings-format.mjs`. Older addons ignore the new parts.
@@ -25,9 +32,14 @@ then `python3 scripts/guilded-preview/render.py OUT OUT`.
 | Field | What |
 | --- | --- |
 | `signups[n][7] = "L"` | this player said they will be late |
+| `endAt` | the planned end, only when the raid has one (`Raid.plannedEndAt`, [RAID_TIMES.md](RAID_TIMES.md)) |
 | `seats = { t, h, d, m, r }` | tanks, healers, all DPS, melee, ranged; only those an officer set |
 | `crew = { ... }` | private core raids only: the core's players, the only ones besides the sign-ups the addon may tell that raid to |
 | `silent = { ... }` | private core raids only: the core's players, the bench apart, with no answer yet |
+
+With `endAt` the raid page, its card, the panel beside the calendar and `/guilded signups` read "20:00 to 23:00"; without it they show the start as
+before. The game's own calendar only takes a start, and Guilded does not write the end into the event's description, where a later change would
+leave it wrong.
 
 `silent` and `crew` are made only for a private core raid and taken off any raid that goes to the whole guild, also when an officer presses Recruit
 between the two reads of one answer (`src/companion-api.ts`, `withoutCoreNames`).
@@ -62,4 +74,5 @@ kept, so the core stops waiting for them.
   allows it, so nothing here depends on it.
 
 - The page itself on WoW Forever: long names, French, a 40-player raid, window scales 80% to 120%.
-- "See who's coming" beside the game's own event window opens the page on that raid.
+- The panel beside the game's own event window, on WoW Forever's calendar: its place beside the window, a 40-player raid on a small screen, and
+  the event's maker seeing it beside Guilded's choices.

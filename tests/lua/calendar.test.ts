@@ -374,6 +374,16 @@ describe("Calendar.lua answering an event (the Signups page)", () => {
     expect(none.run(`local r; NS.calendar.reply("501", "ACCEPTED", function(ok) r = ok end); return tostring(r)`)).toBe("false");
   });
 
+  it("reads a raid's planned end, also past midnight, and drops one that makes no sense (31 Dec 2026)", () => {
+    const s = withCalendar();
+    const end = (at: string, ends: string) => s.run(`GuildedRaids = { { id = "r1", title = "MC", at = "${at}", endAt = ${ends} } }
+      local r = NS.calendar.discordRaids()[1]; return tostring(r.endsAt and r.endsAt - r.at)`);
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-03T02:30:00.000Z"`)).toBe(String(3.5 * 3600));
+    expect(end("2026-10-02T23:00:00.000Z", "nil")).toBe("nil");
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-02T22:00:00.000Z"`)).toBe("nil");
+    expect(end("2026-10-02T23:00:00.000Z", `"2026-10-10T22:00:00.000Z"`)).toBe("nil");
+  });
+
   it("passes the bot's signup list through discordRaids", () => {
     const s = withCalendar();
     s.run(`GuildedRaids = { { id = "r1", title = "MC", at = "2026-10-02T18:00:00.000Z", core = "", note = "", signups = { { "Ann", "T", "WARRIOR", "S", 5 } } } }`);
@@ -511,6 +521,64 @@ describe("Calendar.lua event details and the Create Event panel", () => {
     expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: Pull Before Ready");
     s.run('NS.calendar.cyclePanel("core")');
     expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: none | Loot: MS > OS | Lead: volunteer");
+  });
+
+  // Frames that keep what is set on them, and named ones as globals, like the game's.
+  const NAMED = String.raw`
+    local function region()
+      local r = { shown = true, text = "" }
+      setmetatable(r, { __index = function() return function(self) return self end end })
+      function r:SetText(t) self.text = t end
+      function r:GetText() return self.text end
+      function r:Show() self.shown = true end
+      function r:Hide() self.shown = false end
+      function r:IsShown() return self.shown end
+      function r:CreateFontString() return region() end
+      return r
+    end
+    function CreateFrame(_, name) local f = region(); if name then _G[name] = f end return f end
+  `;
+
+  // 31 Dec 2026, seen in game: "Core: none (open raid)" beside an event of Pull Before Ready, whose core only Discord sets.
+  it("shows the choices for an event the bot still has to make a raid of, never for a raid Discord has", () => {
+    const s = withCalendar();
+    s.run(`${NAMED} GuildedLoot = { cores = { { name = "Pull Before Ready" } } }
+      function UnitName() return "Kevin" end
+      BOX_TEXT, INFO = "", { title = "Chillhowl 10", description = "" }
+      CalendarCreateEventDescriptionEdit = { GetText = function() return BOX_TEXT end, SetText = function(_, t) BOX_TEXT = t end }
+      C_Calendar.GetEventInfo = function() return INFO end
+      WINDOW = CreateFrame("Frame"); WINDOW.mode = "create"
+      function open(mode) WINDOW.mode = mode; NS.calendar.showPanel(WINDOW); return tostring(GuildedCalendarPanel:IsShown()) end`);
+    expect(s.run('return open("create")')).toBe("true");
+    // The maker opens the event again before the bot read it: the choices are still theirs to change.
+    expect(s.run('return open("edit")')).toBe("true");
+    // Guilded's own event names its raid: also when this player's list does not have it, so nothing is said about its core.
+    s.run(`INFO = { title = "Chillhowl 10", description = "[Guilded raid:raid_x]\\nGuilded raid - Pull Before Ready" }; BOX_TEXT = INFO.description`);
+    expect(s.run('return open("edit")')).toBe("false");
+    expect(s.run("return BOX_TEXT")).toBe("[Guilded raid:raid_x]\nGuilded raid - Pull Before Ready");
+    // An event made by hand, which the raid list knows by its title and time.
+    s.run(`INFO = { title = "Chillhowl 10", description = "" }; NS.raidSignup = { entryForOpenEvent = function() return { raidId = "raid_y", core = "Pull Before Ready" } end }`);
+    expect(s.run('return open("edit")')).toBe("false");
+    // A new event is never taken for the one that was open before.
+    expect(s.run('return open("create")')).toBe("true");
+    // Known to the game's calendar only.
+    s.run(`NS.raidSignup = { entryForOpenEvent = function() return { calendarOnly = true } end }`);
+    expect(s.run('return open("edit")')).toBe("true");
+    s.run(`NS.raidSignup = nil; C_Calendar.GetEventInfo = nil`);
+    expect(s.run('return open("edit")')).toBe("true");
+  });
+
+  it("says the whole guild sees the event when a core is picked for it", () => {
+    const s = withCalendar();
+    s.run(`${NAMED} GuildedLoot = { cores = { { name = "Pull Before Ready" } } }
+      BOX_TEXT = ""
+      CalendarCreateEventDescriptionEdit = { GetText = function() return BOX_TEXT end, SetText = function(_, t) BOX_TEXT = t end }
+      NS.calendar.showPanel(CreateFrame("Frame"))`);
+    expect(s.run("return GuildedCalendarPanel.hint:GetText()")).toContain("Click to change.");
+    s.run('NS.calendar.cyclePanel("core")');
+    expect(s.run("return GuildedCalendarPanel.hint:GetText()")).toBe("The whole guild sees a guild event. For a raid only the core sees, make it on Discord.");
+    s.run('NS.calendar.cyclePanel("core")');
+    expect(s.run("return GuildedCalendarPanel.hint:GetText()")).toContain("Click to change.");
   });
 
   it("never makes in game the Discord raid the bot made from an in-game event", () => {

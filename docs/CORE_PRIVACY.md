@@ -64,6 +64,8 @@ Every addon turns each raid of the feed's `raids` into a guild event, so a priva
 version. It is sent apart as `coreRaids`, to the core, those who answered, officers and raid leaders only. The addon version after 10.4.0 shows it on
 their Signups page, and the addon of whoever made the raid adds one player event that only the invited core sees.
 Between players it travels in whispers to the names on that raid's own list and nowhere else (`addon/Guilded/Modules/SignupSync.lua`, `docs/RAID_SIGNUPS_IN_GAME.md`).
+An officer who picks a core for an event they make by hand in the game's calendar gets a private raid on Discord, but the event itself is a guild event
+that the whole guild sees. The panel beside the window says so before the event is made (`calendar.showPanel`).
 A guild event made before this change stays until someone deletes it in game; it is no longer added again.
 
 Migration `20270515130000_core_raids_private`: `Raid.recruitingAt`, `Raid.recruitingBy`, `RaidCore.recruitPostChannelId`,

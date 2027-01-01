@@ -16,7 +16,7 @@ const ALL = ["Boss", "Ann", "Bob", "Cy", "Out"];
 const row = (name: string, role = "D", status = "S", at = NOW - 9000) => `{ "${name}", "${role}", "WARRIOR", "${status}", ${at}, "M" }`;
 const GUILD_RAID = (rows: string[], extra = "") => `{ id = "open1", title = "Onyxia's Lair", at = "${iso(200_000)}", core = "", note = "", signups = { ${rows.join(", ")} }${extra} }`;
 // Boss, Ann and Bob are the core; Cy is a pug who signed up; Out is a guildmate outside it.
-const CORE_RAID = (rows: string[], extra = "") => `{ id = "core1", title = "Secret night", at = "${iso(100_000)}", core = "Pull", note = "bring flasks", signups = { ${rows.join(", ")} }, silent = { "Bob" }, crew = { "Boss", "Ann", "Bob" }, make = true, invite = { "Ann", "Bob" }${extra} }`;
+const CORE_RAID = (rows: string[], extra = "") => `{ id = "core1", title = "Secret night", at = "${iso(100_000)}", endAt = "${iso(110_800)}", core = "Pull", note = "bring flasks", signups = { ${rows.join(", ")} }, silent = { "Bob" }, crew = { "Boss", "Ann", "Bob" }, make = true, invite = { "Ann", "Bob" }${extra} }`;
 
 function player(name: string, options: { app?: boolean; officer?: boolean; raids?: string; core?: string; stamp?: string } = {}): Player {
   const s = newLuaSession();
@@ -219,6 +219,8 @@ describe("SignupSync.lua: a core's own raid is private", () => {
     start(); wait(120);
     expect(seen(bob, "core1")).toBe("H:Ann M:Cy T:Boss silent:Bob");
     expect(bob.session.run(`local r = NS.calendar.coreRaids()[1]; return r.title .. "|" .. tostring(r.coreOnly) .. "|" .. tostring(r.make) .. "|" .. tostring(r.invite)`)).toBe("Secret night|true|nil|nil");
+    // The planned end comes along (10,800 seconds after the start).
+    expect(bob.session.run(`local r = NS.calendar.coreRaids()[1]; return tostring(r.endsAt and r.endsAt - r.at)`)).toBe("10800");
     expect(bob.session.run(`local r = DB.coreHandover.raids[1]; return tostring(r.make) .. tostring(r.invite) .. DB.coreHandover.from`)).toBe("nilnilBoss");
     // The guild's own list of raids never gets it.
     expect(bob.session.run(`return #NS.calendar.discordRaids()`)).toBe("1");

@@ -141,6 +141,26 @@ describe("a post typed while the bot was restarting", () => {
   });
 });
 
+describe("an invite channel the bot can't read", () => {
+  const db = (id: string) => ({ guildSettings: { findMany: async () => [{ guildId: "g1", inviteChannelId: id, guild: { discordId: "d1" } }] } }) as never;
+  it("names a deleted channel once and stops asking for it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetch = vi.fn(async () => { throw Object.assign(new Error("Unknown Channel"), { code: 10003 }); });
+    for (let hour = 0; hour < 3; hour++) expect(await rescueMissedPosts({ channels: { fetch } } as never, db("gone"))).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+  it("keeps trying a channel that is only closed to it, and says so once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetch = vi.fn(async () => { throw Object.assign(new Error("Missing Access"), { code: 50001 }); });
+    for (let hour = 0; hour < 3; hour++) await rescueMissedPosts({ channels: { fetch } } as never, db("closed"));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
 describe("the addon's list with many people waiting", () => {
   it("keeps the newest requests, not the oldest", () => {
     const rows = Array.from({ length: ADDON_INVITE_LIMIT + 5 }, (_, i) => ({ displayName: `Name ${i}`, createdAt: new Date(T0.getTime() + i * 60_000) }));

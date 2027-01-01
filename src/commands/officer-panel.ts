@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder,
-  type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember, type StringSelectMenuInteraction
+  type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
 import { prisma } from "../database.js";
 import { asLang, type Lang } from "../i18n.js";
@@ -9,6 +9,7 @@ import { officerId } from "../services/officer-buttons.js";
 import { formatRaidTime } from "../services/raid-time.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { recruitId } from "./core-recruit.js";
+import { asCommand, handleOfficerForm, seenAs } from "./officer-forms.js";
 import { handleOfficerButton, officerAccess } from "./officer-tools.js";
 import { handlePostSwitch } from "./post-switches.js";
 import type { Handler } from "./router.js";
@@ -40,7 +41,10 @@ export interface PanelTool {
   about: Text;
 }
 
-export interface PanelSubject { key: string; emoji: string; label: Text; about: Text; pick?: "raid" | "core"; tools: readonly PanelTool[]; typed?: readonly { path: string; about: Text }[]; recruit?: boolean }
+/** A button that first asks something, on a form or in a list (officer-forms.ts). */
+export type PanelForm = Pick<PanelTool, "key" | "emoji" | "label" | "about">;
+
+export interface PanelSubject { key: string; emoji: string; label: Text; about: Text; pick?: "raid" | "core"; tools: readonly PanelTool[]; forms?: readonly PanelForm[]; typed?: readonly { path: string; about: Text }[]; recruit?: boolean }
 
 // The six buttons of menus posted before 31 December 2026 keep their keys: promotions, dni, bank, raidkills, sync, held.
 export const PANEL_SUBJECTS: readonly PanelSubject[] = [
@@ -51,7 +55,7 @@ export const PANEL_SUBJECTS: readonly PanelSubject[] = [
       { key: "attendance", path: "/lead history", emoji: "🧾", label: { en: "Attendance", fr: "Présences" }, about: { en: "who came to each raid of the season", fr: "qui est venu à chaque raid de la saison" } },
       { key: "raidkills", path: "/lead raid-kills list", emoji: "💀", label: { en: "Boss kills", fr: "Boss vaincus" }, about: { en: "the latest kills, and the codes to correct one", fr: "les dernières victoires, et les codes pour en corriger une" } }
     ],
-    typed: [{ path: "/lead create", about: { en: "a new raid (a core's raids are made from the core)", fr: "un nouveau raid (ceux d'un core se créent depuis le core)" } }] },
+    forms: [{ key: "newraid", emoji: "➕", label: { en: "New raid", fr: "Nouveau raid" }, about: { en: "its name, day and time; it is posted with its signup buttons", fr: "son nom, son jour et son heure; il est publié avec ses boutons d'inscription" } }] },
   { key: "cores", emoji: "🛡️", label: { en: "Raid cores", fr: "Cores de raid" }, pick: "core", recruit: true,
     about: { en: "A core's players, loot method, dates, size and raids", fr: "Les joueurs d'un core, sa méthode de butin, ses dates, sa taille et ses raids" },
     tools: [
@@ -67,16 +71,17 @@ export const PANEL_SUBJECTS: readonly PanelSubject[] = [
       { key: "away", path: "/officer reports inactive", emoji: "💤", label: { en: "Not seen lately", fr: "Pas vus récemment" }, about: { en: "members away from the game", fr: "membres absents du jeu" } },
       { key: "dni", path: "/mod dni list", emoji: "🚫", label: { en: "Do not invite", fr: "Ne pas inviter" }, about: { en: "names the guild keeps out", fr: "les noms que la guilde n'invite pas" } }
     ],
-    typed: [{ path: "/mod warn", about: { en: "warn a member; also `timeout`, `kick`, `ban`", fr: "avertir un membre; aussi `timeout`, `kick`, `ban`" } }] },
+    forms: [{ key: "warn", emoji: "⚠️", label: { en: "Warn a member", fr: "Avertir un membre" }, about: { en: "sends them your reason and keeps it on record", fr: "lui envoie ta raison et la garde au dossier" } }],
+    typed: [{ path: "/mod timeout", about: { en: "mute a member for a while; also `kick` and `ban`", fr: "rendre un membre muet un moment; aussi `kick` et `ban`" } }] },
   { key: "points", emoji: "🏆", label: { en: "Points and bank", fr: "Points et banque" },
     about: { en: "Bank requests, stock, EPGP corrections", fr: "Demandes à la banque, stock, corrections EPGP" },
     tools: [
       { key: "bank", path: "/officer bank list", emoji: "🏦", label: { en: "Bank requests", fr: "Demandes à la banque" }, about: { en: "what members asked for", fr: "ce que les membres demandent" } },
       { key: "stock", path: "/officer bank stock", emoji: "📦", label: { en: "Bank stock", fr: "Stock de la banque" }, about: { en: "the minimums you want to keep", fr: "les minimums à garder" } }
     ],
-    typed: [
-      { path: "/lead award-ep", about: { en: "a raid's EP, approved with a button", fr: "les EP d'un raid, approuvés avec un bouton" } },
-      { path: "/lead epgp reverse", about: { en: "undo a point entry", fr: "annuler une entrée de points" } }
+    forms: [
+      { key: "raidep", emoji: "💠", label: { en: "A raid's EP", fr: "EP d'un raid" }, about: { en: "pick the raid, read who gets what, then approve", fr: "choisis le raid, lis qui reçoit quoi, puis approuve" } },
+      { key: "undo", emoji: "↪️", label: { en: "Undo a point entry", fr: "Annuler une entrée" }, about: { en: "pick the entry and say why; both stay in the history", fr: "choisis l'entrée et dis pourquoi; les deux restent dans l'historique" } }
     ] },
   { key: "dungeons", emoji: "🏰", label: { en: "Dungeons and sync", fr: "Donjons et synchro" },
     about: { en: "Held runs, stuck uploads, dungeon points", fr: "Runs retenues, envois bloqués, points de donjon" },
@@ -116,7 +121,7 @@ export interface PanelChoice { id: string; label: string; description?: string }
 export function officerSubjectMessage(guildId: string, subject: PanelSubject, lang: Lang, choices: readonly PanelChoice[] = []) {
   const colon = lang === "fr" ? " :" : ":";
   const recruit = { emoji: "📣", label: { en: "Recruit", fr: "Recruter" }, about: { en: "prepares the post, shows you a preview, then posts it", fr: "prépare le message, te montre l'aperçu, puis le publie" } } as const;
-  const lines = [...subject.tools, ...(subject.recruit ? [recruit] : [])].map((tool) => `${tool.emoji} **${tool.label[lang]}**${colon} ${tool.about[lang]}`);
+  const lines = [...subject.tools, ...(subject.forms ?? []), ...(subject.recruit ? [recruit] : [])].map((tool) => `${tool.emoji} **${tool.label[lang]}**${colon} ${tool.about[lang]}`);
   const pickLine = subject.pick === "raid"
     ? (choices.length ? (lang === "fr" ? "**Choisis un raid** pour ouvrir son menu : détails, verrou, annulation, inscriptions, recrutement." : "**Pick a raid** to open its menu: details, lock, cancel, signups, recruiting.") : (lang === "fr" ? "Aucun raid à venir." : "No upcoming raid."))
     : subject.pick === "core"
@@ -125,7 +130,7 @@ export function officerSubjectMessage(guildId: string, subject: PanelSubject, la
   const typed = (subject.typed ?? []).map((entry) => `\`${entry.path}\`${colon} ${entry.about[lang]}`);
   const embed = new EmbedBuilder().setColor(GOLD).setTitle(`${subject.emoji} ${subject.label[lang]}`)
     .setDescription([...(pickLine ? [pickLine, ""] : []), ...lines, ...(typed.length ? ["", lang === "fr" ? "**À taper**" : "**To type**", ...typed] : [])].join("\n"));
-  const buttons = subject.tools.map((tool) => new ButtonBuilder().setCustomId(panelId(guildId, tool.key)).setLabel(tool.label[lang]).setEmoji(tool.emoji).setStyle(ButtonStyle.Secondary));
+  const buttons = [...subject.tools, ...(subject.forms ?? [])].map((tool) => new ButtonBuilder().setCustomId(panelId(guildId, tool.key)).setLabel(tool.label[lang]).setEmoji(tool.emoji).setStyle(ButtonStyle.Secondary));
   if (subject.recruit) buttons.push(new ButtonBuilder().setCustomId(recruitId(guildId)).setLabel(recruit.label[lang]).setEmoji(recruit.emoji).setStyle(ButtonStyle.Primary));
   const components: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [];
   if (subject.pick && choices.length) components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(panelId(guildId, `pick-${subject.pick}`))
@@ -170,27 +175,6 @@ export async function executeOfficerPanel(interaction: ChatInputCommandInteracti
     : (lang === "fr" ? "Je ne peux pas écrire dans ce salon." : "I can't post in this channel.") });
 }
 
-/** The button seen as the command it stands for: that subcommand, with nothing typed but the given switches. */
-export function asCommand(button: ButtonInteraction, command: string, sub: string, group: string | null = null, flags: Record<string, boolean> = {}): ChatInputCommandInteraction {
-  const none = () => null;
-  const options = {
-    getSubcommand: () => sub, getSubcommandGroup: () => group, get: none, getString: none, getInteger: none, getNumber: none,
-    getBoolean: (name: string) => flags[name] ?? null, getUser: none, getMember: none, getChannel: none, getRole: none, getAttachment: none
-  };
-  return seenAs<object>(button, { commandName: command, options }) as unknown as ChatInputCommandInteraction;
-}
-
-/** The same interaction with some properties replaced. */
-function seenAs<T extends object>(target: T, changes: Record<string, unknown>): T {
-  return new Proxy(target, {
-    get(real, property) {
-      if (typeof property === "string" && property in changes) return changes[property];
-      const value = Reflect.get(real, property, real) as unknown;
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(real) : value;
-    }
-  });
-}
-
 /** Any step of "Recruit for a core" (its buttons, menus and form). */
 export const isCoreRecruitId = (customId: string) => customId.startsWith(OFFICER_PANEL_PREFIX) && customId.split(":")[2] === "recruit";
 
@@ -200,7 +184,7 @@ export async function panelCommand(tool: PanelTool): Promise<{ run: Handler; vie
   const [{ commands }, { legacyView, resolveCommand }] = await Promise.all([import("./index.js"), import("./router.js")]);
   const [command, ...rest] = tool.path.slice(1).split(" ") as [string, ...string[]];
   const sub = rest.at(-1)!, group = rest.length > 1 ? rest[0]! : null;
-  const view = (button: ButtonInteraction) => asCommand(button, command, sub, group, tool.flags);
+  const view = (button: ButtonInteraction) => asCommand(button, command, sub, group, { booleans: tool.flags ?? {} });
   const found = resolveCommand(commands, view({} as ButtonInteraction));
   const run = found.handler
     ?? (found.legacy === "setup" ? (await import("./setup.js")).executeSetup : found.legacy === "config" ? (await import("./settings.js")).executeConfig
@@ -212,13 +196,15 @@ export async function panelCommand(tool: PanelTool): Promise<{ run: Handler; vie
 export interface PanelDeps { db: typeof prisma; command: typeof panelCommand; open(interaction: ButtonInteraction): Promise<void> }
 const defaultPanelDeps: PanelDeps = { db: prisma, command: panelCommand, open: (interaction) => handleOfficerButton(interaction) };
 
-export async function handleOfficerPanel(interaction: ButtonInteraction | StringSelectMenuInteraction, deps: PanelDeps = defaultPanelDeps): Promise<void> {
+export async function handleOfficerPanel(interaction: ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction, deps: PanelDeps = defaultPanelDeps): Promise<void> {
   const [, guildId = "", key = ""] = interaction.customId.split(":");
   // The menu may be in a channel anyone can read, so the role is checked here before the command checks it again.
   if (!officerAccess(interaction)) {
     await interaction.reply({ content: "Only Officers and Guild Masters can use these tools. / Réservé aux officiers et au maître de guilde.", flags: MessageFlags.Ephemeral });
     return;
   }
+  if (await handleOfficerForm(interaction, guildId, key)) return;
+  if (interaction.isModalSubmit()) return;
   if (interaction.isStringSelectMenu()) {
     const kind = key === "pick-raid" ? "raid" : key === "pick-core" ? "core" : null;
     if (kind && interaction.values[0]) await deps.open(seenAs(interaction as unknown as ButtonInteraction, { customId: officerId(kind, interaction.values[0], "menu") }));

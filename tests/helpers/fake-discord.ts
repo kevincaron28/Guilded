@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- raw Discord payloads and discord.js internals */
 import { EventEmitter } from "node:events";
-import { ChannelType, Client, ClientUser, ComponentType, DiscordAPIError, GatewayIntentBits, PermissionFlagsBits, PermissionsBitField, type Guild } from "discord.js";
+import { ChannelType, Client, ClientUser, Collection, ComponentType, DiscordAPIError, GatewayIntentBits, PermissionFlagsBits, PermissionsBitField, type Guild } from "discord.js";
 
 // A pretend Discord: the real discord.js client over an in-memory API that refuses what Discord refuses (missing permissions,
 // hidden channels, role order, Community-only channel types, message limits). Nothing leaves the process.
@@ -322,13 +322,15 @@ export class FakeDiscord {
 type Values = Record<string, unknown>;
 export interface FakeInteraction { replies: any[]; last: any; interaction: any; click(customId: string, values?: string[]): Promise<any>; refusals: string[]; modals: any[]; /** First answers everyone in the channel can read. */ open: any[];
   /** A press on a component of `shown` (a sent or answered message), for handlers that main.ts calls by the id's prefix. */
-  press(shown: any, customId: string, values?: string[], ephemeral?: boolean): any }
+  press(shown: any, customId: string, values?: string[], ephemeral?: boolean): any;
+  /** The last form that was opened, sent with these texts, menu choices and picked member. */
+  submit(customId: string, texts: Record<string, string>, menus?: Record<string, string[]>, picked?: any): any }
 
 /** A slash command by a member: answers are checked against Discord's limits; clicks go to the reply's collector. */
 export function fakeCommand(discord: FakeDiscord, options: Values & { group?: string; sub?: string } = {}, userId = FAKE_OWNER_ID, channelId?: string): FakeInteraction {
   const guild = discord.guild;
   const collector = Object.assign(new EventEmitter(), { stop(reason?: string) { collector.emit("end", new Map(), reason); } });
-  const state: FakeInteraction = { replies: [], last: null, interaction: null, refusals: [], modals: [], open: [], click: async () => undefined, press: () => undefined };
+  const state: FakeInteraction = { replies: [], last: null, interaction: null, refusals: [], modals: [], open: [], click: async () => undefined, press: () => undefined, submit: () => undefined };
   const accept = (payload: any) => {
     const body = typeof payload === "string" ? { content: payload } : payload;
     const json = { ...(state.last ?? {}), ...body, ...(body.embeds ? { embeds: body.embeds.map((e: any) => e.toJSON?.() ?? e) } : {}), ...(body.components ? { components: body.components.map((c: any) => c.toJSON?.() ?? c) } : {}) };
@@ -361,13 +363,21 @@ export function fakeCommand(discord: FakeDiscord, options: Values & { group?: st
     options: { getSubcommand: () => options.sub ?? null, getSubcommandGroup: () => options.group ?? null, getString: typed("string"), getInteger: typed("integer"), getNumber: typed("number"), getBoolean: typed("boolean"),
       getChannel: typed("channel"), getRole: typed("role"), getUser: typed("user"), getMember: typed("member"), getAttachment: typed("attachment"), get: typed("any") }
   });
-  const component = (shown: any, customId: string, values?: string[], ephemeral = true) => make({ customId, values: values ?? [], message: { ...message, flags: { has: () => ephemeral } }, component: shown,
+  const component = (shown: any, customId: string, values?: string[], ephemeral = true) => make({ customId, values: values ?? [], message: { ...message, flags: { has: () => ephemeral } }, component: shown, isModalSubmit: () => false,
     isButton: () => shown.type === ComponentType.Button, isStringSelectMenu: () => shown.type === ComponentType.StringSelect, isRoleSelectMenu: () => shown.type === ComponentType.RoleSelect,
     isChannelSelectMenu: () => shown.type === ComponentType.ChannelSelect, isUserSelectMenu: () => shown.type === ComponentType.UserSelect, isAnySelectMenu: () => shown.type !== ComponentType.Button });
   state.press = (shown, customId, values, ephemeral = true) => {
     const part = (shown?.components ?? []).flatMap((row: any) => row.components).find((c: any) => c.custom_id === customId);
     if (!part) throw new Error(`"${customId}" is not on the message`);
     return component(part, customId, values, ephemeral);
+  };
+  state.submit = (customId, texts, menus = {}, picked) => {
+    const form = state.modals.at(-1);
+    if (form?.custom_id !== customId) throw new Error(`"${customId}" is not the open form (${form?.custom_id})`);
+    const boxes: string[] = form.components.map((label: any) => label.component.custom_id);
+    for (const name of [...Object.keys(texts), ...Object.keys(menus)]) if (!boxes.includes(name)) throw new Error(`"${name}" is not on the form`);
+    return make({ customId, message: null, isModalSubmit: () => true, isButton: () => false, isStringSelectMenu: () => false,
+      fields: { fields: new Map(boxes.map((name) => [name, {}])), getTextInputValue: (name: string) => texts[name] ?? "", getStringSelectValues: (name: string) => menus[name] ?? [], getSelectedUsers: () => new Collection(picked ? [[picked.id, picked]] : []) } });
   };
   state.click = async (customId, values) => {
     const shown = (state.last?.components ?? []).flatMap((row: any) => row.components).find((c: any) => c.custom_id === customId);

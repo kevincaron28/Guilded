@@ -84,6 +84,18 @@ for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board
   "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
   scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
 end
+-- Raid sign-up: a full 40-player raid, one nobody answered yet, one with no size set, and an event that is only in the game's calendar.
+local function signups(pick) return page("Signups", function() local view = NS.raidSignup.view; for _, e in ipairs(NS.raidSignup.events()) do if e.title == pick then NS.raidSignup.open(e) end end; assert(view.entry.title == pick, pick) end) end
+scene("page-signups-forty", signups("Onyxia's Lair"))
+scene("page-signups-empty", signups("Molten Core"))
+scene("page-signups-no-size", signups("Hyjal Summit"))
+scene("page-signups-calendar", page("Signups", function()
+  local db = NS.getDb()
+  local kept = db.calendarEvents
+  db.calendarEvents = { events = { { ref = "900", title = "Guild picnic", startsAt = NOW + 2 * DAY, invites = { { name = ROSTER[2][1], class = ROSTER[2][2], status = "ACCEPTED" }, { name = ROSTER[5][1], class = ROSTER[5][2], status = "ACCEPTED" }, { name = ROSTER[7][1], status = "TENTATIVE" }, { name = ROSTER[9][1], status = "DECLINED" } } } } }
+  for _, e in ipairs(NS.raidSignup.events()) do if e.calendarOnly then NS.raidSignup.open(e) end end
+  db.calendarEvents = kept
+end))
 -- Who runs which version, before anybody was heard and with a guild on three versions (two pages, asked a moment ago).
 scene("page-versions", page("Officer tools", function() press("Who runs which version") end))
 scene("page-versions-heard", page("Officer tools", function()

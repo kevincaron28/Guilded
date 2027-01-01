@@ -358,7 +358,9 @@ export function parseAddonExportDatabase(database, realm) {
       ...(answer.lead === true ? { lead: true } : {}),
       // (11 Dec 2026) Melee or ranged picked on the sign-up panel, and a role the addon guessed (class, talents) the player has not confirmed.
       ...(answer.kind === "M" || answer.kind === "R" ? { kind: answer.kind } : {}),
-      ...(answer.guessed === true ? { roleGuessed: true } : {})
+      ...(answer.guessed === true ? { roleGuessed: true } : {}),
+      // (31 Dec 2026) "I'll be late" switched on or off on the sign-up page.
+      ...(typeof answer.late === "boolean" ? { late: answer.late } : {})
     }));
 
   // (23 Dec 2026) Group finder answers given in game (addon Modules/GroupFinder.lua): Join as a role, or Leave, per group.

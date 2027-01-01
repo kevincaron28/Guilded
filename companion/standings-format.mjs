@@ -561,18 +561,25 @@ export function openRaidToLua(raid) {
 }
 
 // Who is down for a raid (bot raids only): { name, role T/H/D, class, status S/M/W, unix time, kind M/R or "" }, at most 40.
-// The sixth value (melee or ranged DPS, 7 Dec 2026) is new: older addons read the first five.
+// The sixth value (melee or ranged DPS, 7 Dec 2026) is new: older addons read the first five. A seventh, "L", only for a player who
+// said they will be late (31 Dec 2026).
 export function raidSignupsToLua(signups) {
   if (!Array.isArray(signups) || signups.length === 0) return "";
   const rows = signups.slice(0, 40)
     .filter((row) => row && typeof row.name === "string" && row.name)
-    .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")} }`);
+    .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")}${row.late === true ? ', "L"' : ""} }`);
   return rows.length ? `, signups = { ${rows.join(", ")} }` : "";
 }
 
 // One upcoming raid of GuildedRaids or GuildedCoreRaids. `make` and `invite` (core raids only): this player's addon makes the invite-only
 // in-game event, for these characters.
-const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidInviteToLua(raid)} },`;
+const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidSeatsToLua(raid.seats)}${raidOutToLua(raid.silent, "silent")}${raidInviteToLua(raid)} },`;
+// (31 Dec 2026) The seats of each role, only those an officer set: t tanks, h healers, d all DPS, m melee, r ranged. Older addons ignore it.
+export function raidSeatsToLua(seats) {
+  if (!seats || typeof seats !== "object") return "";
+  const parts = ["t", "h", "d", "m", "r"].filter((key) => Number.isInteger(seats[key]) && seats[key] >= 0).map((key) => `${key} = ${Math.min(seats[key], 100)}`);
+  return parts.length ? `, seats = { ${parts.join(", ")} }` : "";
+}
 function raidInviteToLua(raid) {
   if (raid.make !== true || !Array.isArray(raid.invite)) return "";
   const names = raid.invite.filter((name) => typeof name === "string" && name).slice(0, 60).map((name) => luaString(name.slice(0, 40)));
@@ -580,11 +587,11 @@ function raidInviteToLua(raid) {
 }
 
 // The names of who answered "can't come" (8 Dec 2026): the addon sets that player's own in-game calendar answer to Declined.
-// New field: older addons ignore it.
-export function raidOutToLua(out) {
+// New field: older addons ignore it. `silent` (31 Dec 2026, a core's own raid): who gave no answer yet, written the same way.
+export function raidOutToLua(out, field = "out") {
   if (!Array.isArray(out)) return "";
   const names = out.filter((name) => typeof name === "string" && name).slice(0, 40).map((name) => luaString(name.slice(0, 40)));
-  return names.length ? `, out = { ${names.join(", ")} }` : "";
+  return names.length ? `, ${field} = { ${names.join(", ")} }` : "";
 }
 
 // Public summary only: never copy signups, character names or officer notes into this feed.

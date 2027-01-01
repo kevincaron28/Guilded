@@ -625,6 +625,8 @@ local function readRaids(list, coreOnly)
         open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead,
         -- Who said "can't come" on Discord (names; 8 Dec 2026, missing from an older companion).
         out = type(raid.out) == "table" and raid.out or nil,
+        -- (31 Dec 2026) The seats of each role ({ t, h, d, m, r }, only those an officer set) and, on a core's own raid, who gave no answer yet.
+        seats = type(raid.seats) == "table" and raid.seats or nil, silent = coreOnly and type(raid.silent) == "table" and raid.silent or nil,
         coreOnly = coreOnly, make = coreOnly and raid.make == true or nil, invite = coreOnly and type(raid.invite) == "table" and raid.invite or nil }) end
   end
   table.sort(out, function(a, b) return a.at < b.at end)

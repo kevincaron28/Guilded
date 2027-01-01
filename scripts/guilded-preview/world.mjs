@@ -34,17 +34,30 @@ const board = { ...season("s2", "Season 2", "ACTIVE", 1, -15, 45), catalog, prov
 const core = { id: "core1", name: "Pull Before Ready", mode: "EPGP", separatePool: false, reserves: 1, baseGp: 100, minEp: 0, offspecPercent: 50,
   standings: ROSTER.slice(0, 12).map(([name], i) => ({ character: name, ep: 1840 - i * 97, gp: 210 + i * 31 })), accounts: {},
   roster: ROSTER.slice(0, 12).map(([name], i) => ({ name, member: name.split(" ")[0], role: i === 1 || i === 8 ? "TANK" : [0, 2, 5].includes(i) ? "HEALER" : "DPS", spot: i < 10 ? "main" : "bench", backup: false })) };
-const signup = (i, role, status, ago) => ({ name: ROSTER[i][0], role, class: ROSTER[i][1], status, at: NOW - ago * 3600, kind: role === "D" ? "R" : "" });
+// More invented names for a full 40-player list: they are in no roster above, as pugs and alts are not.
+const GUESTS = [["Selwyn Duskmere", "WARLOCK"], ["Ondine Rivecour", "PRIEST"], ["Kargath Stonejaw", "WARRIOR"], ["Liora Dawnstrider", "PALADIN"], ["Tamsin Reedfoot", "DRUID"], ["Bram Coalbeard", "HUNTER"],
+  ["Yvette Clairbois", "MAGE"], ["Zek Rustknife", "ROGUE"], ["Aurele Montclair", "MAGE"], ["Hilda Frostbraid", "SHAMAN"], ["Corvin Ashgrove", "WARLOCK"], ["Maelle Fontaine", "PRIEST"], ["Drogan Redmaw", "WARRIOR"], ["Fenn Quickarrow", "HUNTER"]];
+const RAIDERS = [...ROSTER, ...GUESTS];
+// role: T, H, M (melee) or R (ranged); status S, M or W; late: said they will be late.
+const signup = (i, role, status, ago, late) => ({ name: RAIDERS[i][0], role: role === "M" || role === "R" ? "D" : role, class: RAIDERS[i][1], status, at: NOW - ago * 3600,
+  ...(role === "M" || role === "R" ? { kind: role } : {}), ...(late ? { late: true } : {}) });
+const all = (role, list, late = []) => list.map((i, k) => signup(i, role, "S", 40 - k, late.includes(i)));
+// A core's own raid: only the core gets it (GuildedCoreRaids).
+const coreRaids = [
+  { id: "r1", title: "Chillhowl 10", startsAt: iso(1, -4.5), at: iso(1, -4.5), core: "Pull Before Ready", note: "Flasks please", seats: { t: 2, h: 3, d: 5, m: 2, r: 3 },
+    signups: [signup(1, "T", "S", 40), signup(8, "T", "S", 39), signup(0, "H", "S", 38), signup(2, "H", "S", 30), signup(5, "H", "M", 22), signup(6, "M", "S", 21), signup(4, "R", "S", 20), signup(7, "R", "S", 12, true), signup(9, "R", "S", 9), signup(12, "R", "W", 3)],
+    out: [ROSTER[10][0]], silent: [ROSTER[3][0], ROSTER[11][0]] },
+];
 const raids = [
-  { id: "r1", title: "Chillhowl 10", startsAt: iso(1, 0.5), at: iso(1, 0.5), core: "Pull Before Ready", note: "Flasks please",
-    signups: [signup(1, "T", "S", 40), signup(8, "T", "S", 39), signup(0, "H", "S", 38), signup(2, "H", "S", 30), signup(5, "H", "M", 22), signup(3, "D", "S", 21), signup(4, "D", "S", 20), signup(6, "D", "S", 12), signup(7, "D", "S", 9), signup(9, "D", "W", 3)] },
-  { id: "r2", title: "Onyxia's Lair", startsAt: iso(3, 1), at: iso(3, 1), core: "", note: "", signups: [signup(1, "T", "S", 20), signup(2, "H", "S", 12), signup(6, "D", "S", 5)] },
-  { id: "r3", title: "Molten Core", startsAt: iso(6, 0.5), at: iso(6, 0.5), core: "Pull Before Ready", note: "", signups: [signup(1, "T", "S", 2)] },
+  { id: "r2", title: "Onyxia's Lair", startsAt: iso(3, -4.5), at: iso(3, -4.5), core: "", note: "", seats: { t: 4, h: 10, d: 26, m: 12, r: 14 }, open: true, loot: "MS_OS", lead: ROSTER[1][0],
+    signups: [...all("T", [1, 8, 26, 36]), ...all("H", [0, 2, 5, 15, 25, 27, 28, 35, 33]), ...all("M", [6, 10, 13, 16, 17, 18, 31, 14, 3], [13]), ...all("R", [4, 7, 9, 11, 12, 19, 20, 21, 24, 29, 30, 32, 34, 37], [29]), signup(22, "R", "W", 2), signup(23, "M", "M", 1)] },
+  { id: "r3", title: "Molten Core", startsAt: iso(6, -4.5), at: iso(6, -4.5), core: "", note: "", seats: { t: 4, h: 10, d: 26 }, open: true, loot: "SOFT_RES", signups: [] },
+  { id: "r4", title: "Hyjal Summit", startsAt: iso(8, -4.5), at: iso(8, -4.5), core: "", note: "", signups: [signup(1, "T", "S", 2), signup(3, "D", "S", 1), signup(9, "R", "S", 1)] },
 ];
 // The next raid's flasks and food: made-up prices and promises.
 const supply = (id, kind, name, need, price, bank, mine, others, crafters) => ({ id, kind, name, need, price, last: price, bank, mine, others: others.map(([i, quantity]) => ({ name: ROSTER[i][0], quantity })),
   offered: mine + others.reduce((sum, [, quantity]) => sum + quantity, 0), crafters: crafters.map((i) => ROSTER[i][0]) });
-const raidSupplies = { id: "r1", title: "Chillhowl 10", at: iso(1, 0.5), raiders: 9, pricesAt: NOW - 2400, house: "US · PvP · Horde", items: [
+const raidSupplies = { id: "r1", title: "Chillhowl 10", at: iso(1, -4.5), raiders: 9, pricesAt: NOW - 2400, house: "US · PvP · Horde", items: [
   supply(13510, "flask", "Flask of the Titans", 4, 1_850_000, 2, 1, [[1, 3]], [13, 5]),
   supply(13512, "flask", "Flask of Supreme Power", 3, 1_625_000, 1, 0, [[4, 1]], [13]),
   supply(13511, "flask", "Flask of Distilled Wisdom", 2, 1_240_000, 0, 0, [], []),
@@ -65,7 +78,7 @@ const roleBoards = { tank: [grade(1, 91.4, 98, 9), grade(8, 84.2, 93, 7), grade(
 
 export function worldLua() {
   const standings = ROSTER.slice(0, 18).map(([character], i) => ({ character, ep: 1840 - i * 83, gp: 210 + i * 27 }));
-  return standingsToLua({ updatedAt: iso(0, -1.4), baseGp: 100, standings, dungeonBoard: board, raids, groups, roleBoards, raidSupplies,
+  return standingsToLua({ updatedAt: iso(0, -1.4), baseGp: 100, standings, dungeonBoard: board, raids, coreRaids, groups, roleBoards, raidSupplies,
     loot: { default: "EPGP", coreOnly: false, minimumBid: 10, values: [], cores: [core] } });
 }
 export const rosterLua = `NOW = ${NOW}\nROSTER = { ${ROSTER.map(([n, c, l, o], i) => `{ ${JSON.stringify(n)}, "${c}", ${l}, ${o === 1}, ${i < 3 ? 1 : i < 6 ? 2 : i < 14 ? 3 : 4} }`).join(", ")} }`;

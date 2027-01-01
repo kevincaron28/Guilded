@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
-import { openRaidToLua, raidOutToLua, raidSignupsToLua } from "../companion/standings-format.mjs";
+import { openRaidToLua, raidOutToLua, raidSeatsToLua, raidSignupsToLua } from "../companion/standings-format.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import { upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
@@ -56,7 +56,7 @@ describe("applySignupAnswers: the latest change per member wins", () => {
   let raid: unknown;
   const database = {
     raid: { findFirst: vi.fn(async () => raid) },
-    raidSignup: { findUnique: vi.fn(async () => signup) }
+    raidSignup: { findUnique: vi.fn(async () => signup), updateMany: vi.fn(async () => ({ count: 1 })) }
   };
   const job = (extra: Partial<SignupAnswerJob> = {}): SignupAnswerJob => ({ raidId: "r1", memberId: "m1", status: "ACCEPTED", role: "HEALER", at: "2026-11-10T12:00:00.000Z", ...extra });
   const run = (...jobs: SignupAnswerJob[]) => applySignupAnswers(database as never, "g1", jobs);
@@ -142,6 +142,26 @@ describe("applySignupAnswers: the latest change per member wins", () => {
     expect(raidService.cancelSignup).toHaveBeenCalledTimes(1);
   });
 
+  it("marks a player late from the game without moving them in the order, once, and only while the click is fresh", async () => {
+    const at = new Date(Date.now() - 60_000).toISOString();
+    signup = { status: "WAITLISTED", role: "HEALER", roleGuessed: true, late: false, signedUpAt: T("2026-11-10T11:00:00Z"), cancelledAt: null };
+    expect(await run(job({ at, late: true }))).toMatchObject({ applied: 1, changedRaidIds: ["r1"] });
+    expect(raidService.signup).not.toHaveBeenCalled();
+    expect(database.raidSignup.updateMany).toHaveBeenCalledWith({ where: { raidId: "r1", memberId: "m1", late: false, status: { not: "CANCELLED" } }, data: { late: true } });
+    // Already so on Discord: nothing changes.
+    database.raidSignup.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect(await run(job({ at, late: true }))).toMatchObject({ applied: 0, unchanged: 1 });
+    // A click from days ago no longer undoes what Discord says.
+    database.raidSignup.updateMany.mockClear();
+    expect((await run(job({ at: new Date(Date.now() - 3 * 86_400_000).toISOString(), late: true }))).unchanged).toBe(1);
+    expect(database.raidSignup.updateMany).not.toHaveBeenCalled();
+    // With a new sign-up the mark follows it.
+    signup = null;
+    expect((await run(job({ at, late: true }))).applied).toBe(1);
+    expect(raidService.signup).toHaveBeenCalledTimes(1);
+    expect(database.raidSignup.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the signup's role when the answer names none, and falls back to DPS", async () => {
     signup = { status: "MAYBE", role: "TANK", signedUpAt: T("2026-11-10T11:00:00Z"), cancelledAt: null };
     const noRole: Record<string, unknown> = { ...job() };
@@ -221,6 +241,28 @@ describe("Discord signups on their way to the addon", () => {
     expect(lua).toContain('note = "", out = { "Lebowski" } },');
   });
 
+  it("sends the seats an officer set, who will be late, and a core's silent members on its own raid only (31 Dec 2026)", async () => {
+    const member = (memberId: string, name: string, over: object = {}) => ({ memberId, bench: false, character: { name }, member: { characters: [] }, ...over });
+    const raid = {
+      id: "r1", title: "MC", scheduledAt: T("2026-11-12T02:00:00Z"), description: "", coreId: "core", recruitingAt: null as Date | null, tankLimit: 2, healerLimit: 0, dpsLimit: null, meleeLimit: 3, rangedLimit: null,
+      core: { name: "Pull", members: [member("m1", "Ann"), member("m2", "Bea"), member("m3", "Cy"), member("m4", "Benchy", { bench: true }), member("m5", "x", { character: null, member: { characters: [{ name: "Mainy" }] } })] },
+      signups: [
+        { memberId: "m1", role: "TANK", status: "SIGNED_UP", late: true, signedUpAt: T("2026-11-10T10:00:00Z"), character: { name: "Ann", className: "Warrior" } },
+        { memberId: "m3", role: "DPS", status: "CANCELLED", signedUpAt: T("2026-11-10T10:01:00Z"), characterName: "Cy" }
+      ]
+    };
+    const read = async () => (await upcomingRaidsForAddon({ raid: { findMany: async () => [raid] } } as never, "g1", T("2026-11-10T00:00:00Z")))[0];
+    const row = await read();
+    expect(row).toMatchObject({ seats: { t: 2, h: 0, m: 3 }, silent: ["Bea", "Mainy"], out: ["Cy"], signups: [{ name: "Ann", late: true }] });
+    const lua = standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [], coreRaids: [row] });
+    expect(lua).toContain(', "S", 1794304800, "", "L" } }, out = { "Cy" }, seats = { t = 2, h = 0, m = 3 }, silent = { "Bea", "Mainy" } },');
+    // An officer recruits for it: the whole guild sees the raid, never who of the core has not answered.
+    raid.recruitingAt = T("2026-11-10T09:00:00Z");
+    expect(await read()).not.toHaveProperty("silent");
+    expect(raidSeatsToLua({ t: -1, h: "2", d: 5000 })).toBe(", seats = { d = 100 }");
+    expect(raidSeatsToLua(undefined)).toBe("");
+  });
+
   it("names the unlinked event maker as leader and counts unlinked in-game answers (owner, 12 Dec 2026)", async () => {
     const signups = [{ role: "TANK", status: "SIGNED_UP", signedUpAt: T("2026-11-10T10:00:00Z"), character: { name: "Ann", className: "Warrior" } }];
     const database = { raid: { findMany: async () => [{
@@ -272,8 +314,8 @@ describe("the in-game answers the companion uploads", () => {
 GuildedDB = {
   ["guildKey"] = "Quebec Gold-Forever",
   ["signupAnswers"] = {
-    ["r1"] = { ["status"] = "ACCEPTED", ["role"] = "HEALER", ["at"] = 1790000000, ["name"] = "Kev" },
-    ["r2"] = { ["status"] = "DECLINED", ["at"] = 1790000100, ["name"] = "Kev" },
+    ["r1"] = { ["status"] = "ACCEPTED", ["role"] = "HEALER", ["at"] = 1790000000, ["name"] = "Kev", ["late"] = true },
+    ["r2"] = { ["status"] = "DECLINED", ["at"] = 1790000100, ["name"] = "Kev", ["late"] = "yes" },
     ["bad id!"] = { ["status"] = "ACCEPTED", ["at"] = 1790000000, ["name"] = "Kev" },
     ["r3"] = { ["status"] = "SOON", ["at"] = 1790000000, ["name"] = "Kev" },
     ["r4"] = { ["status"] = "ACCEPTED", ["role"] = "WIZARD", ["at"] = 1790000000, ["name"] = "Kev" },
@@ -289,7 +331,8 @@ GuildedDB = {
     const snapshot = parseAddonSnapshot(await readAddonExport(file, "Forever"));
     const byRaid = Object.fromEntries(snapshot.signupAnswers.map((row) => [row.raidId, row]));
     expect(Object.keys(byRaid).sort()).toEqual(["r1", "r2", "r4"]);
-    expect(byRaid["r1"]).toMatchObject({ character: "Kev", realm: "Forever", status: "ACCEPTED", role: "HEALER" });
+    expect(byRaid["r1"]).toMatchObject({ character: "Kev", realm: "Forever", status: "ACCEPTED", role: "HEALER", late: true });
+    expect(byRaid["r2"]).not.toHaveProperty("late");
     expect(byRaid["r1"]!.at.getTime()).toBe(1790000000 * 1000);
     expect(byRaid["r2"]).toMatchObject({ status: "DECLINED" });
     // A role the bot does not know is dropped by the schema's row check, never sent as something else.

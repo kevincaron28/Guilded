@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -31,7 +32,6 @@ local FR = {
   ["Weapons"] = "Armes",
   ["One-handed"] = "\195\128 une main",
   ["Two-handed"] = "\195\128 deux mains",
-  ["Ranged"] = "\195\128 distance",
   ["Ammo"] = "Munitions",
   ["Projectiles"] = "Projectiles",
   ["Arrows"] = "Fl\195\168ches",
@@ -84,6 +84,7 @@ local FR = {
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Tu as demand\195\169 \195\160 mener %s. Tu envoies les invitations et tu compl\195\168tes les places libres avec des joueurs hors guilde. La demande arrive sur Discord au prochain envoi du compagnon.",
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
   ["Who in the guild can craft the selected recipe."] = "Qui dans la guilde peut fabriquer la recette choisie.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "R\195\169sultats de duels, une cote qui part de 1000 \195\160 chaque saison et les bilans face \195\160 face. /gduels ouvre la fen\195\170tre.",
@@ -233,6 +234,8 @@ local FR = {
   ["Received by Discord. See Season for official points."] = "Re\195\167u par Discord. Voir Saison pour les points officiels.",
   ["Saved in game. Type /reload or log out to let your companion upload it. Discord validates the run and awards points."] = "Enregistr\195\169 en jeu. Tape /reload ou d\195\169connecte-toi pour permettre l'envoi par le compagnon. Discord valide les points.",
   ["scores from recorded dungeon runs"] = "scores des donjons enregistr\195\169s",
+  ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Tes r\195\169ponses arrivent sur Discord avec le prochain envoi du compagnon ; les inscriptions Discord s'affichent ici apr\195\168s la mise \195\160 jour du classement.",
+  ["Sign up"] = "S'inscrire",
   ["Race to 60"] = "Course au 60",
   ["Guild events in the Guilded tab: joins"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : arriv\195\169es",
   ["Guild events in the Guilded tab: leaves"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : d\195\169parts",
@@ -299,7 +302,6 @@ local FR = {
   ["Abandon"] = "Abandonner",
   ["Check"] = "V\195\169rifier",
   ["Recent runs"] = "Donjons r\195\169cents",
-  ["Bosses"] = "Boss",
   ["Deaths %d"] = "Morts %d",
   ["waiting for the first pull"] = "en attente du premier pull",
   ["No dungeon run in progress. Enter a dungeon: the timer starts on the first pull and stops on the last boss."] = "Aucun donjon en cours. Entre dans un donjon : le chrono part au premier pull et s'arr\195\170te au dernier boss.",
@@ -427,6 +429,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -449,7 +452,6 @@ local DE = {
   ["Weapons"] = "Waffen",
   ["One-handed"] = "Einh\195\164ndig",
   ["Two-handed"] = "Zweih\195\164ndig",
-  ["Ranged"] = "Fernkampf",
   ["Ammo"] = "Munition",
   ["Projectiles"] = "Projektile",
   ["Arrows"] = "Pfeile",
@@ -502,6 +504,7 @@ local DE = {
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Du hast angefragt, %s zu leiten. Du verschickst die Einladungen und f\195\188llst freie Pl\195\164tze mit Spielern von au\195\159erhalb. Das erreicht Discord mit dem n\195\164chsten Upload des Companions.",
   ["Who in the guild can craft the selected recipe."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Eine kleine Karte mit Ergebnis, Bilanz und Rang\195\164nderung nach jedem deiner Duelle.",
@@ -606,6 +609,8 @@ local DE = {
   ["Administration"] = "Verwaltung",
   ["Affixes"] = "Affixe",
   ["Alert me for"] = "Mich benachrichtigen f\195\188r",
+  ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Deine Antworten kommen mit dem n\195\164chsten Upload des Companions zu Discord; Discord-Anmeldungen erscheinen hier, sobald die Rangliste aktualisiert ist.",
+  ["Sign up"] = "Anmelden",
   ["Race to 60"] = "Rennen auf 60",
   ["Guild events in the Guilded tab: joins"] = "Gildenereignisse im Guilded-Tab: Beitritte",
   ["Guild events in the Guilded tab: leaves"] = "Gildenereignisse im Guilded-Tab: Austritte",
@@ -964,7 +969,6 @@ local DE = {
   ["%d steps"] = "%d Schritte",
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
-  ["Invite"] = "Einladen",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s f\195\188r die markierte Zeile (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
   ["%d waiting for a guild invite."] = "%d warten auf eine Gildeneinladung.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Kopiere %s (Strg+C), f\195\188ge es im Chatfeld ein (Strg+V) und dr\195\188cke Enter.",
@@ -1046,7 +1050,6 @@ local DE = {
   ["This character: %d runs, %d completed, %d dungeons. Click a dungeon for details."] = "Dieser Charakter: %d L\195\164ufe, %d abgeschlossen, %d Dungeons. Klicke auf einen Dungeon f\195\188r Details.",
   ["present"] = "vorhanden",
   ["absent"] = "fehlt",
-  ["none"] = "keine",
   ["registers"] = "registriert sich",
   ["does not register"] = "registriert sich nicht",
   ["Sync with Discord in 3 steps (Windows only):"] = "In 3 Schritten mit Discord synchronisieren (nur Windows):",
@@ -1243,6 +1246,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: the raid sign-up page with everyone's name (Modules/RaidSignup.lua).
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
@@ -1265,7 +1269,6 @@ local ES = {
   ["Weapons"] = "Armas",
   ["One-handed"] = "De una mano",
   ["Two-handed"] = "De dos manos",
-  ["Ranged"] = "A distancia",
   ["Ammo"] = "Munici\195\179n",
   ["Projectiles"] = "Proyectiles",
   ["Arrows"] = "Flechas",
@@ -1318,6 +1321,7 @@ local ES = {
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Pediste liderar %s. T\195\186 env\195\173as las invitaciones y completas las plazas libres con jugadores de fuera. Llega a Discord con la pr\195\179xima subida del companion.",
   ["Who in the guild can craft the selected recipe."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Una peque\195\177a tarjeta con el resultado, el historial y el cambio de puesto tras cada uno de tus duelos.",
@@ -1422,6 +1426,8 @@ local ES = {
   ["Administration"] = "Administraci\195\179n",
   ["Affixes"] = "Afijos",
   ["Alert me for"] = "Avisarme de",
+  ["Your answers reach Discord with the next companion upload; Discord signups show here after it refreshes the standings."] = "Tus respuestas llegan a Discord con la pr\195\179xima subida del companion; las inscripciones de Discord aparecen aqu\195\173 cuando se actualiza la clasificaci\195\179n.",
+  ["Sign up"] = "Inscribirme",
   ["Race to 60"] = "Carrera al 60",
   ["Guild events in the Guilded tab: joins"] = "Eventos de hermandad en la pesta\195\177a Guilded: entradas",
   ["Guild events in the Guilded tab: leaves"] = "Eventos de hermandad en la pesta\195\177a Guilded: salidas",
@@ -1607,7 +1613,7 @@ local ES = {
   ["No scores yet."] = "A\195\186n no hay puntuaciones.",
   ["No standing yet."] = "A\195\186n no hay clasificaci\195\179n.",
   ["No target"] = "Sin tiempo objetivo",
-  ["none"] = "ninguno",
+  ["none"] = "ninguna",
   ["None yet."] = "A\195\186n no hay nada.",
   ["Not completed this season"] = "Sin completar esta temporada",
   ["Not counted in best %d"] = "No cuenta entre las %d mejores",
@@ -1780,7 +1786,6 @@ local ES = {
   ["%d steps"] = "%d pasos",
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
-  ["Invite"] = "Invitar",
   ["Copy %s for the highlighted row (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s para la fila resaltada (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
   ["%d waiting for a guild invite."] = "%d esperan una invitaci\195\179n a la hermandad.",
   ["Copy %s (Ctrl+C), paste it in your chat box (Ctrl+V) and press Enter."] = "Copia %s (Ctrl+C), p\195\169galo en tu cuadro de chat (Ctrl+V) y pulsa Intro.",
@@ -1862,7 +1867,6 @@ local ES = {
   ["This character: %d runs, %d completed, %d dungeons. Click a dungeon for details."] = "Este personaje: %d recorridos, %d completados, %d mazmorras. Haz clic en una mazmorra para ver los detalles.",
   ["present"] = "presente",
   ["absent"] = "ausente",
-  ["none"] = "ninguna",
   ["registers"] = "se registra",
   ["does not register"] = "no se registra",
   ["Sync with Discord in 3 steps (Windows only):"] = "Sincroniza con Discord en 3 pasos (solo Windows):",

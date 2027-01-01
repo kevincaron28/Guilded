@@ -749,6 +749,8 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately (fair-bench-addon.ts), read once per guild and shared.
     access.officer ? standingsFeed.shared(guild.id, "fairBench", () => fairBenchForAddon(prisma, guild.id)).catch(() => null) : Promise.resolve(null)
   ]);
+  // Who of a core has not answered is for that core alone, also when an officer pressed Recruit between the two reads below.
+  const withoutSilent = <T extends { silent?: string[] }>(raid: T): T => { const copy = { ...raid }; delete copy.silent; return copy; };
   // Every addon turns each raid of `raids` into an in-game event that the whole guild sees, and passes the list on to guildmates without
   // a companion. So a private core raid is never in it, whatever the addon's version: it goes apart (`coreRaids`), and only to
   // its core, those who answered it, officers and raid leaders. The phone makes no events, so it gets one list.
@@ -763,7 +765,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const made = viewers.find((row) => row.id === raid.id);
     return access.phone || made?.createdBy !== access.actorId ? raid : { ...raid, make: true, invite: made?.invite ?? [] };
   });
-  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id) && (!raid.core || known.has(raid.id))), ...(access.phone ? coreRaids : [])], scheduledEvents);
+  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id) && (!raid.core || known.has(raid.id))).map(withoutSilent), ...(access.phone ? coreRaids : [])], scheduledEvents);
   // The next raid's group and supplies: this member's own next raid, which may be a private one the rest of the guild must not get.
   const soonest = (withinMs: number) => viewers.find((raid) => mayRead.has(raid.id) && raid.at.getTime() <= Date.now() + withinMs);
   const ownNext = soonest(36 * 3_600_000), ownSupplies = soonest(7 * 86_400_000);

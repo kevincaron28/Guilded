@@ -15,6 +15,7 @@ local FR = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "C'est pour les officiers. Ton ma\195\174tre de guilde choisit les rangs officiers dans Guilded : Options, Officiers.",
   ["officer"] = "officier",
+  -- 1 Jan 2027: the loot rule for the whole guild, without the bot (Modules/LootRuleShare.lua, LocalGuild.lua)
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
@@ -342,6 +343,7 @@ local DE = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Das ist f\195\188r Offiziere. Dein Gildenmeister w\195\164hlt die Offiziersr\195\164nge in Guilded: Optionen, Offiziere.",
   ["officer"] = "Offizier",
+  -- 1 Jan 2027: the loot rule for the whole guild, without the bot (Modules/LootRuleShare.lua, LocalGuild.lua)
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
@@ -981,6 +983,7 @@ local ES = {
   -- Shared officer ranks (Modules/OfficerRanks.lua).
   ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Esto es para oficiales. Tu maestro de hermandad elige los rangos de oficial en Guilded: Opciones, Oficiales.",
   ["officer"] = "oficial",
+  -- 1 Jan 2027: the loot rule for the whole guild, without the bot (Modules/LootRuleShare.lua, LocalGuild.lua)
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).

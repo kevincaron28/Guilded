@@ -28,6 +28,7 @@ Modules\StreamerMode.lua
 Modules\LootRoll.lua
 Modules\Sync.lua
 Modules\OfficerRanks.lua
+Modules\LootRuleShare.lua
 Modules\OfficerBridge.lua
 Modules\LedgerDigest.lua
 Modules\LedgerRelay.lua

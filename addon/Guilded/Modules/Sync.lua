@@ -413,7 +413,8 @@ end
 function ns.getLootRules()
   local d = db()
   if ns.isInGameOnly and ns.isInGameOnly() and ns.localGuild then return ns.localGuild.rules() end
-  return d and d.lootRules or nil
+  -- No rules from Discord on this PC: the ones an officer shared in game (LootRuleShare.lua), if any.
+  return d and (d.lootRules or ns.lootRuleShare and ns.lootRuleShare.rules()) or nil
 end
 
 -- What the item tooltip shows for an item key (see Tooltip.lua): { gp, n, wn, wish } or nil.

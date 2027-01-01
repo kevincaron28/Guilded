@@ -1,4 +1,4 @@
-<!-- CurseForge description for GoldCandle (project 1856816, Markdown mode), brought up to 0.9.0 beta on 1 January 2027. Not live: the page still has the text saved on 23 December 2026 (it lists guild prices as planned). Save it only on Kevin's yes, then change this line to say when it went live. -->
+<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1856816, Markdown mode), saved and read back on the public page on 1 January 2027, 0.9.0 beta. Edit the live page and copy it back here. -->
 
 ## English
 

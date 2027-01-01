@@ -109,13 +109,14 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 | # | Part | State |
 | --- | --- | --- |
 | 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | Live since 31 December (#2086) |
-| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; waits for Kevin's yes |
-| 3 | Send it to phones as an update inside app 1.3.1, now that Google has approved 1.3.1 and the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | Merged 31 December (057097e4, Kevin: "Yes, do both"); live in the iPhone web app at /webapp/, seen there in English |
+| 3 | Send it to Android phones as an update inside app 1.3.1 | **Not sent yet.** The try from the PC stopped before sending (Windows mixes up two file names). Now from GitHub: [how](docs/MOBILE_ANDROID_RELEASE.md#sending-an-update-from-github), on Kevin's yes |
 
 **Left from the five upgrades** (seen on the live pages, 31 December 2026):
 
 - **Best run per dungeon, on player pages:** the table keeps the shortest run of each dungeon, so a run that stopped after two bosses hides a full, scored one, and only one wing of Stratholme, Dire Maul or Blackrock Spire shows. It was already so before the upgrades. Keep one row per wing, and the best scored run, else the fastest full clear (`src/services/public-leaderboard.ts`, the `best` map of the player page). The score at the top of the page is right.
 - **Race to 60 in French** writes the class in English ("Priest", "Warrior").
+- **Phone app, "Best at each dungeon"** on a player's page counts only the last 10 runs, so it can show 297 where the score above it counts 304 (`bestByDungeon`, `mobile/src/me/characterView.ts`). Also in the app people have today.
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 

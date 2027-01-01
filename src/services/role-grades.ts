@@ -1,4 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { canDispel, canInterrupt } from "./class-abilities.js";
+import { canonicalClass } from "./character-display.js";
 import { ratingDungeonKey } from "./dungeon-rating.js";
 import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-privacy.js";
 
@@ -8,7 +10,7 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 // damage meter numbers stored with the run (PR 1664, DungeonRunPlayer.meter*). A grade never changes a rating.
 //
 // Formula (docs/plans/ROLE_GRADES_2026-12-13.md):
-//   DPS     80% damage per second + 20% interrupts per minute (compared within the same class when 20 runs allow it)
+//   DPS     80% damage per second + 20% interrupts per minute
 //   Healer  50% group survival (fewer party deaths) + 30% healing per second + 20% dispels per minute
 //   Tank    40% clear time + 30% group survival + 20% share of the party's damage taken + 10% interrupts per minute
 //   minus 5 for each of the player's own deaths; 0-100.
@@ -18,16 +20,27 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 // client that cannot read it, or a game that leaves the list empty) leaves the part out, and the other parts are re-weighted as for
 // any part without data.
 // Each part is a percentile (0 = lowest of the group, 100 = highest). The group is the same role, dungeon (Scarlet wings apart)
-// and 5-level band, plus class for DPS; when fewer than 20 runs compare, class and then the level band are dropped; below 20
+// and 5-level band; when fewer than 20 runs compare, the level band is dropped.
+// (Version 4, Kevin, 31 December 2026: "build the scoring eith classes") The parts that depend on the class (CLASS_PARTS: damage, healing,
+// dispels, interrupts, a tank's share of the damage taken, and a DPS player's avoidable damage) are compared with the player's own class in
+// that group. Clear time and the party's deaths do not depend on it and stay with the whole role. The class counts little by little: nothing
+// up to 10 runs of the class, everything from 20, in between a mix of both places, so a grade does not jump when one more run arrives.
+// A part the class cannot do at all (class-abilities.ts: no interrupt for paladins, hunters and druids) is left out and the other parts
+// share its weight, like any part without data. Below 20
 // in the whole dungeon the grade is an EARLY one (Kevin's pick of 26 December 2026, "Merge, early at 10"): from 10 runs of the whole
 // dungeon, marked ~ wherever it shows, about 10 points off instead of 7, and never counted on a role board. Grades are recomputed every 15 minutes for the current season (they move a little as
 // more runs arrive, like a parse), and the copies of one run in several guilds get the same grade.
 
 export const ROLE_GRADE_RULES = {
-  version: 3,
+  version: 4,
   minCohort: 20,
   /** (Version 3) An early, marked grade from this many runs of the role in the whole dungeon; boards wait for minCohort. */
   earlyCohort: 10,
+  /** (Version 4) Runs of the player's own class: above `classFrom` the class starts to count, from `classFull` only the class does. */
+  classFrom: 10,
+  classFull: 20,
+  /** (Version 4) Interrupts and dispels count once this many players of the group have a class that can do them. */
+  partFrom: 10,
   minMeterSec: 60,
   minPresence: 0.5,
   deathPenalty: 5,
@@ -59,6 +72,14 @@ const LOWER_BETTER: ReadonlySet<Metric> = new Set(["survival", "time", "avoidabl
  * early runs cannot turn into 0 or 100 on that part. */
 const SPARSE: ReadonlySet<Metric> = new Set(["avoidable"]);
 
+/** Parts only some classes can do. */
+const ABILITY: ReadonlySet<Metric> = new Set(["interrupts", "dispels"]);
+/** Parts whose size depends on the class. The party's deaths and the clear time do not; a tank is always in melee and a healer at range, so
+ * only for DPS does the class change how much avoidable damage there is to take. */
+const CLASS_PARTS: Record<GradeRole, ReadonlySet<Metric>> = {
+  DPS: new Set(["dps", "interrupts", "avoidable"]), HEALER: new Set(["hps", "dispels"]), TANK: new Set(["takenShare", "interrupts"])
+};
+
 export interface GradePlayer {
   character: string; class: string | null; role: string | null; deaths: number | null; presentSec: number; level?: number | null;
   meterDamage: number | null; meterHealing: number | null; meterTaken: number | null; meterInterrupts: number | null; meterDispels: number | null;
@@ -66,7 +87,19 @@ export interface GradePlayer {
   meterAvoidable?: number | null;
 }
 export interface GradeRun { runRef: string; dungeonKey: string; durationSec: number | null; meterSec: number | null; players: GradePlayer[] }
-export interface Grade { grade: number; of: number }
+/** `of`: runs of the role compared. `classOf`: runs of the player's own class among them, counted up to ROLE_GRADE_RULES.classFull. */
+export interface Grade { grade: number; of: number; classOf: number }
+/** Who a grade compares a player with: their own class, partly their class, or everyone of the role. */
+export type GradeCompared = "class" | "mixed" | "role";
+/** How much of the class parts comes from the class group: 0 up to classFrom runs, 1 from classFull. */
+export const classShare = (runs: number, rules: Pick<typeof ROLE_GRADE_RULES, "classFrom" | "classFull"> = ROLE_GRADE_RULES): number =>
+  Math.min(1, Math.max(0, (runs - rules.classFrom) / (rules.classFull - rules.classFrom)));
+/** Undefined for a grade from before version 4, which did not store it. */
+export function comparedWith(classOf: number | null | undefined): GradeCompared | undefined {
+  if (typeof classOf !== "number") return undefined;
+  const share = classShare(classOf);
+  return share >= 1 ? "class" : share > 0 ? "mixed" : "role";
+}
 /** A grade as shown on one run: a number, or an early one (fewer than minCohort runs compare), which every surface marks with ~. */
 export interface EarlyGrade { early: number }
 export type RunGrade = number | EarlyGrade;
@@ -96,21 +129,23 @@ export function gradeMetrics(run: GradeRun, player: GradePlayer): Partial<Record
   const minutes = sec / 60;
   const knownDeaths = run.players.filter((p) => typeof p.deaths === "number");
   const survival = knownDeaths.length ? knownDeaths.reduce((sum, p) => sum + (p.deaths ?? 0), 0) : undefined;
-  const interrupts = (player.meterInterrupts ?? 0) / minutes;
+  // (Version 4) Left out for a class that has no interrupt, or no dispel, at this level.
+  const interrupts = canInterrupt(player.class, player.level) ? { interrupts: (player.meterInterrupts ?? 0) / minutes } : {};
+  const dispels = canDispel(player.class, player.level) ? { dispels: (player.meterDispels ?? 0) / minutes } : {};
   // Avoidable damage per second, only where the run's meter shows some (see the formula note above).
   const partyAvoidable = run.players.some((p) => typeof p.meterAvoidable === "number" && p.meterAvoidable > 0);
   const avoid = partyAvoidable && typeof player.meterAvoidable === "number" ? { avoidable: Math.max(0, player.meterAvoidable) / sec } : {};
   if (role === "DPS") {
     if (player.meterDamage == null || player.meterDamage <= 0) return null;
-    return { dps: player.meterDamage / sec, interrupts, ...avoid };
+    return { dps: player.meterDamage / sec, ...interrupts, ...avoid };
   }
   if (role === "HEALER") {
     if (player.meterHealing == null || player.meterHealing <= 0) return null;
-    return { hps: player.meterHealing / sec, dispels: (player.meterDispels ?? 0) / minutes, ...(survival !== undefined ? { survival } : {}), ...avoid };
+    return { hps: player.meterHealing / sec, ...dispels, ...(survival !== undefined ? { survival } : {}), ...avoid };
   }
   const partyTaken = run.players.reduce((sum, p) => sum + (p.meterTaken ?? 0), 0);
   if (player.meterTaken == null || player.meterTaken <= 0 || partyTaken <= 0 || !run.durationSec) return null;
-  return { time: run.durationSec, takenShare: player.meterTaken / partyTaken, interrupts, ...(survival !== undefined ? { survival } : {}), ...avoid };
+  return { time: run.durationSec, takenShare: player.meterTaken / partyTaken, ...interrupts, ...(survival !== undefined ? { survival } : {}), ...avoid };
 }
 
 /** Mid-rank percentile of `value` among `sorted` (ascending, `value` included): 0 for the lowest, 100 for the highest. */
@@ -124,7 +159,9 @@ export function percentileOf(value: number, sorted: readonly number[], lowerBett
   return ((better + (equal - 1) / 2) / (n - 1)) * 100;
 }
 
-interface Entry { key: string; role: GradeRole; deaths: number; metrics: Partial<Record<Metric, number>>; cohorts: string[] }
+interface Entry { key: string; role: GradeRole; deaths: number; metrics: Partial<Record<Metric, number>>; className: string | null; /** Level band first, then the whole dungeon. */ groups: [string, string] }
+/** One spelling per class, whatever language or case it was sent in; null when not known. */
+const classKey = (className: string | null | undefined): string | null => canonicalClass(className) ?? (className?.trim().toUpperCase() || null);
 
 /** Grades every gradable player of these runs (one copy per run). Keyed by gradeKey(runRef, character). */
 export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): Map<string, Grade> {
@@ -135,43 +172,50 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
       const role = gradeRole(player.role);
       if (!metrics || !role) continue;
       const base = `${role}|${run.dungeonKey}`;
-      const band = `${base}|${levelBand(player.level)}`;
-      const cohorts = role === "DPS" && player.class ? [`${band}|${player.class.toUpperCase()}`, band, base] : [band, base];
-      entries.push({ key: gradeKey(run.runRef, player.character), role, deaths: Math.max(0, player.deaths ?? 0), metrics, cohorts });
+      entries.push({ key: gradeKey(run.runRef, player.character), role, deaths: Math.max(0, player.deaths ?? 0), metrics, className: classKey(player.class), groups: [`${base}|${levelBand(player.level)}`, base] });
     }
   }
+  const classGroup = (group: string, className: string) => `${group}||${className}`;
   const members = new Map<string, Entry[]>();
-  for (const entry of entries) for (const cohort of entry.cohorts) {
-    const list = members.get(cohort);
-    if (list) list.push(entry); else members.set(cohort, [entry]);
+  for (const entry of entries) for (const group of entry.groups) for (const name of entry.className ? [group, classGroup(group, entry.className)] : [group]) {
+    const list = members.get(name);
+    if (list) list.push(entry); else members.set(name, [entry]);
   }
+  const size = (group: string | null) => group ? members.get(group)?.length ?? 0 : 0;
   const sortedCache = new Map<string, number[]>();
-  const sortedOf = (cohort: string, metric: Metric) => {
-    const id = `${cohort}#${metric}`;
+  const sortedOf = (group: string, metric: Metric) => {
+    const id = `${group}#${metric}`;
     let sorted = sortedCache.get(id);
     if (!sorted) {
-      sorted = (members.get(cohort) ?? []).flatMap((entry) => entry.metrics[metric] !== undefined ? [entry.metrics[metric]!] : []).sort((a, b) => a - b);
+      sorted = (members.get(group) ?? []).flatMap((entry) => entry.metrics[metric] !== undefined ? [entry.metrics[metric]!] : []).sort((a, b) => a - b);
       sortedCache.set(id, sorted);
     }
     return sorted;
   };
   const out = new Map<string, Grade>();
   for (const entry of entries) {
-    const cohort = entry.cohorts.find((name) => (members.get(name)?.length ?? 0) >= rules.minCohort)
-      ?? entry.cohorts.slice(-1).find((name) => (members.get(name)?.length ?? 0) >= rules.earlyCohort); // early: the whole dungeon only
-    if (!cohort) continue;
+    const group = entry.groups.find((name) => size(name) >= rules.minCohort)
+      ?? entry.groups.slice(-1).find((name) => size(name) >= rules.earlyCohort); // early: the whole dungeon only
+    if (!group) continue;
+    const own = entry.className ? classGroup(group, entry.className) : null;
     const weights = rules.weights[entry.role] as Partial<Record<Metric, number>>;
     let total = 0, weight = 0;
     for (const [metric, share] of Object.entries(weights) as [Metric, number][]) {
       const value = entry.metrics[metric];
       if (value === undefined) continue;
-      if (SPARSE.has(metric) && sortedOf(cohort, metric).length < rules.minCohort) continue;
-      total += percentileOf(value, sortedOf(cohort, metric), LOWER_BETTER.has(metric)) * share;
+      const everyone = sortedOf(group, metric);
+      if (everyone.length < (SPARSE.has(metric) ? rules.minCohort : ABILITY.has(metric) ? rules.partFrom : 0)) continue;
+      let place = percentileOf(value, everyone, LOWER_BETTER.has(metric));
+      if (own && CLASS_PARTS[entry.role].has(metric)) {
+        const mates = sortedOf(own, metric), counts = classShare(mates.length, rules);
+        if (counts > 0) place += (percentileOf(value, mates, LOWER_BETTER.has(metric)) - place) * counts;
+      }
+      total += place * share;
       weight += share;
     }
     if (weight <= 0) continue;
     const grade = Math.round(Math.min(100, Math.max(0, total / weight - entry.deaths * rules.deathPenalty)));
-    out.set(entry.key, { grade, of: members.get(cohort)!.length });
+    out.set(entry.key, { grade, of: size(group), classOf: Math.min(size(own), rules.classFull) });
   }
   return out;
 }
@@ -317,7 +361,7 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
     where: { valid: true, state: "COMPLETED", meterSec: { gte: ROLE_GRADE_RULES.minMeterSec }, endedAt: { gte: since }, guild: { isTestServer: false }, ...(only.instanceIds ? { instanceId: { in: [...only.instanceIds] } } : {}) },
     orderBy: { endedAt: "desc" }, take: GRADE_RUN_LIMIT,
     select: { runRef: true, instanceId: true, competitionData: true, durationSec: true, meterSec: true, reporters: true, endedAt: true,
-      players: { select: { id: true, character: true, class: true, role: true, deaths: true, presentSec: true, roleGrade: true, roleGradeOf: true,
+      players: { select: { id: true, character: true, class: true, role: true, deaths: true, presentSec: true, roleGrade: true, roleGradeOf: true, roleGradeClassOf: true,
         meterDamage: true, meterHealing: true, meterTaken: true, meterInterrupts: true, meterDispels: true, meterAvoidable: true } } }
   });
   // One copy of a run that several guilds hold: the one most players reported. Every copy's rows get its grades.
@@ -339,17 +383,17 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
   for (const row of rows) for (const player of row.players) {
     const grade = grades.get(gradeKey(gradedBy.get(row.runRef) ?? row.runRef, player.character))
       ?? grades.get(gradeKey(gradedBy.get(row.runRef) ?? row.runRef, gradedName(keptByRef, gradedBy.get(row.runRef), player.character)));
-    const want = grade ? `${grade.grade}:${grade.of}` : "null";
-    const has = player.roleGrade == null ? "null" : `${player.roleGrade}:${player.roleGradeOf ?? 0}`;
+    const want = grade ? `${grade.grade}:${grade.of}:${grade.classOf}` : "null";
+    const has = player.roleGrade == null ? "null" : `${player.roleGrade}:${player.roleGradeOf ?? 0}:${player.roleGradeClassOf ?? "?"}`;
     if (want === has) continue;
     const list = groups.get(want);
     if (list) list.push(player.id); else groups.set(want, [player.id]);
   }
   let updated = 0;
   for (const [value, ids] of groups) {
-    const [grade, of] = value === "null" ? [null, null] : value.split(":").map(Number) as [number, number];
+    const [grade, of, classOf] = value === "null" ? [null, null, null] : value.split(":").map(Number) as [number, number, number];
     for (let start = 0; start < ids.length; start += 1000) {
-      const result = await db.dungeonRunPlayer.updateMany({ where: { id: { in: ids.slice(start, start + 1000) } }, data: { roleGrade: grade, roleGradeOf: of } });
+      const result = await db.dungeonRunPlayer.updateMany({ where: { id: { in: ids.slice(start, start + 1000) } }, data: { roleGrade: grade, roleGradeOf: of, roleGradeClassOf: classOf } });
       updated += result.count;
     }
   }
@@ -407,7 +451,9 @@ export function withGrades<Row extends { n: string; r?: number; e?: number; w?: 
 
 // ---- Role boards ----
 
-export interface RoleBoardRow { character: string; className: string | null; guild: string | null; grade: number; dungeons: number; best: number; runs: number }
+/** In how many of a player's counted dungeons the best grade compares them with their own class, partly with it, or with the whole role. */
+export type ComparedCount = Record<GradeCompared, number>;
+export interface RoleBoardRow { character: string; className: string | null; guild: string | null; grade: number; dungeons: number; best: number; runs: number; /** Left out while a counted grade is older than version 4. */ compared?: ComparedCount }
 export interface RoleBoard { role: GradeRole; since: Date | null; rows: RoleBoardRow[]; graded: number }
 
 type BoardDb = Pick<PrismaClient, "officialSeason" | "dungeonRunPlayer" | "guildSettings"> & Partial<Parameters<typeof loadHiddenIdentity>[0]>;
@@ -431,10 +477,10 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
   const rows = await db.dungeonRunPlayer.findMany({
     where: { role, roleGrade: { not: null }, ...(options.early ? {} : { roleGradeOf: { gte: ROLE_GRADE_RULES.minCohort } }), ...(options.character ? { character: { equals: options.character, mode: "insensitive" as const } } : {}), run: { valid: true, endedAt: { gte: since }, ...(options.guildId ? { guildId: options.guildId } : { guildId: { in: [...(sharing?.keys() ?? [])] } }) },
       ...(options.guildId ? { OR: [{ inGuild: true }, { memberId: { not: null } }] } : {}) },
-    select: { character: true, class: true, guild: true, roleGrade: true, run: { select: { runRef: true, guildId: true, instanceId: true, startedAt: true, durationSec: true, competitionData: true } } },
+    select: { character: true, class: true, guild: true, roleGrade: true, roleGradeClassOf: true, run: { select: { runRef: true, guildId: true, instanceId: true, startedAt: true, durationSec: true, competitionData: true } } },
     take: 50_000
   });
-  const players = new Map<string, { character: string; className: string | null; guild: string | null; byDungeon: Map<string, number>; runs: Set<string> }>();
+  const players = new Map<string, { character: string; className: string | null; guild: string | null; byDungeon: Map<string, { grade: number; compared: GradeCompared | undefined }>; runs: Set<string> }>();
   for (const row of rows) {
     if (sharing) {
       const from = sharing.get(row.run.guildId);
@@ -448,14 +494,17 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
     player.runs.add(row.run.runRef);
     player.className ??= row.class; player.guild ??= row.guild;
     const dungeon = ratingDungeonKey({ instanceId: row.run.instanceId, durationSec: row.run.durationSec, competitionData: row.run.competitionData, players: [] });
-    player.byDungeon.set(dungeon, Math.max(player.byDungeon.get(dungeon) ?? 0, row.roleGrade ?? 0));
+    const best = player.byDungeon.get(dungeon);
+    if (!best || (row.roleGrade ?? 0) > best.grade) player.byDungeon.set(dungeon, { grade: row.roleGrade ?? 0, compared: comparedWith(row.roleGradeClassOf) });
   }
   const ranked: RoleBoardRow[] = [];
   for (const player of players.values()) {
     if (player.byDungeon.size < (options.minDungeons ?? ROLE_GRADE_RULES.boardMinDungeons)) continue;
-    const bests = [...player.byDungeon.values()].sort((a, b) => b - a).slice(0, 8);
-    ranked.push({ character: player.character, className: player.className, guild: player.guild, grade: Math.round(bests.reduce((sum, value) => sum + value, 0) / bests.length * 10) / 10,
-      dungeons: player.byDungeon.size, best: bests[0] ?? 0, runs: player.runs.size });
+    const bests = [...player.byDungeon.values()].sort((a, b) => b.grade - a.grade).slice(0, 8);
+    const compared: ComparedCount = { class: 0, mixed: 0, role: 0 };
+    for (const { compared: how } of bests) if (how) compared[how] += 1;
+    ranked.push({ character: player.character, className: player.className, guild: player.guild, grade: Math.round(bests.reduce((sum, { grade }) => sum + grade, 0) / bests.length * 10) / 10,
+      dungeons: player.byDungeon.size, best: bests[0]?.grade ?? 0, runs: player.runs.size, ...(bests.every(({ compared: how }) => how) ? { compared } : {}) });
   }
   ranked.sort((a, b) => b.grade - a.grade || b.dungeons - a.dungeons || a.character.localeCompare(b.character));
   return { role, since, rows: ranked.slice(0, options.limit ?? 100), graded: players.size };
@@ -500,14 +549,14 @@ export async function roleBoardsForAddon(db: BoardDb, guildId: string, now = new
 
 /** (10.0) One character's public role grades this season (website character page): per role, the average of its best grade per dungeon.
  * `early`: the role has only early grades so far; full grades are never mixed with them. */
-export interface CharacterRoleGrade { role: GradeRole; grade: number; best: number; dungeons: number; runs: number; early?: true }
+export interface CharacterRoleGrade { role: GradeRole; grade: number; best: number; dungeons: number; runs: number; early?: true; compared?: ComparedCount }
 export async function characterRoleGrades(db: BoardDb, character: string, now = new Date()): Promise<CharacterRoleGrade[]> {
   if (!character.trim()) return [];
   const wanted = characterKeyOf(character);
   const own = async (role: GradeRole, early: boolean) => (await loadRoleBoard(db, role, { now, character: character.trim(), minDungeons: 1, limit: 5, early })).rows.find((row) => characterKeyOf(row.character) === wanted);
   const found = await Promise.all(GRADE_ROLES.map(async (role): Promise<CharacterRoleGrade[]> => {
     const full = await own(role, false), row = full ?? await own(role, true);
-    return row ? [{ role, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs, ...(full ? {} : { early: true as const }) }] : [];
+    return row ? [{ role, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs, ...(full ? {} : { early: true as const }), ...(row.compared ? { compared: row.compared } : {}) }] : [];
   }));
   return found.flat();
 }
@@ -520,21 +569,25 @@ function closestEnd<T>(rows: readonly T[], end: Date, at: (row: T) => Date | nul
   return sorted.filter((row) => gap(row) <= nearest + 120_000 || !at(row));
 }
 
+export interface PublicRunGrade { grade: RunGrade; compared?: GradeCompared }
 /**
  * (10.0) The role grades of a public run's players (website run page), keyed by characterKeyOf: read from the guild copies of the same
  * clear (same dungeon, ended within ten minutes) in guilds that share their runs publicly.
  */
-export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" | "guildSettings">, run: { instanceId: number; endedAt: Date }): Promise<Map<string, RunGrade>> {
+export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" | "guildSettings">, run: { instanceId: number; endedAt: Date }): Promise<Map<string, PublicRunGrade>> {
   const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true } });
   if (!settings.length) return new Map();
   const window = 10 * 60_000;
   const rows = await db.dungeonRunPlayer.findMany({
     where: { roleGrade: { not: null }, run: { valid: true, instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } } },
-    select: { character: true, roleGrade: true, roleGradeOf: true, run: { select: { endedAt: true } } }, take: 200
+    select: { character: true, roleGrade: true, roleGradeOf: true, roleGradeClassOf: true, run: { select: { endedAt: true } } }, take: 200
   });
-  const grades = new Map<string, RunGrade>();
+  const grades = new Map<string, PublicRunGrade>();
   // The copies of this clear finish with it; a player's other wing of the same map can end within the ten minutes too (27 December 2026).
-  for (const row of closestEnd(rows, run.endedAt, (row) => row.run?.endedAt)) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), shownGrade(row));
+  for (const row of closestEnd(rows, run.endedAt, (row) => row.run?.endedAt)) {
+    const key = characterKeyOf(row.character), compared = comparedWith(row.roleGradeClassOf);
+    if (row.roleGrade !== null && !grades.has(key)) grades.set(key, { grade: shownGrade(row), ...(compared ? { compared } : {}) });
+  }
   return grades;
 }
 

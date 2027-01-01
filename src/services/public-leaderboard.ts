@@ -65,11 +65,11 @@ import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 import { joinStrip } from "./join-cta.js";
-import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, type CharacterRoleGrade, type RunGrade } from "./role-grades.js";
+import { characterRoleGrades, publicRunGrades, publicRunMetered, characterKeyOf as gradeKeyOf, gradeRole as gradeRoleOf, type CharacterRoleGrade, type PublicRunGrade } from "./role-grades.js";
 import { BOARD_CSS, boardBar, boardHead, filterFold, openBracket, pickMenu, rankList, type PickItem, type RankRow } from "./leaderboard-board.js";
 import { appDungeon, appRun, appScoring, countedRuns } from "./leaderboard-app-json.js";
 import { SCORE_CSS, exampleRun, paceWords, scoreFormula, scoreNotes, scoreScale, scoreSteps } from "./score-explain.js";
-import { betaNote, betaTag, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
+import { betaNote, betaTag, comparedLabel, comparedNote, comparedText, earlyText, gradeHtml, gradeNote, ownGradeNote } from "./role-board-web.js";
 
 
 // Public dungeon leaderboards (7.0, roadmap request 6; 7.1 season pages). Layout inspired by
@@ -163,7 +163,7 @@ export interface LeaderboardStore {
   /** (10.0) A character's role grades this season (role-grades.ts), from guilds that share their runs. */
   characterGrades?(character: string): Promise<CharacterRoleGrade[]>;
   /** (10.0) The role grades of a public run's players, keyed by lowercase name. */
-  runGrades?(run: LeaderRun): Promise<Map<string, RunGrade>>;
+  runGrades?(run: LeaderRun): Promise<Map<string, PublicRunGrade>>;
   /** (26 Dec 2026) Whether a shared copy of this season's run has the game's meter numbers; undefined when not known. */
   runMetered?(run: LeaderRun): Promise<boolean | undefined>;
   /** (16 Dec 2026) Guilds' first boss kills on the public raid board (same opt-in, member trust and test-server rules), for the homepage carousel. */
@@ -1862,9 +1862,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const myGrades = me && deps.store.characterGrades ? await cached(`grades:${characterId(me)}`, () => deps.store.characterGrades!(me.character)).catch(() => []) : [];
     const gradeRole = (role: string) => role === "TANK" ? t("Tank", "Tank") : role === "HEALER" ? t("Healer", "Soigneur") : t("DPS", "DPS");
     const roleGradesHtml = myGrades.length ? `<h2>${t("Role grades", "Notes par rôle")} ${betaTag(t)}</h2>${betaNote(t)}`
-      + table([t("Role", "Rôle"), t("Grade", "Note"), t("Best", "Meilleure"), t("Dungeons", "Donjons")], myGrades.map((g) => `<tr><td>${roleEmblem(g.role)}${escapeHtml(gradeRole(g.role))}</td><td class="num">${gradeHtml(g.early ? { early: g.grade } : g.grade, t)}</td><td class="num">${gradeHtml(g.early ? { early: g.best } : g.best, t)}</td><td class="num">${g.dungeons}</td></tr>`), [1, 2, 3])
+      + table([t("Role", "Rôle"), t("Grade", "Note"), t("Best", "Meilleure"), t("Dungeons", "Donjons"), t("Compared with", "Comparé à")], myGrades.map((g) => `<tr><td>${roleEmblem(g.role)}${escapeHtml(gradeRole(g.role))}</td><td class="num">${gradeHtml(g.early ? { early: g.grade } : g.grade, t)}</td><td class="num">${gradeHtml(g.early ? { early: g.best } : g.best, t)}</td><td class="num">${g.dungeons}</td><td>${escapeHtml(comparedText(g.compared, g.role, t))}</td></tr>`), [1, 2, 3])
+      + (myGrades.some((g) => g.compared) ? `<p class="muted">${escapeHtml(comparedNote(t))}</p>` : "")
       + (myGrades.some((g) => g.early) ? `<p class="muted grade-note">${escapeHtml(earlyText(t))}</p>` : "")
-      + `<p class="muted">${t("0 to 100 against the same role in the same dungeon this season, from the game's damage meter. It never changes the score above.", "De 0 à 100 face au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais le score ci-dessus.")} <a href="${link("/leaderboards/roles/", lang)}">${t("Role boards", "Classements par rôle")}</a></p>`
+      + `<p class="muted">${t("0 to 100 in the same dungeon this season, from the game's damage meter. It never changes the score above.", "De 0 à 100 dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais le score ci-dessus.")} <a href="${link("/leaderboards/roles/", lang)}">${t("Role boards", "Classements par rôle")}</a></p>`
       : me && running ? ownGradeNote(ctx, runs.filter((run) => !run.challenge && run.endedAt >= (season.from ?? new Date(0))).flatMap((run) => run.players.filter(isMe).map((p) => ({ role: p.role, dungeonKey: run.routeKey ?? String(run.instanceId) })))) : "";
     const cell = (run: LeaderRun) => scoreCell(ctx, run, rulesAt(seasons, run.endedAt), run.players.find(isMe));
     const best = bestRunPerDungeon(runs, (run) => rateRun(run, rulesAt(seasons, run.endedAt), run.players.find(isMe)).score);
@@ -2048,19 +2049,19 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       : `<span class="big muted">–</span><span class="why"><b>${t("No score for this run", "Pas de score pour cet essai")}</b><span class="muted">${escapeHtml(unrankedText(ctx, verdict.reason))}</span></span></div>`)
       + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a></p></div>`;
     // (10.0) Role grades of the party, when a sharing guild's copy of this clear was graded.
-    const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, RunGrade>()) : new Map<string, RunGrade>();
+    const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, PublicRunGrade>()) : new Map<string, PublicRunGrade>();
     const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : grades.get(gradeKeyOf(p.character)) ?? (p.displayName ? grades.get(gradeKeyOf(p.displayName)) : undefined);
     const showGrades = run.players.some((p) => gradeOf(p) !== undefined);
     const partyTable = table([t("Character", "Personnage"), t("Class", "Classe"), t("Role", "Rôle"), t("Level", "Niveau"), ...(showGrades ? [`${t("Grade", "Note")} ${betaTag(t)}`] : [])],
-      run.players.map((p) => { const grade = gradeOf(p); return `<tr><td>${who(ctx, p)}</td><td class="c-${classSlug(p.className)}">${p.className ? escapeHtml(classLabel(p.className, lang)) : ""}</td><td>${roleEmblem(p.role)}${p.role ? escapeHtml(roleLabel(p.role, lang)) : ""}</td><td class="num">${p.level ?? "?"}</td>${showGrades ? `<td class="num">${grade === undefined ? "" : gradeHtml(grade, t)}</td>` : ""}</tr>`; }), showGrades ? [3, 4] : [3]);
+      run.players.map((p) => { const grade = gradeOf(p), role = gradeRoleOf(p.role); return `<tr><td>${who(ctx, p)}</td><td class="c-${classSlug(p.className)}">${p.className ? escapeHtml(classLabel(p.className, lang)) : ""}</td><td>${roleEmblem(p.role)}${p.role ? escapeHtml(roleLabel(p.role, lang)) : ""}</td><td class="num">${p.level ?? "?"}</td>${showGrades ? `<td class="num">${grade === undefined ? "" : gradeHtml(grade.grade, t) + (grade.compared && role ? `<span class="muted" style="display:block;font-size:12px;font-weight:400">${escapeHtml(comparedLabel(grade.compared, role, t))}</span>` : "")}</td>` : ""}</tr>`; }), showGrades ? [3, 4] : [3]);
     // Why someone in the party has no grade, or only an early one (a missing grade used to say nothing and looked broken).
-    const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
+    const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p)?.grade !== "number");
     const metered = ungraded.length && !run.challenge && deps.store.runMetered ? await cached(`runmetered:${id}`, () => deps.store.runMetered!(run)).catch(() => undefined) : undefined;
     const gradeHint = gradeNote(ctx, metered, run.routeKey ?? String(run.instanceId), ungraded.map((p) => p.role));
     return kit.page(200, title, PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
       + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + scoreBox + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
-      + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
+      + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) + (run.players.some((p) => gradeOf(p)?.compared) ? `<p class="muted">${escapeHtml(comparedNote(t))}</p>` : "") : "") + gradeHint
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
       + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd, noindex: true });

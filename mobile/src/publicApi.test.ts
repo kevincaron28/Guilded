@@ -87,7 +87,7 @@ describe("armory character sheet", () => {
 
 describe("(10.0) role grade boards", () => {
   it("reads the website's roles.json and colours grades like the website", async () => {
-    const { parseRoleBoard, gradeColor } = await import("./publicApi");
+    const { parseRoleBoard, gradeColor, comparedText } = await import("./publicApi");
     const board = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3 }, players: [{ rank: 1, name: "Aye", class: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }, { rank: 2 }] });
     expect(board).toEqual({ role: "tank", minCohort: 20, minDungeons: 3, players: [{ rank: 1, name: "Aye", className: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }] });
     expect(parseRoleBoard({ role: "x", players: [] }).role).toBe("dps");
@@ -95,6 +95,13 @@ describe("(10.0) role grade boards", () => {
     expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." } }).betaNote).toEqual({ en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." });
     expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta only" } }).betaNote).toBeUndefined();
     expect(() => parseRoleBoard(null)).toThrow();
+    // (31 December 2026) Who each player is compared with; a site that does not say so yet shows the row as before.
+    const byClass = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3, classFrom: 10, classFull: 20 }, players: [{ rank: 1, name: "Aye", grade: 80, best: 90, dungeons: 3, compared: { class: 2, mixed: 0, role: 1 } }, { rank: 2, name: "Bee", grade: 70, best: 75, dungeons: 3, compared: "x" }] });
+    expect(byClass).toMatchObject({ classFrom: 10, classFull: 20, players: [{ compared: { class: 2, mixed: 0, role: 1 } }, { name: "Bee" }] });
+    expect(byClass.players[1]!.compared).toBeUndefined();
+    expect(comparedText({ class: 2, mixed: 0, role: 1 }, "tank", "en")).toBe("vs own class in 2 of 3");
+    expect(comparedText({ class: 0, mixed: 3, role: 0 }, "tank", "fr")).toBe("comparé à : en partie sa classe");
+    expect(comparedText({ class: 0, mixed: 0, role: 3 }, "healer", "en")).toBe("vs all healers");
     expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
   });
 });

@@ -20,8 +20,8 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
   - Tank: 40% clear time (faster is better) + 30% group survival + 20% share of the party's damage taken + 10% interrupts per minute.
   - A part with no data (no deaths recorded) is left out and the others are re-weighted.
 - Minus 5 per own death, 0-100, rounded.
-- Group: same role + dungeon (Scarlet wings and endgame wings apart, ratingDungeonKey) + 5-level band, plus class for DPS. When fewer
-  than 20 players' runs compare, class is dropped, then the level band; below 20 in the whole dungeon the grade is an
+- Group: same role + dungeon (Scarlet wings and endgame wings apart, ratingDungeonKey) + 5-level band, and the player's own class for the
+  parts that depend on it (version 4, below). When fewer than 20 players' runs compare, the level band is dropped; below 20 in the whole dungeon the grade is an
   early one (next section), and below 10 there is none.
 - Current official season only. Every guild's valid completed runs count for the comparison (test servers excluded); a run several
   guilds hold is graded once (the copy most players reported) and every copy gets the grade.
@@ -38,10 +38,38 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
 - Discord: /leaderboard board: Role grades: tanks | healers | DPS (the guild's own members and guildmates).
 - Board score: the average of a player's best grade in each dungeon, best eight dungeons, from three graded dungeons.
 
+## Class in the grades (version 4, 31 December 2026)
+
+Kevin: "shoukd we take class inti consideration with the role grades", then "build the scoring eith classes". Until version 3 only DPS were
+compared with their class, all at once from 20 runs of it; tanks and healers never were.
+
+| Role | Compared with the own class | Always with the whole role |
+| --- | --- | --- |
+| DPS | damage per second, interrupts, avoidable damage | |
+| Healer | healing per second, dispels | party deaths, avoidable damage |
+| Tank | share of the damage taken, interrupts | clear time, party deaths, avoidable damage |
+
+- **Few runs of a class:** up to 10 runs the class does not count, from 20 only the class does, and in between both places are mixed
+  (`classShare`: 15 runs = half and half). The old rule switched at once at 20 runs. In a made-up season (the class mix of the real runs, 200
+  seasons, `scripts/role-grade-class-sim.ts`) the run that completes a class moved a grade by up to @OLD points with a switch and @NEW with the mix.
+- **A part the class cannot do** (`src/services/class-abilities.ts`, with sources): paladins, hunters and druids have no interrupt in WoW
+  Forever, and a mage has none below level 24, for example. The part is left out and the others share its weight. Before, they got the
+  lowest place on it: at most 90 for a DPS of these classes. All four healing classes have a dispel, but not for the same things (a druid
+  removes curses and poisons, a priest magic and diseases), which comparing within the class settles.
+- Interrupts and dispels count once 10 players of the group have a class that can do them.
+- **Stored:** `DungeonRunPlayer.roleGradeClassOf`, the runs of the own class among those compared, counted up to 20 (migration
+  20270519120000_role_grade_class). `roleGradeOf` is now always the runs of the role. Both are written by the next regrade after the update.
+- **Shown:** "Compared with: Own class / Partly own class / All tanks" on the role boards (and `compared` in roles.json), character pages,
+  run pages and the phone app's role boards. A board row averages several dungeons, so it can read "Own class in 2 of 3".
+- The specialization is not used: a run knows it only for players whose own addon sent it.
+- Not in this change: the addon's Role grades page text, and any weight. Weights, the tank time part (full clears only) and the 10 and 20
+  are looked at again with G8 about 10 January (`npm run grades:class-check` on the server shows both versions side by side, read-only).
+- The dungeon score is based on time and does not change.
+
 ## Early grades from 10 runs (version 3, 26 December 2026)
 
 Kevin's pick ("Merge, early at 10") for healers and tanks, who are one a run. When fewer than 20 but at least 10 runs of the role compare
-in the whole dungeon, the run gets an early grade (`roleGradeOf` 10 to 19, `isEarlyGrade`). Class and level band are not used for it, and
+in the whole dungeon, the run gets an early grade (`roleGradeOf` 10 to 19, `isEarlyGrade`). The level band is not used for it, and
 avoidable damage still waits for 20. Study: typical error 10 points, against 7 with 20 runs.
 
 - Marked everywhere: "~62" on the website and the in-game card (with one line saying what ~ means), "early grade 62" on the Discord card.

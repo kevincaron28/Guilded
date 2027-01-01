@@ -4,7 +4,7 @@
 
 Short tables, nothing to read twice. **Everyone** can use a row marked so; **Officers** need the
 Officer or Guild Master role; **Raid Leaders** need the Raid Leader role; **Admin** means a server
-admin. Discord hides officer commands from members. New here? [Start here](/start/).
+admin. Discord hides officer commands from members. New here? [Start here](/guide/start/).
 
 **Jump to:** [Discord bot](#discord-bot) · [WoW addon](#wow-addon) · [Windows companion](#windows-companion)
 

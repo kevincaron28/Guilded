@@ -8,11 +8,9 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 
 | Open | State | Waits for | Next step |
 | --- | --- | --- | --- |
-| The bot runs 60653579; main is 71a36f48, every check green | Allowed by Kevin on 1 January | WoW closed on his PC | Back up, `git pull`, `redeploy-oracle.bat`. Right when the guild page lists each dungeon once (#2139) and a hidden player is gone from old runs (#2138) |
-| This pull request (#2145) | Ready, tests pass | Kevin's yes, then one more bot update | Merge, redeploy |
+| The bot runs 322d1924, all of 1 January's work in it | Updated 1 January, 10:40 AM, no errors in its log | Nothing | One look: the guild page lists each dungeon once (#2139), a hidden player is gone from old runs (#2138) |
 | Officer and loot parts after 10.4.0: #2085, #2087, #2088, #2090, #2091, #2093, #2095, #2099, #2107, #2108, #2112, and the season score fix #2111 | Built, drafts, in one test build (5044ccb7) | The check in the game (`/guilded check` runs most of it) | If it passes: merge, then a release as in [docs/V10_4_0_RELEASE_ACCEPTANCE.md](docs/V10_4_0_RELEASE_ACCEPTANCE.md) |
 | 10.4.0 on the Microsoft Store | Sent 31 December | Microsoft | Nothing, unless they refuse it |
-| Package updates: #2143 (tsx) | The robot's, its checks decide | A green run | Merge when green. Phone app packages only when Expo allows them |
 | Role grades, again with more runs | Live since 1 January (#2124) | About 10 January | Look at the grades page; the limits are in `src/services/role-grades.ts` |
 | Boss skips, measured again | Season 3 scoring is merged, not switched on | About 20 January | `season-rules-change.ts --kill-shares` (WS16) |
 | **Season 3, 27 January 2027, 23:00 UTC.** It does not start by itself | Scoring merged (#1980, #2012) | Kevin, between 20 and 27 January | In Discord: `/guilded-season season2-review`, then `/guilded-season season2-activate date:2027-01-27` |
@@ -20,8 +18,8 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | AdSense review (EW5) | The fix is live since 24 December | About 14 January, on Kevin's word | Ask for a review in AdSense |
 | Trash Pull goes public | 1.3.5 approved by Google, held | Kevin, 7 January | Publish in Play Console, ads test mode off, the kcaron.top button to "Get it". Before it: his test purchase, the art look, the ad ID screenshot |
 | Trash Pull 1.3.6 (#2096, #2121), War Banner pack (#2102) | Built, drafts | After 7 January; the pack 2 February | Merge, build, send to Google |
-| Trash Pull shop (64 pieces) and the weekly crypt race | The shop is built and hidden; the race is only planned | 2 February and 8 February, Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md` |
-| Videos V2 (raid night check) and V3 (raid supplies) | Made in English and French, drawn screens | Two screenshots from a real raid night, then Kevin's yes to post | Put them in `source/shots/` of the video folder and run `promo.py` again |
+| Trash Pull shop (#2146, 64 pieces) and the weekly crypt race | The shop is built, a draft on top of 1 January's main; the race is only planned | After 7 January; the sale 2 February, the race 8 February; each Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md`. Merge order: #2096, #2121, #2102, then #2146 |
+| Videos V2 (raid night check) and V3 (raid supplies) | Made in English and French, drawn screens | Two screenshots from a real raid night, then Kevin's yes to post | Put them in `scripts/promo-video/shots/` and run `python3 scripts/promo-video/promo.py check en out.mp4` (and `supplies`, `fr`) again; needs Python with Pillow and numpy, and ffmpeg |
 | Hardcore: video V5 and duels to the death (HC2) | Not started | Hardcore realms, 4 to 11 February | Needs a real Hardcore character |
 | Pictures of the features page (WS6) | Not started | The game, with real data and names hidden | Retake, replace in `site/images/addon` |
 | The hosted bot on a brand new server (OM6), a Battle.net sign-in test, top.gg and discordbotlist | Not started | Kevin's accounts | |
@@ -236,6 +234,21 @@ guildedwow.com earns from AdSense on guides and articles only (`worker/ads.mjs`)
 | EW3 | Written intro on the guild rankings page, English and French (`guildRankingsAbout` in `src/services/public-leaderboard.ts`) | Bot | Small | Merged 27 December 2026 (#2014); live with the bot updates since |
 | EW4 | Turn on the Trash Pull link: set `TRASH_PULL_SIGNUPS_OPEN = true` in `site/apps.mjs` once Trash Pull's Google Play listing takes sign-ups | Website | One line | Not on guildedwow.com: Kevin chose kcaron.top instead (31 December 2026: "The link goes on kcaron.top"). Live there since that evening (kcaron #34), in English and French. The guildedwow.com version (#2073) stays unmerged. On 7 January, when the game opens: kcaron.top's status and button change from sign-up to get it (`site/products.mjs` there) |
 | EW5 | Ask AdSense to review guildedwow.com again | AdSense | Small | Around 14 January 2027, on Kevin's word only |
+
+## December's plans, checked line by line — 1 January 2027 (Kevin: "do alll the plans as quickly as possible in parallel while saving credit")
+
+Seven written plans (website guides, two scoring reviews, three money reviews, Cardstead) were compared with the code. Nearly everything was already live. What is left for Guilded:
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| DP1 | Guides audit of 16 December, second half: a glossary (`/guide/words/`), a tour of the addon window (`/guide/addon-window/`), troubleshooting split in players and officers, a clearer link guide, "sync" explained, a picture per stage of raid night, links without redirects. English and French | Static site | Merged 1 January 2027 on Kevin's yes (#2151) |
+| DP1b | Two more cards on the guide hub (`site/pages/guide.md` and `.fr.md`), for the glossary and the tour. They change the page's two reference pictures in `visual/baselines`, which come from a GitHub run's files and could not be downloaded from the cloud session | Static site | Add the two cards, run "Website visual regression" with "update" ticked on the branch, copy its pictures in ([how](docs/VISUAL_REGRESSION.md)) |
+| DP2 | Boss times on a run's page beside the record of the same dungeon (MythicScoreboard review, idea 6) | Bot pages | Merged 1 January 2027 on Kevin's yes (#2150), shows after the next bot update |
+| DP3 | Pictures of the steps: companion window, CurseForge and Store pages, bot setup, and fresh pictures of the addon pages (see WS6) | Static site | Needs Kevin's PC; the list is `docs/SCREENSHOT_SHOTLIST.md` |
+| DP4 | Deaths per boss on the run card, and who died where (idea 4); XP and gold per hour by dungeon (idea 5) | Addon first, then bot | Not built. The addon records where people die, not at which boss. For the version after the open addon pull requests |
+| DP5 | Count only as many players per run as the dungeon allows (Raider.IO review, change 9) | Season rules | Not built. It would take points from people who came in to help; a player needs half the run to count already. Kevin decides; advice: leave it |
+| DP6 | The dungeon guide and `/help` still say that a run that skips bosses scores less. Season 3 rates it against a shorter target | Static site, bot | On 27 January, the day Season 3 starts |
+| DP7 | Money, waiting: Blizzard's written answer before any paid bot plan (the question is in the plan "How Guilded could earn money"), a second addon site (Wago) at 50 active servers or 1,000 downloads a week, a sponsor, a thank-you page once a first supporter agrees to be named | Kevin | Nothing to build |
 
 ## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
 

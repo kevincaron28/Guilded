@@ -1,25 +1,25 @@
 <section class="community-hero start-hero" aria-labelledby="link-title">
 <p class="eyebrow">GUIDE · LINKING</p>
 <h1 id="link-title">Link your <em>character.</em></h1>
-<p>Linking tells Guilded which WoW characters are yours, so your guild’s Discord and the website show them. With the companion it is one sign-in and one <code>/reload</code>: nothing to type or copy.</p>
-<p class="small">Not installed yet? Start with <a href="/guide/install/">Install the addon</a>. You also need to be in your guild’s Discord server.</p>
+<p>Linking tells Guilded which WoW characters are yours. At the end of this page, your characters show under your name in your guild’s Discord and on this website. It takes about three minutes.</p>
+<p class="small"><strong>Before you start:</strong> <a href="/guide/install/">install the addon</a>, and join your guild’s Discord server (an officer has the invite). Then pick one way: <a href="#companion-link-title">with the companion</a>, or <a href="#no-companion">without it</a>. New words are explained in <a href="/guide/words/">Words used in Guilded</a>.</p>
 </section>
 <div class="start-paths">
 <section class="start-path" aria-labelledby="companion-link-title">
 <h2 id="companion-link-title">With the Windows companion (the easiest)</h2>
 <ol class="start-list">
-<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">1</span><h3>Press Sign in with Discord</h3></div><p>Open the companion window and press <strong>Sign in with Discord</strong> (optional: it syncs without it).</p></li>
+<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">1</span><h3>Press Sign in with Discord</h3></div><p><a href="/guide/companion/">Install the companion</a> if you don’t have it, open its window and press <strong>Sign in with Discord</strong>. This is what tells Guilded that the characters on this PC are yours. Without it, the companion still sends your runs, but it can’t tell whose they are.</p></li>
 <li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">2</span><h3>Choose your server and press Connect</h3></div><p>Your browser opens (it can hide behind the companion). Sign in to Discord if asked, choose your guild’s server, then press <strong>Connect</strong>. Go back to the companion. If the page asks for a code, type the one the companion shows.</p><p class="small">Discord may email you to confirm a new sign-in location: open it, choose <strong>Yes, it’s me</strong>, then carry on.</p></li>
 <li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">3</span><h3>Type /reload in game</h3></div><p>In WoW, log in with your character and type <code>/reload</code> once. WoW saves your data and the companion reads it. If the companion has not noticed yet, press <strong>Sync now</strong> and type <code>/reload</code> again.</p></li>
-<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">4</span><h3>See that it is linked</h3></div><p>You are linked when every line in the companion is green and the <strong>Synced as</strong> line shows your Discord name. Your characters are on your My Guilded page. Guilded also sends you a short Discord message naming the linked characters. Your main and every alt that logged in on this PC are linked together.</p><p>In Discord, <code>/character list</code> shows your main and alts at any time.</p></li>
+<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">4</span><h3>Check that it worked</h3></div><p>Look at the companion’s main window. <strong>You should see</strong> every line in green, and your Discord name on the line <strong>Synced as</strong>. Guilded also sends you a short Discord message that names the linked characters, and they appear on your <a href="/me/">My Guilded</a> page. Your main and every alt that logged in on this PC are linked together.</p><p>In Discord, <code>/character list</code> shows your main and alts at any time.</p></li>
 </ol>
 </section>
 <section class="start-path" id="no-companion" aria-labelledby="name-title">
 <h2 id="name-title">Without the companion: send the character’s name</h2>
 <p>No Windows PC, or you would rather not install the companion? Do this. Nothing to copy or type in game.</p>
 <ol class="start-list">
-<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">1</span><h3>Send the full name to the bot</h3></div><p>Send the Guilded bot a Discord direct message with your character’s full name (First Last). You can also type it in your server’s guild-invite channel.</p></li>
-<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">2</span><h3>Wait for the next sync</h3></div><p>The link is confirmed at the next sync that shows the character in the guild, from an officer or a guildmate’s companion. Guilded then sends you a Discord message saying which character is linked.</p></li>
+<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">1</span><h3>Send the full name to the bot</h3></div><p>In Discord, click the Guilded bot in your server’s member list and send it a message with your character’s full name, first and last, for example <em>Lebowski Holyroller</em>. You can also type it in your server’s <a href="/guide/words/#invite-channel">guild-invite channel</a>.</p></li>
+<li class="start-step"><div class="start-head"><span class="start-num" aria-hidden="true">2</span><h3>Wait for Guilded’s message</h3></div><p>Guilded checks that the character is really in the guild. It sees that when the companion of an officer or a guildmate next sends its data, so it can take a few minutes or until someone plays. <strong>You should see</strong> a Discord message that says which character is linked. Nothing by the next day? Ask an officer to type <code>/reload</code> with their companion open.</p></li>
 </ol>
 </section>
 <section class="start-path" aria-labelledby="second-title">

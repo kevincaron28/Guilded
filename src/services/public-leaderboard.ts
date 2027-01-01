@@ -8,6 +8,7 @@ import { integrityRole, readDungeonIntegrity, readPlayerIntegrity } from "./dung
 import { characterKey } from "../../companion/character-identity.mjs";
 import { displayCharacterName } from "./character-display.js";
 import { normalizeLeaderRuns } from "./public-run-merge.js";
+import { oneRowFrom, onRealm, realmSpellings } from "./one-row.js";
 import { challengeClock, readChallenge } from "./challenge-evidence.js";
 import { DEFAULT_DUNGEON_BRACKETS, routeTargetAt } from "./dungeon-november-rules.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
@@ -24,7 +25,7 @@ import { characterSheetHtml } from "./armory-sheet-html.js";
 import { loadRaidBoard } from "./raid-progress.js";
 import { mixRecent, newestWithin, RECENT_DAYS, RECENT_LIMITS, RECENT_REF, recentRef, type RecentItem, type RecentRaidKill } from "./recent-activity.js";
 import { raidBoardPath } from "./raid-boards.js";
-import type { OfficialWindow } from "./official-seasons.js";
+import { loadOfficialWindows, type OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
@@ -92,6 +93,8 @@ export interface LeaderPlayer { character: string; displayName?: string | null; 
   repeat?: boolean;
   /** The spellings this party held the player under, so a grade stored under either is still found. */
   spellings?: string[];
+  /** Read as one player whatever realm spelling the run was stored with (one-row.ts, from Season 3 on). */
+  oneRow?: boolean;
   /** In-game guild name the uploader saw for this player (optional, arrives with addon 9.3.0): only enriches pages. */
   guild?: string | null }
 /** The name key a ?player= search compares (case, spaces and a doubled first name do not matter); empty for nothing usable. */
@@ -390,7 +393,7 @@ const keepPlayer = (filters: PlayerFilters, rules?: BracketedRules) => (player: 
   (!filters.confirmed || run.confirmations >= 2)
   && (!filters.className || player.className?.toLowerCase() === filters.className.toLowerCase())
   && (!filters.role || (rules?.evidencePolicy === "current-v2" ? integrityRole(player.integrity) : dungeonRole(player.role)) === dungeonRole(filters.role))
-  && (!filters.realm || player.realm.toLowerCase() === filters.realm.toLowerCase());
+  && (!filters.realm || onRealm(player, filters.realm));
 
 export interface RankedEntry { player: LeaderPlayer; run: LeaderRun }
 
@@ -635,13 +638,24 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   const readable = async (list: LeaderRun[]) => hideRuns(withLostLetters(list, await loadLostLetters(database as never, currentEdition(), hiddenSet ? hiddenNow : undefined)));
   const range = (query: RunQuery) => ({ status: "ACCEPTED", ...(query.from || query.to ? { endedAt: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lt: query.to } : {}) } } : {}),
     ...(query.instanceId ? { instanceId: query.instanceId } : {}) });
+  // From which day a player is one row whatever realm spelling they were stored with; the calendar changes rarely, so it is read once a minute.
+  let joined: { at: number; from: Promise<Date | null> } | null = null;
+  const joinFrom = (): Promise<Date | null> => {
+    if (!database.officialSeason) return Promise.resolve(null); // a test's fake database
+    if (!joined || Date.now() - joined.at > 60_000) {
+      const from = loadOfficialWindows(database).then(oneRowFrom);
+      joined = { at: Date.now(), from };
+      from.catch(() => { joined = null; });
+    }
+    return joined.from;
+  };
   // Every matching run, a page at a time: scores need each character's whole history.
   async function every(where: Prisma.PublicRunWhereInput): Promise<LeaderRun[]> {
     const runs: LeaderRun[] = [];
     for (let cursor: string | null = null; ;) {
       const page: PublicRunRow[] = await database.publicRun.findMany({ where: { ...where, gameEdition: currentEdition() }, orderBy: { id: "asc" }, take: 5_000, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: PUBLIC_RUN_SELECT });
       runs.push(...page.map(leaderRun));
-      if (page.length < 5_000) return readable(normalizeLeaderRuns(runs));
+      if (page.length < 5_000) return readable(normalizeLeaderRuns(runs, await joinFrom()));
       cursor = page[page.length - 1]!.id;
     }
   }
@@ -796,14 +810,19 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       if (isHiddenPlayer(await hiddenNow(), character, realm)) return [];
       // Older uploads store the first name only: "Hulke Hogan" is also found under "Hulke", and "Hulke" under "Hulke Hogan".
       const first = character.split(" ")[0]!;
+      // Once players are one row, the other spellings of a realm that says nothing are looked up too; of the runs found only for them, those
+      // from before that day stay out (they are the other row's).
+      const spellings = await joinFrom() ? realmSpellings(realm) : [realm];
+      const mine = (runs: LeaderRun[]) => spellings.length === 1 ? runs : runs.filter((run) => run.players.some((player) => onRealm(player, realm)
+        && [player.character, ...(player.aliases ?? [])].some((name) => name.toLowerCase().split(" ")[0] === first.toLowerCase())));
       // Through the lower(character) index (public-run-player-lookup.ts); a fake database without $queryRaw keeps the Prisma filter.
       if (canLookUpPlayersByIndex(database)) {
-        const ids = await acceptedRunIdsForPlayers(database, [{ name: character, realm }, { name: first, realm }, { name: `${character} `, realm, prefix: true }]);
-        return ids.length ? (await every({ status: "ACCEPTED", id: { in: ids } })).sort(newestFirst) : [];
+        const ids = await acceptedRunIdsForPlayers(database, spellings.flatMap((realm) => [{ name: character, realm }, { name: first, realm }, { name: `${character} `, realm, prefix: true }]));
+        return ids.length ? mine(await every({ status: "ACCEPTED", id: { in: ids } })).sort(newestFirst) : [];
       }
       const names: Prisma.PublicRunPlayerWhereInput[] = [{ character: { equals: character, mode: "insensitive" } }, { character: { equals: first, mode: "insensitive" } },
         { character: { startsWith: `${character} `, mode: "insensitive" } }];
-      return (await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? { realm: { equals: realm, mode: "insensitive" } } : {}) } } })).sort(newestFirst);
+      return mine(await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? spellings.length === 1 ? { realm: { equals: realm, mode: "insensitive" } } : { realm: { in: spellings as string[], mode: "insensitive" } } : {}) } } })).sort(newestFirst);
     },
     async guildProfile(guildId) {
       const [page, armoryGuild, classRows, at60, board] = await Promise.all([
@@ -1785,7 +1804,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     if (!name) return kit.page(404, t("Not found", "Introuvable"), `<h1>${t("Character not found", "Personnage introuvable")}</h1>` + emptyPage(t("Nobody by that name", "Personne sous ce nom"), [t("Check the spelling, or find the character in the Players tab.", "Vérifiez l'orthographe, ou cherchez le personnage dans l'onglet Joueurs.")], "notfound"), { noindex: true });
     const runs = await cached(`c:${name.toLowerCase()}:${realm?.toLowerCase() ?? ""}`, () => deps.store.characterRuns(name, realm));
     const isMe = (player: LeaderPlayer) => [player.character, ...(player.aliases ?? [])].some((n) => n.toLowerCase() === name.toLowerCase())
-      && (realm === null || player.realm.toLowerCase() === realm.toLowerCase());
+      && onRealm(player, realm);
     const me = runs.flatMap((run) => run.players.filter(isMe))[0];
     // A player with no public dungeon run but duels on the global ladder (an addon-only player whose duels another player's companion carried) still has a page.
     const duelsAll = globalOpen() ? await cached("duels:global", () => deps.store.globalDuelRows!()) : [];
@@ -1867,7 +1886,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const previousRows = previous ? mine(characterScores(inPeriod(previous), periodRules(previous))) : [];
     // Role scores are computed once per request and cached for a minute per character and season (each is a full re-scoring of the season's runs).
     const seasonRoles = me && current.length ? await cached(`roles:${characterId(me)}:${season.id}:${season.from?.getTime() ?? ""}`, async () => roleScores(seasonRuns, periodRules(season), me)) : null;
-    const previousRoles = me && previous && previousRows.length ? await cached(`roles:${characterId(me)}:${previous.id}:${previous.from?.getTime() ?? ""}`, async () => roleScores(inPeriod(previous), periodRules(previous), me)) : null;
+    const previousRoles = me && previous && previousRows.length ? await cached(`roles:${characterId(me)}:${realm?.toLowerCase() ?? ""}:${previous.id}:${previous.from?.getTime() ?? ""}`, async () => roleScores(inPeriod(previous), periodRules(previous), inPeriod(previous).flatMap((run) => run.players.filter(isMe))[0] ?? me)) : null;
     // Every ranked character of this season (badges and the Raider.IO-style colours compare with them).
     const seasonScores = me && current.length ? (await seasonStandingRows()).scores : [];
     const tierOf = tierLookup(seasonScores);

@@ -117,3 +117,16 @@ own end-of-run card still estimates with the shared share; the bot's score is th
 
 Blackmaw Hold and Shaper's Terrace are routes of Season 3 (`SEASON3_ROUTES`: level 60, 35 minutes from the bracket plan, moved by the clears
 Season 2 recorded). Season 2 does not change.
+
+## One row per player (ROADMAP WS18, built 1 January 2027)
+
+The public boards key a character by name and realm, and WoW Forever clients name the realm "Forever", "WoW Forever" or not at all, so one
+player could hold two rows, each with a part of their runs. Season 3's rules carry `onePlayer: 1`: from its first run on, those spellings
+are read as one player, whose score is the best run of each dungeon from all of them. Read-time only. Season 2 and every earlier season keep
+their rows, scores and ranks. Old addresses of a player's page keep working: both show the whole of Season 3.
+
+Kept apart: a realm that names its region and ruleset, and one full name on two classes. Two people of one class who share a full name on two
+servers would read as one; today they already do when both clients write the same spelling.
+
+Before the season: `npx tsx scripts/one-row-check.ts` lists, read-only, who would be one row with the running season's runs and how each
+score and place moves. `/guilded-season season2-activate` switches it on with the season.

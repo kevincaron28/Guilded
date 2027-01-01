@@ -134,6 +134,8 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     routes: [...running, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
     brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
     ...(base.curve ? { curve: { version: base.curve.version, exponent: base.curve.exponent } } : {}),
+    // One row per player from the first season after Season 2 (ROADMAP WS18), and in every season that follows one.
+    ...(afterSeason2 || base.onePlayer ? { onePlayer: 1 as const } : {}),
     ...(base.fastReview ? { fastReview: { version: base.fastReview.version, share: base.fastReview.share } } : {}),
     // Season 1's leniency (50% presence, the wider level window) comes along on current-v1 (owner decision, 30 November 2026): "current-v1"
     // means Season 1's window. It never applies to current-v2 (leniencyOf).

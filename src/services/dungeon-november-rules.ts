@@ -171,6 +171,8 @@ export function createBracketedDungeonRules(input: unknown) {
     bossScoring: bossScoringSchema.optional(),
     curve: curveSchema.optional(),
     fastReview: fastReviewSchema.optional(),
+    // (Season 3, ROADMAP WS18) A player is one row whatever spelling of a realm that says nothing their runs were stored with (one-row.ts).
+    onePlayer: z.literal(1).optional(),
     seasonWindow: z.object({ from: z.string().datetime(), to: z.string().datetime().nullable() }).optional(),
     provisional: provisionalSchema.optional(),
     // Retail Mythic+ rating rules from before WoW Forever only: kept opaque so stored rule sets still validate.
@@ -213,6 +215,7 @@ export function createBracketedDungeonRules(input: unknown) {
     ...(parsed.bossScoring ? { bossScoring: parsed.bossScoring } : {}),
     ...(parsed.curve ? { curve: parsed.curve } : {}),
     ...(parsed.fastReview ? { fastReview: parsed.fastReview } : {}),
+    ...(parsed.onePlayer ? { onePlayer: parsed.onePlayer } : {}),
     ...(parsed.seasonWindow ? { seasonWindow: parsed.seasonWindow } : {}),
     minimumPresence: 0.8, automaticCompletionOnly: true, minimumScore: 50, maximumScore: 400,
     participationModel: "weekly-variety-v1", routeEvidenceVersion: 1, routes, brackets, routeBracket, overlevelPenalty: { ...parsed.overlevelPenalty },
@@ -289,6 +292,7 @@ function bracketedInput(r: BracketedRules): Record<string, unknown> {
     ...(r.bossScoring !== undefined ? { bossScoring: r.bossScoring } : {}),
     ...(r.curve !== undefined ? { curve: r.curve } : {}),
     ...(r.fastReview !== undefined ? { fastReview: r.fastReview } : {}),
+    ...(r.onePlayer !== undefined ? { onePlayer: r.onePlayer } : {}),
     ...(r.seasonWindow !== undefined ? { seasonWindow: r.seasonWindow } : {}),
     ...(r.provisional !== undefined ? { provisional: r.provisional } : {}), ...(r.recalibrations !== undefined ? { recalibrations: r.recalibrations } : {}) };
 }

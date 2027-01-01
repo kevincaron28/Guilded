@@ -8,6 +8,8 @@
 // Text is an English key plus values, translated by the window (locales/fr.json). Buttons carry an
 // action name the window maps to an existing IPC call. Pure ESM, shared by the window bundle and tests.
 
+import { accountLabel } from "./wow-accounts.mjs";
+
 /** Tone of each line, worst first. */
 const RANK = { bad: 3, warn: 2, busy: 1, ok: 0 };
 
@@ -27,7 +29,8 @@ export function shortGamePath(file) {
 const line = (id, tone, text, detail = null, button = null) => ({ id, tone, text, detail, button });
 const has = (problems, id) => problems.find((problem) => problem.id === id) ?? null;
 
-function wowLine({ config, problems, savedFile }) {
+function wowLine({ config, problems, savedFile, setupAccounts = [] }) {
+  if (setupAccounts.length) return line("wow", "warn", ["Found, with {0} accounts", setupAccounts.length], ["Choose yours above."]);
   const path = shortGamePath(config.watchFile);
   const none = has(problems, "saved-file-missing");
   if (config.wowEnabled === false) return line("wow", "warn", ["World of Warcraft is switched off."], null, { action: "pick-wow-folder", label: "Choose folder" });
@@ -52,7 +55,8 @@ function addonLine({ problems, savedFile, addonAction = null, wowRunning = false
 }
 
 /** The last upload time is a value ({ ago: iso }) the window words ("2 min ago"). */
-function syncLine({ config, state, problems }) {
+function syncLine({ config, state, problems, setupAccounts = [] }) {
+  if (setupAccounts.length) return line("sync", "warn", ["Waiting for you to choose your WoW account"], null);
   const offline = has(problems, "bot-unreachable");
   if (offline) return line("sync", "warn", [offline.data.offline ? "This PC is offline" : "Guilded's server is not answering"], ["Your data waits here and is sent as soon as it is back."], { action: "retry", label: "Try again" });
   if (has(problems, "upload-rejected")) return line("sync", "bad", ["Guilded refused the last sync"], null, { action: "problems", label: "See why" });
@@ -97,6 +101,15 @@ function accountLine({ config, state, problems, me = null }) {
   return line("account", "warn", ["Not signed in"], null, { action: "sign-in", label: "Sign in with Discord" });
 }
 
+/** Several WoW accounts on this PC: how many sync and who they are. No line with a single account. */
+function accountsLine(accounts) {
+  if (!Array.isArray(accounts) || accounts.length < 2) return [];
+  const on = accounts.filter((row) => row.on);
+  const failed = on.find((row) => row.error);
+  const text = failed ? ["{0} has a problem", accountLabel(failed)] : on.length === accounts.length ? ["{0} accounts, all synced here", on.length] : ["{0} of {1} accounts synced here", on.length, accounts.length];
+  return [line("accounts", failed ? "warn" : "ok", text, ["{0}", on.map(accountLabel).join(" · ")], { action: "accounts", label: "See accounts" })];
+}
+
 /** The one thing that needs the member, most urgent first; null when nothing does. */
 /** "14:05", or "Nov 20, 14:05" when the time is not today: the clock time of a retry, in this PC's time zone. */
 export function retryClock(iso, now = Date.now()) {
@@ -117,12 +130,13 @@ function updateNoticeItem(notice, now) {
   return null;
 }
 
-function needsYou({ config, state, problems, savedFile, update, otherAccount, updateNotice = null, now = Date.now() }) {
+function needsYou({ config, state, problems, savedFile, update, otherAccount, setupAccounts = [], updateNotice = null, now = Date.now() }) {
   const item = (id, tone, text, detail, buttons) => ({ id, tone, text, detail, buttons });
   const save = has(problems, "settings-not-saved");
   if (save) return item("settings-not-saved", "bad", ["Your settings could not be saved."], ["Restart Windows, then open the companion again."], [{ action: "problems", label: "See how to fix" }]);
   const disk = has(problems, "disk-space-low");
   if (disk) return item("disk-space-low", "bad", ["Not enough disk space: {0} MB free.", disk.data.freeMb], ["Free some space; the companion carries on."], [{ action: "storage", label: "Open Storage settings" }]);
+  if (setupAccounts.length) return item("choose-wow-account", "warn", ["Which WoW account is yours?"], ["Nothing is sent until you choose. If another one is yours too, you can add it right after."], setupAccounts.map((entry) => ({ action: "use-wow-account", label: accountLabel(entry), value: entry.file })));
   const unreadable = has(problems, "saved-file-unreadable");
   if (unreadable) {
     return item("saved-file-unreadable", "bad", ["The companion cannot read Guilded's saved file."],
@@ -134,7 +148,7 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
       ? item("parked-record-damaged", "bad", ["A saved list of runs for other guilds is damaged."], ["Those runs are not sent until it is fixed. Restart the companion; if this stays, tell your officer."], [])
       : item("parked-record-damaged", "warn", ["A saved list of runs for other guilds was damaged and has been reset."], ["Some runs of other guilds may be sent again. A copy was kept next to it as a .bad file."], []);
   }
-  if (otherAccount?.account) return item("new-wow-account", "warn", ["New WoW account found: is it yours?"], ["{0}", otherAccount.account], [{ action: "account-yes", label: "Yes" }, { action: "account-no", label: "No" }]);
+  if (otherAccount?.account) return item("new-wow-account", "warn", ["New WoW account found: {0}", accountLabel(otherAccount)], ["Nothing from it is sent until you add it. Add it only if you are the one who plays it."], [{ action: "account-add", label: "Add", value: otherAccount.file }, { action: "account-not-mine", label: "Not mine", value: otherAccount.file }]);
   if (state.device?.status === "choose") return item("choose-server", "warn", ["Choose your guild's Discord server."], ["Several servers set up your guild {0}.", state.device.guild?.name ?? ""], [{ action: "choose-server", label: "Choose server" }]);
   if (state.device?.status === "no-guild" && state.device.guild?.name) {
     return item("guild-not-set-up", "warn", ["Your guild {0} isn't set up on Discord yet.", state.device.guild.name], ["Ask an officer to run /setup on your guild's Discord."], [{ action: "copy-officer-message", label: "Copy a message for your officer" }]);
@@ -154,7 +168,8 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
  * @param {{
  *   config?: Record<string, any>, state?: Record<string, any>, problems?: { id: string, data?: Record<string, any> }[],
  *   savedFile?: Record<string, any> | null, addonAction?: { action?: string } | null, wowRunning?: boolean,
- *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { account?: string } | null,
+ *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { file?: string, account?: string, characters?: string[] } | null,
+ *   accounts?: Record<string, any>[], setupAccounts?: { file: string, account: string, characters?: string[] }[],
  *   me?: { account?: { displayName?: string | null, username?: string } } | null
  * }} [input]
  */
@@ -162,8 +177,8 @@ export function mainStatus(input = {}) {
   const config = input.config ?? {};
   const state = input.state ?? {};
   const problems = (input.problems ?? []).map((problem) => ({ id: problem.id, data: problem.data ?? {} }));
-  const shared = { config, state, problems, savedFile: input.savedFile ?? null, addonAction: input.addonAction ?? null, wowRunning: input.wowRunning === true, me: input.me ?? null };
-  const lines = [wowLine(shared), addonLine(shared), syncLine(shared), accountLine(shared)];
+  const shared = { config, state, problems, savedFile: input.savedFile ?? null, addonAction: input.addonAction ?? null, wowRunning: input.wowRunning === true, setupAccounts: input.setupAccounts ?? [], me: input.me ?? null };
+  const lines = [wowLine(shared), addonLine(shared), syncLine(shared), accountLine(shared), ...accountsLine(input.accounts)];
   const needs = needsYou({ ...shared, update: input.update ?? null, otherAccount: input.otherAccount ?? null, updateNotice: input.updateNotice ?? null, now: input.now ?? Date.now() });
   const worst = [...lines.map((entry) => entry.tone), needs?.tone ?? "ok"].reduce((a, b) => (RANK[b] > RANK[a] ? b : a), "ok");
   const linked = Boolean(config.companionCredential);

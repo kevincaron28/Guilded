@@ -81,7 +81,7 @@ describe("mainStatus: four lines and one needs-you line", () => {
     const both = pick({ problems: [{ id: "disk-space-low", data: { freeMb: 100 } }, { id: "settings-not-saved" }], otherAccount: { account: "Other" } });
     expect(both?.id).toBe("settings-not-saved");
     expect(pick({ problems: [{ id: "disk-space-low", data: { freeMb: 100 } }], otherAccount: { account: "Other" } })?.id).toBe("disk-space-low");
-    expect(pick({ otherAccount: { account: "Other" } })).toMatchObject({ id: "new-wow-account", buttons: [{ action: "account-yes" }, { action: "account-no" }] });
+    expect(pick({ otherAccount: { account: "Other" } })).toMatchObject({ id: "new-wow-account", buttons: [{ action: "account-add" }, { action: "account-not-mine" }] });
     expect(pick({ state: { device: { status: "choose", guild: { name: "QG" } } } })?.id).toBe("choose-server");
     expect(pick({ state: { device: { status: "no-guild", guild: { name: "QG" } } } })?.id).toBe("guild-not-set-up");
     expect(pick({ savedFile: { ...okAddon, candidate: { path: "x" } } })?.id).toBe("folder-moved");
@@ -89,8 +89,30 @@ describe("mainStatus: four lines and one needs-you line", () => {
     expect(pick({})).toBeNull();
   });
 
+  it("offers a found account by its character, and each button names that account", () => {
+    const status = mainStatus({ config: signedIn, savedFile: okAddon, otherAccount: { file: "F2", account: "WOW2", characters: ["Guldal Foecrusher"] } });
+    expect(status).toMatchObject({ openWindow: true, needsYou: { tone: "warn", text: ["New WoW account found: {0}", "Guldal Foecrusher"], buttons: [{ value: "F2" }, { value: "F2" }] } });
+  });
+
+  it("asks which account is the member's at first setup, one button per account", () => {
+    const setupAccounts = [{ file: "F1", account: "A#1", characters: ["Lebowski Banker"] }, { file: "F2", account: "B", characters: [] }];
+    const status = mainStatus({ config: { companionCredential: "c" }, setupAccounts, problems: [{ id: "saved-file-missing", data: { chosen: false } }] });
+    expect(status.needsYou).toMatchObject({ id: "choose-wow-account", buttons: [{ action: "use-wow-account", label: "Lebowski Banker", value: "F1" }, { label: "B", value: "F2" }] });
+    expect(byId(status, "wow")).toMatchObject({ tone: "warn", text: ["Found, with {0} accounts", 2] });
+    expect(status.syncNow.enabled).toBe(false);
+  });
+
+  it("has a WoW accounts line from two accounts on", () => {
+    const row = (account: string, more = {}) => ({ account, on: true, error: false, characters: [], ...more });
+    const accounts = (rows: object[]) => mainStatus({ config: signedIn, savedFile: okAddon, accounts: rows }).lines.find((entry) => entry.id === "accounts");
+    expect(accounts([row("A")])).toBeUndefined();
+    expect(accounts([row("A", { characters: ["Lebowski Banker", "X"] }), row("B")])).toMatchObject({ tone: "ok", text: ["{0} accounts, all synced here", 2], detail: ["{0}", "Lebowski Banker +1 · B"], button: { action: "accounts" } });
+    expect(accounts([row("A"), row("B", { on: false })])).toMatchObject({ tone: "ok", text: ["{0} of {1} accounts synced here", 1, 2], detail: ["{0}", "A"] });
+    expect(accounts([row("A"), row("B", { error: true })])).toMatchObject({ tone: "warn", text: ["{0} has a problem", "B"] });
+  });
+
   it("opens the window by itself only when something needs the member", () => {
-    expect(mainStatus({ config: signedIn, savedFile: okAddon, otherAccount: { account: "Other" } }).openWindow).toBe(true);
+    expect(mainStatus({ config: signedIn, savedFile: { ...okAddon, candidate: { path: "x" } } }).openWindow).toBe(true);
     expect(mainStatus({ config: signedIn, savedFile: okAddon, problems: [{ id: "addon-outdated" }] }).openWindow).toBe(false);
   });
 
@@ -104,7 +126,8 @@ describe("mainStatus: four lines and one needs-you line", () => {
     const data = { freeMb: 1, offline: true, chosen: false, latest: "9.2.0", store: true };
     const configs = [{}, signedIn, { device: true, deviceSecret: "s", watchFile: FILE }, { wowEnabled: false }, { companionCredential: "c", syncEnabled: false, watchFile: FILE }];
     const states = [{}, { syncPhase: "uploading" }, { running: true, lastUpload: { at: "2026-11-13T10:00:00.000Z" } }, { device: { status: "choose", guild: { name: "G" } } }, { device: { status: "no-guild", guild: { name: "G" } } }, { device: { status: "synced", server: "S" } }, { zeroSetupFailures: 1 }];
-    const extras = [{}, { otherAccount: { account: "A" } }, { addonAction: { action: "update" }, wowRunning: true, savedFile: { ...okAddon, candidate: { path: "p" } } }, { savedFile: okAddon, me: { account: { username: "u" } } }];
+    const row = { account: "A", on: true, characters: [] };
+    const extras = [{}, { setupAccounts: [{ file: "F", account: "OK" }] }, { accounts: [row, row] }, { accounts: [row, { ...row, on: false }] }, { accounts: [row, { ...row, error: true }] }, { otherAccount: { account: "A" } }, { addonAction: { action: "update" }, wowRunning: true, savedFile: { ...okAddon, candidate: { path: "p" } } }, { savedFile: okAddon, me: { account: { username: "u" } } }];
     const problemSets = [[], ...problemIds.map((id) => [{ id, data }]), problemIds.map((id) => ({ id, data }))];
     problemSets.push([{ id: "bot-unreachable", data: { ...data, offline: false } }]); // the server answered nothing, not "this PC is offline"
     for (const config of configs) for (const state of states) for (const problems of problemSets) for (const extra of extras) {

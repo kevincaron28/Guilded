@@ -7,6 +7,14 @@ companion and several Battle.net accounts can link them all".
 second account folder appears, ask once whether it belongs to the same person, and remember the
 answer; 3) up to 5 Battle.net accounts per member; 4) companion part first.
 
+**Changed (owner, 1 January 2027):** a further account is found by itself and shown with its characters, but
+still syncs only after the member presses **Add** (adding it without asking was tried and dropped: a shared PC
+would claim someone else's characters). **Not mine** is remembered. First setup and
+Repair no longer start with the newest account when several were played: the window asks "Which WoW account
+is yours?" and nothing is read or sent before (`accountsToChoose`, `pickOwnAccount`). The window has a **WoW accounts** line as
+soon as there are two, and its list can add an account later, turn one off, and shows accounts that have
+characters but no Guilded data yet.
+
 **Built:** step 1 (`companion/wow-accounts.mjs`: one engine per account, the "Is WOW2 yours too?"
 question under the Sync status card, Repair and setup start with the newest account instead of
 stopping). Standings stay in the install's `Interface\AddOns` folder, which every account of that

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { accountLabel } from "../companion/wow-accounts.mjs";
 import { mainStatus, problemHelp } from "../companion/main-status.mjs";
 import { companionProblems } from "../companion/problems.mjs";
 import { isOtherEditionFolder } from "../companion/wow-folder.mjs";
@@ -33,6 +34,7 @@ function loadMain(config: Record<string, unknown>, engineState: Record<string, u
   const engine = { configure: vi.fn(async () => true), uploadNow: vi.fn(), state: () => engineState };
   const storeConfig = { write: vi.fn<(file: string, config: Record<string, unknown>) => Promise<void>>(async () => {}), status: () => ({}) };
   const engineModules = {
+    accountLabel,
     isOtherEditionFolder,
     revokeSavedConnections: vi.fn(async () => {}),
     deviceSync: { hasDeviceKey: (c: Record<string, unknown>) => Boolean(c["deviceSecret"]), claimDevice: vi.fn(async () => ({ ok: true })) },

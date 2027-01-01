@@ -12,8 +12,8 @@ confirmed.
    connection is signed in (never on a signed-in install, never for a leaderboards-only one):
    - the bot address defaults to the hosted bot;
    - the WoW folder is found the same way as *Find my addon data* (`detectSavedVariables`,
-     `pickPrimaryAccount`). Not found, or several WoW accounts: the window keeps its one folder
-     picker (the existing "Find WoW" card);
+     `pickOwnAccount`). Not found: the window keeps its one folder picker. Several played WoW accounts:
+     the window asks which one is the member's, and nothing is sent before;
    - `POST /api/v1/device/register` returns a random 256-bit device key. The companion keeps it in
      its encrypted settings (`deviceSecret`, Windows protected storage); the bot keeps only its
      SHA-256 hash (`CompanionDevice.tokenHash`). The window never receives it

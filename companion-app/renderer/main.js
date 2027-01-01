@@ -36,15 +36,31 @@ const endSyncNote = (now = Date.now()) => { if (!syncNote) return; const step = 
 const startSyncNote = (message) => { say(message); syncNote = { startedAt: Date.now(), sawUploading: snapshot.state?.syncPhase === 'uploading' }; setTimeout(() => endSyncNote(), window.guildedSyncNote.SYNC_NOTE_GRACE_MS + 500); };
 const say = (message, ok = true) => { syncNote = null; const notice = $('notice'); notice.textContent = message ? M(message) : ''; notice.hidden = !message; notice.dataset.ok = ok ? 'true' : 'false'; };
 
+// The next account's question takes the place of the one just answered, so the second click of a double
+// click would add an account nobody chose. A new question about accounts waits a moment before it listens.
+const ACCOUNT_QUESTION_HOLD_MS = 1500;
+let accountQuestion = '', accountQuestionAt = 0;
+function holdAccountQuestion(needs) {
+  const asked = needs && ['new-wow-account', 'choose-wow-account'].includes(needs.id) ? JSON.stringify([needs.id, needs.buttons.map((button) => button.value)]) : '';
+  if (asked !== accountQuestion) {
+    accountQuestion = asked; accountQuestionAt = Date.now();
+    if (asked) setTimeout(render, ACCOUNT_QUESTION_HOLD_MS + 20);
+  }
+  return Boolean(asked) && Date.now() - accountQuestionAt < ACCOUNT_QUESTION_HOLD_MS;
+}
+
 function render() {
   const status = window.guildedMainStatus({
     config: snapshot.config, state: snapshot.state || {}, problems: snapshot.problems || [], savedFile: snapshot.savedFile,
     addonAction: snapshot.addonAction, wowRunning: snapshot.addonAction?.blocked === 'wow-running', update: snapshot.update, updateNotice: snapshot.updateNotice,
-    otherAccount: snapshot.otherAccount && streaming().ids ? { ...snapshot.otherAccount, account: HIDDEN } : snapshot.otherAccount, me: shownMe()
+    otherAccount: snapshot.otherAccount && streaming().ids ? { file: snapshot.otherAccount.file, account: HIDDEN } : snapshot.otherAccount, me: shownMe(),
+    setupAccounts: snapshot.setupAccounts || [],
+    accounts: (snapshot.accountRows || []).map((row) => (streaming().ids ? { ...row, account: HIDDEN, characters: [] } : row))
   });
   const stream = streaming();
   $('streamerNote').hidden = !stream.on;
   $('streamerNote').textContent = stream.on ? T('Streamer mode is on in the Guilded addon: your Discord name and account details are hidden here.') : '';
+  $('line-accounts').hidden = !status.lines.some((entry) => entry.id === 'accounts');
   for (const entry of status.lines) {
     const row = $('line-' + entry.id);
     row.dataset.tone = entry.tone;
@@ -54,13 +70,13 @@ function render() {
     button.hidden = !entry.button;
     if (entry.button) { button.textContent = T(entry.button.label); button.onclick = () => run(entry.button.action); }
   }
-  const needs = status.needsYou;
+  const needs = status.needsYou, held = holdAccountQuestion(needs);
   $('needs').hidden = !needs;
   if (needs) {
     $('needs').dataset.tone = needs.tone;
     $('needsText').textContent = words(needs.text);
     $('needsDetail').textContent = words(needs.detail);
-    $('needsButtons').replaceChildren(...needs.buttons.map((button) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'small'; el.textContent = T(button.label); el.onclick = () => run(button.action); return el; }));
+    $('needsButtons').replaceChildren(...needs.buttons.map((button) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'small'; el.textContent = T(button.label); el.disabled = held; el.onclick = () => run(button.action, button.value); return el; }));
   }
   $('btnSync').disabled = !status.syncNow.enabled;
   $('btnSync').textContent = status.syncNow.busy ? T('Sending your data…') : T('Sync now');
@@ -111,7 +127,7 @@ function renderAccounts() {
     const [key, ...values] = row.text;
     // "{0}: {1}" is an account and its error: the error is the part to translate.
     const shown = values.map((value, index) => (value && typeof value === 'object' && value.ago ? ago(value.ago) : key === '{0}: {1}' && index === 1 ? M(value) : index === 0 && streaming().ids ? HIDDEN : value));
-    return { file: row.file, on: row.on, first: row.first, text: T(key, ...shown) };
+    return { file: row.file, on: row.on, first: row.first, waiting: row.waiting, offered: row.offered, text: T(key, ...shown), names: streaming().ids ? '' : (row.characters || []).join(', ') };
   });
   const wanted = items.length ? JSON.stringify(items) : '';
   // Redrawn only when something changed, so a state update never takes the focus from a switch.
@@ -119,6 +135,18 @@ function renderAccounts() {
   $('accountList').dataset.rows = wanted;
   $('accountList').replaceChildren(...items.map((row) => {
     const item = element('li'), label = element('label', undefined, 'check'), box = element('input');
+    if (row.names) item.append(element('strong', row.names));
+    // Nothing to switch yet: it can be added once Guilded has saved on it.
+    if (row.waiting) { item.append(element('span', row.text, 'note')); return item; }
+    if (row.offered) {
+      const add = element('button', T('Add'), 'small'), no = element('button', T('Not mine'), 'small'), buttons = element('div', undefined, 'row');
+      add.type = no.type = 'button';
+      add.onclick = () => run('account-add', row.file);
+      no.onclick = () => run('account-not-mine', row.file);
+      buttons.append(add, no);
+      item.append(element('span', row.text, 'note'), buttons);
+      return item;
+    }
     box.type = 'checkbox'; box.checked = row.on; box.disabled = row.first;
     box.onchange = async () => {
       box.disabled = true;
@@ -266,12 +294,15 @@ async function run(action, value) {
       case 'sync-now': startSyncNote(T('Syncing now.')); await api.uploadNow(); return;
       case 'toggle-tracking': await api.toggleTracking(); return;
       case 'problems': showAdvanced(true, 'problemsSection'); return;
+      case 'accounts': showAdvanced(true, 'accountsSection'); return;
       case 'choose-server': showAdvanced(true, 'serverRow'); return;
       case 'storage': await api.openStorageSettings(); return;
       case 'switch-folder': { const answer = await api.switchLiveFolder(); if (answer?.path) say(T('Switched. Now watching {0}', answer.path)); return; }
-      case 'account-yes': case 'account-no': {
-        const answer = action === 'account-yes' ? await api.accountYes() : await api.accountNo();
-        if (answer?.account) say(action === 'account-yes' ? T('{0} syncs too from now on.', answer.account) : T('{0} will not sync. You will not be asked again.', answer.account), answer.ok !== false);
+      case 'account-add': case 'account-not-mine': {
+        const answer = await api.setAccount(value, action === 'account-add');
+        if (answer?.ok === false) say(T('This action could not be completed.'), false);
+        else say(action === 'account-add' ? T('Added. It syncs from now on.') : T('OK. Nothing from it is sent. You can change this under Advanced > WoW accounts.'));
+        await reload();
         return;
       }
       case 'copy-officer-message': {
@@ -351,7 +382,7 @@ $('btnClaimLater').onclick = () => void answerClaim('later');
 setInterval(() => void loadClaimOffers(), 10 * 60_000);
 async function reload() {
   const all = await api.getAll();
-  snapshot = { ...snapshot, accountRows: all.accountRows || [], otherAccount: all.otherAccount ?? null, config: all.config, state: all.state, problems: all.problems, savedFile: all.savedFile, addonAction: all.addonAction, update: all.update, updateNotice: all.updateNotice };
+  snapshot = { ...snapshot, accountRows: all.accountRows || [], otherAccount: all.otherAccount ?? null, setupAccounts: all.setupAccounts || [], config: all.config, state: all.state, problems: all.problems, savedFile: all.savedFile, addonAction: all.addonAction, update: all.update, updateNotice: all.updateNotice };
   storePackage = all.storePackage === true; version = all.version || '';
   logs = all.logs || logs;
   $('autostart').checked = all.autostart === true;
@@ -422,7 +453,7 @@ window.addEventListener('online', () => { reportOnline(); void api.recoverSync?.
 window.addEventListener('offline', reportOnline);
 if (!navigator.onLine) reportOnline();
 
-api.onState((next) => { snapshot = { ...snapshot, state: next.state, problems: next.problems, savedFile: next.savedFile, addonAction: next.addonAction, update: next.update, updateNotice: next.updateNotice, otherAccount: next.otherAccount, accountRows: next.accountRows || [] }; render(); endSyncNote(); });
+api.onState((next) => { snapshot = { ...snapshot, state: next.state, problems: next.problems, savedFile: next.savedFile, addonAction: next.addonAction, update: next.update, updateNotice: next.updateNotice, otherAccount: next.otherAccount, setupAccounts: next.setupAccounts || [], accountRows: next.accountRows || [] }; render(); endSyncNote(); });
 api.onUpdateProgress?.((percent) => say(T('Downloading and checking the update: {0}%', percent)));
 api.onLog((entry) => { logs = [...logs, entry].slice(-100); renderAdvanced(); });
 $('language').value = $('advLanguage').value = languageUI.language;

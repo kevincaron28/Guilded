@@ -14,6 +14,9 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .lines { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; }
 .line { display: grid; grid-template-columns: 14px 120px 1fr auto; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .line:last-child { border-bottom: 0; }
+/* A long button wraps instead of squeezing the text beside it to one letter a line. */
+.line button { max-width: 128px; }
+.line[hidden] { display: none; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--busy); }
 .line[data-tone="ok"] .dot { background: var(--ok); }
 .line[data-tone="warn"] .dot { background: var(--warn); }

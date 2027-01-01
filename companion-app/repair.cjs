@@ -65,7 +65,7 @@ async function runRepair(deps) {
         const parts = choice.path.split(/[\\/]/);
         add("folder", "fixed", "Found your WoW account folder again: {0}", `${parts.at(-6) ?? ""} > ${parts.at(-3) ?? ""}`);
       } else if (choice) add("folder", "ok", "Your WoW folder is chosen; WoW has not saved Guilded data there yet.");
-      else if (found.entries.length > 1) add("folder", "needs-you", "Several WoW accounts were found. Press Choose folder and pick yours.");
+      else if (found.entries.length > 1) add("folder", "needs-you", "Several WoW accounts were found. Go back to the main window and choose yours.");
       else if (found.installs.length) add("folder", "needs-you", "Found World of Warcraft, but no account folder yet. Start WoW, log in once, then press Repair again.");
       else add("folder", "needs-you", "No World of Warcraft folder was found. Press Choose folder and pick it yourself.");
     }

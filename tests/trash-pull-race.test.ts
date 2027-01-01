@@ -75,7 +75,7 @@ describe("the weekly crypt race", () => {
     for (let i = 0; i < RACE_TRIES; i++) { const { mine, end } = await a.tryIt(11 + i); expect(end.score).toBe(mine.score); scores.push(mine.score); }
     const best = scores.sort((x, y) => y - x).slice(0, 3), view = await a.view();
     expect(view).toMatchObject({ tries: RACE_TRIES, best, total: best[0]! + best[1]! + best[2]!, place: 1, players: 1 });
-    expect(view.rows).toMatchObject([{ name: "Ana", me: true, friend: false, total: view.total }]);
+    expect(view.rows).toMatchObject([{ id: a.me.id, name: "Ana", me: true, friend: false, total: view.total }]);
     await a.say({ t: "race-go", v: ENGINE_VERSION });
     expect(a.last("race-no")).toMatchObject({ e: "tries" });
   });

@@ -1,12 +1,14 @@
 // The weekly crypt race (game/race.ts): this week's class in the crypt's hall, my best three tries and my place, one button for a try that
 // counts and one to practise the same crypt, then the week's board with my friends marked.
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Modal, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { usePullToRefresh } from "../ui/Screen";
+import { ReportName } from "../online/FriendsPage";
 import { useLink } from "../online/shared";
+import { ow } from "../online/words";
 import { readAccount, writeAccount } from "../campaign/account";
 import { PORTRAITS } from "../play/art";
 import { ARENAS, ENGINE_VERSION, HEROES, createWeeklyCrypt, type HeroId } from "../play/engine";
@@ -37,6 +39,7 @@ export function RacePage({ lang, wear, onExit }: { lang: Lang; wear: (hero: Hero
   const [best, setBest] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ key: RaceWord; score?: number } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [, redraw] = useState(0);
   const reload = useCallback(async () => { link.wake(); link.askRace(); }, [link]);
   const refreshControl = usePullToRefresh(reload);
@@ -94,11 +97,16 @@ export function RacePage({ lang, wear, onExit }: { lang: Lang; wear: (hero: Hero
       </>}
       <SectionTitle sub={rw(lang, "prize")}>{rw(lang, "board")}</SectionTitle>
       <Panel style={{ gap: 2 }}>
-        {race.rows.length ? race.rows.map((r, i) => <View key={`${r.name}-${r.tag}-${i}`} style={[st.row, i === 0 && { borderTopWidth: 0 }, r.me && st.me]}>
+        {race.rows.length ? race.rows.map((r, i) => <View key={r.id}><Pressable disabled={r.me} onPress={() => setOpen(open === r.id ? null : r.id)} accessibilityRole="button" accessibilityState={{ expanded: open === r.id }} style={[st.row, i === 0 && { borderTopWidth: 0 }, r.me && st.me]}>
           <Text style={[st.rank, i < 3 && { color: "#ffd23c" }]}>{i + 1}</Text>
           <Text style={st.name} numberOfLines={1}>{r.name}<Text style={st.tag}> #{r.tag}</Text></Text>
           {r.friend ? <Text style={st.friend}>{rw(lang, "friend")}</Text> : null}
           <Text style={st.total}>{num(r.total)}</Text>
+        </Pressable>
+          {open === r.id ? <View style={st.acts}>
+            {r.friend ? null : <Pressable onPress={() => { link.ask(r.id); setOpen(null); }} hitSlop={6} accessibilityRole="button"><Text style={say.link}>{ow(lang, "add")}</Text></Pressable>}
+            <ReportName lang={lang} link={link} id={r.id} />
+          </View> : null}
         </View>) : <Text style={st.text}>{rw(lang, "empty")}</Text>}
       </Panel>
       {race.last ? <Text style={st.text}>{rw(lang, "last", { n: race.last.place, of: race.last.players })}</Text> : null}
@@ -119,6 +127,7 @@ const st = StyleSheet.create({
   label: { color: "#ffedc8", fontSize: 15, fontWeight: "900", textAlign: "center", ...TITLE },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: "rgba(255,217,138,0.16)" },
   me: { backgroundColor: "#4a2410", borderRadius: 12, borderTopWidth: 0, paddingHorizontal: 6 },
+  acts: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 18, paddingBottom: 8, paddingRight: 6 },
   rank: { color: "#e8dcc8", fontSize: 16, fontWeight: "900", minWidth: 28, textAlign: "center", ...TITLE },
   name: { flex: 1, color: "#fff3d0", fontSize: 17, fontWeight: "800", ...TITLE },
   tag: { color: "#a899b8", fontSize: 13 },

@@ -5360,6 +5360,17 @@ model TrashPullPack {
   @@index([playerId])
 }
 
+// A player's name another player reported (services/trash-pull-hub.ts): two reports of the same name take it off.
+model TrashPullReport {
+  fromId    String
+  toId      String
+  name      String
+  createdAt DateTime @default(now())
+
+  @@id([fromId, toId])
+  @@index([toId, name])
+}
+
 // Trash Pull's weekly crypt race (services/trash-pull-race.ts): the week's crypt, each player's counted tries and the sum of their best three.
 // Eight weeks are kept; deleting the online account deletes a player's rows.
 model TrashPullRace {

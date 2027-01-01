@@ -20,7 +20,7 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | AdSense review (EW5) | The fix is live since 24 December | About 14 January, on Kevin's word | Ask for a review in AdSense |
 | Trash Pull goes public | 1.3.5 approved by Google, held | Kevin, 7 January | Publish in Play Console, ads test mode off, the kcaron.top button to "Get it". Before it: his test purchase, the art look, the ad ID screenshot |
 | Trash Pull 1.3.6 (#2096, #2121), War Banner pack (#2102) | Built, drafts | After 7 January; the pack 2 February | Merge, build, send to Google |
-| Trash Pull shop (64 pieces) and the weekly crypt race | The shop is built and hidden; the race is only planned | 2 February and 8 February, Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md` |
+| Trash Pull shop (64 pieces), the weekly crypt race and Hardcore | The shop is built and hidden; the race (#2149, #2152, #2154) and Hardcore (#2155, opens 6 April) are drafts | 2 February and 8 February, Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md` |
 | Videos V2 (raid night check) and V3 (raid supplies) | Made in English and French, drawn screens | Two screenshots from a real raid night, then Kevin's yes to post | Put them in `source/shots/` of the video folder and run `promo.py` again |
 | Hardcore: video V5 and duels to the death (HC2) | Not started | Hardcore realms, 4 to 11 February | Needs a real Hardcore character |
 | Pictures of the features page (WS6) | Not started | The game, with real data and names hidden | Retake, replace in `site/images/addon` |

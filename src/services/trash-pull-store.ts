@@ -21,6 +21,10 @@ export interface HubStore {
   dropEdge(fromId: string, toId: string): Promise<void>;
   save(id: string): Promise<{ data: string; at: Date } | null>;
   putSave(id: string, data: string, at: Date): Promise<void>;
+  /** Keeps that `fromId` reported this player's name (one report each, the newest). */
+  report(fromId: string, toId: string, name: string): Promise<void>;
+  /** How many players reported this player under this name. */
+  reports(toId: string, name: string): Promise<number>;
   /** Counts a pack. False when its token was counted before, for anyone. */
   addPack(p: PackRow): Promise<boolean>;
   /** Whose a counted token is (null: nobody's any more), or undefined when it was never counted. */
@@ -37,6 +41,7 @@ export class MemoryStore implements HubStore {
   readonly rows = new Map<string, PlayerRow>();
   readonly edgeRows = new Map<string, Edge>();
   readonly saves = new Map<string, { data: string; at: Date }>();
+  readonly reportRows = new Map<string, { fromId: string; toId: string; name: string }>();
   readonly packs = new Map<string, Omit<PackRow, "playerId"> & { playerId: string | null; refunded: boolean }>();
   async create(p: Omit<PlayerRow, "lastSeen" | "hidden" | "recent">) { this.rows.set(p.id, { ...p, hidden: false, recent: [], lastSeen: new Date() }); }
   async player(id: string) { return this.rows.get(id) ?? null; }
@@ -48,6 +53,8 @@ export class MemoryStore implements HubStore {
   async dropEdge(fromId: string, toId: string) { this.edgeRows.delete(`${fromId}>${toId}`); }
   async save(id: string) { return this.saves.get(id) ?? null; }
   async putSave(id: string, data: string, at: Date) { this.saves.set(id, { data, at }); }
+  async report(fromId: string, toId: string, name: string) { this.reportRows.set(`${fromId}>${toId}`, { fromId, toId, name }); }
+  async reports(toId: string, name: string) { return [...this.reportRows.values()].filter((r) => r.toId === toId && r.name === name).length; }
   async addPack(p: PackRow) { if (this.packs.has(p.hash)) return false; this.packs.set(p.hash, { ...p, refunded: false }); return true; }
   async packOwner(hash: string) { return this.packs.get(hash)?.playerId; }
   async coins(playerId: string) { return [...this.packs.values()].filter((p) => p.playerId === playerId && !p.refunded).reduce((n, p) => n + p.coins, 0); }
@@ -59,6 +66,7 @@ export class MemoryStore implements HubStore {
   async forget(id: string) {
     this.rows.delete(id); this.saves.delete(id);
     for (const p of this.packs.values()) if (p.playerId === id) p.playerId = null;
+    for (const [k, r] of this.reportRows) if (r.fromId === id || r.toId === id) this.reportRows.delete(k);
     for (const [k, e] of this.edgeRows) if (e.fromId === id || e.toId === id) this.edgeRows.delete(k);
   }
 }
@@ -87,6 +95,10 @@ export class PrismaStore implements HubStore {
     return r?.saveData && r.saveAt ? { data: r.saveData, at: r.saveAt } : null;
   }
   async putSave(id: string, data: string, at: Date) { await this.db.trashPullPlayer.updateMany({ where: { id }, data: { saveData: data, saveAt: at } }); }
+  async report(fromId: string, toId: string, name: string) {
+    await this.db.trashPullReport.upsert({ where: { fromId_toId: { fromId, toId } }, create: { fromId, toId, name }, update: { name } });
+  }
+  async reports(toId: string, name: string) { return this.db.trashPullReport.count({ where: { toId, name } }); }
   async addPack(p: PackRow) {
     const made = await this.db.trashPullPack.createMany({ data: [p], skipDuplicates: true });
     return made.count === 1;
@@ -106,6 +118,7 @@ export class PrismaStore implements HubStore {
     await this.db.$transaction([
       this.db.trashPullPack.updateMany({ where: { playerId: id }, data: { playerId: null } }),
       this.db.trashPullFriend.deleteMany({ where: { OR: [{ fromId: id }, { toId: id }] } }),
+      this.db.trashPullReport.deleteMany({ where: { OR: [{ fromId: id }, { toId: id }] } }),
       this.db.trashPullPlayer.deleteMany({ where: { id } })
     ]);
   }

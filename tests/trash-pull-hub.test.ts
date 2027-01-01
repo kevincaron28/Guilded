@@ -80,6 +80,38 @@ describe("Trash Pull hub: accounts", () => {
   });
 });
 
+describe("Trash Pull hub: reported names", () => {
+  it("takes a name off once two players reported it, and never gives that one back", async () => {
+    const h = harness();
+    const bad = await h.signUp("Grumblor"), a = await h.signUp("Ana"), b = await h.signUp("Bo");
+    await a.say({ t: "report", id: bad.me.id });
+    await a.say({ t: "report", id: bad.me.id });
+    expect(a.last("reported")!.id).toBe(bad.me.id);
+    expect(bad.last("me")!.name).toBe("Grumblor");
+    await b.say({ t: "report", id: bad.me.id });
+    expect(bad.last("me")!.name).toBe("Adventurer");
+    expect(bad.last("renamed")).toBeTruthy();
+    await bad.say({ t: "rename", name: "Grumblor" });
+    expect(bad.last("err")!.e).toBe("name");
+    await bad.say({ t: "rename", name: "Mossy" });
+    expect(bad.last("me")!.name).toBe("Mossy");
+  });
+
+  it("starts the count again with a new name, and ignores a report of oneself or of nobody", async () => {
+    const h = harness();
+    const x = await h.signUp("Grumblor"), a = await h.signUp("Ana"), b = await h.signUp("Bo");
+    await a.say({ t: "report", id: x.me.id });
+    await x.say({ t: "rename", name: "Mossy" });
+    await b.say({ t: "report", id: x.me.id });
+    expect(x.last("me")!.name).toBe("Mossy");
+    await x.say({ t: "report", id: x.me.id });
+    await x.say({ t: "report", id: "nobody" });
+    expect(x.last("reported")).toBeUndefined();
+    await a.say({ t: "forget" });
+    expect([...h.store.reportRows.values()].filter((r) => r.fromId === a.me.id)).toEqual([]);
+  });
+});
+
 describe("Trash Pull hub: friends and presence", () => {
   it("adds a friend by code, both sides see each other online, then in a lobby with its code", async () => {
     const h = harness();

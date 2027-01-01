@@ -751,7 +751,8 @@ function showWindow() {
 function createWindow() {
   win = new BrowserWindow({
     // The single window: small and fixed.
-    width: 480, height: 600, minWidth: 420, minHeight: 520, resizable: false,
+    // Tall enough for an account question above the status lines and Sync now; never taller than a small screen.
+    width: 480, height: Math.min(700, require("electron").screen.getPrimaryDisplay().workAreaSize.height), minWidth: 420, minHeight: 520, resizable: false,
     show: false, autoHideMenuBar: true, backgroundColor: "#15120d",
     title: T("Guilded Companion"), icon: asset("icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true }

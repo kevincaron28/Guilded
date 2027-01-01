@@ -61,7 +61,8 @@ describe("the calendar's openings", () => {
     expect(justOpened("2027-01-24")).toEqual([]);
     expect(justOpened("2027-01-26").map((u) => u.id)).toEqual(["raid_roost"]);
     expect(justOpened("2027-03-10").map((u) => u.id)).toEqual(["keys", "raid_court"]);
-    expect(justOpened("2027-04-10")).toEqual([]);
+    expect(justOpened("2027-04-10").map((u) => u.id)).toEqual(["hardcore"]);
+    expect(justOpened("2027-04-20")).toEqual([]);
   });
 });
 

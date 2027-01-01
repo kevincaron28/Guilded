@@ -10,6 +10,7 @@ import { formatRaidTime } from "../services/raid-time.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { recruitId } from "./core-recruit.js";
 import { handleOfficerButton, officerAccess } from "./officer-tools.js";
+import { handlePostSwitch } from "./post-switches.js";
 import type { Handler } from "./router.js";
 
 // /officer panel: the officer menu. Six subjects named after what an officer wants to do, each with its buttons, so nobody has to
@@ -89,9 +90,9 @@ export const PANEL_SUBJECTS: readonly PanelSubject[] = [
     tools: [
       { key: "setup", path: "/setup start", emoji: "🛠️", label: { en: "Change settings", fr: "Changer les réglages" }, about: { en: "every setting, step by step; each click is saved", fr: "tous les réglages, étape par étape; chaque clic est enregistré" } },
       { key: "checklist", path: "/setup start", flags: { status: true }, emoji: "✅", label: { en: "What is missing", fr: "Ce qui manque" }, about: { en: "the checklist, with a button to fix each item", fr: "la liste de vérification, avec un bouton pour corriger" } },
-      { key: "settings", path: "/config view", emoji: "👁️", label: { en: "See all settings", fr: "Voir tous les réglages" }, about: { en: "what is set now, on one screen", fr: "ce qui est réglé maintenant, sur un seul écran" } }
-    ],
-    typed: [{ path: "/officer reports posts", about: { en: "daily recap, weekly records and release posts, on or off", fr: "bilan quotidien, records de la semaine et nouveautés, activés ou non" } }] }
+      { key: "settings", path: "/config view", emoji: "👁️", label: { en: "See all settings", fr: "Voir tous les réglages" }, about: { en: "what is set now, on one screen", fr: "ce qui est réglé maintenant, sur un seul écran" } },
+      { key: "posts", path: "/officer reports posts", emoji: "📣", label: { en: "Automatic posts", fr: "Messages automatiques" }, about: { en: "daily recap, weekly records and new versions, on or off", fr: "bilan quotidien, records de la semaine et nouvelles versions, activés ou non" } }
+    ] }
 ];
 export const PANEL_TOOLS: readonly PanelTool[] = PANEL_SUBJECTS.flatMap((subject) => subject.tools);
 
@@ -229,6 +230,7 @@ export async function handleOfficerPanel(interaction: ButtonInteraction | String
     await run(view(interaction));
     return;
   }
+  if (await handlePostSwitch(interaction, guildId, key)) return;
   const subject = PANEL_SUBJECTS.find((entry) => key === `go-${entry.key}`);
   if (!subject && key !== "home") return;
   // A posted menu stays as it is for everyone: its screens open privately. Inside a private one they replace each other.
